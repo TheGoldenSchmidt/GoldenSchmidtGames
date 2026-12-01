@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {partyMiniResults,TROPHY_PRICE} from '../../shared/party';
-import {onlineSession,toArenaMini,practiceSession} from './party-session';
+import {minigameMenu,onlineSession,toArenaMini,practiceSession} from './party-session';
 
 for(const motion of ['no-preference','reduce'] as const)test(`Trophäenziel und Münzbelohnung (${motion})`,async({page},info)=>{
   await page.emulateMedia({reducedMotion:motion});
@@ -39,21 +39,29 @@ for(const motion of ['no-preference','reduce'] as const)test(`Trophäenziel und 
   }finally{session.close();}
 });
 
-for(const motion of ['no-preference','reduce'] as const)test(`Übungsziele ohne Wertung im freien Minispiel (${motion})`,async({page},info)=>{
+for(const motion of ['no-preference','reduce'] as const)test(`Übungsrunde mit Lernzielen ohne Wertung im freien Minispiel (${motion})`,async({page},info)=>{
   await page.emulateMedia({reducedMotion:motion});
   const session=await practiceSession(page,'crates');
   try {
     const before=(await session.state()).partyGame!;
-    const dialog=page.getByRole('dialog'),goals=dialog.getByRole('region',{name:'Lernziele der Übung'});
+    // Everyone in the room is in the same arena; the practice round is marked in the HUD.
+    expect(before.mini!.arena!.actors.map(a=>a.id)).toEqual(session.ids);
+    await expect(page.locator('.party-action-heading')).toContainText('Übung · zählt nicht');
+    const goals=page.getByRole('region',{name:'Lernziele der Übung'});
     await expect(goals.getByLabel('Bewege deine Figur: offen')).toBeVisible();
-    await expect(dialog.locator('.party-action-world')).toHaveAttribute('data-webgl','ready');
-    await expect(dialog.locator('.party-action-countdown')).toHaveCount(0,{timeout:10000});
+    await expect(page.locator('.party-action-world')).toHaveAttribute('data-webgl','ready');
+    await expect(page.locator('.party-action-countdown')).toHaveCount(0,{timeout:10000});
     await page.keyboard.down('ArrowRight');await page.waitForTimeout(400);await page.keyboard.up('ArrowRight');
     await expect(goals.getByLabel('Bewege deine Figur: geschafft')).toBeVisible();
     await page.keyboard.press('Space');await page.keyboard.press('e');
     await expect(goals).toContainText('Lernziele geschafft!');
     await page.screenshot({path:info.outputPath('practice-goals.png'),fullPage:false});
-    expect((await session.state()).partyGame!.players).toEqual(before.players);
-    await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+    // The host ends the practice round for everyone: back to the intro, nothing counts.
+    await minigameMenu(page).click();
+    await page.getByRole('button',{name:'Übung für alle beenden',exact:true}).click();
+    await expect(page.locator('.party-mini-intro').getByRole('status').filter({hasText:'Übungsrunde vorbei'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Ich bin bereit',exact:true})).toBeEnabled();
+    const after=(await session.state()).partyGame!;
+    expect(after.players).toEqual(before.players);expect(after.competition!.history).toEqual([]);
   }finally{session.close();}
 });

@@ -18,8 +18,8 @@ function webglAvailable() {
 }
 
 /**
- * `menu`: actions for the HUD menu (give up, close the practice); `doneActions`:
- * buttons on the result overlay (practice again); `note`: a small tag next to the title.
+ * `menu`: actions for the HUD menu (give up, leave or end a practice round); `doneActions`:
+ * buttons on the result overlay; `note`: a small tag next to the title (duel, practice round).
  */
 export interface MatchUi { menu?: ReactNode; doneActions?: ReactNode; note?: string }
 interface Props extends MatchUi {

@@ -54,6 +54,16 @@ try {
         assert.equal(room.partyGame!.competition!.bets[ids[0]],round);
         await assert.rejects(send(0,{type:"bet",value:round}));
       } else assert.equal(room.partyGame!.mini!.id,"hurdles");
+      if(round === 1) {
+        // Only the host starts and ends the practice round; everyone in the room plays it, nothing counts.
+        await assert.rejects(send(1,{type:"practice"}),/Host/);
+        await send(0,{type:"practice"});
+        assert.equal(room.partyGame!.phase,"mini-play"); assert.equal(room.partyGame!.mini!.practice!.active,true);
+        assert.equal((room.partyGame!.mini!.arena?.actors ?? room.partyGame!.mini!.match!.players).length,2);
+        await assert.rejects(send(1,{type:"practice",stop:true}),/Host/);
+        await send(0,{type:"practice",stop:true});
+        assert.equal(room.partyGame!.phase,"mini-intro"); assert.equal(room.partyGame!.competition!.history.length,0);
+      }
       for(let i=0;i<2;i++) await send(i,{type:"ready"});
       assert.equal((room.partyGame!.mini!.arena?.actors ?? room.partyGame!.mini!.match!.players).length,2);
       await new Promise(r=>setTimeout(r,Math.max(0,room.partyGame!.mini!.startAt-Date.now()+100)));
@@ -76,5 +86,5 @@ try {
     const lobby = await request(host,"room:lobby");
     assert.equal(lobby.phase,"lobby"); assert.equal(lobby.partyGame,undefined);
   }
-  console.log("Minispielmodi online erfolgreich: Konfiguration, beide Spielstarts, verdeckte und doppelte Einsätze, Sitzungsschutz, Wiederbeitritt, Host-Wechsel der Runde und Rückkehr in die Lobby.");
+  console.log("Minispielmodi online erfolgreich: Konfiguration, beide Spielstarts, verdeckte und doppelte Einsätze, Sitzungsschutz, Wiederbeitritt, Übungsrunde nur durch den Host, Host-Wechsel der Runde und Rückkehr in die Lobby.");
 } finally { sockets.forEach(s=>s.disconnect()); await server.close(); }

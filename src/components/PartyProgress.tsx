@@ -26,14 +26,15 @@ export function PartyCoinReward({coins,total}:{coins:number;total:number}) {
   return <p className="party-coin-reward" role="status"><strong>+{coins} Münzen</strong><span>Dein Münzbeutel: jetzt {total}</span></p>;
 }
 
-export function PartyPracticeGoals({game}:{game:PartyGame}) {
+/** Learning goals of a practice round in a classic arena (only for players in the arena). */
+export function PartyPracticeGoals({game,viewer}:{game:PartyGame;viewer:string}) {
   const mini=game.mini!;
-  if(!isArenaId(mini.id)||!mini.arena)return null;
-  return <ArenaPracticeGoals key={mini.startAt} game={game}/>;
+  if(!isArenaId(mini.id)||!mini.arena?.actors.some(a=>a.id===viewer))return null;
+  return <ArenaPracticeGoals key={mini.startAt} game={game} viewer={viewer}/>;
 }
 
-function ArenaPracticeGoals({game}:{game:PartyGame}) {
-  const mini=game.mini!,actor=mini.arena!.actors.find(a=>a.id==='practice')!;
+function ArenaPracticeGoals({game,viewer}:{game:PartyGame;viewer:string}) {
+  const mini=game.mini!,actor=mini.arena!.actors.find(a=>a.id===viewer)!;
   const meta=ARENA_META[mini.arena!.id],origin=useRef({x:actor.x,z:actor.z});
   const [done,setDone]=useState({move:false,jump:false,punch:false});
   useEffect(()=>{

@@ -20,6 +20,12 @@ bestätigt haben; die Anzeige nennt, auf wen noch gewartet wird. Es gibt keinen
 automatischen Ablauf. Bots und pausierende Teilnehmer blockieren nicht;
 Bestätigungen bleiben beim Wiederbeitritt erhalten.
 
+Vor jedem Minispiel, auch Auftakt und Duell, kann nur der Host im Intro eine
+Übungsrunde für alle starten. Sie spielt dasselbe Minispiel in der gewählten
+Variante und Ansicht mit denselben Teilnehmenden (Bots nur in Testpartien mit
+Bots), aber mit eigenem Aufbau, und zählt nicht: keine Münzen, Punkte, Siege
+oder Duellpötte. Danach bestätigen alle erneut ihre Bereitschaft.
+
 Der erste Sturz halbiert die bis dahin erzielten Minispielpunkte (abrunden).
 Danach kann die Figur weitere Punkte sammeln. Der zweite Sturz beendet ihren
 Versuch; der zu diesem Zeitpunkt bestehende Punktestand bleibt stehen. Die
@@ -44,7 +50,7 @@ breite Modelle. Ausgeschiedene und zurückkehrende Figuren blockieren nicht.
 | Kapitänskommando | Echte Kommandos befolgen; bei Täuschungen zählt das letzte gültige Zeichen. |
 | Kistenregen | Angekündigte fallende Kisten, feste Stapel, Sprünge auf Oberflächen und Höhenpunkte. |
 | Inselgolf | Neigung oder Stick, Öffnungen in Hindernissen, Flaggen, Zielloch und Zeitbonus. |
-| Teamparcours | Kooperativ für 2–6: zwei Plattenpaare gleichzeitig besetzen, Tore öffnen, Hürden bewältigen; in der Einzelübung nacheinander. |
+| Teamparcours | Kooperativ für 2–6: zwei Plattenpaare gleichzeitig besetzen, Tore öffnen, Hürden bewältigen; allein in der Arena nacheinander. |
 
 Bots spielen alle 14 Arenen über dieselben Eingaben wie Menschen.
 
@@ -127,7 +133,7 @@ Normale Räume bleiben nach Spielende/Abbruch erhalten. Mitglieder können zum E
 
 **Freies Minispiel** und **Schlag den GoldenSchmidt** verwenden dieselben
 Minispiele aus dem [Minispielkatalog](../shared/minigameCatalog.ts), Teilnahme- und
-Gleichstandsregeln wie die Inselparty. Beide
+Gleichstands- und Übungsregeln wie die Inselparty. Beide
 Modi laufen für 2–6 Personen auf getrennten Geräten mit Node-Server oder
 Handy-Host. Brett, Auftakt zur Zugreihenfolge und Münzausschüttung entfallen.
 In klassischen Arenen entscheiden bei gleichen Minispielpunkten weniger Stürze
@@ -136,7 +142,7 @@ Plätze nach ihren eigenen Stechregeln (siehe unten).
 
 Im freien Modus bestimmt der Host das Minispiel in der Lobby. Nach einer
 gewerteten Runde endet die Partie mit dem Minispielergebnis. Ohne Teilnahme
-gibt es keinen Minispielsieger. Üben ist vor dem gemeinsamen Start möglich.
+gibt es keinen Minispielsieger.
 
 Im Wettbewerb spielen alle gegeneinander. Der Host wählt X zwischen 1 und der
 Zahl der zur Spielerzahl passenden Minispiele (Standard: 5). Die Raumautorität zieht X unterschiedliche Minispiele; künftige

@@ -1,6 +1,6 @@
 import {boardGame,settleMovement} from "./party-fixtures";
 import assert from "node:assert/strict";
-import { activePartyPlayer, applyPartyAction as act, BOARD, bonusLeaders, bonusTrophies, createPartyGame, duelTargets, createPartyPractice, ITEM_IDS, ITEMS, partyMiniResults, partyOptions, partyStanding, pickBonusTrophies, publicParty, tickParty, TROPHY_PRICE, type PartyGame, type PartyAction } from "../shared/party";
+import { activePartyPlayer, applyPartyAction as act, BOARD, bonusLeaders, bonusTrophies, createPartyGame, duelTargets, createSoloMini, ITEM_IDS, ITEMS, partyMiniResults, partyOptions, partyStanding, pickBonusTrophies, publicParty, tickParty, TROPHY_PRICE, type PartyGame, type PartyAction } from "../shared/party";
 import { ACTION_MINI_IDS } from "../shared/partyArena";
 
 const players=[{id:"a",name:"Ada"},{id:"b",name:"Ben"}];
@@ -30,7 +30,7 @@ g=make();activePartyPlayer(g).items=["compass"];activePartyPlayer(g).coins=TROPH
 g=make();activePartyPlayer(g).items=["compass"];activePartyPlayer(g).coins=TROPHY_PRICE-1;g=command(g,{type:"item",index:0,destination:g.trophyField});assert.equal(g.phase,"turn","Zu wenig Münzen: kein Angebot");
 for(let event=0;event<6;event++){g=make();g.events=[event];activePartyPlayer(g).position=2;g.rng=0;g=command(g,{type:"roll"});assert.equal(g.events.length,0);assert.ok(g.log.length>1);assert.ok(g.players.every(p=>p.coins>=0));}
 
-let privacy=createPartyPractice("dash",now);
+let privacy=createSoloMini("dash",now);
 privacy.mini!.runs.spectator.score=999;assert.equal(publicParty(privacy,"practice",now).mini!.runs.spectator.score,0);
 
 // Vollständige Partien: jede Spielerzahl, jede angebotene Rundenzahl, feste Seeds.
@@ -65,7 +65,7 @@ assert.deepEqual(partyOptions({rounds:9,tempo:"fast",analog:true} as never),{rou
   const old=structuredClone(b);delete old.bonusPicks;assert.equal(bonusTrophies(old).length,3,"Ältere Räume behalten drei Bonus-Trophäen");}
 // The visible reward must equal the actual change, including ties and memory tiebreaks.
 for(const scores of [[4,3,3,0],[3,3,3,0]]) {
-  let payout=createPartyPractice("dash",now);
+  let payout=createSoloMini("dash",now);
   const base=payout.mini!.runs.practice;
   payout.players=["practice","second","third","absent"].map((id,i)=>({...payout.players[0],id,name:id,passive:false,coins:10}));
   payout.order=payout.players.map(p=>p.id);
