@@ -36,6 +36,7 @@
 /* Intro of the drawn minigame inside the studio. */
 .gs-studio .party-mini-facts { border-color: var(--gs-line); color: var(--gs-muted); }
 .gs-studio .party-mini-facts > span { color: var(--gs-paper); }
+.gs-studio .party-mini-intro .party-load-note { background: rgb(255 255 255 / .1); color: var(--gs-paper); }
 .gs-studio .party-mini-intro .party-practice-note { color: var(--gs-muted); }
 .gs-studio .party-practice-note strong { color: var(--gs-paper); }
 .gs-studio .party-ready-players > span { background: rgb(255 255 255 / .1); color: var(--gs-paper); }

@@ -26,6 +26,10 @@ Variante und Ansicht mit denselben Teilnehmenden (Bots nur in Testpartien mit
 Bots), aber mit eigenem Aufbau, und zählt nicht: keine Münzen, Punkte, Siege
 oder Duellpötte. Danach bestätigen alle erneut ihre Bereitschaft.
 
+Mit Unity-Darstellung starten Minispiel und Übungsrunde erst, wenn Unity auf
+allen Handys geladen ist; spätestens nach der Intro-Frist von 90 Sekunden
+startet das Minispiel trotzdem.
+
 Der erste Sturz halbiert die bis dahin erzielten Minispielpunkte (abrunden).
 Danach kann die Figur weitere Punkte sammeln. Der zweite Sturz beendet ihren
 Versuch; der zu diesem Zeitpunkt bestehende Punktestand bleibt stehen. Die

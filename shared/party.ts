@@ -47,7 +47,7 @@ export const MINIS: Record<MiniId, { name: string; seconds: number; instruction:
 export interface PartyPlayer { id: string; name: string; characterId?: CharacterId; bot?: boolean; position: number; supplies?: number[]; coins: number; trophies: number; wins: number; items: Item[]; shield: boolean; passive: boolean; walked?: number; lost?: number; duels?: number; spent?: number; found?: number }
 export interface MiniRun { ready: boolean; done: boolean; score: number; feedback: string; lastInput: number }
 /** `resultReady`: humans who confirmed the result; the game continues once all active humans have. */
-export interface PartyMini { resultReady?: string[]; id: MiniId; startAt: number; runs: Record<string, MiniRun>; arenaSeed?:number; arena?:ArenaState; match?: MatchState; /** Rendering and view chosen by the host (minigames with a choice only). */ look?: MiniLook; /** "Unity · Host rechnet": the player whose Unity scene simulates (the host who chose it). */ unityHost?: string; /** Practice rounds the host started before this minigame. */ practice?: PartyPractice }
+export interface PartyMini { resultReady?: string[]; id: MiniId; startAt: number; runs: Record<string, MiniRun>; arenaSeed?:number; arena?:ArenaState; match?: MatchState; /** Rendering and view chosen by the host (minigames with a choice only). */ look?: MiniLook; /** "Unity · Host rechnet": the player whose Unity scene simulates (the host who chose it). */ unityHost?: string; /** Practice rounds the host started before this minigame. */ practice?: PartyPractice; /** Players whose device still loads the game (Unity look); the start waits for them, see `miniLoading`. */ loading?: string[] }
 /**
  * Practice round started by the host in the intro: the same minigame, look and players as the
  * real game (bots only where the room has them), on its own layout; it never counts.
@@ -85,6 +85,8 @@ export type PartyAction =
   | { type: "next" } | { type: "ready" } | { type: "finish" } | { type: "resume" } | { type: "abort" }
   /** Host only (checked by the room): starts a practice round in the intro, `stop` ends it for everyone. */
   | { type: "practice"; stop?: boolean }
+  /** Each device for itself, before the start: its game (Unity) still loads (`true`) or is ready (`false`). */
+  | { type: "loading"; loading: boolean }
   | { type: "look"; renderer: MiniRenderer; view: MiniView };
 
 /** Older clients may still send `tempo`/`analog`; both are ignored. */
@@ -283,8 +285,20 @@ function settleDuel(g:PartyGame,now:number){
 }
 /** Seed of the running attempt: practice rounds get their own layout, so they never show the real game's draw. */
 function attemptSeed(m:PartyMini){const seed=m.arenaSeed??1;return m.practice?.active?(Math.imul((seed^m.practice.rounds)>>>0,2654435761)>>>0)||1:seed;}
+/**
+ * Active people whose device still loads the game. Only a Unity look waits for them (its build loads
+ * during the intro); the intro deadline starts the minigame anyway, Unity then falls back to the web view.
+ */
+export function miniLoading(g:PartyGame){
+  const m=g.mini;
+  if(!m?.loading?.length||!m.look||m.look.renderer==="web")return [];
+  return g.players.filter(p=>!p.passive&&!p.bot&&m.loading!.includes(p.id));
+}
+const everyoneReady=(g:PartyGame)=>g.players.filter(p=>!p.passive).every(p=>g.mini!.runs[p.id].ready);
+/** Starts once everyone is ready and the game has loaded on every device (rooms only). */
+const readyToStart=(g:PartyGame)=>g.online&&g.phase==="mini-intro"&&everyoneReady(g)&&!miniLoading(g).length;
 function startMini(g:PartyGame,now:number) {
-  const m=g.mini!,seed=attemptSeed(m);m.startAt=now+3000;
+  const m=g.mini!,seed=attemptSeed(m);m.startAt=now+3000;delete m.loading;
   if(isArenaId(m.id))m.arena=createArena(m.id,g.players.filter((p,i)=>!p.passive&&(g.online||i===g.localMiniIndex)).map(p=>({id:p.id,style:g.players.indexOf(p),characterId:p.characterId})),seed);
   // In a duel only the two duelists enter the match.
   const contenders=g.duel?g.players.filter(p=>p.id===g.duel!.challenger||p.id===g.duel!.opponent):g.players.filter(p=>!p.passive);
@@ -499,7 +513,18 @@ export function applyPartyAction(current:PartyGame,id:string,action:PartyAction,
     }
   }
   else if(action.type==="next"&&g.phase==="summary"){g.turn++;if(g.turn===g.order.length){g.turn=0;selectMini(g,now);}else startTurn(g,now);}
-  else if(action.type==="ready"&&g.phase==="mini-intro") {const m=g.mini!;if(!g.online&&id!==g.players[g.localMiniIndex].id)throw new Error("Bitte das Gerät weitergeben.");m.runs[id].ready=true;if(!g.online||g.players.filter(p=>!p.passive).every(p=>m.runs[p.id].ready))startMini(g,now);}
+  else if(action.type==="ready"&&g.phase==="mini-intro") {const m=g.mini!;if(!g.online&&id!==g.players[g.localMiniIndex].id)throw new Error("Bitte das Gerät weitergeben.");m.runs[id].ready=true;if(!g.online||readyToStart(g))startMini(g,now);}
+  else if(action.type==="loading"){
+    if(typeof action.loading!=="boolean")throw new Error("Ungültige Aktion.");
+    // Late reports (the minigame already started) change nothing.
+    const m=g.mini;
+    if(m&&(g.phase==="mini-intro"||g.phase==="mini-bet")){
+      const rest=(m.loading??[]).filter(other=>other!==id);
+      if(action.loading)rest.push(id);
+      if(rest.length)m.loading=rest;else delete m.loading;
+      if(readyToStart(g))startMini(g,now);
+    }
+  }
   else if(action.type==="look"&&g.phase==="mini-intro"){const look={renderer:action.renderer,view:action.view};if(!isMiniLook(g.mini!.id,look))throw new Error("Diese Ansicht gibt es für dieses Minispiel nicht.");
     // The host's Unity scene can only simulate for separate phones in a room.
     if(look.renderer==="unity-host"&&(!g.online||!g.players.find(p=>p.id===id&&!p.bot)))throw new Error("„Host rechnet“ gibt es nur online auf dem Handy des Hosts.");
@@ -507,7 +532,9 @@ export function applyPartyAction(current:PartyGame,id:string,action:PartyAction,
   else if(action.type==="practice"){const m=g.mini;
     if(action.stop!==undefined&&typeof action.stop!=="boolean")throw new Error("Ungültige Aktion.");
     if(action.stop){if(g.phase!=="mini-play"||!m?.practice?.active)throw new Error("Gerade läuft keine Übungsrunde.");endPractice(g,now);}
-    else{if(g.phase!=="mini-intro"||!m)throw new Error("Eine Übungsrunde startet nur vor dem Minispiel.");m.practice={active:true,rounds:(m.practice?.rounds??0)+1};startMini(g,now);}}
+    else{if(g.phase!=="mini-intro"||!m)throw new Error("Eine Übungsrunde startet nur vor dem Minispiel.");
+      const loading=miniLoading(g);if(loading.length)throw new Error(`Das Spiel lädt noch bei: ${loading.map(p=>p.name).join(", ")}.`);
+      m.practice={active:true,rounds:(m.practice?.rounds??0)+1};startMini(g,now);}}
   else if(action.type==="finish"&&g.phase==="mini-play"){if(g.duel&&id!==g.duel.challenger&&id!==g.duel.opponent)throw new Error("Du schaust beim Duell zu.");if(g.mini!.match){
     // Giving up leaves the match for good; the module ranks earlier leavers lower.
     const m=g.mini!;advanceMatch(m.match!,now-m.startAt);removeMatchPlayer(m.match!,id);m.runs[id].done=true;syncMatchRuns(g,now);
@@ -554,7 +581,8 @@ export function tickParty(current:PartyGame,now=Date.now()):PartyGame {
   }
   if(!g.online)return g;
   const p=activePartyPlayer(g);
-  if(g.phase==="mini-intro"&&now>=g.deadline){startMini(g,now);return g;}
+  // Also when the last loading device became passive or the host switched to the web view.
+  if(g.phase==="mini-intro"&&(now>=g.deadline||readyToStart(g))){startMini(g,now);return g;}
   if((g.deadline&&now>=g.deadline)||p.passive) {
     const defaults:Partial<Record<PartyPhase,PartyAction>>={turn:{type:"roll"},path:{type:"path",destination:partyPaths(g,p)[0]},supply:{type:"supply",buy:false},trophy:{type:"trophy",buy:false},shop:{type:"shop"},gift:{type:"gift",accept:false},duel:{type:"duel"},summary:{type:"next"}};
     const a=defaults[g.phase];if(a){const passive=p.passive;p.passive=false;const result=applyPartyAction(g,p.id,a,now);result.players.find(q=>q.id===p.id)!.passive=passive;return result;}

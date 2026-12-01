@@ -21,6 +21,8 @@ import { MiniLookSettings } from "../components/MiniLookSettings";
 import { UnityMatchHost } from "../components/UnityMatchHost";
 import { unityRelay } from "../unityMatch";
 import { preloadMatchWorld } from "../matches/registry";
+import { useUnityLoading } from "../components/useUnityLoading";
+import { webglAvailable } from "../lib/webgl";
 import { PartyPanel } from "../components/PartyPanel";
 import { PartyTestTools } from "../components/PartyTestTools";
 import { DuelChallenge, DuelResult } from "../components/PartyDuel";
@@ -77,6 +79,15 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   // A stop must not get lost: it is sent reliably and (see control) never inside the authority's 25-ms window.
   useEffect(()=>{if(panel&&game?.phase==="mini-play"&&!game.mini?.match)control(NEUTRAL_INPUT,true);},[panel]);
   useEffect(()=>()=>window.clearTimeout(controlTimer.current),[]);
+  // Unity look: this device tells the room while its game still loads; the start waits for every device.
+  const beforeStart=game?.phase==="mini-intro"||game?.phase==="mini-bet",unityLook=Boolean(game?.mini?.look&&game.mini.look.renderer!=="web");
+  const loadingHere=useUnityLoading(beforeStart&&unityLook&&webglAvailable(),game?.phaseId),reportedLoading=Boolean(game?.mini?.loading?.includes(profile.id));
+  // One attempt per intro and state: a refused report is not repeated in a loop.
+  const quietSend=useRef<(action:PartyAction)=>boolean>(()=>false),loadingReport=useRef("");
+  useEffect(()=>{
+    const key=`${game?.phaseId}:${loadingHere}`;
+    if(beforeStart&&!pending&&!game?.players.find(p=>p.id===profile.id)?.passive&&loadingHere!==reportedLoading&&loadingReport.current!==key&&quietSend.current({type:"loading",loading:loadingHere}))loadingReport.current=key;
+  },[loadingHere,reportedLoading,beforeStart,pending,game?.phaseId]);
 
   useEffect(()=>{
     if(!game)return;
@@ -111,10 +122,12 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   const moving=g.phase==="moving"||rolling||travelling,item=selectedItem===undefined?undefined:own.items[selectedItem];
   const compassTarget=shopFields(g).includes(destination)?destination:shopFields(g)[0];
   const seconds=g.deadline>0?Math.max(0,Math.ceil((g.deadline-now)/1000)):0;
-  function send(action:PartyAction) {
-    if(lock.current||!socket.connected||g.pausedAt&&action.type!=="resume"&&action.type!=="abort")return;
-    setError("");feedback();
-    lock.current=true;setPending(true);socket.timeout(8000).emit("party:action",{seq:(g.seq[profile.id]??0)+1,phaseId:g.phaseId,token:room.partyToken,action},(err:Error|null,response:{ok:boolean;data?:RoomState;error?:string})=>{lock.current=false;setPending(false);if(err||!response.ok||!response.data)setError(response?.error??"Der Server antwortet nicht. Die Verbindung wird wiederhergestellt.");else{if(response.data.partyGame?.serverTime)offset.current=response.data.partyGame.serverTime-Date.now();setRoom(response.data);}});
+  /** `quiet`: automatic reports (loading state) without tap feedback or error message. */
+  function send(action:PartyAction,quiet=false) {
+    if(lock.current||!socket.connected||g.pausedAt&&action.type!=="resume"&&action.type!=="abort")return false;
+    if(!quiet){setError("");feedback();}
+    lock.current=true;setPending(true);socket.timeout(8000).emit("party:action",{seq:(g.seq[profile.id]??0)+1,phaseId:g.phaseId,token:room.partyToken,action},(err:Error|null,response:{ok:boolean;data?:RoomState;error?:string})=>{lock.current=false;setPending(false);if(err||!response.ok||!response.data){if(!quiet)setError(response?.error??"Der Server antwortet nicht. Die Verbindung wird wiederhergestellt.");}else{if(response.data.partyGame?.serverTime)offset.current=response.data.partyGame.serverTime-Date.now();setRoom(response.data);}});
+    return true;
   }
   // Stick values may be dropped (volatile); taps and commands use the reliable channel.
   // The authority ignores control packets that arrive less than 25 ms after the previous one.
@@ -125,6 +138,7 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
     if(wait>0){controlTimer.current=window.setTimeout(()=>latestControl.current(input,reliable),wait);return;}
     controlAt.current=performance.now();controlSeq.current=Math.max(controlSeq.current,g.mini?.arena?.actors.find(a=>a.id===viewer)?.inputSeq??g.mini?.match?.players.find(p=>p.id===viewer)?.inputSeq??0)+1;(reliable?socket:socket.volatile).emit("party:control",{phaseId:g.phaseId,token:room.partyToken,seq:controlSeq.current,input});}
   latestControl.current=control;
+  quietSend.current=action=>send(action,true);
   // "Unity · Host rechnet": this phone's Unity scene reports snapshots (may be dropped), the end and failures (reliable).
   function unityReport(report:PartyUnityReport){if(!socket.connected||g.phase!=="mini-play")return;(report.done||report.fail?socket:socket.volatile).emit("party:unity",{phaseId:g.phaseId,token:room.partyToken,report});}
   const replaceControl=<label>Welches Item möchtest du ersetzen?<select value={replace} onChange={e=>setReplace(Number(e.target.value))}>{p.items.map((item,i)=><option value={i} key={i}>{ITEMS[item].name}</option>)}</select></label>;

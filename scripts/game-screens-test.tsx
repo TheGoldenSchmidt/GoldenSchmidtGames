@@ -154,6 +154,13 @@ for(const mode of ["free-minigame","goldenschmidt"] as const) {
   assert.match(result,/Zurück zu GSG/);assert.doesNotMatch(result,/Die Insel feiert|Trophäen/);
   assert.match(renderToString(<MinigameSettings mode={mode} players={2} disabled={false} onChange={exit}/>),mode==="goldenschmidt"?/Anzahl Minispiele/:/<span>Minispiel<\/span><select>/);
 }
+{
+  // Unity-Darstellung: Die Intro nennt, bei wem das Spiel noch lädt; so lange startet auch keine Übungsrunde.
+  const loadingRoom:RoomState={...room,config:{...room.config,gameId:"free-minigame"}};
+  loadingRoom.partyGame=applyPartyAction(createPartyGame(players,undefined,true,7,100000,"free-minigame",{miniId:"sumo"}),"b",{type:"loading",loading:true},100000);
+  const html=renderToString(<PartyGameScreen profile={profile} initialRoom={loadingRoom} onExit={exit}/>).replaceAll("<!-- -->","");
+  assert.match(html,/Das Spiel lädt noch bei: Ben/);assert.match(html,/Ben<small> · lädt<\/small>/);assert.match(html,/disabled="">Übungsrunde für alle starten</);
+}
 // Ohne beforeinstallprompt muss die Installationshilfe trotzdem erreichbar bleiben.
 const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");

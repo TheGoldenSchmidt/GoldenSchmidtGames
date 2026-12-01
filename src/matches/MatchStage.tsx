@@ -8,14 +8,7 @@ import { preloadFigures } from "../figures/catalog";
 import { playSfx, setSoundEnabled, soundEnabled, unlockSound, vibrate } from "./sfx";
 import { measureEnabled, MeasurePanel } from "./MeasurePanel";
 import { hasUnityMatch, isUnityHost } from "../unityMatch";
-
-/** True when this browser can create a WebGL context (checked once). */
-let webgl: boolean | undefined;
-function webglAvailable() {
-  if (webgl !== undefined) return webgl;
-  try { const c = document.createElement("canvas"); webgl = !!(c.getContext("webgl2") ?? c.getContext("webgl")); } catch { webgl = false; }
-  return webgl;
-}
+import { webglAvailable } from "../lib/webgl";
 
 /**
  * `menu`: actions for the HUD menu (give up, leave or end a practice round); `doneActions`:

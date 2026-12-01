@@ -89,6 +89,31 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
   });
 }
 
+// Intro sequence: a few seconds of the level with bots, only on this phone; afterwards the picture with a replay button.
+for (const motion of ["no-preference", "reduce"] as const) test(`Intro-Spielszene (${motion}): Floor is Lava zeigt das Level mit Bots, ohne den Raum zu berühren`, async ({ page }, testInfo) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ reducedMotion: motion });
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "lava" });
+  try {
+    const teaser = page.locator(".mini-teaser"), replay = teaser.getByRole("button", { name: "Spielszene ansehen", exact: true });
+    const height = (await teaser.boundingBox())!.height;
+    // With reduced motion it plays only on request.
+    if (motion === "reduce") { await expect(teaser).toHaveAttribute("data-state", "done"); await replay.tap(); }
+    await expect(teaser).toHaveAttribute("data-state", "playing", { timeout: 30000 });
+    await expect(page.getByRole("img", { name: "Spielszene: Floor is Lava", exact: true })).toHaveAttribute("data-webgl", "ready");
+    await page.waitForTimeout(2000);
+    await page.screenshot({ path: testInfo.outputPath(`teaser-lava-${motion}.png`) });
+    // Played on this phone only: the room still waits in the intro, without a match.
+    const g = (await session.state()).partyGame!;
+    expect(g.phase).toBe("mini-intro"); expect(g.mini!.match).toBeUndefined();
+    await expect(replay).toBeVisible({ timeout: 40000 });
+    // Same height before, during and after: the buttons below never move.
+    expect((await teaser.boundingBox())!.height).toBe(height);
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
 test("Quick Draw: Übungsrunde mit allen im Raum, danach Fehlstart vor dem Signal", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "quickdraw" });
