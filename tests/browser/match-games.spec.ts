@@ -1,7 +1,7 @@
 import { selectLobbyGame } from "./select-lobby-game";
 import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect, type Page } from "@playwright/test";
-import { matchStarted, onlineSession } from "./party-session";
+import { botRoomMini, matchStarted, onlineSession } from "./party-session";
 import type { MatchState } from "../../shared/matches/types";
 import type { QuickDrawGame } from "../../shared/matches/quickDraw";
 import type { TrailsGame } from "../../shared/matches/lightTrails";
@@ -89,18 +89,47 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
   });
 }
 
-test("Quick Draw: Fehlstart vor dem Signal und Übung gegen Bots", async ({ page }, testInfo) => {
+// Intro sequence: a few seconds of the level with bots, only on this phone; afterwards the picture with a replay button.
+for (const motion of ["no-preference", "reduce"] as const) test(`Intro-Spielszene (${motion}): Floor is Lava zeigt das Level mit Bots, ohne den Raum zu berühren`, async ({ page }, testInfo) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ reducedMotion: motion });
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "lava" });
+  try {
+    const teaser = page.locator(".mini-teaser"), replay = teaser.getByRole("button", { name: "Spielszene ansehen", exact: true });
+    const height = (await teaser.boundingBox())!.height;
+    // With reduced motion it plays only on request.
+    if (motion === "reduce") { await expect(teaser).toHaveAttribute("data-state", "done"); await replay.tap(); }
+    await expect(teaser).toHaveAttribute("data-state", "playing", { timeout: 30000 });
+    await expect(page.getByRole("img", { name: "Spielszene: Floor is Lava", exact: true })).toHaveAttribute("data-webgl", "ready");
+    await page.waitForTimeout(2000);
+    await page.screenshot({ path: testInfo.outputPath(`teaser-lava-${motion}.png`) });
+    // Played on this phone only: the room still waits in the intro, without a match.
+    const g = (await session.state()).partyGame!;
+    expect(g.phase).toBe("mini-intro"); expect(g.mini!.match).toBeUndefined();
+    await expect(replay).toBeVisible({ timeout: 40000 });
+    // Same height before, during and after: the buttons below never move.
+    expect((await teaser.boundingBox())!.height).toBe(height);
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
+test("Quick Draw: Übungsrunde mit allen im Raum, danach Fehlstart vor dem Signal", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "quickdraw" });
   try {
-    await page.getByRole("button", { name: "Erst kurz üben", exact: true }).tap();
-    const dialog = page.getByRole("dialog", { name: "Übung: Quick Draw" });
-    await expect(dialog.locator(".match-stage canvas")).toBeVisible();
-    await expect(dialog.locator(".match-standings li")).toHaveCount(2);
+    // Only the host starts the practice round: the same game with both people in the room, no bots.
+    await page.getByRole("button", { name: "Übungsrunde für alle starten", exact: true }).tap();
+    await expect(page.locator(".match-stage canvas")).toBeVisible();
+    await expect(page.locator(".match-standings li")).toHaveCount(2);
+    await expect(page.locator(".match-hud h2")).toContainText("Übung · zählt nicht");
+    expect((await session.state()).partyGame!.mini!.match!.players.map(p => [p.id, p.bot])).toEqual(session.ids.map(id => [id, undefined]));
     await page.screenshot({ path: testInfo.outputPath("practice.png") });
-    // Full screen: the practice closes through the minigame menu.
-    await dialog.locator(".match-menu summary").tap();
-    await dialog.getByRole("button", { name: "Übung schließen" }).first().tap();
+    // Full screen: the host ends the practice round for everyone through the minigame menu.
+    await page.locator(".match-menu summary").tap();
+    await page.getByRole("button", { name: "Übung für alle beenden", exact: true }).tap();
+    await expect(page.getByText("Übungsrunde vorbei", { exact: false })).toBeVisible();
+    expect((await session.state()).partyGame!.competition!.history).toEqual([]);
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
     await matchStarted(page);
@@ -112,30 +141,24 @@ test("Quick Draw: Fehlstart vor dem Signal und Übung gegen Bots", async ({ page
   } finally { session.close(); }
 });
 
-test("Übung: Noch einmal üben startet ein frisches Spiel mit neuer Bühne", async ({ page }, testInfo) => {
+test("Übungsrunde: Noch eine Übungsrunde startet ein frisches Spiel mit neuer Bühne", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "trails" });
   try {
-    await page.clock.install();
-    await page.getByRole("button", { name: "Erst kurz üben", exact: true }).tap();
-    const dialog = page.getByRole("dialog", { name: "Übung: Light Trails" });
-    await expect(dialog.locator(".match-countdown")).toBeVisible();
-    // Bis zum Ende der Übung vorspulen.
-    await page.clock.runFor(4000);
-    await page.clock.fastForward("03:00"); await page.clock.runFor(300);
-    const again = dialog.locator(".match-done").getByRole("button", { name: "Noch einmal üben", exact: true });
-    await expect(again).toBeVisible();
-    await expect(dialog.locator(".match-done")).toBeVisible();
-    const oldCanvas = await dialog.locator(".match-stage canvas").elementHandle();
-    await again.tap();
-    // Neue Bühne: Countdown, kein altes Ergebnis, frische Zeichenfläche (alte Momentaufnahmen und Tippzähler verworfen).
-    await expect(dialog.locator(".match-done")).toHaveCount(0);
-    await expect(dialog.locator(".match-countdown")).toBeVisible();
-    expect(await oldCanvas!.evaluate(e => e.isConnected)).toBe(false);
-    await page.clock.runFor(3500);
-    await expect(dialog.locator(".match-countdown")).toHaveCount(0);
-    await expect(dialog.getByRole("status").first()).toContainText(/Durchgang 1/);
+    await page.getByRole("button", { name: "Übungsrunde für alle starten", exact: true }).tap();
+    await matchStarted(page);
+    // The other person leaves the practice: it ends for everyone and nothing counts.
+    await session.action({ type: "finish" }, session.ids[1]);
+    await expect(page.getByText("Übungsrunde vorbei", { exact: false })).toBeVisible();
+    expect((await session.state()).partyGame!.competition!.history).toEqual([]);
+    await page.getByRole("button", { name: "Noch eine Übungsrunde starten", exact: true }).tap();
+    // New stage: countdown, no old result, the first heat again.
+    await expect(page.locator(".match-done")).toHaveCount(0);
+    await expect(page.locator(".match-countdown")).toBeVisible();
+    await matchStarted(page);
+    await expect(page.locator(".match-hud p[role=status]")).toContainText(/Durchgang 1/);
+    expect((await session.state()).partyGame!.mini!.practice).toMatchObject({ active: true, rounds: 2 });
     await page.screenshot({ path: testInfo.outputPath("practice-again.png") });
     expect(errors).toEqual([]);
   } finally { session.close(); }
@@ -436,30 +459,28 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Floor is Lava 2
   } finally { session.close(); }
 });
 
-for (const motion of ["no-preference", "reduce"] as const) test(`Floor is Lava 2.5D (${motion}): Schubsen, Springen, Durchfallen und Lava ohne Rückkehr in der Übung`, async ({ page }, testInfo) => {
-  // Same rules locally against a bot (no network): the buttons' cooldown ring shows accepted actions.
-  // Software rendering of the full-screen 3D view is slow here; the practice may need a second run.
-  test.setTimeout(120000);
+for (const motion of ["no-preference", "reduce"] as const) test(`Floor is Lava 2.5D (${motion}): Schubsen, Springen, Durchfallen und Lava ohne Rückkehr in der Übungsrunde`, async ({ page }, testInfo) => {
+  // Alone against a bot: the host starts a practice round in the web view, the bot practises along like in the real game.
+  // The buttons' cooldown ring shows accepted actions. Software rendering of the full-screen 3D view is slow here; the practice may need a second round.
+  test.setTimeout(150000);
   await page.emulateMedia({ reducedMotion: motion });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "lava" });
-  try {
-    await page.getByRole("button", { name: "Erst kurz üben", exact: true }).tap();
-    const dialog = page.getByRole("dialog", { name: "Übung: Floor is Lava" }), status = dialog.locator(".match-hud p[role=status]");
-    await expect(dialog.locator(".match-countdown")).toHaveCount(0, { timeout: 15000 });
-    // One life per round: a round ends as soon as the own figure is in the lava, so act at the start of a round.
-    // A slow page may miss every chance in the short practice: then practise again (the restart is part of the flow).
-    const again = dialog.locator(".match-done").getByRole("button", { name: "Noch einmal üben", exact: true });
-    const cooling = async (name: string) => { const button = dialog.getByRole("button", { name, exact: true }); await expect.poll(async () => { if (await again.count()) { await again.tap(); return false; } if (await button.evaluate(e => e.classList.contains("is-cooling"))) return true; await button.tap({ force: true }); return false; }, { timeout: 45000, intervals: [100] }).toBe(true); };
-    await cooling("Schubsen");
-    await cooling("Springen");
-    await page.screenshot({ path: testInfo.outputPath(`lava-practice-actions-${motion}.png`) });
-    // Standing still: the slab crumbles, the figure drops a floor and finally lands in the lava – out until the next round.
-    await expect(status).toContainText("raus", { timeout: 15000 });
-    await page.screenshot({ path: testInfo.outputPath(`lava-practice-out-${motion}.png`) });
-    // No return within the round; the next round (if any) brings the figure back into play.
-    const round = Number((await status.textContent())!.match(/Runde (\d)/)![1]);
-    if (round < 3) await expect(status).toContainText(new RegExp(`Runde ${round + 1}/3 · \\d+ s · Etage`), { timeout: 15000 });
-  } finally { session.close(); }
+  await botRoomMini(page, "lava", true);
+  await page.getByRole("button", { name: "Übungsrunde für alle starten", exact: true }).tap();
+  const status = page.locator(".match-hud p[role=status]");
+  await expect(page.locator(".match-countdown")).toHaveCount(0, { timeout: 15000 });
+  // One life per round: a round ends as soon as the own figure is in the lava, so act at the start of a round.
+  // A slow page may miss every chance in the short practice: then the host starts another practice round.
+  const again = page.getByRole("button", { name: "Noch eine Übungsrunde starten", exact: true });
+  const cooling = async (name: string) => { const button = page.getByRole("button", { name, exact: true }); await expect.poll(async () => { if (await again.count()) { await again.tap(); return false; } if (!await button.count()) return false; if (await button.evaluate(e => e.classList.contains("is-cooling"))) return true; await button.tap({ force: true }); return false; }, { timeout: 45000, intervals: [100] }).toBe(true); };
+  await cooling("Schubsen");
+  await cooling("Springen");
+  await page.screenshot({ path: testInfo.outputPath(`lava-practice-actions-${motion}.png`) });
+  // Standing still: the slab crumbles, the figure drops a floor and finally lands in the lava – out until the next round.
+  await expect(status).toContainText("raus", { timeout: 15000 });
+  await page.screenshot({ path: testInfo.outputPath(`lava-practice-out-${motion}.png`) });
+  // No return within the round; the next round (if any) brings the figure back into play.
+  const round = Number((await status.textContent())!.match(/Runde (\d)/)![1]);
+  if (round < 3) await expect(status).toContainText(new RegExp(`Runde ${round + 1}/3 · \\d+ s · Etage`), { timeout: 15000 });
 });
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Sumo Smash 2.5D (${motion}): animierte Figuren, Kamera rahmt alle, Stoß`, async ({ page }, testInfo) => {
@@ -878,19 +899,18 @@ test("Neon Racer – Kippen: im Hochformat gedrehtes Querformat, Kippen lenkt, o
   } finally { session.close(); }
 });
 
-test("Schneeballschlacht-Übung: Kamera startet hinter der Figur mit Blick zur Mitte, Gegner in Sicht wird markiert", async ({ page }, testInfo) => {
-  test.setTimeout(90000);
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "snowball" });
-  try {
-    await page.getByRole("button", { name: "Erst kurz üben", exact: true }).tap();
-    const world = page.getByRole("dialog", { name: "Übung: Schneeballschlacht" }).locator(".match-world");
-    await expect(world).toHaveAttribute("data-webgl", "ready", { timeout: 20000 });
-    // Start in the corner, facing the centre: the camera looks the same way (not at the arena wall).
-    await expect.poll(async () => Number(await world.getAttribute("data-yaw"))).toBeCloseTo(Math.atan2(1, -1), 1); // headingOf(fx, fy) for the facing (1, 1)
-    await page.screenshot({ path: testInfo.outputPath("snow-practice-start.png") });
-    await expect.poll(async () => await world.getAttribute("data-lock") ?? "", { timeout: 60000, intervals: [100] }).not.toBe("");
-    await page.screenshot({ path: testInfo.outputPath("snow-practice-lock.png") });
-  } finally { session.close(); }
+test("Schneeballschlacht-Übungsrunde: Kamera startet hinter der Figur mit Blick zur Mitte, Gegner in Sicht wird markiert", async ({ page }, testInfo) => {
+  test.setTimeout(120000);
+  // Alone against a bot: the host starts the practice round in the web view.
+  await botRoomMini(page, "snowball", true);
+  await page.getByRole("button", { name: "Übungsrunde für alle starten", exact: true }).tap();
+  const world = page.locator(".match-world");
+  await expect(world).toHaveAttribute("data-webgl", "ready", { timeout: 20000 });
+  // Start in the corner, facing the centre: the camera looks the same way (not at the arena wall).
+  await expect.poll(async () => Number(await world.getAttribute("data-yaw"))).toBeCloseTo(Math.atan2(1, -1), 1); // headingOf(fx, fy) for the facing (1, 1)
+  await page.screenshot({ path: testInfo.outputPath("snow-practice-start.png") });
+  await expect.poll(async () => await world.getAttribute("data-lock") ?? "", { timeout: 60000, intervals: [100] }).not.toBe("");
+  await page.screenshot({ path: testInfo.outputPath("snow-practice-lock.png") });
 });
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Schneeballschlacht 3D (${motion}): Zielen zeigt die Wurflinie, Loslassen wirft, Antippen formt und wirft`, async ({ page }, testInfo) => {

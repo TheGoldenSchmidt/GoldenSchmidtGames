@@ -266,3 +266,27 @@ for (const [miniId, name] of [["tuerenlotto", "Türenlotto"], ["standhaft", "Sta
     expect(errors).toEqual([]);
   } finally { clearInterval(hopping); session.close(); }
 });
+
+// The room starts only once Unity has loaded on every phone: the intro says for whom it waits.
+test("Unity-Darstellung: Der Start wartet, bis Unity auf jedem Handy geladen ist", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(240000);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "sumo" });
+  try {
+    // This phone still loads the Unity build and tells the room; everyone is ready, the intro still waits.
+    await expect.poll(async () => (await session.state()).partyGame!.mini!.loading ?? []).toContain(session.ids[0]);
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await expect(page.getByRole("status").filter({ hasText: "Das Spiel lädt noch bei: dir" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Übungsrunde für alle starten", exact: true })).toBeDisabled();
+    expect((await session.state()).partyGame!.phase).toBe("mini-intro");
+    await page.screenshot({ path: info.outputPath("unity-loading-wait.png") });
+    // Unity is ready here: the minigame starts by itself with the normal countdown.
+    await unityLoaded(page);
+    await expect.poll(async () => (await session.state()).partyGame!.phase, { timeout: 30000 }).toBe("mini-play");
+    expect((await session.state()).partyGame!.mini!.loading).toBeUndefined();
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});

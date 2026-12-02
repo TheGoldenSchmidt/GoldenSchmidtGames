@@ -142,7 +142,7 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
     if(tray&&(document.hidden||time-lastTick<1000/30)){frame=requestAnimationFrame(animate);return;}
     lastTick=tray?time-(time-lastTick)%(1000/30):time;
     // Camera easing uses elapsed time, including slow full-screen WebGL frames.
-    const dt=Math.min(.25,(time-last)/1000);last=time;if(document.body.dataset.partyPractice){frame=requestAnimationFrame(animate);return;}const state=read(),g=state.game;
+    const dt=Math.min(.25,(time-last)/1000);last=time;const state=read(),g=state.game;
     if(state.now!==clockNow){clockNow=state.now;clockAt=time;}
     const visualNow=g.pausedAt?state.now:state.now+Math.min(100,Math.max(0,time-clockAt));
     const movement=g.movement,progress=movement?T.MathUtils.clamp((visualNow-movement.departAt)/(movement.arriveAt-movement.departAt),0,1):0;

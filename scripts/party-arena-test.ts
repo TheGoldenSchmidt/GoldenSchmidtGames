@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { ACTION_MINI_IDS, advanceArena, ARENA_META, bridgeCenter, checkedInput, createArena, NEUTRAL_INPUT, setArenaControl, type ArenaId, type ArenaState } from "../shared/partyArena";
-import { applyPartyAction, applyPartyControl, createPartyGame, createPartyPractice, publicParty, tickParty } from "../shared/party";
+import { applyPartyAction, applyPartyControl, createPartyGame, createSoloMini, publicParty, tickParty } from "../shared/party";
 import { tiltAxes } from "../src/lib/partyTilt";
 
 const make=(id:ArenaId)=>createArena(id,[{id:"a",style:0},{id:"b",style:1}],1234);
@@ -37,7 +37,7 @@ for(const mini of ACTION_MINI_IDS){
   const first=run();assert.deepEqual(first,run(),`${mini}: deterministischer Replay`);assert.ok(first.actors.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&Number.isFinite(p.y)&&p.score>=0));
 }
 // Input validation and scoring through the actual party reducer.
-let game=createPartyPractice("dash",100000),start=game.mini!.startAt;
+let game=createSoloMini("dash",100000),start=game.mini!.startAt;
 assert.throws(()=>applyPartyControl(game,"practice",NEUTRAL_INPUT,1,start-1));assert.throws(()=>applyPartyControl(game,"spectator",NEUTRAL_INPUT,1,start+1));
 game=applyPartyControl(game,"practice",{...NEUTRAL_INPUT,x:1},1,start+100);game=tickParty(game,start+300);assert.ok(game.mini!.runs.practice.lastInput>0);assert.ok(game.mini!.arena!.actors[0].x>0);
 game.pausedAt=start+300;const paused=structuredClone(game.mini!.arena);game=tickParty(game,start+5000);assert.deepEqual(game.mini!.arena,paused);assert.throws(()=>applyPartyControl(game,"practice",NEUTRAL_INPUT,2,start+5000));

@@ -4,10 +4,10 @@ import { RollItUpBoard } from "../components/RollItUpBoard";
 import { fieldName, goalField, hasFullSet, partyBoard, partyPaths, shopFields, stationAt } from "../../shared/partyBoard";
 import { getGame } from "../../shared/games";
 import { MinigameBetting, MinigameResults, MinigameScoreboard, RoundTrack } from "../components/MinigameCompetition";
-import {PartyTrophyGoal,PartyCoinReward,type MiniReward} from "../components/PartyProgress";
+import {PartyTrophyGoal,PartyCoinReward,PartyPracticeGoals,type MiniReward} from "../components/PartyProgress";
 import {CharacterAvatar} from "../components/CharacterAvatar";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { activePartyPlayer, type PartyGame, fieldLabel, isFinalStretch, ITEMS, ITEM_IDS, MAX_TROPHIES_PER_VISIT, partyMiniResults, partyStanding, TROPHY_PRICE, type MiniId, type PartyAction, type PartyUnityReport } from "../../shared/party";
+import { activePartyPlayer, type PartyGame, fieldLabel, isFinalStretch, ITEMS, ITEM_IDS, MAX_TROPHIES_PER_VISIT, partyMiniResults, partyStanding, TROPHY_PRICE, type PartyAction, type PartyUnityReport } from "../../shared/party";
 import { PartyFinalStretchCall, PartyIslandFinale } from "../components/PartyFinale";
 import { NEUTRAL_INPUT, type ArenaInput, type ArenaState } from "../../shared/partyArena";
 import type { MatchInput, MatchState } from "../../shared/matches/types";
@@ -16,11 +16,13 @@ import { PartyBoard } from "../components/PartyBoard";
 import { Celebration } from "../components/PartyArt";
 import { PartyMiniIntro, PartyMiniResults } from "../components/PartyMiniViews";
 import { PartyDice } from "../components/PartyDice";
-import { PartyMini, PartyPractice } from "../components/PartyMini";
+import { PartyMini } from "../components/PartyMini";
 import { MiniLookSettings } from "../components/MiniLookSettings";
 import { UnityMatchHost } from "../components/UnityMatchHost";
 import { unityRelay } from "../unityMatch";
 import { preloadMatchWorld } from "../matches/registry";
+import { useUnityLoading } from "../components/useUnityLoading";
+import { webglAvailable } from "../lib/webgl";
 import { PartyPanel } from "../components/PartyPanel";
 import { PartyTestTools } from "../components/PartyTestTools";
 import { DuelChallenge, DuelResult } from "../components/PartyDuel";
@@ -43,7 +45,7 @@ function pathPreview(game:PartyGame,steps:number,destination:number) {
 export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=false}:{profile:GuestProfile;initialRoom:RoomState;onExit:()=>void;onLobby?:()=>void;unityBoard?:boolean}) {
   const [room,setRoom]=useState(initialRoom);
   const [miniReward,setMiniReward]=useState<MiniReward>();
-  const [now,setNow]=useState(Date.now()),[error,setError]=useState(""),[pending,setPending]=useState(false),[practice,setPractice]=useState<MiniId>();
+  const [now,setNow]=useState(Date.now()),[error,setError]=useState(""),[pending,setPending]=useState(false);
   const [replace,setReplace]=useState(0),[target,setTarget]=useState(""),[destination,setDestination]=useState(6),[selectedItem,setSelectedItem]=useState<number>();
   const [sound,setSound]=useState(false),[haptics,setHaptics]=useState(true),[rolling,setRolling]=useState(false),[travelling,setTravelling]=useState(false);
   const [panel,setPanel]=useState<"inventory"|"collection"|"menu"|"journal">();
@@ -64,7 +66,7 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
     socket.on("room:updated",update);socket.on("party:arena",arena);socket.on("party:match",match);socket.on("party:unity-input",unityInput);socket.on("party:unity-snap",unitySnap);
     return()=>{socket.off("room:updated",update);socket.off("party:arena",arena);socket.off("party:match",match);socket.off("party:unity-input",unityInput);socket.off("party:unity-snap",unitySnap);};
   },[initialRoom.code,profile.id]);
-  useEffect(()=>{setError("");setReplace(0);setPractice(undefined);setSelectedItem(undefined);if(game?.phase==="mini-intro"){if(game.mini?.match)preloadMatchWorld(game.mini.match.id,game.players.map(p=>p.characterId));else void import("../three/arenaWorld");}},[game?.phaseId,game?.itemUsed]);
+  useEffect(()=>{setError("");setReplace(0);setSelectedItem(undefined);if(game?.phase==="mini-intro"){if(game.mini?.match)preloadMatchWorld(game.mini.match.id,game.players.map(p=>p.characterId));else void import("../three/arenaWorld");}},[game?.phaseId,game?.itemUsed]);
   useEffect(()=>{setPanel(undefined);},[game?.phase==="mini-play",game?.phase==="aborted",game?.phase==="finished",game?.itemUsed]);
   useEffect(()=>{
     if(lastDice.current===diceKey)return;
@@ -77,6 +79,15 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   // A stop must not get lost: it is sent reliably and (see control) never inside the authority's 25-ms window.
   useEffect(()=>{if(panel&&game?.phase==="mini-play"&&!game.mini?.match)control(NEUTRAL_INPUT,true);},[panel]);
   useEffect(()=>()=>window.clearTimeout(controlTimer.current),[]);
+  // Unity look: this device tells the room while its game still loads; the start waits for every device.
+  const beforeStart=game?.phase==="mini-intro"||game?.phase==="mini-bet",unityLook=Boolean(game?.mini?.look&&game.mini.look.renderer!=="web");
+  const loadingHere=useUnityLoading(beforeStart&&unityLook&&webglAvailable(),game?.phaseId),reportedLoading=Boolean(game?.mini?.loading?.includes(profile.id));
+  // One attempt per intro and state: a refused report is not repeated in a loop.
+  const quietSend=useRef<(action:PartyAction)=>boolean>(()=>false),loadingReport=useRef("");
+  useEffect(()=>{
+    const key=`${game?.phaseId}:${loadingHere}`;
+    if(beforeStart&&!pending&&!game?.players.find(p=>p.id===profile.id)?.passive&&loadingHere!==reportedLoading&&loadingReport.current!==key&&quietSend.current({type:"loading",loading:loadingHere}))loadingReport.current=key;
+  },[loadingHere,reportedLoading,beforeStart,pending,game?.phaseId]);
 
   useEffect(()=>{
     if(!game)return;
@@ -98,6 +109,8 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   useEffect(()=>{if(g.mini?.look?.renderer==="unity"||g.mini?.look?.renderer==="unity-host")setUnityHost(true);},[g.mini?.look?.renderer]);
   const m=projected.mini,standings=partyStanding(g),busy=pending;
   const competition=g.competition;
+  // Practice round started by the host: same game, look and players; nothing counts.
+  const practising=Boolean(m?.practice?.active&&g.phase==="mini-play");
   // Online rooms return to their lobby after the end; leaving the room happens there.
   const over=["finished","aborted"].includes(g.phase);
   const tray=g.mode==="roll-it-up", board=partyBoard(g), station=tray?stationAt(g,p.position):undefined;
@@ -109,10 +122,12 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   const moving=g.phase==="moving"||rolling||travelling,item=selectedItem===undefined?undefined:own.items[selectedItem];
   const compassTarget=shopFields(g).includes(destination)?destination:shopFields(g)[0];
   const seconds=g.deadline>0?Math.max(0,Math.ceil((g.deadline-now)/1000)):0;
-  function send(action:PartyAction) {
-    if(lock.current||!socket.connected||g.pausedAt&&action.type!=="resume"&&action.type!=="abort")return;
-    setError("");feedback();
-    lock.current=true;setPending(true);socket.timeout(8000).emit("party:action",{seq:(g.seq[profile.id]??0)+1,phaseId:g.phaseId,token:room.partyToken,action},(err:Error|null,response:{ok:boolean;data?:RoomState;error?:string})=>{lock.current=false;setPending(false);if(err||!response.ok||!response.data)setError(response?.error??"Der Server antwortet nicht. Die Verbindung wird wiederhergestellt.");else{if(response.data.partyGame?.serverTime)offset.current=response.data.partyGame.serverTime-Date.now();setRoom(response.data);}});
+  /** `quiet`: automatic reports (loading state) without tap feedback or error message. */
+  function send(action:PartyAction,quiet=false) {
+    if(lock.current||!socket.connected||g.pausedAt&&action.type!=="resume"&&action.type!=="abort")return false;
+    if(!quiet){setError("");feedback();}
+    lock.current=true;setPending(true);socket.timeout(8000).emit("party:action",{seq:(g.seq[profile.id]??0)+1,phaseId:g.phaseId,token:room.partyToken,action},(err:Error|null,response:{ok:boolean;data?:RoomState;error?:string})=>{lock.current=false;setPending(false);if(err||!response.ok||!response.data){if(!quiet)setError(response?.error??"Der Server antwortet nicht. Die Verbindung wird wiederhergestellt.");}else{if(response.data.partyGame?.serverTime)offset.current=response.data.partyGame.serverTime-Date.now();setRoom(response.data);}});
+    return true;
   }
   // Stick values may be dropped (volatile); taps and commands use the reliable channel.
   // The authority ignores control packets that arrive less than 25 ms after the previous one.
@@ -123,6 +138,7 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
     if(wait>0){controlTimer.current=window.setTimeout(()=>latestControl.current(input,reliable),wait);return;}
     controlAt.current=performance.now();controlSeq.current=Math.max(controlSeq.current,g.mini?.arena?.actors.find(a=>a.id===viewer)?.inputSeq??g.mini?.match?.players.find(p=>p.id===viewer)?.inputSeq??0)+1;(reliable?socket:socket.volatile).emit("party:control",{phaseId:g.phaseId,token:room.partyToken,seq:controlSeq.current,input});}
   latestControl.current=control;
+  quietSend.current=action=>send(action,true);
   // "Unity · Host rechnet": this phone's Unity scene reports snapshots (may be dropped), the end and failures (reliable).
   function unityReport(report:PartyUnityReport){if(!socket.connected||g.phase!=="mini-play")return;(report.done||report.fail?socket:socket.volatile).emit("party:unity",{phaseId:g.phaseId,token:room.partyToken,report});}
   const replaceControl=<label>Welches Item möchtest du ersetzen?<select value={replace} onChange={e=>setReplace(Number(e.target.value))}>{p.items.map((item,i)=><option value={i} key={i}>{ITEMS[item].name}</option>)}</select></label>;
@@ -186,9 +202,10 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
         {competition&&g.mode==="goldenschmidt"&&g.phase==="mini-intro"&&<><RoundTrack game={g}/>{Object.values(competition.scores).some(Boolean)&&<MinigameScoreboard game={g}/>}</>}
         {g.phase==="mini-bet"&&<MinigameBetting key={g.phaseId} game={g} viewer={viewer} busy={busy||Boolean(g.pausedAt)} send={send}/>}
         {competition&&["mini-result","finished"].includes(g.phase)&&<MinigameResults game={g} viewer={viewer} host={host} busy={busy||Boolean(g.pausedAt)} send={send} onExit={onLobby??onExit} exitLabel={onLobby?"Zurück zur Lobby":"Zurück zu GSG"}/>}
-        {g.phase==="mini-intro"&&m&&<PartyMiniIntro game={g} viewer={viewer} busy={busy} send={send} onPractice={()=>setPractice(m.id)} onLook={host||!g.online?()=>setPanel("menu"):undefined}/>}
-        {g.phase==="mini-play"&&m&&<><div className="party-mini-player"><CharacterAvatar id={own.characterId}/>{own.name}<small>{g.duel?(viewer===g.duel.challenger||viewer===g.duel.opponent?`Duell um ${g.duel.stake*2} Münzen`:"Du schaust beim Duell zu"):"Alle spielen gleichzeitig"}</small></div><PartyMini game={projected} id={viewer} now={g.pausedAt||now} send={send} control={control} unityReport={unityReport} busy={!socket.connected||own.passive||Boolean(g.pausedAt)||Boolean(panel)} matchUi={{note:g.duel?(viewer===g.duel.challenger||viewer===g.duel.opponent?`Duell um ${g.duel.stake*2} Münzen`:"Du schaust beim Duell zu"):undefined,
-          menu:<>{!m.runs[viewer]?.done&&(m.match?<><p>Du scheidest aus diesem Spiel aus und landest hinter allen, die noch spielen.</p><button type="button" disabled={busy} onClick={()=>send({type:"finish"})}>Jetzt aufgeben</button></>:<><p>Deine bisher erspielten Punkte zählen.</p><button type="button" disabled={busy} onClick={()=>send({type:"finish"})}>Versuch beenden</button></>)}<button type="button" className="is-quiet" onClick={()=>setPanel("menu")} aria-haspopup="dialog">Spielmenü öffnen</button></>}}/></>}
+        {g.phase==="mini-intro"&&m&&<PartyMiniIntro game={g} viewer={viewer} busy={busy} send={send} host={host||!g.online}/>}
+        {g.phase==="mini-play"&&m&&<><div className="party-mini-player"><CharacterAvatar id={own.characterId}/>{own.name}<small>{practising?"Übungsrunde · zählt nicht":g.duel?(viewer===g.duel.challenger||viewer===g.duel.opponent?`Duell um ${g.duel.stake*2} Münzen`:"Du schaust beim Duell zu"):"Alle spielen gleichzeitig"}</small></div>{practising&&<PartyPracticeGoals game={projected} viewer={viewer}/>}<PartyMini game={projected} id={viewer} now={g.pausedAt||now} send={send} control={control} unityReport={unityReport} busy={!socket.connected||own.passive||Boolean(g.pausedAt)||Boolean(panel)} matchUi={{note:practising?"Übung · zählt nicht":g.duel?(viewer===g.duel.challenger||viewer===g.duel.opponent?`Duell um ${g.duel.stake*2} Münzen`:"Du schaust beim Duell zu"):undefined,
+          menu:<>{practising?<><p>Übungsrunde: Sie zählt nicht und endet für alle gemeinsam.</p>{host&&<button type="button" disabled={busy} onClick={()=>send({type:"practice",stop:true})}>Übung für alle beenden</button>}{!m.runs[viewer]?.done&&<button type="button" className={host?"is-quiet":undefined} disabled={busy} onClick={()=>send({type:"finish"})}>Übung verlassen</button>}</>
+            :!m.runs[viewer]?.done&&(m.match?<><p>Du scheidest aus diesem Spiel aus und landest hinter allen, die noch spielen.</p><button type="button" disabled={busy} onClick={()=>send({type:"finish"})}>Jetzt aufgeben</button></>:<><p>Deine bisher erspielten Punkte zählen.</p><button type="button" disabled={busy} onClick={()=>send({type:"finish"})}>Versuch beenden</button></>)}<button type="button" className="is-quiet" onClick={()=>setPanel("menu")} aria-haspopup="dialog">Spielmenü öffnen</button></>}}/></>}
         {g.phase==="mini-result"&&g.duel&&m&&<DuelResult game={g} viewer={viewer} busy={busy} send={send}/>}
         {!competition&&!g.duel&&g.phase==="mini-result"&&m&&<PartyMiniResults game={g} viewer={viewer} busy={busy} send={send} reward={miniReward}/>}
         {g.phase==="finished"&&tray&&<section className="party-finale roll-finale">
@@ -208,7 +225,6 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
       {panel==="menu"&&<div className="party-game-options"><MiniLookSettings game={g} host={host||!g.online} busy={busy} send={send}/>{tray&&<button className="button button--secondary" onClick={()=>setPanel("inventory")}>Dein Inventar ansehen</button>}<label><input type="checkbox" checked={sound} onChange={event=>setSound(event.target.checked)}/> Kurze Spieltöne</label><label><input type="checkbox" checked={haptics} onChange={event=>setHaptics(event.target.checked)}/> Vibration, falls unterstützt</label><button className="button button--secondary" onClick={()=>setPanel("journal")}>{tray?"Spielverlauf":"Inselchronik"} öffnen</button>{host&&!["finished","aborted"].includes(g.phase)&&<button className="button button--ghost" disabled={busy} onClick={()=>send({type:"abort"})}>Partie für alle beenden</button>}<button className="button button--ghost" onClick={onExit}>Verlassen</button></div>}
       {error&&<p className="error-message" role="alert">{error}</p>}
     </PartyPanel>}
-    {practice&&<PartyPractice key={practice} miniId={practice} characterId={own.characterId} look={g.mini?.look} onClose={()=>setPractice(undefined)}/>}
     {unityHost&&<UnityMatchHost/>}
   </main>;
 }

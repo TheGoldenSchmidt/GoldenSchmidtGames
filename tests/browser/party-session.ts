@@ -2,7 +2,8 @@ import type {CharacterId} from "../../shared/characters";
 import { randomUUID } from "node:crypto";
 import { io, type Socket } from "socket.io-client";
 import { expect, type Page } from "@playwright/test";
-import { activePartyPlayer, BOARD, type PartyAction } from "../../shared/party";
+import { activePartyPlayer, BOARD, MINIS, type PartyAction } from "../../shared/party";
+import type { PlayableMiniId } from "../../shared/minigameCatalog";
 import type { RoomState } from "../../shared/types";
 import { getGame } from "../../shared/games";
 import type { MinigameOptions } from "../../shared/minigameModes";
@@ -39,10 +40,32 @@ export async function onlineSession(page:Page,followTurn=false,characters:Charac
     close:()=>sockets.forEach(socket=>socket.disconnect()),
   };
 }
+/** Free minigame with two people; the page's player is the host and starts the practice round for everyone. */
 export async function practiceSession(page:Page,miniId:ArenaId) {
   const session=await onlineSession(page,false,undefined,false,"free-minigame",{rounds:1,miniId});
-  try{await page.getByRole("button",{name:"Erst kurz üben",exact:true}).click();return session;}
+  try{await page.getByRole("button",{name:"Übungsrunde für alle starten",exact:true}).click();return session;}
   catch(error){session.close();throw error;}
+}
+/**
+ * "Allein mit Bots": an Inselparty test room with one bot. The test tools open the intro of `miniId`
+ * for the page's player (the host), optionally switched to the web view.
+ */
+export async function botRoomMini(page:Page,miniId:PlayableMiniId,web=false) {
+  await page.addInitScript(profile=>localStorage.setItem("spielraum.profile.v1",JSON.stringify(profile)),{id:randomUUID(),username:"Anna"});
+  await page.goto("/");await page.getByRole("button",{name:/Lokal spielen/}).click();
+  await page.getByRole("button",{name:/^Inselparty 1–5 Bots/}).click();
+  await page.getByLabel("Deine Spielfigur").selectOption({label:"Prime Rick"});
+  await page.getByLabel("Bot-Mitspieler").selectOption("1");
+  await page.getByRole("button",{name:"Testpartie mit Bots erstellen"}).click();
+  await page.getByRole("button",{name:"Ich bin bereit",exact:true}).click();
+  const intro=page.getByRole("button",{name:"Intro überspringen"});if(await intro.count())await intro.click();
+  await expect(page.locator(".party-mini-intro")).toBeVisible();
+  await page.locator(".party-test-tools>summary").click();
+  await page.getByLabel("Minispiel auswählen").selectOption(miniId);
+  await page.getByRole("button",{name:"Minispiel starten",exact:true}).click();
+  await expect(page.locator(".party-test-tools")).not.toHaveAttribute("open","",{timeout:20000});
+  await expect(page.getByRole("heading",{name:MINIS[miniId].name,exact:true})).toBeVisible();
+  if(web){const option=page.getByRole("group",{name:"Variante"}).getByRole("button",{name:/Web/});await option.click();await expect(option).toHaveAttribute("aria-pressed","true");}
 }
 export async function toMini(session:Awaited<ReturnType<typeof onlineSession>>) {
   for(let step=0;step<180;step++){

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {ACTOR_RADIUS,advanceArena,createArena,setArenaControl,NEUTRAL_INPUT,type ArenaState} from "../shared/partyArena";
 import {COMMAND_ZONES,DUO_SWITCHES,HEX_PLATFORMS,hexCue,photoSpot,saysCue,wallCellPoint,wallHoles} from "../shared/arenaChallenges";
-import {activePartyPlayer,applyPartyAction,createPartyGame,createPartyPractice,partyMiniResults,tickParty} from "../shared/party";
+import {activePartyPlayer,applyPartyAction,createPartyGame,createSoloMini,partyMiniResults,tickParty} from "../shared/party";
 import {boardGame} from "./party-fixtures";
 const players=Array.from({length:6},(_,i)=>({id:`p${i}`,style:i}));
 const make=(id:Parameters<typeof createArena>[0],count=2)=>createArena(id,players.slice(0,count),71);
@@ -41,10 +41,10 @@ const order=[...g.order];g.phase="summary";g.turn=2;g=applyPartyAction(g,"a",{ty
 // Arrival is authoritative: no field effect before the figure reaches it.
 g=boardGame([{id:"a",name:"A"},{id:"b",name:"B"}],{rounds:5},true,9,20000);let p=activePartyPlayer(g);p.position=2;g.events=[0];g.rng=0;const id=p.id;g=applyPartyAction(g,id,{type:"roll"},25000);assert.equal(g.phase,"moving");assert.equal(activePartyPlayer(g).position,2);assert.equal(activePartyPlayer(g).coins,10);g=tickParty(g,g.movement!.arriveAt-1);assert.equal(activePartyPlayer(g).position,2);g=tickParty(g,g.movement!.arriveAt);assert.equal(activePartyPlayer(g).position,3);assert.equal(activePartyPlayer(g).coins,10);assert.deepEqual(g.events,[0]);g=tickParty(g,g.movement!.arriveAt);assert.equal(activePartyPlayer(g).position,4);assert.equal(activePartyPlayer(g).coins,15);assert.deepEqual(g.events,[]);
 // Exact podium and zero reward for the remaining places.
-g=createPartyPractice("dash",50000);const base=g.mini!.runs.practice;g.players=players.map((p,i)=>({...g.players[0],id:p.id,name:p.id,passive:false,coins:10}));g.order=g.players.map(p=>p.id);g.online=true;g.mini!.runs=Object.fromEntries(g.players.map((p,i)=>[p.id,{...base,done:i>0,score:100-i,lastInput:51000}]));g=applyPartyAction(g,"p0",{type:"finish"},55000);assert.deepEqual(partyMiniResults(g).map(r=>r.coins),[10,4,2,0,0,0]);
+g=createSoloMini("dash",50000);const base=g.mini!.runs.practice;g.players=players.map((p,i)=>({...g.players[0],id:p.id,name:p.id,passive:false,coins:10}));g.order=g.players.map(p=>p.id);g.online=true;g.mini!.runs=Object.fromEntries(g.players.map((p,i)=>[p.id,{...base,done:i>0,score:100-i,lastInput:51000}]));g=applyPartyAction(g,"p0",{type:"finish"},55000);assert.deepEqual(partyMiniResults(g).map(r=>r.coins),[10,4,2,0,0,0]);
 console.log("Insel-Erweiterung: Kollisionen, Sturzregeln, acht neue Mechaniken, Auftakt, feste Reihenfolge, 10/4/2/0 und Ankunft geprüft.");
 
-let final=createPartyPractice("dash",70000);final.round=final.options.rounds;final.mini!.runs.practice.lastInput=74000;final.mini!.runs.practice.score=6;final=applyPartyAction(final,"practice",{type:"finish"},75000);assert.equal(final.phase,"finished","Last minigame finishes the party immediately");assert.ok(final.winners.length>0);
+let final=createSoloMini("dash",70000);final.round=final.options.rounds;final.mini!.runs.practice.lastInput=74000;final.mini!.runs.practice.score=6;final=applyPartyAction(final,"practice",{type:"finish"},75000);assert.equal(final.phase,"finished","Last minigame finishes the party immediately");assert.ok(final.winners.length>0);
 
 s=make("bumper");Object.assign(s.actors[0],{x:0,z:0,vx:4,vz:0});Object.assign(s.actors[1],{x:.8,z:0,vx:0,vz:0});advanceArena(s,50);assert.equal(s.actors[1].lastBumpedBy,"p0","Moving bumper receives the push credit");
 

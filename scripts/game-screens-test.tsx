@@ -19,7 +19,7 @@ import { RollItUpBoard } from "../src/components/RollItUpBoard";
 import { Collection } from "../src/components/RollItUp";
 import { stationsOf } from "../shared/partyBoard";
 const STATIONS = stationsOf({ mode: "roll-it-up" });
-import { createPartyGame, createPartyPractice, publicParty } from "../shared/party";
+import { createPartyGame, createSoloMini, publicParty } from "../shared/party";
 import { PartyMini } from "../src/components/PartyMini";
 import { ACTION_MINI_IDS } from "../shared/partyArena";
 import { MATCH_IDS, MATCH_MODULES } from "../shared/matches/framework";
@@ -122,9 +122,9 @@ assert.match(rollBoard(),/6 \/ 6/);
 room.partyGame.turn=room.partyGame.order.indexOf(profile.id);
 room.partyGame.phase="finished";room.partyGame.winners=[profile.id];
 assert.match(renderToString(<PartyGameScreen profile={profile} initialRoom={room} onExit={exit}/>).replace(/<!--.*?-->/g,""),/Anna gewinnt Roll It Up!/);
-for(const id of ACTION_MINI_IDS){const practice=createPartyPractice(id);assert.ok(renderToString(<PartyMini game={publicParty(practice,"practice")} id="practice" now={Date.now()} send={()=>{}}/>).length>100);}
-// Neue Match-Spiele: Bühne mit HUD, Zwischenstand, Spielfeld und Touch-Steuerung (Übung gegen Bots).
-for(const id of MATCH_IDS){const practice=createPartyPractice(id),html=renderToString(<PartyMini game={publicParty(practice,"practice")} id="practice" now={practice.mini!.startAt-1000} send={()=>{}}/>);assert.match(html,/match-stage/);assert.match(html,/Zwischenstand/);assert.match(html,new RegExp(MATCH_MODULES[id].meta.name));}
+for(const id of ACTION_MINI_IDS){const practice=createSoloMini(id);assert.ok(renderToString(<PartyMini game={publicParty(practice,"practice")} id="practice" now={Date.now()} send={()=>{}}/>).length>100);}
+// Neue Match-Spiele: Bühne mit HUD, Zwischenstand, Spielfeld und Touch-Steuerung (Einzelspiel gegen Bots).
+for(const id of MATCH_IDS){const practice=createSoloMini(id),html=renderToString(<PartyMini game={publicParty(practice,"practice")} id="practice" now={practice.mini!.startAt-1000} send={()=>{}}/>);assert.match(html,/match-stage/);assert.match(html,/Zwischenstand/);assert.match(html,new RegExp(MATCH_MODULES[id].meta.name));}
 const localSetup=renderToString(<LocalSetupScreen onTest={exit} onBack={exit} onStart={exit}/>).replaceAll("<!-- -->","");assert.match(localSetup,/Qwixx/);
 // Party modes appear only in the bot section: each human still plays on an own device, bots fill the other places.
 // Bot games first, then the shared-phone table games.
@@ -136,12 +136,30 @@ for(const mode of ["free-minigame","goldenschmidt"] as const) {
   const start=renderToString(<PartyGameScreen profile={profile} initialRoom={room} onExit={exit}/>);
   assert.match(start,mode==="goldenschmidt"?/Was setzt du auf deinen Sieg/:/Schatzsprint/);
   assert.doesNotMatch(start,/Trophäen|Münzen aus dem Minispiel|10 · Platz/);
+  if(mode==="free-minigame"){
+    // Only the host starts the practice round for everyone; the others see that the host does.
+    assert.match(start,/>Übungsrunde für alle starten</);assert.doesNotMatch(start,/Erst kurz üben/);
+    const guest=renderToString(<PartyGameScreen profile={{id:"b",username:"Ben"}} initialRoom={room} onExit={exit}/>);
+    assert.match(guest,/Der Host kann vorher eine Übungsrunde für alle starten/);assert.doesNotMatch(guest,/>Übungsrunde für alle starten</);
+    room.partyGame=applyPartyAction(room.partyGame,"a",{type:"practice"},100000);
+    assert.match(renderToString(<PartyGameScreen profile={profile} initialRoom={room} onExit={exit}/>).replaceAll("<!-- -->",""),/Übung · zählt nicht/);
+    room.partyGame=applyPartyAction(room.partyGame,"a",{type:"practice",stop:true},100500);
+    const again=renderToString(<PartyGameScreen profile={profile} initialRoom={room} onExit={exit}/>).replaceAll("<!-- -->","");
+    assert.match(again,/Übungsrunde vorbei/);assert.match(again,/>Noch eine Übungsrunde starten</);
+  }
   if(mode==="goldenschmidt") for(const p of players)room.partyGame=applyPartyAction(room.partyGame,p.id,{type:"bet",value:1},100000);
   for(const p of players)room.partyGame=applyPartyAction(room.partyGame,p.id,{type:"ready"},100000);
   for(const p of players)if(room.partyGame.phase==="mini-play")room.partyGame=applyPartyAction(room.partyGame,p.id,{type:"finish"},104000); // Match-Spiele enden, sobald nur eine Person übrig ist
   const result=renderToString(<PartyGameScreen profile={profile} initialRoom={room} onExit={exit}/>);
   assert.match(result,/Zurück zu GSG/);assert.doesNotMatch(result,/Die Insel feiert|Trophäen/);
   assert.match(renderToString(<MinigameSettings mode={mode} players={2} disabled={false} onChange={exit}/>),mode==="goldenschmidt"?/Anzahl Minispiele/:/<span>Minispiel<\/span><select>/);
+}
+{
+  // Unity-Darstellung: Die Intro nennt, bei wem das Spiel noch lädt; so lange startet auch keine Übungsrunde.
+  const loadingRoom:RoomState={...room,config:{...room.config,gameId:"free-minigame"}};
+  loadingRoom.partyGame=applyPartyAction(createPartyGame(players,undefined,true,7,100000,"free-minigame",{miniId:"sumo"}),"b",{type:"loading",loading:true},100000);
+  const html=renderToString(<PartyGameScreen profile={profile} initialRoom={loadingRoom} onExit={exit}/>).replaceAll("<!-- -->","");
+  assert.match(html,/Das Spiel lädt noch bei: Ben/);assert.match(html,/Ben<small> · lädt<\/small>/);assert.match(html,/disabled="">Übungsrunde für alle starten</);
 }
 // Ohne beforeinstallprompt muss die Installationshilfe trotzdem erreichbar bleiben.
 const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
