@@ -20,7 +20,10 @@ import type { SnowGame } from "../../shared/matches/snowball";
 import { CHARACTERS } from "../../shared/characters";
 import { miniPool } from "../../shared/minigameCatalog";
 
-/** Neue Match-Minispiele: nur Smartphone (Projekt `phone`). */
+/**
+ * Neue Match-Minispiele: nur Smartphone (Projekt `phone`). Diese Fälle prüfen die eigenen Welten der
+ * App und spielen deshalb die Web-Ansicht (`onlineSession(…, web = true)`); Unity: `unity-*.spec.ts`.
+ */
 
 test("Lobby: neue Spiele, 1st-Generation-Checkbox und 320 Pixel ohne Überlauf", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -50,7 +53,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
   test(`Quick Draw: Anleitung, Countdown, Schuss per Tipp und Ergebnis (${reducedMotion})`, async ({ page }, testInfo) => {
     await page.emulateMedia({ reducedMotion });
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-    const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "quickdraw" });
+    const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "quickdraw" }, undefined, true);
     try {
       await expect(page.getByRole("heading", { name: "Quick Draw", exact: true })).toBeVisible();
       await expect(page.getByText(/Fehlstart/).first()).toBeVisible();
@@ -94,7 +97,7 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Intro-Spielszen
   test.setTimeout(90000);
   await page.emulateMedia({ reducedMotion: motion });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "lava" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "lava" }, undefined, true);
   try {
     const teaser = page.locator(".mini-teaser"), replay = teaser.getByRole("button", { name: "Spielszene ansehen", exact: true });
     const height = (await teaser.boundingBox())!.height;
@@ -116,7 +119,7 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Intro-Spielszen
 
 test("Quick Draw: Übungsrunde mit allen im Raum, danach Fehlstart vor dem Signal", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "quickdraw" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "quickdraw" }, undefined, true);
   try {
     // Only the host starts the practice round: the same game with both people in the room, no bots.
     await page.getByRole("button", { name: "Übungsrunde für alle starten", exact: true }).tap();
@@ -144,7 +147,7 @@ test("Quick Draw: Übungsrunde mit allen im Raum, danach Fehlstart vor dem Signa
 test("Übungsrunde: Noch eine Übungsrunde startet ein frisches Spiel mit neuer Bühne", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "trails" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "trails" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Übungsrunde für alle starten", exact: true }).tap();
     await matchStarted(page);
@@ -166,7 +169,7 @@ test("Übungsrunde: Noch eine Übungsrunde startet ein frisches Spiel mit neuer 
 
 test("Light Trails: Stick und Halteknöpfe lenken den eigenen Gleiter stufenlos", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "trails" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "trails" }, undefined, true);
   try {
     await expect(page.getByRole("heading", { name: "Light Trails", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
@@ -227,10 +230,9 @@ async function swipeCamera(page: import("@playwright/test").Page, area: { x: num
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Tank Trouble 2.5D (${motion}): Figuren in den Panzern, Stick fährt, Laser beim Zielen, Loslassen schießt`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: motion });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "tanks" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "tanks" }, undefined, true);
   try {
-    // Unity is the default rendering; this case checks the app's own web view from above.
-    await session.action({ type: "look", renderer: "web", view: "top" }, session.ids[0]);
+    // Web view from above (set by the session before the page loaded).
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
     await matchStarted(page);
@@ -266,7 +268,7 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Tank Trouble 2.
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Tank Trouble – Turmsicht (${motion}): Kamera hinter dem Panzer, Stick und Zielen relativ zur Kamera, Schuss`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: motion });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "tanks" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "tanks" }, undefined, true);
   try {
     // Turmsicht is Tank Trouble in 3rd person, here with the app's own web rendering (the host picks in the intro).
     await page.getByRole("group", { name: "Variante" }).getByRole("button", { name: /Web/ }).tap();
@@ -324,7 +326,7 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Tank Trouble �
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Bomb Arena 2.5D (${motion}): Figuren im 3D-Feld, Stick läuft, Bombe zerstört Kisten`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: motion });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "bombs" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "bombs" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -358,9 +360,8 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Bomb Arena 2.5D
 for (const [miniId, name] of [["bombs", "Bomb Arena"], ["tanks", "Tank Trouble"], ["lava", "Floor is Lava"], ["sumo", "Sumo Smash"], ["bumpercars", "Bumper Mayhem"], ["chaosrun", "Chaos Run"]] as const) test(`${name} 2.5D mit sechs Figuren: alle stehen im Feld, Zeichenaufwand bleibt begrenzt`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const six = ["alpha_rick_prime", "alpha_morty_smith", "alpha_summer_smith", "alpha_eric_cartman", "alpha_korvo", "alpha_mr_poopybutthole"] as const;
-  const session = await onlineSession(page, false, [...six], false, "free-minigame", { miniId });
+  const session = await onlineSession(page, false, [...six], false, "free-minigame", { miniId }, undefined, true);
   try {
-    if (miniId === "tanks") await session.action({ type: "look", renderer: "web", view: "top" }, session.ids[0]);
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     for (const other of session.ids.slice(1)) await session.action({ type: "ready" }, other);
     await matchStarted(page);
@@ -387,7 +388,7 @@ for (const [miniId, name] of [["bombs", "Bomb Arena"], ["tanks", "Tank Trouble"]
     } as typeof original;
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -406,7 +407,7 @@ for (const [miniId, name] of [["bombs", "Bomb Arena"], ["tanks", "Tank Trouble"]
 /** Floor is Lava online against an idle opponent: one life per round, so rounds end after about 4 s. */
 async function lavaSession(page: Page, motion: "no-preference" | "reduce") {
   await page.emulateMedia({ reducedMotion: motion });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "lava" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "lava" }, undefined, true);
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   await session.action({ type: "ready" }, session.ids[1]);
   await matchStarted(page);
@@ -485,7 +486,7 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Floor is Lava 2
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Sumo Smash 2.5D (${motion}): animierte Figuren, Kamera rahmt alle, Stoß`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: motion });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "sumo" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "sumo" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -516,7 +517,7 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Sumo Smash 2.5D
 for (const [miniId, name] of [["sumo", "Sumo Smash"], ["bombs", "Bomb Arena"]] as const) test(`${name}: gewählte animierte Figuren (Rapper, Roboter) stehen im Spiel`, async ({ page }, testInfo) => {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, ["rig_mc_goldie", "rig_bolt"], false, "free-minigame", { miniId });
+  const session = await onlineSession(page, false, ["rig_mc_goldie", "rig_bolt"], false, "free-minigame", { miniId }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -534,7 +535,7 @@ for (const [miniId, name] of [["sumo", "Sumo Smash"], ["bombs", "Bomb Arena"]] a
 
 for (const [miniId, button] of [["sumo", "Stoß"], ["bumpercars", "Turbo"]] as const) test(`${miniId === "sumo" ? "Sumo Smash" : "Bumper Mayhem"}: Stick bewegt, ${button}-Knopf löst die Aktion aus`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -557,7 +558,7 @@ for (const [miniId, button] of [["sumo", "Stoß"], ["bumpercars", "Turbo"]] as c
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Chaos Run 2.5D (${motion}): Figuren in eigenen Spuren, Tippen springt, wischen rutscht, Fortschritt läuft`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: motion });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "chaosrun" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "chaosrun" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -584,7 +585,7 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Chaos Run 2.5D 
 test("Arrow Masters: Ziehen spannt den Bogen, alle Pfeile fliegen nach der Zielphase", async ({ page }, testInfo) => {
   test.setTimeout(90000);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "arrows" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "arrows" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -606,7 +607,7 @@ test("Arrow Masters: Ziehen spannt den Bogen, alle Pfeile fliegen nach der Zielp
 
 test("Tower Tumble: alle bauen gleichzeitig, Pfeile verschieben, Drehen und Fallen setzen den Stein auf", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "tower" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "tower" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -648,7 +649,7 @@ test("Tower Tumble: alle bauen gleichzeitig, Pfeile verschieben, Drehen und Fall
 
 test("Hook Wars: Stick läuft, rechts ziehen schießt den Haken, loslassen löst ihn", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "hooks" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "hooks" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -675,7 +676,7 @@ test("Hook Wars: Stick läuft, rechts ziehen schießt den Haken, loslassen löst
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Hindernis-Parcours Türenlotto (${motion}): Verfolgerkamera, Laufen, Springen, Hechten, Ducken, Festhalten`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: motion });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "tuerenlotto" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "tuerenlotto" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -719,7 +720,7 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Hindernis-Parco
 for (const [miniId, name] of [["tuerenlotto", "Türenlotto"], ["kreiselkurs", "Kreiselkurs"], ["wippenwerk", "Wippenwerk"], ["glibberflut", "Glibberflut"], ["geisterpfad", "Geisterpfad"], ["fallklappen", "Fallklappen"], ["windkanal", "Windkanal"], ["kletterwand", "Kletterwand"], ["standhaft", "Standhaft"]] as const) test(`${name} mit sechs Figuren: Strecke und Figuren stehen, Zeichenaufwand begrenzt`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const six = ["alpha_rick_prime", "alpha_morty_smith", "alpha_summer_smith", "alpha_eric_cartman", "alpha_korvo", "alpha_mr_poopybutthole"] as const;
-  const session = await onlineSession(page, false, [...six], false, "free-minigame", { miniId });
+  const session = await onlineSession(page, false, [...six], false, "free-minigame", { miniId }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     for (const other of session.ids.slice(1)) await session.action({ type: "ready" }, other);
@@ -744,7 +745,7 @@ test("Hindernis-Parcours ohne WebGL: die 2D-Draufsicht übernimmt, das Spiel lä
     } as typeof original;
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "kreiselkurs" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "kreiselkurs" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -759,7 +760,7 @@ test("Hindernis-Parcours ohne WebGL: die 2D-Draufsicht übernimmt, das Spiel lä
 test("Testmodus (?messung): Messfeld mit FPS, Netz und Kamera-Reglern, Werte bleiben auf dem Gerät", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("gsg-messung", "1"));
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "kreiselkurs" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "kreiselkurs" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -778,7 +779,7 @@ test("Testmodus (?messung): Messfeld mit FPS, Netz und Kamera-Reglern, Werte ble
 
 test("Hindernis-Parcours: wer raus ist, schaut zu und wechselt die gezeigte Person", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, ["alpha_rick_prime", "alpha_morty_smith", "alpha_summer_smith"], false, "free-minigame", { miniId: "kreiselkurs" }, ["Anna", "Ben", "Clara"]);
+  const session = await onlineSession(page, false, ["alpha_rick_prime", "alpha_morty_smith", "alpha_summer_smith"], false, "free-minigame", { miniId: "kreiselkurs" }, ["Anna", "Ben", "Clara"], true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     for (const other of session.ids.slice(1)) await session.action({ type: "ready" }, other);
@@ -800,7 +801,7 @@ test("Hindernis-Parcours: wer raus ist, schaut zu und wechselt die gezeigte Pers
 
 test("Tower Tumble – Survival: keine Ziellinie, drei Leben in der Anzeige, Pfeile schieben", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "towersurvival" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "towersurvival" }, undefined, true);
   try {
     await expect(page.getByRole("heading", { name: "Tower Tumble – Survival", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
@@ -819,7 +820,7 @@ test("Tower Tumble – Survival: keine Ziellinie, drei Leben in der Anzeige, Pfe
 test("Neon Racer: Gas fährt, Lenkrad lenkt, Bremse hält, Item-Knopf ohne Item gesperrt", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "racer" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "racer" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -854,7 +855,7 @@ test("Neon Racer: Gas fährt, Lenkrad lenkt, Bremse hält, Item-Knopf ohne Item 
 test("Neon Racer – Kippen: im Hochformat gedrehtes Querformat, Kippen lenkt, ohne Sensor Pfeiltasten", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "racertilt" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "racertilt" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
@@ -900,7 +901,7 @@ test("Neon Racer – Kippen: im Hochformat gedrehtes Querformat, Kippen lenkt, o
 });
 
 test("Schneeballschlacht-Übungsrunde: Kamera startet hinter der Figur mit Blick zur Mitte, Gegner in Sicht wird markiert", async ({ page }, testInfo) => {
-  test.setTimeout(120000);
+  test.setTimeout(180000);
   // Alone against a bot: the host starts the practice round in the web view.
   await botRoomMini(page, "snowball", true);
   await page.getByRole("button", { name: "Übungsrunde für alle starten", exact: true }).tap();
@@ -909,14 +910,31 @@ test("Schneeballschlacht-Übungsrunde: Kamera startet hinter der Figur mit Blick
   // Start in the corner, facing the centre: the camera looks the same way (not at the arena wall).
   await expect.poll(async () => Number(await world.getAttribute("data-yaw"))).toBeCloseTo(Math.atan2(1, -1), 1); // headingOf(fx, fy) for the facing (1, 1)
   await page.screenshot({ path: testInfo.outputPath("snow-practice-start.png") });
-  await expect.poll(async () => await world.getAttribute("data-lock") ?? "", { timeout: 60000, intervals: [100] }).not.toBe("");
+  // Against the idle figure the bot is in range from about 5 s but only in the narrow cone of the starting view
+  // (±11°) shortly before its third hit ends the round. So the figure aims around with the real aim pad (the cone
+  // then follows the aim) until the opponent is marked; a decided round is followed by another one from the host.
+  const again = page.getByRole("button", { name: "Noch eine Übungsrunde starten", exact: true }), pad = page.getByRole("group", { name: "Zielen und werfen" });
+  const lock = async () => await world.getAttribute("data-lock").catch(() => null) ?? "";
+  let center: { x: number; y: number } | undefined, angle = 0;
+  await expect.poll(async () => {
+    if (await again.count()) { if (center) { await page.mouse.up(); center = undefined; } await again.tap(); return ""; }
+    if (await lock()) return lock();
+    if (!center) {
+      if (await page.locator(".match-countdown").count() || !await pad.count()) return "";
+      const box = (await pad.boundingBox())!; center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await page.mouse.move(center.x, center.y); await page.mouse.down();
+    }
+    angle += .3; await page.mouse.move(center.x + Math.cos(angle) * 55, center.y + Math.sin(angle) * 55);
+    return lock();
+  }, { timeout: 90000, intervals: [50] }).not.toBe("");
   await page.screenshot({ path: testInfo.outputPath("snow-practice-lock.png") });
+  if (center) await page.mouse.up();
 });
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Schneeballschlacht 3D (${motion}): Zielen zeigt die Wurflinie, Loslassen wirft, Antippen formt und wirft`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: motion });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "snowball" });
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "snowball" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);

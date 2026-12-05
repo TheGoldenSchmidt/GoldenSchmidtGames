@@ -31,7 +31,8 @@ export function PartyMiniIntro({ game: g, viewer, busy, send, host }: ViewProps 
     {meta.rules && <details className="party-mini-rules"><summary>Alle Regeln</summary><p>{meta.rules}</p></details>}
     <div className="party-mini-facts"><span>{MINI_LOOK[m.id].goal}</span><span>{reward}</span></div>
     {practice?.places && <p className="party-practice-note" role="status"><strong>Übungsrunde vorbei</strong> · zählt nicht{place ? ` · Du: Platz ${place} von ${practised}` : ""}</p>}
-    {loading.length > 0 && <p className="party-load-note" role="status"><strong>Das Spiel lädt noch bei: {loading.map(p => p.id === viewer ? "dir" : p.name).join(", ")}</strong>Es startet erst, wenn es bei allen geladen ist.</p>}
+    {m.replaced && <p className="party-intro-note" role="status"><strong>Neu gezogen: {meta.name}</strong>{MINIS[m.replaced].name} passt nicht mehr zur Zahl der Mitspielenden.</p>}
+    {loading.length > 0 && <p className="party-intro-note" role="status"><strong>Das Spiel lädt noch bei: {loading.map(p => p.id === viewer ? "dir" : p.name).join(", ")}</strong>Es startet erst, wenn es bei allen geladen ist.</p>}
     {host ? <button className="button button--secondary button--wide" disabled={busy || own.passive || loading.length > 0} onClick={() => send({ type: "practice" })}>{practice ? "Noch eine Übungsrunde starten" : "Übungsrunde für alle starten"}</button>
       : <p className="party-practice-note">Der Host kann vorher eine Übungsrunde für alle starten.</p>}
     {watching ? <p className="party-wait" role="status">Du schaust beim Duell zu. Es startet, sobald beide bereit sind.</p>
