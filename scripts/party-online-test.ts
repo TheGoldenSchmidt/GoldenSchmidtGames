@@ -19,7 +19,7 @@ try{
   await request(host,"room:configure",{gameId:"party",playerCount:2,party:{rounds:5,tempo:"fast",analog:true}});
   await request(host,"room:ready");room=await request(guest,"room:ready");
   assert.ok(room.partyGame);assert.equal(room.partyGame.options.rounds,5);assert.equal(room.partyGame.rng,0);assert.deepEqual(room.partyGame.events,[]);assert.deepEqual(room.partyGame.miniBag,[]);
-  const guestToken=room.partyToken!;const hostRoom=await request(host,"qwixx:state"),hostToken=hostRoom.partyToken!;assert.notEqual(guestToken,hostToken);
+  let guestToken=room.partyToken!;const hostRoom=await request(host,"qwixx:state");let hostToken=hostRoom.partyToken!;assert.notEqual(guestToken,hostToken);
   const byId:Record<string,Socket>={[a]:host,[b]:guest},tokens:Record<string,string>={[a]:hostToken,[b]:guestToken};
   const actor=activePartyPlayer(room.partyGame).id,actorSocket=byId[actor];
   await assert.rejects(request(actorSocket,"party:action",{seq:1,phaseId:room.partyGame.phaseId,token:"wrong",action:{type:"roll"}}));
@@ -51,9 +51,14 @@ try{
   const sendAs=async(id:string,action:PartyAction)=>{room=await request(byId[id],"party:action",{seq:(room.partyGame!.seq[id]??0)+1,phaseId:room.partyGame!.phaseId,token:tokens[id],action});};
   // Match games can be drawn too; play them out regularly until a 3D arena comes up for the arena checks below.
   for(let guard=0;guard<20&&!isArenaId(room.partyGame!.mini!.id);guard++){
+    // A five-round party draws no classic arena at all in about 3 % of the games: the host then starts the next party in the room.
+    if(room.partyGame!.phase==="finished"){
+      await request(host,"room:lobby");await request(host,"room:ready");room=await request(byId[b],"room:ready");
+      guestToken=tokens[b]=room.partyToken!;hostToken=tokens[a]=(await request(host,"qwixx:state")).partyToken!;
+    }
     if(room.partyGame!.phase==="mini-intro"){if(!room.partyGame!.mini!.runs[a].ready)await sendAs(a,{type:"ready"});if(room.partyGame!.phase==="mini-intro")await sendAs(b,{type:"ready"});}
     for(const id of [a,b])if(room.partyGame!.phase==="mini-play")await sendAs(id,{type:"finish"});
-    for(let count=0;count<40&&room.partyGame!.phase!=="mini-intro";count++){
+    for(let count=0;count<40&&room.partyGame!.phase!=="mini-intro"&&room.partyGame!.phase!=="finished";count++){
       const g=room.partyGame!,p=activePartyPlayer(g);
       if(g.phase==="moving"){await new Promise(r=>setTimeout(r,300));room=await request(host,"qwixx:state");continue;}
       if(g.phase==="turn")await command({type:"roll"});
