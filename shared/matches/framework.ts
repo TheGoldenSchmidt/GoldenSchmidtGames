@@ -148,7 +148,8 @@ export function publicMatch(s: MatchState, viewer: string): MatchState {
   const module = MATCH_MODULES[s.id as MatchId], { game, ...rest } = s;
   const view = structuredClone(rest) as MatchState;
   view.game = module.publicGame ? module.publicGame(s, viewer) : structuredClone(game);
-  view.rng = 0;
+  // Neither the random state nor the seed: with them, hidden parts (doors, decoys, secret floors) could be recomputed.
+  view.rng = 0; view.seed = 0;
   view.events = view.events.filter(e => e.at >= s.time - EVENT_WINDOW).slice(-6);
   // Other devices only need identity, colour, team and presence of a player.
   view.players = view.players.map(p => p.id === viewer ? p : { id: p.id, style: p.style, team: p.team, gone: p.gone, ...(p.left !== undefined ? { left: p.left } : {}) } as MatchPlayer);

@@ -133,8 +133,8 @@
 
 
 
-/* Unity look: the start waits until the game has loaded on every device (status, not an error). */
-.party-mini-intro .party-load-note { max-width:44ch; margin:8px auto 10px; padding:10px 12px; border-radius:14px; background:#fff3c8; color:#5a4310; font-size:.78rem; }.party-load-note strong { display:block; margin-bottom:2px; }
+/* Intro status (not an error): the game still loads on a device, or a minigame was drawn anew. */
+.party-mini-intro .party-intro-note { max-width:44ch; margin:8px auto 10px; padding:10px 12px; border-radius:14px; background:#fff3c8; color:#5a4310; font-size:.78rem; }.party-intro-note strong { display:block; margin-bottom:2px; }
 .party-ready-players > .is-loading { outline:2px dashed #b9832a; outline-offset:-2px; }
 /* Practice round in the intro: hint for everyone, last practice result; quieter than readiness. */
 .party-mini-intro .party-practice-note { max-width:44ch; margin:4px auto 10px; font-size:.78rem; color:#4d6961; }.party-practice-note strong { color:var(--deep); }

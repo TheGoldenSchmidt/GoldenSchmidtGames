@@ -4,6 +4,7 @@ import { io, type Socket } from "socket.io-client";
 import { expect, type Page } from "@playwright/test";
 import { activePartyPlayer, BOARD, MINIS, type PartyAction } from "../../shared/party";
 import type { PlayableMiniId } from "../../shared/minigameCatalog";
+import { lookChoices } from "../../shared/minigameLooks";
 import type { RoomState } from "../../shared/types";
 import { getGame } from "../../shared/games";
 import type { MinigameOptions } from "../../shared/minigameModes";
@@ -13,7 +14,7 @@ export const request=<T=RoomState>(socket:Socket,event:string,payload?:unknown)=
   const done=(err:Error|null,response:{ok:boolean;data?:T;error?:string})=>err?reject(err):!response.ok?reject(new Error(response.error)):resolve(response.data!);
   if(payload===undefined)socket.timeout(5000).emit(event,done);else socket.timeout(5000).emit(event,payload,done);
 });
-export async function onlineSession(page:Page,followTurn=false,characters:CharacterId[]=["alpha_rick_prime","alpha_morty_smith"],finishOpening=true,gameId:NonNullable<import("../../shared/party").PartyGame["mode"]>="party",minigames?:Partial<MinigameOptions>,names=["Anna","Ben","Clara","David","Emma","Finn"]) {
+export async function onlineSession(page:Page,followTurn=false,characters:CharacterId[]=["alpha_rick_prime","alpha_morty_smith"],finishOpening=true,gameId:NonNullable<import("../../shared/party").PartyGame["mode"]>="party",minigames?:Partial<MinigameOptions>,names=["Anna","Ben","Clara","David","Emma","Finn"],web=false) {
   const sockets=await Promise.all(characters.map(async()=>{const socket=io("http://127.0.0.1:4177",{transports:["websocket"],forceNew:true,reconnection:false});await new Promise<void>((resolve,reject)=>{socket.once("connect",resolve);socket.once("connect_error",reject);});return socket;}));
   const ids=sockets.map(()=>randomUUID()),byId=Object.fromEntries(ids.map((id,i)=>[id,sockets[i]]));
   let room=await request(sockets[0],"room:create",{characterId:characters[0],playerId:ids[0],name:names[0]});
@@ -29,13 +30,16 @@ export async function onlineSession(page:Page,followTurn=false,characters:Charac
     // Every player confirms the result.
     for(let i=0;i<ids.length;i++)if(room.partyGame!.phase==="mini-result")await send(i,{type:"next"});
   }
+  const actAs=async(action:PartyAction,id?:string)=>{const current=await request(sockets[0],"qwixx:state"),actor=id??activePartyPlayer(current.partyGame!).id;return request(byId[actor],"party:action",{token:tokens[actor],seq:(current.partyGame!.seq[actor]??0)+1,phaseId:current.partyGame!.phaseId,action});};
+  // `web`: before the page loads, so it never starts loading Unity for this minigame.
+  if(web)await chooseWeb(()=>request(sockets[0],"qwixx:state"),actAs,ids[0]);
   const viewer=followTurn?activePartyPlayer(room.partyGame!).id:ids[0];
   await page.addInitScript(({profile,session})=>{localStorage.setItem("spielraum.profile.v1",JSON.stringify(profile));localStorage.setItem("spielraum.party.online.v1",JSON.stringify(session));},{profile:{id:viewer,username:room.players.find(p=>p.id===viewer)!.name},session:{gameId,code:room.code,partyToken:tokens[viewer]}});
   await page.goto("/");await page.getByRole("button",{name:gameId==="party"?"Online-Inselparty wieder beitreten":`${getGame(gameId).name} wieder beitreten`,exact:true}).click();
   return {
     ids,sockets,tokens,
     state:()=>request(sockets[0],"qwixx:state"),
-    action:async(action:PartyAction,id?:string)=>{const current=await request(sockets[0],"qwixx:state"),actor=id??activePartyPlayer(current.partyGame!).id;return request(byId[actor],"party:action",{token:tokens[actor],seq:(current.partyGame!.seq[actor]??0)+1,phaseId:current.partyGame!.phaseId,action});},
+    action:actAs,
     control:async(id:string,input:unknown,seq:number)=>{const current=await request(sockets[0],"qwixx:state");return request<{accepted:boolean}>(byId[id],"party:control",{token:tokens[id],phaseId:current.partyGame!.phaseId,seq,input});},
     close:()=>sockets.forEach(socket=>socket.disconnect()),
   };
@@ -67,10 +71,22 @@ export async function botRoomMini(page:Page,miniId:PlayableMiniId,web=false) {
   await expect(page.getByRole("heading",{name:MINIS[miniId].name,exact:true})).toBeVisible();
   if(web){const option=page.getByRole("group",{name:"Variante"}).getByRole("button",{name:/Web/});await option.click();await expect(option).toHaveAttribute("aria-pressed","true");}
 }
+/**
+ * Tests of the app's own minigame worlds play the web view: the host switches the coming minigame to
+ * "Web" where it has a choice (Unity is the default there; Unity has its own specs).
+ */
+async function chooseWeb(state:()=>Promise<RoomState>,act:(action:PartyAction,id:string)=>Promise<unknown>,host:string) {
+  const g=(await state()).partyGame,look=g?.mini?.look;
+  if(g?.phase!=="mini-intro"||!look||look.renderer==="web")return;
+  const views=lookChoices(g.mini!.id)?.web;if(!views?.length)return;
+  await act({type:"look",renderer:"web",view:views.includes(look.view)?look.view:views[0]},host);
+}
+/** Switches the minigame in the intro to the web view (randomly drawn minigames may default to Unity). */
+export const webLook=(session:Session)=>chooseWeb(session.state,session.action,session.ids[0]);
 export async function toMini(session:Awaited<ReturnType<typeof onlineSession>>) {
   for(let step=0;step<180;step++){
     const room=await session.state(),g=room.partyGame!,p=activePartyPlayer(g);
-    if(g.phase==="mini-intro")return room;
+    if(g.phase==="mini-intro"){await webLook(session);return session.state();}
     const actions:Partial<Record<typeof g.phase,PartyAction>>={turn:{type:"roll"},path:{type:"path",destination:BOARD[p.position].next[0]},gift:{type:"gift",accept:false},duel:{type:"duel"},shop:{type:"shop"},trophy:{type:"trophy",buy:true},summary:{type:"next"},"mini-result":{type:"next"}};
     if(g.phase==="moving"){await new Promise(r=>setTimeout(r,250));continue;}
     const action=actions[g.phase];if(!action)throw new Error(g.phase);await session.action(action);

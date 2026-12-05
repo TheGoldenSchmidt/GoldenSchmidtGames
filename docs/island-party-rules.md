@@ -30,6 +30,11 @@ Mit Unity-Darstellung starten Minispiel und Übungsrunde erst, wenn Unity auf
 allen Handys geladen ist; spätestens nach der Intro-Frist von 90 Sekunden
 startet das Minispiel trotzdem.
 
+Setzt der Host nach einem Verbindungsabbruch ohne die Getrennten fort und passt
+das gezogene Minispiel nicht mehr zur Zahl der Mitspielenden, wird vor dem
+Start ein passendes gezogen; die Intro nennt den Grund. Ein Duell behält seine
+beiden Duellanten.
+
 Der erste Sturz halbiert die bis dahin erzielten Minispielpunkte (abrunden).
 Danach kann die Figur weitere Punkte sammeln. Der zweite Sturz beendet ihren
 Versuch; der zu diesem Zeitpunkt bestehende Punktestand bleibt stehen. Die
