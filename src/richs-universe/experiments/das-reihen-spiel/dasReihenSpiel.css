@@ -73,6 +73,3 @@
   .ru-reihen-spiel__lane { grid-template-columns: 52px minmax(0, 1fr) 44px; gap: 4px; padding-inline: 5px; }
   .ru-reihen-spiel__track { gap: 1px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ru-reihen-spiel *, .ru-reihen-spiel *::before, .ru-reihen-spiel *::after { scroll-behavior: auto !important; }
-}
