@@ -81,4 +81,4 @@ Das Burgfeld zeigt die verdeckte Aufstellung von oben. Beim Enthüllen wechselt 
 
 ## Letzter Stich
 
-Zwei bis neun Plätze an einem Gerät, freie Plätze übernehmen Bots. Die höchste Auslage nimmt den Stich auf. Ab Ende der siebten Runde gewinnt eine leere Hand. Bei mehreren leeren Händen zählt die umgekehrte Ausspielreihenfolge. Die vollständigen Regeln stehen im Spiel unter „?“.
+Zwei bis neun Plätze an einem Gerät, freie Plätze übernehmen Bots. Drillinge, Vierlinge und Asspaare kommen aus dem Spiel. Die höchste übrige Auslage nimmt die verbleibenden Karten auf. Sind alle Auslagen entfernt, eröffnet die höchste gespielte Kombination. Ab Ende der siebten Runde gewinnt eine leere Hand. Bei mehreren leeren Händen zählt die umgekehrte Ausspielreihenfolge. Die vollständigen Regeln stehen im Spiel unter „?“.

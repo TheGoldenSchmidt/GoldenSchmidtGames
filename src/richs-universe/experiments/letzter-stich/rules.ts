@@ -6,13 +6,13 @@ export type Play = { seat: number; cards: number[] };
 type Player = { hand: number[]; passed: boolean };
 export type Game = {
   deck: number[]; players: Player[]; round: number; start: number; turns: Play[];
-  locked: number[]; memory: { seat: number; card: number }[];
+  memory: { seat: number; card: number }[];
   next: number; result: string; finished: number[]; removed: number[];
 };
 export const current = (g: Game) => (g.start + g.turns.length) % g.players.length;
 export const lead = (g: Game) => g.turns.find(p => p.cards.length);
 export const complete = (g: Game) => g.turns.length === g.players.length;
-export const same = (a: number[], b: number[]) => a.length === b.length && a.every(c => b.includes(c));
+export const leavesTable = (cards: number[]) => cards.length >= 3 || (cards.length === 2 && rank(cards[0]) === 14);
 export const drawCount = (round: number) => round === 5 ? 3 : Number(round <= 7);
 
 function deal(g: Game) {
@@ -28,7 +28,7 @@ export function begin(seats: number): Game {
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   const g: Game = { deck, players: Array.from({length:seats}, () => ({hand:[], passed:false})),
-    round:1, start:Math.floor(Math.random()*seats), turns:[], locked:[], memory:[],
+    round:1, start:Math.floor(Math.random()*seats), turns:[], memory:[],
     next:0, result:"", finished:[], removed:[] };
   deal(g);
   return g;
@@ -36,10 +36,9 @@ export function begin(seats: number): Game {
 export function legal(g: Game, cards: number[]) {
   const count = lead(g)?.cards.length;
   return !complete(g) && cards.length >= 1 && cards.length <= 4 && (!count || count === cards.length)
-    && new Set(cards).size === cards.length && cards.every(c => g.players[current(g)].hand.includes(c) && rank(c) === rank(cards[0]))
-    && !(current(g) === g.start && same(cards, g.locked));
+    && new Set(cards).size === cards.length && cards.every(c => g.players[current(g)].hand.includes(c) && rank(c) === rank(cards[0]));
 }
-// One candidate per rank and size is enough, except when the exact physical set is locked.
+// Physical copies of the same rank are interchangeable.
 export function options(g: Game) {
   const groups = new Map<number, number[]>();
   for (const card of g.players[current(g)].hand) {
@@ -50,8 +49,7 @@ export function options(g: Game) {
   const choices: number[][] = [];
   for (const group of groups.values()) {
     for (let n = 1; n <= Math.min(4, group.length); n++) {
-      let cards = group.slice(0,n);
-      if (!legal(g,cards)) cards = group.slice(-n);
+      const cards = group.slice(0,n);
       if (legal(g,cards)) choices.push(cards);
     }
   }
@@ -62,16 +60,17 @@ export function mayPass(g: Game, choices = options(g)) {
 }
 function settle(g: Game, removeBonus: boolean) {
   const plays = g.turns.filter(p => p.cards.length);
-  const winner = plays.reduce<Play | undefined>((top,p) => !top || rank(p.cards[0]) >= rank(top.cards[0]) ? p : top, undefined);
-  g.locked = [];
-  g.result = "Alle haben gepasst.";
-  g.next = (g.start + 1) % g.players.length;
-  if (winner) {
-    g.next = winner.seat;
+  const remaining = plays.filter(p => !leavesTable(p.cards));
+  const discarded = plays.filter(p => leavesTable(p.cards)).flatMap(p => p.cards);
+  g.removed.push(...discarded);
+  const contenders = remaining.length ? remaining : plays;
+  const winner = contenders.reduce<Play | undefined>((top,p) => !top || rank(p.cards[0]) >= rank(top.cards[0]) ? p : top, undefined);
+  g.next = winner?.seat ?? (g.start + 1) % g.players.length;
+  g.result = winner ? 'Platz ' + (g.next+1) + ' eröffnet. Niemand nimmt auf.' : 'Alle haben gepasst.';
+  if (winner && remaining.length) {
     const hand = g.players[winner.seat].hand;
     let removed: number[] = [];
     if (winner === plays[0]) {
-      g.locked = [...winner.cards];
       if (rank(winner.cards[0]) === 14 && hand.every(c => rank(c) === 14)) {
         removed = [...winner.cards, ...hand];
         hand.length = 0;
@@ -81,7 +80,7 @@ function settle(g: Game, removeBonus: boolean) {
       hand.push(...removed.filter(c => !winner.cards.includes(c)));
       removed = [];
     }
-    const captured = plays.flatMap(p => p.cards).filter(c => !removed.includes(c));
+    const captured = remaining.flatMap(p => p.cards).filter(c => !removed.includes(c));
     hand.push(...captured);
     g.removed.push(...removed);
     g.memory.push(...captured.map(card => ({seat:winner.seat,card})));
@@ -89,6 +88,7 @@ function settle(g: Game, removeBonus: boolean) {
     g.result = 'Platz ' + (winner.seat+1) + ' nimmt den Stich.';
     if (removed.length) g.result += ' Aus dem Spiel: ' + removed.length + '.';
   }
+  if (discarded.length) g.result += " " + discarded.length + " Karten der Sonderkombinationen sind aus dem Spiel.";
   if (g.round >= 7) g.finished = [...plays].reverse().map(p => p.seat).filter(i => !g.players[i].hand.length);
 }
 export function turn(state: Game, cards: number[], removeBonus = true): Game {
@@ -119,10 +119,11 @@ export function advance(state: Game): Game {
 }
 export function botMove(g: Game) {
   const moves = options(g), seat = current(g);
-  const high = Math.max(0,...g.turns.flatMap(p => p.cards.map(rank)));
+  const high = Math.max(0,...g.turns.filter(p => !leavesTable(p.cards)).flatMap(p => p.cards.map(rank)));
   const later = new Set(g.players.map((_,i)=>i).filter(i => i !== seat && !g.turns.some(p => p.seat === i)));
   function score(cards: number[]) {
     const r = rank(cards[0]);
+    if (leavesTable(cards)) return 100 + cards.length * 20;
     const safe = r < high;
     const remembered = [...later].some(i => {
       const counts = new Map<number,number>();
@@ -143,6 +144,6 @@ export function botMove(g: Game) {
   const ranked = moves.map(cards => ({cards, value: score(cards) + Math.random() * (high ? 5 : 18)}));
   ranked.sort((a,b) => b.value - a.value);
   const best = ranked[0]?.cards;
-  if (best && high && rank(best[0]) >= high && mayPass(g,moves) && g.turns.filter(p => p.cards.length).length >= 2 && Math.random() < 0.55) return [];
+  if (best && !leavesTable(best) && high && rank(best[0]) >= high && mayPass(g,moves) && g.turns.filter(p => p.cards.length).length >= 2 && Math.random() < 0.55) return [];
   return best ?? [];
 }

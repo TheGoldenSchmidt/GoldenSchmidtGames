@@ -40,8 +40,10 @@ export default function LetzterStich({onExit}:ExperimentProps) {
   },[g,done,human,sheet]);
   function applyTurn(state: Game, cards:number[]) {
     const next = turn(state,cards);
-    if (complete(next) && next.next < people && next.removed.length > state.removed.length)
-      setKeep(turn(state,cards,false));
+    if (complete(next) && next.next < people && next.removed.length > state.removed.length) {
+      const withoutBonus = turn(state,cards,false);
+      if (withoutBonus.removed.length < next.removed.length) setKeep(withoutBonus);
+    }
     setGame(next);
   }
   function play(cards:number[]) { if(g && human) {applyTurn(g,cards); close();} }
@@ -58,7 +60,7 @@ export default function LetzterStich({onExit}:ExperimentProps) {
     <header className="mast"><button onClick={back} aria-label="Zurück">‹</button><strong>Letzter Stich</strong><button onClick={()=>setSheet("rules")} aria-label="Spielregeln">?</button></header>
     {!g ? <section className="setup">
       <div className="emblem" aria-hidden="true"><Card id={12}/><Card id={25}/></div>
-      <h1>Letzter Stich</h1><p>Werde deine Karten los. Wer am höchsten legt, nimmt den Stich.</p>
+      <h1>Letzter Stich</h1><p>Werde deine Karten los. Drillinge, Vierlinge und Asspaare kommen aus dem Spiel.</p>
       <div className="settings"><label>Plätze am Tisch<select value={seats} onChange={e=>{const n=Number(e.target.value);setSeats(n);setPeople(Math.min(n,people));}}>{range(8).map(i=><option key={i}>{i+2}</option>)}</select></label>
       <label>Menschen am Handy<select value={people} onChange={e=>setPeople(Number(e.target.value))}>{range(seats).map(i=><option key={i}>{i+1}</option>)}</select></label></div>
       <p className="sub">{seats-people} {seats-people===1 ? "Bot spielt" : "Bots spielen"} mit.</p>
@@ -73,7 +75,7 @@ export default function LetzterStich({onExit}:ExperimentProps) {
       <footer aria-live="polite">{keep ? <><strong>{name(g.next)} · Karten aus dem Spiel nehmen?</strong>
         <div className="actions"><button onClick={()=>{setGame(keep);setKeep(undefined);}}>Behalten</button>
         <button className="gold" onClick={()=>setKeep(undefined)}>{g.removed.length-keep.removed.length} entfernen</button></div></> : done ? <>
-        <strong>{g.result.replace(/^Platz (\d+)/,(_,n)=>name(Number(n)-1)).replace(/^Du nimmt/,"Du nimmst")}</strong>
+        <strong>{g.result.replace(/^Platz (\d+)/,(_,n)=>name(Number(n)-1)).replace(/^Du nimmt/,"Du nimmst").replace(/^Du eröffnet/,"Du eröffnest")}</strong>
         {ended ? <><h2>Platzierung</h2><ol>{g.finished.map(i=><li key={i}>{name(i)}</li>)}</ol><button className="gold" onClick={()=>setGame(undefined)}>Neue Partie</button></>
           : <button className="gold" onClick={()=>setGame(advance(g))}>Nächste Runde</button>}</>
         : <><strong>{human ? (people===1 ? "Du bist am Zug" : "Handy an "+name(active)+" weitergeben") : name(active)+" ist am Zug"}</strong>
@@ -91,9 +93,9 @@ export default function LetzterStich({onExit}:ExperimentProps) {
       <li>Alle starten mit leerer Hand. Ein zufälliger Platz beginnt. Gespielt wird gegen den Uhrzeigersinn mit 104 Karten von 2 bis Ass.</li>
       <li>Bis einschließlich Runde 7 zieht jeder zu Beginn eine Karte. In Runde 5 sind es drei. Ab Runde 8 entfällt die Ziehphase.</li>
       <li>Wer zuerst legt, bestimmt die Anzahl: Einzelkarte, Paar, Drilling oder Vierling. Danach legt jeder genauso viele gleichrangige Karten eines beliebigen Werts oder zieht eine Karte. Zweimal hintereinander freiwillig ziehen ist gesperrt.</li>
-      <li>Der höchste Wert nimmt den ganzen Stich auf und eröffnet die nächste Runde. Bei Gleichstand zählt die spätere Auslage.</li>
-      <li>Nimmt der Eröffner den Stich, ist seine genaue Auslage beim nächsten Eröffnen gesperrt. Waren es seine letzten Karten, darf er bei Paar, Drilling oder Vierling alle bis auf eine entfernen. Eröffnet er mit Ass und hat nur Asse übrig, darf er alle eigenen Asse entfernen.</li>
-      <li>Ein einzelner gesperrter König zwingt zum Ziehen. Bei leerem Stapel legt, wer kann. Wer keine erlaubte Auslage hat, passt kostenlos. Passen alle, eröffnet der nächste Platz.</li>
+      <li>Jeder gelegte Drilling, Vierling und jedes Asspaar kommt aus dem Spiel. Wer eine solche Kombination legt, nimmt nichts auf. Von den übrigen Auslagen nimmt die höchste alle verbliebenen Karten und eröffnet. Sind alle Auslagen entfernt, eröffnet die höchste gespielte Kombination. Bei Gleichstand zählt die spätere Auslage.</li>
+      <li>Aufgenommene Karten dürfen sofort wieder gespielt werden. Nimmt der Eröffner mit seinem letzten gewöhnlichen Paar auf, darf er eine der beiden Karten entfernen. Nimmt er mit einem einzelnen Ass auf und hat nur noch Asse oder keine Karten auf der Hand, darf er alle eigenen Asse entfernen.</li>
+      <li>Bei leerem Stapel legt, wer kann. Wer keine erlaubte Auslage hat, passt kostenlos. Passen alle, eröffnet der nächste Platz.</li>
       <li>Ab Ende der siebten Runde gewinnt, wer nach Verteilung des Stichs keine Karten hat. Bei mehreren leeren Händen steht die zuletzt ausgespielte davon auf Platz eins.</li>
     </ol></Sheet>}
     {sheet==="exit" && <Sheet title="Partie verlassen?" close={close}><div className="actions"><button onClick={onExit}>Verlassen</button><button className="gold" onClick={close}>Weiterspielen</button></div></Sheet>}
