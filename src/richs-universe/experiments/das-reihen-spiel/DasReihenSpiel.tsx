@@ -176,7 +176,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
       setRpsTurn(0);
       setRpsChoices([null, null]);
       setRpsTied(false);
-      setPhase("rps-handoff");
+      setPhase(mode === "bot" ? "rps-choice" : "rps-handoff");
     } else {
       setWinner(scores[0] > scores[1] ? 0 : 1);
       setPhase("finished");
@@ -195,15 +195,8 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
     }
   }
 
-  function chooseRps(move: Move) {
-    const next: [Move | null, Move | null] = [...rpsChoices];
-    next[rpsTurn] = move;
+  function revealRpsResult(next: [Move | null, Move | null]) {
     setRpsChoices(next);
-    if (rpsTurn === 0) {
-      setRpsTurn(1);
-      setPhase("rps-handoff");
-      return;
-    }
     if (next[0] === next[1]) {
       setRpsTied(true);
       setPhase("rps-result");
@@ -216,11 +209,29 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
     setPhase("rps-result");
   }
 
+  function chooseRps(move: Move) {
+    const next: [Move | null, Move | null] = [...rpsChoices];
+    next[rpsTurn] = move;
+    if (mode === "bot") {
+      const options: Move[] = ["Schere", "Stein", "Papier"];
+      next[1] = options[Math.floor(Math.random() * options.length)];
+      revealRpsResult(next);
+      return;
+    }
+    if (rpsTurn === 0) {
+      setRpsChoices(next);
+      setRpsTurn(1);
+      setPhase("rps-handoff");
+      return;
+    }
+    revealRpsResult(next);
+  }
+
   function retryRps() {
     setRpsTurn(0);
     setRpsChoices([null, null]);
     setRpsTied(false);
-    setPhase("rps-handoff");
+    setPhase(mode === "bot" ? "rps-choice" : "rps-handoff");
   }
 
   const player = playerNames[turn];
