@@ -250,7 +250,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
           <div className="ru-reihen-spiel__rules">
             <p><strong>Ziel:</strong> Gewinnt möglichst viele der drei Linien. Verteilt eure 13 Figuren verdeckt; pro Linie darf jede Seite höchstens 10 einsetzen.</p>
             <p>Danach werden die Linien nacheinander aufgedeckt. Figuren treten paarweise gegeneinander an. Bei einem Überschuss gewinnt die stärkere Seite die Linie; bei gleicher Anzahl gewinnt niemand. Wer mehr Linien gewinnt, gewinnt die Partie. Bei Gleichstand entscheidet Schere, Stein, Papier.</p>
-            <p><strong>Stufe 2:</strong> Teilt eure 13 Figuren auf zwei Durchgänge auf. Nach Durchgang 1 wird das Brett zurückgesetzt. Die gewonnenen Linien beider Durchgänge zählen zusammen.</p>
+            <p><strong>Stufe 2:</strong> Teilt eure 13 Figuren auf zwei Durchgänge auf. Nach Durchgang 1 wird das Brett zurückgesetzt; die übrigen Figuren setzt ihr im zweiten Durchgang ein. Die gewonnenen Linien beider Durchgänge zählen zusammen.</p>
           </div>
           <h3 className="ru-reihen-spiel__section-title">Spielmodus</h3>
           <div className="ru-reihen-spiel__level-buttons" role="group" aria-label="Spielmodus">
