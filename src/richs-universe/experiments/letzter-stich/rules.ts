@@ -76,16 +76,14 @@ function settle(g: Game, removeBonus: boolean) {
   g.result = winner ? 'Platz ' + (g.next+1) + ' eröffnet. Niemand nimmt auf.' : 'Alle haben gepasst.';
   if (winner && remaining.length) {
     const hand = g.players[winner.seat].hand;
-    let removed: number[] = [];
-    if (winner === plays[0]) {
-      if (rank(winner.cards[0]) === 14 && hand.every(c => rank(c) === 14)) {
-        removed = [...winner.cards, ...hand];
-        hand.length = 0;
-      } else if (!hand.length) removed = winner.cards.slice(1);
-    }
-    if (!removeBonus) {
-      hand.push(...removed.filter(c => !winner.cards.includes(c)));
-      removed = [];
+    const removed: number[] = [];
+    // A later matching ace would have won the tie instead.
+    const openingAce = winner === plays[0] && winner.cards.length === 1 && rank(winner.cards[0]) === 14;
+    if (openingAce) {
+      removed.push(winner.cards[0]);
+      if (removeBonus && hand.every(card => rank(card) === 14)) removed.push(...hand.splice(0));
+    } else if (removeBonus && winner === plays[0] && !hand.length) {
+      removed.push(...winner.cards.slice(1));
     }
     const captured = remaining.flatMap(p => p.cards).filter(c => !removed.includes(c));
     hand.push(...captured);
@@ -93,7 +91,8 @@ function settle(g: Game, removeBonus: boolean) {
     g.memory.push(...captured.map(card => ({seat:winner.seat,card})));
     g.memory = g.memory.slice(-6);
     g.result = 'Platz ' + (winner.seat+1) + ' nimmt den Stich.';
-    if (removed.length) g.result += ' Aus dem Spiel: ' + removed.length + '.';
+    if (openingAce) g.result += ' Das eröffnende Ass kommt aus dem Spiel.';
+    if (removed.length && (!openingAce || removed.length > 1)) g.result += ' Aus dem Spiel: ' + removed.length + '.';
   }
   if (discarded.length) g.result += " " + discarded.length + " Karten der Sonderkombinationen sind aus dem Spiel.";
   if (g.round >= 7) g.finished = [...plays].reverse().map(p => p.seat).filter(i => !g.players[i].hand.length);
