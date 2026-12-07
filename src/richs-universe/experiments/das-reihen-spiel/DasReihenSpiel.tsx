@@ -74,7 +74,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
     : round === 1
       ? draftBudget
       : 13 - firstBudgets[turn];
-  const playerNames: [string, string] = [playerNames[0], mode === "bot" ? "Bot" : playerNames[1]];
+  const playerNames: [string, string] = [PLAYER_NAMES[0], mode === "bot" ? "Bot" : PLAYER_NAMES[1]];
 
   function start(levelChoice: Level) {
     const prepared: AllocationRounds = EMPTY_ROUNDS();
@@ -385,7 +385,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
           <p className="ru-reihen-spiel__eyebrow">Partie beendet</p>
           <h2 className="iw-plank iw-card__title">{playerNames[winner ?? 0]} gewinnt!</h2>
           <p className="iw-card__lead">{level === 1 ? "Stufe 1 · ein Durchgang" : "Stufe 2 · zwei Durchgänge"}</p>
-          <Score scores={scores} />
+          <Score scores={scores} names={playerNames} />
           <button className="button button--primary ru-reihen-spiel__wide-button" onClick={() => setPhase("choose")}>Neue Partie</button>
         </>}
       </div>
