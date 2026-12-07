@@ -97,6 +97,19 @@ function settle(g: Game, removeBonus: boolean) {
   if (discarded.length) g.result += " " + discarded.length + " Karten der Sonderkombinationen sind aus dem Spiel.";
   if (g.round >= 7) g.finished = [...plays].reverse().map(p => p.seat).filter(i => !g.players[i].hand.length);
 }
+export function standings(g: Game) {
+  // For tied empty hands, keep the last player to go out at the top.
+  const seats = [...g.finished, ...g.players.map((_, seat) => seat).filter(seat => !g.finished.includes(seat))];
+  seats.sort((a, b) => g.players[a].hand.length - g.players[b].hand.length);
+  let place = 0;
+  let previous = -1;
+  return seats.map((seat, index) => {
+    const cards = g.players[seat].hand.length;
+    if (cards !== previous) place = index + 1;
+    previous = cards;
+    return { seat, place, cards };
+  });
+}
 export function turn(state: Game, cards: number[], removeBonus = true): Game {
   if (complete(state) || (cards.length ? !legal(state,cards) : !mayPass(state))) return state;
   const g = structuredClone(state);

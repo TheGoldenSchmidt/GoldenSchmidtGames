@@ -51,3 +51,12 @@
 .ru-letzter-stich .handFan>*+* {margin-left:-13px}
 .ru-letzter-stich .handFan .playing-card,.ru-letzter-stich .handFan .back {width:27px;height:36px;font-size:12px}
 .ru-letzter-stich .back {border:2px solid #e8dfc8;border-radius:4px;background:repeating-linear-gradient(45deg,#762e36 0 2px,#9c5760 2px 4px)}
+
+.ru-letzter-stich .quickRules {text-align:left;margin:18px 0}
+.ru-letzter-stich .quickRules ul {padding-left:20px;margin:6px 0}
+.ru-letzter-stich .quickRules li+li {margin-top:7px}
+.ru-letzter-stich .scoreboard {width:min(100%,460px);margin:auto;text-align:center;padding:18px 8px}
+.ru-letzter-stich .scoreboard table {width:100%;border-collapse:collapse;margin:18px 0;text-align:left}
+.ru-letzter-stich .scoreboard td,.ru-letzter-stich .scoreboard th {padding:8px;border-bottom:1px solid #cfbd8d55}
+.ru-letzter-stich .scoreboard tr>:last-child {text-align:right}
+.ru-letzter-stich .scoreboard tbody tr:first-child {color:#ffe096}

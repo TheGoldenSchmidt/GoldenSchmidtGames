@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ExperimentProps } from "../../experiments";
 import { useBackStep } from "../../../lib/backNavigation";
 import { useWakeLock } from "../../../lib/wakeLock";
-import { advance, availableDraws, deckSize, begin, botMove, complete, current, drawCount, face, lead, legal, mayPass, rank, suit, turn, type Game } from "./rules";
+import { advance, availableDraws, deckSize, begin, botMove, complete, current, drawCount, face, lead, legal, mayPass, rank, standings, suit, turn, type Game } from "./rules";
 import "./stich.css";
 
 function Card({id}:{id:number}) {
@@ -60,11 +60,19 @@ export default function LetzterStich({onExit}:ExperimentProps) {
     <header className="mast"><button onClick={back} aria-label="Zurück">‹</button><strong>Letzter Stich</strong><button onClick={()=>setSheet("rules")} aria-label="Spielregeln">?</button></header>
     {!g ? <section className="setup">
       <div className="emblem" aria-hidden="true"><Card id={12}/><Card id={25}/></div>
-      <h1>Letzter Stich</h1><p>Werde deine Karten los. Drillinge, Vierlinge und Asspaare kommen aus dem Spiel.</p>
+      <h1>Letzter Stich</h1><section className="quickRules"><h2>So spielt ihr</h2>
+      <ul><li>Bis Runde 7 zieht jeder eine Karte, in Runde 5 drei. Wer am Rundenende ab Runde 7 eine leere Hand hat, beendet die Partie.</li>
+      <li>Die erste Auslage gibt die Anzahl vor. Lege eine Einzelkarte oder genauso viele Karten gleichen Werts wie gefordert. Alternativ ziehst du eine Karte. Ist der Stapel leer, legst du, wenn du kannst.</li>
+      <li>Drillinge, Vierlinge und Asspaare kommen aus dem Spiel. Die höchste übrige Auslage nimmt den Stich. Bei Gleichstand zählt die spätere Auslage.</li></ul></section>
       <div className="settings"><label>Plätze am Tisch<select value={seats} onChange={e=>{const n=Number(e.target.value);setSeats(n);setPeople(Math.min(n,people));}}>{range(8).map(i=><option key={i}>{i+2}</option>)}</select></label>
       <label>Menschen am Handy<select value={people} onChange={e=>setPeople(Number(e.target.value))}>{range(seats).map(i=><option key={i}>{i+1}</option>)}</select></label></div>
       <p className="sub">{seats-people} {seats-people===1 ? "Bot spielt" : "Bots spielen"} mit. · {deckSize(seats)} Karten</p>
       <button className="gold" onClick={()=>setGame(begin(seats))}>Partie starten</button></section>
+    : ended && !keep ? <section className="scoreboard" aria-label="Endstand">
+      <h1>Endstand</h1><p>{g.finished[0] === 0 && people === 1 ? "Du gewinnst" : name(g.finished[0]) + " gewinnt"} in Runde {g.round}.</p>
+      <table><thead><tr><th>Platz</th><th>Spieler</th><th>Handkarten</th></tr></thead>
+      <tbody>{standings(g).map(({seat,place,cards})=><tr key={seat}><td>{place}.</td><th scope="row">{name(seat)}</th><td>{cards}</td></tr>)}</tbody></table>
+      <button className="gold" onClick={()=>setGame(undefined)}>Neue Partie</button></section>
     : <><div className="round"><strong>Runde {g.round}</strong><span>{drawCount(g.round) ? '+'+drawCount(g.round)+' pro Person' : 'Ohne Ziehphase'} · Nachziehstapel {availableDraws(g)}</span></div>
       <div className="table">{rail(others.slice(Math.ceil(others.length/2)))}
         <section className="trick" aria-label="Stich"><h2>Stich</h2>
@@ -76,8 +84,7 @@ export default function LetzterStich({onExit}:ExperimentProps) {
         <div className="actions"><button onClick={()=>{setGame(keep);setKeep(undefined);}}>Behalten</button>
         <button className="gold" onClick={()=>setKeep(undefined)}>{g.removed.length-keep.removed.length} entfernen</button></div></> : done ? <>
         <strong>{g.result.replace(/^Platz (\d+)/,(_,n)=>name(Number(n)-1)).replace(/^Du nimmt/,"Du nimmst").replace(/^Du eröffnet/,"Du eröffnest")}</strong>
-        {ended ? <><h2>Platzierung</h2><ol>{g.finished.map(i=><li key={i}>{name(i)}</li>)}</ol><button className="gold" onClick={()=>setGame(undefined)}>Neue Partie</button></>
-          : <button className="gold" onClick={()=>setGame(advance(g))}>Nächste Runde</button>}</>
+        <button className="gold" onClick={()=>setGame(advance(g))}>Nächste Runde</button></>
         : <><strong>{human ? (people===1 ? "Du bist am Zug" : "Handy an "+name(active)+" weitergeben") : name(active)+" ist am Zug"}</strong>
           <small>{lead(g) ? ["","Einzelkarte","Paar","Drilling","Vierling"][lead(g)!.cards.length]+" gefragt" : "Erste Auslage · 1 bis 4 gleiche Werte"}</small>
           {(human || people === 1) && <button className={'handOpen '+(human ? 'active' : '')} onClick={()=>setSheet("hand")}>
@@ -96,7 +103,7 @@ export default function LetzterStich({onExit}:ExperimentProps) {
       <li>Jeder gelegte Drilling, Vierling und jedes Asspaar kommt aus dem Spiel. Wer eine solche Kombination legt, nimmt nichts auf. Von den übrigen Auslagen nimmt die höchste alle verbliebenen Karten und eröffnet. Sind alle Auslagen entfernt, eröffnet die höchste gespielte Kombination. Bei Gleichstand zählt die spätere Auslage.</li>
       <li>Aufgenommene Karten dürfen sofort wieder gespielt werden. Nimmt der Eröffner mit seinem letzten gewöhnlichen Paar auf, darf er eine der beiden Karten entfernen. Wer mit einem einzelnen Ass eröffnet, entfernt es automatisch, wenn kein weiteres Ass folgt. Die übrigen Karten des Stichs nimmt der Eröffner auf. Hat er nur noch Asse auf der Hand, darf er auch diese entfernen. Folgt ein weiteres Ass, nimmt das zuletzt gelegte Ass den ganzen Stich.</li>
       <li>Bei leerem Stapel legt, wer kann. Wer keine erlaubte Auslage hat, passt kostenlos. Passen alle, eröffnet der nächste Platz.</li>
-      <li>Ab Ende der siebten Runde gewinnt, wer nach Verteilung des Stichs keine Karten hat. Bei mehreren leeren Händen steht die zuletzt ausgespielte davon auf Platz eins.</li>
+      <li>Ab Ende der siebten Runde gewinnt, wer nach Verteilung des Stichs keine Karten hat. Wer seine letzte Karte später gelegt hat, steht bei mehreren leeren Händen oben. Alle Spieler mit gleich vielen Handkarten teilen sich einen Platz.</li>
     </ol></Sheet>}
     {sheet==="exit" && <Sheet title="Partie verlassen?" close={close}><div className="actions"><button onClick={onExit}>Verlassen</button><button className="gold" onClick={close}>Weiterspielen</button></div></Sheet>}
   </div></main>;
