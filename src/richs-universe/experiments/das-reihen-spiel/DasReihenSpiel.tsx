@@ -247,10 +247,10 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
       <div className="iw-card ru-reihen-spiel__card">
         {phase === "choose" && <>
           <h2 className="iw-plank iw-card__title">Drei Linien. Dreizehn Figuren.</h2>
-          <p className="iw-card__lead">Verteilt eure Figuren geheim auf drei Linien. Wer eine Linie mit mehr Figuren besetzt, gewinnt sie.</p>
           <div className="ru-reihen-spiel__rules">
-            <p><strong>Eine Linie:</strong> Gleich viele Figuren schlagen sich gegenseitig. Bei einem Überschuss bleiben die übrigen Figuren stehen und beanspruchen die Linie.</p>
-            <p>Wer mehr Linien gewinnt, gewinnt das Spiel. Bei Gleichstand entscheidet Schere, Stein, Papier.</p>
+            <p><strong>Ziel:</strong> Gewinnt möglichst viele der drei Linien. Verteilt eure 13 Figuren verdeckt; pro Linie darf jede Seite höchstens 10 einsetzen.</p>
+            <p>Danach werden die Linien nacheinander aufgedeckt. Figuren treten paarweise gegeneinander an. Bei einem Überschuss gewinnt die stärkere Seite die Linie; bei gleicher Anzahl gewinnt niemand. Wer mehr Linien gewinnt, gewinnt die Partie. Bei Gleichstand entscheidet Schere, Stein, Papier.</p>
+            <p><strong>Stufe 2:</strong> Teilt eure 13 Figuren auf zwei Durchgänge auf. Nach Durchgang 1 wird das Brett zurückgesetzt. Die gewonnenen Linien beider Durchgänge zählen zusammen.</p>
           </div>
           <h3 className="ru-reihen-spiel__section-title">Spielmodus</h3>
           <div className="ru-reihen-spiel__level-buttons" role="group" aria-label="Spielmodus">
@@ -258,10 +258,9 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
               <strong>Zu zweit</strong><small>Auf einem Gerät</small>
             </button>
             <button className={`button ${mode === "bot" ? "button--primary" : "button--secondary"}`} aria-pressed={mode === "bot"} onClick={() => setMode("bot")}>
-              <strong>Gegen Bot</strong><small>Zufällige Aufstellung</small>
+              <strong>Gegen Bot</strong><small>Allein spielen</small>
             </button>
           </div>
-          {mode === "bot" && <p className="ru-reihen-spiel__note">Der Bot besetzt in jedem Durchgang mindestens zwei Linien.</p>}
           <h3 className="ru-reihen-spiel__section-title">Stufe wählen</h3>
           <div className="ru-reihen-spiel__level-buttons">
             <button className="button button--primary" onClick={() => start(1)}>
