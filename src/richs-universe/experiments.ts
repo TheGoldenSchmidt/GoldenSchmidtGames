@@ -45,5 +45,11 @@ export const EXPERIMENTS: UniverseExperiment[] = [
     title: "Das Reihen Spiel",
     detail: "Verteile 13 Figuren auf drei Linien",
     component: lazy(() => import("./experiments/das-reihen-spiel/DasReihenSpiel"))
+  },
+  {
+    id: "letzter-stich",
+    title: "Letzter Stich",
+    detail: "Werde deine Karten los, bevor du den Stich nehmen musst",
+    component: lazy(() => import("./experiments/letzter-stich/LetzterStich"))
   }
 ];

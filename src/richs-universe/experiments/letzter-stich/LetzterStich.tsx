@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ExperimentProps } from "../../experiments";
+import { useBackStep } from "../../../lib/backNavigation";
+import { useWakeLock } from "../../../lib/wakeLock";
+import { advance, begin, botMove, complete, current, drawCount, face, lead, legal, mayPass, rank, suit, turn, type Game } from "./rules";
+import "./stich.css";
+
+function Card({id}:{id:number}) {
+  const symbol = suit(id);
+  return <span className={'playing-card ' + ('♥♦'.includes(symbol) ? 'red' : '')}>
+    <b>{face(id)}</b><span>{symbol}</span></span>;
+}
+function Sheet({close, children, title}:{close:()=>void; children:ReactNode; title:string}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const dialog = ref.current!; dialog.showModal(); return () => dialog.close(); },[]);
+  return <dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();close();}}
+    onClick={e=>{if(e.target === e.currentTarget) close();}}>
+    <section><header><h2>{title}</h2><button aria-label="Schließen" onClick={close}>×</button></header>{children}</section>
+  </dialog>;
+}
+const range = (n:number) => Array.from({length:n},(_,i)=>i);
+export default function LetzterStich({onExit}:ExperimentProps) {
+  const [seats,setSeats] = useState(4), [people,setPeople] = useState(1);
+  const [g,setGame] = useState<Game>(), [sheet,setSheet] = useState<"rules"|"hand"|"exit">();
+  const [selection,select] = useState<number[]>([]);
+  const [keep, setKeep] = useState<Game>();
+  const done = !!g && complete(g), ended = !!g?.finished.length;
+  const active = g && !done ? current(g) : -1;
+  const human = active >= 0 && active < people;
+  const viewer = human ? active : 0;
+  const name = (i:number) => i < people ? (people === 1 ? "Du" : "Spieler " + (i+1)) : "Bot " + (i-people+1);
+  const close = () => {setSheet(undefined); select([]);};
+  const back = () => {if(sheet) close(); else if(g && !ended) setSheet("exit"); else onExit();};
+  useBackStep(back);
+  useWakeLock(!!g && !ended);
+  useEffect(()=>{
+    if (!g || done || human || sheet) return;
+    const timer = window.setTimeout(()=>applyTurn(g,botMove(g)),720);
+    return ()=>window.clearTimeout(timer);
+  },[g,done,human,sheet]);
+  function applyTurn(state: Game, cards:number[]) {
+    const next = turn(state,cards);
+    if (complete(next) && next.next < people && next.removed.length > state.removed.length)
+      setKeep(turn(state,cards,false));
+    setGame(next);
+  }
+  function play(cards:number[]) { if(g && human) {applyTurn(g,cards); close();} }
+  function toggle(card:number) {
+    if(selection.includes(card)) select(selection.filter(c=>c!==card));
+    else if(!selection.length || rank(selection[0]) !== rank(card)) select([card]);
+    else if(selection.length < (g && lead(g)?.cards.length || 4)) select([...selection,card]);
+    else select([card]);
+  }
+  const others = range(seats-1).map(i=>(viewer+i+1)%seats);
+  function rail(indices:number[]) { return <aside>{indices.map(i=><div key={i} className={i===active ? "seat active" : "seat"}>
+    <b>{name(i)}</b><small>{i===active ? "am Zug" : g!.players[i].hand.length + " K."}</small></div>)}</aside>; }
+  return <main className="ru-letzter-stich"><div className="felt">
+    <header className="mast"><button onClick={back} aria-label="Zurück">‹</button><strong>Letzter Stich</strong><button onClick={()=>setSheet("rules")} aria-label="Spielregeln">?</button></header>
+    {!g ? <section className="setup">
+      <div className="emblem" aria-hidden="true"><Card id={12}/><Card id={25}/></div>
+      <h1>Letzter Stich</h1><p>Werde deine Karten los. Wer am höchsten legt, nimmt den Stich.</p>
+      <div className="settings"><label>Plätze am Tisch<select value={seats} onChange={e=>{const n=Number(e.target.value);setSeats(n);setPeople(Math.min(n,people));}}>{range(8).map(i=><option key={i}>{i+2}</option>)}</select></label>
+      <label>Menschen am Handy<select value={people} onChange={e=>setPeople(Number(e.target.value))}>{range(seats).map(i=><option key={i}>{i+1}</option>)}</select></label></div>
+      <p className="sub">{seats-people} {seats-people===1 ? "Bot spielt" : "Bots spielen"} mit.</p>
+      <button className="gold" onClick={()=>setGame(begin(seats))}>Partie starten</button></section>
+    : <><div className="round"><strong>Runde {g.round}</strong><span>{drawCount(g.round) ? '+'+drawCount(g.round)+' pro Person' : 'Ohne Ziehphase'} · Stapel {g.deck.length}</span></div>
+      <div className="table">{rail(others.slice(Math.ceil(others.length/2)))}
+        <section className="trick" aria-label="Stich"><h2>Stich</h2>
+          {!g.turns.length && <span className="empty">Noch keine Karte</span>}
+          {g.turns.map(p=><div className="group" key={p.seat}><small>{name(p.seat)}</small>
+            <div>{p.cards.length ? p.cards.map(c=><Card key={c} id={c}/>) : <i>gepasst</i>}</div></div>)}
+        </section>{rail(others.slice(0,Math.ceil(others.length/2)).reverse())}</div>
+      <footer aria-live="polite">{keep ? <><strong>{name(g.next)} · Karten aus dem Spiel nehmen?</strong>
+        <div className="actions"><button onClick={()=>{setGame(keep);setKeep(undefined);}}>Behalten</button>
+        <button className="gold" onClick={()=>setKeep(undefined)}>{g.removed.length-keep.removed.length} entfernen</button></div></> : done ? <>
+        <strong>{g.result.replace(/^Platz (\d+)/,(_,n)=>name(Number(n)-1)).replace(/^Du nimmt/,"Du nimmst")}</strong>
+        {ended ? <><h2>Platzierung</h2><ol>{g.finished.map(i=><li key={i}>{name(i)}</li>)}</ol><button className="gold" onClick={()=>setGame(undefined)}>Neue Partie</button></>
+          : <button className="gold" onClick={()=>setGame(advance(g))}>Nächste Runde</button>}</>
+        : <><strong>{human ? (people===1 ? "Du bist am Zug" : "Handy an "+name(active)+" weitergeben") : name(active)+" ist am Zug"}</strong>
+          <small>{lead(g) ? ["","Einzelkarte","Paar","Drilling","Vierling"][lead(g)!.cards.length]+" gefragt" : "Erste Auslage · 1 bis 4 gleiche Werte"}</small>
+          {(human || people === 1) && <button className={'handOpen '+(human ? 'active' : '')} onClick={()=>setSheet("hand")}>
+            <span className="handFan" aria-hidden="true">{g.players[viewer].hand.slice(0,5).map(c=>people===1
+              ? <Card key={c} id={c}/> : <span className="back" key={c}/>)}</span>
+            Hand anschauen · {g.players[viewer].hand.length}</button>}</>}</footer></>}
+    {sheet==="hand" && g && <Sheet title={people===1 ? "Deine Hand" : "Hand von "+name(viewer)} close={close}>
+      <p>{human ? "Karten gleichen Werts auswählen." : "Der Bot ist am Zug."}</p>
+      <div className="cards">{[...g.players[viewer].hand].sort((a,b)=>rank(a)-rank(b)||a-b).map(c=><button key={c} disabled={!human} aria-pressed={selection.includes(c)} onClick={()=>toggle(c)}><Card id={c}/></button>)}</div>
+      {human && <div className="actions"><button disabled={!mayPass(g)} onClick={()=>play([])}>{g.deck.length ? "Karte ziehen" : "Passen"}</button>
+      <button className="gold" disabled={!legal(g,selection)} onClick={()=>play(selection)}>Legen{selection.length ? ' ('+selection.length+')' : ''}</button></div>}</Sheet>}
+    {sheet==="rules" && <Sheet title="Spielregeln" close={close}><ol className="rules">
+      <li>Alle starten mit leerer Hand. Ein zufälliger Platz beginnt. Gespielt wird gegen den Uhrzeigersinn mit 104 Karten von 2 bis Ass.</li>
+      <li>Bis einschließlich Runde 7 zieht jeder zu Beginn eine Karte. In Runde 5 sind es drei. Ab Runde 8 entfällt die Ziehphase.</li>
+      <li>Wer zuerst legt, bestimmt die Anzahl: Einzelkarte, Paar, Drilling oder Vierling. Danach legt jeder genauso viele gleichrangige Karten eines beliebigen Werts oder zieht eine Karte. Zweimal hintereinander freiwillig ziehen ist gesperrt.</li>
+      <li>Der höchste Wert nimmt den ganzen Stich auf und eröffnet die nächste Runde. Bei Gleichstand zählt die spätere Auslage.</li>
+      <li>Nimmt der Eröffner den Stich, ist seine genaue Auslage beim nächsten Eröffnen gesperrt. Waren es seine letzten Karten, darf er bei Paar, Drilling oder Vierling alle bis auf eine entfernen. Eröffnet er mit Ass und hat nur Asse übrig, darf er alle eigenen Asse entfernen.</li>
+      <li>Ein einzelner gesperrter König zwingt zum Ziehen. Bei leerem Stapel legt, wer kann. Wer keine erlaubte Auslage hat, passt kostenlos. Passen alle, eröffnet der nächste Platz.</li>
+      <li>Ab Ende der siebten Runde gewinnt, wer nach Verteilung des Stichs keine Karten hat. Bei mehreren leeren Händen steht die zuletzt ausgespielte davon auf Platz eins.</li>
+    </ol></Sheet>}
+    {sheet==="exit" && <Sheet title="Partie verlassen?" close={close}><div className="actions"><button onClick={onExit}>Verlassen</button><button className="gold" onClick={close}>Weiterspielen</button></div></Sheet>}
+  </div></main>;
+}
