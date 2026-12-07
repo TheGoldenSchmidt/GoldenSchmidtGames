@@ -65,6 +65,7 @@ export default function LetzterStich({onExit}:ExperimentProps) {
       <li>Die erste Auslage gibt die Anzahl vor. Lege eine Einzelkarte oder genauso viele Karten gleichen Werts wie gefordert. Alternativ ziehst du eine Karte. Ist der Stapel leer, legst du, wenn du kannst.</li>
       <li>Drillinge, Vierlinge und Asspaare kommen aus dem Spiel. Die höchste übrige Auslage nimmt den Stich. Bei Gleichstand zählt die spätere Auslage.</li>
       <li>Eröffnest du mit einem einzelnen Ass und niemand legt ein weiteres Ass, kommt dein Ass aus dem Spiel. Die übrigen Karten des Stichs nimmst du auf.</li></ul></section>
+      <p>Am besten mit 5 oder 9 Spielern.</p>
       <div className="settings"><label>Plätze am Tisch<select value={seats} onChange={e=>{const n=Number(e.target.value);setSeats(n);setPeople(Math.min(n,people));}}>{range(8).map(i=><option key={i}>{i+2}</option>)}</select></label>
       <label>Menschen am Handy<select value={people} onChange={e=>setPeople(Number(e.target.value))}>{range(seats).map(i=><option key={i}>{i+1}</option>)}</select></label></div>
       <p className="sub">{seats-people} {seats-people===1 ? "Bot spielt" : "Bots spielen"} mit. · {deckSize(seats)} Karten</p>
