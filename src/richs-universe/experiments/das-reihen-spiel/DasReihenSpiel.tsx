@@ -6,6 +6,7 @@ import "./dasReihenSpiel.css";
 
 type Player = 0 | 1;
 type Level = 1 | 2;
+type GameMode = "two-player" | "bot";
 type Move = "Schere" | "Stein" | "Papier";
 type Allocation = [number[] | null, number[] | null];
 type AllocationRounds = [Allocation, Allocation];
@@ -25,8 +26,34 @@ function winnerOf(a: number, b: number): Player | null {
   return a === b ? null : a > b ? 0 : 1;
 }
 
+/** Randomly fills a round while keeping at least two lines occupied. */
+function randomBotPlacement(count: number) {
+  const lineOrder = [0, 1, 2];
+  for (let index = lineOrder.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [lineOrder[index], lineOrder[other]] = [lineOrder[other], lineOrder[index]];
+  }
+  const occupiedCount = count === 2 ? 2 : Math.random() < 0.5 ? 2 : 3;
+  const occupied = lineOrder.slice(0, occupiedCount);
+  const allocation = [0, 0, 0];
+  occupied.forEach(index => { allocation[index] = 1; });
+  let remaining = count - occupiedCount;
+  while (remaining > 0) {
+    const available = occupied.filter(index => allocation[index] < 10);
+    const chosen = available[Math.floor(Math.random() * available.length)];
+    allocation[chosen] += 1;
+    remaining -= 1;
+  }
+  return allocation;
+}
+
+function randomBotFirstBudget() {
+  return 2 + Math.floor(Math.random() * 10);
+}
+
 function DasReihenSpiel({ onExit }: ExperimentProps) {
   const [phase, setPhase] = useState<Phase>("choose");
+  const [mode, setMode] = useState<GameMode>("two-player");
   const [level, setLevel] = useState<Level>(1);
   const [round, setRound] = useState<1 | 2>(1);
   const [turn, setTurn] = useState<Player>(0);
@@ -47,13 +74,22 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
     : round === 1
       ? draftBudget
       : 13 - firstBudgets[turn];
+  const playerNames: [string, string] = [playerNames[0], mode === "bot" ? "Bot" : playerNames[1]];
 
   function start(levelChoice: Level) {
+    const prepared: AllocationRounds = EMPTY_ROUNDS();
+    let budgets: Scores = [7, 7];
+    if (mode === "bot") {
+      const botFirstBudget = levelChoice === 1 ? 13 : randomBotFirstBudget();
+      budgets = [7, botFirstBudget];
+      prepared[0][1] = randomBotPlacement(botFirstBudget);
+      if (levelChoice === 2) prepared[1][1] = randomBotPlacement(13 - botFirstBudget);
+    }
+    setAllocations(prepared);
+    setFirstBudgets(budgets);
     setLevel(levelChoice);
     setRound(1);
     setTurn(0);
-    setAllocations(EMPTY_ROUNDS());
-    setFirstBudgets([7, 7]);
     setDraftBudget(7);
     setDraftLines([0, 0, 0]);
     setLineIndex(0);
@@ -63,7 +99,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
     setRpsTurn(0);
     setRpsChoices([null, null]);
     setRpsTied(false);
-    setPhase("handoff");
+    setPhase(mode === "bot" ? "setup" : "handoff");
   }
 
   function beginPrivateSetup() {
@@ -98,7 +134,11 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
       });
     }
 
-    if (turn === 0) {
+    if (mode === "bot") {
+      setLineIndex(0);
+      setRevealed(false);
+      setPhase("reveal");
+    } else if (turn === 0) {
       setTurn(1);
       setPhase("handoff");
     } else {
@@ -148,7 +188,11 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
     setTurn(0);
     setLineIndex(0);
     setRevealed(false);
-    setPhase("handoff");
+    setPhase(mode === "bot" ? "setup" : "handoff");
+    if (mode === "bot") {
+      setDraftBudget(13 - firstBudgets[0]);
+      setDraftLines([0, 0, 0]);
+    }
   }
 
   function chooseRps(move: Move) {
@@ -179,11 +223,11 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
     setPhase("rps-handoff");
   }
 
-  const player = PLAYER_NAMES[turn];
+  const player = playerNames[turn];
   const shownFirst = allocations[round - 1][0]?.[lineIndex] ?? 0;
   const shownSecond = allocations[round - 1][1]?.[lineIndex] ?? 0;
   const lineWinner = winnerOf(shownFirst, shownSecond);
-  const shownWinner = lineWinner === null ? null : PLAYER_NAMES[lineWinner];
+  const shownWinner = lineWinner === null ? null : playerNames[lineWinner];
 
   return <main className="page iw-menu route-selection ru-reihen-spiel screen-enter">
     <IslandWorld />
@@ -197,6 +241,16 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
             <p><strong>Eine Linie:</strong> Gleich viele Figuren schlagen sich gegenseitig. Bei einem Überschuss bleiben die übrigen Figuren stehen und beanspruchen die Linie.</p>
             <p>Wer mehr Linien gewinnt, gewinnt das Spiel. Bei Gleichstand entscheidet Schere, Stein, Papier.</p>
           </div>
+          <h3 className="ru-reihen-spiel__section-title">Spielmodus</h3>
+          <div className="ru-reihen-spiel__level-buttons" role="group" aria-label="Spielmodus">
+            <button className={`button ${mode === "two-player" ? "button--primary" : "button--secondary"}`} aria-pressed={mode === "two-player"} onClick={() => setMode("two-player")}>
+              <strong>Zu zweit</strong><small>Auf einem Gerät</small>
+            </button>
+            <button className={`button ${mode === "bot" ? "button--primary" : "button--secondary"}`} aria-pressed={mode === "bot"} onClick={() => setMode("bot")}>
+              <strong>Gegen Bot</strong><small>Zufällige Aufstellung</small>
+            </button>
+          </div>
+          {mode === "bot" && <p className="ru-reihen-spiel__note">Der Bot besetzt in jedem Durchgang mindestens zwei Linien.</p>}
           <h3 className="ru-reihen-spiel__section-title">Stufe wählen</h3>
           <div className="ru-reihen-spiel__level-buttons">
             <button className="button button--primary" onClick={() => start(1)}>
@@ -278,26 +332,26 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
                 {lineIndex < 2 ? `Weiter zu Linie ${lineIndex + 2}` : level === 2 && round === 1 ? "Ergebnis von Durchgang 1" : "Gesamtergebnis"}
               </button>
             </div>}
-          <p className="ru-reihen-spiel__score">Linien: {PLAYER_NAMES[0]} {scores[0]} · {PLAYER_NAMES[1]} {scores[1]}</p>
+          <p className="ru-reihen-spiel__score">Linien: {playerNames[0]} {scores[0]} · {playerNames[1]} {scores[1]}</p>
         </>}
 
         {phase === "round-summary" && <>
           <p className="ru-reihen-spiel__eyebrow">Zwischenstand</p>
           <h2 className="iw-plank iw-card__title">Durchgang 1 abgeschlossen</h2>
           <p className="iw-card__lead">Das Brett wird zurückgesetzt. Die übrigen Figuren kommen in Durchgang 2 zum Einsatz.</p>
-          <Score scores={scores} />
+          <Score scores={scores} names={playerNames} />
           <button className="button button--primary ru-reihen-spiel__wide-button" onClick={beginSecondRound}>Durchgang 2 vorbereiten</button>
         </>}
 
         {phase === "rps-handoff" && <>
           <p className="ru-reihen-spiel__eyebrow">Stichentscheid · Schere, Stein, Papier</p>
           <h2 className="iw-plank iw-card__title">Gerät weitergeben</h2>
-          <p className="iw-card__lead">Gib das Gerät an <strong>{PLAYER_NAMES[rpsTurn]}</strong>. Die andere Person sollte nicht auf den Bildschirm sehen.</p>
+          <p className="iw-card__lead">Gib das Gerät an <strong>{playerNames[rpsTurn]}</strong>. Die andere Person sollte nicht auf den Bildschirm sehen.</p>
           <button className="button button--primary ru-reihen-spiel__wide-button" onClick={() => setPhase("rps-choice")}>Weiter</button>
         </>}
 
         {phase === "rps-choice" && <>
-          <p className="ru-reihen-spiel__eyebrow">Stichentscheid · {PLAYER_NAMES[rpsTurn]}</p>
+          <p className="ru-reihen-spiel__eyebrow">Stichentscheid · {playerNames[rpsTurn]}</p>
           <h2 className="iw-plank iw-card__title">Wähle geheim</h2>
           <p className="iw-card__lead">Die andere Person sollte wegsehen.</p>
           <div className="ru-reihen-spiel__rps">
@@ -309,8 +363,8 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
 
         {phase === "rps-result" && <>
           <p className="ru-reihen-spiel__eyebrow">Stichentscheid</p>
-          <h2 className="iw-plank iw-card__title">{rpsTied ? "Noch einmal" : `${PLAYER_NAMES[winner ?? 0]} gewinnt`}</h2>
-          <p className="iw-card__lead">{PLAYER_NAMES[0]}: {rpsChoices[0]} · {PLAYER_NAMES[1]}: {rpsChoices[1]}</p>
+          <h2 className="iw-plank iw-card__title">{rpsTied ? "Noch einmal" : `${playerNames[winner ?? 0]} gewinnt`}</h2>
+          <p className="iw-card__lead">{playerNames[0]}: {rpsChoices[0]} · {playerNames[1]}: {rpsChoices[1]}</p>
           {rpsTied
             ? <><p className="ru-reihen-spiel__note">Gleichstand. Spielt Schere, Stein, Papier erneut.</p><button className="button button--primary ru-reihen-spiel__wide-button" onClick={retryRps}>Neue Runde</button></>
             : <button className="button button--primary ru-reihen-spiel__wide-button" onClick={() => setPhase("finished")}>Ergebnis anzeigen</button>}
@@ -318,7 +372,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
 
         {phase === "finished" && <>
           <p className="ru-reihen-spiel__eyebrow">Partie beendet</p>
-          <h2 className="iw-plank iw-card__title">{PLAYER_NAMES[winner ?? 0]} gewinnt!</h2>
+          <h2 className="iw-plank iw-card__title">{playerNames[winner ?? 0]} gewinnt!</h2>
           <p className="iw-card__lead">{level === 1 ? "Stufe 1 · ein Durchgang" : "Stufe 2 · zwei Durchgänge"}</p>
           <Score scores={scores} />
           <button className="button button--primary ru-reihen-spiel__wide-button" onClick={() => setPhase("choose")}>Neue Partie</button>
@@ -328,11 +382,11 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
   </main>;
 }
 
-function Score({ scores }: { scores: Scores }) {
-  return <div className="ru-reihen-spiel__score-card" aria-label={`Spieler 1 ${scores[0]} Linien, Spieler 2 ${scores[1]} Linien`}>
-    <span><small>{PLAYER_NAMES[0]}</small><strong>{scores[0]}</strong></span>
+function Score({ scores, names }: { scores: Scores; names: [string, string] }) {
+  return <div className="ru-reihen-spiel__score-card" aria-label={`${names[0]} ${scores[0]} Linien, ${names[1]} ${scores[1]} Linien`}>
+    <span><small>{names[0]}</small><strong>{scores[0]}</strong></span>
     <span><small>Linien gewonnen</small></span>
-    <span><small>{PLAYER_NAMES[1]}</small><strong>{scores[1]}</strong></span>
+    <span><small>{names[1]}</small><strong>{scores[1]}</strong></span>
   </div>;
 }
 
