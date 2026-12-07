@@ -45,7 +45,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
   const activeBudget = level === 1
     ? 13
     : round === 1
-      ? firstBudgets[turn]
+      ? draftBudget
       : 13 - firstBudgets[turn];
 
   function start(levelChoice: Level) {
@@ -291,7 +291,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
 
         {phase === "rps-handoff" && <>
           <p className="ru-reihen-spiel__eyebrow">Stichentscheid · Schere, Stein, Papier</p>
-          <h2 className="iw-plank iw-card__title">{rpsTurn === 0 ? "Gerät weitergeben" : "Gerät weitergeben"}</h2>
+          <h2 className="iw-plank iw-card__title">Gerät weitergeben</h2>
           <p className="iw-card__lead">Gib das Gerät an <strong>{PLAYER_NAMES[rpsTurn]}</strong>. Die andere Person sollte nicht auf den Bildschirm sehen.</p>
           <button className="button button--primary ru-reihen-spiel__wide-button" onClick={() => setPhase("rps-choice")}>Weiter</button>
         </>}
