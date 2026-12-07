@@ -76,3 +76,5 @@ Lokales Pass-and-play-Spiel für zwei Personen auf einem Gerät. Beide verteilen
 Stufe 2 spielt zwei getrennte Durchgänge. Jede Person teilt ihre 13 Figuren auf beide Durchgänge auf und verteilt den ersten Anteil auf die drei Linien. Nach dem ersten Durchgang wird das Brett zurückgesetzt; die übrigen Figuren werden für den zweiten Durchgang verteilt. Die gewonnenen Linien beider Durchgänge zählen zusammen. Bei erneutem Gleichstand entscheidet Schere, Stein, Papier.
 
 Gegen den Bot spielt eine Person allein. Der Bot verteilt seine Figuren zufällig, besetzt aber in jedem Durchgang mindestens zwei Linien. In Stufe 2 wählt er auch zufällig, wie viele Figuren er für den ersten Durchgang einsetzt.
+
+Das Burgfeld zeigt die verdeckte Aufstellung von oben. Beim Enthüllen wechselt die Ansicht zur bronzenen Burg. Auf jedem Weg treffen die Ritter paarweise aufeinander. Bei reduzierter Bewegung erscheint das Ergebnis sofort.

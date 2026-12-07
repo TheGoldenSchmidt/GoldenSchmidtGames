@@ -73,3 +73,16 @@
   .ru-reihen-spiel__lane { grid-template-columns: 52px minmax(0, 1fr) 44px; gap: 4px; padding-inline: 5px; }
   .ru-reihen-spiel__track { gap: 1px; }
 }
+
+.ru-burgfeld { display:block; width:100%; height:auto; border:1px solid #796c50; border-radius:5px; background:#ddd1af; }
+.ru-burgfeld text { fill:#504733; font: bold 18px Georgia, serif; text-anchor:middle; }
+.ru-burgfeld__charge { animation: ru-burgfeld-charge .45s ease-out both; }
+.ru-burgfeld__loss { animation: ru-burgfeld-loss .3s .45s ease-in both; }
+.ru-burgfeld__spark { opacity:0; animation: ru-burgfeld-spark .22s .42s both; }
+@keyframes ru-burgfeld-charge { from { transform:translate(var(--from-x),var(--from-y)); } to { transform:translate(0,0); } }
+@keyframes ru-burgfeld-loss { from {opacity:1} to {opacity:0} }
+@keyframes ru-burgfeld-spark { 0%,100% {opacity:0} 35% {opacity:1} }
+@media (prefers-reduced-motion: reduce) {
+  .ru-burgfeld__charge, .ru-burgfeld__loss, .ru-burgfeld__spark { animation:none; }
+  .ru-burgfeld__loss { opacity:0; }
+}

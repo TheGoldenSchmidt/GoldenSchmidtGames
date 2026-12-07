@@ -2,6 +2,7 @@ import { useState } from "react";
 import { IslandWorld } from "../../../components/IslandWorld";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import type { ExperimentProps } from "../../experiments";
+import Burgfeld from "./Burgfeld";
 import "./dasReihenSpiel.css";
 
 type Player = 0 | 1;
@@ -293,6 +294,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
             </div>
             <small>{13 - draftBudget} Figuren bleiben für Durchgang 2.</small>
           </div>}
+          <Burgfeld draft={draftLines} side={turn}/>
           <div className="ru-reihen-spiel__allocations">
             {draftLines.map((count, index) => <div className="ru-reihen-spiel__allocation" key={index}>
               <div><strong>Linie {index + 1}</strong><small>max. 10</small></div>
@@ -313,25 +315,8 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
           <p className="ru-reihen-spiel__eyebrow">{level === 2 ? `Durchgang ${round} von 2` : "Enthüllung"}</p>
           <h2 className="iw-plank iw-card__title">Linie {lineIndex + 1}</h2>
           <p className="iw-card__lead">{revealed ? "Die Figuren treffen aufeinander." : "Die nächste Linie wird enthüllt."}</p>
-          <div className="ru-reihen-spiel__board" aria-label={revealed ? `Linie ${lineIndex + 1}: ${shownFirst} Figuren für Spieler 1 und ${shownSecond} für Spieler 2` : `Linie ${lineIndex + 1}, noch verdeckt`}>
-            {[0, 1, 2].map(index => {
-              const firstCount = allocations[round - 1][0]?.[index] ?? 0;
-              const secondCount = allocations[round - 1][1]?.[index] ?? 0;
-              const laneVisible = index < lineIndex || (index === lineIndex && revealed);
-              return <div className={`ru-reihen-spiel__lane ${index === lineIndex ? "is-current" : ""}`} key={index}>
-                <span className="ru-reihen-spiel__lane-name">Linie {index + 1}</span>
-                <div className="ru-reihen-spiel__track" aria-hidden="true">
-                  {Array.from({ length: 20 }, (_, cell) => {
-                    const active = laneVisible && ((cell >= 10 - firstCount && cell < 10) || (cell >= 10 && cell < 10 + secondCount));
-                    const side = cell < 10 ? "player-one" : "player-two";
-                    return <span className={`ru-reihen-spiel__cell ${cell === 10 ? "is-center" : ""} ${active ? `is-filled ${side}` : ""}`} key={cell} />;
-                  })}
-                </div>
-                {laneVisible && <span className="ru-reihen-spiel__counts"><b>{firstCount}</b><span>vs.</span><b>{secondCount}</b></span>}
-                {!laneVisible && <span className="ru-reihen-spiel__hidden">verdeckt</span>}
-              </div>;
-            })}
-          </div>
+          <Burgfeld armies={allocations[round-1]} visibleThrough={revealed ? lineIndex : lineIndex-1} clash={revealed} showOwn={mode === "bot"}/>
+          {revealed && <p className="ru-reihen-spiel__score">Bronze ({playerNames[0]}): {shownFirst} · Schiefer ({playerNames[1]}): {shownSecond}</p>}
           {!revealed
             ? <button className="button button--primary ru-reihen-spiel__wide-button" onClick={revealLine}>Linie {lineIndex + 1} enthüllen</button>
             : <div className="ru-reihen-spiel__outcome" role="status">
