@@ -15,6 +15,13 @@ export const complete = (g: Game) => g.turns.length === g.players.length;
 export const leavesTable = (cards: number[]) => cards.length >= 3 || (cards.length === 2 && rank(cards[0]) === 14);
 export const drawCount = (round: number) => round === 5 ? 3 : Number(round <= 7);
 
+export const deckSize = (seats: number) => seats <= 5 ? 52 : 104;
+export function availableDraws(g: Game) {
+  let reserved = 0;
+  for (let round = g.round + 1; round <= 7; round++) reserved += drawCount(round) * g.players.length;
+  return Math.max(0, g.deck.length - reserved);
+}
+
 function deal(g: Game) {
   for (let i = 0; i < drawCount(g.round); i++) {
     for (let j = 0; j < g.players.length && g.deck.length; j++)
@@ -22,7 +29,7 @@ function deal(g: Game) {
   }
 }
 export function begin(seats: number): Game {
-  const deck = Array.from({length:104}, (_, i) => i);
+  const deck = Array.from({length:deckSize(seats)}, (_, i) => i);
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -56,7 +63,7 @@ export function options(g: Game) {
   return choices;
 }
 export function mayPass(g: Game, choices = options(g)) {
-  return !choices.length || (!g.players[current(g)].passed && g.deck.length > 0);
+  return !choices.length || (!g.players[current(g)].passed && availableDraws(g) > 0);
 }
 function settle(g: Game, removeBonus: boolean) {
   const plays = g.turns.filter(p => p.cards.length);
@@ -101,7 +108,7 @@ export function turn(state: Game, cards: number[], removeBonus = true): Game {
     player.passed = false;
   } else {
     player.passed = options(g).length > 0;
-    if (g.deck.length) player.hand.push(g.deck.pop()!);
+    if (availableDraws(g)) player.hand.push(g.deck.pop()!);
   }
   g.turns.push({seat, cards:[...cards]});
   if (complete(g)) settle(g, removeBonus);

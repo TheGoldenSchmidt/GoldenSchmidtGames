@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ExperimentProps } from "../../experiments";
 import { useBackStep } from "../../../lib/backNavigation";
 import { useWakeLock } from "../../../lib/wakeLock";
-import { advance, begin, botMove, complete, current, drawCount, face, lead, legal, mayPass, rank, suit, turn, type Game } from "./rules";
+import { advance, availableDraws, deckSize, begin, botMove, complete, current, drawCount, face, lead, legal, mayPass, rank, suit, turn, type Game } from "./rules";
 import "./stich.css";
 
 function Card({id}:{id:number}) {
@@ -63,9 +63,9 @@ export default function LetzterStich({onExit}:ExperimentProps) {
       <h1>Letzter Stich</h1><p>Werde deine Karten los. Drillinge, Vierlinge und Asspaare kommen aus dem Spiel.</p>
       <div className="settings"><label>Plätze am Tisch<select value={seats} onChange={e=>{const n=Number(e.target.value);setSeats(n);setPeople(Math.min(n,people));}}>{range(8).map(i=><option key={i}>{i+2}</option>)}</select></label>
       <label>Menschen am Handy<select value={people} onChange={e=>setPeople(Number(e.target.value))}>{range(seats).map(i=><option key={i}>{i+1}</option>)}</select></label></div>
-      <p className="sub">{seats-people} {seats-people===1 ? "Bot spielt" : "Bots spielen"} mit.</p>
+      <p className="sub">{seats-people} {seats-people===1 ? "Bot spielt" : "Bots spielen"} mit. · {deckSize(seats)} Karten</p>
       <button className="gold" onClick={()=>setGame(begin(seats))}>Partie starten</button></section>
-    : <><div className="round"><strong>Runde {g.round}</strong><span>{drawCount(g.round) ? '+'+drawCount(g.round)+' pro Person' : 'Ohne Ziehphase'} · Stapel {g.deck.length}</span></div>
+    : <><div className="round"><strong>Runde {g.round}</strong><span>{drawCount(g.round) ? '+'+drawCount(g.round)+' pro Person' : 'Ohne Ziehphase'} · Nachziehstapel {availableDraws(g)}</span></div>
       <div className="table">{rail(others.slice(Math.ceil(others.length/2)))}
         <section className="trick" aria-label="Stich"><h2>Stich</h2>
           {!g.turns.length && <span className="empty">Noch keine Karte</span>}
@@ -87,11 +87,11 @@ export default function LetzterStich({onExit}:ExperimentProps) {
     {sheet==="hand" && g && <Sheet title={people===1 ? "Deine Hand" : "Hand von "+name(viewer)} close={close}>
       <p>{human ? "Karten gleichen Werts auswählen." : "Der Bot ist am Zug."}</p>
       <div className="cards">{[...g.players[viewer].hand].sort((a,b)=>rank(a)-rank(b)||a-b).map(c=><button key={c} disabled={!human} aria-pressed={selection.includes(c)} onClick={()=>toggle(c)}><Card id={c}/></button>)}</div>
-      {human && <div className="actions"><button disabled={!mayPass(g)} onClick={()=>play([])}>{g.deck.length ? "Karte ziehen" : "Passen"}</button>
+      {human && <div className="actions"><button disabled={!mayPass(g)} onClick={()=>play([])}>{availableDraws(g) ? "Karte ziehen" : "Passen"}</button>
       <button className="gold" disabled={!legal(g,selection)} onClick={()=>play(selection)}>Legen{selection.length ? ' ('+selection.length+')' : ''}</button></div>}</Sheet>}
     {sheet==="rules" && <Sheet title="Spielregeln" close={close}><ol className="rules">
-      <li>Alle starten mit leerer Hand. Ein zufälliger Platz beginnt. Gespielt wird gegen den Uhrzeigersinn mit 104 Karten von 2 bis Ass.</li>
-      <li>Bis einschließlich Runde 7 zieht jeder zu Beginn eine Karte. In Runde 5 sind es drei. Ab Runde 8 entfällt die Ziehphase.</li>
+      <li>Alle starten mit leerer Hand. Ein zufälliger Platz beginnt. Gespielt wird gegen den Uhrzeigersinn. Bei 2–5 Spielern gibt es 52 Karten von 2 bis Ass, bei 6–9 Spielern 104.</li>
+      <li>Bis einschließlich Runde 7 zieht jeder zu Beginn eine Karte. In Runde 5 sind es drei. Die Karten für diese Ziehphasen liegen getrennt vom frei verfügbaren Nachziehstapel. Ab Runde 8 entfällt die Ziehphase.</li>
       <li>Wer zuerst legt, bestimmt die Anzahl: Einzelkarte, Paar, Drilling oder Vierling. Danach legt jeder genauso viele gleichrangige Karten eines beliebigen Werts oder zieht eine Karte. Zweimal hintereinander freiwillig ziehen ist gesperrt.</li>
       <li>Jeder gelegte Drilling, Vierling und jedes Asspaar kommt aus dem Spiel. Wer eine solche Kombination legt, nimmt nichts auf. Von den übrigen Auslagen nimmt die höchste alle verbliebenen Karten und eröffnet. Sind alle Auslagen entfernt, eröffnet die höchste gespielte Kombination. Bei Gleichstand zählt die spätere Auslage.</li>
       <li>Aufgenommene Karten dürfen sofort wieder gespielt werden. Nimmt der Eröffner mit seinem letzten gewöhnlichen Paar auf, darf er eine der beiden Karten entfernen. Nimmt er mit einem einzelnen Ass auf und hat nur noch Asse oder keine Karten auf der Hand, darf er alle eigenen Asse entfernen.</li>
