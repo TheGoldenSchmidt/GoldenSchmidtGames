@@ -250,25 +250,30 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
           <h2 className="iw-plank iw-card__title">Linie {lineIndex + 1}</h2>
           <p className="iw-card__lead">{revealed ? "Die Figuren treffen aufeinander." : "Die nächste Linie wird enthüllt."}</p>
           <div className="ru-reihen-spiel__board" aria-label={revealed ? `Linie ${lineIndex + 1}: ${shownFirst} Figuren für Spieler 1 und ${shownSecond} für Spieler 2` : `Linie ${lineIndex + 1}, noch verdeckt`}>
-            {[0, 1, 2].map(index => <div className={`ru-reihen-spiel__lane ${index === lineIndex ? "is-current" : ""}`} key={index}>
-              <span className="ru-reihen-spiel__lane-name">Linie {index + 1}</span>
-              <div className="ru-reihen-spiel__track" aria-hidden="true">
-                {Array.from({ length: 20 }, (_, cell) => {
-                  const active = revealed && index === lineIndex && ((cell >= 10 - shownFirst && cell < 10) || (cell >= 10 && cell < 10 + shownSecond));
-                  const side = cell < 10 ? "player-one" : "player-two";
-                  return <span className={`ru-reihen-spiel__cell ${cell === 10 ? "is-center" : ""} ${active ? `is-filled ${side}` : ""}`} key={cell} />;
-                })}
-              </div>
-              {index === lineIndex && revealed && <span className="ru-reihen-spiel__counts"><b>{shownFirst}</b><span>vs.</span><b>{shownSecond}</b></span>}
-              {index !== lineIndex && <span className="ru-reihen-spiel__hidden">verdeckt</span>}
-            </div>)}
+            {[0, 1, 2].map(index => {
+              const firstCount = allocations[round - 1][0]?.[index] ?? 0;
+              const secondCount = allocations[round - 1][1]?.[index] ?? 0;
+              const laneVisible = index < lineIndex || (index === lineIndex && revealed);
+              return <div className={`ru-reihen-spiel__lane ${index === lineIndex ? "is-current" : ""}`} key={index}>
+                <span className="ru-reihen-spiel__lane-name">Linie {index + 1}</span>
+                <div className="ru-reihen-spiel__track" aria-hidden="true">
+                  {Array.from({ length: 20 }, (_, cell) => {
+                    const active = laneVisible && ((cell >= 10 - firstCount && cell < 10) || (cell >= 10 && cell < 10 + secondCount));
+                    const side = cell < 10 ? "player-one" : "player-two";
+                    return <span className={`ru-reihen-spiel__cell ${cell === 10 ? "is-center" : ""} ${active ? `is-filled ${side}` : ""}`} key={cell} />;
+                  })}
+                </div>
+                {laneVisible && <span className="ru-reihen-spiel__counts"><b>{firstCount}</b><span>vs.</span><b>{secondCount}</b></span>}
+                {!laneVisible && <span className="ru-reihen-spiel__hidden">verdeckt</span>}
+              </div>;
+            })}
           </div>
           {!revealed
             ? <button className="button button--primary ru-reihen-spiel__wide-button" onClick={revealLine}>Linie {lineIndex + 1} enthüllen</button>
             : <div className="ru-reihen-spiel__outcome" role="status">
               {lineWinner === null
                 ? <p>Gleichstand. Beide Seiten verlieren ihre Figuren; niemand gewinnt die Linie.</p>
-                : <p><strong>{shownWinner}</strong> gewinnt die Linie. {Math.abs(shownFirst - shownSecond)} Figur{Math.abs(shownFirst - shownSecond) === 1 ? "" : "en"} bleibt/bleiben übrig.</p>}
+                : <p><strong>{shownWinner}</strong> gewinnt die Linie. {Math.abs(shownFirst - shownSecond)} {Math.abs(shownFirst - shownSecond) === 1 ? "Figur bleibt" : "Figuren bleiben"} übrig.</p>}
               <button className="button button--primary ru-reihen-spiel__wide-button" onClick={nextLineOrResult}>
                 {lineIndex < 2 ? `Weiter zu Linie ${lineIndex + 2}` : level === 2 && round === 1 ? "Ergebnis von Durchgang 1" : "Gesamtergebnis"}
               </button>
