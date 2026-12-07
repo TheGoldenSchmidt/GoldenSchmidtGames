@@ -39,5 +39,11 @@ export const EXPERIMENTS: UniverseExperiment[] = [
     title: "Hallo Universum",
     detail: "Vorlage für eigene Experimente",
     component: lazy(() => import("./experiments/hallo-universum/HalloUniversum"))
+  },
+  {
+    id: "das-reihen-spiel",
+    title: "Das Reihen Spiel",
+    detail: "Verteile 13 Figuren auf drei Linien",
+    component: lazy(() => import("./experiments/das-reihen-spiel/DasReihenSpiel"))
   }
 ];

@@ -1,0 +1,75 @@
+/* Local two-player experiment; all rules and styles stay inside this folder. */
+.ru-reihen-spiel .ru-reihen-spiel__card {
+  display: grid;
+  gap: 14px;
+}
+.ru-reihen-spiel__eyebrow {
+  margin: 0;
+  color: var(--quiet);
+  font-size: .76rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-align: center;
+}
+.ru-reihen-spiel__rules,
+.ru-reihen-spiel__budget,
+.ru-reihen-spiel__allocation,
+.ru-reihen-spiel__outcome,
+.ru-reihen-spiel__note {
+  border: 1px solid #d6c6b0;
+  border-radius: 12px;
+  background: #fff9ec;
+}
+.ru-reihen-spiel__rules { padding: 12px 14px; }
+.ru-reihen-spiel__rules p { margin: 0; font-size: .88rem; line-height: 1.45; }
+.ru-reihen-spiel__rules p + p { margin-top: 9px; }
+.ru-reihen-spiel__section-title { margin: 2px 0 -4px; color: #312438; font-size: 1rem; text-align: center; }
+.ru-reihen-spiel__level-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ru-reihen-spiel__level-buttons .button { display: grid; gap: 3px; min-height: 62px; align-content: center; }
+.ru-reihen-spiel__level-buttons small { font-size: .74rem; font-weight: 500; }
+.ru-reihen-spiel__wide-button { width: 100%; min-height: 48px; }
+.ru-reihen-spiel__note { margin: 0; padding: 10px 12px; font-size: .86rem; line-height: 1.4; text-align: center; }
+.ru-reihen-spiel__budget { display: grid; gap: 5px; justify-items: center; padding: 10px; color: #312438; font-size: .85rem; }
+.ru-reihen-spiel__budget small { color: var(--quiet); font-size: .75rem; }
+.ru-reihen-spiel__stepper { display: grid; grid-template-columns: 44px minmax(36px, auto) 44px; align-items: center; gap: 8px; }
+.ru-reihen-spiel__stepper button {
+  min-width: 44px; min-height: 44px; border: 1px solid #bca88f; border-radius: 10px;
+  background: #fffdf7; color: #312438; font-size: 1.35rem; font-weight: 700; touch-action: manipulation;
+}
+.ru-reihen-spiel__stepper button:disabled { opacity: .42; }
+.ru-reihen-spiel__stepper output,
+.ru-reihen-spiel__stepper > strong { min-width: 30px; color: #312438; font-size: 1.1rem; font-variant-numeric: tabular-nums; text-align: center; }
+.ru-reihen-spiel__allocations { display: grid; gap: 8px; }
+.ru-reihen-spiel__allocation { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; padding: 7px 9px 7px 12px; }
+.ru-reihen-spiel__allocation > div:first-child { display: grid; gap: 2px; color: #312438; }
+.ru-reihen-spiel__allocation small { color: var(--quiet); font-size: .72rem; }
+.ru-reihen-spiel__remaining { margin: -4px 0 0; color: #312438; font-size: .86rem; font-weight: 700; text-align: center; }
+.ru-reihen-spiel__board { display: grid; gap: 8px; }
+.ru-reihen-spiel__lane {
+  display: grid; grid-template-columns: 62px minmax(0, 1fr) 52px; align-items: center; gap: 6px;
+  min-height: 45px; padding: 7px 8px; border: 1px solid #d6c6b0; border-radius: 10px; background: #fff9ec;
+}
+.ru-reihen-spiel__lane.is-current { border-color: #936b3e; box-shadow: 0 0 0 2px #e6c496; }
+.ru-reihen-spiel__lane-name { color: #312438; font-size: .75rem; font-weight: 700; }
+.ru-reihen-spiel__track { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; min-width: 0; }
+.ru-reihen-spiel__cell { aspect-ratio: 1; min-width: 0; border: 1px solid #c9bba8; border-radius: 3px; background: #f7f0e5; }
+.ru-reihen-spiel__cell.is-center { border-left: 2px dashed #756979; }
+.ru-reihen-spiel__cell.is-filled.player-one { border-color: #1762a1; background: #3c96d9; }
+.ru-reihen-spiel__cell.is-filled.player-two { border-color: #8c4c08; background: #e6a443; }
+.ru-reihen-spiel__counts { display: flex; justify-content: center; gap: 3px; color: #312438; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.ru-reihen-spiel__hidden { color: var(--quiet); font-size: .62rem; text-align: center; }
+.ru-reihen-spiel__outcome { display: grid; gap: 10px; padding: 12px; }
+.ru-reihen-spiel__outcome p { margin: 0; color: #312438; font-size: .9rem; line-height: 1.4; text-align: center; }
+.ru-reihen-spiel__score { margin: 0; color: var(--quiet); font-size: .78rem; text-align: center; }
+.ru-reihen-spiel__score-card { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; gap: 4px; padding: 12px; border: 1px solid #d6c6b0; border-radius: 12px; background: #fff9ec; text-align: center; }
+.ru-reihen-spiel__score-card span { display: grid; gap: 4px; }
+.ru-reihen-spiel__score-card small { color: var(--quiet); font-size: .68rem; }
+.ru-reihen-spiel__score-card strong { color: #312438; font-size: 1.55rem; font-variant-numeric: tabular-nums; }
+.ru-reihen-spiel__rps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ru-reihen-spiel__rps button { display: grid; gap: 5px; min-height: 76px; place-content: center; border: 1px solid #c6b29a; border-radius: 12px; background: #fff9ec; color: #312438; touch-action: manipulation; }
+.ru-reihen-spiel__rps button span { font-size: 1.5rem; }
+.ru-reihen-spiel__rps button strong { font-size: .8rem; }
+@media (max-width: 360px) {
+  .ru-reihen-spiel__lane { grid-template-columns: 52px minmax(0, 1fr) 44px; gap: 4px; padding-inline: 5px; }
+  .ru-reihen-spiel__track { gap: 1px; }
+}
