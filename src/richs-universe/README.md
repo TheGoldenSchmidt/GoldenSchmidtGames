@@ -78,3 +78,7 @@ Stufe 2 spielt zwei getrennte Durchgänge. Jede Person teilt ihre 13 Figuren auf
 Gegen den Bot spielt eine Person allein. Der Bot verteilt seine Figuren zufällig, besetzt aber in jedem Durchgang mindestens zwei Linien. In Stufe 2 wählt er auch zufällig, wie viele Figuren er für den ersten Durchgang einsetzt.
 
 Das Burgfeld zeigt die verdeckte Aufstellung von oben. Beim Enthüllen wechselt die Ansicht zur bronzenen Burg. Auf jedem Weg treffen die Ritter paarweise aufeinander. Bei reduzierter Bewegung erscheint das Ergebnis sofort.
+
+## Letzter Stich
+
+Zwei bis neun Plätze an einem Gerät, freie Plätze übernehmen Bots. Drillinge, Vierlinge und Asspaare kommen aus dem Spiel. Die höchste übrige Auslage nimmt die verbleibenden Karten auf. Sind alle Auslagen entfernt, eröffnet die höchste gespielte Kombination. Ab Ende der siebten Runde gewinnt eine leere Hand. Bei mehreren leeren Händen zählt die umgekehrte Ausspielreihenfolge. Die vollständigen Regeln stehen im Spiel unter „?“.

@@ -1,0 +1,62 @@
+.ru-letzter-stich {min-height:100dvh;color:#fbf4df;background:#092d2b;font:16px/1.4 system-ui,sans-serif}
+.ru-letzter-stich * {box-sizing:border-box}
+.ru-letzter-stich .felt {min-height:100dvh;padding:max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;background:radial-gradient(ellipse at 48% 42%,#276754,transparent 70%),repeating-linear-gradient(45deg,#ffffff03 0 1px,transparent 1px 3px),#103c36}
+.ru-letzter-stich header,.ru-letzter-stich .round,.ru-letzter-stich .actions {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ru-letzter-stich .mast {border-bottom:1px solid #d5bd843f;padding-bottom:8px}
+.ru-letzter-stich h1,.ru-letzter-stich h2,.ru-letzter-stich .mast strong {font-family:Georgia,serif;color:#fff4d9;margin:0;font-weight:normal}
+.ru-letzter-stich .mast strong {font-size:24px}
+.ru-letzter-stich button,.ru-letzter-stich select {font:inherit;min-height:44px;min-width:44px;border:1px solid #cfbd8d77;border-radius:8px;color:#fff6e3;background:#153e37;padding:8px 12px;cursor:pointer}
+.ru-letzter-stich button:disabled {opacity:.55;cursor:default}
+.ru-letzter-stich button.gold {background:#edcc87;color:#2c281d;font-weight:700}
+.ru-letzter-stich .setup {margin:auto;max-width:430px;width:100%;padding:24px 12px;text-align:center}
+.ru-letzter-stich .setup h1 {font-size:clamp(42px,12vw,66px);letter-spacing:-.05em}
+.ru-letzter-stich .emblem {display:flex;justify-content:center;padding-bottom:16px}
+.ru-letzter-stich .emblem .playing-card {width:57px;height:80px;transform:rotate(-13deg);font-size:23px}
+.ru-letzter-stich .emblem .playing-card + .playing-card {margin-left:-14px;transform:rotate(12deg) translateY(3px)}
+.ru-letzter-stich .settings {margin-top:24px;border-block:1px solid #cfbd8d55}
+.ru-letzter-stich label {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0}
+.ru-letzter-stich .sub,.ru-letzter-stich small,.ru-letzter-stich .round span {color:#dae6d9}
+.ru-letzter-stich .setup .gold,.ru-letzter-stich footer>button {width:100%}
+.ru-letzter-stich .round {font-size:13px}
+.ru-letzter-stich .table {display:grid;grid-template-columns:minmax(44px,16%) 1fr minmax(44px,16%);gap:5px;flex:1}
+.ru-letzter-stich aside {display:flex;flex-direction:column;justify-content:space-evenly;gap:5px}
+.ru-letzter-stich .seat {padding:5px 2px;text-align:center;background:#092e29bb;border:1px solid #aec5a638;border-radius:8px;font-size:12px;overflow-wrap:anywhere}
+.ru-letzter-stich .seat small,.ru-letzter-stich footer small {display:block}
+.ru-letzter-stich .active {border:1px solid #f4d18c;box-shadow:0 0 12px #f4ce843b}
+.ru-letzter-stich .trick {align-self:center;display:flex;justify-content:center;align-content:center;align-items:center;flex-wrap:wrap;gap:8px;min-height:220px;border:1px solid #c8c08b52;border-radius:28px;padding:12px 4px;background:#082a231c}
+.ru-letzter-stich .trick h2 {width:100%;text-align:center;font-style:italic;font-size:26px}
+.ru-letzter-stich .empty,.ru-letzter-stich .group i {font-size:12px;color:#d4dfd1}
+.ru-letzter-stich .group {display:grid;justify-items:center;gap:3px}
+.ru-letzter-stich .group small {font-size:11px}
+.ru-letzter-stich .group>div {display:flex}
+.ru-letzter-stich .playing-card {display:inline-flex;flex-direction:column;justify-content:space-between;align-items:flex-start;background:linear-gradient(130deg,#fffdfa,#eee5d3);color:#182a2a;border:1px solid #cfc5ae;border-radius:5px;width:32px;height:45px;padding:2px 4px;font:bold 16px/1 Georgia,serif;box-shadow:0 2px 5px #05191044}
+.ru-letzter-stich .playing-card span {align-self:flex-end}
+.ru-letzter-stich .playing-card.red {color:#a5363d}
+.ru-letzter-stich .group .playing-card+.playing-card {margin-left:-10px}
+.ru-letzter-stich footer {text-align:center;margin:auto auto 0;max-width:470px;width:100%;display:grid;gap:7px;padding:12px;border-top:1px solid #c8c08b55}
+.ru-letzter-stich footer ol {margin:0 auto;text-align:left}
+.ru-letzter-stich dialog {position:fixed;inset:0;margin:auto;width:min(94vw,470px);max-height:88dvh;overflow:auto;background:transparent;color:#fff5e0;border:none;padding:0;border-radius:16px}
+.ru-letzter-stich dialog::backdrop {background:#031b18b8}
+.ru-letzter-stich dialog section {background:#103d35;padding:18px;border:1px solid #a48f60;border-radius:16px}
+.ru-letzter-stich .cards {display:flex;flex-wrap:wrap;gap:6px;max-height:50dvh;overflow:auto;padding:5px 2px 8px}
+.ru-letzter-stich .cards button {padding:2px;border:2px solid transparent;background:transparent}
+.ru-letzter-stich .cards button[aria-pressed=true] {border-color:#ffe096;background:#8b7239}
+.ru-letzter-stich .cards .playing-card {width:48px;height:69px;font-size:23px}
+.ru-letzter-stich .actions {margin-top:12px}
+.ru-letzter-stich .actions button {flex:1}
+.ru-letzter-stich .rules {padding-left:22px}
+.ru-letzter-stich .rules li {margin:10px 0}
+.ru-letzter-stich .handOpen {display:flex;justify-content:center;align-items:center;gap:14px}
+.ru-letzter-stich .handFan {display:flex;align-items:center;padding:2px 0}
+.ru-letzter-stich .handFan>*+* {margin-left:-13px}
+.ru-letzter-stich .handFan .playing-card,.ru-letzter-stich .handFan .back {width:27px;height:36px;font-size:12px}
+.ru-letzter-stich .back {border:2px solid #e8dfc8;border-radius:4px;background:repeating-linear-gradient(45deg,#762e36 0 2px,#9c5760 2px 4px)}
+
+.ru-letzter-stich .quickRules {text-align:left;margin:18px 0}
+.ru-letzter-stich .quickRules ul {padding-left:20px;margin:6px 0}
+.ru-letzter-stich .quickRules li+li {margin-top:7px}
+.ru-letzter-stich .scoreboard {width:min(100%,460px);margin:auto;text-align:center;padding:18px 8px}
+.ru-letzter-stich .scoreboard table {width:100%;border-collapse:collapse;margin:18px 0;text-align:left}
+.ru-letzter-stich .scoreboard td,.ru-letzter-stich .scoreboard th {padding:8px;border-bottom:1px solid #cfbd8d55}
+.ru-letzter-stich .scoreboard tr>:last-child {text-align:right}
+.ru-letzter-stich .scoreboard tbody tr:first-child {color:#ffe096}
