@@ -24,6 +24,10 @@ import { PartyMini } from "../src/components/PartyMini";
 import { ACTION_MINI_IDS } from "../shared/partyArena";
 import { MATCH_IDS, MATCH_MODULES } from "../shared/matches/framework";
 import { LocalSetupScreen } from "../src/screens/LocalSetupScreen";
+import { ReihenSpielGameScreen } from "../src/screens/ReihenSpielGameScreen";
+import { GameCardFace } from "../src/components/GameCardFace";
+import { getGame } from "../shared/games";
+import { chooseReihenRps, continueReihen, createReihenGame, placeReihenLines, publicReihen, revealReihenLine, type ReihenGame } from "../shared/reihenSpiel";
 import { MinigameSettings } from "../src/components/MinigameSettings";
 import { applyPartyAction } from "../shared/party";
 
@@ -131,6 +135,36 @@ const localSetup=renderToString(<LocalSetupScreen onTest={exit} onBack={exit} on
 const botSection=localSetup.indexOf("Allein mit Bots"),tableSection=localSetup.indexOf("Ein Handy für alle");assert.ok(botSection>=0&&botSection<tableSection&&tableSection<localSetup.indexOf("Kribbeln"));
 for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt"]){const card=`<strong>${name}</strong>`;assert.ok(localSetup.indexOf(card)>botSection&&localSetup.indexOf(card)<tableSection,name);assert.equal(localSetup.split(card).length,2,`${name} genau einmal`);}
 assert.equal((localSetup.match(/1–5 Bots/g)??[]).length,4);assert.doesNotMatch(localSetup,/Minispiele testen/);
+assert.doesNotMatch(localSetup,/Das Reihen Spiel/,"Das Reihen Spiel für ein Handy liegt in Rich’s Universe");
+// Das Reihen Spiel online: Annas Sicht in jeder Phase, Bens Aufstellung bleibt verdeckt.
+{
+  assert.match(renderToString(<GameCardFace game={getGame("reihen-spiel")}/>).replaceAll("<!-- -->",""),/2 Spieler · Taktik/);
+  assert.match(renderToString(<GameCardFace game={getGame("durak")}/>).replaceAll("<!-- -->",""),/2–6 Spieler · Karten/);
+  const view=(game:ReihenGame)=>{const reihenRoom=structuredClone(room);reihenRoom.config={gameId:"reihen-spiel",playerCount:2,reihenLevel:game.level};reihenRoom.reihenGame=publicReihen(game,"a");
+    return renderToString(<ReihenSpielGameScreen profile={profile} initialRoom={reihenRoom} onExit={exit} onLobby={exit}/>).replaceAll("<!-- -->","");};
+  let game=createReihenGame(players,2);
+  let html=view(game);
+  assert.match(html,/Figuren verteilen/);assert.match(html,/Figuren für Durchgang 1/);assert.match(html,/Ben stellt gleichzeitig/);assert.match(html,/Aufstellung verdecken/);
+  assert.match(html,/>Du</);assert.match(html,/Stellt auf/);assert.match(html,/Gewonnene Linien: du 0, Ben 0/);
+  game=placeReihenLines(game,"b",[9,2,1]);
+  assert.match(view(game),/Aufstellung verdeckt/,"Ben ist fertig");
+  game=placeReihenLines(game,"a",[2,2,2]);
+  html=view(game);assert.match(html,/Beide stehen bereit/);assert.match(html,/Linie 1 enthüllen/);assert.doesNotMatch(html,/Figuren von Ben/);
+  game=revealReihenLine(game,"a",1,0);
+  html=view(game);assert.match(html,/Deine Figuren: 2\. Figuren von Ben: 9\./);assert.match(html,/Ben gewinnt<\/strong> die Linie\. 7 Figuren bleiben übrig/);assert.match(html,/Linie 2 enthüllen/);
+  game=revealReihenLine(revealReihenLine(game,"b",1,1),"b",1,2);
+  html=view(game);assert.match(html,/Durchgang 2 vorbereiten/);assert.match(html,/deine übrigen 7 Figuren/);
+  game=continueReihen(game,"a",1);
+  html=view(game);assert.match(html,/Durchgang 2 von 2/);assert.match(html,/bleiben dir 7 Figuren/);assert.doesNotMatch(html,/Figuren für Durchgang 1/);
+  let tie=createReihenGame(players,1);tie=placeReihenLines(placeReihenLines(tie,"a",[5,5,3]),"b",[5,5,3]);
+  for(let line=0;line<3;line++)tie=revealReihenLine(tie,"a",1,line);
+  tie=continueReihen(tie,"a",1);
+  html=view(tie);assert.match(html,/Schere, Stein, Papier/);assert.match(html,/aria-label="Deine geheime Wahl"/);
+  tie=chooseReihenRps(tie,"b","Stein");
+  assert.match(view(tie),/Hat gewählt/);assert.doesNotMatch(view(tie),/Ben.{0,40}Stein/);
+  tie=chooseReihenRps(tie,"a","Papier");
+  html=view(tie);assert.match(html,/Du gewinnst!/);assert.match(html,/Stichentscheid hast du Papier gewählt, Ben Stein/);assert.match(html,/Zurück zur Lobby/);
+}
 for(const mode of ["free-minigame","goldenschmidt"] as const) {
   room.config.gameId=mode;room.partyGame=createPartyGame(players,undefined,true,123,100000,mode,{rounds:1,miniId:"dash"});
   const start=renderToString(<PartyGameScreen profile={profile} initialRoom={room} onExit={exit}/>);

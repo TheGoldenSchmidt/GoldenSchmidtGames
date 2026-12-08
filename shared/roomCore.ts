@@ -8,6 +8,7 @@ import { CHARACTERS, characterId, isCharacterId } from "./characters";
 import { PartyBotDriver } from "./partyBots";
 import { publicArena, type ArenaInput } from "./partyArena";
 import { createKribbelnGame, rollKribbeln, submitKribbeln } from "./kribbeln";
+import { chooseReihenRps, continueReihen, createReihenGame, isReihenLevel, placeReihenLines, publicReihen, revealReihenLine, type ReihenGame } from "./reihenSpiel";
 import { accuseDurak, attackDurak, cheatDefendDurak, cheatThrowInDurak, createDurakGame, defendDurak, finishDurakBout, takeDurak, throwInDurak, transferDurak } from "./durak";
 import {
   QWIXX_COLORS,
@@ -133,6 +134,7 @@ function createCode() {
 function publicRoom(room: RoomState, viewerId?: string): RoomState {
   const result = structuredClone(room);
   if (room.partyGame) result.partyGame = publicParty(room.partyGame, viewerId ?? "");
+  if (room.reihenGame) result.reihenGame = publicReihen(room.reihenGame, viewerId ?? "");
   if (viewerId) {
     result.moveSequence = moveSequences.get(room.code)?.get(viewerId)?.sequence ?? 0;
     result.sessionToken = roomTokens.get(room.code)?.get(viewerId);
@@ -219,6 +221,7 @@ function startRoom(room: RoomState) {
   if (room.config.gameId === "qwixx") room.game = createQwixxGame(players);
   else if (room.config.gameId === "durak") room.durakGame = createDurakGame(players, Math.random, room.config.durakCheatMode ?? false);
   else if (room.config.gameId === "kribbeln") room.kribbelnGame = createKribbelnGame(players);
+  else if (room.config.gameId === "reihen-spiel") room.reihenGame = createReihenGame(players, room.config.reihenLevel ?? 1);
   else if (isPartyMode(room.config.gameId)) {
     players.forEach((p,i)=>p.characterId=characterId(p.characterId,i));
     room.partyGame = createPartyGame(players, room.config.party, true, room.partyTest?.seed??randomInt(0x100000000), Date.now(), room.config.gameId, room.config.minigames);
@@ -417,6 +420,29 @@ hub.onPeer((socket) => {
     try { room.kribbelnGame = submitKribbeln(room.kribbelnGame, member.playerId, payload.choice!); broadcast(room); callback({ ok: true, data: publicRoom(room, member.playerId) }); }
     catch (error) { callback({ ok: false, error: error instanceof Error ? error.message : "Eintrag nicht möglich." }); }
   });
+  // Das Reihen Spiel: Aufstellung und Stichentscheid bleiben bis zur Auflösung beim eigenen Handy (publicRoom).
+  function runReihenAction(callback: (ack: Ack<RoomState>) => void, action: (game: ReihenGame, playerId: string) => ReihenGame) {
+    const member = socketMembership.get(socket.id);
+    const room = member ? rooms.get(member.roomCode) : undefined;
+    if (!member || !room?.reihenGame || room.phase !== "playing") return callback({ ok: false, error: "Die Partie ist nicht aktiv." });
+    try {
+      const next = action(room.reihenGame, member.playerId);
+      if (next !== room.reihenGame) { room.reihenGame = next; broadcast(room); }
+      callback({ ok: true, data: publicRoom(room, member.playerId) });
+    } catch (error) { callback({ ok: false, error: error instanceof Error ? error.message : "Aktion nicht möglich." }); }
+  }
+  withPayload("reihen:place", (payload: { lines?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
+    runReihenAction(callback, (game, playerId) => placeReihenLines(game, playerId, payload.lines));
+  });
+  withPayload("reihen:reveal", (payload: { round?: unknown; line?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
+    runReihenAction(callback, (game, playerId) => revealReihenLine(game, playerId, payload.round, payload.line));
+  });
+  withPayload("reihen:continue", (payload: { round?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
+    runReihenAction(callback, (game, playerId) => continueReihen(game, playerId, payload.round));
+  });
+  withPayload("reihen:rps", (payload: { move?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
+    runReihenAction(callback, (game, playerId) => chooseReihenRps(game, playerId, payload.move));
+  });
   function runDurakAction(
     callback: (ack: Ack<RoomState>) => void,
     action: (room: RoomState, playerId: string) => void
@@ -537,7 +563,7 @@ hub.onPeer((socket) => {
   withPayload(
     "room:configure",
     (
-      payload: { gameId?: GameId; playerCount?: number; durakCheatMode?: boolean; party?: Partial<PartyOptions>; minigames?: Partial<MinigameOptions> },
+      payload: { gameId?: GameId; playerCount?: number; durakCheatMode?: boolean; reihenLevel?: unknown; party?: Partial<PartyOptions>; minigames?: Partial<MinigameOptions> },
       callback: (ack: Ack<RoomState>) => void
     ) => {
       const membership = socketMembership.get(socket.id);
@@ -556,6 +582,8 @@ hub.onPeer((socket) => {
       let minis: MinigameOptions | undefined;
       try { minis = isMinigameMode(game.id) ? minigameOptions(payload.minigames ?? room.config.minigames) : room.config.minigames; }
       catch(error) { return callback({ok:false,error:error instanceof Error ? error.message : "Ungültige Minispiel-Einstellungen."}); }
+      const reihenLevel = payload.reihenLevel ?? room.config.reihenLevel ?? 1;
+      if (game.id === "reihen-spiel" && !isReihenLevel(reihenLevel)) return callback({ ok: false, error: "Wähle Stufe 1 oder 2." });
       const requestedCount = payload.playerCount ?? room.config.playerCount;
       if(!Number.isInteger(requestedCount))return callback({ok:false,error:"Ungültige Spielerzahl."});
       const playerCount = Math.max(game.minPlayers, Math.min(game.maxPlayers, requestedCount));
@@ -568,6 +596,7 @@ hub.onPeer((socket) => {
         gameId: game.id,
         playerCount,
         durakCheatMode: game.id === "durak" ? Boolean(payload.durakCheatMode ?? room.config.durakCheatMode) : false,
+        ...(game.id === "reihen-spiel" && isReihenLevel(reihenLevel) ? { reihenLevel } : {}),
         party: options,
         minigames: minis
       };
@@ -600,11 +629,11 @@ hub.onPeer((socket) => {
     const room = membership ? rooms.get(membership.roomCode) : undefined;
     if (!membership || !room) return callback({ ok: false, error: "Du bist in keinem Raum." });
     if (room.phase === "lobby") return callback({ ok: true, data: publicRoom(room, membership.playerId) });
-    const over = room.game?.phase === "finished" || room.durakGame?.phase === "finished" || room.kribbelnGame?.finished
+    const over = room.game?.phase === "finished" || room.durakGame?.phase === "finished" || room.kribbelnGame?.finished || room.reihenGame?.phase === "finished"
       || ["finished", "aborted"].includes(room.partyGame?.phase ?? "");
     if (!over || room.partyTest) return callback({ ok: false, error: "Die Partie läuft noch." });
     room.phase = "lobby";
-    delete room.game; delete room.durakGame; delete room.kribbelnGame; delete room.partyGame;
+    delete room.game; delete room.durakGame; delete room.kribbelnGame; delete room.reihenGame; delete room.partyGame;
     botDrivers.delete(room.code);
     moveSequences.set(room.code, new Map());
     room.players.forEach(player => { player.ready = Boolean(player.bot); player.score = 0; });

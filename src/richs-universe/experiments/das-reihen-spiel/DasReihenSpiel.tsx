@@ -2,6 +2,7 @@ import { useState } from "react";
 import { IslandWorld } from "../../../components/IslandWorld";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import type { ExperimentProps } from "../../experiments";
+import { reihenLineWinner, reihenRpsWinner } from "../../../../shared/reihenSpiel";
 import Burgfeld from "./Burgfeld";
 import "./dasReihenSpiel.css";
 
@@ -21,10 +22,6 @@ const moveLabel: Record<Move, string> = { Schere: "✂", Stein: "●", Papier: "
 
 function total(values: number[]) {
   return values.reduce((sum, value) => sum + value, 0);
-}
-
-function winnerOf(a: number, b: number): Player | null {
-  return a === b ? null : a > b ? 0 : 1;
 }
 
 /** Randomly fills a round while keeping at least two lines occupied. */
@@ -153,7 +150,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
     setRevealed(true);
     const first = allocations[round - 1][0]?.[lineIndex] ?? 0;
     const second = allocations[round - 1][1]?.[lineIndex] ?? 0;
-    const lineWinner = winnerOf(first, second);
+    const lineWinner = reihenLineWinner(first, second);
     if (lineWinner !== null) {
       setScores(current => {
         const next: Scores = [...current];
@@ -203,10 +200,8 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
       setPhase("rps-result");
       return;
     }
-    const p1Wins = (next[0] === "Schere" && next[1] === "Papier")
-      || (next[0] === "Stein" && next[1] === "Schere")
-      || (next[0] === "Papier" && next[1] === "Stein");
-    setWinner(p1Wins ? 0 : 1);
+    // Same scoring as the online version (shared/reihenSpiel.ts).
+    setWinner(reihenRpsWinner(next[0]!, next[1]!) === 0 ? 0 : 1);
     setPhase("rps-result");
   }
 
@@ -238,7 +233,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
   const player = playerNames[turn];
   const shownFirst = allocations[round - 1][0]?.[lineIndex] ?? 0;
   const shownSecond = allocations[round - 1][1]?.[lineIndex] ?? 0;
-  const lineWinner = winnerOf(shownFirst, shownSecond);
+  const lineWinner = reihenLineWinner(shownFirst, shownSecond);
   const shownWinner = lineWinner === null ? null : playerNames[lineWinner];
 
   return <main className="page iw-menu route-selection ru-reihen-spiel screen-enter">
@@ -262,6 +257,7 @@ function DasReihenSpiel({ onExit }: ExperimentProps) {
               <strong>Gegen Bot</strong><small>Allein spielen</small>
             </button>
           </div>
+          <p className="ru-reihen-spiel__note">Auf zwei Handys spielt ihr über „Online spielen“: Raum erstellen und Das Reihen Spiel wählen.</p>
           <h3 className="ru-reihen-spiel__section-title">Stufe wählen</h3>
           <div className="ru-reihen-spiel__level-buttons">
             <button className="button button--primary" onClick={() => start(1)}>

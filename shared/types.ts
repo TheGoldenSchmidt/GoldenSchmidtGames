@@ -1,4 +1,4 @@
-export type GameId = "qwixx" | "durak" | "kribbeln" | "binokel" | "party" | "roll-it-up" | "free-minigame" | "goldenschmidt";
+export type GameId = "qwixx" | "durak" | "kribbeln" | "reihen-spiel" | "binokel" | "party" | "roll-it-up" | "free-minigame" | "goldenschmidt";
 
 export type QwixxColor = "red" | "yellow" | "green" | "blue";
 
@@ -75,6 +75,8 @@ export interface GameDefinition {
   minPlayers: number;
   maxPlayers: number;
   status: "ready" | "soon";
+  /** Nur in Online-Räumen; die Fassung für ein Handy liegt in Rich’s Universe. */
+  onlineOnly?: boolean;
 }
 
 export interface Player {
@@ -91,6 +93,8 @@ export interface RoomConfig {
   gameId: GameId;
   playerCount: number;
   durakCheatMode?: boolean;
+  /** Das Reihen Spiel: Stufe 1 (ein Durchgang) oder 2 (zwei Durchgänge). */
+  reihenLevel?: import("./reihenSpiel").ReihenLevel;
   party?: import("./party").PartyOptions;
   minigames?: import("./minigameModes").MinigameOptions;
 }
@@ -106,6 +110,7 @@ export interface RoomState {
   game?: QwixxGameState;
   durakGame?: DurakGameState;
   kribbelnGame?: import("./kribbeln").KribbelnGame;
+  reihenGame?: import("./reihenSpiel").ReihenGame;
   partyGame?: import("./party").PartyGame;
   /** Private to the receiving player, including while the room is in the lobby. */
   sessionToken?: string;
