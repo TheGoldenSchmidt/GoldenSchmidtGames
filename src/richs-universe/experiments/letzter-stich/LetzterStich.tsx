@@ -5,27 +5,38 @@ import { useWakeLock } from "../../../lib/wakeLock";
 import { advance, availableDraws, deckSize, begin, botMove, complete, current, drawCount, face, finishUnansweredOpening, lead, legal, mayPass, rank, standings, suit, turn, type Game } from "./rules";
 import "./stich.css";
 
-// Cells in the supplied eight-column card sheet, ordered from seven to ace.
-const sheetCells = {
-  "♦": [0,1,2,5,28,3,4,6], "♥": [7,8,9,12,29,10,11,13],
-  "♠": [14,15,16,19,30,17,18,20], "♣": [21,22,23,26,31,24,25,27]
-};
 const suitNames = {"♦":"Karo", "♥":"Herz", "♠":"Pik", "♣":"Kreuz"};
-const pipPositions = [
-  [1,7], [1,4,7], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8]
-];
+// Each suit is centered on (0,0), independently of the browser font.
+const pipPaths = {
+  "♦": "M0 -10 L9 0 0 10 -9 0Z",
+  "♥": "M0 9 C-3 6 -10 1 -10 -4 C-10 -10 -3 -12 0 -6 C3 -12 10 -10 10 -4 C10 1 3 6 0 9Z",
+  "♠": "M0 -10 C-2 -7 -10 -2 -10 3 C-10 8 -4 9 -1 5 Q-1 8 -4 10 H4 Q1 8 1 5 C4 9 10 8 10 3 C10 -2 2 -7 0 -10Z",
+  "♣": "M0 -10 C-5 -10 -7 -5 -3 -1 C-8 -4 -12 1 -9 5 C-7 9 -3 8 -1 5 Q-1 8 -4 10 H4 Q1 8 1 5 C3 8 7 9 9 5 C12 1 8 -4 3 -1 C7 -5 5 -10 0 -10Z"
+};
+const pipPositions: Record<number, number[][]> = {
+  2:[[50,39],[50,111]], 3:[[50,39],[50,75],[50,111]],
+  4:[[32,39],[68,39],[32,111],[68,111]],
+  5:[[32,39],[68,39],[50,75],[32,111],[68,111]],
+  6:[[32,39],[68,39],[32,75],[68,75],[32,111],[68,111]],
+  7:[[32,35],[68,35],[50,55],[32,75],[68,75],[32,115],[68,115]],
+  8:[[32,35],[68,35],[50,55],[32,75],[68,75],[50,95],[32,115],[68,115]],
+  9:[[32,30],[68,30],[32,60],[68,60],[50,75],[32,90],[68,90],[32,120],[68,120]],
+  10:[[32,30],[68,30],[50,45],[32,60],[68,60],[32,90],[68,90],[50,105],[32,120],[68,120]],
+  14:[[50,75]]
+};
 function Card({id}:{id:number}) {
-  const symbol = suit(id) as keyof typeof sheetCells;
+  const symbol = suit(id) as keyof typeof suitNames;
   const value = rank(id), label = suitNames[symbol]+" "+face(id);
-  if (value >= 7) {
-    const cell = sheetCells[symbol][value-7];
-    return <span role="img" aria-label={label} className="playing-card sheetCard"
-      style={{backgroundPosition:(cell%8)*100/7+"% "+Math.floor(cell/8)*100/3+"%"}}/>;
-  }
+  const court = value >= 11 && value <= 13;
   return <span role="img" aria-label={label} className={"playing-card pipCard "+("♥♦".includes(symbol) ? "red" : "")}>
+    {court && <span className="courtArt" aria-hidden="true" style={{
+      backgroundPosition:(Math.floor(id/13)%4)*100/3+"% "+(value-11)*50+"%"
+    }}/>}
     {[0,1,2,3].map(c=><i key={c} className={"corner c"+c}>{face(id)}<em>{symbol}</em></i>)}
-    <span className="pipGrid">{pipPositions[value-2].map(pos=><i key={pos}
-      style={{gridColumn:pos%3+1,gridRow:Math.floor(pos/3)+1,transform:pos>=6?"rotate(180deg)":undefined}}>{symbol}</i>)}</span>
+    {!court && <svg className="pipGrid" viewBox="0 0 100 150" aria-hidden="true">
+      {pipPositions[value].map(([x,y])=><path key={x+"-"+y} d={pipPaths[symbol]}
+        transform={`translate(${x} ${y}) rotate(${y>75 ? 180 : 0}) scale(${value===14 ? 1.65 : 1})`}/>)}
+    </svg>}
   </span>;
 }
 function Sheet({close, children, title}:{close:()=>void; children:ReactNode; title:string}) {
