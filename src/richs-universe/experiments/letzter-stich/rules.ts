@@ -126,6 +126,16 @@ export function turn(state: Game, cards: number[], removeBonus = true): Game {
   if (complete(g)) settle(g, removeBonus);
   return g;
 }
+// Commit the forced passes only if every remaining seat has to pass.
+export function finishUnansweredOpening(opening: Game, removeBonus = true) {
+  if (complete(opening)) return opening;
+  let next = opening;
+  while (!complete(next)) {
+    if (options(next).length) return opening;
+    next = turn(next, [], removeBonus);
+  }
+  return next;
+}
 export function advance(state: Game): Game {
   if (!complete(state) || state.finished.length) return state;
   const g = structuredClone(state);

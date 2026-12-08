@@ -74,3 +74,15 @@
 .ru-letzter-stich .flightOrigin {position:absolute;left:45%;top:0;width:22px;height:33px;pointer-events:none;z-index:4}
 .ru-letzter-stich .flightOrigin .back {position:absolute;inset:0;opacity:0}
 .ru-letzter-stich .dealHand {justify-self:center;width:22px;height:34px}
+
+.ru-letzter-stich .playing-card.sheetCard {background-image:url("./kartenblatt.webp");background-size:800% 400%;background-repeat:no-repeat;background-color:white;padding:0;border-color:#514c42;border-radius:3px}
+.ru-letzter-stich .playing-card.pipCard {position:relative;padding:0;display:block;background:white;border-color:#514c42;border-radius:3px;container-type:inline-size;color:#17170e}
+.ru-letzter-stich .playing-card.pipCard.red {color:#dc281f}
+.ru-letzter-stich .corner {position:absolute;font:bold 17cqw/.85 Georgia,serif;text-align:center}
+.ru-letzter-stich .corner em {display:block;font:normal 13cqw/1 Georgia,serif}
+.ru-letzter-stich .corner.c0 {top:2%;left:2%}
+.ru-letzter-stich .corner.c1 {top:2%;right:2%}
+.ru-letzter-stich .corner.c2 {bottom:2%;left:2%;transform:rotate(180deg)}
+.ru-letzter-stich .corner.c3 {bottom:2%;right:2%;transform:rotate(180deg)}
+.ru-letzter-stich .pipGrid {position:absolute;inset:10% 16%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);align-items:center;justify-items:center}
+.ru-letzter-stich .pipGrid i {font:normal 26cqw/1 Georgia,serif}

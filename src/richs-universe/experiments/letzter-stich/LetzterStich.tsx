@@ -2,13 +2,31 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ExperimentProps } from "../../experiments";
 import { useBackStep } from "../../../lib/backNavigation";
 import { useWakeLock } from "../../../lib/wakeLock";
-import { advance, availableDraws, deckSize, begin, botMove, complete, current, drawCount, face, lead, legal, mayPass, rank, standings, suit, turn, type Game } from "./rules";
+import { advance, availableDraws, deckSize, begin, botMove, complete, current, drawCount, face, finishUnansweredOpening, lead, legal, mayPass, rank, standings, suit, turn, type Game } from "./rules";
 import "./stich.css";
 
+// Cells in the supplied eight-column card sheet, ordered from seven to ace.
+const sheetCells = {
+  "♦": [0,1,2,5,28,3,4,6], "♥": [7,8,9,12,29,10,11,13],
+  "♠": [14,15,16,19,30,17,18,20], "♣": [21,22,23,26,31,24,25,27]
+};
+const suitNames = {"♦":"Karo", "♥":"Herz", "♠":"Pik", "♣":"Kreuz"};
+const pipPositions = [
+  [1,7], [1,4,7], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8]
+];
 function Card({id}:{id:number}) {
-  const symbol = suit(id);
-  return <span className={'playing-card ' + ('♥♦'.includes(symbol) ? 'red' : '')}>
-    <b>{face(id)}</b><span>{symbol}</span></span>;
+  const symbol = suit(id) as keyof typeof sheetCells;
+  const value = rank(id), label = suitNames[symbol]+" "+face(id);
+  if (value >= 7) {
+    const cell = sheetCells[symbol][value-7];
+    return <span role="img" aria-label={label} className="playing-card sheetCard"
+      style={{backgroundPosition:(cell%8)*100/7+"% "+Math.floor(cell/8)*100/3+"%"}}/>;
+  }
+  return <span role="img" aria-label={label} className={"playing-card pipCard "+("♥♦".includes(symbol) ? "red" : "")}>
+    {[0,1,2,3].map(c=><i key={c} className={"corner c"+c}>{face(id)}<em>{symbol}</em></i>)}
+    <span className="pipGrid">{pipPositions[value-2].map(pos=><i key={pos}
+      style={{gridColumn:pos%3+1,gridRow:Math.floor(pos/3)+1,transform:pos>=6?"rotate(180deg)":undefined}}>{symbol}</i>)}</span>
+  </span>;
 }
 function Sheet({close, children, title}:{close:()=>void; children:ReactNode; title:string}) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -46,6 +64,7 @@ export default function LetzterStich({onExit}:ExperimentProps) {
   const board = useRef<HTMLElement>(null);
   const [flight, setFlight] = useState<{seat:number; count:number}>();
   const [target,setTarget] = useState<HTMLElement | null>(null);
+  const [autoPass,setAutoPass] = useState(false);
   const [notice, setNotice] = useState("");
   const dealing = !!round && drawCount(round) > 0 && dealtRound !== round;
   useEffect(() => {
@@ -79,11 +98,23 @@ export default function LetzterStich({onExit}:ExperimentProps) {
     const timer = window.setTimeout(()=>applyTurn(g,botMove(g)),720);
     return ()=>window.clearTimeout(timer);
   },[g,flight,dealing,done,human,sheet]);
+  useEffect(() => {
+    if (!autoPass || !g || keep || sheet) return;
+    const timer = window.setTimeout(() => {
+      setAutoPass(false);
+      if (!g.finished.length) setGame(advance(g));
+    }, 1700);
+    return () => window.clearTimeout(timer);
+  }, [autoPass,g,keep,sheet]);
   function applyTurn(state: Game, cards:number[]) {
-    const next = turn(state,cards);
-    if (next.deck.length < state.deck.length) setFlight({seat:current(state),count:1});
+    const played = turn(state,cards);
+    const opening = cards.length > 0 && !lead(state) && played !== state;
+    const next = opening ? finishUnansweredOpening(played) : played;
+    const skipped = next !== played;
+    if (skipped) setAutoPass(true);
+    if (played.deck.length < state.deck.length) setFlight({seat:current(state),count:1});
     if (complete(next) && next.next < people && next.removed.length > state.removed.length) {
-      const withoutBonus = turn(state,cards,false);
+      const withoutBonus = skipped ? finishUnansweredOpening(played,false) : turn(state,cards,false);
       if (withoutBonus.removed.length < next.removed.length) setKeep(withoutBonus);
     }
     setGame(next);
@@ -112,7 +143,7 @@ export default function LetzterStich({onExit}:ExperimentProps) {
       <label>Menschen am Handy<select value={people} onChange={e=>setPeople(Number(e.target.value))}>{range(seats).map(i=><option key={i}>{i+1}</option>)}</select></label></div>
       <p className="sub">{seats-people} {seats-people===1 ? "Bot spielt" : "Bots spielen"} mit. · {deckSize(seats)} Karten</p>
       <button className="gold" onClick={()=>setGame(begin(seats))}>Partie starten</button></section>
-    : ended && !keep && !flight ? <section className="scoreboard" aria-label="Endstand">
+    : ended && !autoPass && !keep && !flight ? <section className="scoreboard" aria-label="Endstand">
       <h1>Endstand</h1><p>{g.finished[0] === 0 && people === 1 ? "Du gewinnst" : name(g.finished[0]) + " gewinnt"} in Runde {g.round}.</p>
       <table><thead><tr><th>Platz</th><th>Spieler</th><th>Handkarten</th></tr></thead>
       <tbody>{standings(g).map(({seat,place,cards})=><tr key={seat}><td>{place}.</td><th scope="row">{name(seat)}</th><td>{cards}</td></tr>)}</tbody></table>
@@ -122,7 +153,8 @@ export default function LetzterStich({onExit}:ExperimentProps) {
         {(drawCount(g.round) ? ["Ziehen", "Spielen", "Stichwertung"] : ["Spielen", "Stichwertung"]).map(label =>
           <li key={label} aria-current={label === (dealing ? "Ziehen" : done ? "Stichwertung" : "Spielen") ? "step" : undefined}>{label}</li>)}
       </ol>
-      {notice && <p className="roundNote" role="status">{notice}</p>}
+      {autoPass && <p className="roundNote" role="status">niemand kann, alle passen</p>}
+      {!autoPass && notice && <p className="roundNote" role="status">{notice}</p>}
       <div className="table">{rail(others.slice(Math.ceil(others.length/2)))}
         <section className="trick" aria-label="Stich"><h2>Stich</h2>
           {dealing && <div className="dealCards" aria-label={drawCount(g.round)+" Karten pro Person"}>{range(drawCount(g.round)).map(i=><span className="back" key={i}/>)}</div>}
@@ -134,7 +166,7 @@ export default function LetzterStich({onExit}:ExperimentProps) {
         <div className="actions"><button onClick={()=>{setGame(keep);setKeep(undefined);}}>Behalten</button>
         <button className="gold" onClick={()=>setKeep(undefined)}>{g.removed.length-keep.removed.length} entfernen</button></div></> : done ? <>
         <strong>{g.result.replace(/^Platz (\d+)/,(_,n)=>name(Number(n)-1)).replace(/^Du nimmt/,"Du nimmst").replace(/^Du eröffnet/,"Du eröffnest")}</strong>
-        <button className="gold" onClick={()=>setGame(advance(g))}>Nächste Runde</button></>
+        {!autoPass && <button className="gold" onClick={()=>setGame(advance(g))}>Nächste Runde</button>}</>
         : <><strong>{human ? (people===1 ? "Du bist am Zug" : "Handy an "+name(active)+" weitergeben") : name(active)+" ist am Zug"}</strong>
           <small>{lead(g) ? ["","Einzelkarte","Paar","Drilling","Vierling"][lead(g)!.cards.length]+" gefragt" : "Erste Auslage · 1 bis 4 gleiche Werte"}</small>
           {(human || people === 1) && <button className={'handOpen '+(human ? 'active' : '')} disabled={!!flight} onClick={()=>setSheet("hand")}>
