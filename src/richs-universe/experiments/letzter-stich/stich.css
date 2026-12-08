@@ -60,3 +60,12 @@
 .ru-letzter-stich .scoreboard td,.ru-letzter-stich .scoreboard th {padding:8px;border-bottom:1px solid #cfbd8d55}
 .ru-letzter-stich .scoreboard tr>:last-child {text-align:right}
 .ru-letzter-stich .scoreboard tbody tr:first-child {color:#ffe096}
+
+.ru-letzter-stich .phaseTrack {display:flex;list-style:none;padding:0;margin:0;gap:4px}
+.ru-letzter-stich .phaseTrack li {flex:1;text-align:center;padding:4px;color:#dbe9df;font-size:13px;border-bottom:2px solid #82a798}
+.ru-letzter-stich .phaseTrack [aria-current=step] {color:#ffe0a2;border-color:currentColor;font-weight:bold;background:#103d35}
+.ru-letzter-stich .roundNote {margin:0;padding:8px 12px;border-left:3px solid #ebc983;background:#12392f;color:#fff4d9}
+.ru-letzter-stich .dealCards {display:flex;justify-content:center;gap:3px;width:100%}
+.ru-letzter-stich .dealCards .back {width:33px;height:46px;animation:ru-stich-deal .5s ease-out both}
+@keyframes ru-stich-deal {from {transform:translateY(-8px) rotate(-8deg);opacity:.2} to {transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce) {.ru-letzter-stich .dealCards .back {animation:none}}

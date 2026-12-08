@@ -20,12 +20,25 @@ function Sheet({close, children, title}:{close:()=>void; children:ReactNode; tit
 }
 const range = (n:number) => Array.from({length:n},(_,i)=>i);
 export default function LetzterStich({onExit}:ExperimentProps) {
-  const [seats,setSeats] = useState(4), [people,setPeople] = useState(1);
+  const [seats,setSeats] = useState(5), [people,setPeople] = useState(1);
   const [g,setGame] = useState<Game>(), [sheet,setSheet] = useState<"rules"|"hand"|"exit">();
   const [selection,select] = useState<number[]>([]);
   const [keep, setKeep] = useState<Game>();
   const done = !!g && complete(g), ended = !!g?.finished.length;
-  const active = g && !done ? current(g) : -1;
+  const round = g?.round;
+  const [dealtRound, setDealtRound] = useState<number>();
+  const [notice, setNotice] = useState("");
+  const dealing = !!round && drawCount(round) > 0 && dealtRound !== round;
+  useEffect(() => {
+    if (!round) { setDealtRound(undefined); setNotice(""); return; }
+    const message = round === 5 ? "Runde 5 · Jeder zieht drei Karten." :
+      round === 7 ? "Runde 7 · Letzte Ziehphase. Wer nach dem Stich keine Karten hat, gewinnt." : "";
+    setNotice(message);
+    const dealTimer = window.setTimeout(() => setDealtRound(round), 1100);
+    const noticeTimer = message ? window.setTimeout(() => setNotice(""), 5000) : undefined;
+    return () => { window.clearTimeout(dealTimer); window.clearTimeout(noticeTimer); };
+  }, [round]);
+  const active = g && !done && !dealing ? current(g) : -1;
   const human = active >= 0 && active < people;
   const viewer = human ? active : 0;
   const name = (i:number) => i < people ? (people === 1 ? "Du" : "Spieler " + (i+1)) : "Bot " + (i-people+1);
@@ -34,10 +47,10 @@ export default function LetzterStich({onExit}:ExperimentProps) {
   useBackStep(back);
   useWakeLock(!!g && !ended);
   useEffect(()=>{
-    if (!g || done || human || sheet) return;
+    if (!g || dealing || done || human || sheet) return;
     const timer = window.setTimeout(()=>applyTurn(g,botMove(g)),720);
     return ()=>window.clearTimeout(timer);
-  },[g,done,human,sheet]);
+  },[g,dealing,done,human,sheet]);
   function applyTurn(state: Game, cards:number[]) {
     const next = turn(state,cards);
     if (complete(next) && next.next < people && next.removed.length > state.removed.length) {
@@ -76,13 +89,19 @@ export default function LetzterStich({onExit}:ExperimentProps) {
       <tbody>{standings(g).map(({seat,place,cards})=><tr key={seat}><td>{place}.</td><th scope="row">{name(seat)}</th><td>{cards}</td></tr>)}</tbody></table>
       <button className="gold" onClick={()=>setGame(undefined)}>Neue Partie</button></section>
     : <><div className="round"><strong>Runde {g.round}</strong><span>{drawCount(g.round) ? '+'+drawCount(g.round)+' pro Person' : 'Ohne Ziehphase'} · Nachziehstapel {availableDraws(g)}</span></div>
+      <ol className="phaseTrack" aria-label="Rundenphasen">
+        {(drawCount(g.round) ? ["Ziehen", "Spielen", "Stichwertung"] : ["Spielen", "Stichwertung"]).map(label =>
+          <li key={label} aria-current={label === (dealing ? "Ziehen" : done ? "Stichwertung" : "Spielen") ? "step" : undefined}>{label}</li>)}
+      </ol>
+      {notice && <p className="roundNote" role="status">{notice}</p>}
       <div className="table">{rail(others.slice(Math.ceil(others.length/2)))}
         <section className="trick" aria-label="Stich"><h2>Stich</h2>
-          {!g.turns.length && <span className="empty">Noch keine Karte</span>}
+          {dealing && <div className="dealCards" aria-label={drawCount(g.round)+" Karten pro Person"}>{range(drawCount(g.round)).map(i=><span className="back" key={i}/>)}</div>}
+          {!dealing && !g.turns.length && <span className="empty">Noch keine Karte</span>}
           {g.turns.map(p=><div className="group" key={p.seat}><small>{name(p.seat)}</small>
             <div>{p.cards.length ? p.cards.map(c=><Card key={c} id={c}/>) : <i>gepasst</i>}</div></div>)}
         </section>{rail(others.slice(0,Math.ceil(others.length/2)).reverse())}</div>
-      <footer aria-live="polite">{keep ? <><strong>{name(g.next)} · Karten aus dem Spiel nehmen?</strong>
+      <footer aria-live="polite">{dealing ? <strong>Karten werden ausgeteilt …</strong> : keep ? <><strong>{name(g.next)} · Karten aus dem Spiel nehmen?</strong>
         <div className="actions"><button onClick={()=>{setGame(keep);setKeep(undefined);}}>Behalten</button>
         <button className="gold" onClick={()=>setKeep(undefined)}>{g.removed.length-keep.removed.length} entfernen</button></div></> : done ? <>
         <strong>{g.result.replace(/^Platz (\d+)/,(_,n)=>name(Number(n)-1)).replace(/^Du nimmt/,"Du nimmst").replace(/^Du eröffnet/,"Du eröffnest")}</strong>
