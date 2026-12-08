@@ -18,6 +18,22 @@ function Sheet({close, children, title}:{close:()=>void; children:ReactNode; tit
     <section><header><h2>{title}</h2><button aria-label="Schließen" onClick={close}>×</button></header>{children}</section>
   </dialog>;
 }
+function DrawFlight({target, count}:{target:HTMLElement; count:number}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const pile = ref.current;
+    if (!pile || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const from = pile.getBoundingClientRect(), to = target.getBoundingClientRect();
+    const x = to.left + to.width / 2 - from.left - from.width / 2;
+    const y = to.top + to.height / 2 - from.top - from.height / 2;
+    const animations = Array.from(pile.children, (card,index) => card.animate([
+      {transform:"translate(0,0)",opacity:1},
+      {transform:`translate(${x}px,${y}px) scale(.8)`,opacity:1}
+    ], {duration:460, delay:index*130, easing:"ease-in-out", fill:"backwards"}));
+    return () => animations.forEach(a => a.cancel());
+  }, [target,count]);
+  return <span ref={ref} className="flightOrigin" aria-hidden="true">{Array.from({length:count},(_,i)=><span key={i} className="back"/>)}</span>;
+}
 const range = (n:number) => Array.from({length:n},(_,i)=>i);
 export default function LetzterStich({onExit}:ExperimentProps) {
   const [seats,setSeats] = useState(5), [people,setPeople] = useState(1);
@@ -27,6 +43,9 @@ export default function LetzterStich({onExit}:ExperimentProps) {
   const done = !!g && complete(g), ended = !!g?.finished.length;
   const round = g?.round;
   const [dealtRound, setDealtRound] = useState<number>();
+  const board = useRef<HTMLElement>(null);
+  const [flight, setFlight] = useState<{seat:number; count:number}>();
+  const [target,setTarget] = useState<HTMLElement | null>(null);
   const [notice, setNotice] = useState("");
   const dealing = !!round && drawCount(round) > 0 && dealtRound !== round;
   useEffect(() => {
@@ -34,25 +53,35 @@ export default function LetzterStich({onExit}:ExperimentProps) {
     const message = round === 5 ? "Runde 5 · Jeder zieht drei Karten." :
       round === 7 ? "Runde 7 · Letzte Ziehphase. Wer nach dem Stich keine Karten hat, gewinnt." : "";
     setNotice(message);
+    if (drawCount(round)) setFlight({seat:0,count:drawCount(round)});
     const dealTimer = window.setTimeout(() => setDealtRound(round), 1100);
     const noticeTimer = message ? window.setTimeout(() => setNotice(""), 5000) : undefined;
     return () => { window.clearTimeout(dealTimer); window.clearTimeout(noticeTimer); };
   }, [round]);
   const active = g && !done && !dealing ? current(g) : -1;
   const human = active >= 0 && active < people;
-  const viewer = human ? active : 0;
+  const drawingHuman = flight && !dealing && flight.seat < people;
+  const viewer = drawingHuman ? flight.seat : human ? active : 0;
+  useEffect(() => {
+    if (!flight) { setTarget(null); return; }
+    const seat = board.current?.querySelector<HTMLElement>(`[data-draw-seat="${flight.seat}"]`);
+    setTarget(seat?.querySelector<HTMLElement>(".handFan, .dealHand") ?? seat ?? null);
+    const timer = window.setTimeout(()=>setFlight(undefined), 490 + (flight.count-1)*130);
+    return () => window.clearTimeout(timer);
+  },[flight]);
   const name = (i:number) => i < people ? (people === 1 ? "Du" : "Spieler " + (i+1)) : "Bot " + (i-people+1);
   const close = () => {setSheet(undefined); select([]);};
   const back = () => {if(sheet) close(); else if(g && !ended) setSheet("exit"); else onExit();};
   useBackStep(back);
   useWakeLock(!!g && !ended);
   useEffect(()=>{
-    if (!g || dealing || done || human || sheet) return;
+    if (!g || flight || dealing || done || human || sheet) return;
     const timer = window.setTimeout(()=>applyTurn(g,botMove(g)),720);
     return ()=>window.clearTimeout(timer);
-  },[g,dealing,done,human,sheet]);
+  },[g,flight,dealing,done,human,sheet]);
   function applyTurn(state: Game, cards:number[]) {
     const next = turn(state,cards);
+    if (next.deck.length < state.deck.length) setFlight({seat:current(state),count:1});
     if (complete(next) && next.next < people && next.removed.length > state.removed.length) {
       const withoutBonus = turn(state,cards,false);
       if (withoutBonus.removed.length < next.removed.length) setKeep(withoutBonus);
@@ -67,28 +96,28 @@ export default function LetzterStich({onExit}:ExperimentProps) {
     else select([card]);
   }
   const others = range(seats-1).map(i=>(viewer+i+1)%seats);
-  function rail(indices:number[]) { return <aside>{indices.map(i=><div key={i} className={i===active ? "seat active" : "seat"}>
+  function rail(indices:number[]) { return <aside>{indices.map(i=><div key={i} data-draw-seat={i} className={i===active ? "seat active" : "seat"}>
     <b>{name(i)}</b><small>{i===active ? "am Zug" : g!.players[i].hand.length + " K."}</small></div>)}</aside>; }
-  return <main className="ru-letzter-stich"><div className="felt">
+  return <main ref={board} className="ru-letzter-stich"><div className="felt">
     <header className="mast"><button onClick={back} aria-label="Zurück">‹</button><strong>Letzter Stich</strong><button onClick={()=>setSheet("rules")} aria-label="Spielregeln">?</button></header>
     {!g ? <section className="setup">
       <div className="emblem" aria-hidden="true"><Card id={12}/><Card id={25}/></div>
       <h1>Letzter Stich</h1><section className="quickRules"><h2>So spielt ihr</h2>
       <ul><li>Bis Runde 7 zieht jeder eine Karte, in Runde 5 drei. Wer am Rundenende ab Runde 7 eine leere Hand hat, beendet die Partie.</li>
-      <li>Die erste Auslage gibt die Anzahl vor. Lege eine Einzelkarte oder genauso viele Karten gleichen Werts wie gefordert. Alternativ ziehst du eine Karte. Ist der Stapel leer, legst du, wenn du kannst.</li>
-      <li>Drillinge, Vierlinge und Asspaare kommen aus dem Spiel. Die höchste übrige Auslage nimmt den Stich. Bei Gleichstand zählt die spätere Auslage.</li>
+      <li>Die erste Person gibt vor, wie viele Karten jeder legt. Lege eine Einzelkarte oder genauso viele Karten gleichen Werts wie gefordert. Alternativ ziehst du eine Karte. Ist der Stapel leer, legst du, wenn du kannst.</li>
+      <li>Drillinge, Vierlinge und Asspaare kommen aus dem Spiel. Die höchste übrige Karte gewinnt den Stich. Legen mehrere Personen denselben höchsten Wert, gewinnt die zuletzt gespielte Karte.</li>
       <li>Eröffnest du mit einem einzelnen Ass und niemand legt ein weiteres Ass, kommt dein Ass aus dem Spiel. Die übrigen Karten des Stichs nimmst du auf.</li></ul></section>
       <p>Am besten mit 5 oder 9 Spielern.</p>
       <div className="settings"><label>Plätze am Tisch<select value={seats} onChange={e=>{const n=Number(e.target.value);setSeats(n);setPeople(Math.min(n,people));}}>{range(8).map(i=><option key={i}>{i+2}</option>)}</select></label>
       <label>Menschen am Handy<select value={people} onChange={e=>setPeople(Number(e.target.value))}>{range(seats).map(i=><option key={i}>{i+1}</option>)}</select></label></div>
       <p className="sub">{seats-people} {seats-people===1 ? "Bot spielt" : "Bots spielen"} mit. · {deckSize(seats)} Karten</p>
       <button className="gold" onClick={()=>setGame(begin(seats))}>Partie starten</button></section>
-    : ended && !keep ? <section className="scoreboard" aria-label="Endstand">
+    : ended && !keep && !flight ? <section className="scoreboard" aria-label="Endstand">
       <h1>Endstand</h1><p>{g.finished[0] === 0 && people === 1 ? "Du gewinnst" : name(g.finished[0]) + " gewinnt"} in Runde {g.round}.</p>
       <table><thead><tr><th>Platz</th><th>Spieler</th><th>Handkarten</th></tr></thead>
       <tbody>{standings(g).map(({seat,place,cards})=><tr key={seat}><td>{place}.</td><th scope="row">{name(seat)}</th><td>{cards}</td></tr>)}</tbody></table>
       <button className="gold" onClick={()=>setGame(undefined)}>Neue Partie</button></section>
-    : <><div className="round"><strong>Runde {g.round}</strong><span>{drawCount(g.round) ? '+'+drawCount(g.round)+' pro Person' : 'Ohne Ziehphase'} · Nachziehstapel {availableDraws(g)}</span></div>
+    : <><div className="round"><strong>Runde {g.round}</strong><span>{drawCount(g.round) ? '+'+drawCount(g.round)+' pro Person' : 'Ohne Ziehphase'} · <span className="drawPile">{flight && target && <DrawFlight key={g.round+"-"+g.turns.length} target={target} count={flight.count}/>}Nachziehstapel {availableDraws(g)}</span></span></div>
       <ol className="phaseTrack" aria-label="Rundenphasen">
         {(drawCount(g.round) ? ["Ziehen", "Spielen", "Stichwertung"] : ["Spielen", "Stichwertung"]).map(label =>
           <li key={label} aria-current={label === (dealing ? "Ziehen" : done ? "Stichwertung" : "Spielen") ? "step" : undefined}>{label}</li>)}
@@ -101,14 +130,14 @@ export default function LetzterStich({onExit}:ExperimentProps) {
           {g.turns.map(p=><div className="group" key={p.seat}><small>{name(p.seat)}</small>
             <div>{p.cards.length ? p.cards.map(c=><Card key={c} id={c}/>) : <i>gepasst</i>}</div></div>)}
         </section>{rail(others.slice(0,Math.ceil(others.length/2)).reverse())}</div>
-      <footer aria-live="polite">{dealing ? <strong>Karten werden ausgeteilt …</strong> : keep ? <><strong>{name(g.next)} · Karten aus dem Spiel nehmen?</strong>
+      <footer data-draw-seat={viewer} aria-live="polite">{dealing || drawingHuman ? <><strong>{dealing ? "Karten werden ausgeteilt …" : name(viewer) + (people === 1 ? " ziehst eine Karte." : " zieht eine Karte.")}</strong><span className="dealHand back" aria-hidden="true"/></> : keep ? <><strong>{name(g.next)} · Karten aus dem Spiel nehmen?</strong>
         <div className="actions"><button onClick={()=>{setGame(keep);setKeep(undefined);}}>Behalten</button>
         <button className="gold" onClick={()=>setKeep(undefined)}>{g.removed.length-keep.removed.length} entfernen</button></div></> : done ? <>
         <strong>{g.result.replace(/^Platz (\d+)/,(_,n)=>name(Number(n)-1)).replace(/^Du nimmt/,"Du nimmst").replace(/^Du eröffnet/,"Du eröffnest")}</strong>
         <button className="gold" onClick={()=>setGame(advance(g))}>Nächste Runde</button></>
         : <><strong>{human ? (people===1 ? "Du bist am Zug" : "Handy an "+name(active)+" weitergeben") : name(active)+" ist am Zug"}</strong>
           <small>{lead(g) ? ["","Einzelkarte","Paar","Drilling","Vierling"][lead(g)!.cards.length]+" gefragt" : "Erste Auslage · 1 bis 4 gleiche Werte"}</small>
-          {(human || people === 1) && <button className={'handOpen '+(human ? 'active' : '')} onClick={()=>setSheet("hand")}>
+          {(human || people === 1) && <button className={'handOpen '+(human ? 'active' : '')} disabled={!!flight} onClick={()=>setSheet("hand")}>
             <span className="handFan" aria-hidden="true">{g.players[viewer].hand.slice(0,5).map(c=>people===1
               ? <Card key={c} id={c}/> : <span className="back" key={c}/>)}</span>
             Hand anschauen · {g.players[viewer].hand.length}</button>}</>}</footer></>}
