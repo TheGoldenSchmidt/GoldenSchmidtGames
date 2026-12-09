@@ -20,6 +20,7 @@ import {
   types,
   ways,
   type Piece,
+  type Side,
 } from "./game";
 import "./wege.css";
 
@@ -27,7 +28,11 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
   const [format, setFormat] = useState(0);
   const [wins, setWins] = useState([0, 0]);
   const [number, setNumber] = useState(1);
-  const [game, setGame] = useState(newRound);
+  const [twoPlayers, setTwoPlayers] = useState(false);
+  const [active, setActive] = useState<Side>(0);
+  const [handoff, setHandoff] = useState(false);
+  const [publicPriorities, setPublicPriorities] = useState<number[][]>([]);
+  const [game, setGame] = useState(() => newRound());
   const [finished, setFinished] = useState(false);
   const [card, setCard] = useState<Piece>("S");
   const [mode, setMode] = useState<"figures" | "priority" | null>(null);
@@ -40,7 +45,8 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
         ? setLeaving(false)
         : onExit();
   useBackStep(back);
-  const [me, bot] = game.players,
+  const [bronze, schiefer] = game.players,
+    me = game.players[active],
     planning = game.step < 0,
     visible = !planning && !finished;
   const target = (format + 1) / 2,
@@ -58,7 +64,10 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
     setMode(null);
   }
   function resetBoard() {
-    setGame(newRound());
+    setGame(newRound(twoPlayers));
+    setActive(0);
+    setHandoff(twoPlayers);
+    setPublicPriorities([]);
     setFinished(false);
     setCard("S");
     clearSelection();
@@ -72,7 +81,13 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
   function next() {
     clearSelection();
     if (finished || (planning && count !== 15)) return;
-    if (!planning) botDecision(game);
+    if (twoPlayers && active === 0 && game.step !== 9) {
+      setActive(1);
+      setCard("S");
+      setHandoff(true);
+      return;
+    }
+    if (!twoPlayers && !planning) botDecision(game);
     if (game.step === 9) {
       if (score.winner !== null) {
         const updated = wins.slice();
@@ -80,7 +95,14 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
         setWins(updated);
       }
       setFinished(true);
-    } else reveal(game);
+    } else {
+      reveal(game);
+      setPublicPriorities(game.players.map(p => p.priorities.slice()));
+      if (twoPlayers) {
+        setActive(0);
+        setHandoff(true);
+      }
+    }
     refresh();
   }
   function selectTile(i: number) {
@@ -166,7 +188,12 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
         ) : !format ? (
           <>
             <section className="panel format">
-              <h2>Serie gegen den Bot</h2>
+              <h2>Spielmodus</h2>
+              <div className="controls">
+                <button aria-pressed={!twoPlayers} className={!twoPlayers ? "sel" : ""} onClick={() => setTwoPlayers(false)}>Gegen Bot</button>
+                <button aria-pressed={twoPlayers} className={twoPlayers ? "sel" : ""} onClick={() => setTwoPlayers(true)}>Zu zweit auf einem Gerät</button>
+              </div>
+              <h2>Serienformat</h2>
               <div className="cards">
                 {[1, 3, 5].map((f) => (
                   <button className="card" key={f} onClick={() => start(f)}>
@@ -180,15 +207,21 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
             </section>
             {rules}
           </>
+        ) : handoff ? (
+          <section className="panel">
+            <h2>Gerät an {teams[active]} geben</h2>
+            <p>{planning ? "Verdeckte Aufstellung" : "Taktikphase"} · Partie {number}</p>
+            <button className="primary" onClick={() => setHandoff(false)}>{teams[active]} ist bereit</button>
+          </section>
         ) : (
           <>
             <div className="series" role="status">
-              Best of {format} · Partie {number} · Seriensiege {wins[0]} :{" "}
+              {twoPlayers && !finished && <strong>{teams[active]} ist am Zug · </strong>}Best of {format} · Partie {number} · Seriensiege {wins[0]} :{" "}
               {wins[1]}
             </div>
             <div className="scoreboard">
               <div className="br">
-                Bronze · Du<strong>{totals[0]}</strong>
+                Bronze · {twoPlayers ? "Spieler 1" : "Du"}<strong>{planning && active !== 0 ? "?" : totals[0]}</strong>
               </div>
               <div>
                 Clashpunkte
@@ -201,13 +234,13 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                 </small>
               </div>
               <div className="sl">
-                Schiefer · Bot<strong>{planning ? "?" : totals[1]}</strong>
+                Schiefer · {twoPlayers ? "Spieler 2" : "Bot"}<strong>{planning && active !== 1 ? "?" : totals[1]}</strong>
               </div>
             </div>
             <div className="map" aria-label="Fünf Wege zwischen den Burgen">
               {ways.map((r) => {
-                const a = power(me, r, visible),
-                  b = power(bot, r, visible);
+                const a = power(bronze, r, visible),
+                  b = power(schiefer, r, visible);
                 const color = finished
                   ? a === b
                     ? "tie"
@@ -220,7 +253,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                     const i = r * 5 + c,
                       p = game.players[side],
                       k = p.cells[i],
-                      fog = side === 1 && !p.open[i];
+                      fog = side !== active && !p.open[i];
                     return (
                       <button
                         key={side + "-" + i}
@@ -230,7 +263,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                           side ? "foe" : "",
                           fog ? "fog" : "",
                           p.open[i] ? "shown" : "",
-                          !side && mode === "figures" && first === i
+                          side === active && mode === "figures" && first === i
                             ? "pick"
                             : "",
                         ].join(" ")}
@@ -244,7 +277,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                           (fog ? "verdeckt" : k ? pieces[k].name : "leer")
                         }
                         disabled={
-                          !!side ||
+                          side !== active ||
                           (!planning && !(mode === "figures" && canSwap(me, i)))
                         }
                         onClick={() => selectTile(i)}
@@ -256,7 +289,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                 return (
                   <div key={r}>
                     <div className={"road-score " + color}>
-                      <b>{a}</b>
+                      <b>{planning && active !== 0 ? "?" : a}</b>
                       <span>
                         {finished
                           ? a === b
@@ -264,7 +297,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                             : teams[a > b ? 0 : 1] + " gewinnt"
                           : "Clashpunkte"}
                       </span>
-                      <b>{planning ? "?" : b}</b>
+                      <b>{planning && active !== 1 ? "?" : b}</b>
                     </div>
                     <div
                       className={
@@ -291,7 +324,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                     <span>{count} / 15 Figuren</span>
                   </div>
                   <p>
-                    Wähle eine Figur und tippe links auf ein Feld. Erneutes
+                    Wähle eine Figur und tippe {active === 0 ? "links" : "rechts"} auf ein Feld. Erneutes
                     Antippen nimmt sie zurück.
                   </p>
                   <div className="cards">
@@ -365,10 +398,9 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                   </p>
                   <p>
                     Prioritäten von Weg 1 bis 5<br />
-                    Bronze · {me.priorities.join(" ")}
-                    <br />
-                    Schiefer ·{" "}
-                    {game.step >= 4 ? bot.priorities.join(" ") : "verdeckt"}
+                    {teams.map((team, side) => <span key={team}>{team} · {active === side
+                      ? me.priorities.join(" ")
+                      : game.step >= 4 ? publicPriorities[side]?.join(" ") : "verdeckt"}<br /></span>)}
                   </p>
                   <div className="controls">
                     <button
@@ -417,7 +449,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                   <button className="primary" onClick={next}>
                     {game.step === 9
                       ? "Clash auswerten"
-                      : "Nächsten Abschnitt aufdecken"}
+                      : twoPlayers && active === 0 ? "Taktikzug abschließen" : "Nächsten Abschnitt aufdecken"}
                   </button>
                 </>
               ) : (
@@ -451,7 +483,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                         <tr key={r}>
                           <td>{r + 1}</td>
                           <td>
-                            {power(me, r, false)} : {power(bot, r, false)}
+                            {power(bronze, r, false)} : {power(schiefer, r, false)}
                           </td>
                           <td>{score.rows[r].join(" : ")}</td>
                         </tr>
