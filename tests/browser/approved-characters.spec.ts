@@ -40,7 +40,7 @@ test("Animierte Figuren stehen in der Auswahl: Porträtkarten, Vorschau auf der 
   await page.getByRole("button",{name:"Neuen Raum erstellen"}).click();
   const summary=page.locator(".room summary").filter({hasText:"Deine Spielfigur"});
   const grid=page.getByRole("group",{name:"Deine Spielfigur",exact:true});
-  for(const [name,id] of [["Bolt","rig_bolt"],["MC Goldie","rig_mc_goldie"],["Lil Schmidt","rig_lil_schmidt"],["Morty Smith","alpha_morty_smith"]] as const){
+  for(const [name,id] of [["Bolt","rig_bolt"],["MC Goldie","rig_mc_goldie"],["Lil Schmidt","rig_lil_schmidt"],["Wikinger Max","rig_max"],["Morty Smith","alpha_morty_smith"]] as const){
     await selectEntryCharacter(page,name);
     await expect(summary).toContainText(name);
     await summary.click();

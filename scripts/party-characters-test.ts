@@ -4,7 +4,7 @@ import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterId, characterPortrait, isCharacterId, isRiggedCharacter } from "../shared/characters";
-import { OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, riggedFigure, riggedIdFor, type CharacterKit } from "../src/three/riggedFigure";
+import { OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, ownModel, riggedFigure, riggedIdFor, type CharacterKit } from "../src/three/riggedFigure";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { access } from "node:fs/promises";
 import { getFigure,preloadFigures } from "../src/figures/catalog";
@@ -45,6 +45,9 @@ for(const [id,spec] of Object.entries(RIGGED_SPECS)){
   const clips=new Map(gltf.animations.map(c=>[c.name,c]));
   for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.values(OWN_SHOTS),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
   assert.deepEqual(OWN_SHOWN.loops.map(state=>OWN_LOOPS[state].clip),["idle","run","air"]);
+  // Was das Modell nicht hat, steht: Dauerzustände auf idle, Einmal-Aktionen ohne eigenen Clip als kurzes Stehen.
+  for(const [state,{clip}] of Object.entries(OWN_LOOPS))assert.equal(clip,state==="jog"||state==="sprint"?"run":state==="air"?"air":"idle",`${id}: ${state}`);
+  assert.deepEqual(Object.keys(OWN_SHOTS).sort(),["jump","jumpStart","land","punch"]);
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
   assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
   // Hüfthöhe: der ganze Sprung hebt die Figur an, die Teile fürs Spiel nicht (die Spielphysik hebt sie schon).
@@ -53,8 +56,7 @@ for(const [id,spec] of Object.entries(RIGGED_SPECS)){
   assert.ok(Math.max(...hip("jump"))>rest+.15,`${id}: ganzer Sprung hebt die Hüfte`);
   for(const piece of ["jumpStart","air","land"])assert.ok(Math.max(...hip(piece))<=rest+1e-6,`${id}: ${piece} ohne Hüfthub`);
   // Als Spielfigur: 1,65 groß, Füße am Boden, Blick nach +Z; Zustände ohne eigenen Clip ändern nichts.
-  const shared=Object.fromEntries([...materials].map(name=>[name,new T.MeshStandardMaterial({name})]));
-  const kit={own:{[spec.file]:{scene:gltf.scene,clips:gltf.animations,materials:shared}}} as unknown as CharacterKit;
+  const kit={own:{[spec.file]:ownModel(gltf.scene,gltf.animations,null)}} as unknown as CharacterKit;
   const fig=riggedFigure(kit,id,0,0xff0000,1.65);assert.equal(fig.group.userData.characterId,id);
   const box=()=>{fig.group.updateMatrixWorld(true);return new T.Box3().setFromObject(fig.group,true);},stand=box();
   assert.ok(Math.abs(stand.max.y-stand.min.y-1.65)<.01&&Math.abs(stand.min.y)<.01,`${id}: Größe und Bodenkontakt`);
@@ -62,7 +64,11 @@ for(const [id,spec] of Object.entries(RIGGED_SPECS)){
   assert.ok(at(toes).z>at(hips).z,`${id}: Blick nach +Z`);
   const standHip=at(hips).y;
   fig.play("jumpStart");fig.setLoop("air");for(let i=0;i<40;i++){fig.update(1/30);assert.ok(at(hips).y<=standHip+.01,`${id}: Sprung im Spiel ohne doppelte Höhe`);}
-  fig.play("land");fig.setLoop("jog");fig.update(.5);fig.setLoop("sprint",1.2);fig.update(.1);fig.play("hit");fig.play("punch");fig.update(.2);
+  fig.play("land");fig.setLoop("jog");fig.update(.5);fig.setLoop("sprint",1.2);fig.update(.1);fig.play("punch");fig.update(.2);
+  // Fehlende Animationen: Klettern, Hängen, Treffer, Ausscheiden … zeigen die Stehpose (Hüfte auf Standhöhe, Füße am Boden).
+  const standing=()=>{const b=box();assert.ok(Math.abs(at(hips).y-standHip)<.03&&Math.abs(b.min.y)<.03,`${id}: steht`);};
+  for(const state of ["climb","hang","slide","push","crouchWalk","drive","dance"] as const){fig.setLoop(state,2);fig.update(.5);standing();}
+  for(const shot of ["hit","hitLight","roll","death","dash","cheer","slideStart"] as const){fig.play(shot);fig.update(.3);standing();assert.equal(fig.group.userData.animation,shot);fig.update(.5);assert.equal(fig.group.userData.animation,"dance",`${id}: nach ${shot} zurück`);}
   let top=0;fig.setLoop("idle");fig.update(1);fig.play("jump");for(let i=0;i<40;i++){fig.update(1/30);top=Math.max(top,at(hips).y);}
   assert.ok(top>standHip+.1,`${id}: Jubeln springt aus eigener Kraft`);
   fig.dispose();

@@ -76,15 +76,17 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
 };
 /**
  * Own models bring idle, run, jump and punch plus pieces of the jump (jumpStart,
- * air, land: without the hip rise, the games' physics lifts the figure). Every
- * game state uses the nearest clip; `rate` scales the tempo, states without a
- * fitting clip (hits, rolling, …) are left out and keep the current animation.
+ * air, land: without the hip rise, the games' physics lifts the figure). Jogging
+ * and sprinting use `run` (`rate` scales the tempo). Every other state stands:
+ * loops use `idle`, one-shots a short standing pose (`STAND`), then the loop resumes.
  */
 export const OWN_LOOPS: Record<LoopState, { clip: string; rate?: number }> = {
-  idle: { clip: "idle" }, jog: { clip: "run" }, sprint: { clip: "run", rate: 1.3 }, push: { clip: "run", rate: .7 }, crouchWalk: { clip: "run", rate: .7 }, climb: { clip: "run", rate: .8 },
-  air: { clip: "air" }, slide: { clip: "air" }, hang: { clip: "air" }, dance: { clip: "idle" }, crouch: { clip: "idle" }, drive: { clip: "idle" }
+  idle: { clip: "idle" }, jog: { clip: "run" }, sprint: { clip: "run", rate: 1.3 }, air: { clip: "air" },
+  push: { clip: "idle" }, crouchWalk: { clip: "idle" }, climb: { clip: "idle" }, slide: { clip: "idle" }, hang: { clip: "idle" }, dance: { clip: "idle" }, crouch: { clip: "idle" }, drive: { clip: "idle" }
 };
-export const OWN_SHOTS: Partial<Record<OneShot, string>> = { jump: "jump", jumpStart: "jumpStart", land: "land", punch: "punch", dash: "punch", cheer: "jump" };
+export const OWN_SHOTS: Partial<Record<OneShot, string>> = { jump: "jump", jumpStart: "jumpStart", land: "land", punch: "punch" };
+/** Standing as a one-shot (seconds of the idle clip) for actions an own model has no clip for. */
+const STAND = { clip: "stand", seconds: .6 };
 /** The states whose clip is the model's own (not a stand-in), in the order the gallery shows them. */
 export const OWN_SHOWN: { loops: LoopState[]; shots: OneShot[] } = { loops: ["idle", "jog", "air"], shots: ["jump", "jumpStart", "land", "punch"] };
 /** Players without a rigged choice get one of the six base humans by colour slot. */
@@ -111,19 +113,26 @@ function loadOwn(file: string): Promise<OwnModel> {
   let request = ownPending.get(file);
   if (!request) {
     const base = `${import.meta.env.BASE_URL}models/`;
-    request = Promise.all([new GLTFLoader().loadAsync(`${base}${file}.glb`), new T.TextureLoader().loadAsync(`${base}tex/${file}.png`)]).then(([gltf, map]) => {
-      // Flat palette cells: no blending between neighbouring colours. UVs keep the source's orientation.
-      map.colorSpace = T.SRGBColorSpace; map.magFilter = map.minFilter = T.NearestFilter; map.generateMipmaps = false;
-      const materials: Record<string, T.Material> = {
-        fabric: new T.MeshStandardMaterial({ name: "fabric", map, roughness: .78, metalness: 0 }),
-        hardware: new T.MeshStandardMaterial({ name: "hardware", map, roughness: .38, metalness: .15 })
-      };
-      return { scene: gltf.scene, clips: gltf.animations, materials };
-    });
+    request = Promise.all([new GLTFLoader().loadAsync(`${base}${file}.glb`), new T.TextureLoader().loadAsync(`${base}tex/${file}.png`)])
+      .then(([gltf, map]) => ownModel(gltf.scene, gltf.animations, map));
     ownPending.set(file, request);
     request.catch(() => ownPending.delete(file));
   }
   return request;
+}
+
+/** An own model from its loaded file: palette materials and the standing one-shot added. */
+export function ownModel(scene: T.Object3D, clips: T.AnimationClip[], map: T.Texture | null): OwnModel {
+  if (map) {
+    // Flat palette cells: no blending between neighbouring colours. UVs keep the source's orientation.
+    map.colorSpace = T.SRGBColorSpace; map.magFilter = map.minFilter = T.NearestFilter; map.generateMipmaps = false;
+  }
+  const materials: Record<string, T.Material> = {
+    fabric: new T.MeshStandardMaterial({ name: "fabric", map, roughness: .78, metalness: 0 }),
+    hardware: new T.MeshStandardMaterial({ name: "hardware", map, roughness: .38, metalness: .15 })
+  };
+  const idle = clips.find(c => c.name === "idle")!;
+  return { scene, clips: [...clips, new T.AnimationClip(STAND.clip, Math.min(STAND.seconds, idle.duration), idle.tracks)], materials };
 }
 
 let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
@@ -614,12 +623,12 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   const mixer = new T.AnimationMixer(model), actions = new Map<string, T.AnimationAction>();
   for (const clip of own ? own.clips : clipsFor(kit, pelvis)) {
     const action = mixer.clipAction(clip);
-    if (ONE_SHOTS.includes(clip.name)) { action.setLoop(T.LoopOnce, 1); action.clampWhenFinished = true; }
+    if (ONE_SHOTS.includes(clip.name) || clip.name === STAND.clip) { action.setLoop(T.LoopOnce, 1); action.clampWhenFinished = true; }
     actions.set(clip.name, action);
   }
   // Game state → action: by name, for own models via their nearest clip.
   const loopAction = (state: LoopState) => actions.get(own ? OWN_LOOPS[state].clip : state) ?? actions.get("idle")!;
-  const shotAction = (name: OneShot) => own ? (OWN_SHOTS[name] ? actions.get(OWN_SHOTS[name]) : undefined) : actions.get(name);
+  const shotAction = (name: OneShot) => actions.get(own ? OWN_SHOTS[name] ?? STAND.clip : name);
   let loop: LoopState = "idle", shot: T.AnimationAction | undefined;
   // The running state (one-shot before loop), for tests and data attributes.
   const mark = (name?: OneShot) => { group.userData.animation = name ?? loop; };
@@ -642,7 +651,8 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
     group, height,
     setLoop(state, speed = 1) {
       const current = loopAction(loop), next = loopAction(state);
-      next.timeScale = (state === "jog" || state === "sprint" || state === "crouchWalk" ? Math.max(.6, Math.min(1.8, speed)) : state === "climb" ? Math.max(.4, Math.min(2.5, speed)) : 1) * (own ? OWN_LOOPS[state].rate ?? 1 : 1);
+      // Own models: only running follows the speed; standing stands in at normal tempo.
+      next.timeScale = own && OWN_LOOPS[state].clip !== "run" ? 1 : (state === "jog" || state === "sprint" || state === "crouchWalk" ? Math.max(.6, Math.min(1.8, speed)) : state === "climb" ? Math.max(.4, Math.min(2.5, speed)) : 1) * (own ? OWN_LOOPS[state].rate ?? 1 : 1);
       if (state === loop) return;
       loop = state; if (!shot) mark();
       // Two states on the same clip (own models: jog and sprint) keep running without a restart.
