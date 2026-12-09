@@ -15,7 +15,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import {
   clamp, smoothstep, smin, smax, sphere, ellipsoid, roundCone, tube, roundBox, frame, torus, halfSpace, profile, loft,
-  union, intersect, subtract, offset, scaled, noise3, gradient, project, surfaceNets, simplify, sweep, spline, palettePng
+  union, intersect, subtract, offset, scaled, noise3, gradient, project, surfaceNets, simplify, sweep, spline, imagePng, rgb
 } from "./sdf-model.mjs";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
@@ -24,17 +24,29 @@ globalThis.FileReader = class { readAsArrayBuffer(blob) { blob.arrayBuffer().the
 const FILE = "max_claude";
 const load = path => { const b = readFileSync(path); return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ""); };
 
-// ---------- colours (from the photo; one palette cell each) ----------
+// ---------- colours (from the photos; one palette cell each) ----------
 const COLORS = {
-  skin: "#eebf9c", jacket: "#a891da", piping: "#27232c", hoodie: "#ece3d0", jeans: "#bcc5d1", shoe: "#f3f0ea", sole: "#d4cdc0",
-  hat: "#6d4128", band: "#b39143", stud: "#d2b061", horn: "#f2ead9", glasses: "#c49770", eye: "#2a1c16", light: "#ffffff",
-  brow: "#5f3b24", beard: "#8b5734", mouth: "#8f4136", bag: "#84707e", zip: "#3a3337", strap: "#25222a", cord: "#f8f4ec", aglet: "#cbc3b6"
+  skin: "#efc19f", jacket: "#a891da", piping: "#27232c", hoodie: "#ece3d0", jeans: "#bcc5d1", shoe: "#f3f0ea", sole: "#d4cdc0",
+  hat: "#6d4128", band: "#b39143", stud: "#d2b061", horn: "#f2ead9", glasses: "#d3d9dc", light: "#ffffff",
+  bag: "#84707e", zip: "#3a3337", strap: "#25222a", cord: "#f8f4ec", aglet: "#cbc3b6"
 };
-const PALETTE = Object.keys(COLORS), uvOf = name => (PALETTE.indexOf(name) + .5) / PALETTE.length;
+const PALETTE = Object.keys(COLORS);
+
+// ---------- texture atlas ----------
+// 512 px square. On top a band of colour cells, 16 px each, so they stay clean down to the
+// 1 px mip level; below it the eyes (iris and pupil, both eyes share it) and the face, painted
+// from the face's own shape: stubble, brows, lash lines, lips and teeth.
+const ATLAS = 512, CELL = 16;
+const EYE_BOX = [0, 16, 96, 96], FACE_BOX = [0, 112, 512, 400];
+// v = 1 is the top row (the app loads the texture with flipY).
+const texU = px => px / ATLAS, texV = py => 1 - py / ATLAS;
+const cellUV = name => [texU(PALETTE.indexOf(name) * CELL + CELL / 2), texV(CELL / 2)];
 
 // ---------- skeleton (Max's prototype rig) ----------
 const max = await load("public/models/max_hornhelm.glb");
 const rig = max.scene.getObjectByName("Max_Rig").clone(true);
+// Import notes from the source file (FBX transform data) would only be dead weight in the export.
+rig.traverse(o => { o.userData = {}; });
 const root = new T.Group(); root.name = FILE; root.add(rig); root.updateMatrixWorld(true);
 const bones = []; rig.traverse(o => { if (o.isBone) bones.push(o); });
 const bone = name => bones.find(b => b.name === name);
@@ -87,35 +99,67 @@ const rigid = name => () => new Map([[name, 1]]);
 /** Mirrors a shape of the left side (+X) to the right. */
 const R = f => (x, y, z) => f(-x, y, z);
 const both = f => union(0, f, R(f));
-/** Plush or fleece: a little noise on the surface, fading out below `calm` (where it meets the collar). */
-const fleece = (f, a = .0016, scale = 70, calm = -1) => (x, y, z) => f(x, y, z) + a * smoothstep(calm, calm + .06, y) * noise3(x * scale, y * scale, z * scale);
-
 // Head group (head, hood, hat, face) a little larger than life for a readable face on phones.
+// Face shapes are written in head coordinates (before the scale); `hp` maps a point to the model.
 const HEAD_SCALE = 1.08, HEAD_PIVOT = [0, 1.47, 0];
 const H = f => scaled(f, HEAD_PIVOT, HEAD_SCALE);
 const hp = p => p.map((v, i) => HEAD_PIVOT[i] + (v - HEAD_PIVOT[i]) * HEAD_SCALE);
+const unhp = p => p.map((v, i) => HEAD_PIVOT[i] + (v - HEAD_PIVOT[i]) / HEAD_SCALE);
+/** Depth of a face shape seen from the front at (x, y). */
+const depthAt = (f, x, y) => { let z = .22; for (let i = 0; i < 120; i++) { const d = f(x, y, z); if (d < 1e-5) break; z -= Math.max(d, 5e-5); } return z; };
 
-// Face and neck.
+// Face after the photos: round full cheeks and jaw, straight nose, broad smile showing the teeth,
+// short stubble (painted), dark straight brows (painted), grey-blue eyes.
+const EYE = { x: .034, y: 1.638, w: .0116, top: .0052, bottom: .0031 };
+const MOUTH = { y: 1.566, w: .0245, upper: .0012, lower: .0062, curve: 7 };
 const skull = union(.03,
   ellipsoid([0, 1.664, -.006], [.087, .11, .101]),
-  ellipsoid([0, 1.598, .02], [.077, .074, .084]),
-  sphere([0, 1.541, .057], .033),
+  ellipsoid([0, 1.598, .02], [.078, .075, .084]),
+  ellipsoid([0, 1.553, .022], [.062, .04, .062]),
+  sphere([0, 1.539, .054], .029),
   roundCone([0, 1.42, -.014], [0, 1.56, -.006], .051, .049));
-const face = union(.014, skull, roundCone([0, 1.651, .092], [0, 1.611, .116], .0105, .0155), both(sphere([.041, 1.606, .07], .031)));
-const head = H(face);
-/** Point on the face surface seen from the front at (x, y). */
-const onFace = (x, y, out = 0) => { let z = .25; for (let i = 0; i < 60 && head(x, y, z) > 1e-4; i++) z -= Math.max(head(x, y, z), 2e-4); return [x, y, z + out]; };
+const cheeks = both(sphere([.042, 1.605, .063], .029));
+const face0 = union(.014, skull, cheeks);
+const zBrow = depthAt(face0, EYE.x, EYE.y + .023), zLip = depthAt(face0, 0, MOUTH.y);
+const browRidge = both(ellipsoid([EYE.x, EYE.y + .022, zBrow - .0062], [.023, .0072, .01]));
+const lips = union(.005,
+  ellipsoid([0, MOUTH.y + .0058, zLip - .0032], [.021, .0046, .0072]),
+  ellipsoid([0, MOUTH.y - .0086, zLip - .0036], [.0185, .0058, .0082]));
+const nose = union(.007, roundCone([0, 1.652, .089], [0, 1.611, .11], .0084, .0122), both(sphere([.0112, 1.604, .097], .0082)));
+const face1 = union(.006, union(.01, union(.012, face0, browRidge), lips), nose);
+// Eyes: an almond opening (two circle arcs, pointed corners) shows the eyeball set behind the lids.
+const zEye = depthAt(face1, EYE.x, EYE.y);
+const EYEBALL = { r: .0124, c: [EYE.x, EYE.y, zEye - .0014 - .0124] };
+/** Front of the eyeball at (x, y): the lids are opened only to just behind it, so no gap shows from the side. */
+const eyeballFront = (x, y) => { const dx = Math.abs(x) - EYE.x, dy = y - EYE.y, d2 = EYEBALL.r ** 2 - dx * dx - dy * dy; return EYEBALL.c[2] + Math.sqrt(Math.max(0, d2)); };
+const Rt = (EYE.w ** 2 + EYE.top ** 2) / (2 * EYE.top), Rb = (EYE.w ** 2 + EYE.bottom ** 2) / (2 * EYE.bottom);
+/** Signed distance to the eye opening in the face plane (both eyes). */
+const eyeLens = (x, y) => { const dx = Math.abs(x) - EYE.x, dy = y - EYE.y; return Math.max(Math.hypot(dx, dy - (EYE.top - Rt)) - Rt, Math.hypot(dx, dy - (Rb - EYE.bottom)) - Rb); };
+// Mouth: a broad smile, the upper edge almost straight, the lower one round; corners up.
+const mouthEdges = x => { const t = Math.max(0, 1 - (x / MOUTH.w) ** 2), base = MOUTH.y + MOUTH.curve * x * x; return [base + MOUTH.upper * t, base - MOUTH.lower * t ** .8]; };
+const mouthOpen = (x, y) => { const [up, low] = mouthEdges(x); return Math.max(y - up, low - y, Math.abs(x) - MOUTH.w); };
+const faceShape = subtract(.0013, face1,
+  (x, y, z) => Math.max(eyeLens(x, y), eyeballFront(x, y) - .0008 - z),
+  (x, y, z) => Math.max(mouthOpen(x, y), zLip - .0035 - z));
+const head = H(faceShape);
+/** Point on the face surface (model coordinates) seen from the front at head coordinates (x, y). */
+const onFace = (x, y, out = 0) => hp([x, y, depthAt(faceShape, x, y) + out / HEAD_SCALE]);
 
-// Hood: fleece around the face, opening cut out in front.
-const hood = H(fleece(subtract(.016,
+// Eyeballs behind the lids; iris and pupil come from the atlas. A highlight on each, light from the upper left.
+const eyeballs = H(both(sphere(EYEBALL.c, EYEBALL.r)));
+const eyeFront = depthAt(sphere(EYEBALL.c, EYEBALL.r), EYE.x, EYE.y);
+const lights = H(union(0, ...[EYE.x, -EYE.x].map(x => sphere([x + .0036, EYE.y + .0034, eyeFront - .0008], .0016))));
+
+// Hood around the face, opening cut out in front.
+const hood = H(subtract(.016,
   union(.05, ellipsoid([0, 1.658, -.03], [.112, .136, .13]), roundCone([0, 1.465, -.056], [0, 1.56, -.052], .086, .08)),
-  ellipsoid([0, 1.612, .112], [.08, .108, .1])), .0009, 60, 1.49));
+  ellipsoid([0, 1.612, .112], [.08, .108, .1])));
 
 // Plush viking hat: brown dome tilted back, golden band and centre stripe, studs, two horns.
 const HAT = [0, 1.723, -.022], BRIM = [0, 1.713, .1], BRIM_N = new T.Vector3(0, 1, -.33).normalize().toArray();
 const domeShape = ellipsoid(HAT, [.131, .119, .143]), above = halfSpace(BRIM, BRIM_N);
 const brimHeight = (x, y, z) => (x - BRIM[0]) * BRIM_N[0] + (y - BRIM[1]) * BRIM_N[1] + (z - BRIM[2]) * BRIM_N[2];
-const dome = H(fleece(intersect(.012, domeShape, above), .0018, 55));
+const dome = H(intersect(.012, domeShape, above));
 const band = H(intersect(.003, offset(domeShape, .008), (x, y, z) => { const h = brimHeight(x, y, z); return Math.max(-h - .002, h - .028); }));
 const stripe = H(intersect(.003, offset(domeShape, .007), (x, y, z) => Math.abs(x) - .019, above));
 const studAt = (angle, height) => {
@@ -129,59 +173,139 @@ const studs = H(union(0, ...[-2.4, -1.75, -1.1, -.45, .45, 1.1, 1.75, 2.4].map(a
 const HORN = spline([[.1, 1.748, -.012], [.162, 1.772, -.006], [.2, 1.826, .004], [.214, 1.894, .018], [.198, 1.958, .032]], 4);
 const hornRadius = HORN.map((_, i) => .043 * (1 - i / HORN.length) ** .9 + .004);
 const hornShape = tube(HORN, hornRadius, .004);
-const horns = H(fleece(both(hornShape), .001, 80));
+const horns = H(both(hornShape));
 const hornDir = new T.Vector3(...HORN[3]).sub(new T.Vector3(...HORN[1])).normalize();
 const cuffRot = (() => { const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), hornDir), m = new T.Matrix4().makeRotationFromQuaternion(q).invert().elements; return [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]]; })();
 // The cuff sits where the horn leaves the dome.
 const cuffIndex = HORN.findIndex(p => domeShape(...p) > .004), cuffAt = HORN[cuffIndex];
 const cuffs = H(both(torus(cuffAt, hornRadius[cuffIndex] + .003, .0095, cuffRot)));
 
-// Eyes, brows, mustache, mouth and beard.
-const EYE_X = .034, EYE_Y = 1.639;
-const eyeAt = onFace(EYE_X * HEAD_SCALE, hp([0, EYE_Y, 0])[1], -.0035);
-const eyes = both(ellipsoid(eyeAt, [.0088, .0118, .007]));
-const lights = both(sphere([eyeAt[0] - .003, eyeAt[1] + .004, eyeAt[2] + .0065], .0024));
-const brow = spline([[.017, 1.669], [.035, 1.676], [.053, 1.67]].map(([x, y]) => onFace(x * HEAD_SCALE, hp([0, y, 0])[1], .0025)), 4);
-const brows = both(tube(brow, brow.map((_, i) => .0042 + .0012 * Math.sin(Math.PI * i / (brow.length - 1))), .002));
-const MOUTH_Y = hp([0, 1.564, 0])[1];
-const smile = spline([[-.022, .006], [-.01, .001], [0, 0], [.01, .001], [.022, .006]].map(([x, dy]) => onFace(x * HEAD_SCALE, MOUTH_Y + dy, .0005)), 3);
-const mouth = tube(smile, smile.map(() => .0036));
-const stache = spline([[-.036, -.01], [-.022, .0035], [-.01, .009], [0, .008], [.01, .009], [.022, .0035], [.036, -.01]].map(([x, dy]) => onFace(x * HEAD_SCALE, MOUTH_Y + .017 + dy, .0035)), 3);
-const mustache = tube(stache, stache.map((_, i) => .0045 + .0035 * Math.sin(Math.PI * i / (stache.length - 1))), .003);
-const beard = intersect(.004, offset(head, .0065),
-  union(.03, ellipsoid(hp([0, 1.548, .032]), [.1, .074, .1]), both(ellipsoid(hp([.075, 1.6, .0]), [.03, .07, .05]))),
-  (x, y, z) => -ellipsoid([0, MOUTH_Y - .001, .1], [.028, .0085, .03])(x, y, z),
-  // Ends under the jaw, not on the neck.
-  (x, y, z) => hp([0, 1.503, 0])[1] + .45 * (.055 - z) - y);
-const bearded = fleece(beard, .0011, 140);
-
-// Glasses: two rounded frames tilted with the face, a bridge and temples into the hood.
-/** Closed loop of a rounded rectangle (half sizes hx, hy, corner radius r) in the frame `rot` at `c`. */
-function roundedLoop(c, hx, hy, r, rot, per = 6) {
+// Glasses: clear acetate navigator frames (straight top, round lower corners), a brow bar over
+// the nose, temples into the hood.
+/** Closed loop of a rectangle with its own radius per corner ([outer top, inner top, inner bottom, outer bottom]); `out` = sign of the outer side in the frame. */
+function lensLoop(c, hx, hy, radii, rot, out, per = 5) {
   const pts = [];
-  for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]]) for (let i = 0; i <= per; i++) {
-    const a = (a0 + 90 * i / per) * Math.PI / 180, lx = sx * (hx - r) + r * Math.cos(a), ly = sy * (hy - r) + r * Math.sin(a);
-    pts.push([0, 1, 2].map(k => c[k] + lx * rot[k] + ly * rot[3 + k]));
+  for (const [sx, sy, a0, k] of [[1, 1, 0, out > 0 ? 0 : 1], [-1, 1, 90, out > 0 ? 1 : 0], [-1, -1, 180, out > 0 ? 2 : 3], [1, -1, 270, out > 0 ? 3 : 2]]) {
+    const r = radii[k];
+    for (let i = 0; i <= per; i++) {
+      const a = (a0 + 90 * i / per) * Math.PI / 180, lx = sx * (hx - r) + r * Math.cos(a), ly = sy * (hy - r) + r * Math.sin(a);
+      pts.push([0, 1, 2].map(j => c[j] + lx * rot[j] + ly * rot[3 + j]));
+    }
   }
   pts.push(pts[0]);
   return pts;
 }
-const LENS = [eyeAt[0] + .001, eyeAt[1] + .002, onFace(eyeAt[0], eyeAt[1])[2] + .016];
+const eyeOut = onFace(EYE.x, EYE.y);
+const LENS = [eyeOut[0] + .0015, eyeOut[1] + .003, eyeOut[2] + .019], LENS_HALF = [.0265, .0178];
 const lensRight = [-LENS[0], LENS[1], LENS[2]];
 const lensRot = [frame(0, .2, .03), frame(0, -.2, -.03)];
-const lensLoops = [roundedLoop(LENS, .028, .0215, .014, lensRot[0]), roundedLoop(lensRight, .028, .0215, .014, lensRot[1])];
-const bridge = spline([[LENS[0] - .027, LENS[1] + .007, LENS[2] + .004], [0, LENS[1] + .011, LENS[2] + .008], [lensRight[0] + .027, LENS[1] + .007, LENS[2] + .004]], 4);
-const temple = side => spline([[side * (LENS[0] + .029), LENS[1] + .009, LENS[2] - .006], [side * .083, LENS[1] + .012, LENS[2] - .03], [side * .094, LENS[1] + .012, .0]], 6);
+const lensLoops = [lensLoop(LENS, ...LENS_HALF, [.004, .004, .009, .0165], lensRot[0], 1), lensLoop(lensRight, ...LENS_HALF, [.004, .004, .009, .0165], lensRot[1], -1)];
+const barY = LENS[1] + LENS_HALF[1] - .0005;
+const browBar = spline([[LENS[0] - .02, barY, LENS[2] + .0015], [0, barY + .0004, LENS[2] + .005], [-LENS[0] + .02, barY, LENS[2] + .0015]], 5);
+const temple = side => spline([[side * (LENS[0] + .0262), barY - .001, LENS[2] - .006], [side * (LENS[0] + .031), barY, LENS[2] - .024], [side * (LENS[0] + .036), barY, .01]], 6);
+
+// ---------- painted face and eyes ----------
+const ZC = -.01, THETA = 95 * Math.PI / 180, FACE_Y = [1.44, 1.76];
+/** Atlas coordinates of a head vertex: cylinder around the head's upright axis, from the front. */
+function faceUV(p) {
+  const [x, y, z] = unhp(p), theta = clamp(Math.atan2(x, z - ZC), -THETA, THETA), yy = clamp(y, FACE_Y[0], FACE_Y[1]);
+  return [texU(FACE_BOX[0] + (theta / (2 * THETA) + .5) * FACE_BOX[2]), texV(FACE_BOX[1] + (FACE_Y[1] - yy) / (FACE_Y[1] - FACE_Y[0]) * FACE_BOX[3])];
+}
+/** Atlas coordinates of an eyeball vertex: straight from the front, the same picture for both eyes. */
+function eyeUV(p) {
+  const [x, y] = unhp(p), a = clamp((Math.abs(x) - EYE.x) / EYEBALL.r, -1, 1), b = clamp((y - EYE.y) / EYEBALL.r, -1, 1);
+  return [texU(EYE_BOX[0] + (a + 1) / 2 * EYE_BOX[2]), texV(EYE_BOX[1] + (1 - b) / 2 * EYE_BOX[3])];
+}
+const C = Object.fromEntries(Object.entries({
+  skin: COLORS.skin, blush: "#e79c86", stubble: "#4a372d", brow: "#36221a", lash: "#2a1c17", lip: "#c8847a", lipInner: "#9c5450",
+  teeth: "#f3eee4", gap: "#d4cabd", mouth: "#4a1c21", tongue: "#a84b54",
+  sclera: "#f5f2ec", scleraEdge: "#ddd3c9", irisOut: "#4d6a76", irisMid: "#7593a0", irisIn: "#9db3ad", limbus: "#33464e", pupil: "#101214"
+}).map(([k, v]) => [k, rgb(v)]));
+const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * clamp(t, 0, 1));
+const hash2 = (i, j) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) & 0xffff) / 65535; };
+/** Distance to a polyline in the face plane. */
+const toPolyline = (pts, x, y) => { let best = Infinity, at = 0; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1), d = Math.hypot(x - ax - t * dx, y - ay - t * dy); if (d < best) { best = d; at = (i + t) / (pts.length - 1); } } return [best, at]; };
+const BROW = [[.012, 1.6585], [.025, 1.6628], [.04, 1.6642], [.055, 1.6604]];
+// Upper edge of the stubble from the middle to the sideburns (half width → height).
+const STUBBLE_EDGE = [[0, 1.592], [.016, 1.5895], [.026, 1.584], [.038, 1.585], [.05, 1.595], [.062, 1.612], [.072, 1.638], [.082, 1.66], [.1, 1.668]];
+const edgeAt = ax => { for (let i = 1; i < STUBBLE_EDGE.length; i++) if (ax <= STUBBLE_EDGE[i][0]) { const [a, ya] = STUBBLE_EDGE[i - 1], [b, yb] = STUBBLE_EDGE[i]; return ya + (yb - ya) * (ax - a) / (b - a); } return STUBBLE_EDGE[STUBBLE_EDGE.length - 1][1]; };
+/** Lips: a band around the mouth, wider below; tapers into the corners. */
+const lipBand = (x, y) => { const t = Math.max(0, 1 - (x / (MOUTH.w + .003)) ** 2), [up, low] = mouthEdges(x); return Math.max(y - up - .0036 * t ** .7, low - .0052 * t ** .7 - y, Math.abs(x) - MOUTH.w - .0025); };
+/** Colour of the face at a point of its surface (head coordinates); i, j: texel for grain. */
+function paintFace([x, y, z], i, j) {
+  const ax = Math.abs(x), theta = Math.atan2(ax, z - ZC);
+  let c = blend(C.skin, C.blush, .24 * (1 - smoothstep(.004, .024, Math.hypot(ax - .047, y - 1.598))));
+  // Mouth: teeth across the upper part, dark below with a hint of tongue; the inner lip at the edge.
+  const open = mouthOpen(x, y);
+  if (open < .0004 && z < zLip - .0006) {
+    const [up, low] = mouthEdges(x), teethLine = up - (up - low) * .6;
+    if (z > zLip - .0026) return blend(C.lipInner, C.mouth, smoothstep(zLip - .0012, zLip - .0026, z));
+    if (y > teethLine) { const g = Math.abs(((x + .0021) % .0042 + .0042) % .0042 - .0021); return blend(C.teeth, C.gap, (1 - smoothstep(.00018, .0004, g)) * smoothstep(up - .0006, up - .0018, y)); }
+    return blend(C.mouth, C.tongue, 1 - smoothstep(.6, 1, Math.hypot(x / .012, (y - low) / .0034)));
+  }
+  const lip = 1 - smoothstep(-.0005, .0003, lipBand(x, y));
+  // Stubble below the cheek line, densest on chin and upper lip, fading under the jaw and behind the sideburns.
+  const edge = edgeAt(ax) + .0018 * noise3(x * 700, y * 700, 1.7);
+  // On the cheeks the stubble thins out upwards; around mouth and chin the edge is sharper.
+  const soft = .004 + .008 * smoothstep(.026, .05, ax);
+  const beard = smoothstep(edge + soft * .5, edge - soft, y) * smoothstep(1.49, 1.515, y) * (1 - smoothstep(1.2, 1.38, theta)) * (1 - lip);
+  const dense = Math.max(1 - smoothstep(.01, .034, Math.hypot(x, y - 1.537)), (1 - smoothstep(.018, .03, ax)) * smoothstep(MOUTH.y + .002, MOUTH.y + .007, y));
+  // Short hairs: a light tint plus dark dots.
+  const grain = clamp(.5 + .35 * noise3(x * 1500, y * 1500, z * 1500) + .5 * (hash2(i, j) - .5), 0, 1);
+  c = blend(c, C.stubble, beard * (.2 + .2 * dense) * (.35 + 1.3 * grain));
+  c = blend(c, C.lip, lip * .9);
+  // Brows: thick inside, thin outside, hairy edge.
+  const [db, along] = toPolyline(BROW, ax, y), thick = .0033 - .0015 * along;
+  c = blend(c, C.brow, (1 - smoothstep(thick - .0006, thick + .0004, db + .0004 * noise3(x * 2500, y * 600, 3))) * (.88 + .12 * hash2(i + 7, j)));
+  // Lash lines along the upper lid (heavier) and the lower lid, only on the face: the lid walls map onto the
+  // texels just inside the opening and stay skin. They fade towards the inner corner.
+  const e = eyeLens(x, y);
+  if (e > 0 && e < .0018 && ax < EYE.x + EYE.w + .002) {
+    const upper = (y > EYE.y - .0012 ? 1 : .35) * smoothstep(EYE.x - EYE.w, EYE.x - EYE.w + .005, ax);
+    c = blend(c, C.lash, upper * (1 - smoothstep(.0007 * upper + .0003, .0012 * upper + .0005, e)));
+  }
+  return c;
+}
+/** Colour of the eye at (a, b) in eyeball radii from its centre. */
+function paintEye(a, b) {
+  const r = Math.hypot(a, b), ang = Math.atan2(b, a), px = 2 / EYE_BOX[2];
+  let c = blend(C.sclera, C.scleraEdge, smoothstep(.6, 1, r));
+  const streak = .5 + .5 * noise3(Math.cos(ang) * 5, Math.sin(ang) * 5, r * 7);
+  let iris = blend(C.irisIn, C.irisMid, smoothstep(.2, .34, r));
+  iris = blend(iris, C.irisOut, smoothstep(.34, .52, r) * .8);
+  iris = blend(iris, C.limbus, smoothstep(.45, .54, r) * .85);
+  iris = blend(iris, C.irisOut, (streak - .5) * .5);
+  c = blend(c, iris, 1 - smoothstep(.54 - px, .54 + px, r));
+  c = blend(c, C.pupil, 1 - smoothstep(.2 - px, .2 + px, r));
+  // The upper lid shades the top of the eyeball.
+  return blend(c, [90, 70, 64], smoothstep(.15, .55, b) * .22);
+}
+function paintAtlas() {
+  const img = new Uint8Array(ATLAS * ATLAS * 4), put = (i, j, [r, g, b]) => { const o = (j * ATLAS + i) * 4; img[o] = r; img[o + 1] = g; img[o + 2] = b; img[o + 3] = 255; };
+  for (let j = 0; j < ATLAS; j++) for (let i = 0; i < ATLAS; i++) put(i, j, C.skin);
+  PALETTE.forEach((name, k) => { for (let j = 0; j < CELL; j++) for (let i = 0; i < CELL; i++) put(k * CELL + i, j, rgb(COLORS[name])); });
+  const [ex, ey, ew, eh] = EYE_BOX;
+  for (let j = 0; j < eh; j++) for (let i = 0; i < ew; i++) put(ex + i, ey + j, paintEye((i + .5) / ew * 2 - 1, 1 - (j + .5) / eh * 2));
+  const [fx, fy, fw, fh] = FACE_BOX;
+  for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) {
+    const theta = ((i + .5) / fw - .5) * 2 * THETA, y = FACE_Y[1] - (j + .5) / fh * (FACE_Y[1] - FACE_Y[0]);
+    // March from outside towards the axis onto the face.
+    let r = .2, hit = false;
+    for (let k = 0; k < 120 && r > .005; k++) { const d = faceShape(Math.sin(theta) * r, y, ZC + Math.cos(theta) * r); if (d < 2e-5) { hit = true; break; } r -= Math.max(d, 4e-5); }
+    if (hit) put(fx + i, fy + j, paintFace([Math.sin(theta) * r, y, ZC + Math.cos(theta) * r], i, j).map(v => Math.round(clamp(v, 0, 255))));
+  }
+  return imagePng(ATLAS, ATLAS, img);
+}
 
 // Torso garments. Rows: [y, half width, half depth, z centre].
-const JACKET_ROWS = [[.775, .196, .142, .004], [.9, .192, .138, .008], [1.05, .188, .133, .015], [1.2, .194, .138, .018], [1.31, .188, .128, .01], [1.39, .168, .112, -.002], [1.44, .126, .092, -.01], [1.478, .084, .078, -.014]];
+const JACKET_ROWS = [[.775, .208, .15, .004], [.9, .199, .143, .008], [1.05, .188, .133, .015], [1.2, .194, .138, .018], [1.31, .188, .128, .01], [1.39, .168, .112, -.002], [1.44, .126, .092, -.01], [1.478, .084, .078, -.014]];
 const sleeve = tube([[.1, 1.426, -.008], [.2, 1.421, -.004], [.466, 1.417, 0], [.664, 1.417, .008]], [.071, .073, .062, .053], .02);
 const cuff = roundCone([.655, 1.417, .008], [.688, 1.417, .009], .047, .046);
 const jacketBody = union(.04, loft(JACKET_ROWS, .014), union(.006, sleeve, cuff), R(union(.006, sleeve, cuff)));
 const opening = profile([[.77, .104], [1.0, .092], [1.2, .079], [1.38, .064], [1.53, .052]]);
 const front = (x, y, z) => Math.max(Math.abs(x) - opening(y)[0], -z);
 const hoodieShape = loft(JACKET_ROWS.map(([y, a, b, c]) => [y + (y < .8 ? .018 : 0), a - .012, b - .015, c - .002]), .016);
-const hoodie = fleece(hoodieShape, .0013, 60);
+const hoodie = hoodieShape;
 // Collar: a band 12 mm thick that follows hood and hoodie around the neck, with a flat top edge.
 const NECK_TOP = 1.486;
 const neckCore = union(.01, hood, hoodieShape);
@@ -258,32 +382,28 @@ const outer = union(.006, jacket, hoodie, hood);
 
 // ---------- pieces ----------
 const B = (x0, y0, z0, x1, y1, z1) => [[x0, y0, z0], [x1, y1, z1]];
-const headBox = (pad = 0) => B(-.16 - pad, 1.4, -.2, .16 + pad, 1.92 + pad, .2);
 const pieces = [
   // Where hood and collar cross, the depth buffer draws the seam: neither hides the other's triangles.
-  { name: "jacket", color: "jacket", f: jacket, box: B(-.75, .74, -.19, .75, 1.56, .2), h: .006, weights: p => bodyWeights(...p, { hanging: true }), keepUnder: ["hood"] },
-  { name: "piping", color: "piping", f: piping, box: B(-.15, .76, .04, .15, 1.53, .19), h: .0032, weights: p => bodyWeights(...p, { hanging: true }), occluder: false },
-  { name: "hoodie", color: "hoodie", f: hoodie, box: B(-.2, .77, -.16, .2, 1.52, .17), h: .009, weights: p => bodyWeights(...p, { hanging: true }) },
-  { name: "hood", color: "hoodie", f: hood, box: B(-.15, 1.38, -.2, .15, 1.88, .19), h: .0065, weights: p => bodyWeights(...p), keepUnder: ["jacket", "hoodie"] },
-  { name: "head", color: "skin", f: head, box: headBox(), h: .0042, weights: p => bodyWeights(...p, { headFrom: 1.5 }) },
-  { name: "beard", color: "beard", f: bearded, box: B(-.12, 1.48, -.04, .12, 1.7, .16), h: .0032, weights: rigid("Head") },
-  { name: "mustache", color: "beard", f: mustache, box: B(-.06, 1.55, .06, .06, 1.62, .15), h: .0018, weights: rigid("Head"), occluder: false },
-  { name: "mouth", color: "mouth", f: mouth, box: B(-.04, 1.55, .07, .04, 1.6, .14), h: .0014, weights: rigid("Head"), occluder: false },
-  { name: "eyes", color: "eye", material: "hardware", f: eyes, box: B(-.06, 1.63, .06, .06, 1.68, .14), h: .0016, weights: rigid("Head"), occluder: false },
-  { name: "lights", color: "light", material: "hardware", f: lights, box: B(-.06, 1.63, .07, .06, 1.69, .14), h: .0009, weights: rigid("Head"), occluder: false },
-  { name: "brows", color: "brow", f: brows, box: B(-.08, 1.66, .05, .08, 1.71, .14), h: .0018, weights: rigid("Head"), occluder: false },
-  { name: "hat", color: "hat", f: dome, box: B(-.17, 1.62, -.2, .17, 1.92, .17), h: .0075, weights: rigid("Head") },
-  { name: "band", color: "band", f: band, box: B(-.17, 1.62, -.2, .17, 1.82, .17), h: .0042, weights: rigid("Head"), occluder: false },
-  { name: "stripe", color: "band", f: stripe, box: B(-.04, 1.66, -.2, .04, 1.92, .17), h: .0042, weights: rigid("Head"), occluder: false },
-  { name: "studs", color: "stud", material: "hardware", f: studs, box: B(-.17, 1.62, -.2, .17, 1.94, .17), h: .0024, weights: rigid("Head"), occluder: false },
-  { name: "horns", color: "horn", f: horns, box: B(-.3, 1.68, -.08, .3, 2.12, .1), h: .0055, weights: rigid("Head") },
-  { name: "cuffs", color: "band", f: cuffs, box: B(-.26, 1.7, -.07, .26, 1.88, .08), h: .0035, weights: rigid("Head"), occluder: false },
-  { name: "jeans", color: "jeans", f: jeans, box: B(-.27, .0, -.15, .27, 1.04, .15), h: .011, weights: p => bodyWeights(...p), cullAbove: .86 },
-  { name: "shoes", color: "shoe", f: shoes, box: B(-.2, .005, -.12, .2, .15, .24), h: .0055, weights: p => bodyWeights(...p) },
-  { name: "soles", color: "sole", f: soles, box: B(-.21, -.01, -.13, .21, .04, .25), h: .0045, weights: p => bodyWeights(...p) },
-  { name: "handL", color: "skin", f: handL, box: B(.67, 1.36, -.05, .84, 1.46, .11), h: .0034, weights: p => handWeights(...p), cullable: false },
-  { name: "handR", color: "skin", f: R(handL), box: B(-.84, 1.36, -.05, -.67, 1.46, .11), h: .0034, weights: p => handWeights(...p), cullable: false },
-  { name: "bag", color: "bag", f: bag, box: B(bagCentre[0] - .14, bagCentre[1] - .1, bagCentre[2] - .07, bagCentre[0] + .14, bagCentre[1] + .1, bagCentre[2] + .07), h: .005, weights: () => bodyWeights(...bagCentre) }
+  { name: "jacket", color: "jacket", f: jacket, box: B(-.75, .74, -.19, .75, 1.56, .2), h: .006, error: 1.2e-3, weights: p => bodyWeights(...p, { hanging: true }), keepUnder: ["hood"] },
+  { name: "piping", color: "piping", f: piping, box: B(-.15, .76, .04, .15, 1.53, .19), h: .0032, error: 1.8e-3, weights: p => bodyWeights(...p, { hanging: true }), occluder: false },
+  { name: "hoodie", color: "hoodie", f: hoodie, box: B(-.2, .77, -.16, .2, 1.52, .17), h: .009, error: 1.5e-3, weights: p => bodyWeights(...p, { hanging: true }) },
+  { name: "hood", color: "hoodie", f: hood, box: B(-.15, 1.38, -.2, .15, 1.88, .19), h: .0065, error: 1.4e-3, weights: p => bodyWeights(...p), keepUnder: ["jacket", "hoodie"] },
+  // Face and neck, fine enough for lids and lips; the back of the head lies in the hood.
+  { name: "head", f: head, uv: faceUV, box: B(-.115, 1.44, -.04, .115, 1.82, .17), h: .0024, error: 3e-4, weights: p => bodyWeights(...p, { headFrom: 1.5 }) },
+  { name: "eyeballs", material: "hardware", f: eyeballs, uv: eyeUV, box: B(-.06, 1.62, .04, .06, 1.66, .13), h: .0013, error: 2e-4, weights: rigid("Head"), occluder: false },
+  { name: "lights", color: "light", material: "hardware", f: lights, box: B(-.06, 1.63, .07, .06, 1.69, .14), h: .0008, weights: rigid("Head"), occluder: false },
+  { name: "hat", color: "hat", f: dome, box: B(-.17, 1.62, -.2, .17, 1.92, .17), h: .0075, error: 1.5e-3, weights: rigid("Head") },
+  { name: "band", color: "band", f: band, box: B(-.17, 1.62, -.2, .17, 1.82, .17), h: .0042, error: 2e-3, weights: rigid("Head"), occluder: false },
+  { name: "stripe", color: "band", f: stripe, box: B(-.04, 1.66, -.2, .04, 1.92, .17), h: .0042, error: 1.5e-3, weights: rigid("Head"), occluder: false },
+  { name: "studs", color: "stud", material: "hardware", f: studs, box: B(-.17, 1.62, -.2, .17, 1.94, .17), h: .0032, weights: rigid("Head"), occluder: false },
+  { name: "horns", color: "horn", f: horns, box: B(-.3, 1.68, -.08, .3, 2.12, .1), h: .0055, error: 1.8e-3, weights: rigid("Head") },
+  { name: "cuffs", color: "band", f: cuffs, box: B(-.26, 1.7, -.07, .26, 1.88, .08), h: .0042, error: 2e-3, weights: rigid("Head"), occluder: false },
+  { name: "jeans", color: "jeans", f: jeans, box: B(-.27, .0, -.15, .27, 1.04, .15), h: .011, error: 2e-3, weights: p => bodyWeights(...p), cullAbove: .86 },
+  { name: "shoes", color: "shoe", f: shoes, box: B(-.2, .005, -.12, .2, .15, .24), h: .0055, error: 1.8e-3, weights: p => bodyWeights(...p) },
+  { name: "soles", color: "sole", f: soles, box: B(-.21, -.01, -.13, .21, .04, .25), h: .0045, error: 2e-3, weights: p => bodyWeights(...p) },
+  { name: "handL", color: "skin", f: handL, box: B(.67, 1.34, -.05, .9, 1.46, .12), h: .0028, error: 3e-4, weights: p => handWeights(...p), cullable: false },
+  { name: "handR", color: "skin", f: R(handL), box: B(-.9, 1.34, -.05, -.67, 1.46, .12), h: .0028, error: 3e-4, weights: p => handWeights(...p), cullable: false },
+  { name: "bag", color: "bag", f: bag, box: B(bagCentre[0] - .14, bagCentre[1] - .1, bagCentre[2] - .07, bagCentre[0] + .14, bagCentre[1] + .1, bagCentre[2] + .07), h: .005, error: 1.4e-3, weights: () => bodyWeights(...bagCentre) }
 ];
 
 // Thin parts as swept geometry on the body: strap, bag zipper, hood cords, glasses temples.
@@ -292,21 +412,21 @@ const onSurface = (f, points, out) => points.map(p => project(f, p, out));
 // The strap leaves the bag at both ends and lies on the clothes in between.
 const strapEnds = [bagLocal(-.104, .022, -.002), bagLocal(.104, .02, -.002)];
 const strapPath = spline([strapEnds[0], [-.025, 1.15, .17], [-.075, 1.28, .15], [-.115, 1.4, .1], [-.14, 1.49, .0], [-.115, 1.41, -.11],
-  [.0, 1.24, -.15], [.13, 1.08, -.14], [.21, 1.0, -.03], strapEnds[1]], 10).map(p => {
+  [.0, 1.24, -.15], [.13, 1.08, -.14], [.21, 1.0, -.03], strapEnds[1]], 6).map(p => {
   const onClothes = project(outer, p, .003), t = smoothstep(.015, .07, Math.min(...strapEnds.map(e => Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]))));
   return p.map((v, i) => v + (onClothes[i] - v) * t);
 });
 const zipPath = [-1, -.6, -.2, .2, .6, 1].map(t => bagLocal(t * .088, bagHalf[1] - .006, .004));
 const cords = [.031, -.031].map((x, i) => onSurface(union(.004, hoodie, hood), spline([[x * HEAD_SCALE, 1.5, .11], [x * 1.05, 1.43, .14], [x * 1.12, 1.33, .14], [x * 1.2, 1.2 + i * .03, .14]], 6), .0035));
 const swept = [
-  { name: "strap", color: "strap", ...sweep(strapPath, { rw: .016, rh: .0024, sides: 12, up: surfaceUp(outer, strapPath) }), weights: p => bodyWeights(...p) },
+  { name: "strap", color: "strap", ...sweep(strapPath, { rw: .016, rh: .0024, sides: 8, up: surfaceUp(outer, strapPath) }), weights: p => bodyWeights(...p) },
   { name: "zip", color: "zip", ...sweep(spline(zipPath, 4), { rw: .0032, sides: 6, up: () => BAG_ROT.slice(6, 9) }), weights: () => bodyWeights(...bagCentre) },
-  ...cords.map((path, i) => ({ name: `cord${i}`, color: "cord", ...sweep(path, { rw: .0034, sides: 7, up: surfaceUp(hoodie, path) }), weights: p => bodyWeights(...p) })),
+  ...cords.map((path, i) => ({ name: `cord${i}`, color: "cord", ...sweep(path, { rw: .0034, sides: 6, up: surfaceUp(hoodie, path) }), weights: p => bodyWeights(...p) })),
   ...cords.map((path, i) => { const end = path[path.length - 1]; return { name: `aglet${i}`, color: "aglet", ...sweep([0, 1, 2].map(k => [end[0], end[1] - .007 * k, end[2] + .0005 * k]), { rw: .0045, sides: 7, up: () => [0, 0, 1] }), weights: p => bodyWeights(...p) }; }),
-  ...lensLoops.map((loop, i) => ({ name: `lens${i}`, color: "glasses", material: "hardware", ...sweep(loop, { rw: .0024, rh: .0021, sides: 6, up: () => lensRot[i].slice(6, 9) }), weights: rigid("Head") })),
-  { name: "bridge", color: "glasses", material: "hardware", ...sweep(bridge, { rw: .0024, rh: .002, sides: 6, up: () => [0, 0, 1] }), weights: rigid("Head") },
+  ...lensLoops.map((loop, i) => ({ name: `lens${i}`, color: "glasses", material: "hardware", ...sweep(loop, { rw: .0031, rh: .0027, sides: 6, up: () => lensRot[i].slice(6, 9) }), weights: rigid("Head") })),
+  { name: "browbar", color: "glasses", material: "hardware", ...sweep(browBar, { rw: .0036, rh: .003, sides: 6, up: () => [0, 0, 1] }), weights: rigid("Head") },
   ...laces.flatMap(side => [side, side.map(([x, y, z]) => [-x, y, z])]).map((path, i) => ({ name: `lace${i}`, color: "aglet", ...sweep(spline(path, 3), { rw: .0035, rh: .0018, sides: 6, up: k => gradient(shoes, ...spline(path, 3)[k]) }), weights: p => bodyWeights(...p) })),
-  ...[1, -1].map(side => ({ name: `temple${side}`, color: "glasses", material: "hardware", ...sweep(temple(side), { rw: .0026, rh: .0034, sides: 6, up: () => [0, 1, 0] }), weights: rigid("Head") }))
+  ...[1, -1].map(side => ({ name: `temple${side}`, color: "glasses", material: "hardware", ...sweep(temple(side), { rw: .0028, rh: .0042, sides: 6, up: () => [0, 1, 0] }), weights: rigid("Head") }))
 ];
 
 // ---------- meshing, hidden surfaces, skinning ----------
@@ -329,7 +449,7 @@ for (const piece of pieces) {
   piece.before = piece.index.length / 3; piece.index = keep;
 }
 // Fewer triangles where the surface is flat; new vertices stay on the shape.
-for (const piece of pieces) Object.assign(piece, simplify(piece, piece.f, { maxError: piece.error ?? 4e-4 }));
+for (const piece of pieces) Object.assign(piece, simplify(piece, piece.f, { maxError: piece.error ?? 1e-3 }));
 
 const parts = { fabric: [], hardware: [] };
 for (const piece of [...pieces, ...swept]) (parts[piece.material ?? "fabric"]).push(piece);
@@ -338,13 +458,15 @@ function geometryOf(list) {
   const position = [], normal = [], uv = [], skinIndex = [], skinWeight = [], indices = [];
   for (const piece of list) {
     // Only vertices that a kept triangle uses.
-    const used = new Map(), u = uvOf(piece.color);
+    const used = new Map(), cell = piece.uv ? undefined : cellUV(piece.color);
     for (const v of piece.index) if (!used.has(v)) {
       used.set(v, position.length / 3);
-      const p = piece.position.slice(3 * v, 3 * v + 3);
-      position.push(...p); normal.push(...piece.normal.slice(3 * v, 3 * v + 3)); uv.push(u, .5);
+      const p = Array.from(piece.position.slice(3 * v, 3 * v + 3));
+      position.push(...p); normal.push(...piece.normal.slice(3 * v, 3 * v + 3)); uv.push(...(cell ?? piece.uv(p)));
+      // Four strongest bones, weights in 1/65535 that add up exactly.
       const w = [...piece.weights(p)].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = w.reduce((s2, [, v2]) => s2 + v2, 0);
-      for (let k = 0; k < 4; k++) { skinIndex.push(w[k] ? index[w[k][0]] : 0); skinWeight.push(w[k] ? w[k][1] / sum : 0); }
+      const q = [0, 1, 2, 3].map(k => w[k] ? Math.round(w[k][1] / sum * 65535) : 0); q[0] += 65535 - q.reduce((a, b) => a + b, 0);
+      for (let k = 0; k < 4; k++) { skinIndex.push(w[k] ? index[w[k][0]] : 0); skinWeight.push(q[k]); }
     }
     for (const v of piece.index) indices.push(used.get(v));
     stats.push(`${piece.name} ${piece.index.length / 3}${piece.before ? "/" + piece.before : ""}`);
@@ -352,9 +474,10 @@ function geometryOf(list) {
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
   g.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
-  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  g.setAttribute("skinIndex", new T.Uint16BufferAttribute(skinIndex, 4));
-  g.setAttribute("skinWeight", new T.Float32BufferAttribute(skinWeight, 4));
+  // Compact: texture coordinates and weights as normalised 16 bit, bone numbers as bytes.
+  g.setAttribute("uv", new T.BufferAttribute(Uint16Array.from(uv, v => Math.round(clamp(v, 0, 1) * 65535)), 2, true));
+  g.setAttribute("skinIndex", new T.BufferAttribute(Uint8Array.from(skinIndex), 4));
+  g.setAttribute("skinWeight", new T.BufferAttribute(Uint16Array.from(skinWeight), 4, true));
   g.setIndex(position.length / 3 > 65535 ? new T.Uint32BufferAttribute(indices, 1) : new T.Uint16BufferAttribute(indices, 1));
   return g;
 }
@@ -365,12 +488,15 @@ for (const [name, list] of Object.entries(parts)) {
   mesh.name = name; model.add(mesh); mesh.bind(skeleton, new T.Matrix4());
 }
 root.updateMatrixWorld(true);
+// The app filters a painted texture smoothly (with mipmaps) instead of as flat colour cells.
+root.userData.paintedTexture = true;
 
 const scene = new T.Scene(); scene.add(root);
 const glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations: max.animations, onlyVisible: false });
 mkdirSync("public/models/lab", { recursive: true }); mkdirSync("public/models/tex/lab", { recursive: true });
 writeFileSync(`public/models/lab/${FILE}.glb`, Buffer.from(glb));
-writeFileSync(`public/models/tex/lab/${FILE}.png`, palettePng(PALETTE.map(k => COLORS[k])));
+const atlas = paintAtlas();
+writeFileSync(`public/models/tex/lab/${FILE}.png`, atlas);
 const triangles = model.children.reduce((n, m) => n + m.geometry.index.count / 3, 0);
-console.log(`${FILE}.glb ${(glb.byteLength / 1024).toFixed(0)} KB, ${triangles} Dreiecke, ${bones.length} Knochen, ${((Date.now() - started) / 1000).toFixed(1)} s`);
+console.log(`${FILE}.glb ${(glb.byteLength / 1024).toFixed(0)} KB + Textur ${(atlas.length / 1024).toFixed(0)} KB, ${triangles} Dreiecke, ${bones.length} Knochen, ${((Date.now() - started) / 1000).toFixed(1)} s`);
 console.log(stats.join(", "));
