@@ -3,7 +3,8 @@ import { RIGGED_CHARACTERS, characterPortrait, type RiggedCharacterId } from "..
 import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { RIGGED_LOOPS, RIGGED_SHOTS, animationName } from "../figures/riggedAnimations";
-import { BASE_HUMANS, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, loadCharacterKit, type LoopState, type OneShot } from "../three/riggedFigure";
+import { BASE_HUMANS, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, loadCharacterKit, type ClipSet, type LoopState, type OneShot } from "../three/riggedFigure";
+import { loadAnimationStyle, stylesOf, type AnimationStyle } from "../three/animationStyles";
 import { PLAYER_COLORS } from "../three/sceneKit";
 import { clipDurations, createFigureGallery, type FigureStats, type GalleryView } from "../three/figureGallery";
 import "../styles/figureGallery.css";
@@ -20,12 +21,12 @@ const EXTRAS: Record<string, string> = { cap: "Cap", shades: "Sonnenbrille", emb
 const nameOf = (id: RiggedCharacterId) => RIGGED_CHARACTERS.find(c => c.id === id)!.name;
 const seconds = (value: number) => value < .1 ? "Pose" : `${value.toFixed(1).replace(".", ",")} s`;
 
-/** The animations a figure brings: game state, clip name in its file and the file. */
-function animationsOf(id: RiggedCharacterId) {
+/** The animations a figure brings in a style: game state, clip name in its file and the file. */
+function animationsOf(id: RiggedCharacterId, style?: AnimationStyle) {
   const spec = RIGGED_SPECS[id];
-  if (spec.kind === "own") return { file: `${spec.file}.glb`, loops: OWN_SHOWN.loops.map(state => ({ state, clip: OWN_LOOPS[state].clip })), shots: OWN_SHOWN.shots.map(state => ({ state, clip: OWN_SHOTS[state]! })) };
-  // `jump` (a whole jump in place) only exists in own models.
-  return { file: "anims.glb", loops: RIGGED_LOOPS.map(a => ({ state: a.clip, clip: a.clip as string })), shots: RIGGED_SHOTS.filter(a => a.clip !== "jump").map(a => ({ state: a.clip, clip: a.clip as string })) };
+  if (spec.kind === "own" && !style?.byState) return { file: style?.file ?? `${spec.file}.glb`, loops: OWN_SHOWN.loops.map(state => ({ state, clip: OWN_LOOPS[state].clip })), shots: OWN_SHOWN.shots.map(state => ({ state, clip: OWN_SHOTS[state]! })) };
+  // Named by game state like the shared kit; `jump` (a whole jump in place) only exists in own models' clips.
+  return { file: style?.file ?? "anims.glb", loops: RIGGED_LOOPS.map(a => ({ state: a.clip, clip: a.clip as string })), shots: RIGGED_SHOTS.filter(a => a.clip !== "jump").map(a => ({ state: a.clip, clip: a.clip as string })) };
 }
 
 /** How a figure is put together, for developers designing the next ones. */
@@ -48,6 +49,10 @@ export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
   const [id, setId] = useState<RiggedCharacterId>("rig_mc_goldie");
   const [color, setColor] = useState(0);
   const [loop, setLoop] = useState<LoopState>("idle");
+  // Animation style of figures that have several (Wikinger Max); styles from files load on first use.
+  const [styleId, setStyleId] = useState("codex");
+  const [sets, setSets] = useState<Record<string, ClipSet>>({});
+  const [styleLoad, setStyleLoad] = useState<{ id: string; failed: boolean }>();
   const [shot, setShot] = useState<{ clip: OneShot; seq: number }>();
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -55,9 +60,10 @@ export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
   const [mode, setMode] = useState<"loading" | "ready" | "flat">("loading");
   const [stats, setStats] = useState<FigureStats>();
   const [reduce, setReduce] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const host = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; angle: number }>(undefined), shots = useRef(0);
+  const wantedStyle = useRef(""), host = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; angle: number }>(undefined), shots = useRef(0);
   const view = useRef<GalleryView>(undefined as unknown as GalleryView);
-  view.current = { id, color: PLAYER_COLORS[color], loop, shot: shot?.clip, shotSeq: shots.current, angle, dragging: Boolean(drag.current), reduce, paused, speed };
+  const styles = stylesOf(id), style = styles.find(s => s.id === styleId) ?? styles[0], clips = style?.file ? sets[style.id] : undefined;
+  view.current = { id, color: PLAYER_COLORS[color], loop, style: style?.id ?? "", clips, shot: shot?.clip, shotSeq: shots.current, angle, dragging: Boolean(drag.current), reduce, paused, speed };
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)"), change = () => setReduce(media.matches);
@@ -77,11 +83,23 @@ export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
     return () => { cancelled = true; stage?.dispose(); };
   }, [mode === "flat"]);
 
-  const name = nameOf(id), live = mode === "ready", animations = animationsOf(id), durations = live ? clipDurations(id) : {};
+  const name = nameOf(id), live = mode === "ready", animations = animationsOf(id, style), durations = live ? clipDurations(id, clips) : {};
   const playing = shot ? animationName(shot.clip, animations.shots.find(s => s.state === shot.clip)?.clip) : animationName(loop, animations.loops.find(l => l.state === loop)?.clip);
   const available = (clip: string) => live && clip in durations;
-  // Another figure may not have the running state (own models bring fewer clips): it starts standing.
-  const pick = (figure: RiggedCharacterId) => { setId(figure); if (!animationsOf(figure).loops.some(l => l.state === loop)) setLoop("idle"); };
+  // Another figure or style may not have the running state (own models bring fewer clips): it starts standing.
+  const keepLoop = (figure: RiggedCharacterId, next?: AnimationStyle) => { if (!animationsOf(figure, next).loops.some(l => l.state === view.current.loop)) setLoop("idle"); };
+  const pick = (figure: RiggedCharacterId) => { setId(figure); keepLoop(figure, stylesOf(figure).find(s => s.id === styleId) ?? stylesOf(figure)[0]); };
+  // The last tapped style wins; one that finishes loading later only fills the cache.
+  const chooseStyle = (next: AnimationStyle) => {
+    wantedStyle.current = next.id;
+    const apply = () => { setStyleId(next.id); setStyleLoad(undefined); keepLoop(view.current.id, next); };
+    if (!next.file || sets[next.id]) { apply(); return; }
+    setStyleLoad({ id: next.id, failed: false });
+    loadAnimationStyle({ ...next, file: next.file }).then(set => {
+      setSets(all => ({ ...all, [next.id]: set }));
+      if (wantedStyle.current === next.id) apply();
+    }, () => { if (wantedStyle.current === next.id) setStyleLoad({ id: next.id, failed: true }); });
+  };
   const grab = (event: PointerEvent<HTMLDivElement>) => { if (event.button !== 0) return; drag.current = { x: event.clientX, angle }; event.currentTarget.setPointerCapture(event.pointerId); };
   const release = () => { drag.current = undefined; };
 
@@ -93,7 +111,7 @@ export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
         <div className="figure-stage__canvas" ref={host} role="img" aria-label={`3D-Ansicht: ${name}`} hidden={mode === "flat"}
           onPointerDown={grab} onPointerMove={event => { if (drag.current) setAngle(drag.current.angle + (event.clientX - drag.current.x) * .012); }} onPointerUp={release} onPointerCancel={release}/>
         {mode === "flat" && <img className="figure-stage__portrait" src={characterPortrait(id)} alt={name}/>}
-        <p className="figure-stage__now" role="status"><strong>{name}</strong><span>{mode === "loading" ? "Figuren werden geladen …" : mode === "flat" ? "3D-Ansicht auf diesem Gerät nicht verfügbar" : playing}</span></p>
+        <p className="figure-stage__now" role="status"><strong>{name}</strong><span>{mode === "loading" ? "Figuren werden geladen …" : mode === "flat" ? "3D-Ansicht auf diesem Gerät nicht verfügbar" : style ? `${playing}, Stil ${style.name}` : playing}</span></p>
         <div className="figure-stage__tools">
           <button className="figure-tool" disabled={!live} aria-pressed={paused} onClick={() => setPaused(p => !p)}>{paused ? "Weiter" : "Pause"}</button>
           <div className="figure-tempo" role="group" aria-label="Tempo">
@@ -115,6 +133,17 @@ export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
 
         <section className="iw-card figure-card">
           <h2 className="iw-plank iw-card__title">Animationen</h2>
+          {styles.length > 1 && style && <>
+            <h3 id="figure-style-title">Animationsstil</h3>
+            <div className="figure-styles" role="group" aria-labelledby="figure-style-title">
+              {styles.map(s => <button key={s.id} className="figure-style" disabled={!live} aria-pressed={s.id === style.id} aria-busy={styleLoad?.id === s.id && !styleLoad.failed} onClick={() => chooseStyle(s)}>
+                {s.name}{styleLoad?.id === s.id && !styleLoad.failed && <small>lädt …</small>}
+              </button>)}
+            </div>
+            <p className="figure-style__note" role={styleLoad?.failed ? "alert" : undefined}>
+              {styleLoad?.failed ? `${styles.find(s => s.id === styleLoad.id)?.name} ließ sich nicht laden. Verbindung prüfen und erneut tippen.` : style.note}
+            </p>
+          </>}
           <p className="iw-card__lead">Dauerzustände laufen weiter. Einmal-Aktionen laufen einmal und kehren dann zum Dauerzustand zurück. Kennungen wie in <code>{animations.file}</code>.</p>
           <h3>Dauerzustände</h3>
           <ul className="figure-clips">

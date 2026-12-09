@@ -1,11 +1,13 @@
 import * as T from "three";
 import type { RiggedCharacterId } from "../../shared/characters";
 import { SceneKit } from "./sceneKit";
-import { OWN_SHOTS, RIGGED_SPECS, characterKit, riggedFigure, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
+import { OWN_SHOTS, RIGGED_SPECS, characterKit, riggedFigure, type ClipSet, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
 
 /** What the gallery shows; read every frame. A new `shotSeq` starts `shot` once. */
 export interface GalleryView {
   id: RiggedCharacterId; color: number; loop: LoopState;
+  /** Animation style (see animationStyles.ts) and its loaded clips; no clips: the model's own. */
+  style: string; clips?: ClipSet;
   shot?: OneShot; shotSeq: number;
   /** Turn of the figure in radians; eased towards unless `reduce` or `dragging`. */
   angle: number; dragging: boolean; reduce: boolean;
@@ -13,9 +15,9 @@ export interface GalleryView {
 }
 export interface FigureStats { triangles: number; bones: number; meshes: number }
 
-/** Clip lengths of a figure in seconds, by clip name (after `loadCharacterKit()` with the figure). */
-export function clipDurations(id: RiggedCharacterId): Record<string, number> {
-  const spec = RIGGED_SPECS[id], clips = spec.kind === "own" ? characterKit().own[spec.file]?.clips ?? [] : characterKit().clips;
+/** Clip lengths of a figure in seconds, by clip name (after `loadCharacterKit()` with the figure); `set` for another style. */
+export function clipDurations(id: RiggedCharacterId, set?: ClipSet): Record<string, number> {
+  const spec = RIGGED_SPECS[id], clips = spec.kind === "own" ? set?.clips ?? characterKit().own[spec.file]?.clips ?? [] : characterKit().clips;
   return Object.fromEntries(clips.map(clip => [clip.name, clip.duration]));
 }
 
@@ -34,7 +36,8 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   // The camera rises with the hips (climbing gains 1 m), so the whole body stays in frame.
   let hips: T.Object3D | undefined, rest = 0, rise = 0;
   const hipHeight = () => hips!.getWorldPosition(new T.Vector3()).y;
-  let durations: Record<string, number> = {}, own = false;
+  let durations: Record<string, number> = {}, mapped = false;
+  const key = (view: GalleryView) => `${view.id}/${view.color}/${RIGGED_SPECS[view.id].kind === "own" ? view.style : ""}`;
 
   function build(view: GalleryView) {
     // A one-shot that was running ends with its figure.
@@ -44,11 +47,12 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
       // Shared kit geometry is uploaded again on its next use.
       figure.group.traverse(o => (o as T.Mesh).geometry?.dispose());
     }
-    figure = riggedFigure(characterKit(), view.id, 0, view.color, 1.65);
+    const own = RIGGED_SPECS[view.id].kind === "own", set = own ? view.clips : undefined;
+    figure = riggedFigure(characterKit(), view.id, 0, view.color, 1.65, set);
     turntable.add(figure.group);
-    shown = `${view.id}/${view.color}`; loop = undefined; shotLeft = 0; seq = view.shotSeq;
-    durations = clipDurations(view.id); own = RIGGED_SPECS[view.id].kind === "own";
-    host.dataset.character = view.id; host.dataset.shot = "";
+    shown = key(view); loop = undefined; shotLeft = 0; seq = view.shotSeq;
+    durations = clipDurations(view.id, set); mapped = own && !set?.byState;
+    host.dataset.character = view.id; host.dataset.shot = ""; host.dataset.style = own ? view.style : "";
     const stats: FigureStats = { triangles: 0, bones: 0, meshes: 0 };
     figure.group.traverse(o => {
       const mesh = o as T.Mesh;
@@ -68,12 +72,12 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   const render = (now: number) => {
     const view = read(), dt = Math.min(.1, Math.max(0, (now - last) / 1000)), step = view.paused ? 0 : dt * view.speed;
     last = now;
-    if (`${view.id}/${view.color}` !== shown) build(view);
+    if (key(view) !== shown) build(view);
     const fig = figure!;
     if (view.loop !== loop) { fig.setLoop(view.loop); loop = view.loop; host.dataset.loop = view.loop; }
     if (view.shotSeq !== seq) {
       seq = view.shotSeq;
-      if (view.shot) { fig.play(view.shot); shotLeft = durations[(own ? OWN_SHOTS[view.shot] : view.shot) ?? ""] ?? 0; host.dataset.shot = view.shot; }
+      if (view.shot) { fig.play(view.shot); shotLeft = durations[(mapped ? OWN_SHOTS[view.shot] : view.shot) ?? ""] ?? 0; host.dataset.shot = view.shot; }
       if (!shotLeft) { host.dataset.shot = ""; events.onShotEnd(seq); }
     }
     if (shotLeft > 0 && (shotLeft -= step) <= 0) { host.dataset.shot = ""; events.onShotEnd(seq); }
@@ -92,7 +96,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   return {
     dispose() {
       cancelAnimationFrame(frame); figure?.dispose(); kit.dispose();
-      for (const key of ["character", "loop", "shot"]) delete host.dataset[key];
+      for (const name of ["character", "loop", "shot", "style"]) delete host.dataset[name];
     }
   };
 }

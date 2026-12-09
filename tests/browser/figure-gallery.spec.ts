@@ -92,6 +92,44 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-shot", "punch");
   await page.screenshot({ path: info.outputPath("galerie-max.png") });
 
+  // Prototype figure: animation styles to compare. Codex (the model's clips) first; Claude has the same clips.
+  const styles = page.getByRole("group", { name: "Animationsstil" });
+  await expect(styles.getByRole("button")).toHaveText(["Codex", "Claude", "Quaternius"]);
+  await expect(styles.getByRole("button", { name: "Codex" })).toHaveAttribute("aria-pressed", "true");
+  await expect(stage).toHaveAttribute("data-style", "codex");
+  await styles.getByRole("button", { name: "Claude" }).tap();
+  await expect(stage).toHaveAttribute("data-style", "claude");
+  await expect(styles.getByRole("button", { name: "Claude" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen"]);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await expect(page.locator(".figure-card").first()).toContainText("lab/max_hornhelm.claude.glb");
+  await expect(stage).toHaveAttribute("data-loop", "jog");
+  await expect(page.getByRole("status")).toContainText("Laufen, Stil Claude");
+  await page.getByRole("button", { name: /^Springen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "jump");
+  await expect(stage).toHaveAttribute("data-shot", "", { timeout: 5000 });
+  await page.screenshot({ path: info.outputPath("galerie-max-claude.png") });
+  // Quaternius: every game state of the shared clips, transferred onto Max's skeleton.
+  await styles.getByRole("button", { name: "Quaternius" }).tap();
+  await expect(stage).toHaveAttribute("data-style", "quaternius");
+  await expect(page.locator(".figure-clip")).toHaveCount(22);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await expect(stage).toHaveAttribute("data-loop", "jog");
+  await page.getByRole("button", { name: /^Hochziehen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "climb");
+  await page.getByRole("button", { name: /^Rollen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "roll");
+  await expect(page.getByRole("status")).toContainText("Rollen, Stil Quaternius");
+  await page.screenshot({ path: info.outputPath("galerie-max-quaternius.png") });
+  // Back to Codex: climbing is not among its clips, so Max stands; other figures have no styles.
+  await styles.getByRole("button", { name: "Codex" }).tap();
+  await expect(stage).toHaveAttribute("data-style", "codex");
+  await expect(stage).toHaveAttribute("data-loop", "idle");
+  await page.getByRole("button", { name: "Bolt" }).tap();
+  await expect(styles).toHaveCount(0);
+  await page.getByRole("button", { name: "Wikinger Max" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_max");
+
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.screenshot({ path: info.outputPath("galerie-320.png") });
