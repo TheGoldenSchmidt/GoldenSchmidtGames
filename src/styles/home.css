@@ -31,12 +31,23 @@ body:has(.expedition-home) { padding: 0; }
 .expedition-profile { gap: 8px; min-width: 0; border-radius: 99px; padding: 4px 12px 4px 5px; }
 .expedition-profile span { display: grid; place-items: center; border-radius: 50%; width: 30px; height: 30px; flex: none; background: linear-gradient(145deg,#ffdaeb,#ac7ccc); color: #311831; font: 1.1rem var(--iw-font-display); }
 .expedition-profile b { font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
-.expedition-hero { width: min(100%, 760px); flex: 1 1 0; min-height: 0; margin: 0; position: relative; }
+.expedition-hero { width: min(100%, 760px); flex: 1 1 0; min-height: 0; margin: 0; position: relative; container-type: size; }
+.expedition-title { position: absolute; inset: 0; margin: 0; }
 .expedition-scene { position:absolute; inset:0; container-type:size; pointer-events:none; }
 .expedition-island { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 42%;
   mask-image:linear-gradient(to bottom, transparent, black 7%, black 86%, transparent); }
 .expedition-crest { display:block; position:absolute; width:min(100cqh, 125cqw); aspect-ratio:1;
   left:50%; top:42%; transform:translate(-50%, -42%); }
+/* Developers and admins open the figure gallery from the treasure chest. The painting is a square drawn with
+   object-fit at 50% 42% (cover, contain on short or landscape screens); --island is its edge, so the
+   touch area follows the painted chest (x .635–.866, y .514–.697 of the square) and stops at the frame. */
+.expedition-chest { --island:max(100cqw, 100cqh); --chest-x:calc((100cqw - var(--island)) * .5 + var(--island) * .635);
+  position:absolute; z-index:1; left:var(--chest-x); top:calc((100cqh - var(--island)) * .42 + var(--island) * .514);
+  width:max(44px, min(var(--island) * .231, 100cqw - var(--chest-x))); height:max(44px, var(--island) * .183);
+  padding:0; border:0; border-radius:20% / 26%; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  background:radial-gradient(closest-side, #ffe3909e, #ffd15c38 62%, transparent) center / 0 0 no-repeat; }
+.expedition-chest:active { background-size:100% 100%; }
+.expedition-chest:focus-visible { outline:3px solid #ffdd8e; outline-offset:3px; }
 .crest-piece { position:absolute; display:block; height:auto; }
 .crest-plaque { left:12%; top:2%; width:76%; height:62%; --arrival:0ms; }
 .crest-golden { left:27.5%; top:17.5%; width:45%; --arrival:860ms; }
@@ -136,13 +147,13 @@ body:has(.expedition-home) { padding: 0; }
 .expedition-home :is(.menu-sound,.dock-tool,.expedition-profile):focus-visible { outline:3px solid #ffdd8e; outline-offset:3px; }
 @media (prefers-reduced-motion:no-preference) {
   .expedition-home { --crown-landed:3500ms; --intro-end:calc(var(--crown-landed) + 650ms); }
-  .expedition-home:is([data-intro="loading"],[data-intro="playing"]) :is(.expedition-controls,.expedition-account) { visibility:hidden; }
+  .expedition-home:is([data-intro="loading"],[data-intro="playing"]) :is(.expedition-controls,.expedition-account,.expedition-chest) { visibility:hidden; }
   .expedition-home[data-intro="loading"] :is(.crest-piece,.expedition-motto) { visibility:hidden; }
   .expedition-home[data-intro="playing"] .crest-piece { animation:crest-drop 660ms cubic-bezier(.28,.04,.22,1) var(--arrival) both; }
   .expedition-home[data-intro="playing"] .crest-plaque { animation-duration:860ms; }
   .expedition-home[data-intro="playing"] .crown-reflection { animation:crown-shimmer 540ms ease-in-out var(--crown-landed); }
   .expedition-home[data-intro="playing"] .expedition-motto { animation:motto-reveal 650ms ease-in-out var(--crown-landed) both; }
-  .expedition-home[data-intro="playing"] :is(.expedition-controls,.expedition-account) {
+  .expedition-home[data-intro="playing"] :is(.expedition-controls,.expedition-account,.expedition-chest) {
     animation:controls-reveal 260ms ease-out var(--intro-end) forwards; }
 }
 @keyframes crest-drop {
@@ -162,6 +173,7 @@ body:has(.expedition-home) { padding: 0; }
 @media (max-height:680px) {
   .expedition-motto { margin:2px auto 8px; padding-block:4px; }
   .expedition-utilities { margin-top:12px; }
+  .expedition-chest { --island:min(100cqw, 100cqh); }
   .expedition-island { width:min(100%, 100cqh); margin:auto; object-fit:contain;
     mask-image:linear-gradient(to right,transparent,black 10%,black 90%,transparent), linear-gradient(to bottom,transparent,black 7%,black 88%,transparent);
     mask-composite:intersect; }
@@ -172,6 +184,7 @@ body:has(.expedition-home) { padding: 0; }
   .expedition-bar {grid-column:1/-1;max-width:none;width:100%;}
   .expedition-hero {height:min(77dvh,680px);width:100%;}
   .expedition-island {object-fit:contain;mask-image:radial-gradient(ellipse closest-side,#000 72%,transparent 145%);}
+  .expedition-chest {--island:min(100cqw, 100cqh);}
 }
 @media (prefers-reduced-motion:reduce) { .expedition-home *, .adventure-choice__face {animation:none;transition:none;} }
 .expedition-motto blockquote { display:grid; justify-items:center; margin:0; font-style:italic; font-synthesis:style; }

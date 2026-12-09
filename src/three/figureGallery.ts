@@ -1,0 +1,92 @@
+import * as T from "three";
+import type { RiggedCharacterId } from "../../shared/characters";
+import { SceneKit } from "./sceneKit";
+import { characterKit, riggedFigure, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
+
+/** What the gallery shows; read every frame. A new `shotSeq` starts `shot` once. */
+export interface GalleryView {
+  id: RiggedCharacterId; color: number; loop: LoopState;
+  shot?: OneShot; shotSeq: number;
+  /** Turn of the figure in radians; eased towards unless `reduce` or `dragging`. */
+  angle: number; dragging: boolean; reduce: boolean;
+  paused: boolean; speed: number;
+}
+export interface FigureStats { triangles: number; bones: number; meshes: number }
+
+/** Clip lengths in seconds, by clip name (after `loadCharacterKit()`). */
+export const clipDurations = (): Record<string, number> => Object.fromEntries(characterKit().clips.map(clip => [clip.name, clip.duration]));
+
+/** Developer gallery: one rigged figure on a small floating island, transparent over the stage's CSS sky. */
+export function createFigureGallery(host: HTMLElement, read: () => GalleryView, events: { onStats: (stats: FigureStats) => void; onShotEnd: (seq: number) => void; onError: () => void }) {
+  const kit = new SceneKit(host, events.onError, { alpha: true }), turntable = new T.Group();
+  kit.scene.background = null; kit.scene.fog = null; kit.scene.add(turntable);
+  // Island pedestal: grass on a faceted rock that tapers downwards.
+  const rock = new T.MeshStandardMaterial({ color: 0x9a7556, roughness: .95, flatShading: true });
+  const grass = new T.Mesh(new T.CylinderGeometry(1.05, .98, .16, 32), new T.MeshStandardMaterial({ color: 0x63b54f, roughness: .9 }));
+  grass.position.y = -.08; grass.receiveShadow = true; kit.scene.add(grass);
+  const base = new T.Mesh(new T.ConeGeometry(.97, 1.1, 8, 2), rock);
+  base.rotation.x = Math.PI; base.position.y = -.71; base.castShadow = true; kit.scene.add(base);
+
+  let figure: RiggedFigure | undefined, shown = "", loop: LoopState | undefined, seq = 0, shotLeft = 0, turn = read().angle, last = performance.now(), frame = 0;
+  // The camera rises with the hips (climbing gains 1 m), so the whole body stays in frame.
+  let hips: T.Object3D | undefined, rest = 0, rise = 0;
+  const hipHeight = () => hips!.getWorldPosition(new T.Vector3()).y;
+  const durations = clipDurations();
+
+  function build(view: GalleryView) {
+    // A one-shot that was running ends with its figure.
+    if (shotLeft > 0) events.onShotEnd(seq);
+    if (figure) {
+      turntable.remove(figure.group); figure.dispose();
+      // Shared kit geometry is uploaded again on its next use.
+      figure.group.traverse(o => (o as T.Mesh).geometry?.dispose());
+    }
+    figure = riggedFigure(characterKit(), view.id, 0, view.color, 1.65);
+    turntable.add(figure.group);
+    shown = `${view.id}/${view.color}`; loop = undefined; shotLeft = 0; seq = view.shotSeq;
+    host.dataset.character = view.id; host.dataset.shot = "";
+    const stats: FigureStats = { triangles: 0, bones: 0, meshes: 0 };
+    figure.group.traverse(o => {
+      const mesh = o as T.Mesh;
+      if (!mesh.isMesh) return;
+      const geometry = mesh.geometry;
+      stats.meshes++; stats.triangles += (geometry.index?.count ?? geometry.attributes.position.count) / 3;
+    });
+    // Skeleton: every joint below "root" (built figures carry it as plain nodes, humans as bones).
+    figure.group.getObjectByName("root")?.traverse(o => { if (!(o as T.Mesh).isMesh) stats.bones++; });
+    events.onStats(stats);
+    figure.group.updateMatrixWorld(true);
+    hips = figure.group.getObjectByName("pelvis"); rest = hips ? hipHeight() : 0; rise = 0;
+  }
+
+  const render = (now: number) => {
+    const view = read(), dt = Math.min(.1, Math.max(0, (now - last) / 1000)), step = view.paused ? 0 : dt * view.speed;
+    last = now;
+    if (`${view.id}/${view.color}` !== shown) build(view);
+    const fig = figure!;
+    if (view.loop !== loop) { fig.setLoop(view.loop); loop = view.loop; host.dataset.loop = view.loop; }
+    if (view.shotSeq !== seq) {
+      seq = view.shotSeq;
+      if (view.shot) { fig.play(view.shot); shotLeft = durations[view.shot] ?? 0; host.dataset.shot = view.shot; }
+      if (!shotLeft) { host.dataset.shot = ""; events.onShotEnd(seq); }
+    }
+    if (shotLeft > 0 && (shotLeft -= step) <= 0) { host.dataset.shot = ""; events.onShotEnd(seq); }
+    fig.update(step);
+    turn = view.reduce || view.dragging ? view.angle : turn + (view.angle - turn) * (1 - Math.exp(-dt * 10));
+    turntable.rotation.y = turn;
+    // Fill the stage with the figure; narrow stages step back to keep the island's width.
+    const target = hips ? Math.max(0, hipHeight() - rest) : 0;
+    rise = view.reduce ? target : rise + (target - rise) * (1 - Math.exp(-dt * 4));
+    const distance = Math.max(3.5, 2.75 / kit.camera.aspect);
+    kit.camera.position.set(0, 1.1 + rise, distance); kit.camera.lookAt(0, .76 + rise, 0);
+    kit.render();
+    frame = requestAnimationFrame(render);
+  };
+  frame = requestAnimationFrame(render);
+  return {
+    dispose() {
+      cancelAnimationFrame(frame); figure?.dispose(); kit.dispose();
+      for (const key of ["character", "loop", "shot"]) delete host.dataset[key];
+    }
+  };
+}
