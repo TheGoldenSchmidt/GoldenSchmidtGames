@@ -31,12 +31,30 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-loop", "idle");
   await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
   const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
-  await expect(picks).toHaveCount(13);
+  await expect(picks).toHaveCount(14);
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
-  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)"]);
+  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
   await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
+  // Zoom: buttons step towards the face, two fingers pinch.
+  const zoomIn = page.getByRole("button", { name: "Heranzoomen" }), zoomOut = page.getByRole("button", { name: "Herauszoomen" });
+  await expect(stage).toHaveAttribute("data-zoom", "1.00");
+  await expect(zoomOut).toBeDisabled();
+  await zoomIn.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "1.80");
+  await zoomOut.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "1.00");
+  const box = (await stage.boundingBox())!, cx = box.x + box.width / 2, cy = box.y + box.height / 2, cdp = await page.context().newCDPSession(page);
+  const fingers = (type: "touchStart" | "touchMove" | "touchEnd", apart: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 1, x: cx - apart, y: cy }, { id: 2, x: cx + apart, y: cy }] });
+  await fingers("touchStart", 30);
+  for (const apart of [45, 60, 75, 90]) await fingers("touchMove", apart);
+  await fingers("touchEnd", 0);
+  await expect.poll(async () => Number(await stage.getAttribute("data-zoom"))).toBeCloseTo(3, 1);
+  await page.screenshot({ path: info.outputPath("galerie-zoom.png") });
+  await zoomOut.tap(); await zoomOut.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "1.00");
+  await expect(zoomOut).toBeDisabled();
   // All clips of anims.glb are listed with their length and can be played.
   await expect(page.locator(".figure-clip")).toHaveCount(22);
   await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
@@ -145,6 +163,24 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await page.getByRole("button", { name: /^Jubeln/ }).tap();
   await expect(stage).toHaveAttribute("data-shot", "cheer");
   await page.screenshot({ path: info.outputPath("galerie-max-entwurf-claude.png") });
+  // Same design with the reshaped Quaternius head: the style stays, the licence of the head is named.
+  await page.getByRole("button", { name: "Wikinger Max (Q-Kopf)" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "lab_max_q", { timeout: 20000 });
+  await expect(stage).toHaveAttribute("data-style", "quaternius");
+  await expect(page.locator(".figure-facts")).toContainText("Kopf aus Universal Base Characters von Quaternius (CC0)");
+  await expect(page.locator(".figure-facts")).toContainText("27 Knochen");
+  await expect(styles.getByRole("button")).toHaveText(["Codex", "Claude", "Quaternius"]);
+  await page.getByRole("button", { name: /^Jubeln/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "cheer");
+  await page.screenshot({ path: info.outputPath("galerie-max-quaternius-kopf.png") });
+  // Closest zoom shows the face.
+  for (let tap = 0; tap < 4; tap++) await zoomIn.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "6.00");
+  await expect(zoomIn).toBeDisabled();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath("galerie-zoom-gesicht.png") });
+  for (let tap = 0; tap < 3; tap++) await zoomOut.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "1.00");
   await styles.getByRole("button", { name: "Codex" }).tap();
   await page.getByRole("button", { name: "Bolt" }).tap();
   await expect(styles).toHaveCount(0);

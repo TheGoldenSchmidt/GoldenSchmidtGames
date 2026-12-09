@@ -20,10 +20,13 @@ export interface AnimationStyle {
 const CLAUDE_STYLE: AnimationStyle = { id: "claude", name: "Claude", note: "Dieselben Clips, von Claude als Posen gesetzt; Füße per IK am Boden.", file: "lab/max_hornhelm.claude.glb", byState: false };
 const QUATERNIUS_STYLE: AnimationStyle = { id: "quaternius", name: "Quaternius", note: "Alle Spielbewegungen der Universal Animation Library (CC0), auf Max’ Skelett übertragen.", file: "lab/max_hornhelm.quaternius.glb", byState: true };
 
+const LAB_MAX_STYLES: readonly AnimationStyle[] = [{ id: "codex", name: "Codex", note: "Die Clips von Wikinger Max, von Codex erstellt.", byState: false }, CLAUDE_STYLE, QUATERNIUS_STYLE];
+
 // Variants on Max' skeleton share his styles: the clips bind to the bones by name.
 export const ANIMATION_STYLES: Partial<Record<FigureId, readonly AnimationStyle[]>> = {
   rig_max: [{ id: "codex", name: "Codex", note: "Mit dem Modell geliefert, von Codex erstellt. Läuft so im Spiel.", byState: false }, CLAUDE_STYLE, QUATERNIUS_STYLE],
-  lab_max_claude: [{ id: "codex", name: "Codex", note: "Die Clips von Wikinger Max, von Codex erstellt.", byState: false }, CLAUDE_STYLE, QUATERNIUS_STYLE]
+  lab_max_claude: LAB_MAX_STYLES,
+  lab_max_q: LAB_MAX_STYLES
 };
 
 /** The styles of a figure; none for figures without alternatives. */

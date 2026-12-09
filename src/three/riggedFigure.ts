@@ -49,9 +49,10 @@ interface Human {
 interface Built { kind: "robot" | "monster" }
 /**
  * Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png,
- * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares.
+ * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares;
+ * `parts` names pieces taken from elsewhere, with their licence.
  */
-interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string }
+interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; parts?: string }
 type Spec = Human | Built | Own;
 
 export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
@@ -82,14 +83,19 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
  * selectable (not in shared/characters.ts), the games never load their files and show a base human
  * instead, Unity does not know them. Files in models/lab/, not precached.
  */
-export const LAB_FIGURES = [{ id: "lab_max_claude", name: "Wikinger Max (Claude)" }] as const;
+export const LAB_FIGURES = [
+  { id: "lab_max_claude", name: "Wikinger Max (Claude)" },
+  { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" }
+] as const;
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
 export const FIGURE_SPECS: Record<FigureId, Spec> = {
   ...RIGGED_SPECS,
   // Viking Max modelled independently from the photo by Claude, on the rig of rig_max (same clips).
-  lab_max_claude: { kind: "own", file: "lab/max_claude", source: "scripts/assets/build-max-claude.mjs", by: "Claude", skeleton: "Wikinger Max" }
+  lab_max_claude: { kind: "own", file: "lab/max_claude", source: "scripts/assets/build-max-claude.mjs", by: "Claude", skeleton: "Wikinger Max" },
+  // The same, but with the head of Quaternius' base character, reshaped and repainted after the photos.
+  lab_max_q: { kind: "own", file: "lab/max_claude_q", source: "scripts/assets/build-max-claude.mjs --quaternius-kopf", by: "Claude", skeleton: "Wikinger Max", parts: "Kopf aus Universal Base Characters von Quaternius (CC0), umgeformt und neu bemalt" }
 };
 /**
  * Own models bring idle, run, jump and punch plus pieces of the jump (jumpStart,
