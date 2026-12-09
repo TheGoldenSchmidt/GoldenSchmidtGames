@@ -14,14 +14,15 @@ type Clip="attack"|"hit"|"death";
 function riggedCharacter(parent:T.Object3D, selected:string, color:number) {
   const fig=riggedFigure(characterKit(),selected,0,color,1.65), group=new T.Group(), body=new T.Group();
   body.add(fig.group);group.add(body);group.userData.characterId=selected;parent.add(group);
-  let lastPunch=false,lastJump=false,lastTime=0;
+  let lastPunch=false,lastJump=false,lastTime=0,edge=-Infinity;
   return {group,act(clip:Clip,_time:number){fig.play(clip==="attack"?"punch":clip);},revive(){fig.stopShot();},pose(heading:number,speed:number,time:number,jump:number,punch:boolean,_reduce:boolean){
     group.rotation.y=heading;
     const dt=lastTime?Math.max(0,Math.min(.1,(time-lastTime)/1000)):1/60;lastTime=time;
     if(punch&&!lastPunch)fig.play("punch");
-    if(jump>0&&!lastJump)fig.play("jumpStart");
+    // Take-off and touch-down; a height flicker shorter than 150 ms (the own prediction meets the room's state) changes nothing.
+    if(jump>0!==lastJump){if(time-edge>150)fig.play(jump>0?"jumpStart":"land",jump>0?1:1.4);edge=time;}
     fig.setLoop(jump>0?"air":speed>3.4?"sprint":speed>.25?"jog":"idle",speed/2.6);
-    lastPunch=punch;lastJump=jump>0;fig.update(dt);
+    lastPunch=punch;lastJump=jump>0;fig.update(dt);group.userData.animation=fig.group.userData.animation;
   }};
 }
 

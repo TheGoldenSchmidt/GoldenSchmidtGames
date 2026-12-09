@@ -31,7 +31,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-loop", "idle");
   await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
   const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
-  await expect(picks).toHaveCount(11);
+  await expect(picks).toHaveCount(12);
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
   await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
@@ -72,6 +72,25 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await page.getByRole("button", { name: "Glubschi" }).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_glubschi");
   await expect(page.locator(".figure-facts")).toContainText("Eigener Entwurf");
+  // Own model: only its own clips (from max_hornhelm.glb); a running state it lacks falls back to standing.
+  await page.getByRole("button", { name: "Normales Tempo" }).tap();
+  await page.getByRole("button", { name: "Wikinger Max" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_max");
+  await expect(stage).toHaveAttribute("data-loop", "idle");
+  await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen"]);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await expect(page.locator(".figure-card").first()).toContainText("max_hornhelm.glb");
+  await expect(page.locator(".figure-facts")).toContainText("21 Knochen");
+  await expect(page.locator(".figure-facts")).toContainText("Feste Farbpalette");
+  await page.getByRole("button", { name: /^Laufen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "jog");
+  await page.getByRole("button", { name: /^Springen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "jump");
+  await expect(page.getByRole("status")).toContainText("Springen");
+  await expect(stage).toHaveAttribute("data-shot", "", { timeout: 5000 });
+  await page.getByRole("button", { name: /^Schlagen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "punch");
+  await page.screenshot({ path: info.outputPath("galerie-max.png") });
 
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -82,7 +101,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
 
   // Without WebGL the portrait stands in; the list stays usable.
   await stage.locator("canvas").evaluate(canvas => (canvas as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
-  await expect(page.getByRole("img", { name: "Glubschi" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Wikinger Max" })).toBeVisible();
   await expect(page.getByRole("status")).toContainText("nicht verfügbar");
   await page.getByRole("button", { name: "MC Goldie" }).tap();
   await expect(page.getByRole("img", { name: "MC Goldie" })).toBeVisible();

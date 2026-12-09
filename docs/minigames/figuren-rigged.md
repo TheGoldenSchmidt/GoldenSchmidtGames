@@ -2,7 +2,7 @@
 
 Skelettfiguren in der vorhandenen Three.js-Architektur. Register/Freigabe: [Figuren](../approved-character-design.md). Gerätetest offen.
 
-## Quellen (alle CC0, Quaternius)
+## Quellen (Quaternius, CC0)
 
 Die Originale liegen in `src/3DModels/` (≈ 257 MB, nur Quelle, wird nicht
 ausgeliefert und nicht gebündelt):
@@ -77,16 +77,34 @@ Knochennamen eindeutig.
 - **Alle übrigen 3D-Szenen** (Insel, Intros, klassische Arenen, Bomb Arena, Tank
   Trouble, Floor is Lava, Vorschau-Bühne) erhalten animierte Figuren über einen
   Adapter in `src/figures/character.ts` hinter derselben Schnittstelle wie die
-  klassischen Figuren; `loadFigure`/`preloadFigures` laden dafür das Kit.
+  klassischen Figuren; `loadFigure`/`preloadFigures` laden dafür das Kit. Der
+  Adapter spielt beim Absprung `jumpStart`, in der Luft `air`, beim Aufsetzen
+  `land`; Höhenwechsel unter 150 ms (eigene Vorhersage trifft auf den Raumzustand)
+  lösen nichts aus. In der Arena steht der laufende Zustand als `anim` in `data-actors`.
+
+## Eigene Modelle (Wikinger Max)
+
+Eigene Figuren mit eigenem Skelett, eigenen Clips und Farbpalette, z. B. aus Blender als FBX. Quelle `src/3DModels/Max Hornhelm/` (FBX mit 21 Knochen, 32 976 Dreiecken, Clips Idle, Run, Jump, Punch; Palette 256 px).
+
+```bash
+node scripts/assets/build-own-figures.mjs            # --inspect zeigt Maße, Hierarchie und Hüftverlauf
+npm run build && node scripts/assets/render-rigged-portraits.mjs rig_max
+```
+
+- Ergebnis: `public/models/max_hornhelm.glb` (≈ 1,1 MB: gemeinsame Eckpunkte, Knochenindizes als Byte, Gewichte 16 Bit, nur Rotationen plus Hüftposition) und `tex/max_hornhelm.png`. Das Skript prüft Blickrichtung +Z und bricht bei unbekannten Materialien oder bewegten Spuren außer der Hüfte ab.
+- Clips: `idle`, `run` (auf der Stelle), `jump` (ganzer Sprung mit ≈ 0,2 m Hüfthub), `punch` und für die Spiele die Sprungteile `jumpStart`, `air` (gehaltene Gipfelpose) und `land`. In den Sprungteilen ist die Hüfte auf Standhöhe begrenzt, weil die Spielphysik die ganze Figur hebt; sonst wäre der Sprung doppelt so hoch.
+- Laufzeit: `RIGGED_SPECS` mit `kind: "own"`. `OWN_LOOPS`/`OWN_SHOTS` legen die Spielzustände auf die eigenen Clips: Stehen → `idle`, Joggen und Sprinten → `run` (Sprinten schneller), Luft → `air`, Absprung, Landung und Schlag auf ihre Clips. Alles, wofür das Modell keine Animation hat, steht: Dauerzustände (Klettern, Hängen, Rutschen, Schieben, Hocken, Tanzen, Fahren) nutzen `idle`, Einmal-Aktionen (Treffer, Hechten, Rolle, Jubeln, Ausscheiden) eine kurze Stehpose (0,6 s), danach läuft der Dauerzustand weiter. Materialien `fabric` (matt) und `hardware` (leicht glänzend) teilen sich die Palette; keine Spielerfarbe.
+- Laden: nur wenn die Figur gewählt ist (`loadCharacterKit(ids)` über `loadFigure`/`preloadFigures`). Fehlt das Modell trotzdem, erscheint ein Basismensch nach Farbplatz.
+- Unity zeigt für Max weiterhin einen Basismenschen; eine Anbindung dort braucht einen Unity-Build (siehe [UnityGames](../../UnityGames.md)).
 
 ## Figurengalerie
 
 Entwickler und Admins öffnen sie über die Schatztruhe im Startbild (`HomeScreen.tsx`, Tippfläche `.expedition-chest` folgt der gemalten Truhe bei jeder Bildschirmgröße). Für Spieler und Gäste ist die Truhe nur Bild. Ansicht `src/screens/FigureGalleryScreen.tsx`, Bühne `src/three/figureGallery.ts` (eine WebGL-Fläche, Figur auf kleiner schwebender Insel).
 
-- Alle elf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
-- Alle Clips aus `anims.glb` mit deutschem Namen, Kennung und Länge: Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
+- Alle zwölf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
+- Die Clips der Figur mit deutschem Namen, Kennung und Länge: aus `anims.glb` alle 22, bei eigenen Modellen deren eigene (Max: Stehen, Laufen, In der Luft, Springen, Absprung, Landung, Schlagen). Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
 - Pause, Tempo 1×/½×/¼×, Drehen (auch durch Ziehen), Spielerfarbe. Die Kamera hebt sich mit der Hüfte, damit Hochziehen im Bild bleibt.
-- „Aufbau“ nennt Grundkörper, Haar, Kleidung, Zubehör, Herkunft, Gelenke unter `root` sowie Netze und Dreiecke als Maß für neue Modelle.
+- „Aufbau“ nennt Grundkörper, Haar, Kleidung, Zubehör, Herkunft, Knochen sowie Netze und Dreiecke als Maß für neue Modelle.
 - Ohne WebGL steht das Portrait auf der Bühne; Auswahl und Angaben bleiben nutzbar.
 
 ## Szenen
@@ -97,7 +115,10 @@ Sumo: Dohyo/Kamera für alle, Kontakt-, Stoß- und Ring-Out-Animation. Chaos Run
 
 Playwright `phone`: betroffene Spiele mit Figuren, Bedienung, beiden
 Bewegungseinstellungen, sechs Spielern und Rückfall ohne WebGL; Galerie und Truhenzugang
-in `tests/browser/figure-gallery.spec.ts`;
+in `tests/browser/figure-gallery.spec.ts`; Wikinger Max mit Touch-Steuerung (Stehen,
+Laufen, Sprung mit Landung, ein Schlag) in `approved-characters.spec.ts`, im Proberaum in
+`practice-world.spec.ts`. `scripts/party-characters-test.ts` prüft eigene Modelle (Clips,
+Materialien, Größe, Blickrichtung, Sprungteile ohne Hüfthub).
 Produktionsprüfung: Figurendateien im PWA-Cache und ausgeliefert.
 
 ## Gewählte klassische Figuren in Skelett-Szenen
@@ -112,7 +133,7 @@ Spielerfarbe. Die übrigen 3D-Szenen zeigen klassische Figuren über den Adapter
 
 ## Offen
 
-- Gerätetest: Bildrate mit sechs gehäuteten Figuren, Ladezeit beim ersten Mal, Lesbarkeit der Hindernisse in Chaos Run.
+- Gerätetest: Bildrate mit sechs gehäuteten Figuren, Ladezeit beim ersten Mal, Lesbarkeit der Hindernisse in Chaos Run; Wikinger Max (33 000 Dreiecke) mit mehreren Spielern.
 - Die sechs Basis-Menschen tragen nur Unterwäsche in Spielerfarbe; Outfits
   wären mit den Kleidungsbereichen schnell ergänzt.
 - Umstellung der übrigen Minispiele auf eigene Skelett-Szenen (Animationen

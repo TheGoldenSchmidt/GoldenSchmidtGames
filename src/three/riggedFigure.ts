@@ -11,10 +11,13 @@ import { clothing, clothSurface, type Garment } from "./garments";
  * an own cloth layer (see garments.ts), optional comic shading and accessories; "Bolt" and "Glubschi" are own designs built from
  * primitives on the same 65-bone skeleton. All share the clips of the Universal
  * Animation Library 1 and 2 (built by scripts/assets/build-characters.mjs).
+ * Own models ("Wikinger Max") bring their own skeleton and clips (built by
+ * scripts/assets/build-own-figures.mjs); the game states use their nearest clip.
  */
 export type LoopState = "idle" | "jog" | "sprint" | "push" | "air" | "slide" | "dance" | "climb" | "hang" | "crouch" | "crouchWalk" | "drive";
-export type OneShot = "dash" | "hit" | "hitLight" | "jumpStart" | "land" | "slideStart" | "cheer" | "roll" | "punch" | "death";
-const ONE_SHOTS: readonly string[] = ["dash", "hit", "hitLight", "jumpStart", "land", "slideStart", "cheer", "roll", "punch", "death"];
+/** `jump` is a whole jump in place (own models only; the games use jumpStart, air and land). */
+export type OneShot = "dash" | "hit" | "hitLight" | "jumpStart" | "land" | "slideStart" | "cheer" | "roll" | "punch" | "death" | "jump";
+const ONE_SHOTS: readonly string[] = ["dash", "hit", "hitLight", "jumpStart", "land", "slideStart", "cheer", "roll", "punch", "death", "jump"];
 
 type Body = "m" | "f";
 type Letter = "G" | "£";
@@ -44,7 +47,9 @@ interface Human {
   accessories?: ("cap" | "shades" | "emblem" | "mask" | "beanie" | "sneakers")[];
 }
 interface Built { kind: "robot" | "monster" }
-type Spec = Human | Built;
+/** Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png, built from `source` in src/3DModels. */
+interface Own { kind: "own"; file: string; source: string }
+type Spec = Human | Built | Own;
 
 export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
   rig_jonas: { kind: "human", body: "m", skin: "light", hair: "simpleparted", hairColor: 0x6b4423 },
@@ -65,14 +70,32 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
     outfit: { shirt: 0xfff9ed, shorts: "player", legs: "player", shoes: 0xfff9ed, flat: 1 },
     wear: { hoodie: 0xece6da, trim: "player", pants: "player", stripe: 0xfff9ed }, chain: { letter: "£" }, accessories: ["beanie", "sneakers"] },
   rig_bolt: { kind: "robot" },
-  rig_glubschi: { kind: "monster" }
+  rig_glubschi: { kind: "monster" },
+  // Viking with horned helmet, purple jacket and belt bag on an own 21-bone rig (fixed colours).
+  rig_max: { kind: "own", file: "max_hornhelm", source: "Max Hornhelm/Max_Hornhelm.fbx" }
 };
+/**
+ * Own models bring idle, run, jump and punch plus pieces of the jump (jumpStart,
+ * air, land: without the hip rise, the games' physics lifts the figure). Jogging
+ * and sprinting use `run` (`rate` scales the tempo). Every other state stands:
+ * loops use `idle`, one-shots a short standing pose (`STAND`), then the loop resumes.
+ */
+export const OWN_LOOPS: Record<LoopState, { clip: string; rate?: number }> = {
+  idle: { clip: "idle" }, jog: { clip: "run" }, sprint: { clip: "run", rate: 1.3 }, air: { clip: "air" },
+  push: { clip: "idle" }, crouchWalk: { clip: "idle" }, climb: { clip: "idle" }, slide: { clip: "idle" }, hang: { clip: "idle" }, dance: { clip: "idle" }, crouch: { clip: "idle" }, drive: { clip: "idle" }
+};
+export const OWN_SHOTS: Partial<Record<OneShot, string>> = { jump: "jump", jumpStart: "jumpStart", land: "land", punch: "punch" };
+/** Standing as a one-shot (seconds of the idle clip) for actions an own model has no clip for. */
+const STAND = { clip: "stand", seconds: .6 };
+/** The states whose clip is the model's own (not a stand-in), in the order the gallery shows them. */
+export const OWN_SHOWN: { loops: LoopState[]; shots: OneShot[] } = { loops: ["idle", "jog", "air"], shots: ["jump", "jumpStart", "land", "punch"] };
 /** Players without a rigged choice get one of the six base humans by colour slot. */
 export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe"];
 /** The rigged character a player shows: the chosen one, or a base human by slot. */
 export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => isRiggedCharacter(chosen) ? chosen : BASE_HUMANS[((slot % BASE_HUMANS.length) + BASE_HUMANS.length) % BASE_HUMANS.length];
 const HAIRS = ["simpleparted", "buns", "buzzed", "long", "buzzedfemale", "beard"] as const;
 
+export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material> }
 export interface CharacterKit {
   bodies: Record<Body, GLTF>;
   hairs: Record<string, GLTF>;
@@ -80,11 +103,50 @@ export interface CharacterKit {
   rig: T.Object3D;
   clips: T.AnimationClip[];
   textures: Record<string, T.Texture>;
+  /** Own models loaded so far, by file (see `loadCharacterKit`). */
+  own: Record<string, OwnModel>;
+}
+
+const ownPending = new Map<string, Promise<OwnModel>>();
+/** An own model with its palette; fabric is matt, hardware (helmet, buckles) a little glossy. */
+function loadOwn(file: string): Promise<OwnModel> {
+  let request = ownPending.get(file);
+  if (!request) {
+    const base = `${import.meta.env.BASE_URL}models/`;
+    request = Promise.all([new GLTFLoader().loadAsync(`${base}${file}.glb`), new T.TextureLoader().loadAsync(`${base}tex/${file}.png`)])
+      .then(([gltf, map]) => ownModel(gltf.scene, gltf.animations, map));
+    ownPending.set(file, request);
+    request.catch(() => ownPending.delete(file));
+  }
+  return request;
+}
+
+/** An own model from its loaded file: palette materials and the standing one-shot added. */
+export function ownModel(scene: T.Object3D, clips: T.AnimationClip[], map: T.Texture | null): OwnModel {
+  if (map) {
+    // Flat palette cells: no blending between neighbouring colours. UVs keep the source's orientation.
+    map.colorSpace = T.SRGBColorSpace; map.magFilter = map.minFilter = T.NearestFilter; map.generateMipmaps = false;
+  }
+  const materials: Record<string, T.Material> = {
+    fabric: new T.MeshStandardMaterial({ name: "fabric", map, roughness: .78, metalness: 0 }),
+    hardware: new T.MeshStandardMaterial({ name: "hardware", map, roughness: .38, metalness: .15 })
+  };
+  const idle = clips.find(c => c.name === "idle")!;
+  return { scene, clips: [...clips, new T.AnimationClip(STAND.clip, Math.min(STAND.seconds, idle.duration), idle.tracks)], materials };
 }
 
 let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
-/** Loads bodies, hairstyles, clips and textures once (precached by the service worker). */
-export function loadCharacterKit(): Promise<CharacterKit> {
+/**
+ * Loads bodies, hairstyles, clips and textures once (precached by the service worker),
+ * plus the own models of the given characters (each only when one of them is chosen).
+ */
+export async function loadCharacterKit(ids: readonly unknown[] = []): Promise<CharacterKit> {
+  const files = [...new Set(ids.filter(isRiggedCharacter).map(id => RIGGED_SPECS[id]).flatMap(spec => spec.kind === "own" ? [spec.file] : []))];
+  const [kit, ...models] = await Promise.all([loadShared(), ...files.map(loadOwn)]);
+  files.forEach((file, i) => { kit.own[file] = models[i]; });
+  return kit;
+}
+function loadShared(): Promise<CharacterKit> {
   pending ??= (async () => {
     const base = `${import.meta.env.BASE_URL}models/`, gltf = new GLTFLoader(), tex = new T.TextureLoader();
     const texture = async (name: string, color = true) => {
@@ -97,7 +159,7 @@ export function loadCharacterKit(): Promise<CharacterKit> {
     const textures = Object.fromEntries([...names, "outfit_m.png", "outfit_f.png"].map((n, i) => [n, loaded[i]]));
     // Holding on to a ledge: one frame of the climbing cycle (one hand high, feet on the wall).
     const climb = anims.animations.find(c => c.name === "climb"), hang = climb ? T.AnimationUtils.subclip(climb, "hang", 10, 11, 30) : undefined;
-    ready = { bodies: { m, f }, hairs: Object.fromEntries(HAIRS.map((h, i) => [h, hairs[i]])), rig: anims.scene, clips: hang ? [...anims.animations, hang] : anims.animations, textures };
+    ready = { bodies: { m, f }, hairs: Object.fromEntries(HAIRS.map((h, i) => [h, hairs[i]])), rig: anims.scene, clips: hang ? [...anims.animations, hang] : anims.animations, textures, own: {} };
     return ready;
   })().catch(error => { pending = undefined; throw error; });
   return pending;
@@ -487,6 +549,18 @@ function buildParts(kit: CharacterKit, kind: Built["kind"], player: number, mate
   return { model, pelvis };
 }
 
+/** Own model: a copy of the loaded scene with the shared palette materials (fixed colours). */
+function buildOwn(own: OwnModel) {
+  const model = cloneSkinned(own.scene) as T.Object3D;
+  model.traverse(o => {
+    const mesh = o as T.SkinnedMesh;
+    if (!mesh.isMesh) return;
+    mesh.material = own.materials[(mesh.material as T.Material).name] ?? own.materials.fabric;
+    mesh.castShadow = true; mesh.frustumCulled = false;
+  });
+  return { model, pelvis: 1 };
+}
+
 /**
  * Fewer draw calls: rigid parts that follow the same bone and share a material
  * become one mesh (a robot or a hoodie is built from dozens of primitives).
@@ -538,19 +612,27 @@ function clipsFor(kit: CharacterKit, pelvis: number) {
  * `color` is the player colour for clothing and accents.
  */
 export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number): RiggedFigure {
-  const id = riggedIdFor(chosen, slot), spec = RIGGED_SPECS[id], group = new T.Group(), materials: T.Material[] = [];
-  const { model, pelvis } = spec.kind === "human" ? buildHuman(kit, spec, color, materials) : buildParts(kit, spec.kind, color, materials);
+  let id = riggedIdFor(chosen, slot), spec = RIGGED_SPECS[id];
+  // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
+  if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = RIGGED_SPECS[id]; }
+  const group = new T.Group(), materials: T.Material[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
+  const { model, pelvis } = own ? buildOwn(own) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
   mergeStatic(model);
   group.add(model); group.userData.characterId = id;
 
   const mixer = new T.AnimationMixer(model), actions = new Map<string, T.AnimationAction>();
-  for (const clip of clipsFor(kit, pelvis)) {
+  for (const clip of own ? own.clips : clipsFor(kit, pelvis)) {
     const action = mixer.clipAction(clip);
-    if (ONE_SHOTS.includes(clip.name)) { action.setLoop(T.LoopOnce, 1); action.clampWhenFinished = true; }
+    if (ONE_SHOTS.includes(clip.name) || clip.name === STAND.clip) { action.setLoop(T.LoopOnce, 1); action.clampWhenFinished = true; }
     actions.set(clip.name, action);
   }
+  // Game state → action: by name, for own models via their nearest clip.
+  const loopAction = (state: LoopState) => actions.get(own ? OWN_LOOPS[state].clip : state) ?? actions.get("idle")!;
+  const shotAction = (name: OneShot) => actions.get(own ? OWN_SHOTS[name] ?? STAND.clip : name);
   let loop: LoopState = "idle", shot: T.AnimationAction | undefined;
-  actions.get("idle")!.play();
+  // The running state (one-shot before loop), for tests and data attributes.
+  const mark = (name?: OneShot) => { group.userData.animation = name ?? loop; };
+  loopAction("idle").play(); mark();
   // Size and footing from the idle pose (the rest pose is a T-pose): posed vertices of all parts.
   mixer.update(0); model.updateMatrixWorld(true);
   // Antennas, horns and the like (`extra`) sit on top and do not shrink the body.
@@ -563,28 +645,31 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   const fadeTo = (next: T.AnimationAction, from?: T.AnimationAction) => { next.reset().setEffectiveWeight(1).fadeIn(FADE).play(); if (from && from !== next) from.fadeOut(FADE); };
   mixer.addEventListener("finished", event => {
     if (event.action !== shot) return;
-    fadeTo(actions.get(loop)!, shot); shot = undefined;
+    fadeTo(loopAction(loop), shot); shot = undefined; mark();
   });
   return {
     group, height,
     setLoop(state, speed = 1) {
-      const current = actions.get(loop)!, next = actions.get(state) ?? actions.get("idle")!;
-      next.timeScale = state === "jog" || state === "sprint" || state === "crouchWalk" ? Math.max(.6, Math.min(1.8, speed)) : state === "climb" ? Math.max(.4, Math.min(2.5, speed)) : 1;
+      const current = loopAction(loop), next = loopAction(state);
+      // Own models: only running follows the speed; standing stands in at normal tempo.
+      next.timeScale = own && OWN_LOOPS[state].clip !== "run" ? 1 : (state === "jog" || state === "sprint" || state === "crouchWalk" ? Math.max(.6, Math.min(1.8, speed)) : state === "climb" ? Math.max(.4, Math.min(2.5, speed)) : 1) * (own ? OWN_LOOPS[state].rate ?? 1 : 1);
       if (state === loop) return;
-      loop = state;
+      loop = state; if (!shot) mark();
+      // Two states on the same clip (own models: jog and sprint) keep running without a restart.
+      if (next === current) return;
       if (!shot) fadeTo(next, current); else current.fadeOut(FADE);
     },
     play(name, speed = 1, from = 0) {
-      const action = actions.get(name);
+      const action = shotAction(name);
       if (!action) return;
-      const before = shot ?? actions.get(loop);
-      shot = action; fadeTo(action, before);
+      const before = shot ?? loopAction(loop);
+      shot = action; fadeTo(action, before); mark(name);
       action.timeScale = speed; action.time = Math.min(from, action.getClip().duration);
     },
     stopShot() {
       if (!shot) return;
       const ended = shot; shot = undefined;
-      fadeTo(actions.get(loop)!, ended);
+      fadeTo(loopAction(loop), ended); mark();
     },
     // Body animations explain actions (running, being hit), so they also run with reduced motion.
     update(dt) { mixer.update(dt); },
