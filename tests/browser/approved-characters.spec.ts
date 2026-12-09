@@ -79,6 +79,49 @@ test("Animierte und klassische Figuren gemischt: Insel und klassische Arena zeig
   }finally{session.close();}
 });
 
+test("Wikinger Max in der Arena: Stand, Laufen, Sprung mit Landung und ein Schlag über die Touch-Steuerung",async({page},info)=>{
+  test.skip(info.project.name==="desktop","Inselparty ist nur für Smartphones vorgesehen.");
+  test.setTimeout(90000);
+  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
+  const session=await onlineSession(page,false,["rig_max","alpha_morty_smith"],false,"free-minigame",{rounds:1,miniId:"crates"});
+  try{
+    await page.getByRole("button",{name:"Übungsrunde für alle starten",exact:true}).click();
+    const arena=page.locator(".party-action-world");await expect(arena).toHaveAttribute("data-webgl","ready",{timeout:20000});
+    type Actor={id:string;characterId:string;anim?:string;y:number};
+    const max=async()=>(JSON.parse(await arena.getAttribute("data-actors")??"[]") as Actor[]).find(a=>a.id===session.ids[0]);
+    await expect.poll(async()=>(await max())?.characterId).toBe("rig_max");
+    await expect(page.locator(".party-action-countdown")).toHaveCount(0,{timeout:12000});
+    await expect.poll(async()=>(await max())?.anim).toBe("idle");
+    // Every change of Max' animation in the order the arena draws it, with the highest jump.
+    await arena.evaluate((el,id)=>{
+      const log={states:[] as string[],top:0};(window as unknown as {maxLog:typeof log}).maxLog=log;
+      new MutationObserver(()=>{const a=(JSON.parse(el.getAttribute("data-actors")??"[]") as {id:string;anim?:string;y:number}[]).find(x=>x.id===id);if(!a)return;log.top=Math.max(log.top,a.y);if(a.anim&&log.states.at(-1)!==a.anim)log.states.push(a.anim);}).observe(el,{attributes:true,attributeFilter:["data-actors"]});
+    },session.ids[0]);
+    const log=()=>page.evaluate(()=>(window as unknown as {maxLog:{states:string[];top:number}}).maxLog);
+    // Run: hold the stick to the side.
+    const stick=(await page.getByRole("group",{name:"Bewegungsstick"}).boundingBox())!,cx=stick.x+stick.width/2,cy=stick.y+stick.height/2;
+    await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+40,cy,{steps:4});
+    await expect.poll(async()=>(await max())?.anim).toMatch(/^(jog|sprint)$/);
+    await page.screenshot({path:info.outputPath("max-laufen.png")});
+    await page.mouse.up();
+    await expect.poll(async()=>(await max())?.anim).toBe("idle");
+    // Jump: take-off and air pose while the physics lifts him, landing on touch-down, then standing.
+    await page.getByRole("button",{name:"Springen",exact:true}).tap();
+    await page.waitForTimeout(350);await page.screenshot({path:info.outputPath("max-sprung.png")});
+    await expect.poll(async()=>(await log()).states.at(-1),{timeout:4000}).toBe("idle");
+    const jump=await log();
+    expect(jump.states.join(" ")).toContain("idle jumpStart air land idle");
+    expect(jump.top).toBeGreaterThan(.8);
+    // One tap is one punch.
+    await page.getByRole("button",{name:"Schlagen",exact:true}).tap();
+    await page.waitForTimeout(150);await page.screenshot({path:info.outputPath("max-schlag.png")});
+    await expect.poll(async()=>(await log()).states.at(-1),{timeout:4000}).toBe("idle");
+    const states=(await log()).states;
+    expect(states.slice(states.lastIndexOf("land")+1)).toEqual(["idle","punch","idle"]);
+    expect(errors).toEqual([]);
+  }finally{session.close();}
+});
+
 for(const [game,marker] of [["Qwixx",".qwixx-turn"],["Durak",".durak-players"],["Kribbeln",".kribbel-score-strip"]])test(`${game}: Auswahl begleitet lokale Spieler`,async({page})=>{
   await page.emulateMedia({reducedMotion:"reduce"});await page.goto("/");await page.getByRole("button",{name:/Lokal spielen/}).click();
   await page.getByRole("button",{name:new RegExp(`^${game} `)}).first().click();

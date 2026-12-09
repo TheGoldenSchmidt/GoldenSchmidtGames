@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { RiggedCharacterId } from "../../shared/characters";
 import { SceneKit } from "./sceneKit";
-import { characterKit, riggedFigure, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
+import { OWN_SHOTS, RIGGED_SPECS, characterKit, riggedFigure, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
 
 /** What the gallery shows; read every frame. A new `shotSeq` starts `shot` once. */
 export interface GalleryView {
@@ -13,8 +13,11 @@ export interface GalleryView {
 }
 export interface FigureStats { triangles: number; bones: number; meshes: number }
 
-/** Clip lengths in seconds, by clip name (after `loadCharacterKit()`). */
-export const clipDurations = (): Record<string, number> => Object.fromEntries(characterKit().clips.map(clip => [clip.name, clip.duration]));
+/** Clip lengths of a figure in seconds, by clip name (after `loadCharacterKit()` with the figure). */
+export function clipDurations(id: RiggedCharacterId): Record<string, number> {
+  const spec = RIGGED_SPECS[id], clips = spec.kind === "own" ? characterKit().own[spec.file]?.clips ?? [] : characterKit().clips;
+  return Object.fromEntries(clips.map(clip => [clip.name, clip.duration]));
+}
 
 /** Developer gallery: one rigged figure on a small floating island, transparent over the stage's CSS sky. */
 export function createFigureGallery(host: HTMLElement, read: () => GalleryView, events: { onStats: (stats: FigureStats) => void; onShotEnd: (seq: number) => void; onError: () => void }) {
@@ -31,7 +34,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   // The camera rises with the hips (climbing gains 1 m), so the whole body stays in frame.
   let hips: T.Object3D | undefined, rest = 0, rise = 0;
   const hipHeight = () => hips!.getWorldPosition(new T.Vector3()).y;
-  const durations = clipDurations();
+  let durations: Record<string, number> = {}, own = false;
 
   function build(view: GalleryView) {
     // A one-shot that was running ends with its figure.
@@ -44,6 +47,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     figure = riggedFigure(characterKit(), view.id, 0, view.color, 1.65);
     turntable.add(figure.group);
     shown = `${view.id}/${view.color}`; loop = undefined; shotLeft = 0; seq = view.shotSeq;
+    durations = clipDurations(view.id); own = RIGGED_SPECS[view.id].kind === "own";
     host.dataset.character = view.id; host.dataset.shot = "";
     const stats: FigureStats = { triangles: 0, bones: 0, meshes: 0 };
     figure.group.traverse(o => {
@@ -52,11 +56,13 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
       const geometry = mesh.geometry;
       stats.meshes++; stats.triangles += (geometry.index?.count ?? geometry.attributes.position.count) / 3;
     });
-    // Skeleton: every joint below "root" (built figures carry it as plain nodes, humans as bones).
-    figure.group.getObjectByName("root")?.traverse(o => { if (!(o as T.Mesh).isMesh) stats.bones++; });
+    // Skeleton: every joint below "root" (built figures carry it as plain nodes, humans as bones); own models: their bones.
+    const root = figure.group.getObjectByName("root");
+    if (root) root.traverse(o => { if (!(o as T.Mesh).isMesh) stats.bones++; });
+    else figure.group.traverse(o => { if ((o as T.Bone).isBone) stats.bones++; });
     events.onStats(stats);
     figure.group.updateMatrixWorld(true);
-    hips = figure.group.getObjectByName("pelvis"); rest = hips ? hipHeight() : 0; rise = 0;
+    hips = figure.group.getObjectByName("pelvis") ?? figure.group.getObjectByName("Hips"); rest = hips ? hipHeight() : 0; rise = 0;
   }
 
   const render = (now: number) => {
@@ -67,7 +73,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     if (view.loop !== loop) { fig.setLoop(view.loop); loop = view.loop; host.dataset.loop = view.loop; }
     if (view.shotSeq !== seq) {
       seq = view.shotSeq;
-      if (view.shot) { fig.play(view.shot); shotLeft = durations[view.shot] ?? 0; host.dataset.shot = view.shot; }
+      if (view.shot) { fig.play(view.shot); shotLeft = durations[(own ? OWN_SHOTS[view.shot] : view.shot) ?? ""] ?? 0; host.dataset.shot = view.shot; }
       if (!shotLeft) { host.dataset.shot = ""; events.onShotEnd(seq); }
     }
     if (shotLeft > 0 && (shotLeft -= step) <= 0) { host.dataset.shot = ""; events.onShotEnd(seq); }
