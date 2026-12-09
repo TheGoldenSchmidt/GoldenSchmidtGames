@@ -84,3 +84,7 @@ Das Burgfeld zeigt die verdeckte Aufstellung von oben. Beim Enthüllen wechselt 
 ## Letzter Stich
 
 Zwei bis neun Plätze an einem Gerät, freie Plätze übernehmen Bots. Drillinge, Vierlinge und Asspaare kommen aus dem Spiel. Die höchste übrige Auslage nimmt die verbleibenden Karten auf. Sind alle Auslagen entfernt, eröffnet die höchste gespielte Kombination. Ab Ende der siebten Runde gewinnt eine leere Hand. Bei mehreren leeren Händen zählt die umgekehrte Ausspielreihenfolge. Die vollständigen Regeln stehen im Spiel unter „?“.
+
+## Die Fünf Wege
+
+Lokales Strategiespiel gegen den Bot. Beide Armeen besetzen fünf Wege mit je elf Soldaten, zwei Bannerträgern, einem Spion und einem Späher pro Armee. Die eigenen Prioritäten bestimmen die Siegespunkte der Wege. Best of 1, 3 oder 5 endet mit dem ersten, zweiten oder dritten Partiesieg einer Seite. Unentschiedene Partien zählen für keine Seite.

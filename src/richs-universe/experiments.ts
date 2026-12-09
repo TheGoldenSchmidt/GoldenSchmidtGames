@@ -51,5 +51,11 @@ export const EXPERIMENTS: UniverseExperiment[] = [
     title: "Letzter Stich",
     detail: "Werde deine Karten los, bevor du den Stich nehmen musst",
     component: lazy(() => import("./experiments/letzter-stich/LetzterStich"))
+  },
+  {
+    id: "die-fuenf-wege",
+    title: "Die Fünf Wege",
+    detail: "Führe deine Armee über fünf Wege zum Seriensieg",
+    component: lazy(() => import("./experiments/die-fuenf-wege/FuenfWege"))
   }
 ];
