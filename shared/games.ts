@@ -35,6 +35,15 @@ export const GAMES: GameDefinition[] = [
     status: "ready"
   },
   {
+    id: "reihen-spiel",
+    name: "Das Reihen Spiel",
+    shortDescription: "Verteilt 13 Figuren verdeckt auf drei Linien und gewinnt die meisten.",
+    minPlayers: 2,
+    maxPlayers: 2,
+    status: "ready",
+    onlineOnly: true
+  },
+  {
     id: "binokel",
     name: "Binokel",
     shortDescription: "Reizen, melden und mit dem richtigen Trumpf Stiche sammeln.",

@@ -8,7 +8,8 @@ sechs Farbwürfel. Bei Inselparty fliegt die Kamera auf eine kleine Insel mit
 Hafen, Palmen und Spielfeldern zu.
 
 Freies Minispiel und Schlag den GoldenSchmidt öffnen unmittelbar die
-Minispielanleitung beziehungsweise die Einsatzauswahl. Nach der Bereitschaft
+Minispielanleitung beziehungsweise die Einsatzauswahl. Das Reihen Spiel beginnt
+ohne Intro direkt mit der Aufstellung. Nach der Bereitschaft
 beginnt die Arena mit ihrem gemeinsamen Drei-Sekunden-Countdown.
 
 ## Gestaltung

@@ -79,6 +79,8 @@ Gegen den Bot spielt eine Person allein. Der Bot verteilt seine Figuren zufälli
 
 Das Burgfeld zeigt die verdeckte Aufstellung von oben. Beim Enthüllen wechselt die Ansicht zur bronzenen Burg. Auf jedem Weg treffen die Ritter paarweise aufeinander. Bei reduzierter Bewegung erscheint das Ergebnis sofort.
 
+**Online auf zwei Handys:** Unter „Online spielen“ → „Raum erstellen“ steht Das Reihen Spiel als reguläres Spiel für genau zwei Personen; der Host wählt in der Lobby Stufe 1 oder 2. Beide stellen gleichzeitig auf dem eigenen Handy auf, ohne Weitergeben. Danach darf jede Person die nächste Linie enthüllen; beide Handys zeigen dasselbe, und die eigene Seite steht jeweils als Bronze vorne. Bei Gleichstand wählen beide geheim Schere, Stein, Papier. Regeln und Sichtschutz: [`shared/reihenSpiel.ts`](../../shared/reihenSpiel.ts), Ansicht: [`ReihenSpielGameScreen.tsx`](../screens/ReihenSpielGameScreen.tsx). Die Online-Fassung verwendet `Burgfeld.tsx`, `dasReihenSpiel.css` und `burg.webp` aus diesem Ordner; Änderungen daran wirken auch online. Dann zusätzlich `npm run test:screens` und `npm run test:browser -- tests/browser/reihen-spiel.spec.ts` ausführen.
+
 ## Letzter Stich
 
 Zwei bis neun Plätze an einem Gerät, freie Plätze übernehmen Bots. Drillinge, Vierlinge und Asspaare kommen aus dem Spiel. Die höchste übrige Auslage nimmt die verbleibenden Karten auf. Sind alle Auslagen entfernt, eröffnet die höchste gespielte Kombination. Ab Ende der siebten Runde gewinnt eine leere Hand. Bei mehreren leeren Händen zählt die umgekehrte Ausspielreihenfolge. Die vollständigen Regeln stehen im Spiel unter „?“.
