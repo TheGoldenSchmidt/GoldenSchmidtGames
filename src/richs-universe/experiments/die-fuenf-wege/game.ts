@@ -50,9 +50,9 @@ function player(bot: boolean) {
     prioritySwap: true,
   };
 }
-export function newRound() {
+export function newRound(twoPlayers = false) {
   return {
-    players: [player(false), player(true)],
+    players: [player(false), player(!twoPlayers)],
     step: -1,
     events: [] as string[],
   };
