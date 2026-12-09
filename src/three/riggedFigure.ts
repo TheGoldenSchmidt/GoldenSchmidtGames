@@ -96,6 +96,17 @@ export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId =>
 const HAIRS = ["simpleparted", "buns", "buzzed", "long", "buzzedfemale", "beard"] as const;
 
 export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material> }
+/**
+ * Another set of clips for an own model (the gallery compares animation styles): named like
+ * the model's own clips (`OWN_LOOPS`/`OWN_SHOTS` apply), or `byState` after the game states
+ * like the clips of the shared kit. Missing states stand, as for the model's own clips.
+ */
+export interface ClipSet { clips: T.AnimationClip[]; byState: boolean }
+/** Clips plus the standing one-shot cut from their `idle`. */
+export const withStand = (clips: T.AnimationClip[]) => {
+  const idle = clips.find(c => c.name === "idle")!;
+  return [...clips, new T.AnimationClip(STAND.clip, Math.min(STAND.seconds, idle.duration), idle.tracks)];
+};
 export interface CharacterKit {
   bodies: Record<Body, GLTF>;
   hairs: Record<string, GLTF>;
@@ -131,8 +142,7 @@ export function ownModel(scene: T.Object3D, clips: T.AnimationClip[], map: T.Tex
     fabric: new T.MeshStandardMaterial({ name: "fabric", map, roughness: .78, metalness: 0 }),
     hardware: new T.MeshStandardMaterial({ name: "hardware", map, roughness: .38, metalness: .15 })
   };
-  const idle = clips.find(c => c.name === "idle")!;
-  return { scene, clips: [...clips, new T.AnimationClip(STAND.clip, Math.min(STAND.seconds, idle.duration), idle.tracks)], materials };
+  return { scene, clips: withStand(clips), materials };
 }
 
 let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
@@ -609,9 +619,10 @@ function clipsFor(kit: CharacterKit, pelvis: number) {
 /**
  * A player's character, `height` world units tall, facing +Z. `chosen` is the
  * selected character (rigged ids only; others fall back to a base human by slot);
- * `color` is the player colour for clothing and accents.
+ * `color` is the player colour for clothing and accents. `style` replaces an own model's clips
+ * (with `withStand` added); its size still follows the model's own standing pose.
  */
-export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number): RiggedFigure {
+export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number, style?: ClipSet): RiggedFigure {
   let id = riggedIdFor(chosen, slot), spec = RIGGED_SPECS[id];
   // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
   if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = RIGGED_SPECS[id]; }
@@ -621,26 +632,31 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   group.add(model); group.userData.characterId = id;
 
   const mixer = new T.AnimationMixer(model), actions = new Map<string, T.AnimationAction>();
-  for (const clip of own ? own.clips : clipsFor(kit, pelvis)) {
+  // Own models map game states to their clip names, unless a style names its clips by state.
+  const mapped = Boolean(own) && !(style?.byState);
+  for (const clip of own ? style?.clips ?? own.clips : clipsFor(kit, pelvis)) {
     const action = mixer.clipAction(clip);
     if (ONE_SHOTS.includes(clip.name) || clip.name === STAND.clip) { action.setLoop(T.LoopOnce, 1); action.clampWhenFinished = true; }
     actions.set(clip.name, action);
   }
-  // Game state → action: by name, for own models via their nearest clip.
-  const loopAction = (state: LoopState) => actions.get(own ? OWN_LOOPS[state].clip : state) ?? actions.get("idle")!;
-  const shotAction = (name: OneShot) => actions.get(own ? OWN_SHOTS[name] ?? STAND.clip : name);
+  // Game state → action: by name, for own models via their nearest clip; what is missing stands.
+  const loopAction = (state: LoopState) => actions.get(mapped ? OWN_LOOPS[state].clip : state) ?? actions.get("idle")!;
+  const shotAction = (name: OneShot) => actions.get(mapped ? OWN_SHOTS[name] ?? STAND.clip : name) ?? (own ? actions.get(STAND.clip) : undefined);
   let loop: LoopState = "idle", shot: T.AnimationAction | undefined;
   // The running state (one-shot before loop), for tests and data attributes.
   const mark = (name?: OneShot) => { group.userData.animation = name ?? loop; };
-  loopAction("idle").play(); mark();
   // Size and footing from the idle pose (the rest pose is a T-pose): posed vertices of all parts.
-  mixer.update(0); model.updateMatrixWorld(true);
+  // Another style keeps the size the model has with its own clips.
+  const measure = own && style ? mixer.clipAction(own.clips.find(c => c.name === "idle")!) : loopAction("idle");
+  measure.play(); mixer.update(0); model.updateMatrixWorld(true);
   // Antennas, horns and the like (`extra`) sit on top and do not shrink the body.
   const bounds = new T.Box3(), piece = new T.Box3();
   model.traverse(o => { const mesh = o as T.Mesh; if (mesh.isMesh && !mesh.userData.extra && (mesh.material as T.Material).side !== T.BackSide) bounds.union(piece.setFromObject(mesh, true)); });
   const tall = bounds.isEmpty() ? 1.7 : bounds.max.y - bounds.min.y;
   model.scale.multiplyScalar(height / tall);
   model.position.y -= (bounds.isEmpty() ? 0 : bounds.min.y) * height / tall;
+  if (measure !== loopAction("idle")) { measure.stop(); mixer.uncacheAction(measure.getClip()); }
+  loopAction("idle").play(); mark();
 
   const fadeTo = (next: T.AnimationAction, from?: T.AnimationAction) => { next.reset().setEffectiveWeight(1).fadeIn(FADE).play(); if (from && from !== next) from.fadeOut(FADE); };
   mixer.addEventListener("finished", event => {
@@ -652,7 +668,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
     setLoop(state, speed = 1) {
       const current = loopAction(loop), next = loopAction(state);
       // Own models: only running follows the speed; standing stands in at normal tempo.
-      next.timeScale = own && OWN_LOOPS[state].clip !== "run" ? 1 : (state === "jog" || state === "sprint" || state === "crouchWalk" ? Math.max(.6, Math.min(1.8, speed)) : state === "climb" ? Math.max(.4, Math.min(2.5, speed)) : 1) * (own ? OWN_LOOPS[state].rate ?? 1 : 1);
+      next.timeScale = mapped && OWN_LOOPS[state].clip !== "run" ? 1 : (state === "jog" || state === "sprint" || state === "crouchWalk" ? Math.max(.6, Math.min(1.8, speed)) : state === "climb" ? Math.max(.4, Math.min(2.5, speed)) : 1) * (mapped ? OWN_LOOPS[state].rate ?? 1 : 1);
       if (state === loop) return;
       loop = state; if (!shot) mark();
       // Two states on the same clip (own models: jog and sprint) keep running without a restart.

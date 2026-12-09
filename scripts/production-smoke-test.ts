@@ -54,6 +54,9 @@ try {
     assert.ok(workerSource.includes(`models/${file}`),`Figurendatei ${file} muss im PWA-Cache liegen`);
     const response=await fetch(`${origin}/models/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>500);
   }
+  // Animation styles of the prototype figure: developer gallery only, delivered on demand and never precached.
+  assert.ok(!workerSource.includes("models/lab/"),"Laborclips gehören nicht in den PWA-Cache");
+  for(const file of ["max_hornhelm.claude.glb","max_hornhelm.quaternius.glb"]){const response=await fetch(`${origin}/models/lab/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>10000);}
   for(const response of await Promise.all(worldModules.map(module=>fetch(`${origin}/${module}`)))){
     assert.equal(response.status,200);assert.match(response.headers.get("content-type")??"",/javascript/);assert.ok((await response.text()).length>1000);
   }

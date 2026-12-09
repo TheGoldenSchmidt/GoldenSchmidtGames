@@ -4,7 +4,9 @@ import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterId, characterPortrait, isCharacterId, isRiggedCharacter } from "../shared/characters";
-import { OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, ownModel, riggedFigure, riggedIdFor, type CharacterKit } from "../src/three/riggedFigure";
+import { OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
+import { ANIMATION_STYLES } from "../src/three/animationStyles";
+import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { access } from "node:fs/promises";
 import { getFigure,preloadFigures } from "../src/figures/catalog";
@@ -81,6 +83,38 @@ for(const [id,spec] of Object.entries(RIGGED_SPECS)){
   let top=0;fig.setLoop("idle");fig.update(1);fig.play("jump");for(let i=0;i<40;i++){fig.update(1/30);top=Math.max(top,at(hips).y);}
   assert.ok(top>standHip+.1,`${id}: Jubeln springt aus eigener Kraft`);
   fig.dispose();
+
+  // Animationsstile (Galerie, node scripts/assets/build-max-styles.mjs): die Clips des Modells zuerst, dann Laborsätze aus models/lab/.
+  const styles=ANIMATION_STYLES[id as keyof typeof ANIMATION_STYLES]??[];
+  if(!styles.length)continue;
+  assert.ok(!styles[0].file&&!styles[0].byState,`${id}: erster Stil sind die Clips des Modells`);
+  const bones=new Set<string>();gltf.scene.traverse(o=>{if((o as T.Bone).isBone)bones.add(o.name);});
+  for(const style of styles.slice(1)){
+    assert.match(style.file!,/^lab\/[a-z_]+\.[a-z]+\.glb$/,`${id}/${style.id}: Datei in models/lab/ (nicht vorgeladen)`);
+    const labBytes=await readFile(new URL(`../public/models/${style.file}`,import.meta.url));
+    const lab=await new GLTFLoader().parseAsync(labBytes.buffer.slice(labBytes.byteOffset,labBytes.byteOffset+labBytes.byteLength),"");
+    const set=new Map(lab.animations.map(c=>[c.name,c]));
+    for(const clip of lab.animations)for(const track of clip.tracks)assert.ok(bones.has(track.name.split(".")[0]),`${id}/${style.id}: ${track.name} trifft einen Knochen`);
+    // Gleiche Clipnamen wie das Modell, oder (byState) jeder Spielzustand wie beim Basisskelett.
+    const wanted=style.byState?[...RIGGED_LOOPS.map(a=>a.clip as string),...RIGGED_SHOTS.map(a=>a.clip as string).filter(c=>c!=="jump")]:[...clips.keys()];
+    for(const clip of wanted)assert.ok(set.has(clip),`${id}/${style.id}: Clip ${clip}`);
+    if(!style.byState){
+      const labHip=(name:string)=>{const track=set.get(name)!.tracks.find(t=>t.name.endsWith(".position"))!,up=[0,1,2].reduce((a,k)=>Math.abs(track.values[k])>Math.abs(track.values[a])?k:a,0);return track.values.filter((_,i)=>i%3===up);};
+      assert.ok(Math.max(...labHip("jump"))>labHip("idle")[0]+.15,`${id}/${style.id}: ganzer Sprung hebt die Hüfte`);
+      for(const piece of ["jumpStart","air","land"])assert.ok(Math.max(...labHip(piece))<=labHip("idle")[0]+1e-6,`${id}/${style.id}: ${piece} ohne Hüfthub`);
+    }
+    // Als Figur: gleiche Größe wie mit den eigenen Clips, Füße am Boden; vorhandene Zustände spielen, fehlende stehen.
+    const styled=riggedFigure(kit,id,0,0xff0000,1.65,{clips:withStand(lab.animations),byState:style.byState});
+    const sb=()=>{styled.group.updateMatrixWorld(true);return new T.Box3().setFromObject(styled.group,true);},sh=styled.group.getObjectByName("Hips")!;
+    const standing=sb(),standY=at(sh).y;
+    assert.ok(Math.abs(standing.min.y)<.03&&Math.abs(standing.max.y-standing.min.y-1.65)<.06,`${id}/${style.id}: Größe und Bodenkontakt`);
+    const plays=(state:LoopState)=>{styled.setLoop(state);styled.update(.6);return Math.abs(at(sh).y-standY)>.05;};
+    if(style.byState){assert.ok(plays("crouch"),`${id}/${style.id}: Hocken senkt die Hüfte`);assert.ok(plays("drive"),`${id}/${style.id}: Fahren sitzt`);}
+    else{for(const state of ["crouch","drive","climb"] as LoopState[])assert.ok(!plays(state),`${id}/${style.id}: ${state} steht`);}
+    styled.setLoop("idle");styled.update(1);
+    for(const shot of ["punch","jumpStart","land",...(style.byState?["roll","hit"]:["hit"])] as OneShot[]){styled.play(shot);styled.update(.1);assert.equal(styled.group.userData.animation,shot,`${id}/${style.id}: ${shot}`);styled.update(3);}
+    styled.dispose();
+  }
 }
 for(const entry of CHARACTERS){
   const data=getFigure(entry.id),snapshot=JSON.stringify(data),built=buildFigure({...data.visual,height:.8},{useGeometryCache:false});
