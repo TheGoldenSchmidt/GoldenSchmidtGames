@@ -4,7 +4,7 @@ import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterId, characterPortrait, isCharacterId, isRiggedCharacter } from "../shared/characters";
-import { OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
+import { FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, isLabFigure, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
 import { ANIMATION_STYLES } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -38,16 +38,29 @@ assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,25,"Namen sind eindeuti
 // Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen einen Menschen je Farbplatz.
 assert.equal(riggedIdFor("rig_bolt",3),"rig_bolt");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_amara");assert.equal(riggedIdFor(undefined,7),"rig_amara");
 
-// Eigene Modelle (Wikinger Max): eigene Clips, jeder Spielzustand auf einem vorhandenen Clip, Sprungteile ohne Hüfthub.
-for(const [id,spec] of Object.entries(RIGGED_SPECS)){
+// Entwürfe (Wikinger Max von Claude): nur in der Galerie, weder wählbar noch in Unity; im Spiel ein Basismensch.
+const figureJs=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8");
+for(const {id} of LAB_FIGURES){
+  assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isCharacterId(id)&&!isRiggedCharacter(id),`${id}: nicht wählbar`);
+  assert.equal(riggedIdFor(id,1),"rig_amara",`${id}: im Spiel ein Basismensch`);
+  assert.ok(!figureJs.includes(id),`${id}: nicht in Unity`);
+  await access(new URL(`../public/characters/lab/${id}.png`,import.meta.url));
+  const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
+}
+assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
+
+// Eigene Modelle (Wikinger Max und Entwürfe): eigene Clips, jeder Spielzustand auf einem vorhandenen Clip, Sprungteile ohne Hüfthub.
+const maxBones:string[]=[];
+for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   if(spec.kind!=="own")continue;
   const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
-  await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));await access(new URL(`../src/3DModels/${spec.source}`,import.meta.url));
+  await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));await access(new URL(`../${spec.source}`,import.meta.url));
   const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
   const clips=new Map(gltf.animations.map(c=>[c.name,c]));
   for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.values(OWN_SHOTS),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
   // Unity: dieselbe Figur mit einem Material (Kontur als zweites Material), Prefab und Zulassung in Figure.Spawn.
   const unity=`../unity/GoldenSchmidtUnity/Assets/GSG`;
+  if(!isLabFigure(id)){
   const unityBytes=await readFile(new URL(`${unity}/Models/${spec.file}.glb`,import.meta.url));
   const unityJson=JSON.parse(unityBytes.subarray(20,20+unityBytes.readUInt32LE(12)).toString("utf8")) as {animations:{name:string}[];materials:{name:string}[]};
   assert.deepEqual(unityJson.animations.map(a=>a.name).sort(),[...clips.keys()].sort(),`${id}: Unity-Clips wie in der App (node scripts/assets/build-own-figures.mjs)`);
@@ -55,6 +68,7 @@ for(const [id,spec] of Object.entries(RIGGED_SPECS)){
   assert.ok((await readFile(new URL(`${unity}/Models/tex/${spec.file}.png`,import.meta.url))).equals(await readFile(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url))),`${id}: Unity-Palette aktuell`);
   await access(new URL(`${unity}/Resources/GSG/Figures/${id}.prefab`,import.meta.url));
   assert.match(await readFile(new URL(`${unity}/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8"),new RegExp(`OwnIds = \\{[^}]*"${id}"`),`${id}: in Figure.OwnIds`);
+  }
   assert.deepEqual(OWN_SHOWN.loops.map(state=>OWN_LOOPS[state].clip),["idle","run","air"]);
   // Was das Modell nicht hat, steht: Dauerzustände auf idle, Einmal-Aktionen ohne eigenen Clip als kurzes Stehen.
   for(const [state,{clip}] of Object.entries(OWN_LOOPS))assert.equal(clip,state==="jog"||state==="sprint"?"run":state==="air"?"air":"idle",`${id}: ${state}`);
@@ -65,6 +79,9 @@ for(const [id,spec] of Object.entries(RIGGED_SPECS)){
   const skinned:T.SkinnedMesh[]=[];gltf.scene.traverse(o=>{if((o as T.SkinnedMesh).isSkinnedMesh)skinned.push(o as T.SkinnedMesh);});
   const joints=skinned[0].skeleton.bones,parentOf=(name:string)=>joints.find(b=>b.name===name)?.parent?.name;
   assert.equal(joints[0].name,"Root",`${id}: Bodenknochen zuerst`);assert.equal(joints.length,27,`${id}: 27 Knochen`);
+  // Entwürfe auf Max' Skelett: dieselben Knochen an denselben Eltern, damit seine Clips und Stile passen (sie binden per Name).
+  const tree=joints.map(b=>`${parentOf(b.name)??"-"}>${b.name}`).sort();
+  if(id==="rig_max")maxBones.push(...tree);else if(spec.skeleton)assert.deepEqual(tree,maxBones,`${id}: Skelett von Wikinger Max`);
   assert.equal(parentOf("Hips"),"Root");assert.equal(parentOf("UpperChest"),"Chest");
   for(const name of ["Neck","ShoulderL","ShoulderR"])assert.equal(parentOf(name),"UpperChest",`${id}: ${name} am oberen Rückenknochen`);
   for(const side of ["L","R"])for(const piece of ["Thumb","Fingers"]){

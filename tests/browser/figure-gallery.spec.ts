@@ -31,9 +31,10 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-loop", "idle");
   await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
   const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
-  await expect(picks).toHaveCount(12);
+  await expect(picks).toHaveCount(13);
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
+  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)"]);
   await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
   // All clips of anims.glb are listed with their length and can be played.
@@ -74,7 +75,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(page.locator(".figure-facts")).toContainText("Eigener Entwurf");
   // Own model: only its own clips (from max_hornhelm.glb); a running state it lacks falls back to standing.
   await page.getByRole("button", { name: "Normales Tempo" }).tap();
-  await page.getByRole("button", { name: "Wikinger Max" }).tap();
+  await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_max");
   await expect(stage).toHaveAttribute("data-loop", "idle");
   await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen"]);
@@ -127,9 +128,27 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await styles.getByRole("button", { name: "Codex" }).tap();
   await expect(stage).toHaveAttribute("data-style", "codex");
   await expect(stage).toHaveAttribute("data-loop", "idle");
+  // Design variant by Claude: loads on first pick, same skeleton and styles, gallery only.
+  await page.getByRole("button", { name: "Wikinger Max (Claude)" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "lab_max_claude", { timeout: 20000 });
+  await expect(page.getByRole("button", { name: "Wikinger Max (Claude)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".figure-facts")).toContainText("Nur in dieser Galerie");
+  await expect(page.locator(".figure-facts")).toContainText("Eigener Entwurf von Claude");
+  await expect(page.locator(".figure-facts")).toContainText("27 Knochen");
+  await expect(styles.getByRole("button")).toHaveText(["Codex", "Claude", "Quaternius"]);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Schlagen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "punch");
+  await styles.getByRole("button", { name: "Quaternius" }).tap();
+  await expect(stage).toHaveAttribute("data-style", "quaternius");
+  await expect(stage).toHaveAttribute("data-character", "lab_max_claude");
+  await page.getByRole("button", { name: /^Jubeln/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "cheer");
+  await page.screenshot({ path: info.outputPath("galerie-max-entwurf-claude.png") });
+  await styles.getByRole("button", { name: "Codex" }).tap();
   await page.getByRole("button", { name: "Bolt" }).tap();
   await expect(styles).toHaveCount(0);
-  await page.getByRole("button", { name: "Wikinger Max" }).tap();
+  await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_max");
 
   await page.setViewportSize({ width: 320, height: 640 });
@@ -141,7 +160,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
 
   // Without WebGL the portrait stands in; the list stays usable.
   await stage.locator("canvas").evaluate(canvas => (canvas as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
-  await expect(page.getByRole("img", { name: "Wikinger Max" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Wikinger Max", exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toContainText("nicht verfügbar");
   await page.getByRole("button", { name: "MC Goldie" }).tap();
   await expect(page.getByRole("img", { name: "MC Goldie" })).toBeVisible();

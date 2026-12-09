@@ -51,6 +51,7 @@
   border-radius:50%; background:#55422b; color:#ffe397; font-size:.7rem; box-shadow:0 0 0 2px #ffe6ac;
 }
 .figure-pick:active { transform:translateY(1px); }
+.figure-pick[aria-busy="true"] img { opacity:.55; }
 
 .figure-gallery__panels {
   flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:grid; align-content:start; gap:14px;
