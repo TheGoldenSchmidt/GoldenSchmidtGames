@@ -6,7 +6,7 @@ import { RIGGED_LOOPS, RIGGED_SHOTS, animationName } from "../figures/riggedAnim
 import { BASE_HUMANS, FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LoopState, type OneShot } from "../three/riggedFigure";
 import { loadAnimationStyle, stylesOf, type AnimationStyle } from "../three/animationStyles";
 import { PLAYER_COLORS } from "../three/sceneKit";
-import { clipDurations, createFigureGallery, type FigureStats, type GalleryView } from "../three/figureGallery";
+import { ZOOM_MAX, clipDurations, createFigureGallery, type FigureStats, type GalleryView } from "../three/figureGallery";
 import "../styles/figureGallery.css";
 
 /** Designed figures first (MC Goldie, Lil Schmidt, …), then design variants (gallery only), then the six base humans. */
@@ -22,6 +22,9 @@ const EXTRAS: Record<string, string> = { cap: "Cap", shades: "Sonnenbrille", emb
 const nameOf = (id: FigureId) => (RIGGED_CHARACTERS.find(c => c.id === id) ?? LAB_FIGURES.find(f => f.id === id))!.name;
 /** Portraits of design variants lie in characters/lab/ (not precached). */
 const portraitOf = (id: FigureId) => isLabFigure(id) ? `/characters/lab/${id}.png` : characterPortrait(id);
+/** Zoom buttons step by this factor; just above 1 snaps back to the whole figure. */
+const ZOOM_STEP = 1.8;
+const clampZoom = (value: number) => { const zoom = Math.min(ZOOM_MAX, Math.max(1, value)); return zoom < 1.03 ? 1 : zoom; };
 const seconds = (value: number) => value < .1 ? "Pose" : `${value.toFixed(1).replace(".", ",")} s`;
 
 /** The animations a figure brings in a style: game state, clip name in its file and the file. */
@@ -68,14 +71,21 @@ export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [angle, setAngle] = useState(.35);
+  // Zoom stays when another figure is picked, so faces can be compared at the same size.
+  const [zoom, setZoom] = useState(1);
+  const [lift, setLift] = useState(0);
   const [mode, setMode] = useState<"loading" | "ready" | "flat">("loading");
   const [stats, setStats] = useState<FigureStats>();
   const [reduce, setReduce] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const wantedStyle = useRef(""), wantedFigure = useRef<FigureId>(id), host = useRef<HTMLDivElement>(null), drag = useRef<{ x: number; angle: number }>(undefined), shots = useRef(0);
+  const wantedStyle = useRef(""), wantedFigure = useRef<FigureId>(id), host = useRef<HTMLDivElement>(null), shots = useRef(0);
+  // One finger turns the figure (sideways) or, zoomed in, moves the view (up and down); two fingers zoom.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const drag = useRef<{ x: number; y: number; angle: number; lift: number; axis?: "turn" | "lift" }>(undefined), pinch = useRef<{ spread: number; zoom: number }>(undefined);
   const view = useRef<GalleryView>(undefined as unknown as GalleryView);
   const styles = stylesOf(id), style = styles.find(s => s.id === styleId) ?? styles[0], clips = style?.file ? sets[style.id] : undefined;
-  view.current = { id, color: PLAYER_COLORS[color], loop, style: style?.id ?? "", clips, shot: shot?.clip, shotSeq: shots.current, angle, dragging: Boolean(drag.current), reduce, paused, speed };
+  view.current = { id, color: PLAYER_COLORS[color], loop, style: style?.id ?? "", clips, shot: shot?.clip, shotSeq: shots.current, angle, dragging: Boolean(drag.current || pinch.current), reduce, zoom, lift, paused, speed };
 
+  useEffect(() => { if (zoom === 1) setLift(0); }, [zoom]);
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)"), change = () => setReduce(media.matches);
     media.addEventListener("change", change); return () => media.removeEventListener("change", change);
@@ -121,8 +131,31 @@ export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
       if (wantedStyle.current === next.id) apply();
     }, () => { if (wantedStyle.current === next.id) setStyleLoad({ id: next.id, failed: true }); });
   };
-  const grab = (event: PointerEvent<HTMLDivElement>) => { if (event.button !== 0) return; drag.current = { x: event.clientX, angle }; event.currentTarget.setPointerCapture(event.pointerId); };
-  const release = () => { drag.current = undefined; };
+  const spread = () => { const [a, b] = [...pointers.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const grab = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size === 2) { drag.current = undefined; pinch.current = { spread: Math.max(1, spread()), zoom }; }
+    else if (pointers.current.size === 1) drag.current = { x: event.clientX, y: event.clientY, angle, lift };
+  };
+  const slide = (event: PointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch.current) { if (pointers.current.size === 2) setZoom(clampZoom(pinch.current.zoom * spread() / pinch.current.spread)); return; }
+    const d = drag.current;
+    if (!d) return;
+    const dx = event.clientX - d.x, dy = event.clientY - d.y;
+    d.axis ??= Math.hypot(dx, dy) < 6 ? undefined : zoom > 1 && Math.abs(dy) > Math.abs(dx) ? "lift" : "turn";
+    if (d.axis === "turn") setAngle(d.angle + dx * .012);
+    // The stage shows about 2.7 m of height without zoom: the view follows the finger.
+    if (d.axis === "lift") setLift(Math.min(.4, Math.max(-1.4, d.lift + dy * 2.7 / (zoom * Math.max(1, event.currentTarget.clientHeight)))));
+  };
+  const release = (event: PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(event.pointerId);
+    if (pointers.current.size < 2) pinch.current = undefined;
+    if (!pointers.current.size) drag.current = undefined;
+  };
 
   return <main className="page iw-menu figure-gallery" data-mode={mode}>
     <IslandWorld/>
@@ -130,7 +163,7 @@ export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
     <div className="figure-gallery__layout">
       <section className="figure-stage" aria-label="Bühne">
         <div className="figure-stage__canvas" ref={host} role="img" aria-label={`3D-Ansicht: ${name}`} hidden={mode === "flat"}
-          onPointerDown={grab} onPointerMove={event => { if (drag.current) setAngle(drag.current.angle + (event.clientX - drag.current.x) * .012); }} onPointerUp={release} onPointerCancel={release}/>
+          onPointerDown={grab} onPointerMove={slide} onPointerUp={release} onPointerCancel={release} onWheel={event => setZoom(z => clampZoom(z * Math.exp(-event.deltaY * .002)))}/>
         {mode === "flat" && <img className="figure-stage__portrait" src={portraitOf(id)} alt={name}/>}
         <p className="figure-stage__now" role="status"><strong>{name}</strong><span>{mode === "loading" ? "Figuren werden geladen …" : mode === "flat" ? "3D-Ansicht auf diesem Gerät nicht verfügbar"
           : figureLoad ? figureLoad.failed ? `${nameOf(figureLoad.id)} ließ sich nicht laden. Verbindung prüfen und erneut tippen.` : `${nameOf(figureLoad.id)} wird geladen …`
@@ -142,6 +175,10 @@ export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
           </div>
         </div>
         <button className="figure-tool figure-stage__turn" disabled={!live} onClick={() => setAngle(a => a + Math.PI / 2)}>Drehen</button>
+        <div className="figure-zoom" role="group" aria-label="Zoom">
+          <button className="figure-tool" disabled={!live || zoom >= ZOOM_MAX} aria-label="Heranzoomen" onClick={() => setZoom(z => clampZoom(z * ZOOM_STEP))}>+</button>
+          <button className="figure-tool" disabled={!live || zoom <= 1} aria-label="Herauszoomen" onClick={() => setZoom(z => clampZoom(z / ZOOM_STEP))}>−</button>
+        </div>
       </section>
 
       <div className="figure-strip" role="group" aria-label="Figur wählen">
