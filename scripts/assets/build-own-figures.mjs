@@ -152,8 +152,14 @@ for (const figure of OWN_FIGURES) {
   const { scene, clips, triangles, vertices } = await build(figure);
   const exportGlb = () => new GLTFExporter().parseAsync(scene, { binary: true, animations: clips, onlyVisible: false });
   const glb = await exportGlb();
-  // Unity: one primitive with one material; the toon look ignores roughness and metal.
-  scene.traverse(o => { if (o.isSkinnedMesh) { o.geometry.clearGroups(); o.material = new T.MeshStandardMaterial({ name: "palette" }); } });
+  // Unity: one primitive with one material; the toon look ignores roughness and metal. The UVs
+  // count from the bottom of the palette (as the app loads it); glTFast expects glTF's top origin.
+  scene.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    const uv = o.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+    o.geometry.clearGroups(); o.material = new T.MeshStandardMaterial({ name: "palette" });
+  });
   const unity = await exportGlb();
   if (!inspect) {
     writeFileSync(`${OUT}/${figure.file}.glb`, Buffer.from(glb)); copyFileSync(figure.palette, `${OUT}/tex/${figure.file}.png`);

@@ -44,6 +44,15 @@ for(const [id,spec] of Object.entries(RIGGED_SPECS)){
   const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
   const clips=new Map(gltf.animations.map(c=>[c.name,c]));
   for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.values(OWN_SHOTS),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
+  // Unity: dieselbe Figur mit einem Material (Kontur als zweites Material), Prefab und Zulassung in Figure.Spawn.
+  const unity=`../unity/GoldenSchmidtUnity/Assets/GSG`;
+  const unityBytes=await readFile(new URL(`${unity}/Models/${spec.file}.glb`,import.meta.url));
+  const unityJson=JSON.parse(unityBytes.subarray(20,20+unityBytes.readUInt32LE(12)).toString("utf8")) as {animations:{name:string}[];materials:{name:string}[]};
+  assert.deepEqual(unityJson.animations.map(a=>a.name).sort(),[...clips.keys()].sort(),`${id}: Unity-Clips wie in der App (node scripts/assets/build-own-figures.mjs)`);
+  assert.deepEqual(unityJson.materials.map(m=>m.name),["palette"],`${id}: Unity-Modell mit einem Material`);
+  assert.ok((await readFile(new URL(`${unity}/Models/tex/${spec.file}.png`,import.meta.url))).equals(await readFile(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url))),`${id}: Unity-Palette aktuell`);
+  await access(new URL(`${unity}/Resources/GSG/Figures/${id}.prefab`,import.meta.url));
+  assert.match(await readFile(new URL(`${unity}/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8"),new RegExp(`OwnIds = \\{[^}]*"${id}"`),`${id}: in Figure.OwnIds`);
   assert.deepEqual(OWN_SHOWN.loops.map(state=>OWN_LOOPS[state].clip),["idle","run","air"]);
   // Was das Modell nicht hat, steht: Dauerzustände auf idle, Einmal-Aktionen ohne eigenen Clip als kurzes Stehen.
   for(const [state,{clip}] of Object.entries(OWN_LOOPS))assert.equal(clip,state==="jog"||state==="sprint"?"run":state==="air"?"air":"idle",`${id}: ${state}`);

@@ -14,7 +14,7 @@ namespace GSG.EditorTools
 {
     /// <summary>
     /// Reproducible project setup (menu "GSG" or batch): palette materials, UI panel settings,
-    /// the six approved base humans as prefabs with remapped clips and an animator, both test
+    /// the six approved base humans and the own figures (Wikinger Max) as prefabs with an animator, both test
     /// scenes, project and WebGL settings, and the two separate WebGL builds into the app's
     /// public/unity folder.
     /// </summary>
@@ -324,19 +324,30 @@ namespace GSG.EditorTools
                 var hipPath = AnimationUtility.GetCurveBindings(clips["idle"]).Select(b => b.path).First(p => p == own.hips || p.EndsWith("/" + own.hips));
                 var holder = model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.Find(hipPath))
                     ?? throw new System.Exception($"{own.file}: kein Knoten für {hipPath}");
-                var animator = holder.gameObject.AddComponent<Animator>();
+                var animator = holder.GetComponent<Animator>() ?? holder.gameObject.AddComponent<Animator>();
                 animator.runtimeAnimatorController = controller;
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-                // Standing height of the base humans (1.6 m).
-                var bounds = model.GetComponentsInChildren<SkinnedMeshRenderer>().OrderByDescending(r => r.bounds.size.y).First().bounds;
-                model.transform.localScale = Vector3.one * (1.6f / Mathf.Max(0.5f, bounds.size.y));
+                // Height and footing from the idle pose (the rest pose is a T-pose), the whole figure
+                // (horns included) as tall as the base humans, as in the app.
+                clips["idle"].SampleAnimation(holder.gameObject, 0f);
+                float low = float.MaxValue, high = float.MinValue;
+                foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    var baked = new Mesh();
+                    r.BakeMesh(baked, true);
+                    foreach (var v in baked.vertices) { float y = r.transform.TransformPoint(v).y; low = Mathf.Min(low, y); high = Mathf.Max(high, y); }
+                    Object.DestroyImmediate(baked);
+                }
+                float scale = 1.6f / Mathf.Max(0.5f, high - low);
+                model.transform.localScale = Vector3.one * scale;
+                model.transform.localPosition = Vector3.down * (low * scale);
                 var figure = root.AddComponent<Figure>();
                 figure.animator = animator;
                 figure.visual = visual;
+                Debug.Log($"[GSG] {own.id}: Animator auf {holder.name}, Hüftpfad {hipPath}, Stand {low:0.000}…{high:0.000} → 1,6 m, {states.Length} Zustände");
                 PrefabUtility.SaveAsPrefabAsset(root, $"{Res}/Figures/{own.id}.prefab");
                 Object.DestroyImmediate(root);
-                Debug.Log($"[GSG] {own.id}: Animator auf {holder.name}, Hüftpfad {hipPath}, Höhe {bounds.size.y:0.00} → 1,6 m, {states.Length} Zustände");
             }
             AssetDatabase.SaveAssets();
         }

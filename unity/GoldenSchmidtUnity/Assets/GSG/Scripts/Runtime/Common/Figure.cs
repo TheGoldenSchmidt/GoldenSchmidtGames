@@ -16,6 +16,9 @@ namespace GSG
         /// <summary>Own figures with a prefab of their own (GSGSetup.OwnFigures).</summary>
         public static readonly string[] OwnIds = { "rig_max" };
 
+        /// <summary>Whether a figure id has a prefab here (base human or own figure).</summary>
+        public static bool Known(string id) => System.Array.IndexOf(BaseIds, id) >= 0 || System.Array.IndexOf(OwnIds, id) >= 0;
+
         public Animator animator;
         public Transform visual;
         Renderer[] bodies;
@@ -26,8 +29,7 @@ namespace GSG
         /// <summary>Spawns a figure; any other choice falls back to a base human by colour slot (as in the app).</summary>
         public static Figure Spawn(string characterId, int slot, Transform parent)
         {
-            bool known = System.Array.IndexOf(BaseIds, characterId) >= 0 || System.Array.IndexOf(OwnIds, characterId) >= 0;
-            string id = known ? characterId : BaseIds[((slot % BaseIds.Length) + BaseIds.Length) % BaseIds.Length];
+            string id = Known(characterId) ? characterId : BaseIds[((slot % BaseIds.Length) + BaseIds.Length) % BaseIds.Length];
             var prefab = Resources.Load<GameObject>("GSG/Figures/" + id);
             GameObject go;
             if (prefab) go = Instantiate(prefab, parent, false);

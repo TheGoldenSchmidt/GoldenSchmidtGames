@@ -19,7 +19,7 @@ namespace GSG
         public static List<Seat> Roster(int count)
         {
             var ids = new List<string>(Figure.BaseIds);
-            string own = System.Array.IndexOf(Figure.BaseIds, AppLink.Figure) >= 0 ? AppLink.Figure : Figure.BaseIds[0];
+            string own = Figure.Known(AppLink.Figure) ? AppLink.Figure : Figure.BaseIds[0];
             ids.Remove(own);
             var seats = new List<Seat>();
             for (int i = 0; i < count; i++)
