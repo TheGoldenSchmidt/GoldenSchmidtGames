@@ -1,0 +1,93 @@
+import { test, expect } from "@playwright/test";
+import { loginTestOwner } from "./account-session";
+
+test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Animationen und Rückkehr", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const chest = page.getByRole("button", { name: "Figurengalerie öffnen" });
+
+  // Guests see the painting only; the chest is no control for them.
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /Lokal spielen/ })).toBeVisible();
+  await expect(chest).toHaveCount(0);
+
+  await loginTestOwner(page.request);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "GoldenSchmidtGames", exact: true })).toBeVisible();
+  // The touch area lies on the painted chest: right half of the island, below the crest.
+  const island = (await page.locator(".expedition-island").boundingBox())!, spot = (await chest.boundingBox())!;
+  expect(spot.width).toBeGreaterThanOrEqual(44);
+  expect(spot.height).toBeGreaterThanOrEqual(44);
+  expect(spot.x).toBeGreaterThan(island.x + island.width * .5);
+  expect(spot.x + spot.width).toBeLessThanOrEqual(island.x + island.width + 1);
+  await chest.tap();
+
+  await expect(page.getByRole("heading", { name: "Figurengalerie", exact: true })).toBeVisible();
+  const stage = page.getByRole("img", { name: /^3D-Ansicht/ });
+  await expect(stage).toHaveAttribute("data-webgl", "ready");
+  await expect(stage).toHaveAttribute("data-character", "rig_mc_goldie");
+  await expect(stage).toHaveAttribute("data-loop", "idle");
+  await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
+  const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
+  await expect(picks).toHaveCount(11);
+  await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
+  await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
+  await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
+  // All clips of anims.glb are listed with their length and can be played.
+  await expect(page.locator(".figure-clip")).toHaveCount(22);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await expect(page.locator(".figure-facts")).toContainText("Knochen");
+  await expect(page.locator(".figure-facts")).toContainText("Goldkette mit G");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: info.outputPath("galerie-mc-goldie.png") });
+
+  await page.getByRole("button", { name: "Lil Schmidt" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_lil_schmidt");
+  await expect(page.locator(".figure-facts")).toContainText("Goldkette mit £");
+  await page.getByRole("button", { name: /^Tanzen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "dance");
+  await expect(page.getByRole("button", { name: /^Tanzen/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status")).toContainText("Tanzen");
+  // A one-shot plays once, then the figure returns to the chosen loop.
+  await page.getByRole("button", { name: /^Treffer/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "hit");
+  await expect(page.getByRole("status")).toContainText("Treffer");
+  await expect(stage).toHaveAttribute("data-shot", "", { timeout: 8000 });
+  await expect(page.getByRole("status")).toContainText("Tanzen");
+  // Paused, a one-shot does not end.
+  await page.getByRole("button", { name: "Pause", exact: true }).tap();
+  await page.getByRole("button", { name: /^Jubeln/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "cheer");
+  await page.waitForTimeout(2500);
+  await expect(stage).toHaveAttribute("data-shot", "cheer");
+  await page.getByRole("button", { name: "Weiter", exact: true }).tap();
+  await page.getByRole("button", { name: "Viertel Tempo" }).tap();
+  await expect(page.getByRole("button", { name: "Viertel Tempo" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Blau" }).tap();
+  await expect(page.getByRole("button", { name: "Blau" })).toHaveAttribute("aria-pressed", "true");
+  await expect(stage).toHaveAttribute("data-character", "rig_lil_schmidt");
+  await page.getByRole("button", { name: "Glubschi" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_glubschi");
+  await expect(page.locator(".figure-facts")).toContainText("Eigener Entwurf");
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.screenshot({ path: info.outputPath("galerie-320.png") });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.screenshot({ path: info.outputPath("galerie-quer.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // Without WebGL the portrait stands in; the list stays usable.
+  await stage.locator("canvas").evaluate(canvas => (canvas as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+  await expect(page.getByRole("img", { name: "Glubschi" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("nicht verfügbar");
+  await page.getByRole("button", { name: "MC Goldie" }).tap();
+  await expect(page.getByRole("img", { name: "MC Goldie" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Zurück", exact: true }).tap();
+  await expect(chest).toBeVisible();
+  expect(errors).toEqual([]);
+});

@@ -79,6 +79,16 @@ Knochennamen eindeutig.
   Adapter in `src/figures/character.ts` hinter derselben Schnittstelle wie die
   klassischen Figuren; `loadFigure`/`preloadFigures` laden dafür das Kit.
 
+## Figurengalerie
+
+Entwickler und Admins öffnen sie über die Schatztruhe im Startbild (`HomeScreen.tsx`, Tippfläche `.expedition-chest` folgt der gemalten Truhe bei jeder Bildschirmgröße). Für Spieler und Gäste ist die Truhe nur Bild. Ansicht `src/screens/FigureGalleryScreen.tsx`, Bühne `src/three/figureGallery.ts` (eine WebGL-Fläche, Figur auf kleiner schwebender Insel).
+
+- Alle elf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
+- Alle Clips aus `anims.glb` mit deutschem Namen, Kennung und Länge: Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
+- Pause, Tempo 1×/½×/¼×, Drehen (auch durch Ziehen), Spielerfarbe. Die Kamera hebt sich mit der Hüfte, damit Hochziehen im Bild bleibt.
+- „Aufbau“ nennt Grundkörper, Haar, Kleidung, Zubehör, Herkunft, Gelenke unter `root` sowie Netze und Dreiecke als Maß für neue Modelle.
+- Ohne WebGL steht das Portrait auf der Bühne; Auswahl und Angaben bleiben nutzbar.
+
 ## Szenen
 
 Sumo: Dohyo/Kamera für alle, Kontakt-, Stoß- und Ring-Out-Animation. Chaos Run: getrennte Spuren/Verfolgerkamera, Hindernisse zeitlich an Regeln koppeln, Brücken je Läufer. Bumper: Fahreranimation. Parcours: Klettern/Hängen/Sprung/Hechten/Ducken. Eigene Figur markieren; reduzierte Bewegung entfernt Dekoration.
@@ -86,7 +96,8 @@ Sumo: Dohyo/Kamera für alle, Kontakt-, Stoß- und Ring-Out-Animation. Chaos Run
 ## Prüfungen
 
 Playwright `phone`: betroffene Spiele mit Figuren, Bedienung, beiden
-Bewegungseinstellungen, sechs Spielern und Rückfall ohne WebGL;
+Bewegungseinstellungen, sechs Spielern und Rückfall ohne WebGL; Galerie und Truhenzugang
+in `tests/browser/figure-gallery.spec.ts`;
 Produktionsprüfung: Figurendateien im PWA-Cache und ausgeliefert.
 
 ## Gewählte klassische Figuren in Skelett-Szenen

@@ -68,9 +68,9 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
   rig_glubschi: { kind: "monster" }
 };
 /** Players without a rigged choice get one of the six base humans by colour slot. */
-const BASE: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe"];
+export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe"];
 /** The rigged character a player shows: the chosen one, or a base human by slot. */
-export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => isRiggedCharacter(chosen) ? chosen : BASE[((slot % BASE.length) + BASE.length) % BASE.length];
+export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => isRiggedCharacter(chosen) ? chosen : BASE_HUMANS[((slot % BASE_HUMANS.length) + BASE_HUMANS.length) % BASE_HUMANS.length];
 const HAIRS = ["simpleparted", "buns", "buzzed", "long", "buzzedfemale", "beard"] as const;
 
 export interface CharacterKit {

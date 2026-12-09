@@ -6,7 +6,7 @@ Bei jeder UI-Erweiterung und -Bearbeitung anwenden. Technik und Prüfungen: [AGE
 
 | Bereich | Gestaltung |
 | --- | --- |
-| Start, lokale/Online-Auswahl, Lobby, Profil, QR, Wiederverbindung | Inselwelt: `HomeScreen.tsx`, `AdventureChoice.tsx`, `home.css`, `menus.css` |
+| Start, lokale/Online-Auswahl, Lobby, Profil, QR, Wiederverbindung, Figurengalerie | Inselwelt: `HomeScreen.tsx`, `AdventureChoice.tsx`, `home.css`, `menus.css`, `figureGallery.css` |
 | Rich’s Universe: Zugang/Experimentliste | Inselwelt; [Bereich](src/richs-universe/README.md). Nur dortige `experiments/` gestalten sich frei. |
 | Roll It Up! | Bauschale mit Inselwelt-HUD; [Umsetzung](docs/inselparty-3d.md#roll-it-up-die-bauschale) |
 | Schlag den GoldenSchmidt und Freies Minispiel zwischen den Spielen | Gameshow-Studio: `.gs-studio`, `studio.css` (dunkle Bühne, Gold für Hauptaktion und Einsatzmünzen, Glas für Status, Lilita/Lexend) |
@@ -63,7 +63,7 @@ Feste Aktionen brauchen Inhaltsabstand und Safe Areas; Bildschirmtastatur berüc
 
 ## Start und Bewegung
 
-Startbildschirm eine Bildschirmhöhe ohne Scrollen; bei Platzmangel zuerst Illustration verkleinern, Touch-Ziele erhalten. Status/Ton/Profil oben; Wappen/Motto und Spielzugänge darübergelegt. Rich’s Universe als kompakte Stein-Tafel unter den Spielmodi. Unten eine Werkzeugzeile: Fortsetzen links (falls verfügbar), Installation/Updates rechts; auf schmalen Handys Installation nur als Symbol. Kurzmeldungen als Glashinweis darüber, ohne Logo/Insel zu verkleinern. Keine Figuren oder Live-3D-Szene; CSS-Himmel bis Bilder bereitstehen.
+Startbildschirm eine Bildschirmhöhe ohne Scrollen; bei Platzmangel zuerst Illustration verkleinern, Touch-Ziele erhalten. Status/Ton/Profil oben; Wappen/Motto und Spielzugänge darübergelegt. Rich’s Universe als kompakte Stein-Tafel unter den Spielmodi. Unten eine Werkzeugzeile: Fortsetzen links (falls verfügbar), Installation/Updates rechts; auf schmalen Handys Installation nur als Symbol. Kurzmeldungen als Glashinweis darüber, ohne Logo/Insel zu verkleinern. Keine Figuren oder Live-3D-Szene; CSS-Himmel bis Bilder bereitstehen. Die gemalte Schatztruhe ist nur für Entwickler und Admins eine Tippfläche zur Figurengalerie (ohne eigene Grafik, goldenes Leuchten beim Drücken, mindestens 44 × 44 px); für alle anderen bleibt sie Bild.
 
 Beim ersten Einstieg landen Steintafel, GOLDEN, SCHMIDT, GAMES und Krone nacheinander; einmaliger warmer Kronenreflex. Kursives, zweizeiliges Motto zwischen goldenen englischen Anführungszeichen (“ … ”), Signatur außerhalb; es blendet ein, danach Spielbuttons. Bei Rückkehr/reduzierter Bewegung sofort verfügbar. Kurzer mechanischer Klick für Menüaktionen, Ton je Gerät schaltbar.
 

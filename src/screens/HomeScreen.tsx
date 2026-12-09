@@ -30,15 +30,17 @@ interface HomeProps {
   onLocal: () => void;
   onOnline: () => void;
   onUniverse: () => void;
+  /** Developers and admins open the figure gallery by tapping the treasure chest on the island. */
+  onGallery?: () => void;
   onResumeHost?: () => void;
   onResumeOnline?: () => void;
   resumeGameName?: string;
   resumeError?: string;
 }
 
-export function HomeScreen({profile, signedIn, showVersion, online, onProfile, onLocal, onOnline, onUniverse, onResumeHost, onResumeOnline, resumeGameName = "Inselparty", resumeError}: HomeProps) {
+export function HomeScreen({profile, signedIn, showVersion, online, onProfile, onLocal, onOnline, onUniverse, onGallery, onResumeHost, onResumeOnline, resumeGameName = "Inselparty", resumeError}: HomeProps) {
   const name = displayName(profile);
-  const hero = useRef<HTMLHeadingElement>(null);
+  const hero = useRef<HTMLDivElement>(null);
   const [intro, setIntro] = useState<"loading" | "playing" | "complete">(() => introShown ? "complete" : "loading");
   useEffect(() => {
     if (intro !== "loading" || !hero.current) return;
@@ -59,8 +61,8 @@ export function HomeScreen({profile, signedIn, showVersion, online, onProfile, o
         <span aria-hidden="true">{name.slice(0,1).toUpperCase()}</span><b>{name}</b>
       </button></div>
     </div>
-    <h1 className="expedition-hero" ref={hero}>
-      <span className="expedition-scene" role="img" aria-label="GoldenSchmidtGames">
+    <div className="expedition-hero" ref={hero}>
+      <h1 className="expedition-title"><span className="expedition-scene" role="img" aria-label="GoldenSchmidtGames">
         <img className="expedition-island" src={island} alt="" fetchPriority="high"/>
         <span className="expedition-crest">
           {Object.entries(titleLayers).map(([part, src]) =>
@@ -71,8 +73,9 @@ export function HomeScreen({profile, signedIn, showVersion, online, onProfile, o
             <span className="crown-reflection" aria-hidden="true"/>
           </span>
         </span>
-      </span>
-    </h1>
+      </span></h1>
+      {onGallery && <button className="expedition-chest" onClick={onGallery} aria-label="Figurengalerie öffnen"/>}
+    </div>
     <div className="expedition-dock">
       <figure className="expedition-motto">
         <blockquote lang="en">

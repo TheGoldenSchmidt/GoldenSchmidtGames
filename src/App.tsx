@@ -29,11 +29,12 @@ import { LeaveGameDialog } from "./components/LeaveGameDialog";
 
 const PracticeWorldScreen=lazy(()=>import("./screens/PracticeWorldScreen").then(m=>({default:m.PracticeWorldScreen})));
 const UnityGameScreen=lazy(()=>import("./screens/UnityGameScreen").then(m=>({default:m.UnityGameScreen})));
+const FigureGalleryScreen=lazy(()=>import("./screens/FigureGalleryScreen").then(m=>({default:m.FigureGalleryScreen})));
 // Das Reihen Spiel uses the Burgfeld and styles of its Rich’s Universe experiment; both load only with the game.
 const ReihenSpielGameScreen=lazy(()=>Promise.all([import("./screens/ReihenSpielGameScreen"),
   import("./richs-universe/experiments/das-reihen-spiel/dasReihenSpiel.css"),import("./styles/reihenSpielOnline.css")]).then(([m])=>({default:m.ReihenSpielGameScreen})));
 
-type View = "practice-world" | "unity" | "home" | "local-setup" | "online-entry" | "host" | "join" | "test" | "room" | "game-local" | "game-online" | "richs-universe";
+type View = "practice-world" | "unity" | "figure-gallery" | "home" | "local-setup" | "online-entry" | "host" | "join" | "test" | "room" | "game-local" | "game-online" | "richs-universe";
 
 export default function App() {
   const [profile, setProfile] = useState<GuestProfile>(() => loadProfile());
@@ -79,6 +80,7 @@ export default function App() {
     if (next) setSoundEnabled(next.settings.sound, false);
     if (nextProfile.id !== current.id) { socket.disconnect(); setSession(loadActiveSession(nextProfile.id)); }
     if (!canDevelop(next?.role) && viewRef.current === "practice-world") setView("local-setup");
+    if (!canDevelop(next?.role) && viewRef.current === "figure-gallery") setView("home");
   }
   useEffect(() => {
     let active = true;
@@ -315,13 +317,13 @@ export default function App() {
 
   const inGame = view === "game-local" || view === "game-online";
   // Keep the screen on in lobbies and games (other players' turns, hosting phone).
-  useWakeLock(inGame || view === "room" || view === "practice-world" || view === "unity");
+  useWakeLock(inGame || view === "room" || view === "practice-world" || view === "unity" || view === "figure-gallery");
   useEffect(() => { if (!inGame) setLeaveAsk(false); }, [inGame]);
   // Android back gesture: the same step as the visible back button; in a game first ask.
   useBackStep(() => {
     if (showProfile) return setShowProfile(false);
     switch (view) {
-      case "local-setup": case "online-entry": case "richs-universe": return setView("home");
+      case "local-setup": case "online-entry": case "richs-universe": case "figure-gallery": return setView("home");
       case "unity": case "practice-world": return setView("local-setup");
       case "host": case "join": case "test": socket.disconnect(); return setView(view === "test" ? "local-setup" : "online-entry");
       case "room": return leaveOnline();
@@ -357,6 +359,7 @@ export default function App() {
           onLocal={() => { setLocalSection("games"); setView("local-setup"); }}
           onOnline={() => {useTableTransport(); setView("online-entry");}}
           onUniverse={() => setView("richs-universe")}
+          onGallery={canDevelop(account?.role) ? () => setView("figure-gallery") : undefined}
           onResumeHost={loadLastHost(profile.id)?resumeHost:undefined}
           resumeGameName={GAMES.find(game=>game.id===readPartySave<PartySavedSession>(PARTY_ONLINE_SAVE)?.gameId)?.name??"Inselparty"}
           onResumeOnline={canResumeParty?resumeParty:undefined}
@@ -364,6 +367,7 @@ export default function App() {
         />
       )}
       {view === "practice-world" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Proberaum wird geladen …</p>}><PracticeWorldScreen characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
+      {view === "figure-gallery" && canDevelop(account?.role) && <Suspense fallback={<p className="iw-note" role="status">Figurengalerie wird geladen …</p>}><FigureGalleryScreen onBack={()=>setView("home")}/></Suspense>}
       {view === "unity" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Unity-Test wird geladen …</p>}><UnityGameScreen game={unityGame} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "local-setup" && (
         <LocalSetupScreen
