@@ -3,15 +3,21 @@ using UnityEngine;
 namespace GSG
 {
     /// <summary>
-    /// An approved base human (docs/approved-character-design.md): Jonas, Amara, Malik, Lena,
-    /// Erik or Zoe built from body_m/f.glb, a hairstyle and the shared clips of anims.glb, with
-    /// the underwear in the player colour. Prefabs are made by the editor setup; this component
+    /// An approved figure (docs/approved-character-design.md): a base human (Jonas, Amara, Malik,
+    /// Lena, Erik or Zoe) built from body_m/f.glb, a hairstyle and the shared clips of anims.glb,
+    /// with the underwear in the player colour, or an own figure (Wikinger Max) with its own
+    /// skeleton, clips and fixed palette; states it has no clip for stand. Prefabs are made by the editor setup; this component
     /// plays the clips (looping states and one-shot actions) and adds squash, lean and blink-free
     /// procedural life on top.
     /// </summary>
     public class Figure : MonoBehaviour
     {
         public static readonly string[] BaseIds = { "rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe" };
+        /// <summary>Own figures with a prefab of their own (GSGSetup.OwnFigures).</summary>
+        public static readonly string[] OwnIds = { "rig_max" };
+
+        /// <summary>Whether a figure id has a prefab here (base human or own figure).</summary>
+        public static bool Known(string id) => System.Array.IndexOf(BaseIds, id) >= 0 || System.Array.IndexOf(OwnIds, id) >= 0;
 
         public Animator animator;
         public Transform visual;
@@ -20,10 +26,10 @@ namespace GSG
         float shotUntil, squashT = 1f, leanX, leanZ;
         Vector3 lastVelocity;
 
-        /// <summary>Spawns a figure; an unknown or non-human choice falls back to a base human by colour slot (as in the app).</summary>
+        /// <summary>Spawns a figure; any other choice falls back to a base human by colour slot (as in the app).</summary>
         public static Figure Spawn(string characterId, int slot, Transform parent)
         {
-            string id = System.Array.IndexOf(BaseIds, characterId) >= 0 ? characterId : BaseIds[((slot % BaseIds.Length) + BaseIds.Length) % BaseIds.Length];
+            string id = Known(characterId) ? characterId : BaseIds[((slot % BaseIds.Length) + BaseIds.Length) % BaseIds.Length];
             var prefab = Resources.Load<GameObject>("GSG/Figures/" + id);
             GameObject go;
             if (prefab) go = Instantiate(prefab, parent, false);

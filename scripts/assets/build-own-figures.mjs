@@ -6,6 +6,9 @@
  *                     only carry their names (fabric, hardware)
  * - tex/<file>.png    the colour palette the UVs point into
  *
+ * and the same figure for the Unity project (unity/GoldenSchmidtUnity/Assets/GSG/Models/):
+ * one material ("palette") so the comic outline can follow as a second material.
+ *
  * Only what the game uses stays: position, normal, uv and skin attributes with
  * shared vertices; rotations of all bones plus the hip position, ~30 keys per
  * second. The figure faces +Z and stands on y = 0 (riggedFigure.ts scales it).
@@ -24,6 +27,7 @@ globalThis.ProgressEvent ??= class extends Event { constructor(type, init = {}) 
 globalThis.FileReader = class { readAsArrayBuffer(blob) { blob.arrayBuffer().then(b => { this.result = b; this.onloadend?.(); this.onload?.({ target: this }); }); } readAsDataURL(blob) { blob.arrayBuffer().then(b => { this.result = `data:application/octet-stream;base64,${Buffer.from(b).toString("base64")}`; this.onloadend?.(); }); } };
 
 const OUT = "public/models";
+const UNITY = "unity/GoldenSchmidtUnity/Assets/GSG/Models";
 /**
  * Source clip (name ending) → clip name in the game file. Materials by source
  * name → name in the game file (riggedFigure.ts sets their look).
@@ -143,9 +147,23 @@ async function build(figure) {
 }
 
 mkdirSync(`${OUT}/tex`, { recursive: true });
+mkdirSync(`${UNITY}/tex`, { recursive: true });
 for (const figure of OWN_FIGURES) {
   const { scene, clips, triangles, vertices } = await build(figure);
-  const glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations: clips, onlyVisible: false });
-  if (!inspect) { writeFileSync(`${OUT}/${figure.file}.glb`, Buffer.from(glb)); copyFileSync(figure.palette, `${OUT}/tex/${figure.file}.png`); }
-  console.log(`${figure.file}.glb ${(glb.byteLength / 1024).toFixed(0)} KB, ${triangles} Dreiecke, ${vertices} Ecken, Clips: ${clips.map(c => `${c.name} ${c.duration.toFixed(2)} s`).join(", ")}`);
+  const exportGlb = () => new GLTFExporter().parseAsync(scene, { binary: true, animations: clips, onlyVisible: false });
+  const glb = await exportGlb();
+  // Unity: one primitive with one material; the toon look ignores roughness and metal. The UVs
+  // count from the bottom of the palette (as the app loads it); glTFast expects glTF's top origin.
+  scene.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    const uv = o.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+    o.geometry.clearGroups(); o.material = new T.MeshStandardMaterial({ name: "palette" });
+  });
+  const unity = await exportGlb();
+  if (!inspect) {
+    writeFileSync(`${OUT}/${figure.file}.glb`, Buffer.from(glb)); copyFileSync(figure.palette, `${OUT}/tex/${figure.file}.png`);
+    writeFileSync(`${UNITY}/${figure.file}.glb`, Buffer.from(unity)); copyFileSync(figure.palette, `${UNITY}/tex/${figure.file}.png`);
+  }
+  console.log(`${figure.file}.glb ${(glb.byteLength / 1024).toFixed(0)} KB (Unity ${(unity.byteLength / 1024).toFixed(0)} KB), ${triangles} Dreiecke, ${vertices} Ecken, Clips: ${clips.map(c => `${c.name} ${c.duration.toFixed(2)} s`).join(", ")}`);
 }

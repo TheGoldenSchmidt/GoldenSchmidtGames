@@ -14,7 +14,7 @@ namespace GSG.EditorTools
 {
     /// <summary>
     /// Reproducible project setup (menu "GSG" or batch): palette materials, UI panel settings,
-    /// the six approved base humans as prefabs with remapped clips and an animator, both test
+    /// the six approved base humans and the own figures (Wikinger Max) as prefabs with an animator, both test
     /// scenes, project and WebGL settings, and the two separate WebGL builds into the app's
     /// public/unity folder.
     /// </summary>
@@ -36,6 +36,7 @@ namespace GSG.EditorTools
             Materials();
             Panel();
             Figures();
+            OwnFigures();
             Project();
             BuildParcoursScene();
             BuildLavaScene();
@@ -251,6 +252,102 @@ namespace GSG.EditorTools
                 var path = $"{Res}/Figures/{h.id}.prefab";
                 using var scope = new PrefabUtility.EditPrefabContentsScope(path);
                 foreach (var a in scope.prefabContentsRoot.GetComponentsInChildren<Animator>()) a.runtimeAnimatorController = controller;
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        // ---- own figures: own skeleton, own clips, fixed colour palette ---------------------
+
+        struct Own { public string id, file, hips; }
+
+        /// <summary>Own figures (docs/minigames/figuren-rigged.md), made by scripts/assets/build-own-figures.mjs.</summary>
+        static readonly Own[] Owns = { new Own { id = "rig_max", file = "max_hornhelm", hips = "Hips" } };
+
+        /// <summary>Game state → clip of an own figure and its speed. Every other state the games play stands (idle clip).</summary>
+        static readonly Dictionary<string, (string clip, float speed)> OwnStates = new Dictionary<string, (string, float)>
+        {
+            ["idle"] = ("idle", 1f), ["jog"] = ("run", 1f), ["sprint"] = ("run", 1.3f), ["air"] = ("air", 1f),
+            ["jumpStart"] = ("jumpStart", 1f), ["land"] = ("land", 1f), ["jump"] = ("jump", 1f), ["punch"] = ("punch", 1f)
+        };
+
+        [MenuItem("GSG/4b Eigene Figuren")]
+        public static void OwnFigures()
+        {
+            var outline = AssetDatabase.LoadAssetAtPath<Material>($"{Res}/Materials/Outline.mat");
+            // The same state names as the shared figure controller (anims.glb plus "hang"), so Figure.Loop/Shot work unchanged.
+            var states = Clips().Keys.Append("hang").Append("jump").Distinct().ToArray();
+            foreach (var own in Owns)
+            {
+                var glb = $"{Root}/Models/{own.file}.glb";
+                var clips = AssetDatabase.LoadAllAssetsAtPath(glb).OfType<AnimationClip>().ToDictionary(c => c.name, c => c);
+                foreach (var need in OwnStates.Values.Select(v => v.clip).Distinct())
+                    if (!clips.ContainsKey(need)) throw new System.Exception($"{own.file}: Clip fehlt: {need}");
+
+                var controllerPath = $"{Root}/Figures/Figur_{own.id}.controller";
+                var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath) ?? AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+                var sm = controller.layers[0].stateMachine;
+                foreach (var st in sm.states.ToArray()) sm.RemoveState(st.state);
+                foreach (var name in states)
+                {
+                    var (clip, speed) = OwnStates.TryGetValue(name, out var m) ? m : ("idle", 1f);
+                    var state = sm.AddState(name);
+                    state.motion = clips[clip];
+                    state.speed = speed;
+                    if (name == "idle") sm.defaultState = state;
+                }
+                EditorUtility.SetDirty(controller);
+
+                // Palette: exact colours per UV island, no blending between neighbouring swatches.
+                var palettePath = $"{Root}/Models/tex/{own.file}.png";
+                var importer = (TextureImporter)AssetImporter.GetAtPath(palettePath);
+                importer.filterMode = FilterMode.Point;
+                importer.mipmapEnabled = false;
+                importer.sRGBTexture = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+                var look = Toon($"Figur_{own.id}", Color.white, 0f, 0, null, 1f, 0.18f);
+                look.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(palettePath));
+
+                var root = new GameObject(own.id);
+                var visual = new GameObject("Visual").transform;
+                visual.SetParent(root.transform, false);
+                var model = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(glb), visual);
+                model.name = "Modell";
+                foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    r.sharedMaterials = new[] { look, outline };
+                    r.shadowCastingMode = ShadowCastingMode.On;
+                    r.updateWhenOffscreen = true;
+                }
+                // The clips address the bones from a node of the file: the animator sits where their hip path resolves.
+                var hipPath = AnimationUtility.GetCurveBindings(clips["idle"]).Select(b => b.path).First(p => p == own.hips || p.EndsWith("/" + own.hips));
+                var holder = model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.Find(hipPath))
+                    ?? throw new System.Exception($"{own.file}: kein Knoten für {hipPath}");
+                var animator = holder.GetComponent<Animator>() ?? holder.gameObject.AddComponent<Animator>();
+                animator.runtimeAnimatorController = controller;
+                animator.applyRootMotion = false;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                // Height and footing from the idle pose (the rest pose is a T-pose), the whole figure
+                // (horns included) as tall as the base humans, as in the app.
+                clips["idle"].SampleAnimation(holder.gameObject, 0f);
+                float low = float.MaxValue, high = float.MinValue;
+                foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    var baked = new Mesh();
+                    r.BakeMesh(baked, true);
+                    foreach (var v in baked.vertices) { float y = r.transform.TransformPoint(v).y; low = Mathf.Min(low, y); high = Mathf.Max(high, y); }
+                    Object.DestroyImmediate(baked);
+                }
+                float scale = 1.6f / Mathf.Max(0.5f, high - low);
+                model.transform.localScale = Vector3.one * scale;
+                model.transform.localPosition = Vector3.down * (low * scale);
+                var figure = root.AddComponent<Figure>();
+                figure.animator = animator;
+                figure.visual = visual;
+                Debug.Log($"[GSG] {own.id}: Animator auf {holder.name}, Hüftpfad {hipPath}, Stand {low:0.000}…{high:0.000} → 1,6 m, {states.Length} Zustände");
+                PrefabUtility.SaveAsPrefabAsset(root, $"{Res}/Figures/{own.id}.prefab");
+                Object.DestroyImmediate(root);
             }
             AssetDatabase.SaveAssets();
         }
