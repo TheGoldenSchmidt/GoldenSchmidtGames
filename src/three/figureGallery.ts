@@ -1,11 +1,10 @@
 import * as T from "three";
-import type { RiggedCharacterId } from "../../shared/characters";
 import { SceneKit } from "./sceneKit";
-import { OWN_SHOTS, RIGGED_SPECS, characterKit, riggedFigure, type ClipSet, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
+import { FIGURE_SPECS, OWN_SHOTS, characterKit, riggedFigure, type ClipSet, type FigureId, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
 
 /** What the gallery shows; read every frame. A new `shotSeq` starts `shot` once. */
 export interface GalleryView {
-  id: RiggedCharacterId; color: number; loop: LoopState;
+  id: FigureId; color: number; loop: LoopState;
   /** Animation style (see animationStyles.ts) and its loaded clips; no clips: the model's own. */
   style: string; clips?: ClipSet;
   shot?: OneShot; shotSeq: number;
@@ -17,8 +16,8 @@ export interface GalleryView {
 export interface FigureStats { triangles: number; bones: number; meshes: number; boneNames?: string[] }
 
 /** Clip lengths of a figure in seconds, by clip name (after `loadCharacterKit()` with the figure); `set` for another style. */
-export function clipDurations(id: RiggedCharacterId, set?: ClipSet): Record<string, number> {
-  const spec = RIGGED_SPECS[id], clips = spec.kind === "own" ? set?.clips ?? characterKit().own[spec.file]?.clips ?? [] : characterKit().clips;
+export function clipDurations(id: FigureId, set?: ClipSet): Record<string, number> {
+  const spec = FIGURE_SPECS[id], clips = spec.kind === "own" ? set?.clips ?? characterKit().own[spec.file]?.clips ?? [] : characterKit().clips;
   return Object.fromEntries(clips.map(clip => [clip.name, clip.duration]));
 }
 
@@ -38,7 +37,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   let hips: T.Object3D | undefined, rest = 0, rise = 0;
   const hipHeight = () => hips!.getWorldPosition(new T.Vector3()).y;
   let durations: Record<string, number> = {}, mapped = false;
-  const key = (view: GalleryView) => `${view.id}/${view.color}/${RIGGED_SPECS[view.id].kind === "own" ? view.style : ""}`;
+  const key = (view: GalleryView) => `${view.id}/${view.color}/${FIGURE_SPECS[view.id].kind === "own" ? view.style : ""}`;
 
   function build(view: GalleryView) {
     // A one-shot that was running ends with its figure.
@@ -48,7 +47,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
       // Shared kit geometry is uploaded again on its next use.
       figure.group.traverse(o => (o as T.Mesh).geometry?.dispose());
     }
-    const own = RIGGED_SPECS[view.id].kind === "own", set = own ? view.clips : undefined;
+    const own = FIGURE_SPECS[view.id].kind === "own", set = own ? view.clips : undefined;
     figure = riggedFigure(characterKit(), view.id, 0, view.color, 1.65, set);
     turntable.add(figure.group);
     shown = key(view); loop = undefined; shotLeft = 0; seq = view.shotSeq;

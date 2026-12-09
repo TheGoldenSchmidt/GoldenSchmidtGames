@@ -47,8 +47,11 @@ interface Human {
   accessories?: ("cap" | "shades" | "emblem" | "mask" | "beanie" | "sneakers")[];
 }
 interface Built { kind: "robot" | "monster" }
-/** Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png, built from `source` in src/3DModels. */
-interface Own { kind: "own"; file: string; source: string }
+/**
+ * Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png,
+ * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares.
+ */
+interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string }
 type Spec = Human | Built | Own;
 
 export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
@@ -72,7 +75,21 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
   rig_bolt: { kind: "robot" },
   rig_glubschi: { kind: "monster" },
   // Viking with horned helmet, purple jacket and belt bag on an own 21-bone rig (fixed colours).
-  rig_max: { kind: "own", file: "max_hornhelm", source: "Max Hornhelm/Max_Hornhelm.fbx" }
+  rig_max: { kind: "own", file: "max_hornhelm", source: "src/3DModels/Max Hornhelm/Max_Hornhelm.fbx", by: "Codex" }
+};
+/**
+ * Design variants for comparison: only the developer gallery loads and shows them. They are not
+ * selectable (not in shared/characters.ts), the games never load their files and show a base human
+ * instead, Unity does not know them. Files in models/lab/, not precached.
+ */
+export const LAB_FIGURES = [{ id: "lab_max_claude", name: "Wikinger Max (Claude)" }] as const;
+export type LabFigureId = typeof LAB_FIGURES[number]["id"];
+export type FigureId = RiggedCharacterId | LabFigureId;
+export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
+export const FIGURE_SPECS: Record<FigureId, Spec> = {
+  ...RIGGED_SPECS,
+  // Viking Max modelled independently from the photo by Claude, on the rig of rig_max (same clips).
+  lab_max_claude: { kind: "own", file: "lab/max_claude", source: "scripts/assets/build-max-claude.mjs", by: "Claude", skeleton: "Wikinger Max" }
 };
 /**
  * Own models bring idle, run, jump and punch plus pieces of the jump (jumpStart,
@@ -149,9 +166,11 @@ let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
 /**
  * Loads bodies, hairstyles, clips and textures once (precached by the service worker),
  * plus the own models of the given characters (each only when one of them is chosen).
+ * Design variants (`LAB_FIGURES`) load only with `lab` (the developer gallery).
  */
-export async function loadCharacterKit(ids: readonly unknown[] = []): Promise<CharacterKit> {
-  const files = [...new Set(ids.filter(isRiggedCharacter).map(id => RIGGED_SPECS[id]).flatMap(spec => spec.kind === "own" ? [spec.file] : []))];
+export async function loadCharacterKit(ids: readonly unknown[] = [], { lab = false } = {}): Promise<CharacterKit> {
+  const wanted = ids.filter((id): id is FigureId => isRiggedCharacter(id) || (lab && isLabFigure(id)));
+  const files = [...new Set(wanted.map(id => FIGURE_SPECS[id]).flatMap(spec => spec.kind === "own" ? [spec.file] : []))];
   const [kit, ...models] = await Promise.all([loadShared(), ...files.map(loadOwn)]);
   files.forEach((file, i) => { kit.own[file] = models[i]; });
   return kit;
@@ -618,14 +637,15 @@ function clipsFor(kit: CharacterKit, pelvis: number) {
 
 /**
  * A player's character, `height` world units tall, facing +Z. `chosen` is the
- * selected character (rigged ids only; others fall back to a base human by slot);
+ * selected character (rigged ids, or a design variant whose file the gallery loaded;
+ * others fall back to a base human by slot);
  * `color` is the player colour for clothing and accents. `style` replaces an own model's clips
  * (with `withStand` added); its size still follows the model's own standing pose.
  */
 export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number, style?: ClipSet): RiggedFigure {
-  let id = riggedIdFor(chosen, slot), spec = RIGGED_SPECS[id];
+  let id: FigureId = isLabFigure(chosen) ? chosen : riggedIdFor(chosen, slot), spec = FIGURE_SPECS[id];
   // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
-  if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = RIGGED_SPECS[id]; }
+  if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = FIGURE_SPECS[id]; }
   const group = new T.Group(), materials: T.Material[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
   const { model, pelvis } = own ? buildOwn(own) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
   mergeStatic(model);

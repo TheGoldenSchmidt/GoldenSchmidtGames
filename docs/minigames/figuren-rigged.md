@@ -121,12 +121,24 @@ node scripts/assets/build-max-styles.mjs   # schreibt public/models/lab/max_horn
 - Die Dateien enthalten nur Knochen und Clips (Spuren nach Knochennamen) und liegen nicht im PWA-Cache; die Galerie lädt sie beim ersten Antippen des Stils. Die Größe der Figur richtet sich in jedem Stil nach Max' eigener Stehpose.
 - In der Galerie bleibt der laufende Zustand beim Stilwechsel erhalten, wenn der Stil ihn hat; sonst steht Max.
 
+### Entwürfe (nur Galerie)
+
+Varianten zum Vergleich, z. B. wie gut ein Modell nach Foto gelingt. Sie stehen in `LAB_FIGURES`/`FIGURE_SPECS` (`src/three/riggedFigure.ts`), nicht in `shared/characters.ts`: nicht wählbar, nicht in Unity. `loadCharacterKit` lädt sie nur mit `{ lab: true }` (Galerie); ohne geladene Datei zeigt `riggedFigure` einen Basismenschen. Dateien in `models/lab/`, `models/tex/lab/` und `characters/lab/`, nicht im PWA-Cache; die Galerie lädt sie beim ersten Antippen.
+
+- `lab_max_claude` – Wikinger Max (Claude): unabhängig vom Codex-Modell von Claude nach einem Foto modelliert, auf Max' Skelett (27 Knochen, gleiche Eltern) mit seinen Clips und allen drei Stilen. Formen als Abstandsfelder in `scripts/assets/build-max-claude.mjs` (Werkzeuge `scripts/assets/sdf-model.mjs`: Glättung, Netz, verdeckte Flächen entfernen, Vereinfachen), Gewichte nach Körperzonen, Hände mit offenen Fingern. Ergebnis ≈ 70 000 Dreiecke, 2,7 MB. Das Foto liegt nicht im Repo.
+
+```bash
+node scripts/assets/build-max-claude.mjs   # schreibt public/models/lab/max_claude.glb und tex/lab/max_claude.png
+```
+
+Das Porträt `public/characters/lab/lab_max_claude.png` zeigt die Figur auf derselben Bühne wie die Auswahlporträts (`CharacterPreview`); `render-rigged-portraits.mjs` erreicht Entwürfe nicht, weil sie nicht wählbar sind.
+
 ## Figurengalerie
 
 Entwickler und Admins öffnen sie über die Schatztruhe im Startbild (`HomeScreen.tsx`, Tippfläche `.expedition-chest` folgt der gemalten Truhe bei jeder Bildschirmgröße). Für Spieler und Gäste ist die Truhe nur Bild. Ansicht `src/screens/FigureGalleryScreen.tsx`, Bühne `src/three/figureGallery.ts` (eine WebGL-Fläche, Figur auf kleiner schwebender Insel).
 
-- Alle zwölf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
-- Die Clips der Figur mit deutschem Namen, Kennung und Länge: aus `anims.glb` alle 22, bei eigenen Modellen deren eigene (Max: Stehen, Laufen, In der Luft, Springen, Absprung, Landung, Schlagen). Bei Max wählt „Animationsstil“ zwischen Codex, Claude und Quaternius (siehe oben). Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
+- Alle zwölf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die Entwürfe (siehe oben), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
+- Die Clips der Figur mit deutschem Namen, Kennung und Länge: aus `anims.glb` alle 22, bei eigenen Modellen deren eigene (Max: Stehen, Laufen, In der Luft, Springen, Absprung, Landung, Schlagen). Bei Max und seinen Entwürfen wählt „Animationsstil“ zwischen Codex, Claude und Quaternius (siehe oben). Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
 - Pause, Tempo 1×/½×/¼×, Drehen (auch durch Ziehen), Spielerfarbe. Die Kamera hebt sich mit der Hüfte, damit Hochziehen im Bild bleibt.
 - „Aufbau“ nennt Grundkörper, Haar, Kleidung, Zubehör, Herkunft, Knochen (bei eigenen Modellen mit Namen) sowie Netze und Dreiecke als Maß für neue Modelle.
 - Ohne WebGL steht das Portrait auf der Bühne; Auswahl und Angaben bleiben nutzbar.
@@ -143,8 +155,9 @@ in `tests/browser/figure-gallery.spec.ts`; Wikinger Max mit Touch-Steuerung (Ste
 Laufen, Sprung mit Landung, ein Schlag) in `approved-characters.spec.ts`, im Proberaum in
 `practice-world.spec.ts`. `scripts/party-characters-test.ts` prüft eigene Modelle (Clips,
 Materialien, Größe, Blickrichtung, Sprungteile ohne Hüfthub) und ihre Animationsstile (Spuren
-treffen Knochen, vollständige Clips, gleiche Größe, fehlende Zustände stehen).
-Produktionsprüfung: Figurendateien im PWA-Cache und ausgeliefert.
+treffen Knochen, vollständige Clips, gleiche Größe, fehlende Zustände stehen), bei Entwürfen
+zusätzlich: nicht wählbar, nicht in Unity, Skelett von Max.
+Produktionsprüfung: Figurendateien im PWA-Cache und ausgeliefert, Labordateien ausgeliefert, aber nicht im Cache.
 
 ## Gewählte klassische Figuren in Skelett-Szenen
 
