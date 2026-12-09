@@ -61,6 +61,17 @@ for(const [id,spec] of Object.entries(RIGGED_SPECS)){
   assert.deepEqual(Object.keys(OWN_SHOTS).sort(),["jump","jumpStart","land","punch"]);
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
   assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
+  // Prototyp-Skelett: Bodenknochen als erstes Gelenk, drei Rückenknochen (Hals und Schultern am oberen), Daumen und Fingergruppe mit Gewichten.
+  const skinned:T.SkinnedMesh[]=[];gltf.scene.traverse(o=>{if((o as T.SkinnedMesh).isSkinnedMesh)skinned.push(o as T.SkinnedMesh);});
+  const joints=skinned[0].skeleton.bones,parentOf=(name:string)=>joints.find(b=>b.name===name)?.parent?.name;
+  assert.equal(joints[0].name,"Root",`${id}: Bodenknochen zuerst`);assert.equal(joints.length,27,`${id}: 27 Knochen`);
+  assert.equal(parentOf("Hips"),"Root");assert.equal(parentOf("UpperChest"),"Chest");
+  for(const name of ["Neck","ShoulderL","ShoulderR"])assert.equal(parentOf(name),"UpperChest",`${id}: ${name} am oberen Rückenknochen`);
+  for(const side of ["L","R"])for(const piece of ["Thumb","Fingers"]){
+    assert.equal(parentOf(piece+side),"Hand"+side);
+    const joint=joints.findIndex(b=>b.name===piece+side);
+    assert.ok(skinned.some(m=>{const si=m.geometry.attributes.skinIndex,sw=m.geometry.attributes.skinWeight;for(let i=0;i<si.count;i++)for(let k=0;k<4;k++)if(si.getComponent(i,k)===joint&&sw.getComponent(i,k)>.99)return true;return false;}),`${id}: ${piece}${side} bewegt Teile der Hand`);
+  }
   // Hüfthöhe: der ganze Sprung hebt die Figur an, die Teile fürs Spiel nicht (die Spielphysik hebt sie schon).
   const hip=(name:string)=>{const track=clips.get(name)!.tracks.find(t=>t.name.endsWith(".position"))!,up=[0,1,2].reduce((a,k)=>Math.abs(track.values[k])>Math.abs(track.values[a])?k:a,0);return track.values.filter((_,i)=>i%3===up);};
   const rest=hip("idle")[0];

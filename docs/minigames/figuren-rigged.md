@@ -92,6 +92,12 @@ npm run build && node scripts/assets/render-rigged-portraits.mjs rig_max
 ```
 
 - Ergebnis: `public/models/max_hornhelm.glb` (≈ 1,1 MB: gemeinsame Eckpunkte, Knochenindizes als Byte, Gewichte 16 Bit, nur Rotationen plus Hüftposition) und `tex/max_hornhelm.png`. Das Skript prüft Blickrichtung +Z und bricht bei unbekannten Materialien oder bewegten Spuren außer der Hüfte ab.
+- Prototyp-Skelett (27 Knochen, `rig` in `OWN_FIGURES`, `upgradeRig`): Das Skript ergänzt das 21-Knochen-Skelett der Quelle um
+  - `Root`: Bodenknochen unter der Hüfte, erstes Gelenk der Haut; ruht im Ursprung des Rigs, daher bleiben die Hüftpositionen der Clips gültig.
+  - `UpperChest`: dritter Rückenknochen zwischen `Chest` und `Neck` (Namen wie Unitys Humanoid), trägt Hals und Schultern; die Brustgewichte gehen oberhalb von 1,22–1,38 m weich auf ihn über.
+  - `ThumbL/R` und `FingersL/R`: Daumen und Fingergruppe. Die Fäuste der Quelle bestehen aus getrennten Teilen (Handfläche, Daumen, vier Finger); jedes Teil folgt starr seinem Knochen, der Drehpunkt liegt am Ansatz (Daumenwurzel, Knöchel). Damit gehen Daumen hoch, festere oder lockere Faust und Greifen; eine flache, offene Hand braucht ein neues Handmodell mit gestreckten Fingern.
+  Neue Knochen ruhen ohne Drehung: Clips ohne Spuren für sie bewegen die Figur wie vorher (geprüft: alle Clips, Abweichung < 0,001 mm).
+  Unity: Nach einem Skelettwechsel erneuert `GSG → 4b` Prefab und Controller von `rig_max`. Der WebGL-Build braucht erst dann einen Neubau, wenn die Spiel-Clips die neuen Knochen bewegen.
 - Clips: `idle`, `run` (auf der Stelle), `jump` (ganzer Sprung mit ≈ 0,2 m Hüfthub), `punch` und für die Spiele die Sprungteile `jumpStart`, `air` (gehaltene Gipfelpose) und `land`. In den Sprungteilen ist die Hüfte auf Standhöhe begrenzt, weil die Spielphysik die ganze Figur hebt; sonst wäre der Sprung doppelt so hoch.
 - Laufzeit: `RIGGED_SPECS` mit `kind: "own"`. `OWN_LOOPS`/`OWN_SHOTS` legen die Spielzustände auf die eigenen Clips: Stehen → `idle`, Joggen und Sprinten → `run` (Sprinten schneller), Luft → `air`, Absprung, Landung und Schlag auf ihre Clips. Alles, wofür das Modell keine Animation hat, steht: Dauerzustände (Klettern, Hängen, Rutschen, Schieben, Hocken, Tanzen, Fahren) nutzen `idle`, Einmal-Aktionen (Treffer, Hechten, Rolle, Jubeln, Ausscheiden) eine kurze Stehpose (0,6 s), danach läuft der Dauerzustand weiter. Materialien `fabric` (matt) und `hardware` (leicht glänzend) teilen sich die Palette; keine Spielerfarbe.
 - Laden: nur wenn die Figur gewählt ist (`loadCharacterKit(ids)` über `loadFigure`/`preloadFigures`). Fehlt das Modell trotzdem, erscheint ein Basismensch nach Farbplatz.
@@ -104,14 +110,14 @@ Max ist der Prototyp für weitere Menschen auf einem eigenen Skelett. Die Galeri
 | Stil | Herkunft | Clips |
 | --- | --- | --- |
 | Codex | mit dem Modell geliefert (`max_hornhelm.glb`) | idle, run, jump, jumpStart, air, land, punch |
-| Claude | als Posen im Figurenraum gesetzt, Beine per Zwei-Knochen-IK (Füße bleiben stehen), Catmull-Rom zwischen den Schlüsseln | dieselben Namen und Rollen |
+| Claude | als Posen im Figurenraum gesetzt, Beine per Zwei-Knochen-IK (Füße bleiben stehen), Catmull-Rom zwischen den Schlüsseln; nutzt `UpperChest`, Daumen und Finger | dieselben Namen und Rollen |
 | Quaternius | alle 22 Spielzustände aus `anims.glb`, übertragen | Namen wie die Spielzustände |
 
 ```bash
 node scripts/assets/build-max-styles.mjs   # schreibt public/models/lab/max_hornhelm.{claude,quaternius}.glb
 ```
 
-- Quelle der Bewegungen: `scripts/assets/max-animation-styles.mjs`. Die Übertragung nimmt je Max-Knochen die Weltdrehung seines Quaternius-Knochens gegenüber dessen T-Pose (Max hat zwei statt drei Rückenknochen), richtet vorher die Knochenrichtungen beider T-Posen aufeinander aus und verschiebt die Hüfte im Verhältnis der Beinlängen. Fingerbewegungen (Daumen hoch beim Jubeln, Greifen beim Klettern) gehen verloren, weil Max keine Fingerknochen hat.
+- Quelle der Bewegungen: `scripts/assets/max-animation-styles.mjs`. Die Übertragung nimmt je Max-Knochen die Weltdrehung seines Quaternius-Knochens gegenüber dessen T-Pose (drei Rückenknochen je Skelett), richtet vorher die Knochenrichtungen beider T-Posen aufeinander aus und verschiebt die Hüfte im Verhältnis der Beinlängen. Daumen und Fingergruppe folgen `thumb_02`/`middle_01` als Änderung gegenüber einer Quaternius-Faust (erstes Bild von `idle`), weil Max' Hände als Fäuste modelliert sind; höchstens 45°. So zeigt Jubeln den Daumen hoch.
 - Die Dateien enthalten nur Knochen und Clips (Spuren nach Knochennamen) und liegen nicht im PWA-Cache; die Galerie lädt sie beim ersten Antippen des Stils. Die Größe der Figur richtet sich in jedem Stil nach Max' eigener Stehpose.
 - In der Galerie bleibt der laufende Zustand beim Stilwechsel erhalten, wenn der Stil ihn hat; sonst steht Max.
 
@@ -122,7 +128,7 @@ Entwickler und Admins öffnen sie über die Schatztruhe im Startbild (`HomeScree
 - Alle zwölf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
 - Die Clips der Figur mit deutschem Namen, Kennung und Länge: aus `anims.glb` alle 22, bei eigenen Modellen deren eigene (Max: Stehen, Laufen, In der Luft, Springen, Absprung, Landung, Schlagen). Bei Max wählt „Animationsstil“ zwischen Codex, Claude und Quaternius (siehe oben). Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
 - Pause, Tempo 1×/½×/¼×, Drehen (auch durch Ziehen), Spielerfarbe. Die Kamera hebt sich mit der Hüfte, damit Hochziehen im Bild bleibt.
-- „Aufbau“ nennt Grundkörper, Haar, Kleidung, Zubehör, Herkunft, Knochen sowie Netze und Dreiecke als Maß für neue Modelle.
+- „Aufbau“ nennt Grundkörper, Haar, Kleidung, Zubehör, Herkunft, Knochen (bei eigenen Modellen mit Namen) sowie Netze und Dreiecke als Maß für neue Modelle.
 - Ohne WebGL steht das Portrait auf der Bühne; Auswahl und Angaben bleiben nutzbar.
 
 ## Szenen
