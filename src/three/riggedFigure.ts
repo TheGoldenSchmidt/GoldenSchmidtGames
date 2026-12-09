@@ -152,8 +152,15 @@ function loadOwn(file: string): Promise<OwnModel> {
 /** An own model from its loaded file: palette materials and the standing one-shot added. */
 export function ownModel(scene: T.Object3D, clips: T.AnimationClip[], map: T.Texture | null): OwnModel {
   if (map) {
-    // Flat palette cells: no blending between neighbouring colours. UVs keep the source's orientation.
-    map.colorSpace = T.SRGBColorSpace; map.magFilter = map.minFilter = T.NearestFilter; map.generateMipmaps = false;
+    // UVs keep the source's orientation. Flat palette cells: no blending between neighbouring colours.
+    // A painted texture (face details; marked `paintedTexture` in the model's extras) is filtered smoothly,
+    // its palette cells are wide enough not to bleed.
+    let painted = false;
+    scene.traverse(o => { painted ||= o.userData.paintedTexture === true; });
+    map.colorSpace = T.SRGBColorSpace;
+    map.magFilter = painted ? T.LinearFilter : T.NearestFilter;
+    map.minFilter = painted ? T.LinearMipmapLinearFilter : T.NearestFilter;
+    map.generateMipmaps = painted;
   }
   const materials: Record<string, T.Material> = {
     fabric: new T.MeshStandardMaterial({ name: "fabric", map, roughness: .78, metalness: 0 }),

@@ -75,6 +75,13 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   assert.deepEqual(Object.keys(OWN_SHOTS).sort(),["jump","jumpStart","land","punch"]);
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
   assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
+  // Handytauglich: höchstens 45 000 Dreiecke. Gemalte Texturen (Gesicht von lab_max_claude) weich gefiltert, Farbpaletten scharf.
+  let triangles=0;gltf.scene.traverse(o=>{if(o instanceof T.Mesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
+  assert.ok(triangles<=45000,`${id}: ${triangles} Dreiecke (höchstens 45 000)`);
+  let painted=false;gltf.scene.traverse(o=>{painted||=o.userData.paintedTexture===true;});
+  assert.equal(painted,id==="lab_max_claude",`${id}: gemalte Textur`);
+  const map=new T.Texture();ownModel(gltf.scene,gltf.animations,map);
+  assert.equal(map.minFilter,painted?T.LinearMipmapLinearFilter:T.NearestFilter,`${id}: Texturfilter`);assert.equal(map.generateMipmaps,painted);
   // Prototyp-Skelett: Bodenknochen als erstes Gelenk, drei Rückenknochen (Hals und Schultern am oberen), Daumen und Fingergruppe mit Gewichten.
   const skinned:T.SkinnedMesh[]=[];gltf.scene.traverse(o=>{if((o as T.SkinnedMesh).isSkinnedMesh)skinned.push(o as T.SkinnedMesh);});
   const joints=skinned[0].skeleton.bones,parentOf=(name:string)=>joints.find(b=>b.name===name)?.parent?.name;
