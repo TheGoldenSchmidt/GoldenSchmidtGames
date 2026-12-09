@@ -22,6 +22,7 @@ import {
   type Piece,
   type Side,
 } from "./game";
+import Feldkarte, { numerals, portraits } from "./Feldkarte";
 import "./wege.css";
 
 export default function FuenfWege({ onExit }: ExperimentProps) {
@@ -130,10 +131,11 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
     refresh();
   }
   const rules = (
-    <details className="panel">
+    <details className="rules">
       <summary>Figuren und Spielregeln</summary>
       {types.map((k) => (
         <p key={k}>
+          <img className="rule-print" src={portraits[k]} alt="" />
           <b>
             {pieces[k].count} × {pieces[k].name}
           </b>{" "}
@@ -162,22 +164,17 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
   );
   return (
     <main className="ru-wege">
-      <div className="content">
-        <button onClick={back}>Zurück</button>
-        <header>
+      <div className="folio">
+        <nav className="folio-nav" aria-label="Spielnavigation">
+          <button className="back-link" onClick={back}><span aria-hidden="true">‹</span> Zurück</button>
+          {format > 0 && <span>Best of {format} · Partie {number} · Seriensiege {wins.join(" : ")}</span>}
+        </nav>
+        <header className={format ? "masthead" : "cover"}>
           <h1>Die Fünf Wege</h1>
-          {format > 0 && (
-            <span className="tag phase">
-              {planning
-                ? "Planungsphase"
-                : finished
-                  ? "Clashphase"
-                  : "Taktikphase · " + (game.step + 1) + "/10"}
-            </span>
-          )}
+          {format > 0 && <strong className="phase">{planning ? "Planungsphase" : finished ? "Clashphase" : "Taktikphase · " + (game.step + 1) + "/10"}</strong>}
         </header>
         {leaving ? (
-          <section className="panel">
+          <section className="panel notice">
             <h2>Serie verlassen?</h2>
             <p>Der aktuelle Serienstand geht verloren.</p>
             <div className="controls">
@@ -188,208 +185,73 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
         ) : !format ? (
           <>
             <section className="panel format">
-              <h2>Spielmodus</h2>
-              <div className="controls">
-                <button aria-pressed={!twoPlayers} className={!twoPlayers ? "sel" : ""} onClick={() => setTwoPlayers(false)}>Gegen Bot</button>
-                <button aria-pressed={twoPlayers} className={twoPlayers ? "sel" : ""} onClick={() => setTwoPlayers(true)}>Zu zweit auf einem Gerät</button>
+              <div className="mode-choice">
+                <h2>Spielmodus</h2>
+                <div className="controls">
+                  <button aria-pressed={!twoPlayers} className={!twoPlayers ? "sel" : ""} onClick={() => setTwoPlayers(false)}>Gegen Bot</button>
+                  <button aria-pressed={twoPlayers} className={twoPlayers ? "sel" : ""} onClick={() => setTwoPlayers(true)}>Zu zweit auf einem Gerät</button>
+                </div>
               </div>
-              <h2>Serienformat</h2>
-              <div className="cards">
-                {[1, 3, 5].map((f) => (
-                  <button className="card" key={f} onClick={() => start(f)}>
-                    <b>Best of {f}</b>
-                    <small>
-                      {(f + 1) / 2} {f === 1 ? "Sieg" : "Siege"} zum Gesamtsieg
-                    </small>
-                  </button>
-                ))}
+              <div className="series-choice">
+                <h2>Serienformat</h2>
+                <div className="cards">
+                  {[1, 3, 5].map((f) => (
+                    <button className="card" key={f} onClick={() => start(f)}>
+                      <b>Best of {f}</b>
+                      <small>
+                        {(f + 1) / 2} {f === 1 ? "Sieg" : "Siege"} zum Gesamtsieg
+                      </small>
+                    </button>
+                  ))}
+                </div>
               </div>
             </section>
             {rules}
           </>
         ) : handoff ? (
-          <section className="panel">
+          <section className="panel notice">
             <h2>Gerät an {teams[active]} geben</h2>
             <p>{planning ? "Verdeckte Aufstellung" : "Taktikphase"} · Partie {number}</p>
             <button className="primary" onClick={() => setHandoff(false)}>{teams[active]} ist bereit</button>
           </section>
         ) : (
           <>
-            <div className="series" role="status">
-              {twoPlayers && !finished && <strong>{teams[active]} ist am Zug · </strong>}Best of {format} · Partie {number} · Seriensiege {wins[0]} :{" "}
-              {wins[1]}
-            </div>
-            <div className="scoreboard">
-              <div className="br">
-                Bronze · {twoPlayers ? "Spieler 1" : "Du"}<strong>{planning && active !== 0 ? "?" : totals[0]}</strong>
-              </div>
-              <div>
-                Clashpunkte
-                <small>
-                  {planning
-                    ? "Aufstellung"
-                    : finished
-                      ? "Endstand"
-                      : "aufgedeckt"}
-                </small>
-              </div>
-              <div className="sl">
-                Schiefer · {twoPlayers ? "Spieler 2" : "Bot"}<strong>{planning && active !== 1 ? "?" : totals[1]}</strong>
-              </div>
-            </div>
-            <div className="map" aria-label="Fünf Wege zwischen den Burgen">
-              {ways.map((r) => {
-                const a = power(bronze, r, visible),
-                  b = power(schiefer, r, visible);
-                const color = finished
-                  ? a === b
-                    ? "tie"
-                    : a > b
-                      ? "bronze"
-                      : "schiefer"
-                  : "";
-                const tiles = (side: number, cols: number[]) =>
-                  cols.map((c) => {
-                    const i = r * 5 + c,
-                      p = game.players[side],
-                      k = p.cells[i],
-                      fog = side !== active && !p.open[i];
-                    return (
-                      <button
-                        key={side + "-" + i}
-                        className={[
-                          "tile",
-                          c >= 3 ? "back" : "",
-                          side ? "foe" : "",
-                          fog ? "fog" : "",
-                          p.open[i] ? "shown" : "",
-                          side === active && mode === "figures" && first === i
-                            ? "pick"
-                            : "",
-                        ].join(" ")}
-                        aria-label={
-                          teams[side] +
-                          ", Weg " +
-                          (r + 1) +
-                          ", Feld " +
-                          (c + 1) +
-                          ", " +
-                          (fog ? "verdeckt" : k ? pieces[k].name : "leer")
-                        }
-                        disabled={
-                          side !== active ||
-                          (!planning && !(mode === "figures" && canSwap(me, i)))
-                        }
-                        onClick={() => selectTile(i)}
-                      >
-                        {fog || !k ? "·" : pieces[k].icon}
-                      </button>
-                    );
-                  });
-                return (
-                  <div key={r}>
-                    <div className={"road-score " + color}>
-                      <b>{planning && active !== 0 ? "?" : a}</b>
-                      <span>
-                        {finished
-                          ? a === b
-                            ? "Unentschieden"
-                            : teams[a > b ? 0 : 1] + " gewinnt"
-                          : "Clashpunkte"}
-                      </span>
-                      <b>{planning && active !== 1 ? "?" : b}</b>
-                    </div>
-                    <div
-                      className={
-                        "lane " +
-                        color +
-                        (visible && r === currentWay(game) ? " current" : "")
-                      }
-                    >
-                      {tiles(0, [4, 3, 2, 1, 0])}
-                      <span className="number">
-                        {["I", "II", "III", "IV", "V"][r]}
-                      </span>
-                      {tiles(1, ways)}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <section className="panel">
+            {twoPlayers && !finished && <div className="turn-line" role="status">{teams[active]} ist am Zug</div>}
+            <Feldkarte key={active} game={game} active={active} finished={finished} twoPlayers={twoPlayers}
+              swapping={mode === "figures"} first={first} onTile={selectTile}
+              onPriority={(way, priority) => {
+                exchange(me.priorities, way, me.priorities.indexOf(priority));
+                refresh();
+              }} />
+            <section className={planning ? "panel deployment" : "panel dispatch"}>
               {planning ? (
                 <>
-                  <div className="bar">
+                  <div className="reserve-heading">
                     <h2>Armee aufstellen</h2>
-                    <span>{count} / 15 Figuren</span>
+                    <span role="status">{count} / 15 Figuren</span>
                   </div>
-                  <p>
-                    Wähle eine Figur und tippe {active === 0 ? "links" : "rechts"} auf ein Feld. Erneutes
-                    Antippen nimmt sie zurück.
-                  </p>
-                  <div className="cards">
-                    {types.map((k) => (
-                      <button
-                        className={"card " + (card === k ? "sel" : "")}
-                        key={k}
-                        onClick={() => setCard(k)}
-                      >
-                        <b>
-                          {pieces[k].icon} {pieces[k].name}
-                        </b>
-                        <small>
-                          {pieces[k].count -
-                            me.cells.filter((v) => v === k).length}{" "}
-                          verfügbar
-                        </small>
-                      </button>
-                    ))}
+                  <div className="reserve" role="group" aria-label="Figur wählen">
+                    {types.map(k => {
+                      const left = pieces[k].count - me.cells.filter(v => v === k).length;
+                      return (
+                        <button className="unit" key={k} aria-pressed={card === k}
+                          aria-label={pieces[k].name + ", " + left + " verfügbar"} onClick={() => setCard(k)}>
+                          <img src={portraits[k]} alt="" draggable={false} />
+                          <span><b>{pieces[k].name}</b><small>{left}</small></span>
+                        </button>
+                      );
+                    })}
                   </div>
-                  <strong>Deine Prioritäten</strong>
-                  <div className="prior">
-                    {ways.map((r) => (
-                      <label key={r}>
-                        Weg {r + 1}{" "}
-                        <select
-                          value={me.priorities[r]}
-                          onChange={(e) => {
-                            exchange(
-                              me.priorities,
-                              r,
-                              me.priorities.indexOf(+e.target.value),
-                            );
-                            refresh();
-                          }}
-                        >
-                          {ways.map((n) => (
-                            <option key={n}>{n + 1}</option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
+                  <div className="orders">
+                    <button onClick={() => { me.cells = army(); refresh(); }}>Zufällig aufstellen</button>
+                    <button className="primary" disabled={count !== 15} onClick={next}>Aufstellung bestätigen</button>
                   </div>
-                  <footer>
-                    <button
-                      onClick={() => {
-                        me.cells = army();
-                        refresh();
-                      }}
-                    >
-                      Zufällig aufstellen
-                    </button>
-                    <button
-                      className="primary"
-                      disabled={count !== 15}
-                      onClick={next}
-                    >
-                      Aufstellung bestätigen
-                    </button>
-                  </footer>
+                  <p className="map-note">Figur wählen und {active === 0 ? "links" : "rechts"} einsetzen. Erneutes Antippen nimmt sie zurück. Die Zahl am Weg legt deine Priorität fest.</p>
                 </>
               ) : !finished ? (
                 <>
                   <h2>
-                    Weg {currentWay(game) + 1} ·{" "}
+                    Weg {numerals[currentWay(game)]} ·{" "}
                     {game.step < 5 ? "Vorderer" : "Hinterer"} Abschnitt
                   </h2>
                   <p>
@@ -407,6 +269,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                       disabled={
                         indices.filter((i) => canSwap(me, i)).length < 2
                       }
+                      aria-pressed={mode === "figures"}
                       onClick={() => {
                         setFirst(null);
                         setMode(mode === "figures" ? null : "figures");
@@ -418,6 +281,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                       disabled={
                         ways.filter((r) => canChangePriority(me, r)).length < 2
                       }
+                      aria-pressed={mode === "priority"}
                       onClick={() => {
                         setFirst(null);
                         setMode(mode === "priority" ? null : "priority");
@@ -429,7 +293,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                   {mode === "figures" && (
                     <p>
                       Tippe auf zwei eigene verdeckte Figuren. Aufgedeckte
-                      Felder haben einen grünen Unterstrich.
+                      Felder erkennst du am Haken.
                     </p>
                   )}
                   {mode === "priority" && (
@@ -437,11 +301,11 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                       {ways.map((r) => (
                         <button
                           key={r}
-                          className={first === r ? "sel" : ""}
+                          aria-pressed={first === r} className={first === r ? "sel" : ""}
                           disabled={!canChangePriority(me, r)}
                           onClick={() => selectWay(r)}
                         >
-                          Weg {r + 1}
+                          Weg {numerals[r]}
                         </button>
                       ))}
                     </div>
@@ -466,6 +330,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                     <thead>
                       <tr>
                         <th>Weg</th>
+                        <th>Wegsieg</th>
                         <th>
                           Clashpunkte
                           <br />
@@ -479,15 +344,17 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                       </tr>
                     </thead>
                     <tbody>
-                      {ways.map((r) => (
-                        <tr key={r}>
-                          <td>{r + 1}</td>
+                      {ways.map((r) => {
+                        const a = power(bronze, r, false), b = power(schiefer, r, false);
+                        return <tr key={r}>
+                          <td>{numerals[r]}</td>
+                          <td>{a === b ? "Geteilt" : teams[a > b ? 0 : 1]}</td>
                           <td>
-                            {power(bronze, r, false)} : {power(schiefer, r, false)}
+                            {a} : {b}
                           </td>
                           <td>{score.rows[r].join(" : ")}</td>
-                        </tr>
-                      ))}
+                        </tr>;
+                      })}
                     </tbody>
                   </table>
                   <button
@@ -505,6 +372,19 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                 </>
               )}
             </section>
+            {!finished && (
+              <details className="rules point-list">
+                <summary>Clashpunkte · Bronze {planning && active !== 0 ? "?" : totals[0]} : {planning && active !== 1 ? "?" : totals[1]} Schiefer</summary>
+                <table>
+                  <thead><tr><th>Weg</th><th>Bronze</th><th>Schiefer</th></tr></thead>
+                  <tbody>{ways.map(r => <tr key={r}>
+                    <th>{numerals[r]}</th>
+                    <td>{planning && active !== 0 ? "?" : power(bronze, r, visible)}</td>
+                    <td>{planning && active !== 1 ? "?" : power(schiefer, r, visible)}</td>
+                  </tr>)}</tbody>
+                </table>
+              </details>
+            )}
             {rules}
           </>
         )}

@@ -88,3 +88,5 @@ Zwei bis neun Plätze an einem Gerät, freie Plätze übernehmen Bots. Drillinge
 ## Die Fünf Wege
 
 Lokales Strategiespiel gegen den Bot oder zu zweit auf einem Gerät. Im Zweipersonenmodus verdeckt ein Übergabebildschirm beide Aufstellungen und Taktikzüge. Beide Armeen besetzen fünf Wege mit je elf Soldaten, zwei Bannerträgern, einem Spion und einem Späher pro Armee. Die eigenen Prioritäten bestimmen die Siegespunkte der Wege. Best of 1, 3 oder 5 endet mit dem ersten, zweiten oder dritten Partiesieg einer Seite. Unentschiedene Partien zählen für keine Seite.
+
+Die Feldkarte zeigt Bronze links und Schiefer rechts. Die Zahlen an den Wegen ändern in der Planung die eigenen Prioritäten. Auf schmalen Bildschirmen lassen sich beide Seiten einzeln vergrößern. Schraffierte Felder sind verdeckt, ein Haken kennzeichnet aufgedeckte Felder.
