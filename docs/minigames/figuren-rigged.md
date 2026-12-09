@@ -126,15 +126,17 @@ node scripts/assets/build-max-styles.mjs   # schreibt public/models/lab/max_horn
 Varianten zum Vergleich, z. B. wie gut ein Modell nach Foto gelingt. Sie stehen in `LAB_FIGURES`/`FIGURE_SPECS` (`src/three/riggedFigure.ts`), nicht in `shared/characters.ts`: nicht wählbar, nicht in Unity. `loadCharacterKit` lädt sie nur mit `{ lab: true }` (Galerie); ohne geladene Datei zeigt `riggedFigure` einen Basismenschen. Dateien in `models/lab/`, `models/tex/lab/` und `characters/lab/`, nicht im PWA-Cache; die Galerie lädt sie beim ersten Antippen.
 
 - `lab_max_claude` – Wikinger Max (Claude): unabhängig vom Codex-Modell von Claude nach einem Foto modelliert, auf Max' Skelett (27 Knochen, gleiche Eltern) mit seinen Clips und allen drei Stilen. Formen als Abstandsfelder in `scripts/assets/build-max-claude.mjs` (Werkzeuge `scripts/assets/sdf-model.mjs`: Glättung, Netz, verdeckte Flächen entfernen, Vereinfachen), Gewichte nach Körperzonen, Hände mit offenen Fingern. Das Gesicht ist gemalt: Bartstoppeln, Brauen, Lidstriche, Lippen, Zähne und Iris liegen in einer 512-px-Textur (oben die Farbfelder à 16 px, darunter Augen- und Gesichtsbereich), die das Skript beim Bauen auf die Kopfform projiziert. Ergebnis ≈ 42 000 Dreiecke, 1,3 MB plus 111 KB Textur. Die Fotos liegen nicht im Repo.
+- `lab_max_q` – Wikinger Max (Q-Kopf): derselbe Entwurf (Körper, Kleidung, Brille), aber mit dem Kopf der Quaternius-Grundfigur *Superhero Male* (Universal Base Characters, CC0) aus `public/models/body_m.glb`, damit Wangen, Kinn, Nase und Lider natürlicher wirken. `scripts/assets/max-quaternius-head.mjs` setzt ihn an den Augen auf Max' Kopf, formt ihn nach den Fotos um (volleres Untergesicht, breitere Nasenspitze, Lächeln mit geöffneten Lippen, entspanntere Lider) und malt die Haut neu: hellerer Teint, Bartstoppeln mit Schnurrbart, gerade Brauen (statt des Brauennetzes der Vorlage), graublaue Iris. Grundlage ist die Farbtextur der Vorlage aus `src/3DModels/Universal Base Characters[Standard]/`, halb aufgelöst in einer 1024 × 512-Textur (links Gesicht, rechts Farbfelder und Iris). Zähne als eigene Teile, der Hals unter dem Kinn entfällt (Kapuze und Hoodie verdecken ihn). Ergebnis ≈ 42 000 Dreiecke, 1,3 MB plus 342 KB Textur.
 
 - **Größe klein halten:** Formen ohne Rauschen (das verhindert Vereinfachung), Vereinfachungsfehler je Teil nach Sichtbarkeit (Kleidung 1,2–2 mm, Gesicht 0,3 mm, Hände 0,3 mm), Details als Farbe statt Geometrie, UV und Gewichte als 16-Bit-, Knochenindizes als 8-Bit-Werte. Der Baubereich (`box`) jedes Teils muss die Form ganz umschließen, sonst werden Spitzen abgeschnitten.
 - **Filterung:** `paintedTexture` in den Modell-Extras schaltet in `ownModel` weiche Filterung mit Mipmaps ein; reine Farbpaletten (Codex-Max) bleiben scharf (`Nearest`).
 
 ```bash
-node scripts/assets/build-max-claude.mjs   # schreibt public/models/lab/max_claude.glb und tex/lab/max_claude.png
+node scripts/assets/build-max-claude.mjs                    # public/models/lab/max_claude.glb und tex/lab/max_claude.png
+node scripts/assets/build-max-claude.mjs --quaternius-kopf  # public/models/lab/max_claude_q.glb und tex/lab/max_claude_q.png
 ```
 
-Das Porträt `public/characters/lab/lab_max_claude.png` zeigt die Figur auf derselben Bühne wie die Auswahlporträts (`CharacterPreview`); `render-rigged-portraits.mjs` erreicht Entwürfe nicht, weil sie nicht wählbar sind.
+Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben Bühne wie die Auswahlporträts (`CharacterPreview`); `render-rigged-portraits.mjs` erreicht Entwürfe nicht, weil sie nicht wählbar sind.
 
 ## Figurengalerie
 

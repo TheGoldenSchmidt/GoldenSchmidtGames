@@ -54,7 +54,7 @@ const maxBones:string[]=[];
 for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   if(spec.kind!=="own")continue;
   const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
-  await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));await access(new URL(`../${spec.source}`,import.meta.url));
+  await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));await access(new URL(`../${spec.source.replace(/ --[a-z-]+$/,"")}`,import.meta.url));
   const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
   const clips=new Map(gltf.animations.map(c=>[c.name,c]));
   for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.values(OWN_SHOTS),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
@@ -75,11 +75,11 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   assert.deepEqual(Object.keys(OWN_SHOTS).sort(),["jump","jumpStart","land","punch"]);
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
   assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
-  // Handytauglich: höchstens 45 000 Dreiecke. Gemalte Texturen (Gesicht von lab_max_claude) weich gefiltert, Farbpaletten scharf.
+  // Handytauglich: höchstens 45 000 Dreiecke. Gemalte Texturen (Gesichter der Entwürfe) weich gefiltert, Farbpaletten scharf.
   let triangles=0;gltf.scene.traverse(o=>{if(o instanceof T.Mesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
   assert.ok(triangles<=45000,`${id}: ${triangles} Dreiecke (höchstens 45 000)`);
   let painted=false;gltf.scene.traverse(o=>{painted||=o.userData.paintedTexture===true;});
-  assert.equal(painted,id==="lab_max_claude",`${id}: gemalte Textur`);
+  assert.equal(painted,id==="lab_max_claude"||id==="lab_max_q",`${id}: gemalte Textur`);
   const map=new T.Texture();ownModel(gltf.scene,gltf.animations,map);
   assert.equal(map.minFilter,painted?T.LinearMipmapLinearFilter:T.NearestFilter,`${id}: Texturfilter`);assert.equal(map.generateMipmaps,painted);
   // Prototyp-Skelett: Bodenknochen als erstes Gelenk, drei Rückenknochen (Hals und Schultern am oberen), Daumen und Fingergruppe mit Gewichten.

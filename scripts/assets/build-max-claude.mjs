@@ -7,7 +7,11 @@
  * - public/models/lab/max_claude.glb       skinned meshes "fabric" and "hardware", skeleton, Max's clips
  * - public/models/tex/lab/max_claude.png   colour palette (one cell per colour)
  *
- * Developer gallery only, not precached. Run: node scripts/assets/build-max-claude.mjs
+ * With --quaternius-kopf the same figure gets the reshaped head of Quaternius' male base character
+ * instead of the modelled one (max-quaternius-head.mjs): public/models/lab/max_claude_q.glb and
+ * tex/lab/max_claude_q.png ("Wikinger Max (Q-Kopf)").
+ *
+ * Developer gallery only, not precached. Run: node scripts/assets/build-max-claude.mjs [--quaternius-kopf]
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import * as T from "three";
@@ -17,18 +21,22 @@ import {
   clamp, smoothstep, smin, smax, sphere, ellipsoid, roundCone, tube, roundBox, frame, torus, halfSpace, profile, loft,
   union, intersect, subtract, offset, scaled, noise3, gradient, project, surfaceNets, simplify, sweep, spline, imagePng, rgb
 } from "./sdf-model.mjs";
+import { quaterniusHead, paintQuaterniusFace, CHIN } from "./max-quaternius-head.mjs";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
 globalThis.FileReader = class { readAsArrayBuffer(blob) { blob.arrayBuffer().then(b => { this.result = b; this.onloadend?.(); this.onload?.({ target: this }); }); } readAsDataURL(blob) { blob.arrayBuffer().then(b => { this.result = `data:application/octet-stream;base64,${Buffer.from(b).toString("base64")}`; this.onloadend?.(); }); } };
 
-const FILE = "max_claude";
+const QHEAD = process.argv.includes("--quaternius-kopf");
+const FILE = QHEAD ? "max_claude_q" : "max_claude";
 const load = path => { const b = readFileSync(path); return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ""); };
 
 // ---------- colours (from the photos; one palette cell each) ----------
 const COLORS = {
   skin: "#efc19f", jacket: "#a891da", piping: "#27232c", hoodie: "#ece3d0", jeans: "#bcc5d1", shoe: "#f3f0ea", sole: "#d4cdc0",
   hat: "#6d4128", band: "#b39143", stud: "#d2b061", horn: "#f2ead9", glasses: "#d3d9dc", light: "#ffffff",
-  bag: "#84707e", zip: "#3a3337", strap: "#25222a", cord: "#f8f4ec", aglet: "#cbc3b6"
+  bag: "#84707e", zip: "#3a3337", strap: "#25222a", cord: "#f8f4ec", aglet: "#cbc3b6",
+  // Quaternius head: teeth and the inside of the mouth as plain colours.
+  ...(QHEAD ? { teeth: "#efe9df", mouth: "#3a1519" } : {})
 };
 const PALETTE = Object.keys(COLORS);
 
@@ -36,11 +44,14 @@ const PALETTE = Object.keys(COLORS);
 // 512 px square. On top a band of colour cells, 16 px each, so they stay clean down to the
 // 1 px mip level; below it the eyes (iris and pupil, both eyes share it) and the face, painted
 // from the face's own shape: stubble, brows, lash lines, lips and teeth.
-const ATLAS = 512, CELL = 16;
-const EYE_BOX = [0, 16, 96, 96], FACE_BOX = [0, 112, 512, 400];
+// Quaternius head: 1024 × 512, on the left the source's face, scalp and neck (Q_BOX), on the right
+// the colour cells and the eyes.
+const [ATLAS_W, ATLAS_H] = QHEAD ? [1024, 512] : [512, 512], CELL = 16;
+const PALETTE_AT = QHEAD ? [528, 0] : [0, 0];
+const EYE_BOX = QHEAD ? [528, 24, 128, 128] : [0, 16, 96, 96], FACE_BOX = [0, 112, 512, 400], Q_BOX = [0, 0, 512, 512];
 // v = 1 is the top row (the app loads the texture with flipY).
-const texU = px => px / ATLAS, texV = py => 1 - py / ATLAS;
-const cellUV = name => [texU(PALETTE.indexOf(name) * CELL + CELL / 2), texV(CELL / 2)];
+const texU = px => px / ATLAS_W, texV = py => 1 - py / ATLAS_H;
+const cellUV = name => [texU(PALETTE_AT[0] + PALETTE.indexOf(name) * CELL + CELL / 2), texV(PALETTE_AT[1] + CELL / 2)];
 
 // ---------- skeleton (Max's prototype rig) ----------
 const max = await load("public/models/max_hornhelm.glb");
@@ -148,12 +159,29 @@ const onFace = (x, y, out = 0) => hp([x, y, depthAt(faceShape, x, y) + out / HEA
 // Eyeballs behind the lids; iris and pupil come from the atlas. A highlight on each, light from the upper left.
 const eyeballs = H(both(sphere(EYEBALL.c, EYEBALL.r)));
 const eyeFront = depthAt(sphere(EYEBALL.c, EYEBALL.r), EYE.x, EYE.y);
-const lights = H(union(0, ...[EYE.x, -EYE.x].map(x => sphere([x + .0036, EYE.y + .0034, eyeFront - .0008], .0016))));
+
+// Quaternius head (--quaternius-kopf): its eye fronts where the modelled ones are, a little wider
+// (fuller face) and as deep. Its eyes get the same painted iris; teeth and mouth plain colours.
+const qHead = QHEAD ? await quaterniusHead({
+  eyeAt: [0, hp([0, EYE.y, 0])[1], hp([0, 0, eyeFront])[2] + .002], scale: [1.1, 1.1, 1.06], cellUV,
+  faceUV: (u, v) => [texU(Q_BOX[0] + u / .5 * Q_BOX[2]), texV(Q_BOX[1] + v / .5 * Q_BOX[3])]
+}) : null;
+const qEyeUV = (x, y) => {
+  const { centre, radius } = qHead.eye, a = clamp((Math.abs(x) - centre[0]) / radius, -1, 1), b = clamp((y - centre[1]) / radius, -1, 1);
+  return [texU(EYE_BOX[0] + (a + 1) / 2 * EYE_BOX[2]), texV(EYE_BOX[1] + (1 - b) / 2 * EYE_BOX[3])];
+};
+const qLightAt = side => {
+  const { centre, radius } = qHead.eye, c = qHead.toModel([side * centre[0], centre[1], centre[2]]), d = [.3, .32, .9], l = Math.hypot(...d);
+  return c.map((v, k) => v + d[k] / l * (radius * 1.08 - .0003));
+};
+const lights = QHEAD ? union(0, sphere(qLightAt(1), .0017), sphere(qLightAt(-1), .0017))
+  : H(union(0, ...[EYE.x, -EYE.x].map(x => sphere([x + .0036, EYE.y + .0034, eyeFront - .0008], .0016))));
+const LIGHTS_BOX = QHEAD ? (() => { const a = qLightAt(1), b2 = qLightAt(-1); return [[b2[0] - .006, a[1] - .006, a[2] - .006], [a[0] + .006, a[1] + .006, a[2] + .006]]; })() : [[-.06, 1.63, .07], [.06, 1.69, .14]];
 
 // Hood around the face, opening cut out in front.
-const hood = H(subtract(.016,
-  union(.05, ellipsoid([0, 1.658, -.03], [.112, .136, .13]), roundCone([0, 1.465, -.056], [0, 1.56, -.052], .086, .08)),
-  ellipsoid([0, 1.612, .112], [.08, .108, .1])));
+const hoodOuter = union(.05, ellipsoid([0, 1.658, -.03], [.112, .136, .13]), roundCone([0, 1.465, -.056], [0, 1.56, -.052], .086, .08));
+const hoodOpening = ellipsoid([0, 1.612, .112], [.08, .108, .1]);
+const hood = H(subtract(.016, hoodOuter, hoodOpening));
 
 // Plush viking hat: brown dome tilted back, golden band and centre stripe, studs, two horns.
 const HAT = [0, 1.723, -.022], BRIM = [0, 1.713, .1], BRIM_N = new T.Vector3(0, 1, -.33).normalize().toArray();
@@ -195,8 +223,9 @@ function lensLoop(c, hx, hy, radii, rot, out, per = 5) {
   pts.push(pts[0]);
   return pts;
 }
-const eyeOut = onFace(EYE.x, EYE.y);
-const LENS = [eyeOut[0] + .0015, eyeOut[1] + .003, eyeOut[2] + .019], LENS_HALF = [.0265, .0178];
+const eyeOut = QHEAD ? qHead.toModel([qHead.eye.centre[0], qHead.eye.centre[1], qHead.eye.front]) : onFace(EYE.x, EYE.y);
+// On the Quaternius face the frame sits a little lower and further out, in front of its brows.
+const LENS = [eyeOut[0] + .0015, eyeOut[1] + (QHEAD ? .0005 : .003), eyeOut[2] + (QHEAD ? .026 : .019)], LENS_HALF = [.0265, .0178];
 const lensRight = [-LENS[0], LENS[1], LENS[2]];
 const lensRot = [frame(0, .2, .03), frame(0, -.2, -.03)];
 const lensLoops = [lensLoop(LENS, ...LENS_HALF, [.004, .004, .009, .0165], lensRot[0], 1), lensLoop(lensRight, ...LENS_HALF, [.004, .004, .009, .0165], lensRot[1], -1)];
@@ -267,25 +296,30 @@ function paintFace([x, y, z], i, j) {
   return c;
 }
 /** Colour of the eye at (a, b) in eyeball radii from its centre. */
-function paintEye(a, b) {
-  const r = Math.hypot(a, b), ang = Math.atan2(b, a), px = 2 / EYE_BOX[2];
-  let c = blend(C.sclera, C.scleraEdge, smoothstep(.6, 1, r));
+function paintEye(a, b, irisSize = .54, pupilSize = .2) {
+  const k = .54 / irisSize, r0 = Math.hypot(a, b), r = r0 * k, ang = Math.atan2(b, a), px = 2 / EYE_BOX[2] * k;
+  let c = blend(C.sclera, C.scleraEdge, smoothstep(.6, 1, r0));
   const streak = .5 + .5 * noise3(Math.cos(ang) * 5, Math.sin(ang) * 5, r * 7);
   let iris = blend(C.irisIn, C.irisMid, smoothstep(.2, .34, r));
   iris = blend(iris, C.irisOut, smoothstep(.34, .52, r) * .8);
   iris = blend(iris, C.limbus, smoothstep(.45, .54, r) * .85);
   iris = blend(iris, C.irisOut, (streak - .5) * .5);
   c = blend(c, iris, 1 - smoothstep(.54 - px, .54 + px, r));
-  c = blend(c, C.pupil, 1 - smoothstep(.2 - px, .2 + px, r));
+  c = blend(c, C.pupil, 1 - smoothstep(pupilSize * k - px, pupilSize * k + px, r));
   // The upper lid shades the top of the eyeball.
   return blend(c, [90, 70, 64], smoothstep(.15, .55, b) * .22);
 }
 function paintAtlas() {
-  const img = new Uint8Array(ATLAS * ATLAS * 4), put = (i, j, [r, g, b]) => { const o = (j * ATLAS + i) * 4; img[o] = r; img[o + 1] = g; img[o + 2] = b; img[o + 3] = 255; };
-  for (let j = 0; j < ATLAS; j++) for (let i = 0; i < ATLAS; i++) put(i, j, C.skin);
-  PALETTE.forEach((name, k) => { for (let j = 0; j < CELL; j++) for (let i = 0; i < CELL; i++) put(k * CELL + i, j, rgb(COLORS[name])); });
+  const img = new Uint8Array(ATLAS_W * ATLAS_H * 4), put = (i, j, [r, g, b]) => { const o = (j * ATLAS_W + i) * 4; img[o] = r; img[o + 1] = g; img[o + 2] = b; img[o + 3] = 255; };
+  for (let j = 0; j < ATLAS_H; j++) for (let i = 0; i < ATLAS_W; i++) put(i, j, C.skin);
+  PALETTE.forEach((name, k) => { for (let j = 0; j < CELL; j++) for (let i = 0; i < CELL; i++) put(PALETTE_AT[0] + k * CELL + i, PALETTE_AT[1] + j, rgb(COLORS[name])); });
   const [ex, ey, ew, eh] = EYE_BOX;
-  for (let j = 0; j < eh; j++) for (let i = 0; i < ew; i++) put(ex + i, ey + j, paintEye((i + .5) / ew * 2 - 1, 1 - (j + .5) / eh * 2));
+  // The Quaternius eyeballs are larger than a real one: a smaller iris on them.
+  for (let j = 0; j < eh; j++) for (let i = 0; i < ew; i++) put(ex + i, ey + j, paintEye((i + .5) / ew * 2 - 1, 1 - (j + .5) / eh * 2, ...(QHEAD ? [.43, .15] : [])));
+  if (QHEAD) {
+    paintQuaterniusFace({ box: Q_BOX, put, skin: C.skin, stubble: C.stubble, brow: rgb("#3a2a21"), paintData: qHead.paintData });
+    return imagePng(ATLAS_W, ATLAS_H, img);
+  }
   const [fx, fy, fw, fh] = FACE_BOX;
   for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) {
     const theta = ((i + .5) / fw - .5) * 2 * THETA, y = FACE_Y[1] - (j + .5) / fh * (FACE_Y[1] - FACE_Y[0]);
@@ -294,7 +328,7 @@ function paintAtlas() {
     for (let k = 0; k < 120 && r > .005; k++) { const d = faceShape(Math.sin(theta) * r, y, ZC + Math.cos(theta) * r); if (d < 2e-5) { hit = true; break; } r -= Math.max(d, 4e-5); }
     if (hit) put(fx + i, fy + j, paintFace([Math.sin(theta) * r, y, ZC + Math.cos(theta) * r], i, j).map(v => Math.round(clamp(v, 0, 255))));
   }
-  return imagePng(ATLAS, ATLAS, img);
+  return imagePng(ATLAS_W, ATLAS_H, img);
 }
 
 // Torso garments. Rows: [y, half width, half depth, z centre].
@@ -382,6 +416,16 @@ const outer = union(.006, jacket, hoodie, hood);
 
 // ---------- pieces ----------
 const B = (x0, y0, z0, x1, y1, z1) => [[x0, y0, z0], [x1, y1, z1]];
+// Quaternius neck below the chin: hood and hoodie hide it, and when the head turns it would poke out
+// between hood, hoodie and jacket. Right under the chin only what the clothes cover or the hood opening
+// shows stays; further down the neck goes entirely.
+if (QHEAD) {
+  const covers = [H(hoodOuter), hoodie, jacket], opening = H(hoodOpening), belowChin = qHead.toModel([0, CHIN, 0])[1] - .004;
+  const exposed = p => p[1] < belowChin - .012 || (p[1] < belowChin && opening(...p) > 0 && covers.every(f => f(...p) > -.001));
+  const P = qHead.head.position, at = v => [P[3 * v], P[3 * v + 1], P[3 * v + 2]], keep = [];
+  for (let t = 0; t < qHead.head.index.length; t += 3) { const tri = qHead.head.index.slice(t, t + 3); if (!tri.some(v => exposed(at(v)))) keep.push(...tri); }
+  qHead.head.index = keep;
+}
 const pieces = [
   // Where hood and collar cross, the depth buffer draws the seam: neither hides the other's triangles.
   { name: "jacket", color: "jacket", f: jacket, box: B(-.75, .74, -.19, .75, 1.56, .2), h: .006, error: 1.2e-3, weights: p => bodyWeights(...p, { hanging: true }), keepUnder: ["hood"] },
@@ -391,7 +435,7 @@ const pieces = [
   // Face and neck, fine enough for lids and lips; the back of the head lies in the hood.
   { name: "head", f: head, uv: faceUV, box: B(-.115, 1.44, -.04, .115, 1.82, .17), h: .0024, error: 3e-4, weights: p => bodyWeights(...p, { headFrom: 1.5 }) },
   { name: "eyeballs", material: "hardware", f: eyeballs, uv: eyeUV, box: B(-.06, 1.62, .04, .06, 1.66, .13), h: .0013, error: 2e-4, weights: rigid("Head"), occluder: false },
-  { name: "lights", color: "light", material: "hardware", f: lights, box: B(-.06, 1.63, .07, .06, 1.69, .14), h: .0008, weights: rigid("Head"), occluder: false },
+  { name: "lights", color: "light", material: "hardware", f: lights, box: LIGHTS_BOX, h: .0008, weights: rigid("Head"), occluder: false },
   { name: "hat", color: "hat", f: dome, box: B(-.17, 1.62, -.2, .17, 1.92, .17), h: .0075, error: 1.5e-3, weights: rigid("Head") },
   { name: "band", color: "band", f: band, box: B(-.17, 1.62, -.2, .17, 1.82, .17), h: .0042, error: 2e-3, weights: rigid("Head"), occluder: false },
   { name: "stripe", color: "band", f: stripe, box: B(-.04, 1.66, -.2, .04, 1.92, .17), h: .0042, error: 1.5e-3, weights: rigid("Head"), occluder: false },
@@ -404,7 +448,7 @@ const pieces = [
   { name: "handL", color: "skin", f: handL, box: B(.67, 1.34, -.05, .9, 1.46, .12), h: .0028, error: 3e-4, weights: p => handWeights(...p), cullable: false },
   { name: "handR", color: "skin", f: R(handL), box: B(-.9, 1.34, -.05, -.67, 1.46, .12), h: .0028, error: 3e-4, weights: p => handWeights(...p), cullable: false },
   { name: "bag", color: "bag", f: bag, box: B(bagCentre[0] - .14, bagCentre[1] - .1, bagCentre[2] - .07, bagCentre[0] + .14, bagCentre[1] + .1, bagCentre[2] + .07), h: .005, error: 1.4e-3, weights: () => bodyWeights(...bagCentre) }
-];
+].filter(piece => !(QHEAD && (piece.name === "head" || piece.name === "eyeballs")));
 
 // Thin parts as swept geometry on the body: strap, bag zipper, hood cords, glasses temples.
 const surfaceUp = (f, path) => i => gradient(f, ...path[i]);
@@ -426,7 +470,13 @@ const swept = [
   ...lensLoops.map((loop, i) => ({ name: `lens${i}`, color: "glasses", material: "hardware", ...sweep(loop, { rw: .0031, rh: .0027, sides: 6, up: () => lensRot[i].slice(6, 9) }), weights: rigid("Head") })),
   { name: "browbar", color: "glasses", material: "hardware", ...sweep(browBar, { rw: .0036, rh: .003, sides: 6, up: () => [0, 0, 1] }), weights: rigid("Head") },
   ...laces.flatMap(side => [side, side.map(([x, y, z]) => [-x, y, z])]).map((path, i) => ({ name: `lace${i}`, color: "aglet", ...sweep(spline(path, 3), { rw: .0035, rh: .0018, sides: 6, up: k => gradient(shoes, ...spline(path, 3)[k]) }), weights: p => bodyWeights(...p) })),
-  ...[1, -1].map(side => ({ name: `temple${side}`, color: "glasses", material: "hardware", ...sweep(temple(side), { rw: .0028, rh: .0042, sides: 6, up: () => [0, 1, 0] }), weights: rigid("Head") }))
+  ...[1, -1].map(side => ({ name: `temple${side}`, color: "glasses", material: "hardware", ...sweep(temple(side), { rw: .0028, rh: .0042, sides: 6, up: () => [0, 1, 0] }), weights: rigid("Head") })),
+  // The Quaternius head as it comes (no meshing): its own triangles and texture coordinates.
+  ...(QHEAD ? [
+    { name: "qhead", ...qHead.head, weights: p => bodyWeights(...p, { headFrom: 1.5 }) },
+    { name: "qeyes", material: "hardware", ...qHead.eyes, uvs: Array.from({ length: qHead.eyes.source.length / 3 }, (_, i) => qEyeUV(qHead.eyes.source[3 * i], qHead.eyes.source[3 * i + 1])).flat(), weights: rigid("Head") },
+    ...qHead.teethPaths.map((path, i) => ({ name: `tooth${i}`, color: "teeth", ...sweep(path, { rw: .0032, rh: .0012, sides: 8, up: () => [0, 0, 1] }), weights: rigid("Head") }))
+  ] : [])
 ];
 
 // ---------- meshing, hidden surfaces, skinning ----------
@@ -458,11 +508,12 @@ function geometryOf(list) {
   const position = [], normal = [], uv = [], skinIndex = [], skinWeight = [], indices = [];
   for (const piece of list) {
     // Only vertices that a kept triangle uses.
-    const used = new Map(), cell = piece.uv ? undefined : cellUV(piece.color);
+    const used = new Map(), cell = piece.uv || piece.uvs ? undefined : cellUV(piece.color);
     for (const v of piece.index) if (!used.has(v)) {
       used.set(v, position.length / 3);
       const p = Array.from(piece.position.slice(3 * v, 3 * v + 3));
-      position.push(...p); normal.push(...piece.normal.slice(3 * v, 3 * v + 3)); uv.push(...(cell ?? piece.uv(p)));
+      position.push(...p); normal.push(...piece.normal.slice(3 * v, 3 * v + 3));
+      uv.push(...(cell ?? (piece.uvs ? [piece.uvs[2 * v], piece.uvs[2 * v + 1]] : piece.uv(p))));
       // Four strongest bones, weights in 1/65535 that add up exactly.
       const w = [...piece.weights(p)].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = w.reduce((s2, [, v2]) => s2 + v2, 0);
       const q = [0, 1, 2, 3].map(k => w[k] ? Math.round(w[k][1] / sum * 65535) : 0); q[0] += 65535 - q.reduce((a, b) => a + b, 0);

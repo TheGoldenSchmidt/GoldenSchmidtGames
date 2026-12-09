@@ -31,10 +31,10 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-loop", "idle");
   await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
   const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
-  await expect(picks).toHaveCount(13);
+  await expect(picks).toHaveCount(14);
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
-  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)"]);
+  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
   await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
   // All clips of anims.glb are listed with their length and can be played.
@@ -145,6 +145,16 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await page.getByRole("button", { name: /^Jubeln/ }).tap();
   await expect(stage).toHaveAttribute("data-shot", "cheer");
   await page.screenshot({ path: info.outputPath("galerie-max-entwurf-claude.png") });
+  // Same design with the reshaped Quaternius head: the style stays, the licence of the head is named.
+  await page.getByRole("button", { name: "Wikinger Max (Q-Kopf)" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "lab_max_q", { timeout: 20000 });
+  await expect(stage).toHaveAttribute("data-style", "quaternius");
+  await expect(page.locator(".figure-facts")).toContainText("Kopf aus Universal Base Characters von Quaternius (CC0)");
+  await expect(page.locator(".figure-facts")).toContainText("27 Knochen");
+  await expect(styles.getByRole("button")).toHaveText(["Codex", "Claude", "Quaternius"]);
+  await page.getByRole("button", { name: /^Jubeln/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "cheer");
+  await page.screenshot({ path: info.outputPath("galerie-max-quaternius-kopf.png") });
   await styles.getByRole("button", { name: "Codex" }).tap();
   await page.getByRole("button", { name: "Bolt" }).tap();
   await expect(styles).toHaveCount(0);
