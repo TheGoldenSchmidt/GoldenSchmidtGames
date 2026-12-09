@@ -175,6 +175,7 @@ export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
             {construction(id).map(([term, text]) => <div key={term}><dt>{term}</dt><dd>{text}</dd></div>)}
             {stats && live && <>
               <div><dt>Skelett</dt><dd>{stats.bones} Knochen</dd></div>
+              {stats.boneNames && <div><dt>Knochen</dt><dd className="figure-bones">{stats.boneNames.map(bone => <code key={bone}>{bone}</code>)}</dd></div>}
               <div><dt>Zeichenlast</dt><dd>{stats.meshes} Netze, {Math.round(stats.triangles).toLocaleString("de-DE")} Dreiecke</dd></div>
             </>}
           </dl>

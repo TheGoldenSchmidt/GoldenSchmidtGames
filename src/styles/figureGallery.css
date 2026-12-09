@@ -103,6 +103,7 @@
 .figure-facts div { display:grid; grid-template-columns:6.6rem minmax(0,1fr); gap:8px; font-size:.8rem; line-height:1.4; }
 .figure-facts dt { color:var(--quiet); }
 .figure-facts dd { margin:0; overflow-wrap:anywhere; }
+.figure-bones { display:flex; flex-wrap:wrap; gap:4px; }
 
 @media (max-width:379px) {
   .figure-colors { grid-template-columns:repeat(3,44px); justify-content:start; gap:10px 16px; }

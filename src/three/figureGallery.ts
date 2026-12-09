@@ -13,7 +13,8 @@ export interface GalleryView {
   angle: number; dragging: boolean; reduce: boolean;
   paused: boolean; speed: number;
 }
-export interface FigureStats { triangles: number; bones: number; meshes: number }
+/** Draw load and skeleton of the shown figure; own models also name their bones (parent first). */
+export interface FigureStats { triangles: number; bones: number; meshes: number; boneNames?: string[] }
 
 /** Clip lengths of a figure in seconds, by clip name (after `loadCharacterKit()` with the figure); `set` for another style. */
 export function clipDurations(id: RiggedCharacterId, set?: ClipSet): Record<string, number> {
@@ -63,7 +64,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     // Skeleton: every joint below "root" (built figures carry it as plain nodes, humans as bones); own models: their bones.
     const root = figure.group.getObjectByName("root");
     if (root) root.traverse(o => { if (!(o as T.Mesh).isMesh) stats.bones++; });
-    else figure.group.traverse(o => { if ((o as T.Bone).isBone) stats.bones++; });
+    else { stats.boneNames = []; figure.group.traverse(o => { if ((o as T.Bone).isBone) { stats.bones++; stats.boneNames!.push(o.name); } }); }
     events.onStats(stats);
     figure.group.updateMatrixWorld(true);
     hips = figure.group.getObjectByName("pelvis") ?? figure.group.getObjectByName("Hips"); rest = hips ? hipHeight() : 0; rise = 0;

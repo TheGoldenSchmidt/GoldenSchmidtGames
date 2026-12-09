@@ -16,17 +16,25 @@ const FPS = 30;
 const DEG = Math.PI / 180;
 const FORWARD = new T.Vector3(0, 0, 1);
 
-/** Max's bones in parent-first order. */
-export const MAX_BONES = ["Hips", "Spine", "Chest", "Neck", "Head", "ShoulderL", "UpperArmL", "LowerArmL", "HandL", "ShoulderR", "UpperArmR", "LowerArmR", "HandR",
+/** Max's animated bones in parent-first order (the floor bone "Root" stays at rest). */
+export const MAX_BONES = ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head",
+  "ShoulderL", "UpperArmL", "LowerArmL", "HandL", "ThumbL", "FingersL", "ShoulderR", "UpperArmR", "LowerArmR", "HandR", "ThumbR", "FingersR",
   "UpperLegL", "LowerLegL", "FootL", "ToesL", "UpperLegR", "LowerLegR", "FootR", "ToesR"];
-/** Max bone → Quaternius bone (anims.glb). Max has two spine bones for Quaternius' three. */
+/** Max bone → Quaternius bone (anims.glb): three spine bones each, thumb and middle finger for Max's thumb and finger group. */
 export const QUATERNIUS_MAP = {
-  Hips: "pelvis", Spine: "spine_02", Chest: "spine_03", Neck: "neck_01", Head: "Head",
-  ShoulderL: "clavicle_l", UpperArmL: "upperarm_l", LowerArmL: "lowerarm_l", HandL: "hand_l",
-  ShoulderR: "clavicle_r", UpperArmR: "upperarm_r", LowerArmR: "lowerarm_r", HandR: "hand_r",
+  Hips: "pelvis", Spine: "spine_01", Chest: "spine_02", UpperChest: "spine_03", Neck: "neck_01", Head: "Head",
+  ShoulderL: "clavicle_l", UpperArmL: "upperarm_l", LowerArmL: "lowerarm_l", HandL: "hand_l", ThumbL: "thumb_02_l", FingersL: "middle_01_l",
+  ShoulderR: "clavicle_r", UpperArmR: "upperarm_r", LowerArmR: "lowerarm_r", HandR: "hand_r", ThumbR: "thumb_02_r", FingersR: "middle_01_r",
   UpperLegL: "thigh_l", LowerLegL: "calf_l", FootL: "foot_l", ToesL: "ball_l",
   UpperLegR: "thigh_r", LowerLegR: "calf_r", FootR: "foot_r", ToesR: "ball_r"
 };
+/**
+ * Max's hands are modelled as fists, Quaternius' rest hands are open. Thumb and fingers therefore
+ * take the change against a Quaternius fist (idle, first frame: fingers curled, thumb across),
+ * turned into Max's hand space and limited, because the fist pieces cannot open into a flat hand.
+ */
+const HAND_PIECES = ["ThumbL", "FingersL", "ThumbR", "FingersR"];
+const FIST = { clip: "idle", time: 0 }, PIECE_LIMIT = 45 * Math.PI / 180;
 
 const worldQuat = o => o.getWorldQuaternion(new T.Quaternion());
 const worldPos = o => o.getWorldPosition(new T.Vector3());
@@ -75,12 +83,12 @@ function clipFrom(name, times, quats, hips) {
  */
 export function quaterniusClips(maxRoot, animsRoot, clips) {
   const max = restOf(maxRoot, MAX_BONES), source = restOf(animsRoot, Object.values(QUATERNIUS_MAP));
-  const child = { Hips: null, Spine: "Chest", Chest: "Neck", Neck: "Head", Head: null, ShoulderL: "UpperArmL", UpperArmL: "LowerArmL", LowerArmL: "HandL", HandL: null,
+  const child = { Hips: null, Spine: "Chest", Chest: "UpperChest", UpperChest: "Neck", Neck: "Head", Head: null, ShoulderL: "UpperArmL", UpperArmL: "LowerArmL", LowerArmL: "HandL", HandL: null,
     ShoulderR: "UpperArmR", UpperArmR: "LowerArmR", LowerArmR: "HandR", HandR: null, UpperLegL: "LowerLegL", LowerLegL: "FootL", FootL: "ToesL", ToesL: null,
     UpperLegR: "LowerLegR", LowerLegR: "FootR", FootR: "ToesR", ToesR: null };
   // Max's bone in the Quaternius rest direction: aligned world rest rotation per bone.
   const aligned = {};
-  for (const bone of MAX_BONES) {
+  for (const bone of MAX_BONES.filter(b => !HAND_PIECES.includes(b))) {
     const next = child[bone], src = QUATERNIUS_MAP[bone], srcNext = next && QUATERNIUS_MAP[next];
     const turn = next ? arc(max.rest[next].at.clone().sub(max.rest[bone].at), source.rest[srcNext].at.clone().sub(source.rest[src].at)) : new T.Quaternion();
     aligned[bone] = turn.multiply(max.rest[bone].world.clone());
@@ -93,19 +101,34 @@ export function quaterniusClips(maxRoot, animsRoot, clips) {
   const climb = clips.find(c => c.name === "climb");
   const all = climb ? [...clips, T.AnimationUtils.subclip(climb, "hang", 10, 11, FPS)] : clips;
   const mixer = new T.AnimationMixer(animsRoot), out = [];
+  // Thumb or finger relative to its hand in the source; at the reference fist.
+  const handOf = bone => bone.endsWith("L") ? "HandL" : "HandR";
+  const inHand = bone => worldQuat(source.nodes[QUATERNIUS_MAP[handOf(bone)]]).invert().multiply(worldQuat(source.nodes[QUATERNIUS_MAP[bone]]));
+  mixer.clipAction(clips.find(c => c.name === FIST.clip)).play(); mixer.setTime(FIST.time); animsRoot.updateMatrixWorld(true);
+  const fist = Object.fromEntries(HAND_PIECES.map(bone => [bone, inHand(bone).invert()]));
   for (const clip of all) {
     mixer.stopAllAction(); mixer.uncacheRoot(animsRoot);
     const action = mixer.clipAction(clip); action.play();
     const times = frames(clip.duration), quats = [], hips = [];
     for (const t of times) {
       mixer.setTime(Math.max(0, Math.min(t, clip.duration - 1e-4))); animsRoot.updateMatrixWorld(true);
-      const world = {};
+      const world = {}, local = {};
       for (const bone of MAX_BONES) {
+        if (HAND_PIECES.includes(bone)) {
+          // Change against the fist in the source hand's frame → character axes → Max's hand frame.
+          const hand = QUATERNIUS_MAP[handOf(bone)], change = inHand(bone).multiply(fist[bone]);
+          const axes = source.rest[hand].world.clone().multiply(change).multiply(source.rest[hand].world.clone().invert());
+          const target = max.rest[handOf(bone)].world, turn = target.clone().invert().multiply(axes).multiply(target);
+          const angle = 2 * Math.acos(Math.min(1, Math.abs(turn.w)));
+          const limited = angle > PIECE_LIMIT ? new T.Quaternion().slerp(turn, PIECE_LIMIT / angle) : turn;
+          local[bone] = limited.multiply(max.rest[bone].local.clone());
+          continue;
+        }
         const src = QUATERNIUS_MAP[bone], delta = worldQuat(source.nodes[src]).multiply(source.rest[src].world.clone().invert());
         world[bone] = delta.multiply(aligned[bone].clone());
       }
-      const local = {};
       for (const bone of MAX_BONES) {
+        if (HAND_PIECES.includes(bone)) continue;
         const parent = max.nodes[bone].parent.name;
         const parentWorld = world[parent] ?? max.rest[bone].parentWorld;
         local[bone] = parentWorld.clone().invert().multiply(world[bone]);
@@ -132,11 +155,13 @@ export function quaterniusClips(maxRoot, animsRoot, clips) {
 const ARM_DOWN = 74;
 const BASE = {
   "Hips.p": [0, -.012, 0], "Hips.r": [0, 0, 0],
-  "Spine.r": [2, 0, 0], "Chest.r": [-1, 0, 0], "Neck.r": [-2, 0, 0], "Head.r": [1, 0, 0],
+  "Spine.r": [2, 0, 0], "Chest.r": [-1, 0, 0], "UpperChest.r": [0, 0, 0], "Neck.r": [-2, 0, 0], "Head.r": [1, 0, 0],
   "ShoulderL.r": [0, 0, 0], "ShoulderR.r": [0, 0, 0],
   "UpperArmL.r": [-4, -4, -ARM_DOWN], "UpperArmR.r": [-4, 4, ARM_DOWN],
   "LowerArmL.r": [0, -14, 0], "LowerArmR.r": [0, 14, 0],
   "HandL.r": [0, 0, -6], "HandR.r": [0, 0, 6],
+  // Max's hands are fists: the finger group opens (+z on the left) or squeezes (-z); the thumb lifts with +z.
+  "ThumbL.r": [0, 0, 0], "ThumbR.r": [0, 0, 0], "FingersL.r": [0, 0, 6], "FingersR.r": [0, 0, -6],
   "UpperLegL.r": [0, 0, 0], "UpperLegR.r": [0, 0, 0], "LowerLegL.r": [0, 0, 0], "LowerLegR.r": [0, 0, 0],
   "FootL.r": [0, 0, 0], "FootR.r": [0, 0, 0], "ToesL.r": [0, 0, 0], "ToesR.r": [0, 0, 0],
   footL: [0, 0, 0], footR: [0, 0, 0], ikL: 1, ikR: 1, kneeOut: 4
@@ -245,9 +270,9 @@ function idle(max) {
   const d = 2;
   return keyed(max, "idle", d, cycle(d, [
     [0, pose({ ...arms(4, 4, 14, 14) })],
-    [.25, pose({ "Hips.p": [.014, -.016, 0], "Hips.r": [0, -2, -1.6], "Spine.r": [2, 1, 1.2], "Chest.r": [-2.6, 0, .5], "Head.r": [1, 3, -.8], "ShoulderL.r": [0, 0, 1.4], "ShoulderR.r": [0, 0, -1.4], ...arms(3, 5, 16, 12) })],
+    [.25, pose({ "Hips.p": [.014, -.016, 0], "Hips.r": [0, -2, -1.6], "Spine.r": [2, 1, 1.2], "Chest.r": [-2.6, 0, .5], "UpperChest.r": [-1.4, 0, 0], ...both("Fingers", [0, 0, 10]), "Head.r": [1, 3, -.8], "ShoulderL.r": [0, 0, 1.4], "ShoulderR.r": [0, 0, -1.4], ...arms(3, 5, 16, 12) })],
     [.5, pose({ "Chest.r": [-1.5, 0, 0], ...arms(5, 3, 13, 15) })],
-    [.75, pose({ "Hips.p": [-.014, -.016, 0], "Hips.r": [0, 2, 1.6], "Spine.r": [2, -1, -1.2], "Chest.r": [-2.6, 0, -.5], "Head.r": [1, -2, .8], "ShoulderL.r": [0, 0, 1.4], "ShoulderR.r": [0, 0, -1.4], ...arms(5, 3, 12, 16) })]
+    [.75, pose({ "Hips.p": [-.014, -.016, 0], "Hips.r": [0, 2, 1.6], "Spine.r": [2, -1, -1.2], "Chest.r": [-2.6, 0, -.5], "UpperChest.r": [-1.4, 0, 0], ...both("Fingers", [0, 0, 10]), "Head.r": [1, -2, .8], "ShoulderL.r": [0, 0, 1.4], "ShoulderR.r": [0, 0, -1.4], ...arms(5, 3, 12, 16) })]
   ]), true);
 }
 
@@ -260,7 +285,7 @@ function run(max) {
     const sign = mirror ? -1 : 1;
     return pose({
       ikL: 0, ikR: 0, kneeOut: 0,
-      "Spine.r": [lean, 0, 0], "Chest.r": [2, q.twist * sign, 0], "Hips.r": [0, -q.twist * .7 * sign, q.tilt * sign], "Neck.r": [-lean * .6, 0, 0], "Head.r": [-3, -q.twist * .5 * sign, 0],
+      "Spine.r": [lean, 0, 0], "Chest.r": [2, q.twist * .55 * sign, 0], "UpperChest.r": [0, q.twist * .6 * sign, 0], ...both("Fingers", [0, 0, -2]), "Hips.r": [0, -q.twist * .7 * sign, q.tilt * sign], "Neck.r": [-lean * .6, 0, 0], "Head.r": [-3, -q.twist * .5 * sign, 0],
       "Hips.p": [0, q.bob, 0],
       [`UpperLeg${F}.r`]: [-q.frontThigh, 0, 0], [`LowerLeg${F}.r`]: [q.frontKnee, 0, 0], [`Foot${F}.r`]: [q.frontFoot, 0, 0],
       [`UpperLeg${B}.r`]: [-q.backThigh, 0, 0], [`LowerLeg${B}.r`]: [q.backKnee, 0, 0], [`Foot${B}.r`]: [q.backFoot, 0, 0],
@@ -285,10 +310,10 @@ const CROUCH = pose({ "Hips.p": [0, -.17, -.03], "Hips.r": [12, 0, 0], "Spine.r"
 // Push-off on the balls of the feet: ankles lifted, feet pointing down, toes bent back flat.
 const PUSH = pose({ "Hips.p": [0, .07, .01], "Hips.r": [-3, 0, 0], "Spine.r": [-4, 0, 0], footL: [0, .06, -.02], footR: [0, .06, -.02],
   "FootL.r": [38, 0, 0], "FootR.r": [38, 0, 0], "ToesL.r": [-38, 0, 0], "ToesR.r": [-38, 0, 0], ...arms(118, 118, 24, 24, 52, 12) });
-const TUCK = (rise, thigh = 52, knee = 88) => pose({ ikL: 0, ikR: 0, "Hips.p": [0, rise, 0], "Spine.r": [6, 0, 0], ...both("UpperLeg", [-thigh, 0, 6]), ...both("LowerLeg", [knee, 0, 0]), ...both("Foot", [22, 0, 0]), ...arms(70, 70, 34, 34, 28, 26) });
-const REACH = rise => pose({ ikL: 0, ikR: 0, "Hips.p": [0, rise, 0], "Spine.r": [3, 0, 0], ...both("UpperLeg", [-16, 0, 4]), ...both("LowerLeg", [22, 0, 0]), ...both("Foot", [18, 0, 0]), ...arms(36, 36, 26, 26, 40, 22) });
+const TUCK = (rise, thigh = 52, knee = 88) => pose({ ikL: 0, ikR: 0, "Hips.p": [0, rise, 0], "Spine.r": [6, 0, 0], ...both("Fingers", [0, 0, 24]), ...both("Thumb", [0, 0, 18]), ...both("UpperLeg", [-thigh, 0, 6]), ...both("LowerLeg", [knee, 0, 0]), ...both("Foot", [22, 0, 0]), ...arms(70, 70, 34, 34, 28, 26) });
+const REACH = rise => pose({ ikL: 0, ikR: 0, "Hips.p": [0, rise, 0], "Spine.r": [3, 0, 0], ...both("Fingers", [0, 0, 20]), ...both("Thumb", [0, 0, 12]), ...both("UpperLeg", [-16, 0, 4]), ...both("LowerLeg", [22, 0, 0]), ...both("Foot", [18, 0, 0]), ...arms(36, 36, 26, 26, 40, 22) });
 const TOUCH = pose({ "Hips.p": [0, -.04, 0], "Spine.r": [6, 0, 0], ...arms(30, 30, 28, 28, 48, 20) });
-const ABSORB = pose({ "Hips.p": [0, -.16, -.02], "Hips.r": [10, 0, 0], "Spine.r": [12, 0, 0], "Neck.r": [-8, 0, 0], ...arms(26, 26, 30, 30, 62, 12) });
+const ABSORB = pose({ "Hips.p": [0, -.16, -.02], "Hips.r": [10, 0, 0], "Spine.r": [9, 0, 0], "UpperChest.r": [4, 0, 0], "Neck.r": [-8, 0, 0], ...arms(26, 26, 30, 30, 62, 12) });
 
 function jumps(max) {
   const whole = keyed(max, "jump", 1.1, [
@@ -309,11 +334,11 @@ function punch(max) {
   // Right straight from a short guard: the left foot steps forward, hips and chest turn into the
   // punch so the right fist reaches straight ahead at shoulder height, then back to standing.
   const stance = { footL: [.02, 0, .09], footR: [-.02, 0, -.05] };
-  const guard = { ...arms(56, 56, 118, 118, 60, 12), "HandL.r": [0, 0, 8], "HandR.r": [0, 0, -8] };
-  const wind = pose({ ...stance, ...guard, "Hips.p": [0, -.05, -.01], "Hips.r": [3, -12, 0], "Spine.r": [6, -8, 0], "Chest.r": [0, -8, 0], "Head.r": [-4, 18, 0] });
+  const guard = { ...arms(56, 56, 118, 118, 60, 12), "HandL.r": [0, 0, 8], "HandR.r": [0, 0, -8], ...both("Fingers", [0, 0, -8]) };
+  const wind = pose({ ...stance, ...guard, "Hips.p": [0, -.05, -.01], "Hips.r": [3, -12, 0], "Spine.r": [6, -6, 0], "Chest.r": [0, -5, 0], "UpperChest.r": [0, -5, 0], "Head.r": [-4, 18, 0] });
   // At the hit the right arm points forward: lowered by 0 (horizontal), turned forward by 90.
   const hit = pose({ ...stance, ...guard, "UpperArmR.r": [-6, 88, 6], "LowerArmR.r": [0, 6, 0], "HandR.r": [0, 0, 0], "ShoulderR.r": [0, 10, 0],
-    "Hips.p": [0, -.06, .05], "Hips.r": [6, 16, 0], "Spine.r": [8, 12, 0], "Chest.r": [2, 12, 0], "Head.r": [-6, -34, 0] });
+    "Hips.p": [0, -.06, .05], "Hips.r": [6, 16, 0], "Spine.r": [8, 9, 0], "Chest.r": [2, 8, 0], "UpperChest.r": [0, 8, 0], "Head.r": [-6, -34, 0] });
   const back = pose({ ...stance, ...guard, "Hips.p": [0, -.045, .01], "Hips.r": [3, -2, 0], "Spine.r": [5, -2, 0], "Head.r": [-3, 2, 0] });
   return keyed(max, "punch", .75, [
     { t: 0, pose: pose() }, { t: .14, pose: wind }, { t: .25, pose: hit }, { t: .36, pose: hit }, { t: .54, pose: back }, { t: .75, pose: pose() }

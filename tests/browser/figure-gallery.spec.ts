@@ -80,7 +80,9 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen"]);
   await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
   await expect(page.locator(".figure-card").first()).toContainText("max_hornhelm.glb");
-  await expect(page.locator(".figure-facts")).toContainText("21 Knochen");
+  await expect(page.locator(".figure-facts")).toContainText("27 Knochen");
+  // Own models name their bones: the prototype skeleton with floor bone, three spine bones, thumb and fingers.
+  for (const bone of ["Root", "UpperChest", "ThumbL", "FingersR"]) await expect(page.locator(".figure-bones")).toContainText(bone);
   await expect(page.locator(".figure-facts")).toContainText("Feste Farbpalette");
   await page.getByRole("button", { name: /^Laufen/ }).tap();
   await expect(stage).toHaveAttribute("data-loop", "jog");
