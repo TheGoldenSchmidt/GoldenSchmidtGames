@@ -10,6 +10,7 @@ import { PartySettings } from "../components/PartySettings";
 import { MinigameSettings } from "../components/MinigameSettings";
 import { isMinigameMode, type MinigameOptions } from "../../shared/minigameModes";
 import type { PartyOptions } from "../../shared/party";
+import { isWegeFormat, WEGE_FORMATS, winsNeeded, type WegeFormat } from "../../shared/fuenfWege";
 import { GameGallery, CharacterGallery } from "../components/RoomGalleries";
 import {CharacterAvatar} from "../components/CharacterAvatar";
 import {preloadFigures} from "../figures/catalog";
@@ -61,9 +62,9 @@ export function RoomScreen({
 
   useEffect(()=>{void preloadFigures(room.players.map(p=>p.characterId)).catch(()=>{});},[room.players.map(p=>p.characterId).join()]);
 
-  function configure(gameId: GameId, playerCount: number, durakCheatMode = room.config.durakCheatMode ?? false, party:PartyOptions|undefined=room.config.party, minigames:MinigameOptions|undefined=room.config.minigames, reihenLevel=room.config.reihenLevel) {
+  function configure(gameId: GameId, playerCount: number, durakCheatMode = room.config.durakCheatMode ?? false, party:PartyOptions|undefined=room.config.party, minigames:MinigameOptions|undefined=room.config.minigames, reihenLevel=room.config.reihenLevel, wegeFormat=room.config.wegeFormat) {
     setError("");
-    socket.emit("room:configure", { gameId, playerCount, durakCheatMode, party, minigames, reihenLevel }, (response: { ok: boolean; error?: string }) => {
+    socket.emit("room:configure", { gameId, playerCount, durakCheatMode, party, minigames, reihenLevel, wegeFormat }, (response: { ok: boolean; error?: string }) => {
       if (!response.ok) setError(response.error ?? "Einstellung konnte nicht gespeichert werden.");
     });
   }
@@ -146,6 +147,12 @@ export function RoomScreen({
             <select value={room.config.reihenLevel ?? 1} disabled={!isHost} onChange={(event) => configure("reihen-spiel", room.config.playerCount, false, room.config.party, room.config.minigames, Number(event.target.value) === 2 ? 2 : 1)}>
               <option value={1}>Stufe 1 · ein Durchgang</option>
               <option value={2}>Stufe 2 · zwei Durchgänge</option>
+            </select>
+          </label>}
+          {room.config.gameId === "fuenf-wege" && <label>
+            <span>Serie</span>
+            <select value={room.config.wegeFormat ?? 1} disabled={!isHost} onChange={(event) => configure("fuenf-wege", room.config.playerCount, false, room.config.party, room.config.minigames, undefined, isWegeFormat(Number(event.target.value)) ? Number(event.target.value) as WegeFormat : 1)}>
+              {WEGE_FORMATS.map(format => <option key={format} value={format}>Best of {format} · {winsNeeded(format)} {format === 1 ? "Sieg" : "Siege"}</option>)}
             </select>
           </label>}
         </div>

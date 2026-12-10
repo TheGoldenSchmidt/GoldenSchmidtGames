@@ -193,6 +193,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                 <button aria-pressed={!twoPlayers} className={!twoPlayers ? "sel" : ""} onClick={() => setTwoPlayers(false)}>Gegen Bot</button>
                 <button aria-pressed={twoPlayers} className={twoPlayers ? "sel" : ""} onClick={() => setTwoPlayers(true)}>Zu zweit auf einem Gerät</button>
               </div>
+              <p className="note">Auf zwei Handys spielt ihr über „Online spielen“: Raum erstellen und Die Fünf Wege wählen.</p>
               <h2>Serienformat</h2>
               <div className="cards">
                 {[1, 3, 5].map((f) => (
