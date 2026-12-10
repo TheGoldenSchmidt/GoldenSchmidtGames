@@ -33,6 +33,9 @@ const FigureGalleryScreen=lazy(()=>import("./screens/FigureGalleryScreen").then(
 // Das Reihen Spiel uses the Burgfeld and styles of its Rich’s Universe experiment; both load only with the game.
 const ReihenSpielGameScreen=lazy(()=>Promise.all([import("./screens/ReihenSpielGameScreen"),
   import("./richs-universe/experiments/das-reihen-spiel/dasReihenSpiel.css"),import("./styles/reihenSpielOnline.css")]).then(([m])=>({default:m.ReihenSpielGameScreen})));
+// Die Fünf Wege likewise keeps the look of its experiment (wege.css).
+const FuenfWegeGameScreen=lazy(()=>Promise.all([import("./screens/FuenfWegeGameScreen"),
+  import("./richs-universe/experiments/die-fuenf-wege/wege.css"),import("./styles/fuenfWegeOnline.css")]).then(([m])=>({default:m.FuenfWegeGameScreen})));
 
 type View = "practice-world" | "unity" | "figure-gallery" | "home" | "local-setup" | "online-entry" | "host" | "join" | "test" | "room" | "game-local" | "game-online" | "richs-universe";
 
@@ -427,12 +430,13 @@ export default function App() {
         </GameIntro>
       )}
       {view === "game-online" && room && (
-        <GameIntro gameId={room.config.gameId} players={room.players.filter(player => player.connected)} enabled={playIntro&&!isMinigameMode(room.config.gameId)&&room.config.gameId!=="reihen-spiel"}>
+        <GameIntro gameId={room.config.gameId} players={room.players.filter(player => player.connected)} enabled={playIntro&&!isMinigameMode(room.config.gameId)&&room.config.gameId!=="reihen-spiel"&&room.config.gameId!=="fuenf-wege"}>
           {room.config.gameId === "qwixx"
             ? <QwixxGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
             : room.config.gameId === "durak" ? <DurakGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
             : room.config.gameId === "kribbeln" ? <KribbelnGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
             : room.config.gameId === "reihen-spiel" ? <Suspense fallback={<p className="iw-note" role="status">Das Reihen Spiel wird geladen …</p>}><ReihenSpielGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} /></Suspense>
+            : room.config.gameId === "fuenf-wege" ? <Suspense fallback={<p className="iw-note" role="status">Die Fünf Wege wird geladen …</p>}><FuenfWegeGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} /></Suspense>
             : isPartyMode(room.config.gameId) && <PartyGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={room.partyTest ? undefined : ()=>backToLobby()} unityBoard={unityBoard && Boolean(room.partyTest) && room.config.gameId === "roll-it-up" && canDevelop(account?.role)}/>}
         </GameIntro>
       )}

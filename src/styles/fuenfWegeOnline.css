@@ -1,0 +1,233 @@
+/* Online-Fassung von Die Fünf Wege. Grundgestaltung und Kacheln kommen aus
+   src/richs-universe/experiments/die-fuenf-wege/wege.css; hier nur das senkrechte
+   Schlachtfeld fürs Hochformat: gegnerische Burg oben, eigene Burg unten. */
+.ru-wege.wege-online {
+  position: fixed;
+  inset: 0;
+  overscroll-behavior: contain;
+}
+.ru-wege.wege-online .content {
+  max-width: 560px;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+.ru-wege.wege-online button,
+.ru-wege.wege-online select {
+  min-height: 44px;
+}
+.ru-wege.wege-online header {
+  margin-top: 8px;
+}
+.ru-wege.wege-online h1 {
+  font-size: clamp(30px, 9vw, 44px);
+}
+.ru-wege.wege-online .series {
+  margin: 10px 0 4px;
+}
+.ru-wege.wege-online footer {
+  margin-top: 4px;
+}
+
+.wege-online__field {
+  margin-top: 10px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #9ea983, #74875f 70%, #3f563d);
+  border: 3px double #9da99c;
+  border-radius: 12px;
+}
+.wege-online__castle {
+  display: flex;
+  align-items: flex-end;
+  min-height: 76px;
+  padding: 8px;
+  background:
+    linear-gradient(to bottom, transparent 40%, #70835f),
+    url("../richs-universe/experiments/die-fuenf-wege/burg.webp") 30% 37% / cover no-repeat;
+}
+.wege-online__castle--bottom {
+  align-items: flex-start;
+  background:
+    linear-gradient(to top, transparent 40%, #70835f),
+    url("../richs-universe/experiments/die-fuenf-wege/burg.webp") 68% 37% / cover no-repeat;
+}
+.wege-online__banner {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 10px 4px 6px;
+  color: #f1f5ee;
+  background: #1d322df0;
+  border: 1px solid #475b50;
+  border-radius: 10px;
+}
+.wege-online__banner--bronze {
+  border-left: 5px solid #a9ce8d;
+}
+.wege-online__banner--schiefer {
+  border-left: 5px solid #82bbdc;
+}
+.wege-online__banner .character-avatar {
+  width: 34px;
+  height: 38px;
+  overflow: hidden;
+  background: #e6e9df;
+  border-radius: 7px;
+}
+.wege-online__banner .character-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wege-online__who {
+  display: grid;
+  min-width: 0;
+}
+.wege-online__who strong {
+  overflow: hidden;
+  font: bold 15px/1.25 Georgia, serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wege-online__banner--bronze strong {
+  color: #d0e5b7;
+}
+.wege-online__banner--schiefer strong {
+  color: #c6e5f3;
+}
+.wege-online__who small {
+  color: #cdd9cf;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.wege-online__banner.is-away {
+  border-style: dashed;
+}
+.wege-online__banner.is-away small {
+  color: #ffd1c7;
+  font-weight: 600;
+}
+.wege-online__points {
+  display: grid;
+  justify-items: end;
+}
+.wege-online__points b {
+  font: bold 24px/1 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+}
+.wege-online__points small {
+  color: #ced5c7;
+  font-size: 11px;
+}
+
+.wege-online__ways {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px;
+}
+.wege-online__way {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  padding: 3px;
+  background: #afbab1;
+  border-inline: 2px solid #798a7e;
+  border-radius: 8px;
+}
+.wege-online__way.is-current {
+  outline: 3px solid #a0daff;
+}
+.wege-online__way.is-bronze {
+  background: #b2c99e;
+  outline: 3px solid #a9ce8d;
+}
+.wege-online__way.is-schiefer {
+  background: #91b3c0;
+  outline: 3px solid #82bbdc;
+}
+.wege-online__section {
+  display: grid;
+  gap: 3px;
+}
+.ru-wege.wege-online .tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 30px;
+  min-height: 0;
+  margin: 0;
+  font: bold 18px/1 Georgia, serif;
+  border-radius: 6px;
+}
+.ru-wege.wege-online button.tile {
+  height: 46px;
+  min-height: 44px;
+  font-size: 24px;
+}
+.wege-online__field.is-swapping button.tile:enabled {
+  outline: 2px dashed #1d4a5e;
+  outline-offset: -5px;
+}
+.ru-wege.wege-online .tile.pick {
+  outline: 3px solid #fff;
+  outline-offset: 0;
+}
+.wege-online__front {
+  display: grid;
+  justify-items: center;
+  padding: 3px 0;
+  color: #f5f8f2;
+  background: #354334;
+  border-radius: 6px;
+}
+.wege-online__front b {
+  font: bold 17px/1.15 Georgia, serif;
+}
+.wege-online__front small {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.is-bronze .wege-online__front {
+  background: #395634;
+}
+.is-schiefer .wege-online__front {
+  background: #274e68;
+}
+.is-tie .wege-online__front {
+  background: #424943;
+}
+.wege-online__prio {
+  display: grid;
+}
+.wege-online__prio > span {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  color: #ebd6b1;
+  font: bold 17px Georgia, serif;
+  background: #253c36;
+  border: 1px solid #708174;
+  border-radius: 6px;
+}
+.wege-online__prio--foe > span {
+  min-height: 24px;
+  font-size: 14px;
+}
+.ru-wege.wege-online .wege-online__prio select,
+.ru-wege.wege-online .wege-online__prio button {
+  width: 100%;
+  padding: 0 2px;
+  font: bold 17px Georgia, serif;
+  text-align: center;
+}
+.wege-online__error {
+  padding: 8px 10px;
+  color: #ffd1c7;
+  background: #4a2320;
+  border: 1px solid #a4564c;
+  border-radius: 8px;
+}
