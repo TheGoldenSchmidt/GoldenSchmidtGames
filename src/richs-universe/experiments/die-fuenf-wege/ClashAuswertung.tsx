@@ -1,16 +1,21 @@
+import type { ReactNode } from "react";
 import { numerals } from "./Feldkarte";
 import { power, result, teams, ways, type Round } from "./game";
 import "./auswertung.css";
 
-export default function ClashAuswertung({ game, number, seriesWinner, onNext }: {
-  game: Round; number: number; seriesWinner: number; onNext: () => void;
+export default function ClashAuswertung({ game, number, seriesWinner, onNext, title, children }: {
+  game: Round; number: number; seriesWinner: number; onNext?: () => void;
+  /** Online: Überschrift mit Namen statt Farbe. */
+  title?: string;
+  /** Online: eigener Abschluss (Bereitschaft, Rückkehr zur Lobby) statt des Weiter-Knopfs. */
+  children?: ReactNode;
 }) {
   const score = result(game);
   return (
     <section className="clash-result" aria-label="Clash-Auswertung">
       <header className="verdict">
         <p>Clash-Auswertung · Partie {number}</p>
-        <h2>{score.winner === null ? "Partie unentschieden" : teams[score.winner] + (seriesWinner >= 0 ? " gewinnt die Serie" : " gewinnt")}</h2>
+        <h2>{title ?? (score.winner === null ? "Partie unentschieden" : teams[score.winner] + (seriesWinner >= 0 ? " gewinnt die Serie" : " gewinnt"))}</h2>
         <div className="final-totals" aria-label="Endstand in Siegespunkten">
           <span><b>{score.total[0]}</b>Bronze</span><i aria-hidden="true">:</i><span><b>{score.total[1]}</b>Schiefer</span>
         </div>
@@ -35,7 +40,7 @@ export default function ClashAuswertung({ game, number, seriesWinner, onNext }: 
             {tie && <p>Bei Gleichstand zählt die halbe Priorität jeder Seite, aufgerundet.</p>}
           </details>;
         })}
-        <button className="primary" onClick={onNext}>{seriesWinner >= 0 ? "Neue Serie" : "Nächste Partie"}</button>
+        {children ?? <button className="primary" onClick={onNext}>{seriesWinner >= 0 ? "Neue Serie" : "Nächste Partie"}</button>}
       </div>
     </section>
   );

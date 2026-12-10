@@ -9,7 +9,7 @@ import { PartyBotDriver } from "./partyBots";
 import { publicArena, type ArenaInput } from "./partyArena";
 import { createKribbelnGame, rollKribbeln, submitKribbeln } from "./kribbeln";
 import { chooseReihenRps, continueReihen, createReihenGame, isReihenLevel, placeReihenLines, publicReihen, revealReihenLine, type ReihenGame } from "./reihenSpiel";
-import { createWegeGame, finishWegeTactic, isWegeFormat, nextWegeGame, placeWege, publicWege, swapWegeFigures, swapWegePriority, type WegeGame } from "./fuenfWege";
+import { createWegeGame, finishWegeTactic, isWegeFormat, moveWegeFigure, nextWegeGame, placeWege, publicWege, swapWegePriority, type WegeGame } from "./fuenfWege";
 import { accuseDurak, attackDurak, cheatDefendDurak, cheatThrowInDurak, createDurakGame, defendDurak, finishDurakBout, takeDurak, throwInDurak, transferDurak } from "./durak";
 import {
   QWIXX_COLORS,
@@ -446,8 +446,8 @@ hub.onPeer((socket) => {
   withPayload("reihen:rps", (payload: { move?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
     runReihenAction(callback, (game, playerId) => chooseReihenRps(game, playerId, payload.move));
   });
-  // Die Fünf Wege: Aufstellung, Prioritäten und Tausche bleiben beim eigenen Handy (publicRoom).
-  // Tausche gehen nur an die tauschende Seite, damit die Gegenseite nicht einmal von ihnen erfährt.
+  // Die Fünf Wege: Aufstellung, Prioritäten und Taktikzüge bleiben beim eigenen Handy (publicRoom).
+  // Bewegungen und der Prioritätentausch gehen nur an die ziehende Seite, damit die Gegenseite nicht einmal von ihnen erfährt.
   function runWegeAction(callback: (ack: Ack<RoomState>) => void, action: (game: WegeGame, playerId: string) => WegeGame, shared = true) {
     const member = socketMembership.get(socket.id);
     const room = member ? rooms.get(member.roomCode) : undefined;
@@ -464,14 +464,14 @@ hub.onPeer((socket) => {
   withPayload("wege:place", (payload: { number?: unknown; cells?: unknown; priorities?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
     runWegeAction(callback, (game, playerId) => placeWege(game, playerId, payload.number, payload.cells, payload.priorities));
   });
-  withPayload("wege:swap", (payload: { number?: unknown; step?: unknown; a?: unknown; b?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
-    runWegeAction(callback, (game, playerId) => swapWegeFigures(game, playerId, payload.number, payload.step, payload.a, payload.b), false);
+  withPayload("wege:move", (payload: { number?: unknown; from?: unknown; to?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
+    runWegeAction(callback, (game, playerId) => moveWegeFigure(game, playerId, payload.number, payload.from, payload.to), false);
   });
-  withPayload("wege:priority", (payload: { number?: unknown; step?: unknown; a?: unknown; b?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
-    runWegeAction(callback, (game, playerId) => swapWegePriority(game, playerId, payload.number, payload.step, payload.a, payload.b), false);
+  withPayload("wege:priority", (payload: { number?: unknown; a?: unknown; b?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
+    runWegeAction(callback, (game, playerId) => swapWegePriority(game, playerId, payload.number, payload.a, payload.b), false);
   });
-  withPayload("wege:done", (payload: { number?: unknown; step?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
-    runWegeAction(callback, (game, playerId) => finishWegeTactic(game, playerId, payload.number, payload.step));
+  withPayload("wege:done", (payload: { number?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
+    runWegeAction(callback, (game, playerId) => finishWegeTactic(game, playerId, payload.number));
   });
   withPayload("wege:next", (payload: { number?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
     runWegeAction(callback, (game, playerId) => nextWegeGame(game, playerId, payload.number));

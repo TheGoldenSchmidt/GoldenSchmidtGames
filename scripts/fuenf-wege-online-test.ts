@@ -5,7 +5,7 @@ import { createSpielraumServer } from "../server/index";
 import type { Piece } from "../shared/fuenfWege";
 import type { RoomState } from "../shared/types";
 
-/** Die Fünf Wege über echte Sockets: Serienformat, verdeckte Aufstellung, private Tausche, gleichzeitige Taktikzüge, Serie, Lobby. */
+/** Die Fünf Wege über echte Sockets: Serienformat, verdeckte Aufstellung, private Taktikzüge, gleichzeitiger Abschluss, Serie, Lobby. */
 const server = createSpielraumServer(), port = await server.listen(0), sockets: Socket[] = [];
 const request = <T = RoomState>(s: Socket, event: string, payload?: unknown, move?: object) => new Promise<T>((resolve, reject) => {
   const callback = (err: Error | null, r: { ok: boolean; data?: T; error?: string }) => err ? reject(err) : !r.ok ? reject(new Error(r.error)) : resolve(r.data!);
@@ -18,15 +18,10 @@ async function connect() {
 }
 /** Like the client: every move carries the next sequence number of this player. */
 const move = (room: RoomState) => ({ code: room.code, moveSequence: (room.moveSequence ?? 0) + 1, id: randomUUID() });
-function plan(soldiers: number[], extra: Array<[number, Piece]>) {
-  const cells = Array<Piece | null>(25).fill(null);
-  for (const i of soldiers) cells[i] = "S";
-  for (const [i, k] of extra) cells[i] = k;
-  return cells;
-}
-// Anna: stark auf Weg I und II. Ben: stark auf Weg III bis V und gewinnt mit gleichen Prioritäten 12 : 3.
-const annaArmy = plan([0, 1, 2, 3, 5, 6, 7, 10, 11, 15, 16], [[4, "B"], [8, "B"], [12, "I"], [13, "A"]]);
-const benArmy = plan([20, 21, 22, 23, 24, 15, 16, 17, 18, 19, 10], [[11, "B"], [12, "B"], [5, "I"], [6, "A"]]);
+const plan = (placed: Record<number, Piece>) => Array.from({ length: 25 }, (_, i) => placed[i] ?? null);
+// Anna: stark auf Weg I und II. Ben: stark auf Weg III und V und gewinnt mit gleichen Prioritäten 10 : 5.
+const annaArmy = plan({ 0: "N", 1: "N", 2: "N", 3: "B", 4: "B", 5: "N", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "S", 18: "I", 20: "A" });
+const benArmy = plan({ 0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 15: "S", 16: "A", 18: "I", 20: "N", 21: "N", 22: "N", 23: "N", 24: "B" });
 const priorities = [1, 2, 3, 4, 5];
 
 try {
@@ -59,10 +54,12 @@ try {
   a = await request(host, "qwixx:state");
   await assert.rejects(request(host, "wege:place", { number: 1, cells: annaArmy, priorities: [1, 1, 2, 3, 4] }, move(a)), /Priorität/);
   a = await request(host, "qwixx:state");
+  await assert.rejects(request(host, "wege:move", { number: 1, from: 3, to: 8 }, move(a)), /Taktikpause/);
+  a = await request(host, "qwixx:state");
   const placeMove = move(a);
-  a = await request(host, "wege:place", { number: 1, cells: annaArmy, priorities: [5, 4, 3, 2, 1] }, placeMove);
+  a = await request(host, "wege:place", { number: 1, cells: annaArmy, priorities }, placeMove);
   assert.deepEqual(a.wegeGame?.round.players[0].cells, annaArmy);
-  const retried = await request(host, "wege:place", { number: 1, cells: annaArmy, priorities: [5, 4, 3, 2, 1] }, placeMove);
+  const retried = await request(host, "wege:place", { number: 1, cells: annaArmy, priorities }, placeMove);
   assert.deepEqual(retried.wegeGame?.ready, [true, false], "Eine wiederholte Zugnummer wirkt nur einmal");
   b = await request(guest, "qwixx:state");
   assert.ok(b.wegeGame?.round.players[0].cells.every(k => k === null), "Ben sieht Annas Aufstellung nicht");
@@ -70,61 +67,55 @@ try {
   assert.deepEqual(b.wegeGame?.ready, [true, false], "Ben sieht, dass Anna fertig ist");
   assert.ok(guestUpdates.every(room => !room.wegeGame || room.wegeGame.round.players[0].cells.every(k => k === null)), "Auch Broadcasts verraten nichts");
 
+  // Sobald beide stehen, öffnen die vorderen Felder aller Wege, und die Taktikpause beginnt.
   b = await request(guest, "wege:place", { number: 1, cells: benArmy, priorities }, move(b));
-  assert.equal(b.wegeGame?.phase, "tactic");
-  assert.equal(b.wegeGame?.round.step, 0, "Weg V öffnet vorne");
-  assert.deepEqual(b.wegeGame?.round.players[0].cells.slice(20, 25), [null, null, null, null, null], "Annas Weg V ist vorne leer");
-  assert.deepEqual(b.wegeGame?.round.players[0].open.slice(20, 25), [true, true, true, false, false]);
-  assert.ok(b.wegeGame?.round.players[0].cells.slice(0, 20).every(k => k === null), "Der Rest bleibt verdeckt");
+  assert.equal(b.wegeGame?.phase, "tactics");
+  assert.equal(b.wegeGame?.round.step, 4);
+  assert.deepEqual(b.wegeGame?.round.players[0].cells.slice(0, 5), ["N", "N", "N", null, null], "Annas Weg I ist vorne offen");
+  assert.deepEqual(b.wegeGame?.round.players[0].open.slice(0, 5), [true, true, true, false, false]);
+  assert.ok([3, 4, 8, 9, 13, 14, 18, 19, 23, 24].every(i => b.wegeGame?.round.players[0].cells[i] === null), "Hinten bleibt alles verdeckt");
+  assert.deepEqual(b.wegeGame?.publicPriorities, [priorities, priorities], "In der Taktikpause sind beide Prioritäten sichtbar");
+  assert.deepEqual(b.wegeGame?.openedAt[0].slice(20, 25), [4, 4, 4, -1, -1], "Jedes Handy kann das Aufdecken nachspielen");
 
-  // Tausche bleiben privat: Ben erhält dafür nicht einmal ein Update.
+  // Taktikzug: Bewegung und Prioritätentausch bleiben privat; Ben erhält dafür nicht einmal ein Update.
   a = await request(host, "qwixx:state");
   const before = guestUpdates.length;
-  a = await request(host, "wege:swap", { number: 1, step: 0, a: 0, b: 4 }, move(a));
-  assert.deepEqual(a.wegeGame?.round.players[0].cells.slice(0, 5), ["B", "S", "S", "S", "S"]);
-  assert.equal(a.wegeGame?.round.players[0].swaps, 1);
-  a = await request(host, "wege:priority", { number: 1, step: 0, a: 0, b: 1 }, move(a));
-  assert.deepEqual(a.wegeGame?.round.players[0].priorities, [4, 5, 3, 2, 1]);
-  await assert.rejects(request(host, "wege:swap", { number: 1, step: 0, a: 1, b: 10 }, move(a)), /verdeckte Figuren/, "Weg I ist für Figurentausche gesperrt");
+  await assert.rejects(request(host, "wege:move", { number: 1, from: 0, to: 8 }, move(a)), /eigene verdeckte Figur/, "Offene Figuren bleiben stehen");
+  a = await request(host, "qwixx:state");
+  a = await request(host, "wege:move", { number: 1, from: 3, to: 8 }, move(a));
+  assert.deepEqual(a.wegeGame?.round.players[0].cells.slice(5, 10), ["N", "S", "S", "B", null]);
+  assert.equal(a.wegeGame?.round.players[0].moves, 1);
+  await assert.rejects(request(host, "wege:move", { number: 1, from: 4, to: 9 }, move(a)), /eigene verdeckte Figur/, "Aus Weg I wurde schon bewegt");
+  a = await request(host, "qwixx:state");
+  a = await request(host, "wege:priority", { number: 1, a: 2, b: 3 }, move(a));
+  assert.deepEqual(a.wegeGame?.round.players[0].priorities, [1, 2, 4, 3, 5]);
+  await assert.rejects(request(host, "wege:priority", { number: 1, a: 0, b: 1 }, move(a)), /schon genutzt/);
   b = await request(guest, "qwixx:state");
-  assert.equal(guestUpdates.length, before, "Ben erfährt nichts von Annas Tauschen");
-  assert.equal(b.wegeGame?.round.players[0].swaps, 2);
+  assert.equal(guestUpdates.length, before, "Ben erfährt nichts von Annas Taktikzug");
+  assert.equal(b.wegeGame?.round.players[0].moves, 2);
+  assert.equal(b.wegeGame?.round.players[0].cells[8], null);
   assert.deepEqual(b.wegeGame?.round.players[0].priorities, []);
+  assert.deepEqual(b.wegeGame?.publicPriorities[0], priorities, "Der Tausch bleibt bis zur Auswertung verdeckt");
 
-  // Beide schließen gleichzeitig ab: der Abschnitt öffnet genau einmal.
+  // Beide schließen gleichzeitig ab: die hinteren Felder öffnen genau einmal, dann folgt die Wertung.
   a = await request(host, "qwixx:state");
-  const [first, second] = await Promise.all([
-    request(host, "wege:done", { number: 1, step: 0 }, move(a)),
-    request(guest, "wege:done", { number: 1, step: 0 }, move(b))
-  ]);
-  const step = Math.max(first.wegeGame!.round.step, second.wegeGame!.round.step);
-  assert.equal(step, 1, "Weg IV öffnet vorne");
-  a = await request(host, "qwixx:state");
-  a = await request(host, "wege:done", { number: 1, step: 0 }, move(a));
-  assert.equal(a.wegeGame?.round.step, 1, "Ein veralteter Abschluss ändert nichts");
   await assert.rejects(request(guest, "room:lobby"), /läuft noch/);
-
-  async function finishGame(annaPriorities: number[]) {
-    for (let guard = 0; guard < 20; guard++) {
-      a = await request(host, "qwixx:state");
-      if (a.wegeGame?.phase !== "tactic") return;
-      const current = { number: a.wegeGame.number, step: a.wegeGame.round.step };
-      if (!a.wegeGame.ready[0]) a = await request(host, "wege:done", current, move(a));
-      b = await request(guest, "qwixx:state");
-      if (b.wegeGame?.phase === "tactic" && !b.wegeGame.ready[1]) b = await request(guest, "wege:done", current, move(b));
-      if (a.wegeGame?.round.step === 4) {
-        b = await request(guest, "qwixx:state");
-        assert.deepEqual(b.wegeGame?.round.players[0].priorities, annaPriorities, "Ab dem fünften Abschnitt sind Annas Prioritäten öffentlich");
-      }
-    }
-    throw new Error("Die Partie endet nicht.");
-  }
-  await finishGame([4, 5, 3, 2, 1]);
+  const [first, second] = await Promise.all([
+    request(host, "wege:done", { number: 1 }, move(a)),
+    request(guest, "wege:done", { number: 1 }, move(b))
+  ]);
+  assert.equal(Math.max(first.wegeGame!.round.step, second.wegeGame!.round.step), 9);
   b = await request(guest, "qwixx:state");
   assert.equal(b.wegeGame?.phase, "result", "Nach der ersten Partie läuft die Serie weiter");
   assert.equal(b.wegeGame?.outcome?.winner, 1, "Ben gewinnt die erste Partie");
+  assert.deepEqual(b.wegeGame?.outcome?.total, [5, 10]);
   assert.deepEqual(b.wegeGame?.wins, [0, 1]);
   assert.ok(b.wegeGame?.round.players[0].open.every(Boolean), "Nach der Partie liegt alles offen");
+  assert.deepEqual(b.wegeGame?.round.players[0].priorities, [1, 2, 4, 3, 5], "Jetzt sieht Ben Annas Tausch");
+  assert.match(b.wegeGame?.reports.flat().join(" ") ?? "", /Späher blockiert den Spion auf Weg 4/);
+  a = await request(host, "qwixx:state");
+  a = await request(host, "wege:done", { number: 1 }, move(a));
+  assert.equal(a.wegeGame?.round.step, 9, "Ein veralteter Abschluss ändert nichts");
   await assert.rejects(request(guest, "room:lobby"), /läuft noch/, "Die Serie ist noch nicht entschieden");
 
   a = await request(host, "wege:next", { number: 1 }, move(a));
@@ -136,8 +127,8 @@ try {
   a = await request(host, "qwixx:state");
   a = await request(host, "wege:place", { number: 2, cells: annaArmy, priorities }, move(a));
   b = await request(guest, "wege:place", { number: 2, cells: benArmy, priorities }, move(b));
-  await finishGame(priorities);
-  b = await request(guest, "qwixx:state");
+  a = await request(host, "wege:done", { number: 2 }, move(a));
+  b = await request(guest, "wege:done", { number: 2 }, move(b));
   assert.equal(b.wegeGame?.phase, "finished");
   assert.equal(b.wegeGame?.seriesWinner, ben);
   assert.deepEqual(b.wegeGame?.wins, [0, 2]);
@@ -151,7 +142,7 @@ try {
   assert.equal(b.wegeGame?.number, 1);
   assert.deepEqual(b.wegeGame?.wins, [0, 0]);
 
-  console.log("Die Fünf Wege online erfolgreich: zwei Plätze, Serienformat, verdeckte Aufstellung, private Tausche, gleichzeitige Taktikzüge, Serie, Lobby");
+  console.log("Die Fünf Wege online erfolgreich: zwei Plätze, Serienformat, verdeckte Aufstellung, private Taktikzüge, gleichzeitiger Abschluss, Serie, Lobby");
 } finally {
   for (const s of sockets) s.disconnect();
   await server.close();
