@@ -82,13 +82,16 @@ test("Die Fünf Wege auf zwei Handys: verdeckt aufstellen, Taktikpause, gleichze
     await page.getByRole("button", { name: "Aufstellung bestätigen", exact: true }).tap();
 
     // Both phones play back the front fields way by way; Anna skips, Ben watches until the tactic pause.
+    // Ben's spy stands in front on Weg III and uncovers Anna's rear fields there right away.
     for (const device of [page, guest]) await expect(device.getByText("Vordere Felder", { exact: true })).toBeVisible();
+    await expect(guest.getByText("Schiefer deckt mit dem Spion Weg 3 hinten auf.")).toBeVisible({ timeout: 10000 });
     await page.getByRole("button", { name: "Aufdecken überspringen", exact: true }).tap();
     await expect(page.getByText("Taktikpause", { exact: true })).toBeVisible();
     await expect(guest.getByText("Taktikpause", { exact: true })).toBeVisible({ timeout: 10000 });
     await guest.getByRole("button", { name: "Gesamtkarte", exact: true }).tap();
     await expect(guest.getByRole("button", { name: "Bronze, Weg 3, Feld 1, Ritter, aufgedeckt" })).toBeVisible();
-    await expect(guest.getByRole("button", { name: "Bronze, Weg 3, Feld 4, verdeckt" })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "Bronze, Weg 3, Feld 4, Ritter, aufgedeckt" })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "Bronze, Weg 4, Feld 4, verdeckt" })).toBeVisible();
     await expect(guest.getByLabel("Bronze, Priorität für Weg I 1", { exact: true })).toBeVisible();
     await shot(page, info.outputPath("taktik.png"));
 
@@ -117,7 +120,6 @@ test("Die Fünf Wege auf zwei Handys: verdeckt aufstellen, Taktikpause, gleichze
     await expect(guest.getByText("Anna hat den Taktikzug abgeschlossen.")).toBeVisible();
     await guest.getByRole("button", { name: "Taktikzug abschließen", exact: true }).tap();
     for (const device of [page, guest]) await expect(device.getByText("Hintere Felder", { exact: true })).toBeVisible();
-    await expect(guest.getByText("Schiefer deckt mit dem Spion Weg 4 hinten auf.")).toBeVisible({ timeout: 10000 });
 
     // Ben wins Weg I to III (2 + 5 + 3), Anna Weg IV and V (4 + 5): Best of 1 decided.
     for (const device of [page, guest]) await expect(device.getByText("Auswertung", { exact: true })).toBeVisible({ timeout: 10000 });
