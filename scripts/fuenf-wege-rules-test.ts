@@ -1,3 +1,4 @@
+import "./fuenf-wege-specials-test";
 import assert from "node:assert/strict";
 import {
   army, createWegeGame, emptyArmy, finishWegeTactic, isValidArmy, isValidPriorities, moveWegeFigure, nextWegeGame, placeWege,
@@ -48,7 +49,7 @@ const events: string[] = [];
 for (let i = 0; i < 12; i++) { reveal(round); events.push(...round.events); }
 assert.equal(round.step, 9, "Zehn Schritte, danach ändert Aufdecken nichts");
 assert.match(events.join(" "), /Späher blockiert den Spion auf Weg 2/);
-assert.match(events.join(" "), /Schiefer deckt mit dem Spion Weg 5 hinten auf/);
+assert.match(events.join(" "), /Späher blockiert den Spion auf Weg 5/);
 
 // Online: gleichzeitige, verdeckte Aufstellung.
 let game = createWegeGame(players, 3);
@@ -123,8 +124,8 @@ assert.equal(game.phase, "result", "Best of 3 läuft nach dem ersten Sieg weiter
 assert.equal(game.round.step, 9);
 assert.ok(game.round.players.every(p => p.open.every(Boolean)), "Nach zehn Schritten liegt alles offen");
 assert.match(game.reports[6].join(" "), /Späher blockiert den Spion auf Weg 2/);
-assert.match(game.reports[8].join(" "), /Schiefer deckt mit dem Spion Weg 5 hinten auf/);
-assert.deepEqual(game.openedAt[0].slice(23, 25), [8, 8], "Der Spion öffnet Weg V hinten vor dem letzten Schritt");
+assert.match(game.reports[8].join(" "), /Späher blockiert den Spion auf Weg 5/);
+assert.deepEqual(game.openedAt[0].slice(23, 25), [9, 9], "Der Späher schützt auch das Ausweichziel");
 // Clashpunkte: Weg I 8:6, Weg II 0:4, Weg III 12:12, Weg IV 4:2, Weg V 4:3
 assert.deepEqual(game.outcome!.rows, [[1, 0], [0, 2], [1, 2], [3, 0], [4, 0]]);
 assert.deepEqual(game.outcome!.total, [9, 4]);

@@ -1,12 +1,21 @@
 import { useState } from "react";
 import { canMoveTo, currentWay, movableSources, pieces, power, teams, ways, type Phase, type Piece, type Round, type Side } from "./game";
+import { Volley } from "./WegeEffekte";
+import { unitPoints } from "../../../../shared/fuenfWege";
 import soldat from "./drucke/soldat.webp";
 import adliger from "./drucke/adliger-ritter.webp";
 import banner from "./drucke/banner.webp";
 import spion from "./drucke/spion.webp";
 import spaeher from "./drucke/spaeher.webp";
 
-export const portraits: Record<Piece, string> = { S: soldat, N: adliger, B: banner, I: spion, A: spaeher };
+import bow from "./drucke/bow.svg";
+import bolt from "./drucke/bolt.svg";
+import guard from "./drucke/guard.svg";
+import captain from "./drucke/captain.svg";
+import assassin from "./drucke/assassin.svg";
+import flag from "./drucke/flag.svg";
+
+export const portraits: Record<Piece, string> = { S: soldat, N: adliger, B: banner, I: spion, A: spaeher, bow, bolt, guard, captain, assassin, flag };
 export const numerals = ["I", "II", "III", "IV", "V"];
 export type Selection = "figures" | "priority" | null;
 
@@ -65,13 +74,17 @@ export default function Feldkarte({ game, viewer, phase, twoPlayers, mode, first
             const name = hidden ? "verdeckt" : piece ? pieces[piece].name : "leer";
             const selected = own && moving && first === index;
             const available = own && moving && (first === null ? sources.includes(index) : canMoveTo(player, first, index));
+            const incoming = revealing ? game.resolutions?.filter(e=>e.step===game.step && e.way===way).flatMap(e=>e.shots).find(s=>s.side!==side && s.to===index) : undefined;
+            const points = piece ? unitPoints(player,index,!!player.activated?.[way]) : 0;
             return (
-              <button type="button" className="tile" key={column} data-covered={hidden} data-open={revealed}
+              <button type="button" className="tile" key={column} data-slot={side+"-"+index} data-covered={hidden} data-open={revealed}
                 data-selected={selected} data-available={available}
                 aria-label={teams[side] + ", Weg " + (way + 1) + ", Feld " + (column + 1) + ", " + name + (revealed ? ", aufgedeckt" : "")}
                 disabled={!(own && placing) && !available && !selected}
                 onClick={() => onTile(index)}>
-                <span className="counter">{piece && <img src={portraits[piece]} alt="" draggable={false} />}</span>
+                <span className="counter" data-hit={!!(incoming?.victim && !incoming.blocked)} data-boost={piece==="S" && player.activated?.[way] && player.cells.slice(way*5,way*5+5).includes("captain")}>{piece && <img src={portraits[piece]} alt="" draggable={false} />}</span>
+                {piece && <small key={points} className="piece-points" aria-label={points+" Clashpunkte"}>{points}</small>}
+                {incoming?.blocked && <span className="shield-block" aria-label="Angriff abgewehrt">⛨</span>}
               </button>
             );
           })}
@@ -106,6 +119,7 @@ export default function Feldkarte({ game, viewer, phase, twoPlayers, mode, first
                   {!planning && <small aria-label={"Clashpunkte " + points.join(" zu ")}>{points.join(" : ")}</small>}
                 </div>
                 {half(1, way)}
+                {revealing && game.resolutions?.filter(e=>e.step===game.step && e.way===way && e.shots.length).map(e=><Volley key={e.step} shots={e.shots}/>)}
               </div>
             );
           })}

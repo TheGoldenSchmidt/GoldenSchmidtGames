@@ -142,6 +142,24 @@ try {
   assert.equal(b.wegeGame?.number, 1);
   assert.deepEqual(b.wegeGame?.wins, [0, 0]);
 
+  // Beide Sichtweisen und ein erneuter Abruf erhalten exakt den vom Raum gewürfelten Schuss.
+  const duell = annaArmy.map((piece,i) => i===3 ? "bow" : piece);
+  a = await request(host,"qwixx:state");
+  a = await request(host,"wege:place",{number:1,cells:duell,priorities},move(a));
+  b = await request(guest,"qwixx:state");
+  assert.ok(!b.wegeGame?.round.players[0].roster);
+  b = await request(guest,"wege:place",{number:1,cells:duell,priorities},move(b));
+  a = await request(host,"qwixx:state");
+  a = await request(host,"wege:done",{number:1},move(a));
+  b = await request(guest,"wege:done",{number:1},move(b));
+  a = await request(host,"qwixx:state");
+  const shots = a.wegeGame!.round.resolutions!.flatMap(e=>e.shots);
+  assert.equal(shots.filter(s=>s.kind==="bow").length,2);
+  assert.deepEqual(a.wegeGame!.round,b.wegeGame!.round);
+  const resumed = await request(guest,"qwixx:state");
+  assert.deepEqual(resumed.wegeGame!.round,b.wegeGame!.round);
+  assert.deepEqual(resumed.wegeGame!.outcome,b.wegeGame!.outcome);
+
   console.log("Die Fünf Wege online erfolgreich: zwei Plätze, Serienformat, verdeckte Aufstellung, private Taktikzüge, gleichzeitiger Abschluss, Serie, Lobby");
 } finally {
   for (const s of sockets) s.disconnect();
