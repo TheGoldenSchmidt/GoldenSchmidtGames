@@ -98,8 +98,9 @@ for (const counter of ["guard", "A"] as const) {
   assert.equal(g.players[1].open[3], counter === "guard");
   assert.equal(g.resolutions?.length, 0);
 }
+assert.ok(!validRoster(["B", "B", "I", "A"]));
 assert.ok(validRoster(["B", "captain", "flag", "I"], defaultSpecials));
-assert.ok(!validRoster(["B", "captain", "flag", "guard"], defaultSpecials));
+assert.ok(!validRoster(["B", "captain", "flag", "assassin"], defaultSpecials));
 let online = createWegeGame(
   [
     { id: "a", name: "Anna" },

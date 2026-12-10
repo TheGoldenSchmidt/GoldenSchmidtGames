@@ -11,15 +11,15 @@ assert.throws(() => createWegeGame([players[0]]), /genau zwei/);
 assert.throws(() => createWegeGame(players, 2 as never), /Serienformat/);
 assert.deepEqual([1, 3, 5].map(format => winsNeeded(format as 1 | 3 | 5)), [1, 2, 3]);
 
-// Aufstellung: genau 7 Ritter, 4 adlige Ritter, 2 Bannerträger, 1 Spion, 1 Späher auf 25 Feldern.
+// Aufstellung: genau 7 Ritter, 4 adlige Ritter, 4 verschiedene Spezialfiguren auf 25 Feldern.
 for (let i = 0; i < 20; i++) assert.ok(isValidArmy(army()), "Zufällige Aufstellung ist gültig");
 function plan(placed: Record<number, Piece>): (Piece | null)[] {
   return Array.from({ length: 25 }, (_, i) => placed[i] ?? null);
 }
-// Bronze: Weg I drei Ritter und zwei Banner, Weg II nur der Spion hinten, Weg V mit Späher.
-const bronze = plan({ 0: "S", 1: "S", 2: "S", 3: "B", 4: "B", 8: "I", 10: "N", 11: "N", 12: "S", 15: "N", 16: "S", 18: "S", 20: "N", 21: "S", 22: "A" });
+// Bronze: Weg I drei Ritter, Banner und Beschützer, Weg II nur der Spion hinten, Weg V mit Späher.
+const bronze = plan({ 0: "S", 1: "S", 2: "S", 3: "B", 4: "guard", 8: "I", 10: "N", 11: "N", 12: "S", 15: "N", 16: "S", 18: "S", 20: "N", 21: "S", 22: "A" });
 // Schiefer: Späher auf Weg II blockiert Bronzes Spion, eigener Spion hinten auf Weg IV.
-const schiefer = plan({ 0: "S", 1: "S", 2: "B", 5: "N", 6: "S", 8: "A", 10: "N", 11: "N", 12: "S", 13: "B", 15: "S", 16: "S", 19: "I", 20: "N", 21: "S" });
+const schiefer = plan({ 0: "S", 1: "S", 2: "guard", 5: "N", 6: "S", 8: "A", 10: "N", 11: "N", 12: "S", 13: "B", 15: "S", 16: "S", 19: "I", 20: "N", 21: "S" });
 assert.ok(isValidArmy(bronze) && isValidArmy(schiefer));
 assert.ok(!isValidArmy(bronze.slice(0, 24)), "Genau 25 Felder");
 assert.ok(!isValidArmy(bronze.map((k, i) => i === 0 ? null : k)), "Alle 15 Figuren");
@@ -31,12 +31,12 @@ assert.ok(!isValidPriorities([1, 1, 3, 4, 5]) && !isValidPriorities([1, 2, 3, 4]
 
 // Wertung: Adlige zählen 2, Spion 0, Banner verdoppeln den ganzen Weg; Gleichstand gibt die halbe Priorität aufgerundet.
 const side = (cells: (Piece | null)[], priorities: number[]): Army => ({ ...emptyArmy(), cells, priorities });
-assert.equal(power(side(bronze, [1, 2, 3, 4, 5]), 0, false), 5 * 4, "Zwei Banner vervierfachen alle fünf Clashpunkte");
+assert.equal(power(side(bronze, [1, 2, 3, 4, 5]), 0, false), 5 * 2, "Ein Banner verdoppelt alle fünf Clashpunkte");
 assert.equal(power(side(bronze, [1, 2, 3, 4, 5]), 1, false), 0, "Der Spion bringt keine Clashpunkte");
 assert.equal(power(side(bronze, [1, 2, 3, 4, 5]), 2, false), 5, "Zwei adlige Ritter und ein Ritter");
 assert.equal(power(side(schiefer, [1, 2, 3, 4, 5]), 2, false), 12, "Adlige vor dem Bannerbonus");
 const scored = result({ players: [side(bronze, [5, 1, 2, 3, 4]), side(schiefer, [1, 2, 3, 4, 5])], step: 9, events: [] });
-// Clashpunkte: Weg I 20:6, Weg II 0:4, Weg III 5:12, Weg IV 4:2, Weg V 4:3
+// Clashpunkte: Weg I 10:3, Weg II 0:4, Weg III 5:12, Weg IV 4:2, Weg V 4:3
 assert.deepEqual(scored.rows, [[5, 0], [0, 2], [0, 3], [3, 0], [4, 0]]);
 assert.deepEqual(scored.total, [12, 5]);
 assert.equal(scored.winner, 0);
@@ -165,11 +165,11 @@ const mirrored = play(createWegeGame(players, 1), bronze, bronze);
 assert.equal(mirrored.outcome!.winner, null, "Gleiche Aufstellung endet unentschieden");
 assert.equal(mirrored.phase, "result", "Unentschieden: die Serie läuft weiter");
 assert.deepEqual(mirrored.wins, [0, 0]);
-const first = plan({ 0: "N", 1: "N", 2: "N", 3: "B", 4: "B", 5: "N", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "S", 18: "I", 20: "A" });
-const second = plan({ 0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 15: "S", 16: "A", 18: "I", 20: "N", 21: "N", 22: "N", 23: "N", 24: "B" });
+const first = plan({ 0: "N", 1: "N", 2: "N", 3: "B", 4: "guard", 5: "N", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "S", 18: "I", 20: "A" });
+const second = plan({ 0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 15: "S", 16: "A", 18: "I", 20: "N", 21: "N", 22: "N", 23: "N", 24: "guard" });
 assert.ok(isValidArmy(first) && isValidArmy(second));
 let series = play(createWegeGame(players, 3), first, second);
-// Clashpunkte: Weg I 32:3, Weg II 4:2, Weg III 3:4, Weg IV 2:2, Weg V 1:18
+// Clashpunkte: Weg I 16:3, Weg II 4:2, Weg III 3:4, Weg IV 2:2, Weg V 1:9
 assert.deepEqual(series.outcome!.total, [5, 10]);
 assert.equal(series.outcome!.winner, 1);
 series = nextWegeGame(nextWegeGame(series, "a", 1), "b", 1);

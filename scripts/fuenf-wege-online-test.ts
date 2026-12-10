@@ -20,8 +20,8 @@ async function connect() {
 const move = (room: RoomState) => ({ code: room.code, moveSequence: (room.moveSequence ?? 0) + 1, id: randomUUID() });
 const plan = (placed: Record<number, Piece>) => Array.from({ length: 25 }, (_, i) => placed[i] ?? null);
 // Anna: stark auf Weg I und II. Ben: stark auf Weg III und V und gewinnt mit gleichen Prioritäten 10 : 5.
-const annaArmy = plan({ 0: "N", 1: "N", 2: "N", 3: "B", 4: "B", 5: "N", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "S", 18: "I", 20: "A" });
-const benArmy = plan({ 0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 15: "S", 16: "A", 18: "I", 20: "N", 21: "N", 22: "N", 23: "N", 24: "B" });
+const annaArmy = plan({ 0: "N", 1: "N", 2: "N", 3: "B", 4: "guard", 5: "N", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "S", 18: "I", 20: "A" });
+const benArmy = plan({ 0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 15: "S", 16: "A", 18: "I", 20: "N", 21: "N", 22: "N", 23: "N", 24: "guard" });
 const priorities = [1, 2, 3, 4, 5];
 
 try {

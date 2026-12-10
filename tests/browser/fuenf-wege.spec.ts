@@ -146,6 +146,7 @@ test("Beide Handys zeigen denselben gegenseitigen Bogentreffer",async({page,brow
     await enterRoom(guest,"Ben",await page.locator(".room-code strong").innerText());
     for(const device of [page,guest])await device.getByRole("button",{name:"Ich bin bereit",exact:true}).tap();
     for(const [device,team] of [[page,"Bronze"],[guest,"Schiefer"]] as const){
+      await device.getByText("Armee anpassen", {exact:true}).tap();
       await device.locator(".special-choice select").first().selectOption("bow");
       await device.getByRole("button",{name:"Bogenschütze, 1 verfügbar",exact:true}).tap();
       await device.getByRole("button",{name:team+", Weg 1, Feld 4, leer",exact:true}).tap();

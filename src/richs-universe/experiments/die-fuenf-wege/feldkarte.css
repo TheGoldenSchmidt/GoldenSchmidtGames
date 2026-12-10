@@ -328,6 +328,7 @@
 }
 
 .ru-feldkarte {
+  .army-customization > summary {cursor:pointer;padding:.65rem .25rem;font-weight:700}
   .special-choice {display:flex;flex-wrap:wrap;gap:.45rem;border:1px solid var(--rule);margin:.5rem 0;padding:.5rem}
   .special-choice label {display:grid;font-size:.85rem;flex:1 1 8rem}
   .special-choice select {max-width:100%;min-height:40px}

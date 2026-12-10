@@ -13,8 +13,8 @@ export const pieces = {
   B: {
     name: "Bannerträger",
     points: 1,
-    count: 2,
-    rule: "1 Clashpunkt. Verdoppelt alle eigenen Punkte des Weges, einschließlich seiner eigenen. Zwei Banner zählen vierfach.",
+    count: 1,
+    rule: "1 Clashpunkt. Verdoppelt alle eigenen Punkte des Weges, einschließlich seiner eigenen.",
   },
   I: {
     name: "Spion",
@@ -30,7 +30,7 @@ export const pieces = {
   },
   bow: { name: "Bogenschütze", points: 1, count: 0, rule: "1 Clashpunkt. Trifft eine Figur auf einem der zwei hintersten Gegnerfelder. Sind beide besetzt, entscheidet das Los." },
   bolt: { name: "Armbrustschütze", points: 1, count: 0, rule: "1 Clashpunkt. Trifft die vorderste gegnerische Figur." },
-  guard: { name: "Beschützer", points: 1, count: 0, rule: "1 Clashpunkt. Wehrt gegnerische Angriffe auf den gesamten Weg ab, einschließlich Angriffen auf sich selbst. Spione umgehen den Schild." },
+  guard: { name: "Beschützer", points: 1, count: 1, rule: "1 Clashpunkt. Wehrt gegnerische Angriffe auf den gesamten Weg ab, einschließlich Angriffen auf sich selbst. Spione umgehen den Schild." },
   captain: { name: "Hauptmann", points: 1, count: 0, rule: "1 Clashpunkt. Solange er steht, erhält jeder eigene normale Ritter auf dem Weg einen zusätzlichen Punkt." },
   assassin: { name: "Attentäter", points: 0, count: 0, rule: "0 Clashpunkte. Trifft die stärkste gegnerische Figur einschließlich Boni. Bei Gleichstand trifft er die vorderste." },
   flag: { name: "Fahnenträger", points: 0, count: 0, rule: "0 Grundpunkte. Jede weitere eigene Figur auf dem Weg gibt ihm einen Clashpunkt, solange sie steht." },
@@ -39,7 +39,7 @@ export const types = Object.keys(pieces) as Piece[];
 /** Die Wege öffnen von I bis V, erst vorne, dann hinten. */
 export const ways = [0, 1, 2, 3, 4];
 export const indices = Array.from({ length: 25 }, (_, i) => i);
-/** Figuren je Seite: 7 Ritter, 4 adlige Ritter, 2 Bannerträger, 1 Spion, 1 Späher. */
+/** Figuren je Seite: 7 Ritter, 4 adlige Ritter, 4 verschiedene Spezialfiguren. */
 export const FIGURES = types.reduce((sum, k) => sum + pieces[k].count, 0);
 /** Aufdeckschritte einer Partie: fünf vordere, dann fünf hintere Abschnitte. */
 export const STEPS = ways.length * 2;
@@ -52,14 +52,14 @@ export function shuffle<T>(input: T[]) {
   }
   return values;
 }
-export const defaultSpecials: Piece[] = ["B","B","I","A"];
+export const defaultSpecials: Piece[] = ["B","guard","I","A"];
 export const specialists: Piece[] = types.filter(k => k !== "S" && k !== "N");
 export function quota(k: Piece, roster: Piece[]) {
   return specialists.includes(k) ? roster.filter(v => v === k).length : pieces[k].count;
 }
 export function validRoster(roster: Piece[], previous?: Piece[]) {
   return roster.length === 4 && roster.every(k => specialists.includes(k))
-    && specialists.every(k => quota(k, roster) <= (k === "B" ? 2 : 1))
+    && new Set(roster).size === roster.length
     && (!previous || specialists.reduce((n,k) => n + Math.max(0, quota(k,roster)-quota(k,previous)),0) <= 2);
 }
 /** Keep placed pieces when changing one of the four reserve slots. */
@@ -368,7 +368,7 @@ export function placeWege(current: WegeGame, playerId: string, number: unknown, 
   if (isStale(current, number)) return current;
   if (current.phase !== "planning") throw new Error("Die Aufstellung ist bereits abgeschlossen.");
   if (current.ready[side]) throw new Error("Deine Aufstellung ist bereits verdeckt.");
-  if (!isValidArmy(cells)) throw new Error(`Stelle alle ${FIGURES} Figuren auf: 7 Ritter, 4 adlige Ritter und 4 Spezialfiguren.`);
+  if (!isValidArmy(cells)) throw new Error(`Stelle alle ${FIGURES} Figuren auf: 7 Ritter, 4 adlige Ritter und 4 verschiedene Spezialfiguren.`);
   const roster = cells.filter((k): k is Piece => k !== null && specialists.includes(k));
   if (!validRoster(roster,current.round.players[side].previous)) throw new Error("Höchstens zwei Spezialfiguren austauschen.");
   if (!isValidPriorities(priorities)) throw new Error("Vergib jede Priorität von 1 bis 5 genau einmal.");

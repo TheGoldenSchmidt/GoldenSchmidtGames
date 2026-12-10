@@ -17,8 +17,11 @@ export function Spezialwahl({
   const replace = (slot: number, piece: Piece) =>
     roster.map((k, i) => (i === slot ? piece : k));
   return (
-    <fieldset className="special-choice">
-      <legend>Spezialfiguren wählen</legend>
+    <details className="army-customization">
+      <summary>Armee anpassen</summary>
+      <fieldset className="special-choice">
+      <legend>Spezialfiguren</legend>
+      <small>7 Ritter und 4 adlige Ritter sind gesetzt. Wähle 4 verschiedene Spezialfiguren.</small>
       {roster.map((piece, slot) => (
         <label key={slot}>
           Platz {slot + 1}
@@ -39,9 +42,10 @@ export function Spezialwahl({
         </label>
       ))}
       {previous && (
-        <small>Bis zu zwei Wechsel gegenüber der letzten Partie.</small>
+        <small>Wechsel gegenüber der letzten Partie: {roster.filter(k => !previous.includes(k)).length} / 2.</small>
       )}
-    </fieldset>
+      </fieldset>
+    </details>
   );
 }
 export const effectRules =
