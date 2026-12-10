@@ -1,0 +1,751 @@
+import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
+
+/**
+ * Super Schulterkampf – a platform fighter seen from the side. Hits raise a
+ * fighter's damage in percent; the higher it is, the farther the next hit
+ * launches them. Whoever leaves the blast zone loses a life; the last one with
+ * lives left wins (at the time limit: most lives, then least damage).
+ *
+ * World units are metres: x to the right, y up, the main stage top at y = 0.
+ * Controls (`MatchInput`): stick (x right, y down as on every device), A = attack,
+ * B = special (held to charge), commands 1 = jump, 2 = dodge/block,
+ * 3 = pick up/throw a weapon. Presses are queued and run at the next fixed
+ * sub-step, so the authority, the Unity port and the prediction agree.
+ */
+export const SK = {
+  substeps: 5,
+  stage: { x0: -7.5, x1: 7.5, top: 0, bottom: -3 },
+  /** Thin platforms: land from above, drop through with the stick down. */
+  platforms: [{ x0: -6.2, x1: -2.6, y: 2.9 }, { x0: 2.6, x1: 6.2, y: 2.9 }, { x0: -1.9, x1: 1.9, y: 5.6 }],
+  blast: { x: 17, bottom: -10, top: 15 },
+  halfW: .35, height: 1.7,
+  run: 7, groundAccel: 70, friction: 40,
+  air: 6, airAccel: 30, airDrag: 4,
+  gravity: 32, fall: 14, fastFall: 21,
+  jump: 12.5, airJump: 11.5,
+  /** Launched fighters fly farther: less gravity, slow horizontal decay. */
+  tumbleGravity: 18, tumbleDrag: 1.25, tumbleFall: 24, tumbleKb: 9,
+  hitstunBase: 180, hitstunPerKb: 28,
+  dodgeGap: 900, rollSpeed: 9, airDodgeSpeed: 8,
+  shieldMax: 100, shieldRegen: 12, shieldCost: 5,
+  ledgeMax: 2800, ledgeInv: 600, ledgeBlock: 450,
+  respawnMs: 1800, respawnInv: 2000, spawnY: 8.5,
+  /** A fall counts as a K.o. for the last hitter within this time. */
+  koCredit: 6000,
+  chargeMax: 800,
+  itemFirst: 5000, itemGapMin: 8000, itemGapMax: 12000, itemMax: 2, itemLife: 20000, pickRange: 1.3, itemGravity: 22,
+  heal: 30,
+  buffer: 200,
+  endDelay: 1500
+} as const;
+
+export type ItemKind = "sword" | "blaster" | "wand" | "bomb" | "potion";
+export const ITEM_KINDS: readonly ItemKind[] = ["sword", "blaster", "wand", "bomb", "potion"];
+export const ITEM_NAMES: Record<ItemKind, string> = { sword: "Schwert", blaster: "Blaster", wand: "Zauberstab", bomb: "Wurfbombe", potion: "Kräutertrank" };
+/** Ammunition when an item appears: blaster = shots per magazine and spare magazines; wand = fireballs. */
+const ITEM_AMMO: Record<ItemKind, [number, number]> = { sword: [0, 0], blaster: [6, 2], wand: [4, 0], bomb: [1, 0], potion: [1, 0] };
+const ITEM_WEIGHT: Record<ItemKind, number> = { sword: 3, blaster: 3, wand: 2, bomb: 3, potion: 1 };
+
+export type Act = "" | "jab1" | "jab2" | "jab3" | "side" | "up" | "down" | "air" | "airUp" | "airDown" | "landLag" | "getup"
+  | "charge" | "rempler" | "rakete" | "stampfer" | "stampfLand"
+  | "roll" | "airDodge" | "block" | "broken" | "climb" | "pickup" | "throw"
+  | "sword1" | "sword2" | "sword3" | "swordUp" | "swordDash" | "swordAir" | "swordAirDown"
+  | "shoot" | "reload" | "spell" | "drink";
+
+/** A hit window: circle relative to the fighter's feet (x along the facing), active from…to ms into the move. */
+export interface HitBox { from: number; to: number; x: number; y: number; r: number; dmg: number; base: number; grow: number; angle: number; radial?: boolean }
+export interface MoveDef {
+  ms: number; hits?: HitBox[];
+  /** An air move: landing cuts it short (landing lag). */
+  air?: boolean;
+  /** Next move of a combo when A comes again from `chainFrom` ms on. */
+  chain?: Act; chainFrom?: number;
+  /** Forward push along the facing between from…to ms (m/s). */
+  step?: { from: number; to: number; vx: number };
+  /** Invulnerable between from…to ms. */
+  inv?: [number, number];
+  /** Charged specials scale damage and launch. */
+  charged?: boolean;
+}
+
+/** Frame data in ms. Damage in percent; launch speed = (base + grow × damage after the hit), angle in degrees along the facing. */
+export const MOVES: Record<Exclude<Act, "">, MoveDef> = {
+  jab1: { ms: 300, chain: "jab2", chainFrom: 125, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 2.5, grow: .02, angle: 30 }] },
+  jab2: { ms: 300, chain: "jab3", chainFrom: 125, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 3, grow: .03, angle: 35 }] },
+  jab3: { ms: 450, hits: [{ from: 125, to: 225, x: .8, y: 1.2, r: .55, dmg: 6, base: 5.5, grow: .09, angle: 40 }] },
+  side: { ms: 450, step: { from: 0, to: 200, vx: 3 }, hits: [{ from: 150, to: 250, x: .9, y: 1.1, r: .55, dmg: 8, base: 5, grow: .12, angle: 38 }] },
+  up: { ms: 450, hits: [{ from: 125, to: 250, x: .3, y: 1.9, r: .65, dmg: 7, base: 6.5, grow: .13, angle: 88 }] },
+  down: { ms: 550, step: { from: 0, to: 350, vx: 7.5 }, hits: [{ from: 50, to: 300, x: .6, y: .35, r: .55, dmg: 7, base: 5, grow: .08, angle: 75 }] },
+  air: { ms: 400, air: true, hits: [{ from: 100, to: 250, x: .7, y: 1, r: .6, dmg: 7, base: 4.5, grow: .1, angle: 42 }] },
+  airUp: { ms: 400, air: true, hits: [{ from: 100, to: 250, x: .2, y: 2, r: .65, dmg: 7, base: 5, grow: .1, angle: 85 }] },
+  airDown: { ms: 500, air: true, hits: [{ from: 150, to: 300, x: .2, y: -.05, r: .6, dmg: 9, base: 4, grow: .09, angle: -75 }] },
+  landLag: { ms: 120 },
+  getup: { ms: 500, inv: [0, 500] },
+  charge: { ms: SK.chargeMax + 1000 },
+  rempler: { ms: 550, charged: true, hits: [{ from: 50, to: 300, x: .55, y: 1.2, r: .65, dmg: 9, base: 7, grow: .13, angle: 35 }] },
+  rakete: { ms: 600, charged: true, hits: [{ from: 50, to: 350, x: .2, y: 1.8, r: .7, dmg: 8, base: 6, grow: .11, angle: 82 }] },
+  stampfer: { ms: 1500, charged: true, hits: [{ from: 100, to: 1500, x: 0, y: .2, r: .7, dmg: 10, base: 5, grow: .1, angle: -80 }] },
+  stampfLand: { ms: 350, charged: true, hits: [{ from: 0, to: 100, x: 0, y: .4, r: 2, dmg: 6, base: 6, grow: .1, angle: 70, radial: true }] },
+  roll: { ms: 400, inv: [50, 300] },
+  airDodge: { ms: 350, inv: [0, 300] },
+  block: { ms: 450 },
+  broken: { ms: 1400 },
+  climb: { ms: 400, inv: [0, 400] },
+  pickup: { ms: 200 },
+  throw: { ms: 350 },
+  sword1: { ms: 400, chain: "sword2", chainFrom: 150, hits: [{ from: 125, to: 225, x: 1, y: 1.2, r: .8, dmg: 6, base: 4, grow: .06, angle: 35 }] },
+  sword2: { ms: 400, chain: "sword3", chainFrom: 150, hits: [{ from: 125, to: 225, x: 1, y: 1.2, r: .8, dmg: 7, base: 4.5, grow: .07, angle: 38 }] },
+  sword3: { ms: 650, hits: [{ from: 200, to: 350, x: 1.1, y: 1.2, r: .9, dmg: 10, base: 7, grow: .14, angle: 40 }] },
+  swordUp: { ms: 500, hits: [{ from: 125, to: 300, x: .4, y: 2.1, r: .9, dmg: 9, base: 7, grow: .14, angle: 85 }] },
+  swordDash: { ms: 600, step: { from: 0, to: 300, vx: 10 }, hits: [{ from: 50, to: 300, x: .9, y: .7, r: .8, dmg: 9, base: 6, grow: .11, angle: 30 }] },
+  swordAir: { ms: 450, air: true, hits: [{ from: 100, to: 275, x: .9, y: 1, r: .85, dmg: 8, base: 5, grow: .1, angle: 40 }] },
+  swordAirDown: { ms: 500, air: true, hits: [{ from: 150, to: 300, x: .3, y: -.1, r: .75, dmg: 10, base: 4.5, grow: .1, angle: -70 }] },
+  shoot: { ms: 250 },
+  reload: { ms: 1200 },
+  spell: { ms: 450 },
+  drink: { ms: 1000 }
+};
+
+/** Projectiles: speed (m/s), lifetime (ms), radius, gravity and their hit. */
+export const SHOTS = {
+  bullet: { speed: 26, life: 550, r: .2, gravity: 0, at: 75, hit: { dmg: 4, base: 3, grow: .04, angle: 20 } },
+  fireball: { speed: 11, life: 1200, r: .45, gravity: 0, at: 200, hit: { dmg: 9, base: 6, grow: .1, angle: 40 } },
+  bomb: { speed: 13, life: 2500, r: .3, gravity: 22, at: 150, hit: { dmg: 13, base: 8, grow: .15, angle: 55 }, radius: 2.3, fuse: 1000 },
+  thrown: { speed: 16, life: 3000, r: .35, gravity: 22, at: 150, hit: { dmg: 6, base: 5, grow: .08, angle: 45 } }
+} as const;
+export type ShotKind = keyof typeof SHOTS;
+
+interface Queued { k: "a" | "b" | "j" | "d" | "t"; x: number; y: number; at: number }
+
+export interface Brawler {
+  id: string; slot: number;
+  x: number; y: number; vx: number; vy: number; face: 1 | -1;
+  /** Damage in percent. */
+  dmg: number; lives: number; kos: number; falls: number; dealt: number;
+  /** -1 in the air, 0 on the main stage, 1–3 on a thin platform. */
+  ground: number;
+  airJumps: number; upUsed: boolean; sideUsed: boolean; airDodged: boolean; helpless: boolean;
+  act: Act; actAt: number;
+  /** Charge 0…1 of the special in progress. */
+  power: number;
+  hitUntil: number; tumble: boolean; invUntil: number; dodgeAt: number; dropUntil: number;
+  /** Hanging at the left (-1) or right (1) ledge, else 0. */
+  ledge: number; ledgeAt: number; ledgeBlock: number; ledgeInv: boolean;
+  shield: number;
+  weapon: ItemKind | ""; ammo: number; mags: number;
+  lastHitBy: string; lastHitAt: number;
+  /** Respawn time while knocked out; -1 when in play. */
+  respawnAt: number;
+  /** Time the last life was lost; -1 while still in the match. */
+  outAt: number;
+  /** Ids already hit by the current move; presses waiting for the next sub-step (authority only). */
+  hitIds: string[]; queue: Queued[];
+  /** The move fired its projectile, drink or throw already. */
+  fired: boolean;
+}
+export interface FightItem { id: number; kind: ItemKind; x: number; y: number; vy: number; ground: boolean; until: number; ammo: number; mags: number }
+export interface FightShot { id: number; kind: ShotKind; item: ItemKind | ""; owner: string; x: number; y: number; vx: number; vy: number; born: number; landed: number; ammo: number; mags: number }
+export interface FightGame {
+  lives: number; players: Record<string, Brawler>; items: FightItem[]; shots: FightShot[];
+  nextId: number; nextItem: number; winner?: string; endAt: number; decided: boolean;
+}
+export type FightState = MatchState<FightGame>;
+
+const START_X = [-4.6, 4.6, -1.6, 1.6, -6.4, 6.4];
+const RESPAWN_X = [-1.2, 1.2, -.4, .4, -.8, .8];
+const DEG = Math.PI / 180;
+const alive = (me: Brawler) => me.outAt < 0 && me.respawnAt < 0;
+const surfaceY = (ground: number) => ground === 0 ? SK.stage.top : SK.platforms[ground - 1].y;
+const onSurface = (ground: number, x: number) => ground === 0 ? x >= SK.stage.x0 - .1 && x <= SK.stage.x1 + .1 : x >= SK.platforms[ground - 1].x0 - .05 && x <= SK.platforms[ground - 1].x1 + .05;
+const sign = (v: number): 1 | -1 => v < 0 ? -1 : 1;
+
+/** Stick direction: 0 neutral, 1 side, 2 up, 3 down (stick y points down as on the devices). */
+export function stickDir(x: number, y: number) {
+  const up = -y;
+  if (Math.abs(x) < .35 && Math.abs(up) < .35) return 0;
+  if (up > .5 && up >= Math.abs(x)) return 2;
+  if (-up > .5 && -up >= Math.abs(x)) return 3;
+  return 1;
+}
+
+function newBrawler(id: string, slot: number, x: number, lives: number): Brawler {
+  return { id, slot, x, y: SK.stage.top, vx: 0, vy: 0, face: x > 0 ? -1 : 1, dmg: 0, lives, kos: 0, falls: 0, dealt: 0, ground: 0,
+    airJumps: 1, upUsed: false, sideUsed: false, airDodged: false, helpless: false, act: "", actAt: 0, power: 0,
+    hitUntil: 0, tumble: false, invUntil: 0, dodgeAt: -1e9, dropUntil: 0, ledge: 0, ledgeAt: 0, ledgeBlock: 0, ledgeInv: true, shield: SK.shieldMax,
+    weapon: "", ammo: 0, mags: 0, lastHitBy: "", lastHitAt: -1e9, respawnAt: -1, outAt: -1, hitIds: [], queue: [], fired: false };
+}
+
+function startAct(me: Brawler, act: Act, now: number) { me.act = act; me.actAt = now; me.hitIds = []; me.fired = false; }
+function endAct(me: Brawler) { me.act = ""; me.power = 0; me.hitIds = []; me.fired = false; }
+function land(me: Brawler, ground: number, now: number) {
+  me.ground = ground; me.y = surfaceY(ground); me.vy = 0;
+  me.airJumps = 1; me.upUsed = false; me.sideUsed = false; me.airDodged = false; me.helpless = false; me.ledgeInv = true;
+  if (me.tumble && now < me.hitUntil) { me.tumble = false; me.hitUntil = now; startAct(me, "getup", now); return; }
+  me.tumble = false;
+  if (me.act === "stampfer") { const power = me.power; startAct(me, "stampfLand", now); me.power = power; }
+  else if (me.act && MOVES[me.act].air) startAct(me, "landLag", now);
+  else if (me.act === "rakete" || me.act === "airDodge") startAct(me, "landLag", now);
+}
+const invulnerable = (me: Brawler, now: number) => {
+  if (now < me.invUntil) return true;
+  const inv = me.act ? MOVES[me.act].inv : undefined;
+  return !!inv && now - me.actAt >= inv[0] && now - me.actAt < inv[1];
+};
+
+/** Action for A by stick direction, weapon and ground/air. */
+function attackFor(me: Brawler, dir: number): Act {
+  const air = me.ground < 0;
+  if (me.weapon === "sword") {
+    if (dir === 2) return "swordUp";
+    if (air) return dir === 3 ? "swordAirDown" : "swordAir";
+    return dir === 3 ? "swordDash" : "sword1";
+  }
+  if (me.weapon === "blaster") return me.ammo > 0 ? "shoot" : "reload";
+  if (me.weapon === "wand") return "spell";
+  if (me.weapon === "bomb") return "throw";
+  if (me.weapon === "potion") return "drink";
+  if (air) return dir === 2 ? "airUp" : dir === 3 ? "airDown" : "air";
+  return dir === 2 ? "up" : dir === 3 ? "down" : dir === 1 ? "side" : "jab1";
+}
+
+/** Runs queued presses that fit the current state; others wait up to `SK.buffer` ms. */
+function handleQueue(s: FightState, me: Brawler, now: number) {
+  me.queue = me.queue.filter(q => now - q.at <= SK.buffer);
+  while (me.queue.length) {
+    const q = me.queue[0], dir = stickDir(q.x, q.y);
+    if (me.ledge) {
+      // From the ledge: jump off, drop, everything else climbs up.
+      if (me.act) return;
+      me.queue.shift();
+      if (q.k === "j") { leaveLedge(me, now, SK.ledgeBlock); me.vy = SK.jump; me.airJumps = 1; }
+      else if (q.k !== "b") startAct(me, "climb", now);
+      continue;
+    }
+    if (now < me.hitUntil || me.helpless) return;
+    // Combos: the next A inside the chain window continues the current move.
+    if (q.k === "a" && me.act && MOVES[me.act].chain && now - me.actAt >= MOVES[me.act].chainFrom!) {
+      if (dir === 0 || (dir === 1 && me.weapon === "sword")) { me.queue.shift(); startAct(me, MOVES[me.act].chain!, now); continue; }
+    }
+    // Jump out of a block.
+    if (q.k === "j" && me.act === "block") endAct(me);
+    if (me.act) return;
+    me.queue.shift();
+    if (q.k === "j") {
+      if (me.ground >= 0) { me.ground = -1; me.vy = SK.jump; }
+      else if (me.airJumps > 0) { me.airJumps--; me.vy = SK.airJump; me.vx = Math.abs(q.x) > .2 ? q.x * SK.air : me.vx * .5; emit(s, "airjump", "", [me.id]); }
+    } else if (q.k === "a") {
+      if (dir === 1) me.face = sign(q.x);
+      const act = attackFor(me, dir);
+      if (act === "reload" && me.mags <= 0) { me.weapon = ""; me.ammo = 0; emit(s, "empty", "Blaster leer", [me.id]); continue; }
+      startAct(me, act, now);
+    } else if (q.k === "b") {
+      startAct(me, "charge", now);
+    } else if (q.k === "d") {
+      if (now - me.dodgeAt < SK.dodgeGap) continue;
+      if (me.ground >= 0) {
+        if (dir === 1) { me.face = sign(q.x); me.dodgeAt = now; startAct(me, "roll", now); }
+        else if (me.shield > 0) startAct(me, "block", now);
+      } else if (!me.airDodged) {
+        me.airDodged = true; me.dodgeAt = now; startAct(me, "airDodge", now);
+        const n = Math.hypot(q.x, q.y);
+        me.vx = n > .3 ? q.x / n * SK.airDodgeSpeed : 0; me.vy = n > .3 ? -q.y / n * SK.airDodgeSpeed : 0;
+      }
+    } else if (q.k === "t") {
+      if (me.weapon) { if (dir === 1) me.face = sign(q.x); startAct(me, "throw", now); }
+      else {
+        const item = nearestItem(s.game, me);
+        if (item) { pickUp(s, me, item); startAct(me, "pickup", now); }
+      }
+    }
+  }
+}
+
+function nearestItem(g: FightGame, me: Brawler) {
+  let best: FightItem | undefined, d: number = SK.pickRange;
+  for (const item of g.items) {
+    const dd = Math.hypot(item.x - me.x, item.y - (me.y + .4));
+    if (dd <= d) { d = dd; best = item; }
+  }
+  return best;
+}
+function pickUp(s: FightState, me: Brawler, item: FightItem) {
+  s.game.items = s.game.items.filter(i => i.id !== item.id);
+  me.weapon = item.kind; me.ammo = item.ammo; me.mags = item.mags;
+  emit(s, "pickup", `${ITEM_NAMES[item.kind]} aufgenommen`, [me.id]);
+}
+function leaveLedge(me: Brawler, now: number, block: number) { me.ledge = 0; me.ledgeBlock = now + block; me.ground = -1; }
+
+/** Fire special: charge released (or full). Direction at release. */
+function releaseCharge(me: Brawler, x: number, y: number, now: number) {
+  const dir = stickDir(x, y), power = Math.min(1, (now - me.actAt) / SK.chargeMax);
+  if (dir === 1) me.face = sign(x);
+  if (dir === 2 && !me.upUsed) { me.upUsed = true; startAct(me, "rakete", now); me.ground = -1; }
+  else if (dir === 3) {
+    if (me.ground >= 0) { me.ground = -1; me.vy = 7; }
+    startAct(me, "stampfer", now);
+  } else if (dir !== 2 && (me.ground >= 0 || !me.sideUsed)) { if (me.ground < 0) me.sideUsed = true; startAct(me, "rempler", now); }
+  else { endAct(me); return; }
+  me.power = power;
+}
+
+/** One sub-step of movement, moves and collisions for a fighter in play. */
+function moveFighter(s: FightState, p: MatchPlayer, me: Brawler, now: number, h: number) {
+  const input = inputOfPlayer(s, p), sx = Math.abs(input.x) > .2 ? input.x : 0, down = input.y > .65, upStick = -input.y > .5;
+  // Moves end; charging fires on release or at full charge.
+  if (me.act) {
+    const t = now - me.actAt;
+    if (me.act === "charge") {
+      if (!input.hb || t >= SK.chargeMax) releaseCharge(me, input.x, input.y, now);
+    } else if (me.act === "climb" && t >= MOVES.climb.ms) {
+      const side = me.ledge; me.ledge = 0; me.x = side < 0 ? SK.stage.x0 + .6 : SK.stage.x1 - .6; me.y = SK.stage.top; me.ground = 0; me.vx = 0; me.vy = 0; endAct(me);
+    } else if (me.act !== "stampfer" && t >= MOVES[me.act].ms) endAct(me);
+  }
+  if (me.act !== "block" && me.shield < SK.shieldMax) me.shield = Math.min(SK.shieldMax, me.shield + SK.shieldRegen * h);
+  handleQueue(s, me, now);
+  if (me.act === "shoot" || me.act === "spell" || me.act === "throw" || me.act === "drink" || me.act === "reload") actionEffect(s, me, input.x, input.y, now);
+
+  // Ledge: hold on, climb with the stick towards the stage or up, let go down or away.
+  if (me.ledge) {
+    me.vx = 0; me.vy = 0;
+    if (me.act === "climb") return;
+    const towards = input.x * -me.ledge > .5;
+    if (towards || upStick) startAct(me, "climb", now);
+    else if (down || input.x * me.ledge > .5 || now - me.ledgeAt > SK.ledgeMax) leaveLedge(me, now, SK.ledgeBlock);
+    return;
+  }
+
+  const stunned = now < me.hitUntil, act = me.act, t = now - me.actAt, def = act ? MOVES[act] : undefined;
+  // Horizontal control.
+  if (me.ground >= 0) {
+    if (!stunned && !act && sx) me.face = sign(sx);
+    const target = !stunned && !act ? sx * SK.run : 0;
+    if (def?.step && t >= def.step.from && t < def.step.to) me.vx = me.face * def.step.vx;
+    else if (act === "rempler" && t < 300) me.vx = me.face * (13 + 6 * me.power);
+    else if (act === "roll" && t < 300) me.vx = me.face * SK.rollSpeed;
+    else me.vx = approach(me.vx, target, (target && Math.sign(target) === Math.sign(me.vx || target) ? SK.groundAccel : SK.friction) * h);
+    // Drop through a thin platform with the stick down.
+    if (me.ground > 0 && down && !stunned && !act) { me.ground = -1; me.dropUntil = now + 250; me.y -= .05; }
+  } else if (stunned) {
+    me.vx *= Math.exp(-SK.tumbleDrag * h);
+  } else if (act === "rempler" && t < 300) {
+    me.vx = me.face * (13 + 6 * me.power); me.vy = 0;
+  } else if (act === "airDodge") {
+    me.vx *= Math.exp(-3 * h); me.vy *= Math.exp(-3 * h);
+  } else {
+    if (!act && !me.helpless && sx) me.face = sign(sx);
+    const control = act ? .5 : 1;
+    if (sx) me.vx = approach(me.vx, sx * SK.air, SK.airAccel * control * h);
+    else me.vx = approach(me.vx, 0, SK.airDrag * h);
+  }
+
+  // Vertical.
+  if (me.ground < 0) {
+    if (act === "rakete" && t < 350) { me.vy = 15 + 3 * me.power; me.vx = approach(me.vx, sx * 4, 20 * h); }
+    else if (act === "stampfer" && t >= 100) me.vy = -24;
+    else if (act === "rempler" && t < 300) me.vy = 0;
+    else if (act === "airDodge" && t < 300) { /* drifts along the dodge */ }
+    else if (stunned) me.vy = Math.max(-SK.tumbleFall, me.vy - SK.tumbleGravity * h);
+    else {
+      const maxFall = act === "charge" ? 6 : down && me.vy < 2 && !act ? SK.fastFall : SK.fall;
+      me.vy -= SK.gravity * h;
+      if (down && me.vy < 2 && !act) me.vy = -SK.fastFall;
+      me.vy = Math.max(-maxFall, me.vy);
+    }
+    if (act === "rakete" && t >= MOVES.rakete.ms - 10) me.helpless = true;
+  }
+
+  // Integrate and collide.
+  const px = me.x, py = me.y;
+  me.x += me.vx * h; me.y += me.vy * h;
+  if (me.ground >= 0) {
+    if (onSurface(me.ground, me.x)) me.y = surfaceY(me.ground);
+    else { me.ground = -1; if (me.act === "roll" || me.act === "down" || me.act === "swordDash") endAct(me); }
+  }
+  collideStage(me, px, py, now);
+  if (me.ground < 0) {
+    for (let i = 0; i < SK.platforms.length; i++) {
+      const pl = SK.platforms[i];
+      if (me.vy <= 0 && py >= pl.y - 1e-6 && me.y < pl.y && me.x >= pl.x0 && me.x <= pl.x1 && now >= me.dropUntil && !(down && !me.tumble && now >= me.hitUntil && !me.act)) { land(me, i + 1, now); break; }
+    }
+  }
+  grabLedge(s, me, now);
+}
+
+function approach(v: number, target: number, delta: number) { return v < target ? Math.min(target, v + delta) : Math.max(target, v - delta); }
+
+/** The main stage is a solid block: land on top, bump the sides and the bottom. */
+function collideStage(me: Brawler, px: number, py: number, now: number) {
+  const st = SK.stage, w = SK.halfW;
+  if (me.ground >= 0) return;
+  if (me.vy <= 0 && py >= st.top - 1e-6 && me.y < st.top && me.x >= st.x0 - .1 && me.x <= st.x1 + .1) { land(me, 0, now); return; }
+  const inside = me.x > st.x0 - w && me.x < st.x1 + w && me.y < st.top && me.y + SK.height > st.bottom;
+  if (!inside) return;
+  if (py + SK.height <= st.bottom + 1e-6) { me.y = st.bottom - SK.height; me.vy = Math.min(0, me.vy); return; }
+  if (px <= st.x0 - w + 1e-6 || me.x < (st.x0 + st.x1) / 2) { me.x = st.x0 - w; if (me.vx > 0) me.vx = now < me.hitUntil ? -me.vx * .3 : 0; }
+  else { me.x = st.x1 + w; if (me.vx < 0) me.vx = now < me.hitUntil ? -me.vx * .3 : 0; }
+}
+
+function grabLedge(s: FightState, me: Brawler, now: number) {
+  if (me.ground >= 0 || me.ledge || now < me.hitUntil || now < me.ledgeBlock || me.vy > 1) return;
+  if (me.act && me.act !== "rakete" && me.act !== "airDodge" && !MOVES[me.act].air) return;
+  const st = SK.stage, hands = me.y + SK.height;
+  if (hands < st.top - .3 || hands > st.top + .9) return;
+  for (const side of [-1, 1]) {
+    const edge = side < 0 ? st.x0 : st.x1, out = (me.x - edge) * side;
+    if (out < -.15 || out > 1.1) continue;
+    if (Object.values(s.game.players).some(o => o.id !== me.id && o.ledge === side)) continue;
+    endAct(me);
+    me.ledge = side; me.ledgeAt = now; me.x = edge + side * (SK.halfW + .05); me.y = st.top - 1.6; me.vx = 0; me.vy = 0;
+    me.face = side < 0 ? 1 : -1;
+    me.airJumps = 1; me.upUsed = false; me.sideUsed = false; me.airDodged = false; me.helpless = false;
+    if (me.ledgeInv) { me.invUntil = Math.max(me.invUntil, now + SK.ledgeInv); me.ledgeInv = false; }
+    emit(s, "ledge", "", [me.id]);
+    return;
+  }
+}
+
+/** Projectile, drink, throw and reload effects at their moment in the move. */
+function actionEffect(s: FightState, me: Brawler, x: number, y: number, now: number) {
+  const t = now - me.actAt, g = s.game;
+  if (me.fired) return;
+  if (me.act === "reload" && t >= MOVES.reload.ms - 10) { me.fired = true; me.mags--; me.ammo = ITEM_AMMO.blaster[0]; emit(s, "reload", "Nachgeladen", [me.id]); return; }
+  if (me.act === "drink" && t >= 800) {
+    me.fired = true; me.dmg = Math.max(0, me.dmg - SK.heal); me.weapon = ""; me.ammo = 0;
+    emit(s, "heal", `Geheilt: −${SK.heal} %`, [me.id]); return;
+  }
+  const kind: ShotKind | undefined = me.act === "shoot" ? "bullet" : me.act === "spell" ? "fireball" : me.act === "throw" ? (me.weapon === "bomb" ? "bomb" : "thrown") : undefined;
+  if (!kind || t < SHOTS[kind].at) return;
+  me.fired = true;
+  const def = SHOTS[kind], dir = stickDir(x, y);
+  let vx = me.face * def.speed, vy = 0;
+  if (kind === "bullet") { const a = (dir === 2 ? 25 : dir === 3 ? -25 : 0) * DEG; vx = me.face * def.speed * Math.cos(a); vy = def.speed * Math.sin(a); }
+  else if (kind === "bomb" || kind === "thrown") { vx = me.face * def.speed * (dir === 2 ? .55 : 1); vy = dir === 2 ? 14 : dir === 3 ? -4 : 4; }
+  const shot: FightShot = { id: g.nextId++, kind, item: kind === "thrown" ? me.weapon as ItemKind : "", owner: me.id, x: me.x + me.face * .5, y: me.y + 1.2, vx, vy, born: now, landed: -1, ammo: me.ammo, mags: me.mags };
+  g.shots.push(shot);
+  if (kind === "bullet") { me.ammo--; }
+  else if (kind === "fireball") { me.ammo--; if (me.ammo <= 0) { me.weapon = ""; emit(s, "empty", "Zauberstab leer", [me.id]); } }
+  else { me.weapon = ""; me.ammo = 0; me.mags = 0; }
+  emit(s, kind === "bullet" ? "shot" : kind === "fireball" ? "spell" : "throw", "", [me.id]);
+}
+
+/** Overlap of a hit circle with a fighter's body box. */
+function touches(o: Brawler, cx: number, cy: number, r: number) {
+  const nx = Math.max(o.x - SK.halfW, Math.min(cx, o.x + SK.halfW)), ny = Math.max(o.y, Math.min(cy, o.y + SK.height));
+  return (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny) <= r * r;
+}
+
+/** Applies a hit; returns false if the target blocked it. */
+function strike(s: FightState, attacker: Brawler | undefined, o: Brawler, hit: { dmg: number; base: number; grow: number; angle: number }, dirX: number, scale: number, now: number) {
+  if (o.act === "block") {
+    o.shield -= hit.dmg * scale * SK.shieldCost; o.vx = dirX * 3;
+    if (o.shield <= 0) { o.shield = 0; startAct(o, "broken", now); emit(s, "break", "Schild gebrochen!", [o.id]); }
+    else emit(s, "block", "", [o.id]);
+    return false;
+  }
+  const dmg = Math.round(hit.dmg * scale);
+  o.dmg = Math.min(999, o.dmg + dmg);
+  const kb = (hit.base + hit.grow * o.dmg) * (scale > 1 ? 1 + (scale - 1) * .6 : 1);
+  let angle = hit.angle;
+  if (angle < 0 && o.ground >= 0) angle = 70;
+  o.vx = Math.cos(angle * DEG) * kb * dirX; o.vy = Math.sin(angle * DEG) * kb;
+  if (o.ground >= 0 && o.vy > 0) o.ground = -1;
+  if (o.ledge) { o.ledge = 0; o.ground = -1; o.ledgeBlock = now + 300; }
+  o.hitUntil = now + SK.hitstunBase + kb * SK.hitstunPerKb;
+  o.tumble = kb >= SK.tumbleKb;
+  endAct(o); o.helpless = false; o.upUsed = false; o.sideUsed = false; o.queue = [];
+  if (attacker) { o.lastHitBy = attacker.id; o.lastHitAt = now; attacker.dealt += dmg; }
+  // Only the hit fighter: the devices vibrate for "hit" events that name them.
+  emit(s, kb >= 15 ? "bighit" : "hit", "", [o.id]);
+  return true;
+}
+
+function resolveHits(s: FightState, now: number) {
+  const g = s.game, list = s.players.filter(p => !p.gone).map(p => g.players[p.id]).filter(alive);
+  for (const me of list) {
+    if (!me.act || now < me.hitUntil) continue;
+    const def = MOVES[me.act], t = now - me.actAt;
+    if (!def.hits) continue;
+    const scale = def.charged ? 1 + .45 * me.power : 1;
+    for (const box of def.hits) {
+      if (t < box.from || t >= box.to) continue;
+      const cx = me.x + me.face * box.x, cy = me.y + box.y;
+      for (const o of list) {
+        if (o === me || me.hitIds.includes(o.id) || invulnerable(o, now) || !touches(o, cx, cy, box.r * (box.radial ? 1 + .25 * me.power : 1))) continue;
+        me.hitIds.push(o.id);
+        const dirX = box.radial ? sign(o.x - me.x) : me.face;
+        const landed = strike(s, me, o, box, dirX, scale, now);
+        // A shoulder charge stops on the first fighter it meets.
+        if (landed && me.act === "rempler") me.vx *= .3;
+        if (landed && me.act === "stampfer") { me.vy = 6; endAct(me); }
+      }
+    }
+  }
+}
+
+function moveShots(s: FightState, now: number, h: number) {
+  const g = s.game, list = s.players.filter(p => !p.gone).map(p => g.players[p.id]).filter(alive);
+  const keep: FightShot[] = [];
+  for (const shot of g.shots) {
+    const def = SHOTS[shot.kind];
+    const py = shot.y;
+    if (shot.landed < 0) { shot.vy -= def.gravity * h; shot.x += shot.vx * h; shot.y += shot.vy * h; }
+    let gone = now - shot.born > def.life || Math.abs(shot.x) > SK.blast.x || shot.y < SK.blast.bottom;
+    // Bombs and thrown items land on surfaces; bullets and fireballs stop at the stage.
+    const surface = landingSurface(shot.x, py, shot.y);
+    const st = SK.stage, inStage = shot.x > st.x0 && shot.x < st.x1 && shot.y < st.top && shot.y > st.bottom;
+    if (shot.landed < 0 && (surface !== undefined || inStage)) {
+      if (shot.kind === "bomb") { shot.landed = now; shot.vx = 0; shot.vy = 0; if (surface !== undefined) shot.y = surface; }
+      else if (shot.kind === "thrown") { dropItem(g, shot, now); gone = true; }
+      else if (inStage) gone = true;
+    }
+    if (shot.kind === "bomb" && shot.landed >= 0 && now - shot.landed >= SHOTS.bomb.fuse) { explode(s, shot, list, now); gone = true; }
+    if (!gone) {
+      for (const o of list) {
+        if ((o.id === shot.owner && now - shot.born < 400) || invulnerable(o, now) || !touches(o, shot.x, shot.y, def.r)) continue;
+        if (shot.kind === "bomb") { explode(s, shot, list, now); gone = true; break; }
+        const owner = g.players[shot.owner];
+        strike(s, owner, o, def.hit, sign(shot.vx || o.x - shot.x), 1, now);
+        if (shot.kind === "thrown") dropItem(g, { ...shot, vx: 0 }, now);
+        gone = true; break;
+      }
+    }
+    if (gone && shot.kind === "bomb" && shot.landed < 0 && now - shot.born > def.life) explode(s, shot, list, now);
+    if (!gone) keep.push(shot);
+  }
+  g.shots = keep;
+}
+
+function explode(s: FightState, shot: FightShot, list: Brawler[], now: number) {
+  const owner = s.game.players[shot.owner];
+  for (const o of list) {
+    if (invulnerable(o, now) || !touches(o, shot.x, shot.y, SHOTS.bomb.radius)) continue;
+    strike(s, o.id === shot.owner ? undefined : owner, o, SHOTS.bomb.hit, sign(o.x - shot.x || 1), 1, now);
+  }
+  emit(s, "boom", "", []);
+}
+
+/** A surface crossed from above between two heights at x (y of its top), else undefined. */
+function landingSurface(x: number, py: number, y: number): number | undefined {
+  const st = SK.stage;
+  if (py >= st.top && y < st.top && x >= st.x0 && x <= st.x1) return st.top;
+  for (const pl of SK.platforms) if (py >= pl.y && y < pl.y && x >= pl.x0 && x <= pl.x1) return pl.y;
+  return undefined;
+}
+
+function dropItem(g: FightGame, shot: FightShot, now: number) {
+  if (!shot.item) return;
+  g.items.push({ id: g.nextId++, kind: shot.item, x: Math.max(SK.stage.x0 - 2, Math.min(SK.stage.x1 + 2, shot.x)), y: shot.y, vy: 0, ground: false, until: now + SK.itemLife, ammo: shot.ammo, mags: shot.mags });
+}
+
+function moveItems(s: FightState, now: number, h: number) {
+  const g = s.game;
+  for (const item of g.items) {
+    if (item.ground) continue;
+    const py = item.y;
+    item.vy = Math.max(-16, item.vy - SK.itemGravity * h); item.y += item.vy * h;
+    const surface = landingSurface(item.x, py, item.y);
+    if (surface !== undefined) { item.y = surface; item.vy = 0; item.ground = true; }
+  }
+  g.items = g.items.filter(item => now < item.until && item.y > SK.blast.bottom);
+}
+
+function spawnItem(s: FightState, now: number) {
+  const g = s.game;
+  g.nextItem = now + SK.itemGapMin + Math.floor(random(s) * (SK.itemGapMax - SK.itemGapMin));
+  if (g.items.length >= SK.itemMax) return;
+  const total = ITEM_KINDS.reduce((sum, k) => sum + ITEM_WEIGHT[k], 0);
+  let roll = random(s) * total, kind: ItemKind = "sword";
+  for (const k of ITEM_KINDS) { roll -= ITEM_WEIGHT[k]; if (roll < 0) { kind = k; break; } }
+  const surfaces = [{ x0: SK.stage.x0 + 1, x1: SK.stage.x1 - 1 }, ...SK.platforms.map(pl => ({ x0: pl.x0 + .4, x1: pl.x1 - .4 }))];
+  const surface = surfaces[Math.floor(random(s) * surfaces.length)], x = surface.x0 + random(s) * (surface.x1 - surface.x0);
+  const [ammo, mags] = ITEM_AMMO[kind];
+  g.items.push({ id: g.nextId++, kind, x: Math.round(x * 100) / 100, y: 11, vy: 0, ground: false, until: now + SK.itemLife, ammo, mags });
+  emit(s, "spawn", "", []);
+}
+
+/** Leaving the blast zone costs a life; the last hitter scores the K.o. */
+function checkBlast(s: FightState, me: Brawler, now: number) {
+  const b = SK.blast;
+  if (me.y > b.top && now >= me.hitUntil) { me.y = b.top; me.vy = Math.min(0, me.vy); }
+  if (Math.abs(me.x) <= b.x && me.y >= b.bottom && me.y <= b.top) return;
+  me.lives--; me.falls++;
+  const by = now - me.lastHitAt <= SK.koCredit ? s.game.players[me.lastHitBy] : undefined;
+  if (by && by !== me) by.kos++;
+  me.weapon = ""; me.ammo = 0; me.mags = 0; me.ledge = 0; me.queue = []; endAct(me); me.vx = 0; me.vy = 0;
+  if (me.lives <= 0) { me.outAt = now; emit(s, "lost", "Ausgeschieden!", [me.id]); }
+  else { me.respawnAt = now + SK.respawnMs; emit(s, "out", "K.o.!", [me.id]); }
+}
+
+function respawn(me: Brawler, now: number) {
+  me.respawnAt = -1; me.x = RESPAWN_X[me.slot % RESPAWN_X.length]; me.y = SK.spawnY; me.vx = 0; me.vy = 0; me.dmg = 0; me.ground = -1;
+  me.invUntil = now + SK.respawnInv; me.hitUntil = 0; me.tumble = false; me.airJumps = 1; me.upUsed = false; me.sideUsed = false;
+  me.airDodged = false; me.helpless = false; me.shield = SK.shieldMax; me.lastHitBy = ""; me.lastHitAt = -1e9; me.ledgeInv = true;
+}
+
+/** Pushes overlapping fighters on the ground apart a little (no blocking). */
+function separate(list: Brawler[], h: number) {
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j];
+    if (Math.abs(a.y - b.y) > 1 || Math.abs(a.x - b.x) >= SK.halfW * 1.6) continue;
+    const push = (a.x <= b.x ? -1 : 1) * 2.5 * h;
+    a.x += push; b.x -= push;
+  }
+}
+
+function step(s: FightState, dt: number) {
+  const g = s.game, h = dt / SK.substeps;
+  for (let k = 0; k < SK.substeps; k++) {
+    const now = s.time - dt * 1000 + (k + 1) * h * 1000;
+    if (g.endAt >= 0) continue;
+    for (const p of s.players) {
+      const me = g.players[p.id];
+      if (p.gone || me.outAt >= 0) continue;
+      if (me.respawnAt >= 0) { if (now >= me.respawnAt) respawn(me, now); else continue; }
+      moveFighter(s, p, me, now, h);
+      checkBlast(s, me, now);
+    }
+    const inPlay = s.players.filter(p => !p.gone).map(p => g.players[p.id]).filter(alive);
+    separate(inPlay.filter(me => me.ground >= 0), h);
+    resolveHits(s, now);
+    moveShots(s, now, h);
+    moveItems(s, now, h);
+    if (now >= g.nextItem) spawnItem(s, now);
+  }
+  const standing = s.players.filter(p => !p.gone && g.players[p.id].outAt < 0);
+  if (g.endAt < 0 && standing.length <= 1) {
+    g.endAt = s.time; g.winner = standing[0]?.id; g.decided = true;
+    if (g.winner) emit(s, "win", "Spiel!", [g.winner]);
+  }
+  if (g.endAt >= 0 && s.time - g.endAt >= SK.endDelay) s.done = true;
+}
+
+function press(s: FightState, p: MatchPlayer, kind: Press, _at: number, value: number) {
+  const me = s.game.players[p.id];
+  if (!me || p.gone || me.outAt >= 0 || s.game.endAt >= 0) return;
+  const k = kind === "a" ? "a" : kind === "b" ? "b" : value === 1 ? "j" : value === 2 ? "d" : value === 3 ? "t" : undefined;
+  if (!k || me.queue.length >= 3) return;
+  me.queue.push({ k, x: p.input.x, y: p.input.y, at: s.time });
+}
+
+// ---- bots ------------------------------------------------------------------------------------
+
+function botIntent(s: FightState, id: string): BotIntent {
+  const g = s.game, me = g.players[id];
+  if (!me || !alive(me) || g.endAt >= 0) return {};
+  const st = SK.stage, salt = hash(`${id}:${Math.floor(s.time / 350)}`), roll = (salt % 1000) / 1000;
+  const toward = (x: number) => x > me.x ? 1 : -1;
+  // Hanging: climb up after a moment.
+  if (me.ledge) return s.time - me.ledgeAt > 250 + (salt % 400) ? { x: -me.ledge, command: roll < .3 ? 1 : undefined } : {};
+  // Charging: hold until the planned power, then release in the chosen direction.
+  if (me.act === "charge") {
+    const others = Object.values(g.players).filter(o => o.id !== id && alive(o));
+    const target = others.sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
+    const offstage = me.x < st.x0 || me.x > st.x1;
+    const hold = !offstage && s.time - me.actAt < 150 + (salt % 500);
+    return offstage ? { x: toward(0) * .3, y: -1, hb: false } : { x: target ? toward(target.x) : me.face, hb: hold };
+  }
+  // Recovery: back towards the stage, jump, then the rocket.
+  const offstage = me.x < st.x0 - .2 || me.x > st.x1 + .2;
+  if (offstage || (me.ground < 0 && me.y < st.top - .5)) {
+    const x = toward(0);
+    if (me.helpless || me.act || s.time < me.hitUntil) return { x };
+    if (me.vy < 0 && me.airJumps > 0 && me.y < st.top + 1.5) return { x, command: 1 };
+    if (me.vy < 0 && !me.upUsed && me.y < st.top - .4) return { x: x * .4, y: -1, pressB: true, hb: false };
+    if (me.vy < 0 && !me.sideUsed && me.y > st.top - 1.5 && Math.abs(me.x) - st.x1 > 2.5) return { x, pressB: true, hb: false };
+    return { x };
+  }
+  if (me.act || s.time < me.hitUntil) return {};
+  // Presses only on the bot's own beat (every 200 ms), moving in between.
+  const intent = botOnStage(s, me, roll), beat = (Math.floor(s.time / 50) + hash(id)) % 4 === 0;
+  return beat || intent.hb ? intent : { x: intent.x, y: intent.y };
+}
+
+function botOnStage(s: FightState, me: Brawler, roll: number): BotIntent {
+  const g = s.game, id = me.id, st = SK.stage, toward = (x: number) => x > me.x ? 1 : -1;
+  const others = Object.values(g.players).filter(o => o.id !== id && alive(o) && o.x > st.x0 - 1 && o.x < st.x1 + 1);
+  // Weapons first when one lies close and the hands are empty.
+  if (!me.weapon) {
+    const item = g.items.filter(i => i.ground && Math.abs(i.y - me.y) < 1.5).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
+    if (item && Math.abs(item.x - me.x) < 6) {
+      if (Math.hypot(item.x - me.x, item.y - me.y - .4) < SK.pickRange * .9) return { command: 3 };
+      return { x: toward(item.x) };
+    }
+  }
+  if (me.weapon === "potion" && me.dmg > 40) return { pressA: true };
+  const target = others.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+  if (!target) return { x: Math.abs(me.x) > 3 ? toward(0) : 0 };
+  const dx = target.x - me.x, dy = target.y - me.y, adx = Math.abs(dx);
+  const facing = sign(dx) === me.face;
+  // Keep away from the edges unless the target is there.
+  const nearEdge = me.x < st.x0 + 1 || me.x > st.x1 - 1;
+  // Ranged weapons from afar.
+  if ((me.weapon === "blaster" || me.weapon === "wand") && Math.abs(dy) < 1 && adx < (me.weapon === "blaster" ? 11 : 8)) {
+    if (!facing) return { x: sign(dx) * .5 };
+    return roll < .45 ? { pressA: true } : {};
+  }
+  if (me.weapon === "bomb" && adx < 8 && adx > 2.5 && Math.abs(dy) < 2) return facing ? { command: 3, x: sign(dx) } : { x: sign(dx) * .5 };
+  // Under a target above: up attacks; a target far above: jump.
+  if (adx < 1.2 && dy > 1 && dy < 3) return roll < .5 ? { pressA: true, y: -1 } : {};
+  if (dy > 2 && adx < 3 && me.ground >= 0) return { x: sign(dx), command: 1 };
+  if (dy < -1.5 && me.ground > 0 && adx < 3) return { y: 1 };
+  // In reach: attack, sometimes the charged shoulder charge at high damage, block now and then.
+  if (adx < 1.4 && Math.abs(dy) < 1.2) {
+    if (target.act && target.act !== "charge" && roll > .8 && me.ground >= 0) return { command: 2 };
+    if (target.dmg > 80 && roll < .25 && me.ground >= 0) return { x: sign(dx), pressB: true, hb: true };
+    if (roll < .55) return { x: facing ? 0 : sign(dx), pressA: true };
+    if (roll < .7) return { x: sign(dx), pressA: true };
+    return {};
+  }
+  if (adx < 4 && Math.abs(dy) < 1 && roll < .08 && me.ground >= 0) return { x: sign(dx), pressB: true, hb: false };
+  if (nearEdge && (target.x - me.x) * sign(me.x) > 0) return { x: -sign(me.x) };
+  return { x: sign(dx) * (adx > 2 ? 1 : .6), command: dy > 1.5 && me.ground >= 0 && roll < .3 ? 1 : undefined };
+}
+
+// ---- module ----------------------------------------------------------------------------------
+
+/** The match game for both variants: the minigame (short, 2 lives) and the standalone game (3 lives). */
+export function schulterkampfModule(id: string, lives: number, minutes: number): MatchModule<FightGame> {
+  return {
+    id,
+    meta: {
+      name: "Super Schulterkampf", seconds: minutes * 60 + 2, players: [2, 3, 4, 5, 6], hz: 20,
+      instruction: `Hau die anderen aus der Arena: Je mehr Schaden jemand hat, desto weiter fliegt er. Jeder hat ${lives} Leben – wer zuletzt noch steht, gewinnt.`,
+      rules: `Plattformkampf von der Seite, Handy quer halten. Treffer erhöhen den Schaden in Prozent; je höher er ist, desto weiter fliegt man beim nächsten Treffer. Wer die Arena verlässt, verliert ein Leben (${lives} Leben) und kommt nach kurzer Zeit oben zurück. A greift an, die Richtung vom Stick entscheidet über den Angriff (seitlich, oben, unten, in der Luft). Spezial gedrückt halten lädt den Schulterrempler auf; mit Stick nach oben ist es die Schulterrakete (rettet zurück zur Kante), nach unten der Bodenstampfer. Sprung und Doppelsprung, an Kanten hält man sich automatisch fest. Ausweichen: mit Richtung eine Rolle oder ein Luftausweicher, im Stand ein Block (zu viele Treffer brechen den Schild). Waffen fallen vom Himmel: Schwert, Blaster (6 Schuss, nachladen), Zauberstab, Wurfbombe und Kräutertrank (−${SK.heal} %). „Aufheben“ nimmt sie auf, mit Waffe wirft es sie. Wer zuletzt noch Leben hat, gewinnt; nach ${minutes} Minuten entscheiden Leben, dann weniger Schaden.`,
+      controls: "Stick laufen, zielen, Stick runter = durch Plattformen · A Angriff · Spezial halten = aufladen · Sprung · Ausweichen · Aufheben/Werfen.",
+      look: { icon: "💥", action: "Hauen, aufladen, rausrempeln", hint: "Stick · A Angriff · Spezial halten · Sprung · Ausweichen", goal: `Als Letzter mit Leben (${lives})` }
+    },
+    create(s) {
+      const g: FightGame = { lives, players: {}, items: [], shots: [], nextId: 1, nextItem: SK.itemFirst, endAt: -1, decided: false };
+      s.players.forEach((p, i) => { g.players[p.id] = newBrawler(p.id, i, START_X[i % START_X.length], lives); });
+      s.game = g;
+      return g;
+    },
+    step,
+    press,
+    remove(s, pid) {
+      const me = s.game.players[pid];
+      if (me && me.outAt < 0) { me.outAt = s.time; me.lives = 0; me.respawnAt = -1; me.ledge = 0; }
+    },
+    standings(s) {
+      const g = s.game;
+      return rank(s.players.map(p => {
+        const me = g.players[p.id], out = me.outAt >= 0;
+        return { id: p.id, score: me.kos,
+          detail: `${out ? "ausgeschieden" : `${me.lives} Leben · ${Math.round(me.dmg)} %`} · ${me.kos} K.o.`,
+          keys: [presence(p), out ? 0 : 1, out ? me.outAt : 0, me.lives, -Math.round(me.dmg), me.kos] };
+      }));
+    },
+    finish(s) { s.game.decided = true; },
+    publicGame(s) {
+      const g = s.game, players: Record<string, Brawler> = {};
+      for (const [pid, me] of Object.entries(g.players)) players[pid] = { ...me, hitIds: [], queue: [] };
+      return { ...g, players, items: g.items.map(i => ({ ...i })), shots: g.shots.map(x => ({ ...x })) };
+    },
+    bot: (s, id) => botIntent(s as FightState, id)
+  };
+}
+
+/** Minigame in the pools (Inselparty, Freies Minispiel, Schlag den GoldenSchmidt). */
+export const schulterkampf = schulterkampfModule("schulterkampf", 2, 2.5);
+/** The standalone game behind its own tile: three lives, longer limit. */
+export const schulterkampfVoll = schulterkampfModule("schulterkampfvoll", 3, 7);

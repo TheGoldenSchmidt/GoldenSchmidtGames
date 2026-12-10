@@ -1,0 +1,162 @@
+import { ITEM_NAMES, MOVES, schulterkampf, schulterkampfVoll, SHOTS, SK, type Brawler, type FightGame, type ItemKind } from "../../../shared/matches/schulterkampf";
+import type { MatchState } from "../../../shared/matches/types";
+import { ActionButton, Stick } from "../controls";
+import { lerp, playerColor, type MatchClient, type MatchControlsProps, type MatchFrame } from "../client";
+
+/**
+ * Super Schulterkampf in the web view (fallback when Unity does not load): the arena from
+ * the side on a canvas, damage and lives of everyone on top, controls for landscape.
+ */
+export const ITEM_ICON: Record<ItemKind, string> = { sword: "🗡", blaster: "🔫", wand: "🪄", bomb: "💣", potion: "🧪" };
+const VIEW = { x0: -12.5, x1: 12.5, y0: -4.6, y1: 10.8 };
+const inPlay = (me: Brawler) => me.outAt < 0 && me.respawnAt < 0;
+
+/** Colour of a damage number: white at 0 %, through yellow to deep red at 150 %. */
+export function damageColor(dmg: number) {
+  const k = Math.min(1, dmg / 150);
+  const r = 255, gch = Math.round(255 - 200 * k), b = Math.round(255 - 255 * Math.min(1, k * 2));
+  return `rgb(${r},${gch},${b})`;
+}
+
+function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
+  const s = f.cur, g = s.game as FightGame, prev = f.prev.game as FightGame, { w, h } = f, top = f.top;
+  const scale = Math.min(w / (VIEW.x1 - VIEW.x0), (h - top) / (VIEW.y1 - VIEW.y0));
+  const midY = (VIEW.y0 + VIEW.y1) / 2, cx = w / 2, cy = top + (h - top) / 2;
+  const X = (x: number) => cx + x * scale, Y = (y: number) => cy - (y - midY) * scale;
+  // Sky, sun and sea.
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, "#5fb7e8"); sky.addColorStop(.62, "#bfe7f2"); sky.addColorStop(.63, "#2a7fb8"); sky.addColorStop(1, "#174b7a");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "#fff4c2"; ctx.beginPath(); ctx.arc(X(8), Y(8.5), scale * 1.4, 0, Math.PI * 2); ctx.fill();
+  const sea = Y(-3.4);
+  ctx.fillStyle = "#2a7fb8"; ctx.fillRect(0, sea, w, h - sea);
+  ctx.strokeStyle = "#ffffff55"; ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) { const y = sea + 8 + i * 14, o = ((f.t / 40) + i * 37) % 60; ctx.beginPath(); for (let x = -60 + o; x < w; x += 60) { ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 15, y - 5, x + 30, y); } ctx.stroke(); }
+  // Main stage: rock island with a grass top.
+  const st = SK.stage;
+  ctx.fillStyle = "#7a5a3e";
+  ctx.beginPath(); ctx.moveTo(X(st.x0), Y(st.top)); ctx.lineTo(X(st.x1), Y(st.top)); ctx.lineTo(X(st.x1 - .6), Y(st.bottom)); ctx.quadraticCurveTo(X(0), Y(st.bottom - 2.2), X(st.x0 + .6), Y(st.bottom)); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#5b4330"; for (let i = 0; i < 7; i++) { ctx.fillRect(X(st.x0 + 1 + i * 2.1), Y(-1 - (i % 3) * .6), scale * .9, scale * .35); }
+  ctx.fillStyle = "#67b94b"; ctx.fillRect(X(st.x0), Y(st.top), (st.x1 - st.x0) * scale, scale * .35);
+  ctx.fillStyle = "#8fd468"; ctx.fillRect(X(st.x0), Y(st.top), (st.x1 - st.x0) * scale, scale * .1);
+  // Thin platforms: wooden planks.
+  for (const pl of SK.platforms) {
+    ctx.fillStyle = "#b98a52"; ctx.fillRect(X(pl.x0), Y(pl.y), (pl.x1 - pl.x0) * scale, scale * .28);
+    ctx.fillStyle = "#8a6238"; for (let x = pl.x0 + .6; x < pl.x1; x += .9) ctx.fillRect(X(x), Y(pl.y), 2, scale * .28);
+  }
+  // Items lying or falling.
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const item of g.items) {
+    const before = prev.items?.find(i => i.id === item.id), y = before ? lerp(before.y, item.y, f.alpha) : item.y;
+    ctx.fillStyle = "#fff4c288"; ctx.beginPath(); ctx.arc(X(item.x), Y(y + .35), scale * .45 + Math.sin(f.t / 200) * 2, 0, Math.PI * 2); ctx.fill();
+    ctx.font = `${Math.round(scale * .7)}px system-ui`; ctx.fillText(ITEM_ICON[item.kind], X(item.x), Y(y + .35));
+  }
+  // Projectiles.
+  for (const shot of g.shots) {
+    const before = prev.shots?.find(x => x.id === shot.id), x = before ? lerp(before.x, shot.x, f.alpha) : shot.x, y = before ? lerp(before.y, shot.y, f.alpha) : shot.y;
+    if (shot.kind === "bullet") { ctx.strokeStyle = "#ffe44e"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(x), Y(y)); ctx.lineTo(X(x - Math.sign(shot.vx) * .5), Y(y)); ctx.stroke(); }
+    else if (shot.kind === "fireball") { ctx.fillStyle = "#ff8a2a"; ctx.beginPath(); ctx.arc(X(x), Y(y), SHOTS.fireball.r * scale, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#ffe44e"; ctx.beginPath(); ctx.arc(X(x), Y(y), SHOTS.fireball.r * scale * .5, 0, Math.PI * 2); ctx.fill(); }
+    else { ctx.font = `${Math.round(scale * .6)}px system-ui`; ctx.fillText(shot.kind === "bomb" ? "💣" : ITEM_ICON[shot.item || "sword"], X(x), Y(y)); }
+  }
+  // Fighters.
+  const players = s.players.filter(p => g.players[p.id]);
+  for (const p of players) {
+    const me = g.players[p.id], before = prev.players?.[p.id];
+    if (!inPlay(me)) continue;
+    const jump = !before || Math.hypot(before.x - me.x, before.y - me.y) > 3;
+    const x = jump ? me.x : lerp(before.x, me.x, f.alpha), y = jump ? me.y : lerp(before.y, me.y, f.alpha);
+    const color = playerColor(p.style), blink = f.simTime < me.invUntil && Math.floor(f.t / 90) % 2 === 0;
+    ctx.globalAlpha = blink ? .45 : 1;
+    const bw = SK.halfW * 2 * scale, bh = SK.height * scale * (me.act === "roll" || me.act === "down" || me.act === "getup" ? .6 : 1);
+    ctx.fillStyle = color; ctx.strokeStyle = p.id === f.viewer ? "#ffe44e" : "#24133f"; ctx.lineWidth = p.id === f.viewer ? 3 : 2;
+    ctx.beginPath(); ctx.roundRect(X(x) - bw / 2, Y(y) - bh, bw, bh * .72, bw / 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#f2c9a0"; ctx.beginPath(); ctx.arc(X(x), Y(y) - bh * .82, bw * .48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#24133f"; ctx.beginPath(); ctx.arc(X(x + me.face * .14), Y(y) - bh * .84, Math.max(2, bw * .09), 0, Math.PI * 2); ctx.fill();
+    if (me.weapon) { ctx.font = `${Math.round(scale * .5)}px system-ui`; ctx.fillText(ITEM_ICON[me.weapon], X(x + me.face * .55), Y(y + 1)); }
+    // Active hit: a swoosh where the move strikes; charge and block glow.
+    const def = me.act ? MOVES[me.act] : undefined, t = f.simTime - me.actAt;
+    for (const box of def?.hits ?? []) if (t >= box.from && t < box.to) {
+      ctx.strokeStyle = "#fff9edcc"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(x + me.face * box.x), Y(y + box.y), box.r * scale, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (me.act === "charge") { const k = Math.min(1, t / SK.chargeMax); ctx.strokeStyle = "#ff86c8"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(X(x), Y(y + .9), scale * (.6 + k * .5), 0, Math.PI * 2 * Math.max(.05, k)); ctx.stroke(); }
+    if (me.act === "block") { ctx.fillStyle = `rgba(87,228,203,${.2 + .3 * me.shield / SK.shieldMax})`; ctx.beginPath(); ctx.arc(X(x), Y(y + .9), scale * 1.05, 0, Math.PI * 2); ctx.fill(); }
+    if (me.act === "broken") { ctx.font = `${Math.round(scale * .5)}px system-ui`; ctx.fillText("💫", X(x), Y(y + 2.1)); }
+    ctx.globalAlpha = 1;
+    // Damage above the head.
+    ctx.font = `900 ${Math.max(11, Math.round(scale * .42))}px system-ui`; ctx.lineWidth = 3; ctx.strokeStyle = "#24133f";
+    const label = `${Math.round(me.dmg)}%`; ctx.strokeText(label, X(x), Y(y + SK.height + .45)); ctx.fillStyle = damageColor(me.dmg); ctx.fillText(label, X(x), Y(y + SK.height + .45));
+    // Off-screen: an arrow at the edge.
+    const sx = X(x), sy = Y(y + 1);
+    if (sx < 0 || sx > w || sy < top) {
+      const ex = Math.max(16, Math.min(w - 16, sx)), ey = Math.max(top + 16, Math.min(h - 16, sy));
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(ex, ey, 12, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#24133f"; ctx.stroke();
+      ctx.fillStyle = "#24133f"; ctx.font = "900 10px system-ui"; ctx.fillText(label, ex, ey);
+    }
+  }
+  // Damage cards for everyone along the top.
+  const cardW = Math.min(96, (w - 16) / Math.max(1, players.length));
+  players.forEach((p, i) => {
+    const me = g.players[p.id], x0 = w / 2 - cardW * players.length / 2 + i * cardW + 4, y0 = top + 4;
+    ctx.fillStyle = "#24133fd1"; ctx.beginPath(); ctx.roundRect(x0, y0, cardW - 8, 40, 10); ctx.fill();
+    ctx.fillStyle = playerColor(p.style); ctx.fillRect(x0 + 6, y0 + 6, 6, 28);
+    ctx.textAlign = "left"; ctx.font = "900 17px system-ui"; ctx.fillStyle = me.outAt >= 0 ? "#fff9ed66" : damageColor(me.dmg);
+    ctx.fillText(me.outAt >= 0 ? "raus" : `${Math.round(me.dmg)}%`, x0 + 18, y0 + 16);
+    ctx.font = "700 10px system-ui"; ctx.fillStyle = "#fff9ed"; ctx.fillText(`${(f.names[p.id] ?? "").slice(0, 9)} ${"●".repeat(Math.max(0, me.lives))}`, x0 + 18, y0 + 31);
+    ctx.textAlign = "center";
+  });
+  if (g.endAt >= 0) {
+    ctx.font = `400 ${Math.round(scale * 1.6)}px "Lilita One", system-ui`; ctx.lineWidth = 6; ctx.strokeStyle = "#24133f"; ctx.fillStyle = "#ffe44e";
+    ctx.strokeText("Spiel!", w / 2, cy); ctx.fillText("Spiel!", w / 2, cy);
+  }
+}
+
+/** Landscape controls: stick on the left, the fighting buttons under the right thumb. */
+function FightControls({ io, view, viewer, active }: MatchControlsProps) {
+  const g = view.game as FightGame, me = g.players[viewer];
+  const off = !active || !me || me.outAt >= 0 || me.respawnAt >= 0;
+  const nearItem = !!me && !me.weapon && g.items.some(item => Math.hypot(item.x - me.x, item.y - me.y - .4) <= SK.pickRange);
+  return <>
+    <Stick disabled={off} onMove={(x, y) => io.set({ x, y }, true)} />
+    <div className="fight-pad">
+      <div className="fight-pad__small">
+        <ActionButton icon={me?.weapon ? "↗" : "✋"} label={me?.weapon ? "Werfen" : "Aufheben"} tone="cyan" disabled={off || (!me?.weapon && !nearItem)} onPress={() => io.command(3)} />
+        <ActionButton icon="🛡" label="Ausweichen" tone="cyan" disabled={off} onPress={() => io.command(2)} />
+      </div>
+      <ActionButton icon="💥" label="Spezial" tone="pink" disabled={off}
+        charge={me?.act === "charge" ? Math.min(1, (view.time - me.actAt) / SK.chargeMax) : 1}
+        onPress={() => { io.set({ hb: true }); io.press("b"); }} onRelease={() => io.set({ hb: false }, true)} />
+      <ActionButton icon="⤒" label="Sprung" tone="cyan" disabled={off} onPress={() => io.command(1)} />
+      <ActionButton icon={me?.weapon ? ITEM_ICON[me.weapon] : "👊"} label={me?.weapon === "blaster" ? `Schuss ${me.ammo}` : "Angriff"} disabled={off} onPress={() => io.press("a")} />
+    </div>
+  </>;
+}
+
+function status(view: MatchState, viewer: string) {
+  const g = view.game as FightGame, me = g.players[viewer];
+  const limit = (view.id === "schulterkampfvoll" ? schulterkampfVoll : schulterkampf).meta.seconds - 2, left = Math.max(0, Math.ceil(limit - view.time / 1000));
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  if (!me) return `Zuschauen · ${clock}`;
+  if (me.outAt >= 0) return "Ausgeschieden – schau den anderen zu";
+  if (me.respawnAt >= 0) return `K.o.! Gleich geht's weiter · noch ${me.lives} Leben`;
+  return `${me.lives} Leben · ${Math.round(me.dmg)} %${me.weapon ? ` · ${ITEM_NAMES[me.weapon]}${me.weapon === "blaster" ? ` ${me.ammo}/${me.mags}` : ""}` : ""} · ${clock}`;
+}
+
+export const schulterkampfClient: MatchClient = {
+  render,
+  fullBleed: true,
+  backdrop: "#5fb7e8",
+  unit: "K.o.",
+  quiet: ["hit", "bighit", "block", "spawn", "boom", "airjump", "ledge", "shot", "spell", "throw", "reload"],
+  Controls: FightControls,
+  status,
+  sound(event, viewer) {
+    if (event.kind === "hit" || event.kind === "bighit") return event.ids[0] === viewer ? "fail" : "hit";
+    if (event.kind === "out" || event.kind === "lost") return event.ids[0] === viewer ? "fail" : "boom";
+    if (event.kind === "boom") return "boom";
+    if (event.kind === "break") return "fail";
+    if (event.kind === "pickup" || event.kind === "heal" || event.kind === "reload") return event.ids.includes(viewer) ? "power" : undefined;
+    if (event.kind === "shot" || event.kind === "spell" || event.kind === "throw") return event.ids.includes(viewer) ? "shot" : undefined;
+    if (event.kind === "win") return event.ids.includes(viewer) ? "win" : "score";
+    return undefined;
+  }
+};

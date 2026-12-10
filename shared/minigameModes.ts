@@ -1,7 +1,10 @@
 import { isPlayableMini, miniEligible, miniName, miniPlayerHint, miniPool, PLAYABLE_MINI_IDS, type PlayableMiniId } from "./minigameCatalog";
 
-export type MinigameMode = "free-minigame" | "goldenschmidt";
-export const isMinigameMode = (id: unknown): id is MinigameMode => id === "free-minigame" || id === "goldenschmidt";
+/** "schulterkampf": the tile of Super Schulterkampf – one fight with three lives (match `schulterkampfvoll`), run like a free minigame. */
+export type MinigameMode = "free-minigame" | "goldenschmidt" | "schulterkampf";
+export const isMinigameMode = (id: unknown): id is MinigameMode => id === "free-minigame" || id === "goldenschmidt" || id === "schulterkampf";
+/** The single minigame a mode plays, if it plays a fixed one. */
+export const fixedMini = (mode: MinigameMode, options: MinigameOptions): PlayableMiniId | undefined => mode === "free-minigame" ? options.miniId : mode === "schulterkampf" ? "schulterkampfvoll" : undefined;
 
 /** `classic` keeps the 14 original 3D arenas in the random draw. */
 export interface MinigameOptions { rounds: number; miniId: PlayableMiniId; classic: boolean }
@@ -19,8 +22,9 @@ export function minigameOptions(value?: Partial<MinigameOptions>): MinigameOptio
 
 /** Checks settings against the actual number of players before a room can start. */
 export function checkMinigameSetup(mode: MinigameMode, options: MinigameOptions, players: number) {
-  if (mode === "free-minigame") {
-    if (!miniEligible(options.miniId, players)) throw new Error(`${miniName(options.miniId)} braucht ${miniPlayerHint(options.miniId)}.`);
+  const fixed = fixedMini(mode, options);
+  if (fixed) {
+    if (!miniEligible(fixed, players)) throw new Error(`${miniName(fixed)} braucht ${miniPlayerHint(fixed)}.`);
     return;
   }
   const pool = miniPool(players, options.classic);
