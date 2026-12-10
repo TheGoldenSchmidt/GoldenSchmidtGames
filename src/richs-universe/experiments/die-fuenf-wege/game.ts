@@ -7,7 +7,7 @@ import {
   army,
   canMoveTo,
   emptyArmy,
-  defaultSpecials, specialists, validRoster,
+  visibleArmy, defaultSpecials, specialists, validRoster,
   indices, power,
   moveFigure,
   movableSources,
@@ -77,7 +77,7 @@ export function botDecision(g: Round) {
     function value(p: Army) {
       return ways.reduce((total,r)=>{
         const slots = indices.slice(5*r,5*r+5);
-        const enemy = g.players[0];
+        const enemy = visibleArmy(g.players[0], true);
         const seen = slots.filter(i=>enemy.open[i] && enemy.cells[i]);
         const own = slots.map(i=>p.cells[i]);
         const attack = seen.some(i=>enemy.cells[i]==="guard") ? 0 :

@@ -47,7 +47,7 @@ export const GAMES: GameDefinition[] = [
   {
     id: "fuenf-wege",
     name: "Die Fünf Wege",
-    shortDescription: "Stellt 15 Figuren verdeckt auf fünf Wege und gewinnt den Clash.",
+    shortDescription: "Stellt 17 Figuren verdeckt auf fünf Wege und gewinnt den Clash.",
     minPlayers: 2,
     maxPlayers: 2,
     status: "ready",

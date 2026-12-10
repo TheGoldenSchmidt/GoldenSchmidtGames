@@ -15,15 +15,14 @@ async function enterRoom(page: Page, name: string, code?: string) {
   await expect(page.getByRole("heading", { name: "Mitspieler", exact: true })).toBeVisible();
 }
 
-/** Tapping empty fields in order fills them with Ritter, then adlige Ritter, Bannerträger, Spion und Späher. */
 async function placeOnWays(page: Page, team: "Bronze" | "Schiefer", wayNumbers: number[]) {
-  await expect(page.getByRole("heading", { name: "Armee aufstellen", exact: true })).toBeVisible();
-  for (const way of wayNumbers) {
-    for (let field = 1; field <= 5; field++) {
-      await page.getByRole("button", { name: new RegExp(`^${team}, Weg ${way}, Feld ${field}, leer`) }).tap();
-    }
+  const ranks = ["Ritter","Ritter","Ritter","Ritter","Ritter","Ritter","Ritter-Attrappe","Adliger Ritter","Adliger Ritter","Adliger Ritter","Edelritter-Attrappe","Bannerträger","Spion","Späher","Beschützer","Bogenschütze","Armbrustschütze"];
+  for (const [i,name] of ranks.entries()) {
+    await page.getByRole("button",{name:new RegExp("^"+name+", [0-9]+ verfügbar$")}).tap();
+    const way = wayNumbers[Math.floor(i/5)], field = i%5+1;
+    await page.getByRole("button",{name:team+", Weg "+way+", Feld "+field+", leer",exact:true}).tap();
   }
-  await expect(page.getByText("15 / 15 Figuren")).toBeVisible();
+  await expect(page.getByText("17 / 17 Figuren")).toBeVisible();
 }
 
 const noOverflow = (page: Page) => page.evaluate(() => {
@@ -58,11 +57,12 @@ test("Die Fünf Wege auf zwei Handys: verdeckt aufstellen, Taktikpause, gleichze
 
     // Both set up at the same time on their own phones; no intro, no handing over.
     for (const device of [page, guest]) await expect(device.getByText("Planungsphase")).toBeVisible();
+    for (const device of [page,guest]) await device.getByRole("button",{name:"Voreingestelltes Set"}).click();
     await expect(guest.locator(".realm-names")).toContainText("Anna");
     await page.getByRole("button", { name: "Zufällig aufstellen", exact: true }).tap();
-    await expect(page.getByText("15 / 15 Figuren")).toBeVisible();
+    await expect(page.getByText("17 / 17 Figuren")).toBeVisible();
     // Ben: Wege I bis III und Priorität 5 auf Weg I. Anna: Wege III bis V.
-    await placeOnWays(guest, "Schiefer", [1, 2, 3]);
+    await placeOnWays(guest, "Schiefer", [1, 2, 3, 4]);
     await guest.getByRole("combobox", { name: "Schiefer, Priorität für Weg I", exact: true }).selectOption("5");
     await expect(guest.getByRole("combobox", { name: "Schiefer, Priorität für Weg V", exact: true })).toHaveValue("1");
     expect(await noOverflow(guest)).toBe(true);
@@ -77,8 +77,8 @@ test("Die Fünf Wege auf zwei Handys: verdeckt aufstellen, Taktikpause, gleichze
       if (!(await placed.count())) break;
       await placed.tap();
     }
-    await expect(page.getByText("0 / 15 Figuren")).toBeVisible();
-    await placeOnWays(page, "Bronze", [3, 4, 5]);
+    await expect(page.getByText("0 / 17 Figuren")).toBeVisible();
+    await placeOnWays(page, "Bronze", [3, 4, 5, 2]);
     await page.getByRole("button", { name: "Aufstellung bestätigen", exact: true }).tap();
 
     // Both phones play back the front fields way by way; Anna skips, Ben watches until the tactic pause.
@@ -93,6 +93,7 @@ test("Die Fünf Wege auf zwei Handys: verdeckt aufstellen, Taktikpause, gleichze
     await expect(guest.getByRole("button", { name: "Bronze, Weg 3, Feld 4, Ritter, aufgedeckt" })).toBeVisible();
     await expect(guest.getByRole("button", { name: "Bronze, Weg 4, Feld 4, verdeckt" })).toBeVisible();
     await expect(guest.getByLabel("Bronze, Priorität für Weg I 1", { exact: true })).toBeVisible();
+    await expect(guest.getByRole("button",{name:"Bronze, Weg 4, Feld 2, Ritter, aufgedeckt",exact:true})).toBeVisible();
     await shot(page, info.outputPath("taktik.png"));
 
     // Private tactic moves: Anna moves an adliger Ritter, Ben swaps two priorities.
@@ -121,14 +122,16 @@ test("Die Fünf Wege auf zwei Handys: verdeckt aufstellen, Taktikpause, gleichze
     await guest.getByRole("button", { name: "Taktikzug abschließen", exact: true }).tap();
     for (const device of [page, guest]) await expect(device.getByText("Hintere Felder", { exact: true })).toBeVisible();
 
-    // Ben wins Weg I to III (2 + 5 + 3), Anna Weg IV and V (4 + 5): Best of 1 decided.
+    // Both clients report the same completed Best of 1.
     for (const device of [page, guest]) await expect(device.getByText("Auswertung", { exact: true })).toBeVisible({ timeout: 10000 });
     await expect(guest.getByRole("heading", { name: "Du gewinnst die Serie", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Ben gewinnt die Serie", exact: true })).toBeVisible();
-    await expect(page.getByLabel("Endstand in Siegespunkten")).toHaveText(/9\s*Bronze\s*:\s*10\s*Schiefer/);
+    await expect(page.getByLabel("Endstand in Siegespunkten")).toHaveText(/7\s*Bronze\s*:\s*12\s*Schiefer/);
     await expect(page.getByLabel("Schiefer, 5 Siegespunkte, Priorität 5")).toBeVisible();
     expect(await noOverflow(guest)).toBe(true);
     await shot(guest, info.outputPath("ergebnis-320.png"));
+    await guest.getByText("Feldkarte ansehen",{exact:true}).click();
+    await expect(guest.getByRole("button",{name:"Bronze, Weg 4, Feld 2, Ritter-Attrappe, aufgedeckt",exact:true})).toBeVisible();
 
     await page.getByRole("button", { name: "Zurück zur Lobby", exact: true }).tap();
     await expect(page.getByRole("heading", { name: "Mitspieler", exact: true })).toBeVisible();
@@ -148,11 +151,10 @@ test("Beide Handys zeigen denselben gegenseitigen Bogentreffer",async({page,brow
     await enterRoom(guest,"Ben",await page.locator(".room-code strong").innerText());
     for(const device of [page,guest])await device.getByRole("button",{name:"Ich bin bereit",exact:true}).tap();
     for(const [device,team] of [[page,"Bronze"],[guest,"Schiefer"]] as const){
-      await device.getByText("Armee anpassen", {exact:true}).tap();
-      await device.locator(".special-choice select").first().selectOption("bow");
+      await device.getByRole("button",{name:"Voreingestelltes Set"}).tap();
       await device.getByRole("button",{name:"Bogenschütze, 1 verfügbar",exact:true}).tap();
       await device.getByRole("button",{name:team+", Weg 1, Feld 4, leer",exact:true}).tap();
-      for(let i=0;i<14;i++){
+      for(let i=0;i<16;i++){
         const way=2+Math.floor(i/5),col=i%5+1;
         await device.getByRole("button",{name:team+", Weg "+way+", Feld "+col+", leer",exact:true}).tap();
       }

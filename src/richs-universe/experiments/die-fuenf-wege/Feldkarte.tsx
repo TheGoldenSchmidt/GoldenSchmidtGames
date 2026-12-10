@@ -15,7 +15,8 @@ const captain = new URL("./drucke/captain.svg", import.meta.url).href;
 const assassin = new URL("./drucke/assassin.svg", import.meta.url).href;
 const flag = new URL("./drucke/flag.svg", import.meta.url).href;
 
-export const portraits: Record<Piece, string> = { S: soldat, N: adliger, B: banner, I: spion, A: spaeher, bow, bolt, guard, captain, assassin, flag };
+const bird = new URL("./drucke/attrappe.svg", import.meta.url).href;
+export const portraits: Record<Piece, string> = { dummyS: bird, dummyN: bird, S: soldat, N: adliger, B: banner, I: spion, A: spaeher, bow, bolt, guard, captain, assassin, flag };
 export const numerals = ["I", "II", "III", "IV", "V"];
 export type Selection = "figures" | "priority" | null;
 
