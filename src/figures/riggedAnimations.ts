@@ -2,7 +2,8 @@ import type { LoopState, OneShot } from "../three/riggedFigure";
 
 /**
  * Every clip of the rigged characters (`public/models/anims.glb`, built by
- * scripts/assets/build-characters.mjs; "hang" is cut from "climb" at load time)
+ * scripts/assets/build-characters.mjs; "hang" is cut from "climb" at load time, "taunt"
+ * is keyed by Claude in scripts/assets/max-animation-styles.mjs)
  * with a German name. Typed as records, so a new loop or one-shot fails to
  * compile until it has a name here. The keys are the clip names in the file;
  * Unity uses the same names. Own models (scripts/assets/build-own-figures.mjs)
@@ -14,7 +15,8 @@ const LOOPS: Record<LoopState, string> = {
 };
 const SHOTS: Record<OneShot, string> = {
   dash: "Hechten", hit: "Treffer", hitLight: "Leichter Treffer", jumpStart: "Absprung", land: "Landung",
-  slideStart: "Rutschbeginn", cheer: "Jubeln", roll: "Rollen", punch: "Schlagen", death: "Ausscheiden", jump: "Springen"
+  slideStart: "Rutschbeginn", cheer: "Jubeln", roll: "Rollen", punch: "Schlagen", death: "Ausscheiden", jump: "Springen",
+  taunt: "Hintern zeigen"
 };
 const OWN_CLIPS: Record<string, string> = { run: "Laufen" };
 export const RIGGED_LOOPS = Object.entries(LOOPS).map(([clip, name]) => ({ clip: clip as LoopState, name }));

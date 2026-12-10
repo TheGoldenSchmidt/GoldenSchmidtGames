@@ -56,7 +56,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-zoom", "1.00");
   await expect(zoomOut).toBeDisabled();
   // All clips of anims.glb are listed with their length and can be played.
-  await expect(page.locator(".figure-clip")).toHaveCount(22);
+  await expect(page.locator(".figure-clip")).toHaveCount(23);
   await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
   await expect(page.locator(".figure-facts")).toContainText("Knochen");
   await expect(page.locator(".figure-facts")).toContainText("Goldkette mit G");
@@ -96,8 +96,10 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_max");
   await expect(stage).toHaveAttribute("data-loop", "idle");
-  await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen"]);
-  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen", "Hintern zeigen"]);
+  // The model's own clips (Codex) have no taunt: listed, but greyed out.
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Hintern zeigen/ })).toBeDisabled();
   await expect(page.locator(".figure-card").first()).toContainText("max_hornhelm.glb");
   await expect(page.locator(".figure-facts")).toContainText("27 Knochen");
   // Own models name their bones: the prototype skeleton with floor bone, three spine bones, thumb and fingers.
@@ -121,7 +123,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await styles.getByRole("button", { name: "Claude" }).tap();
   await expect(stage).toHaveAttribute("data-style", "claude");
   await expect(styles.getByRole("button", { name: "Claude" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen"]);
+  await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen", "Hintern zeigen"]);
   await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
   await expect(page.locator(".figure-card").first()).toContainText("lab/max_hornhelm.claude.glb");
   await expect(stage).toHaveAttribute("data-loop", "jog");
@@ -130,10 +132,18 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-shot", "jump");
   await expect(stage).toHaveAttribute("data-shot", "", { timeout: 5000 });
   await page.screenshot({ path: info.outputPath("galerie-max-claude.png") });
+  // Taunt: turn round, bottom to the viewer, turn back; then the loop goes on.
+  await page.getByRole("button", { name: /^Hintern zeigen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "taunt");
+  await expect(page.getByRole("status")).toContainText("Hintern zeigen, Stil Claude");
+  await page.waitForTimeout(1300);
+  await page.screenshot({ path: info.outputPath("galerie-max-hintern.png") });
+  await expect(stage).toHaveAttribute("data-shot", "", { timeout: 6000 });
+  await expect(stage).toHaveAttribute("data-loop", "jog");
   // Quaternius: every game state of the shared clips, transferred onto Max's skeleton.
   await styles.getByRole("button", { name: "Quaternius" }).tap();
   await expect(stage).toHaveAttribute("data-style", "quaternius");
-  await expect(page.locator(".figure-clip")).toHaveCount(22);
+  await expect(page.locator(".figure-clip")).toHaveCount(23);
   await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
   await expect(stage).toHaveAttribute("data-loop", "jog");
   await page.getByRole("button", { name: /^Hochziehen/ }).tap();
@@ -154,7 +164,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(page.locator(".figure-facts")).toContainText("Eigener Entwurf von Claude");
   await expect(page.locator(".figure-facts")).toContainText("27 Knochen");
   await expect(styles.getByRole("button")).toHaveText(["Codex", "Claude", "Quaternius"]);
-  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(1);
   await page.getByRole("button", { name: /^Schlagen/ }).tap();
   await expect(stage).toHaveAttribute("data-shot", "punch");
   await styles.getByRole("button", { name: "Quaternius" }).tap();

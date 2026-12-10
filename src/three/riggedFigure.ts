@@ -16,8 +16,10 @@ import { clothing, clothSurface, type Garment } from "./garments";
  */
 export type LoopState = "idle" | "jog" | "sprint" | "push" | "air" | "slide" | "dance" | "climb" | "hang" | "crouch" | "crouchWalk" | "drive";
 /** `jump` is a whole jump in place (own models only; the games use jumpStart, air and land). */
-export type OneShot = "dash" | "hit" | "hitLight" | "jumpStart" | "land" | "slideStart" | "cheer" | "roll" | "punch" | "death" | "jump";
-const ONE_SHOTS: readonly string[] = ["dash", "hit", "hitLight", "jumpStart", "land", "slideStart", "cheer", "roll", "punch", "death", "jump"];
+export type OneShot = "dash" | "hit" | "hitLight" | "jumpStart" | "land" | "slideStart" | "cheer" | "roll" | "punch" | "death" | "jump" | "taunt";
+// Every one-shot plays once and holds its last frame; a record, so a new OneShot fails to compile until listed.
+const ONE_SHOT: Record<OneShot, true> = { dash: true, hit: true, hitLight: true, jumpStart: true, land: true, slideStart: true, cheer: true, roll: true, punch: true, death: true, jump: true, taunt: true };
+const ONE_SHOTS: readonly string[] = Object.keys(ONE_SHOT);
 
 type Body = "m" | "f";
 type Letter = "G" | "£";
@@ -107,11 +109,12 @@ export const OWN_LOOPS: Record<LoopState, { clip: string; rate?: number }> = {
   idle: { clip: "idle" }, jog: { clip: "run" }, sprint: { clip: "run", rate: 1.3 }, air: { clip: "air" },
   push: { clip: "idle" }, crouchWalk: { clip: "idle" }, climb: { clip: "idle" }, slide: { clip: "idle" }, hang: { clip: "idle" }, dance: { clip: "idle" }, crouch: { clip: "idle" }, drive: { clip: "idle" }
 };
-export const OWN_SHOTS: Partial<Record<OneShot, string>> = { jump: "jump", jumpStart: "jumpStart", land: "land", punch: "punch" };
+/** The taunt comes only with Claude's style (Max); the model's own clips (Codex) have none, so Max stands. */
+export const OWN_SHOTS: Partial<Record<OneShot, string>> = { jump: "jump", jumpStart: "jumpStart", land: "land", punch: "punch", taunt: "taunt" };
 /** Standing as a one-shot (seconds of the idle clip) for actions an own model has no clip for. */
 const STAND = { clip: "stand", seconds: .6 };
-/** The states whose clip is the model's own (not a stand-in), in the order the gallery shows them. */
-export const OWN_SHOWN: { loops: LoopState[]; shots: OneShot[] } = { loops: ["idle", "jog", "air"], shots: ["jump", "jumpStart", "land", "punch"] };
+/** The states an own model can play with a clip of its own (not a stand-in), in the order the gallery shows them; one without its clip is greyed out. */
+export const OWN_SHOWN: { loops: LoopState[]; shots: OneShot[] } = { loops: ["idle", "jog", "air"], shots: ["jump", "jumpStart", "land", "punch", "taunt"] };
 /** Players without a rigged choice get one of the six base humans by colour slot. */
 export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe"];
 /** The rigged character a player shows: the chosen one, or a base human by slot. */

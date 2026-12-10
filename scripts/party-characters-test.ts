@@ -57,7 +57,9 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));await access(new URL(`../${spec.source.replace(/ --[a-z-]+$/,"")}`,import.meta.url));
   const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
   const clips=new Map(gltf.animations.map(c=>[c.name,c]));
-  for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.values(OWN_SHOTS),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
+  for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.entries(OWN_SHOTS).filter(([shot])=>shot!=="taunt").map(([,clip])=>clip),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
+  // Hintern zeigen bringt nur der Stil Claude mit; mit den Clips des Modells (Codex) steht Max dafür.
+  assert.ok(!clips.has("taunt"),`${id}: kein eigener taunt-Clip`);
   // Unity: dieselbe Figur mit einem Material (Kontur als zweites Material), Prefab und Zulassung in Figure.Spawn.
   const unity=`../unity/GoldenSchmidtUnity/Assets/GSG`;
   if(!isLabFigure(id)){
@@ -72,7 +74,7 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   assert.deepEqual(OWN_SHOWN.loops.map(state=>OWN_LOOPS[state].clip),["idle","run","air"]);
   // Was das Modell nicht hat, steht: Dauerzustände auf idle, Einmal-Aktionen ohne eigenen Clip als kurzes Stehen.
   for(const [state,{clip}] of Object.entries(OWN_LOOPS))assert.equal(clip,state==="jog"||state==="sprint"?"run":state==="air"?"air":"idle",`${id}: ${state}`);
-  assert.deepEqual(Object.keys(OWN_SHOTS).sort(),["jump","jumpStart","land","punch"]);
+  assert.deepEqual(Object.keys(OWN_SHOTS).sort(),["jump","jumpStart","land","punch","taunt"]);
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
   assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
   // Handytauglich: höchstens 45 000 Dreiecke. Gemalte Texturen (Gesichter der Entwürfe) weich gefiltert, Farbpaletten scharf.
@@ -148,6 +150,12 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
     else{for(const state of ["crouch","drive","climb"] as LoopState[])assert.ok(!plays(state),`${id}/${style.id}: ${state} steht`);}
     styled.setLoop("idle");styled.update(1);
     for(const shot of ["punch","jumpStart","land",...(style.byState?["roll","hit"]:["hit"])] as OneShot[]){styled.play(shot);styled.update(.1);assert.equal(styled.group.userData.animation,shot,`${id}/${style.id}: ${shot}`);styled.update(3);}
+    // Hintern zeigen (Claude, auf Quaternius übertragen): Rücken nach vorn, Füße am Boden, am Ende wieder vorn.
+    assert.ok(set.has("taunt"),`${id}/${style.id}: Clip taunt`);
+    const turned=()=>{styled.group.updateMatrixWorld(true);return at(styled.group.getObjectByName("UpperLegL")!).x<at(styled.group.getObjectByName("UpperLegR")!).x;};
+    styled.play("taunt");styled.update(1.2);assert.equal(styled.group.userData.animation,"taunt");
+    assert.ok(turned(),`${id}/${style.id}: taunt dreht den Rücken nach vorn`);assert.ok(Math.abs(sb().min.y)<.05,`${id}/${style.id}: taunt mit Füßen am Boden`);
+    styled.update(2);styled.update(.5);assert.ok(!turned(),`${id}/${style.id}: taunt endet wieder vorn`);
     styled.dispose();
   }
 }
@@ -202,6 +210,21 @@ assert.equal(base.visual.palette!.shirt,"#000000");assert.equal(resolved.animati
 assert.throws(()=>resolveFigure({...variant,baseId:"missing"},{base},{},{}));
 assert.throws(()=>validateFigure({cardId:"bad",visual:{parts:[{id:"a",shape:"group",parent:"b"},{id:"b",shape:"group",parent:"a"}]}}));
 assert.throws(()=>validateFigure({cardId:"bad",visual:{parts:[]},animations:{bad:{duration:1,tracks:[{part:"missing",prop:"pos.x",keys:[[0,0],[1,1]]}]}}}));
+// Gemeinsamer Satz (anims.glb, auch Bolt und Glubschi): jeder Spielzustand genau einmal; Hintern zeigen
+// sind Posen von Claude auf dem Quaternius-Skelett: umdrehen, vorbeugen mit Füßen am Boden, zurück nach vorn.
+{
+  const bytes=await readFile(new URL("../public/models/anims.glb",import.meta.url));
+  const anims=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
+  assert.deepEqual(anims.animations.map(c=>c.name).sort(),[...RIGGED_LOOPS.map(a=>a.clip as string).filter(c=>c!=="hang"),...RIGGED_SHOTS.map(a=>a.clip as string).filter(c=>c!=="jump")].sort());
+  const clip=anims.animations.find(c=>c.name==="taunt")!;
+  assert.ok(Math.abs(clip.duration-2.8)<.01,"taunt: 2,8 s");
+  for(const track of clip.tracks)assert.ok(anims.scene.getObjectByName(track.name.split(".")[0]),`taunt: ${track.name} trifft einen Knochen`);
+  const mixer=new T.AnimationMixer(anims.scene);mixer.clipAction(clip).play();
+  const pose=(t:number)=>{mixer.setTime(t);anims.scene.updateMatrixWorld(true);const p=(n:string)=>anims.scene.getObjectByName(n)!.getWorldPosition(new T.Vector3());return {turned:p("thigh_l").x<p("thigh_r").x,torso:p("spine_03").y-p("pelvis").y,feet:Math.max(p("foot_l").y,p("foot_r").y)};};
+  const start=pose(0),bent=pose(1.3),end=pose(2.79);
+  assert.ok(!start.turned&&bent.turned&&!end.turned,"taunt: umdrehen und zurück");
+  assert.ok(bent.torso<start.torso*.6,"taunt: vorgebeugt");assert.ok(bent.feet<.2,"taunt: Füße am Boden");
+}
 console.log(`Figuren: ${CHARACTERS.length} Modelle, Hierarchien, Größen, Animationen und Varianten geprüft.`);
 
 // Clips whose last keyframe is non-neutral still blend back without snapping.
