@@ -2,8 +2,9 @@
  * Animation styles for the prototype figure "Wikinger Max" (own 21-bone skeleton),
  * compared in the figure gallery next to the clips that come with the model (Codex):
  *
- * - claude:     the same clips (idle, run, jump with its game pieces, punch), keyed by
- *               hand as poses in character space with two-bone leg IK for planted feet
+ * - claude:     the same clips (idle, run, jump with its game pieces, punch) plus the taunt, keyed
+ *               by hand as poses in character space with two-bone leg IK for planted feet; the taunt
+ *               also goes into the shared kit (anims.glb, see kitTaunt)
  * - quaternius: every game clip of the Universal Animation Library (public/models/anims.glb,
  *               65-bone skeleton) transferred onto Max by world rotations per bone
  *
@@ -56,6 +57,20 @@ function restOf(root, names) {
   return { nodes, rest, parentInverse: name => nodes[name].parent.matrixWorld.clone().invert() };
 }
 
+/**
+ * A skeleton seen through Max's bone names: `map` names its node for each Max bone it has (Max himself:
+ * the same names). Parents are the nearest mapped ancestors, so bones in between keep their rest.
+ */
+function rigOf(root, map) {
+  const bones = MAX_BONES.filter(bone => map[bone]), base = restOf(root, bones.map(bone => map[bone]));
+  const nodes = {}, rest = {};
+  for (const bone of bones) { nodes[bone] = base.nodes[map[bone]]; rest[bone] = base.rest[map[bone]]; }
+  const byNode = new Map(bones.map(bone => [nodes[bone], bone]));
+  const parentOf = bone => { for (let node = nodes[bone].parent; node; node = node.parent) if (byNode.has(node)) return byNode.get(node); return null; };
+  return { bones, nodes, rest, track: map, parentOf, parentInverse: bone => nodes[bone].parent.matrixWorld.clone().invert() };
+}
+const SAME = Object.fromEntries(MAX_BONES.map(bone => [bone, bone]));
+
 /** Makes consecutive quaternions take the short way (q and -q are the same rotation). */
 function continuous(values) {
   for (let i = 4; i < values.length; i += 4) {
@@ -65,10 +80,10 @@ function continuous(values) {
   return values;
 }
 
-/** Clip from per-frame local rotations (and hip positions) of Max's bones. */
-function clipFrom(name, times, quats, hips) {
-  const tracks = MAX_BONES.map(bone => new T.QuaternionKeyframeTrack(`${bone}.quaternion`, times, continuous(quats.flatMap(q => q[bone].toArray()))));
-  tracks.push(new T.VectorKeyframeTrack("Hips.position", times, hips.flatMap(p => p.toArray())));
+/** Clip from per-frame local rotations (and hip positions) of Max's bones, or of the rig's nodes for them. */
+function clipFrom(name, times, quats, hips, rig = { bones: MAX_BONES, track: SAME }) {
+  const tracks = rig.bones.map(bone => new T.QuaternionKeyframeTrack(`${rig.track[bone]}.quaternion`, times, continuous(quats.flatMap(q => q[bone].toArray()))));
+  tracks.push(new T.VectorKeyframeTrack(`${rig.track.Hips}.position`, times, hips.flatMap(p => p.toArray())));
   const clip = new T.AnimationClip(name, times[times.length - 1], tracks);
   return clip.optimize();
 }
@@ -201,13 +216,13 @@ function spline(keys, t, loop, duration) {
 
 const euler = ([x, y, z]) => new T.Quaternion().setFromEuler(new T.Euler(x * DEG, y * DEG, z * DEG, "YXZ"));
 
-/** Poses Max for one set of parameters: local rotations of all bones and the hip position. */
+/** Poses a rig (Max's names) for one set of parameters: local rotations of all bones and the hip position. */
 function solve(max, p) {
   const delta = {};
-  for (const bone of MAX_BONES) delta[bone] = euler(p[`${bone}.r`] ?? [0, 0, 0]);
+  for (const bone of max.bones) delta[bone] = euler(p[`${bone}.r`] ?? [0, 0, 0]);
   // Cumulative world deltas (a child's delta is relative to its parent's).
   const world = {};
-  for (const bone of MAX_BONES) { const parent = max.nodes[bone].parent.name; world[bone] = (world[parent] ?? new T.Quaternion()).clone().multiply(delta[bone]); }
+  for (const bone of max.bones) { const parent = max.parentOf(bone); world[bone] = (world[parent] ?? new T.Quaternion()).clone().multiply(delta[bone]); }
   const hipsAt = max.rest.Hips.at.clone().add(new T.Vector3(...p["Hips.p"]));
   for (const side of ["L", "R"]) {
     const weight = p[`ik${side}`];
@@ -233,12 +248,11 @@ function solve(max, p) {
     const ik = { [thigh]: hipsWorld.clone().invert().multiply(gThigh), [shin]: gThigh.clone().invert().multiply(gShin), [foot]: gShin.clone().invert().multiply(gFoot) };
     for (const bone of [thigh, shin, foot]) {
       delta[bone].slerp(ik[bone], weight);
-      const parent = max.nodes[bone].parent.name;
-      world[bone] = world[parent].clone().multiply(delta[bone]);
+      world[bone] = world[max.parentOf(bone)].clone().multiply(delta[bone]);
     }
   }
   const local = {};
-  for (const bone of MAX_BONES) {
+  for (const bone of max.bones) {
     const parentRest = max.rest[bone].parentWorld;
     local[bone] = parentRest.clone().invert().multiply(delta[bone]).multiply(parentRest).multiply(max.rest[bone].local);
   }
@@ -259,7 +273,7 @@ function keyed(max, name, duration, keys, loop) {
     const s = solve(max, p);
     quats.push(s.local); hips.push(s.hips);
   }
-  return clipFrom(name, times, quats, hips);
+  return clipFrom(name, times, quats, hips, max);
 }
 
 /** Phase keys of a loop (fractions of `duration`), closed by repeating the first. */
@@ -345,8 +359,75 @@ function punch(max) {
   ], false);
 }
 
+/**
+ * Ankle targets for a body turned by `yaw` degrees about the hips, each foot `wide` metres further out
+ * (in the body's frame) and lifted by `lift`; the feet turn with the body.
+ */
+function turnedFeet(max, yaw, { wide = 0, lift = 0 } = {}) {
+  const turn = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw * DEG), hips = max.rest.Hips.at, out = {};
+  for (const side of ["L", "R"]) {
+    const rest = max.rest[`Foot${side}`].at, from = rest.clone().sub(hips).setY(0);
+    from.x += (side === "L" ? 1 : -1) * wide;
+    out[`foot${side}`] = from.applyQuaternion(turn).add(hips).setY(rest.y + lift).sub(rest).toArray();
+    // The IK keeps 35 % of the hips' turn on the feet; the rest comes from here.
+    out[`Foot${side}.r`] = [0, yaw * .65, 0];
+  }
+  return out;
+}
+
+function taunt(max) {
+  // Hop round to show the back, bend over with the bottom pushed out, a hand on the knee and a look back
+  // over the shoulder; wiggle three times with two slaps, straighten and hop round to the front again.
+  // The turn goes on to 360°, so both hops spin the same way.
+  const at = (yaw, over = {}, feet = {}) => pose({ ...turnedFeet(max, yaw, feet), ...over, "Hips.r": [over.tilt ?? 0, yaw + (over.sway ?? 0), over.roll ?? 0] });
+  const dip = (yaw, wide = 0) => at(yaw, { "Hips.p": [0, -.07, 0], tilt: 6, "Spine.r": [8, 0, 0], "Neck.r": [-4, 0, 0], ...arms(-12, -12, 34, 34, 62, 8) }, { wide });
+  const hop = yaw => at(yaw, { "Hips.p": [0, .06, 0], tilt: -2, "Spine.r": [-3, 0, 0], ...arms(28, 28, 46, 46, 42, 14) }, { lift: .07, wide: .02 });
+  // Bent over: hips tilted forward and pushed back, the torso low, the head turned back to the viewer.
+  const leftOnKnee = { "UpperArmL.r": [-58, -6, -80], "LowerArmL.r": [0, -16, 0], "HandL.r": [0, 0, -10], "FingersL.r": [0, 0, 22] };
+  const rightOnBottom = (reach, bend, out) => ({ "UpperArmR.r": [reach, 30, 80 - out], "LowerArmR.r": [0, bend, 0], "HandR.r": [0, 0, 18], "FingersR.r": [0, 0, -26], "ThumbR.r": [0, 0, 10] });
+  const over = (sway, roll, x, hand) => at(180, {
+    "Hips.p": [x, -.12, .1], tilt: 46, sway, roll,
+    "Spine.r": [18, -sway * .4, -roll * .55], "Chest.r": [8, 16, -roll * .25], "UpperChest.r": [4, 24, 0],
+    "Neck.r": [-14, 34, 0], "Head.r": [-24, 50, 8], ...leftOnKnee, ...hand
+  }, { wide: .09 });
+  const rest = rightOnBottom(14, 24, 0), wind = rightOnBottom(34, 95, 45), slap = rightOnBottom(22, 10, -6);
+  const W = 18, S = 12, X = .035;
+  return keyed(max, "taunt", 2.8, [
+    { t: 0, pose: pose() }, { t: .14, pose: dip(0) }, { t: .32, pose: hop(90) }, { t: .5, pose: dip(180, .05) },
+    { t: .8, pose: over(0, 0, 0, rest) },
+    { t: .96, pose: over(-S, W, X, wind) }, { t: 1.1, pose: over(S, -W, -X, slap) }, { t: 1.25, pose: over(-S, W, X, rest) },
+    { t: 1.4, pose: over(S, -W, -X, wind) }, { t: 1.54, pose: over(-S, W, X, slap) }, { t: 1.7, pose: over(S, -W, -X, rest) },
+    { t: 1.88, pose: over(0, 0, 0, rest) }, { t: 2.12, pose: dip(180, .05) }, { t: 2.3, pose: hop(270) }, { t: 2.48, pose: dip(360) },
+    { t: 2.8, pose: at(360) }
+  ], false);
+}
+
 /** Claude's clips for Max: the same names and roles as the clips that come with the model. */
 export function claudeClips(maxRoot) {
-  const max = restOf(maxRoot, MAX_BONES);
-  return [idle(max), run(max), ...jumps(max), punch(max)];
+  const max = rigOf(maxRoot, SAME);
+  return [idle(max), run(max), ...jumps(max), punch(max), taunt(max)];
+}
+
+/** Max's bones on the shared kit's skeleton (anims.glb), without thumb and finger group. */
+const KIT_BODY = Object.fromEntries(Object.entries(QUATERNIUS_MAP).filter(([bone]) => !HAND_PIECES.includes(bone)));
+
+/**
+ * The taunt for the shared kit (anims.glb, also Bolt and Glubschi): Claude's poses on the Quaternius
+ * skeleton. Bones the poses do not name (root, the finger roots) keep the first frame of `idle`; the
+ * fingers open halfway towards the flat rest hand for the slaps.
+ */
+export function kitTaunt(animsRoot, clips) {
+  const rig = rigOf(animsRoot, KIT_BODY), clip = taunt(rig), idleClip = clips.find(c => c.name === "idle");
+  const named = new Set(Object.values(KIT_BODY)), [first, last] = [0, clip.duration];
+  for (const track of idleClip.tracks) {
+    const [bone, prop] = track.name.split(".");
+    if (named.has(bone) && !(bone === KIT_BODY.Hips && prop === "position") || clip.tracks.some(t => t.name === track.name)) continue;
+    const size = track.getValueSize(), value = Array.from(track.values.slice(0, size));
+    if (prop === "quaternion" && /^(thumb|index|middle|ring|pinky)_/.test(bone)) {
+      const node = animsRoot.getObjectByName(bone), open = node.quaternion.clone().slerp(new T.Quaternion().fromArray(value), .5);
+      value.splice(0, 4, ...open.toArray());
+    }
+    clip.tracks.push(new track.constructor(track.name, [first, last], [...value, ...value]));
+  }
+  return clip;
 }
