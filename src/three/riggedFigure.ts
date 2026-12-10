@@ -51,10 +51,10 @@ interface Human {
 interface Built { kind: "robot" | "monster" }
 /**
  * Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png,
- * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares;
- * `parts` names pieces taken from elsewhere, with their licence.
+ * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares,
+ * `rig` describes an own rig in one line; `parts` names pieces taken from elsewhere, with their licence.
  */
-interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; parts?: string }
+interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string }
 type Spec = Human | Built | Own;
 
 export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
@@ -87,17 +87,24 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
  */
 export const LAB_FIGURES = [
   { id: "lab_max_claude", name: "Wikinger Max (Claude)" },
-  { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" }
+  { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" },
+  { id: "lab_mili", name: "hot Mili (Claude)" }
 ] as const;
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
+/** Design variants only admins see in the gallery (developers do not). */
+export const ADMIN_ONLY: readonly LabFigureId[] = ["lab_mili"];
 export const FIGURE_SPECS: Record<FigureId, Spec> = {
   ...RIGGED_SPECS,
   // Viking Max modelled independently from the photo by Claude, on the rig of rig_max (same clips).
   lab_max_claude: { kind: "own", file: "lab/max_claude", source: "scripts/assets/build-max-claude.mjs", by: "Claude", skeleton: "Wikinger Max" },
   // The same, but with the head of Quaternius' base character, reshaped and repainted after the photos.
-  lab_max_q: { kind: "own", file: "lab/max_claude_q", source: "scripts/assets/build-max-claude.mjs --quaternius-kopf", by: "Claude", skeleton: "Wikinger Max", parts: "Kopf aus Universal Base Characters von Quaternius (CC0), umgeformt und neu bemalt" }
+  lab_max_q: { kind: "own", file: "lab/max_claude_q", source: "scripts/assets/build-max-claude.mjs --quaternius-kopf", by: "Claude", skeleton: "Wikinger Max", parts: "Kopf aus Universal Base Characters von Quaternius (CC0), umgeformt und neu bemalt" },
+  // Woman after a reference picture: Max' prototype skeleton plus two breast bones that swing along (`breastSprings`), Claude's clips.
+  lab_mili: { kind: "own", file: "lab/mili", source: "scripts/assets/build-mili.mjs", by: "Claude",
+    rig: "Prototyp-Skelett von Wikinger Max plus zwei Brustknochen, die beim Bewegen nachfedern; Animationen von Claude",
+    parts: "Körper und Kopf aus Universal Base Characters von Quaternius (CC0), umgeformt und neu bemalt; Kleid, Haar und Schmuck eigene Gestaltung" }
 };
 /**
  * Own models bring idle, run, jump and punch plus pieces of the jump (jumpStart,
@@ -145,7 +152,7 @@ export interface CharacterKit {
 }
 
 const ownPending = new Map<string, Promise<OwnModel>>();
-/** An own model with its palette; fabric is matt, hardware (helmet, buckles) a little glossy. */
+/** An own model with its palette; fabric is matt, hardware (helmet, buckles, eyes) a little glossy, skin and hair in between. */
 function loadOwn(file: string): Promise<OwnModel> {
   let request = ownPending.get(file);
   if (!request) {
@@ -173,7 +180,9 @@ export function ownModel(scene: T.Object3D, clips: T.AnimationClip[], map: T.Tex
   }
   const materials: Record<string, T.Material> = {
     fabric: new T.MeshStandardMaterial({ name: "fabric", map, roughness: .78, metalness: 0 }),
-    hardware: new T.MeshStandardMaterial({ name: "hardware", map, roughness: .38, metalness: .15 })
+    hardware: new T.MeshStandardMaterial({ name: "hardware", map, roughness: .38, metalness: .15 }),
+    skin: new T.MeshStandardMaterial({ name: "skin", map, roughness: .62, metalness: 0 }),
+    hair: new T.MeshStandardMaterial({ name: "hair", map, roughness: .5, metalness: 0 })
   };
   return { scene, clips: withStand(clips), materials };
 }
@@ -224,6 +233,68 @@ export interface RiggedFigure {
   update(dt: number): void;
   dispose(): void;
 }
+
+/**
+ * Breasts of own models (bones `BreastL`/`BreastR`): a damped spring each, lagging behind the
+ * chest and swinging back (frequency in Hz, damping ratio, largest swing in radians). Damped so
+ * strongly that the steps of jogging (3 Hz) and sprinting (4.5 Hz) bounce them without building
+ * up; jumps and blows swing further, eased into `maxAngle`. The tip comes from the bone's
+ * `spring` extras (its frame), else 10 cm ahead.
+ */
+export const BREAST_SPRING = { hz: 4.2, damping: .5, maxAngle: .32 };
+
+/**
+ * The springs of a model's breast bones, or none. Call after the animation pose each frame;
+ * the bone's rotation then swings towards its lagging tip. A jump of the tip (a figure placed
+ * elsewhere) starts the spring anew.
+ */
+export function breastSprings(model: T.Object3D): ((dt: number) => void) | undefined {
+  const bones: T.Bone[] = [];
+  model.traverse(o => { if ((o as T.Bone).isBone && /^Breast[LR]$/.test(o.name)) bones.push(o as T.Bone); });
+  if (!bones.length) return undefined;
+  const w = 2 * Math.PI * BREAST_SPRING.hz, k = w * w, c = 2 * BREAST_SPRING.damping * w;
+  const state = bones.map(bone => {
+    const tip = bone.userData.spring?.tip as number[] | undefined;
+    return { bone, rest: bone.quaternion.clone(), tip: tip ? new T.Vector3().fromArray(tip) : new T.Vector3(0, 0, .1), pos: new T.Vector3(), vel: new T.Vector3(), last: new T.Vector3(), ready: false };
+  });
+  const target = new T.Vector3(), origin = new T.Vector3(), from = new T.Vector3(), to = new T.Vector3(), now = new T.Vector3(), vt = new T.Vector3(), acc = new T.Vector3();
+  const swing = new T.Quaternion(), parent = new T.Quaternion(), still = new T.Quaternion();
+  return dt => {
+    if (!(dt > 0)) return;
+    dt = Math.min(dt, .05);
+    for (const s of state) {
+      s.bone.quaternion.copy(s.rest);
+      s.bone.updateWorldMatrix(true, false);
+      origin.setFromMatrixPosition(s.bone.matrixWorld);
+      target.copy(s.tip).applyMatrix4(s.bone.matrixWorld);
+      const reach = target.distanceTo(origin);
+      if (!s.ready || target.distanceTo(s.last) > 4 * reach) { s.pos.copy(target); s.vel.set(0, 0, 0); s.last.copy(target); s.ready = true; continue; }
+      // Damped towards the moving tip (relative to its velocity: steady motion leaves no lag).
+      vt.copy(target).sub(s.last).divideScalar(dt);
+      const steps = Math.ceil(dt * 240), h = dt / steps;
+      for (let i = 1; i <= steps; i++) {
+        now.copy(s.last).lerp(target, i / steps).sub(s.pos);
+        acc.copy(vt).sub(s.vel).multiplyScalar(c).addScaledVector(now, k);
+        s.vel.addScaledVector(acc, h); s.pos.addScaledVector(s.vel, h);
+      }
+      s.last.copy(target);
+      from.copy(target).sub(origin).normalize(); to.copy(s.pos).sub(origin).normalize();
+      swing.setFromUnitVectors(from, to);
+      // The spring stays within a few times the largest swing; what shows eases into it (no hard stop).
+      const most = BREAST_SPRING.maxAngle;
+      let angle = 2 * Math.acos(Math.min(1, Math.abs(swing.w)));
+      if (angle > 2.5 * most) {
+        swing.slerp(still, 1 - 2.5 * most / angle); angle = 2.5 * most;
+        s.pos.copy(target).sub(origin).applyQuaternion(swing).add(origin); s.vel.multiplyScalar(.5);
+      }
+      if (angle > 1e-6) swing.slerp(still, 1 - most * Math.tanh(angle / most) / angle);
+      // The swing in world space, as the bone's rotation in its parent's frame.
+      s.bone.parent!.getWorldQuaternion(parent);
+      s.bone.quaternion.copy(parent).invert().multiply(swing).multiply(parent).multiply(s.rest);
+    }
+  };
+}
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const FADE = .16, INK = 0x24133f;
 let ramp: T.DataTexture | undefined;
@@ -693,6 +764,8 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   model.position.y -= (bounds.isEmpty() ? 0 : bounds.min.y) * height / tall;
   if (measure !== loopAction("idle")) { measure.stop(); mixer.uncacheAction(measure.getClip()); }
   loopAction("idle").play(); mark();
+  // Breasts swing along (decoration: rigid with reduced motion, the body animation stays).
+  const springs = reducedMotion() ? undefined : breastSprings(model);
 
   const fadeTo = (next: T.AnimationAction, from?: T.AnimationAction) => { next.reset().setEffectiveWeight(1).fadeIn(FADE).play(); if (from && from !== next) from.fadeOut(FADE); };
   mixer.addEventListener("finished", event => {
@@ -724,7 +797,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
       fadeTo(loopAction(loop), ended); mark();
     },
     // Body animations explain actions (running, being hit), so they also run with reduced motion.
-    update(dt) { mixer.update(dt); },
+    update(dt) { mixer.update(dt); springs?.(dt); },
     dispose() { mixer.stopAllAction(); materials.forEach(m => m.dispose()); }
   };
 }

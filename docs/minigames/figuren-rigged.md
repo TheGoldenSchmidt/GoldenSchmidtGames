@@ -131,9 +131,13 @@ Varianten zum Vergleich, z. B. wie gut ein Modell nach Foto gelingt. Sie stehen 
 - **Größe klein halten:** Formen ohne Rauschen (das verhindert Vereinfachung), Vereinfachungsfehler je Teil nach Sichtbarkeit (Kleidung 1,2–2 mm, Gesicht 0,3 mm, Hände 0,3 mm), Details als Farbe statt Geometrie, UV und Gewichte als 16-Bit-, Knochenindizes als 8-Bit-Werte. Der Baubereich (`box`) jedes Teils muss die Form ganz umschließen, sonst werden Spitzen abgeschnitten.
 - **Filterung:** `paintedTexture` in den Modell-Extras schaltet in `ownModel` weiche Filterung mit Mipmaps ein; reine Farbpaletten (Codex-Max) bleiben scharf (`Nearest`).
 
+- `lab_mili` – hot Mili (Claude), **nur für Admins** (`ADMIN_ONLY`; die Galerie bekommt `admin` aus `App.tsx`, Entwickler sehen sie nicht): Frau nach einem Referenzbild (Halterkleid, lange gewellte Haare mit Balayage, Tattoos, Nasenring, Kette). Grundlage ist *Superhero Female* (Universal Base Characters, CC0, `public/models/body_f.glb`), umgeformt (`scripts/assets/mili-body.mjs`: Körper, herzförmiges Gesicht, geschlossener Mund, Augen, Nase) und neu bemalt (`mili-paint.mjs`: Brauen, Lidstrich, Lippen, Muttermal, Tattoos, Kopfhaut); Kleid als eigene Hülle über dem Körper (`mili-dress.mjs`: Schnitt als Abstandsfeld, V-Ausschnitt, Schlitz, verdeckte Haut entfällt), Haar aus Strähnen (`mili-hair.mjs`). Skelett: Max' Prototyp-Skelett mit eigener Ruhelage plus `BreastL`/`BreastR` am `UpperChest` (29 Knochen); deshalb eigene Clips: Claudes Posen (wie bei Max, mit „Hintern zeigen“) und der Quaternius-Stil `lab/mili.quaternius.glb`, kein Codex-Stil. Materialien `skin`, `fabric`, `hair`, `hardware` (Augen, Gold) auf einer gemalten 2048 × 1024-Textur. Ergebnis ≈ 32 000 Dreiecke, 1,1 MB plus 620 KB Textur und 880 KB Stil. Das Referenzbild liegt nicht im Repo.
+- **Brustfeder:** `breastSprings` (`riggedFigure.ts`) gibt jedem Knochen `Breast[LR]` eine gedämpfte Feder (`BREAST_SPRING`: 4,2 Hz, Dämpfung 0,5, höchstens 0,32 rad, weich begrenzt). Sie folgt der Brustkorbbewegung jeder Animation mit Verzögerung; die starke Dämpfung verhindert, dass die Schritte beim Joggen (≈ 3 Hz) und Sprinten (≈ 4,5 Hz) sie aufschaukeln. Die Spitze steht in den Knochen-Extras (`spring.tip`). Ein Ortswechsel der Figur startet die Feder neu. Mit reduzierter Bewegung bleibt sie aus (Dekoration); die Körperanimation ist dieselbe.
+
 ```bash
 node scripts/assets/build-max-claude.mjs                    # public/models/lab/max_claude.glb und tex/lab/max_claude.png
 node scripts/assets/build-max-claude.mjs --quaternius-kopf  # public/models/lab/max_claude_q.glb und tex/lab/max_claude_q.png
+node scripts/assets/build-mili.mjs                          # public/models/lab/mili.glb, mili.quaternius.glb und tex/lab/mili.png
 ```
 
 Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben Bühne wie die Auswahlporträts (`CharacterPreview`); `render-rigged-portraits.mjs` erreicht Entwürfe nicht, weil sie nicht wählbar sind.
@@ -142,8 +146,8 @@ Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben 
 
 Entwickler und Admins öffnen sie über die Schatztruhe im Startbild (`HomeScreen.tsx`, Tippfläche `.expedition-chest` folgt der gemalten Truhe bei jeder Bildschirmgröße). Für Spieler und Gäste ist die Truhe nur Bild. Ansicht `src/screens/FigureGalleryScreen.tsx`, Bühne `src/three/figureGallery.ts` (eine WebGL-Fläche, Figur auf kleiner schwebender Insel).
 
-- Alle zwölf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die Entwürfe (siehe oben), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
-- Die Clips der Figur mit deutschem Namen, Kennung und Länge: aus `anims.glb` alle 23, bei eigenen Modellen deren eigene (Max: Stehen, Laufen, In der Luft, Springen, Absprung, Landung, Schlagen; „Hintern zeigen“ ist ausgegraut, solange der Stil keinen Clip dafür hat). Bei Max und seinen Entwürfen wählt „Animationsstil“ zwischen Codex, Claude und Quaternius (siehe oben). Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
+- Alle zwölf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die Entwürfe (siehe oben; `ADMIN_ONLY` nur für Admins), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
+- Die Clips der Figur mit deutschem Namen, Kennung und Länge: aus `anims.glb` alle 23, bei eigenen Modellen deren eigene (Max: Stehen, Laufen, In der Luft, Springen, Absprung, Landung, Schlagen; „Hintern zeigen“ ist ausgegraut, solange der Stil keinen Clip dafür hat). Bei Max und seinen Entwürfen wählt „Animationsstil“ zwischen Codex, Claude und Quaternius (siehe oben), bei Mili zwischen Claude und Quaternius. Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
 - Pause, Tempo 1×/½×/¼×, Drehen (auch durch seitliches Ziehen), Spielerfarbe. Die Kamera hebt sich mit der Hüfte, damit Hochziehen im Bild bleibt.
 - Zoom bis 6× mit zwei Fingern oder +/−: Die Kamera geht dabei von der ganzen Figur zum Gesicht und folgt dem Kopfknochen durch jede Animation (Quaternius-Kopfknochen am Kiefer, Max' Prototyp-Skelett an der Nase; Bolt und Glubschi nach Mitte und Höhe ihres Kopfs, große Köpfe halten mehr Abstand). Vergrößert verschiebt Ziehen nach oben/unten den Ausschnitt. Der Zoom bleibt beim Figurwechsel, damit Gesichter gleich groß vergleichbar sind.
 - „Aufbau“ nennt Grundkörper, Haar, Kleidung, Zubehör, Herkunft, Knochen (bei eigenen Modellen mit Namen) sowie Netze und Dreiecke als Maß für neue Modelle.
@@ -162,7 +166,9 @@ Laufen, Sprung mit Landung, ein Schlag) in `approved-characters.spec.ts`, im Pro
 `practice-world.spec.ts`. `scripts/party-characters-test.ts` prüft eigene Modelle (Clips,
 Materialien, Größe, Blickrichtung, Sprungteile ohne Hüfthub) und ihre Animationsstile (Spuren
 treffen Knochen, vollständige Clips, gleiche Größe, fehlende Zustände stehen), bei Entwürfen
-zusätzlich: nicht wählbar, nicht in Unity, Skelett von Max.
+zusätzlich: nicht wählbar, nicht in Unity, Skelett von Max (Mili: Prototyp-Skelett plus Brustknochen,
+nur für Admins), dazu die Brustfeder (schwingt beim Joggen, ruht im Stehen, aus bei reduzierter Bewegung).
+Die Galerie-Spec prüft auch, dass Entwickler Mili nicht sehen.
 Produktionsprüfung: Figurendateien im PWA-Cache und ausgeliefert, Labordateien ausgeliefert, aber nicht im Cache.
 
 ## Gewählte klassische Figuren in Skelett-Szenen

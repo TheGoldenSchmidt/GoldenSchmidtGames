@@ -35,6 +35,19 @@ export const QUATERNIUS_MAP = {
  * turned into Max's hand space and limited, because the fist pieces cannot open into a flat hand.
  */
 const HAND_PIECES = ["ThumbL", "FingersL", "ThumbR", "FingersR"];
+
+/** A bare copy of a figure's bone hierarchy from the hips (names and rest transforms), for animation-only files to bind to. */
+export function boneScene(root) {
+  const copy = node => {
+    const out = new T.Object3D(); out.name = node.name;
+    out.position.copy(node.position); out.quaternion.copy(node.quaternion); out.scale.copy(node.scale);
+    for (const child of node.children) if (child.isBone || child.children.some(c => c.isBone) || MAX_BONES.includes(child.name)) out.add(copy(child));
+    return out;
+  };
+  const scene = new T.Scene();
+  scene.add(copy(root.getObjectByName("Hips")));
+  return scene;
+}
 const FIST = { clip: "idle", time: 0 }, PIECE_LIMIT = 45 * Math.PI / 180;
 
 const worldQuat = o => o.getWorldQuaternion(new T.Quaternion());
