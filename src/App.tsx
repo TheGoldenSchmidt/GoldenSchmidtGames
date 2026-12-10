@@ -33,9 +33,9 @@ const FigureGalleryScreen=lazy(()=>import("./screens/FigureGalleryScreen").then(
 // Das Reihen Spiel uses the Burgfeld and styles of its Rich’s Universe experiment; both load only with the game.
 const ReihenSpielGameScreen=lazy(()=>Promise.all([import("./screens/ReihenSpielGameScreen"),
   import("./richs-universe/experiments/das-reihen-spiel/dasReihenSpiel.css"),import("./styles/reihenSpielOnline.css")]).then(([m])=>({default:m.ReihenSpielGameScreen})));
-// Die Fünf Wege likewise keeps the look of its experiment (wege.css).
+// Die Fünf Wege likewise keeps the look of its experiment (Feldkarte, feldkarte.css).
 const FuenfWegeGameScreen=lazy(()=>Promise.all([import("./screens/FuenfWegeGameScreen"),
-  import("./richs-universe/experiments/die-fuenf-wege/wege.css"),import("./styles/fuenfWegeOnline.css")]).then(([m])=>({default:m.FuenfWegeGameScreen})));
+  import("./richs-universe/experiments/die-fuenf-wege/feldkarte.css"),import("./styles/fuenfWegeOnline.css")]).then(([m])=>({default:m.FuenfWegeGameScreen})));
 
 type View = "practice-world" | "unity" | "figure-gallery" | "home" | "local-setup" | "online-entry" | "host" | "join" | "test" | "room" | "game-local" | "game-online" | "richs-universe";
 

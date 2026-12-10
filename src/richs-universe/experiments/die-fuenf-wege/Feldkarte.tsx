@@ -21,11 +21,18 @@ interface Props {
   onTile: (index: number) => void;
   onPriority: (way: number, priority: number) => void;
   onSelectWay: (way: number) => void;
+  /** Online: Namen unter Bronze und Schiefer statt „Spieler 1/2“ bzw. „Du/Bot“. */
+  names?: string[];
+  /** Online: Aufstellung schon verdeckt, Felder und Prioritäten nur noch ansehen. */
+  locked?: boolean;
+  /** Anfangsausschnitt auf schmalen Handys. */
+  initialDetail?: "all" | Side;
 }
 
-export default function Feldkarte({ game, viewer, phase, twoPlayers, mode, first, publicPriorities, onTile, onPriority, onSelectWay }: Props) {
-  const [detail, setDetail] = useState<"all" | Side>("all");
+export default function Feldkarte({ game, viewer, phase, twoPlayers, mode, first, publicPriorities, onTile, onPriority, onSelectWay, names, locked = false, initialDetail = "all" }: Props) {
+  const [detail, setDetail] = useState<"all" | Side>(initialDetail);
   const planning = phase === "planning";
+  const placing = planning && !locked;
   const revealing = phase === "front" || phase === "rear";
   const moving = phase === "tactics" && mode === "figures";
   const sources = moving && viewer !== null ? movableSources(game.players[viewer]) : [];
@@ -39,7 +46,7 @@ export default function Feldkarte({ game, viewer, phase, twoPlayers, mode, first
     return (
       <div className={side === 0 ? "army bronze" : "army slate"}>
         <div className="lane-rank">
-          {planning && own ? (
+          {placing && own ? (
             <label>Priorität <select aria-label={label} value={player.priorities[way]} onChange={e => onPriority(way, Number(e.target.value))}>
               {ways.map(i => <option key={i}>{i + 1}</option>)}
             </select></label>
@@ -62,7 +69,7 @@ export default function Feldkarte({ game, viewer, phase, twoPlayers, mode, first
               <button type="button" className="tile" key={column} data-covered={hidden} data-open={revealed}
                 data-selected={selected} data-available={available}
                 aria-label={teams[side] + ", Weg " + (way + 1) + ", Feld " + (column + 1) + ", " + name + (revealed ? ", aufgedeckt" : "")}
-                disabled={!(own && planning) && !available && !selected}
+                disabled={!(own && placing) && !available && !selected}
                 onClick={() => onTile(index)}>
                 <span className="counter">{piece && <img src={portraits[piece]} alt="" draggable={false} />}</span>
               </button>
@@ -84,8 +91,8 @@ export default function Feldkarte({ game, viewer, phase, twoPlayers, mode, first
       </div>
       <div className="valley">
         <div className="realm-names">
-          <span>Bronze<small>{twoPlayers ? "Spieler 1" : "Du"}</small></span>
-          <span>Schiefer<small>{twoPlayers ? "Spieler 2" : "Bot"}</small></span>
+          <span>Bronze<small>{names?.[0] ?? (twoPlayers ? "Spieler 1" : "Du")}</small></span>
+          <span>Schiefer<small>{names?.[1] ?? (twoPlayers ? "Spieler 2" : "Bot")}</small></span>
         </div>
         <div className="roads">
           {ways.map(way => {
