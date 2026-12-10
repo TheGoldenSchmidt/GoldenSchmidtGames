@@ -1,52 +1,74 @@
 import { useState } from "react";
-import { canSwap, currentWay, pieces, power, teams, ways, type Piece, type Round, type Side } from "./game";
+import { canMoveTo, currentWay, movableSources, pieces, power, teams, ways, type Phase, type Piece, type Round, type Side } from "./game";
 import soldat from "./drucke/soldat.webp";
+import adliger from "./drucke/adliger-ritter.webp";
 import banner from "./drucke/banner.webp";
 import spion from "./drucke/spion.webp";
 import spaeher from "./drucke/spaeher.webp";
 
-export const portraits: Record<Piece, string> = { S: soldat, B: banner, I: spion, A: spaeher };
+export const portraits: Record<Piece, string> = { S: soldat, N: adliger, B: banner, I: spion, A: spaeher };
 export const numerals = ["I", "II", "III", "IV", "V"];
+export type Selection = "figures" | "priority" | null;
 
 interface Props {
   game: Round;
-  active: Side;
-  finished: boolean;
+  viewer: Side | null;
+  phase: Phase;
   twoPlayers: boolean;
-  swapping: boolean;
+  mode: Selection;
   first: number | null;
+  publicPriorities: number[][];
   onTile: (index: number) => void;
   onPriority: (way: number, priority: number) => void;
+  onSelectWay: (way: number) => void;
 }
 
-export default function Feldkarte({ game, active, finished, twoPlayers, swapping, first, onTile, onPriority }: Props) {
+export default function Feldkarte({ game, viewer, phase, twoPlayers, mode, first, publicPriorities, onTile, onPriority, onSelectWay }: Props) {
   const [detail, setDetail] = useState<"all" | Side>("all");
-  const planning = game.step < 0;
-  const inTactics = !planning && !finished;
+  const planning = phase === "planning";
+  const revealing = phase === "front" || phase === "rear";
+  const moving = phase === "tactics" && mode === "figures";
+  const sources = moving && viewer !== null ? movableSources(game.players[viewer]) : [];
 
   function half(side: Side, way: number) {
     const player = game.players[side];
+    const own = viewer === side;
+    const label = teams[side] + ", Priorität für Weg " + numerals[way];
+    const priority = own || phase === "rear" || phase === "result"
+      ? player.priorities[way] : publicPriorities[side]?.[way];
     return (
       <div className={side === 0 ? "army bronze" : "army slate"}>
-        {(side === 0 ? [4, 3, 2, 1, 0] : ways).map(column => {
-          const index = way * 5 + column;
-          const hidden = active !== side && !player.open[index];
-          const piece = hidden ? null : player.cells[index];
-          const revealed = player.open[index];
-          const name = hidden ? "verdeckt" : piece ? pieces[piece].name : "leer";
-          return (
-            <button type="button" className="tile" key={column}
-              data-covered={hidden} data-open={revealed}
-              data-selected={side === active && swapping && first === index}
-              aria-label={teams[side] + ", Weg " + (way + 1) + ", Feld " + (column + 1) + ", " + name + (revealed ? ", aufgedeckt" : "")}
-              disabled={side !== active || (!planning && !(swapping && canSwap(player, index)))}
-              onClick={() => onTile(index)}>
-              <span className="counter">
-                {piece && <img src={portraits[piece]} alt="" draggable={false} />}
-              </span>
-            </button>
-          );
-        })}
+        <div className="lane-rank">
+          {planning && own ? (
+            <label>Priorität <select aria-label={label} value={player.priorities[way]} onChange={e => onPriority(way, Number(e.target.value))}>
+              {ways.map(i => <option key={i}>{i + 1}</option>)}
+            </select></label>
+          ) : phase === "tactics" && own && mode === "priority" ? (
+            <button aria-label={label} aria-pressed={first === way} onClick={() => onSelectWay(way)}>Priorität {priority}</button>
+          ) : (
+            <span aria-label={label + (priority === undefined ? " verdeckt" : " " + priority)}>Priorität {priority ?? "?"}</span>
+          )}
+        </div>
+        <div className="slots">
+          {(side === 0 ? [4, 3, 2, 1, 0] : ways).map(column => {
+            const index = way * 5 + column;
+            const revealed = player.open[index];
+            const hidden = !own && !revealed;
+            const piece = hidden ? null : player.cells[index];
+            const name = hidden ? "verdeckt" : piece ? pieces[piece].name : "leer";
+            const selected = own && moving && first === index;
+            const available = own && moving && (first === null ? sources.includes(index) : canMoveTo(player, first, index));
+            return (
+              <button type="button" className="tile" key={column} data-covered={hidden} data-open={revealed}
+                data-selected={selected} data-available={available}
+                aria-label={teams[side] + ", Weg " + (way + 1) + ", Feld " + (column + 1) + ", " + name + (revealed ? ", aufgedeckt" : "")}
+                disabled={!(own && planning) && !available && !selected}
+                onClick={() => onTile(index)}>
+                <span className="counter">{piece && <img src={portraits[piece]} alt="" draggable={false} />}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   }
@@ -67,19 +89,10 @@ export default function Feldkarte({ game, active, finished, twoPlayers, swapping
         </div>
         <div className="roads">
           {ways.map(way => {
-            const current = inTactics && way === currentWay(game);
-            const points = game.players.map(player => power(player, way, inTactics));
+            const current = revealing && way === currentWay(game);
+            const points = game.players.map(player => power(player, way, true));
             return (
               <div key={way} className="road" data-current={current}>
-                {planning && (
-                  <label className="road-priority">
-                    <select aria-label={"Deine Priorität für Weg " + numerals[way]}
-                      value={game.players[active].priorities[way]}
-                      onChange={event => onPriority(way, Number(event.target.value))}>
-                      {ways.map(i => <option key={i}>{i + 1}</option>)}
-                    </select>
-                  </label>
-                )}
                 {half(0, way)}
                 <div className="milestone" aria-label={"Weg " + numerals[way] + (current ? ", aktueller Weg" : "")}>
                   <b>{numerals[way]}</b>

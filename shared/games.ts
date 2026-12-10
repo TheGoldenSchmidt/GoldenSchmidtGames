@@ -44,6 +44,15 @@ export const GAMES: GameDefinition[] = [
     onlineOnly: true
   },
   {
+    id: "fuenf-wege",
+    name: "Die Fünf Wege",
+    shortDescription: "Stellt 15 Figuren verdeckt auf fünf Wege und gewinnt den Clash.",
+    minPlayers: 2,
+    maxPlayers: 2,
+    status: "ready",
+    onlineOnly: true
+  },
+  {
     id: "binokel",
     name: "Binokel",
     shortDescription: "Reizen, melden und mit dem richtigen Trumpf Stiche sammeln.",

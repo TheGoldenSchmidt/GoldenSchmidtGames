@@ -1,39 +1,16 @@
-export type Piece = "S" | "B" | "I" | "A";
-export type Side = 0 | 1;
-export const teams = ["Bronze", "Schiefer"];
+import { exchange, indices, lane, pieces as basePieces, shuffle, teams, ways, type Piece as BasePiece, type Side } from "../../../../shared/fuenfWege";
+
+export { exchange, indices, lane, shuffle, teams, ways, type Side };
+export type Piece = BasePiece | "N";
 export const pieces = {
-  S: { name: "Soldat", icon: "♟", count: 11, rule: "1 Clashpunkt." },
-  B: {
-    name: "Bannerträger",
-    icon: "⚑",
-    count: 2,
-    rule: "1 Clashpunkt. Verdoppelt alle eigenen Punkte des Weges, einschließlich seiner eigenen. Zwei Banner zählen vierfach.",
-  },
-  I: {
-    name: "Spion",
-    icon: "◈",
-    count: 1,
-    rule: "0 Clashpunkte. Deckt hinten den gegnerischen Abschnitt seines Weges auf. Ist er offen, folgt der nächste verdeckte hintere Abschnitt in Aufdeckreihenfolge.",
-  },
-  A: {
-    name: "Späher",
-    icon: "✥",
-    count: 1,
-    rule: "1 Clashpunkt. Blockiert den gegnerischen Spion auf seinem Weg, auch verdeckt.",
-  },
+  S: { name: "Ritter", points: 1, count: 7, rule: "1 Clashpunkt." },
+  N: { name: "Adliger Ritter", points: 2, count: 4, rule: "2 Clashpunkte." },
+  B: { ...basePieces.B, points: 1 },
+  I: { ...basePieces.I, points: 0 },
+  A: { ...basePieces.A, points: 1 },
 } as const;
 export const types = Object.keys(pieces) as Piece[];
-export const ways = [0, 1, 2, 3, 4];
-const order = [...ways].reverse();
-export const indices = Array.from({ length: 25 }, (_, i) => i);
-export function shuffle<T>(input: T[]) {
-  const values = input.slice();
-  for (let i = values.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [values[i], values[j]] = [values[j], values[i]];
-  }
-  return values;
-}
+export type Phase = "planning" | "front" | "tactics" | "rear" | "result";
 export function army(): (Piece | null)[] {
   return shuffle([
     ...types.flatMap((k) => Array<Piece>(pieces[k].count).fill(k)),
@@ -46,7 +23,8 @@ function player(bot: boolean) {
     open: indices.map(() => false),
     priorities: bot ? shuffle([1, 2, 3, 4, 5]) : [1, 2, 3, 4, 5],
     used: ways.map(() => false),
-    swaps: 2,
+    moved: indices.map(() => false),
+    moves: 2,
     prioritySwap: true,
   };
 }
@@ -59,41 +37,47 @@ export function newRound(twoPlayers = false) {
 }
 export type Round = ReturnType<typeof newRound>;
 type Player = Round["players"][number];
-export const lane = (i: number) => Math.floor(i / 5);
-export const currentWay = (g: Round) => order[g.step % 5];
-export function canSwap(p: Player, i: number) {
-  return !!p.cells[i] && !p.open[i] && !p.used[lane(i)] && p.swaps > 0;
+export const currentWay = (g: Round) => ways[g.step % ways.length];
+export function canStartMove(p: Player, from: number) {
+  return !!p.cells[from] && !p.open[from] && !p.used[lane(from)] && !p.moved[from] && p.moves > 0;
 }
-export function canChangePriority(p: Player, r: number) {
-  return (
-    p.prioritySwap &&
-    indices.some((i) => lane(i) === r && p.cells[i] && !p.open[i])
-  );
+export function canMoveTo(p: Player, from: number, to: number) {
+  if (!canStartMove(p, from) || to === from || !indices.includes(to) || p.open[to]) return false;
+  return !p.cells[to] || (lane(to) !== lane(from) && canStartMove(p, to));
 }
-export function exchange<T>(a: T[], i: number, j: number) {
-  [a[i], a[j]] = [a[j], a[i]];
+export function moveFigure(p: Player, from: number, to: number) {
+  if (!canMoveTo(p, from, to)) return;
+  const occupied = !!p.cells[to];
+  exchange(p.cells, from, to);
+  p.used[lane(from)] = true;
+  if (occupied) p.used[lane(to)] = true;
+  p.moved[from] = occupied;
+  p.moved[to] = true;
+  p.moves--;
 }
-export function swapFigures(p: Player, i: number, j: number) {
-  if (i === j || !canSwap(p, i) || !canSwap(p, j)) return;
-  exchange(p.cells, i, j);
-  p.used[lane(i)] = p.used[lane(j)] = true;
-  p.swaps--;
-}
-export function swapPriority(p: Player, r: number, s: number) {
-  if (r === s || !canChangePriority(p, r) || !canChangePriority(p, s)) return;
-  exchange(p.priorities, r, s);
+export function swapPriority(p: Player, a: number, b: number) {
+  if (!p.prioritySwap || a === b || !ways.includes(a) || !ways.includes(b)) return;
+  exchange(p.priorities, a, b);
   p.prioritySwap = false;
 }
+export function movableSources(p: Player) {
+  return indices.filter(from => canStartMove(p, from) && indices.some(to => canMoveTo(p, from, to)));
+}
 export function botDecision(g: Round) {
-  const bot = g.players[1],
-    cells = shuffle(indices.filter((i) => canSwap(bot, i))),
-    rows = shuffle(ways.filter((r) => canChangePriority(bot, r)));
-  if (cells.length >= 2 && Math.random() < 0.3)
-    swapFigures(bot, cells[0], cells[1]);
-  if (rows.length >= 2 && Math.random() < 0.16)
-    swapPriority(bot, rows[0], rows[1]);
+  const bot = g.players[1];
+  while (bot.moves && Math.random() < 0.7) {
+    const [from] = shuffle(movableSources(bot));
+    if (from === undefined) break;
+    const [to] = shuffle(indices.filter(i => canMoveTo(bot, from, i)));
+    moveFigure(bot, from, to);
+  }
+  if (Math.random() < 0.5) {
+    const [a, b] = shuffle(ways);
+    swapPriority(bot, a, b);
+  }
 }
 export function reveal(g: Round) {
+  if (g.step >= 2 * ways.length - 1) return;
   g.step++;
   g.events = [];
   const spies: { side: Side; r: number }[] = [];
@@ -116,7 +100,7 @@ export function reveal(g: Round) {
       g.events.push("Der Späher blockiert den Spion auf Weg " + (r + 1) + ".");
       continue;
     }
-    const target = [r, ...order].find((n) =>
+    const target = [r, ...ways].find((n) =>
       [3, 4].some((c) => !opponent.open[5 * n + c]),
     );
     if (target !== undefined) {
@@ -135,7 +119,7 @@ export function power(p: Player, r: number, visible: boolean) {
     .slice(5 * r, 5 * r + 5)
     .filter((_, c) => !visible || p.open[5 * r + c]);
   return (
-    figs.filter((k) => k && k !== "I").length *
+    figs.reduce((sum, k) => sum + (k ? pieces[k].points : 0), 0) *
     2 ** figs.filter((k) => k === "B").length
   );
 }

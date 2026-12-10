@@ -25,6 +25,8 @@ import { ACTION_MINI_IDS } from "../shared/partyArena";
 import { MATCH_IDS, MATCH_MODULES } from "../shared/matches/framework";
 import { LocalSetupScreen } from "../src/screens/LocalSetupScreen";
 import { ReihenSpielGameScreen } from "../src/screens/ReihenSpielGameScreen";
+import { FuenfWegeGameScreen } from "../src/screens/FuenfWegeGameScreen";
+import { createWegeGame, finishWegeTactic, nextWegeGame, placeWege, publicWege, type Piece, type WegeGame } from "../shared/fuenfWege";
 import { GameCardFace } from "../src/components/GameCardFace";
 import { getGame } from "../shared/games";
 import { chooseReihenRps, continueReihen, createReihenGame, placeReihenLines, publicReihen, revealReihenLine, type ReihenGame } from "../shared/reihenSpiel";
@@ -164,6 +166,43 @@ assert.doesNotMatch(localSetup,/Das Reihen Spiel/,"Das Reihen Spiel für ein Han
   assert.match(view(tie),/Hat gewählt/);assert.doesNotMatch(view(tie),/Ben.{0,40}Stein/);
   tie=chooseReihenRps(tie,"a","Papier");
   html=view(tie);assert.match(html,/Du gewinnst!/);assert.match(html,/Stichentscheid hast du Papier gewählt, Ben Stein/);assert.match(html,/Zurück zur Lobby/);
+}
+assert.doesNotMatch(localSetup,/Die Fünf Wege/,"Die Fünf Wege für ein Handy liegt in Rich’s Universe");
+// Die Fünf Wege online: Annas Sicht in jeder Phase, Bens Armee bleibt bis zum Aufdecken verdeckt.
+{
+  assert.match(renderToString(<GameCardFace game={getGame("fuenf-wege")}/>).replaceAll("<!-- -->",""),/2 Spieler · Taktik/);
+  const view=(game:WegeGame)=>{const wegeRoom=structuredClone(room);wegeRoom.config={gameId:"fuenf-wege",playerCount:2,wegeFormat:game.format};wegeRoom.wegeGame=publicWege(game,"a");
+    return renderToString(<FuenfWegeGameScreen profile={profile} initialRoom={wegeRoom} onExit={exit} onLobby={exit}/>).replaceAll("<!-- -->","");};
+  const army=(soldiers:number[],extra:Array<[number,Piece]>)=>{const cells=Array<Piece|null>(25).fill(null);for(const i of soldiers)cells[i]="S";for(const [i,k] of extra)cells[i]=k;return cells;};
+  const anna=army([0,1,2,3,5,6,7,10,11,15,16],[[4,"B"],[8,"B"],[12,"I"],[13,"A"]]);
+  const ben=army([20,21,22,23,24,15,16,17,18,19,10],[[11,"B"],[12,"B"],[5,"I"],[6,"A"]]);
+  const finish=(current:WegeGame)=>{let next=current;while(next.phase==="tactic")next=finishWegeTactic(finishWegeTactic(next,"a",next.number,next.round.step),"b",next.number,next.round.step);return next;};
+  let game=createWegeGame(players,3);
+  let html=view(game);
+  assert.match(html,/Armee aufstellen/);assert.match(html,/0 \/ 15 Figuren/);assert.match(html,/Ben stellt gleichzeitig/);
+  assert.match(html,/disabled="">Aufstellung bestätigen/);assert.match(html,/Du · Bronze/);assert.match(html,/Ben · Schiefer/);assert.match(html,/Stellt auf/);
+  assert.match(html,/Best of 3 · Partie 1 · Seriensiege: du 0, Ben 0/);assert.match(html,/Planungsphase/);
+  assert.equal((html.match(/aria-label="Deine Priorität für Weg \d"/g)??[]).length,5,"Prioritäten unter jedem Weg");
+  game=placeWege(game,"b",1,ben,[5,4,3,2,1]);
+  html=view(game);assert.match(html,/Aufstellung verdeckt/,"Ben ist fertig");
+  assert.equal((html.match(/Ben, Weg \d, Feld \d, verdeckt/g)??[]).length,25,"Bens Armee bleibt verdeckt");
+  game=placeWege(game,"a",1,anna,[1,2,3,4,5]);
+  html=view(game);
+  assert.match(html,/Taktikphase · 1\/10/);assert.match(html,/Weg 5 · Vorderer Abschnitt/);assert.match(html,/Taktikzug abschließen/);
+  assert.match(html,/Figuren tauschen \(2\)/);assert.match(html,/Prioritäten tauschen \(1\)/);assert.match(html,/Als Nächstes öffnet Weg 4 vorne/);
+  assert.match(html,/Ben, Weg 5, Feld 1, Soldat/);assert.match(html,/Ben, Weg 5, Feld 4, verdeckt/);
+  assert.match(html,/Priorität von Ben für Weg 1: verdeckt/);
+  game=finishWegeTactic(game,"a",1,0);
+  assert.match(view(game),/Taktikzug abgeschlossen\.<\/strong> Warte auf Ben/);
+  game=finish(game);
+  html=view(game);
+  assert.match(html,/Ben gewinnt die Partie/);assert.match(html,/Bereit für Partie 2/);assert.match(html,/Siegespunkte dieser Partie: du 3, Ben 6/);
+  assert.match(html,/Clashphase/);assert.match(html,/Seriensiege: du 0, Ben 1/);
+  game=nextWegeGame(game,"a",1);
+  assert.match(view(game),/Warte auf Ben\. Partie 2 beginnt/);
+  let single=createWegeGame(players,1);
+  single=finish(placeWege(placeWege(single,"a",1,ben,[1,2,3,4,5]),"b",1,anna,[1,2,3,4,5]));
+  html=view(single);assert.match(html,/Du gewinnst die Serie/);assert.match(html,/Zurück zur Lobby/);assert.doesNotMatch(html,/Bereit für Partie/);
 }
 for(const mode of ["free-minigame","goldenschmidt"] as const) {
   room.config.gameId=mode;room.partyGame=createPartyGame(players,undefined,true,123,100000,mode,{rounds:1,miniId:"dash"});

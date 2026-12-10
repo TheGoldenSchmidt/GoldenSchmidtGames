@@ -1,29 +1,30 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ExperimentProps } from "../../experiments";
 import { useBackStep } from "../../../lib/backNavigation";
 import {
   army,
   botDecision,
-  canChangePriority,
-  canSwap,
+  canMoveTo,
   currentWay,
   exchange,
-  indices,
+  movableSources,
   newRound,
   pieces,
   power,
   result,
   reveal,
-  swapFigures,
+  moveFigure,
   swapPriority,
   teams,
   types,
   ways,
+  type Phase,
   type Piece,
   type Side,
 } from "./game";
 import Feldkarte, { numerals, portraits } from "./Feldkarte";
-import "./wege.css";
+import ClashAuswertung from "./ClashAuswertung";
+import "./feldkarte.css";
 
 export default function FuenfWege({ onExit }: ExperimentProps) {
   const [format, setFormat] = useState(0);
@@ -34,7 +35,8 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
   const [handoff, setHandoff] = useState(false);
   const [publicPriorities, setPublicPriorities] = useState<number[][]>([]);
   const [game, setGame] = useState(() => newRound());
-  const [finished, setFinished] = useState(false);
+  const [phase, setPhase] = useState<Phase>("planning");
+  const viewport = useRef<HTMLElement>(null);
   const [card, setCard] = useState<Piece>("S");
   const [mode, setMode] = useState<"figures" | "priority" | null>(null);
   const [first, setFirst] = useState<number | null>(null);
@@ -46,17 +48,46 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
         ? setLeaving(false)
         : onExit();
   useBackStep(back);
-  const [bronze, schiefer] = game.players,
-    me = game.players[active],
-    planning = game.step < 0,
-    visible = !planning && !finished;
-  const target = (format + 1) / 2,
-    seriesWinner = wins.findIndex((n) => n >= target);
-  const score = result(game),
-    count = me.cells.filter(Boolean).length;
-  const totals = game.players.map((p) =>
-    ways.reduce((n, r) => n + power(p, r, visible), 0),
-  );
+  const [bronze, schiefer] = game.players;
+  const me = game.players[active];
+  const planning = phase === "planning";
+  const tactics = phase === "tactics";
+  const finished = phase === "result";
+  const revealing = phase === "front" || phase === "rear";
+  const viewer = twoPlayers && revealing ? null : active;
+  const score = result(game);
+  const seriesWins = wins.map((n, side) => n + Number(finished && score.winner === side));
+  const seriesWinner = seriesWins.findIndex(n => n >= (format + 1) / 2);
+  const count = me.cells.filter(Boolean).length;
+  const totals = game.players.map(p => ways.reduce((n, r) => n + power(p, r, !planning), 0));
+
+  function uncoverNext() {
+    setGame(previous => {
+      const next = structuredClone(previous);
+      reveal(next);
+      return next;
+    });
+  }
+  useEffect(() => {
+    viewport.current?.scrollTo(0, 0);
+  }, [phase, handoff, format]);
+
+  useEffect(() => {
+    if (!revealing || leaving) return;
+    const timer = window.setTimeout(() => {
+      if (phase === "front" && game.step === ways.length - 1) {
+        setPublicPriorities(game.players.map(p => p.priorities.slice()));
+        setPhase("tactics");
+        setActive(0);
+        setHandoff(twoPlayers);
+      } else if (phase === "rear" && game.step === 2 * ways.length - 1) {
+        setPhase("result");
+      } else {
+        uncoverNext();
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [phase, revealing, game, leaving, twoPlayers]);
   function refresh() {
     setGame({ ...game });
   }
@@ -69,7 +100,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
     setActive(0);
     setHandoff(twoPlayers);
     setPublicPriorities([]);
-    setFinished(false);
+    setPhase("planning");
     setCard("S");
     clearSelection();
   }
@@ -81,42 +112,30 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
   }
   function next() {
     clearSelection();
-    if (finished || (planning && count !== 15)) return;
-    if (twoPlayers && active === 0 && game.step !== 9) {
+    if ((!planning && !tactics) || (planning && count !== 15)) return;
+    if (twoPlayers && active === 0) {
       setActive(1);
       setCard("S");
       setHandoff(true);
       return;
     }
-    if (!twoPlayers && !planning) botDecision(game);
-    if (game.step === 9) {
-      if (score.winner !== null) {
-        const updated = wins.slice();
-        updated[score.winner]++;
-        setWins(updated);
-      }
-      setFinished(true);
-    } else {
-      reveal(game);
-      setPublicPriorities(game.players.map(p => p.priorities.slice()));
-      if (twoPlayers) {
-        setActive(0);
-        setHandoff(true);
-      }
-    }
-    refresh();
+    if (!twoPlayers && tactics) botDecision(game);
+    setActive(0);
+    setPhase(planning ? "front" : "rear");
+    uncoverNext();
   }
   function selectTile(i: number) {
     if (planning) {
       if (me.cells[i]) me.cells[i] = null;
       else if (me.cells.filter((k) => k === card).length < pieces[card].count)
         me.cells[i] = card;
-    } else if (mode === "figures" && canSwap(me, i)) {
+    } else if (tactics && mode === "figures") {
       if (first === null || first === i) {
         setFirst(first === i ? null : i);
         return;
       }
-      swapFigures(me, first, i);
+      if (!canMoveTo(me, first, i)) return;
+      moveFigure(me, first, i);
       clearSelection();
     }
     refresh();
@@ -144,14 +163,16 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
       ))}
       <p>
         Verteile alle 15 Figuren und vergib jede Priorität von 1 bis 5 einmal.
-        Die Wege öffnen von V bis I, erst vorne, dann hinten. Nach dem fünften
-        Abschnitt werden beide Prioritäten sichtbar.
+        Zuerst öffnen sich die drei vorderen Felder beider Seiten automatisch von Weg I bis V.
+        Danach sind die Prioritäten sichtbar und beide Seiten haben je einen Taktikzug.
+        Anschließend öffnen sich die zwei hinteren Felder von I bis V.
       </p>
       <p>
-        Zweimal darfst du zwei eigene verdeckte Figuren tauschen. Jeder
-        beteiligte Weg ist danach für weitere Figurentausche gesperrt. Einmal
-        darfst du zwei Prioritäten tauschen, wenn auf beiden Wegen noch je eine
-        eigene verdeckte Figur steht.
+        Du darfst bis zu zwei eigene verdeckte Figuren bewegen. Wähle eine Figur und
+        ein eigenes verdecktes Zielfeld. Ist es besetzt, tauschen beide den Platz.
+        Das zählt als eine Bewegung. Von jedem Weg darf nur eine Figur bewegt werden.
+        Beim Tausch sind beide Herkunftswege verbraucht. Jede Figur bewegt sich höchstens einmal.
+        Zusätzlich oder stattdessen kannst du einmal die Prioritäten zweier Wege tauschen.
       </p>
       <p>
         Wer mehr Clashpunkte auf einem Weg hat, erhält seine eigene Priorität
@@ -162,16 +183,24 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
       </p>
     </details>
   );
+  const field = (
+    <Feldkarte key={viewer ?? "public"} game={game} viewer={viewer} phase={phase} twoPlayers={twoPlayers}
+      mode={mode} first={first} publicPriorities={publicPriorities} onTile={selectTile} onSelectWay={selectWay}
+      onPriority={(way, priority) => {
+        exchange(me.priorities, way, me.priorities.indexOf(priority));
+        refresh();
+      }} />
+  );
   return (
-    <main className="ru-wege">
+    <main ref={viewport} className="ru-feldkarte">
       <div className="folio">
         <nav className="folio-nav" aria-label="Spielnavigation">
           <button className="back-link" onClick={back}><span aria-hidden="true">‹</span> Zurück</button>
-          {format > 0 && <span>Best of {format} · Partie {number} · Seriensiege {wins.join(" : ")}</span>}
+          {format > 0 && <span>Best of {format} · Partie {number} · Seriensiege {seriesWins.join(" : ")}</span>}
         </nav>
         <header className={format ? "masthead" : "cover"}>
           <h1>Die Fünf Wege</h1>
-          {format > 0 && <strong className="phase">{planning ? "Planungsphase" : finished ? "Clashphase" : "Taktikphase · " + (game.step + 1) + "/10"}</strong>}
+          {format > 0 && <strong className="phase">{planning ? "Planungsphase" : finished ? "Auswertung" : tactics ? "Taktikpause" : phase === "front" ? "Vordere Felder" : "Hintere Felder"}</strong>}
         </header>
         {leaving ? (
           <section className="panel notice">
@@ -191,6 +220,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                   <button aria-pressed={!twoPlayers} className={!twoPlayers ? "sel" : ""} onClick={() => setTwoPlayers(false)}>Gegen Bot</button>
                   <button aria-pressed={twoPlayers} className={twoPlayers ? "sel" : ""} onClick={() => setTwoPlayers(true)}>Zu zweit auf einem Gerät</button>
                 </div>
+                <p className="map-note">Für zwei Handys wähle im Hauptmenü „Online spielen“ und erstelle einen Raum für Die Fünf Wege.</p>
               </div>
               <div className="series-choice">
                 <h2>Serienformat</h2>
@@ -211,21 +241,40 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
         ) : handoff ? (
           <section className="panel notice">
             <h2>Gerät an {teams[active]} geben</h2>
-            <p>{planning ? "Verdeckte Aufstellung" : "Taktikphase"} · Partie {number}</p>
+            <p>{planning ? "Verdeckte Aufstellung" : "Taktikpause"} · Partie {number}</p>
             <button className="primary" onClick={() => setHandoff(false)}>{teams[active]} ist bereit</button>
           </section>
         ) : (
           <>
-            {twoPlayers && !finished && <div className="turn-line" role="status">{teams[active]} ist am Zug</div>}
-            <Feldkarte key={active} game={game} active={active} finished={finished} twoPlayers={twoPlayers}
-              swapping={mode === "figures"} first={first} onTile={selectTile}
-              onPriority={(way, priority) => {
-                exchange(me.priorities, way, me.priorities.indexOf(priority));
-                refresh();
-              }} />
-            <section className={planning ? "panel deployment" : "panel dispatch"}>
-              {planning ? (
-                <>
+            {twoPlayers && (planning || tactics) && <div className="turn-line" role="status">{teams[active]} ist am Zug</div>}
+            {revealing && <div className="reveal-status" role="status">
+              <strong>Weg {numerals[currentWay(game)]} · {phase === "front" ? "Vordere" : "Hintere"} Felder</strong>
+              {game.events.map(event => <span key={event}>{event}</span>)}
+            </div>}
+            {tactics && <section className="tactic-orders">
+              <div className="controls">
+                <button disabled={!movableSources(me).length} aria-pressed={mode === "figures"}
+                  onClick={() => { setFirst(null); setMode(mode === "figures" ? null : "figures"); }}>
+                  Figur bewegen ({me.moves})
+                </button>
+                <button disabled={!me.prioritySwap} aria-pressed={mode === "priority"}
+                  onClick={() => { setFirst(null); setMode(mode === "priority" ? null : "priority"); }}>
+                  Prioritäten tauschen ({Number(me.prioritySwap)})
+                </button>
+                <button className="primary" onClick={next}>Taktikzug abschließen</button>
+              </div>
+              <p role="status">{mode === "figures"
+                ? first === null ? "Wähle eine eigene verdeckte Figur." : "Wähle ein freies oder besetztes Zielfeld."
+                : mode === "priority" ? "Tippe an zwei Wegen auf deine Priorität."
+                : "Bewege bis zu zwei Figuren und tausche auf Wunsch zwei Prioritäten."}</p>
+            </section>}
+            {finished && <ClashAuswertung game={game} number={number} seriesWinner={seriesWinner} onNext={() => {
+              if (seriesWinner >= 0) start(0);
+              else { setWins(seriesWins); setNumber(number + 1); resetBoard(); }
+            }} />}
+            {finished ? <details className="rules"><summary>Feldkarte ansehen</summary>{field}</details> : field}
+            {planning && (
+              <section className="panel deployment">
                   <div className="reserve-heading">
                     <h2>Armee aufstellen</h2>
                     <span role="status">{count} / 15 Figuren</span>
@@ -246,132 +295,9 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                     <button onClick={() => { me.cells = army(); refresh(); }}>Zufällig aufstellen</button>
                     <button className="primary" disabled={count !== 15} onClick={next}>Aufstellung bestätigen</button>
                   </div>
-                  <p className="map-note">Figur wählen und {active === 0 ? "links" : "rechts"} einsetzen. Erneutes Antippen nimmt sie zurück. Die Zahl am Weg legt deine Priorität fest.</p>
-                </>
-              ) : !finished ? (
-                <>
-                  <h2>
-                    Weg {numerals[currentWay(game)]} ·{" "}
-                    {game.step < 5 ? "Vorderer" : "Hinterer"} Abschnitt
-                  </h2>
-                  <p>
-                    {game.events.join(" ") ||
-                      "Beide Seiten haben ihren Abschnitt aufgedeckt."}
-                  </p>
-                  <p>
-                    Prioritäten von Weg 1 bis 5<br />
-                    {teams.map((team, side) => <span key={team}>{team} · {active === side
-                      ? me.priorities.join(" ")
-                      : game.step >= 4 ? publicPriorities[side]?.join(" ") : "verdeckt"}<br /></span>)}
-                  </p>
-                  <div className="controls">
-                    <button
-                      disabled={
-                        indices.filter((i) => canSwap(me, i)).length < 2
-                      }
-                      aria-pressed={mode === "figures"}
-                      onClick={() => {
-                        setFirst(null);
-                        setMode(mode === "figures" ? null : "figures");
-                      }}
-                    >
-                      Figuren tauschen ({me.swaps})
-                    </button>
-                    <button
-                      disabled={
-                        ways.filter((r) => canChangePriority(me, r)).length < 2
-                      }
-                      aria-pressed={mode === "priority"}
-                      onClick={() => {
-                        setFirst(null);
-                        setMode(mode === "priority" ? null : "priority");
-                      }}
-                    >
-                      Prioritäten tauschen ({Number(me.prioritySwap)})
-                    </button>
-                  </div>
-                  {mode === "figures" && (
-                    <p>
-                      Tippe auf zwei eigene verdeckte Figuren. Aufgedeckte
-                      Felder erkennst du am Haken.
-                    </p>
-                  )}
-                  {mode === "priority" && (
-                    <div className="controls">
-                      {ways.map((r) => (
-                        <button
-                          key={r}
-                          aria-pressed={first === r} className={first === r ? "sel" : ""}
-                          disabled={!canChangePriority(me, r)}
-                          onClick={() => selectWay(r)}
-                        >
-                          Weg {numerals[r]}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <button className="primary" onClick={next}>
-                    {game.step === 9
-                      ? "Clash auswerten"
-                      : twoPlayers && active === 0 ? "Taktikzug abschließen" : "Nächsten Abschnitt aufdecken"}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <h2 className="win">
-                    {seriesWinner >= 0
-                      ? teams[seriesWinner] + " gewinnt die Serie"
-                      : score.winner === null
-                        ? "Partie unentschieden"
-                        : teams[score.winner] + " gewinnt die Partie"}
-                  </h2>
-                  <p>Siegespunkte dieser Partie · {score.total.join(" : ")}</p>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Weg</th>
-                        <th>Wegsieg</th>
-                        <th>
-                          Clashpunkte
-                          <br />
-                          Bronze : Schiefer
-                        </th>
-                        <th>
-                          Siegespunkte
-                          <br />
-                          Bronze : Schiefer
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {ways.map((r) => {
-                        const a = power(bronze, r, false), b = power(schiefer, r, false);
-                        return <tr key={r}>
-                          <td>{numerals[r]}</td>
-                          <td>{a === b ? "Geteilt" : teams[a > b ? 0 : 1]}</td>
-                          <td>
-                            {a} : {b}
-                          </td>
-                          <td>{score.rows[r].join(" : ")}</td>
-                        </tr>;
-                      })}
-                    </tbody>
-                  </table>
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      if (seriesWinner >= 0) start(0);
-                      else {
-                        setNumber(number + 1);
-                        resetBoard();
-                      }
-                    }}
-                  >
-                    {seriesWinner >= 0 ? "Neue Serie" : "Nächste Partie"}
-                  </button>
-                </>
-              )}
-            </section>
+                  <p className="map-note">Figur wählen und {active === 0 ? "links" : "rechts"} einsetzen. Erneutes Antippen nimmt sie zurück. Deine Priorität wählst du direkt am Weg.</p>
+              </section>
+            )}
             {!finished && (
               <details className="rules point-list">
                 <summary>Clashpunkte · Bronze {planning && active !== 0 ? "?" : totals[0]} : {planning && active !== 1 ? "?" : totals[1]} Schiefer</summary>
@@ -379,8 +305,8 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                   <thead><tr><th>Weg</th><th>Bronze</th><th>Schiefer</th></tr></thead>
                   <tbody>{ways.map(r => <tr key={r}>
                     <th>{numerals[r]}</th>
-                    <td>{planning && active !== 0 ? "?" : power(bronze, r, visible)}</td>
-                    <td>{planning && active !== 1 ? "?" : power(schiefer, r, visible)}</td>
+                    <td>{planning && active !== 0 ? "?" : power(bronze, r, !planning)}</td>
+                    <td>{planning && active !== 1 ? "?" : power(schiefer, r, !planning)}</td>
                   </tr>)}</tbody>
                 </table>
               </details>
