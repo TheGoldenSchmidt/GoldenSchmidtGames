@@ -22,7 +22,7 @@ import {
   type Piece,
   type Side,
 } from "./game";
-import { defaultSpecials, fitRoster, quota } from "../../../../shared/fuenfWege";
+import { visibleArmy, FIGURES, defaultSpecials, fitRoster, quota } from "../../../../shared/fuenfWege";
 import { Spezialwahl, effectRules } from "./Spezialwahl";
 import { useImpactFrame } from "./WegeEffekte";
 import Feldkarte, { numerals, portraits } from "./Feldkarte";
@@ -61,7 +61,8 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
   const seriesWins = wins.map((n, side) => n + Number(finished && score.winner === side));
   const seriesWinner = seriesWins.findIndex(n => n >= (format + 1) / 2);
   const count = me.cells.filter(Boolean).length;
-  const shown = useImpactFrame(game,revealing);
+  const frame = useImpactFrame(game,revealing);
+  const shown = {...frame, players:frame.players.map((p,s) => visibleArmy(p, phase !== "rear" && !finished && viewer !== s))};
   const totals = shown.players.map(p => ways.reduce((n, r) => n + power(p, r, !planning, !!p.activated?.[r]), 0));
 
   function uncoverNext() {
@@ -114,7 +115,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
   }
   function next() {
     clearSelection();
-    if ((!planning && !tactics) || (planning && count !== 15)) return;
+    if ((!planning && !tactics) || (planning && count !== FIGURES)) return;
     if (twoPlayers && active === 0) {
       setActive(1);
       setCard("S");
@@ -165,7 +166,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
       ))}
       <p>{effectRules}</p>
       <p>
-        Verteile alle 15 Figuren und vergib jede Priorität von 1 bis 5 einmal.
+        Verteile alle 17 Figuren und vergib jede Priorität von 1 bis 5 einmal.
         Zuerst öffnen sich die drei vorderen Felder beider Seiten automatisch von Weg I bis V.
         Danach sind die Prioritäten sichtbar und beide Seiten haben je einen Taktikzug.
         Anschließend öffnen sich die zwei hinteren Felder von I bis V.
@@ -273,16 +274,16 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
             </section>}
             {finished && <ClashAuswertung game={game} number={number} seriesWinner={seriesWinner} onNext={() => {
               if (seriesWinner >= 0) start(0);
-              else { setWins(seriesWins); setNumber(number + 1); resetBoard(game.players.map(p=>p.roster ?? defaultSpecials)); }
+              else { setWins(seriesWins); setNumber(number + 1); resetBoard(format > 1 ? game.players.map(p=>p.roster ?? defaultSpecials) : undefined); }
             }} />}
             {finished ? <details className="rules"><summary>Feldkarte ansehen</summary>{field}</details> : field}
             {planning && (
               <section className="panel deployment">
                   <div className="reserve-heading">
                     <h2>Armee aufstellen</h2>
-                    <span role="status">{count} / 15 Figuren</span>
+                    <span role="status">{count} / {FIGURES} Figuren</span>
                   </div>
-                  <Spezialwahl roster={roster} previous={me.previous} onChange={next=>{
+                  <Spezialwahl series={format > 1} key={number+"-"+active} roster={roster} previous={me.previous} onChange={next=>{
                     me.roster=next; me.cells=fitRoster(me.cells,next); setCard("S"); refresh();
                   }}/>
                   <div className="reserve" role="group" aria-label="Figur wählen">
@@ -299,7 +300,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
                   </div>
                   <div className="orders">
                     <button onClick={() => { me.cells = army(roster); refresh(); }}>Zufällig aufstellen</button>
-                    <button className="primary" disabled={count !== 15} onClick={next}>Aufstellung bestätigen</button>
+                    <button className="primary" disabled={count !== FIGURES} onClick={next}>Aufstellung bestätigen</button>
                   </div>
                   <p className="map-note">Figur wählen und {active === 0 ? "links" : "rechts"} einsetzen. Erneutes Antippen nimmt sie zurück. Deine Priorität wählst du direkt am Weg.</p>
               </section>

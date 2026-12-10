@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { army, botDecision, canMoveTo, canStartMove, currentWay, moveFigure, newRound, pieces, power, result, reveal, swapPriority, types, ways } from "./game";
 
-test("15 Figuren, Adlige zählen doppelt vor dem Bannerbonus", () => {
+test("17 Figuren, Adlige zählen doppelt vor dem Bannerbonus", () => {
   const cells = army();
-  assert.equal(cells.filter(Boolean).length, 15);
+  assert.equal(cells.filter(Boolean).length, 17);
   for (const k of types) assert.equal(cells.filter(v => v === k).length, pieces[k].count);
-  assert.equal(pieces.N.count, 4);
-  assert.equal(pieces.S.count, 7);
+  assert.equal(pieces.N.count, 3);
+  assert.equal(pieces.S.count, 6);
   const p = newRound().players[0];
   p.cells.splice(0, 5, "N", "S", "B", "B", "I");
   p.open[0] = true;

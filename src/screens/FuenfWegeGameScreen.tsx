@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  army, defaultSpecials, fitRoster, quota, canMoveTo, exchange, FIGURES, movableSources, pieces, power, types, ways,
+  visibleArmy, army, defaultSpecials, fitRoster, quota, canMoveTo, exchange, FIGURES, movableSources, pieces, power, types, ways,
   type Piece, type Round, type Side, type WegeGame
 } from "../../shared/fuenfWege";
 import type { Ack, GuestProfile, RoomState } from "../../shared/types";
@@ -114,7 +114,7 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
 
   const board: Round = editing
     ? { ...shown, players: shown.players.map((army, side) => (side === mySide ? { ...army, cells: draft, priorities } : army)) }
-    : shown;
+    : { ...shown, players: shown.players.map((p,s)=>visibleArmy(p, s!==mySide && phase!=="rear" && !finished)) };
   const own = board.players[mySide];
   const previous = game.round.players[mySide].previous;
   const roster = selection?.number===game.number ? selection.roster : previous ?? defaultSpecials;
@@ -294,7 +294,7 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
               <h2>Armee aufstellen</h2>
               <span role="status">{count} / {FIGURES} Figuren</span>
             </div>
-            <Spezialwahl roster={roster} previous={previous} onChange={next=>{
+            <Spezialwahl series={game.format > 1} key={game.number} roster={roster} previous={previous} onChange={next=>{
               setSelection({number:game.number,roster:next}); setDraft(fitRoster(draft,next)); setCard("S");
             }}/>
             <div className="reserve" role="group" aria-label="Figur wählen">
