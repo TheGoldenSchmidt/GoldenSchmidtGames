@@ -14,19 +14,31 @@ export function TapZone({ onTap, label, disabled, children, className = "" }: { 
   </button>;
 }
 
-/** Analog stick; reports a vector with length ≤ 1. */
+/** Summed CSS rotation of an element and its ancestors, e.g. the 90° of games turned for landscape in portrait. */
+function turnOf(element: Element) {
+  let angle = 0;
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const transform = getComputedStyle(node).transform;
+    if (transform && transform !== "none") { const m = new DOMMatrixReadOnly(transform); angle += Math.atan2(m.b, m.a); }
+  }
+  return angle;
+}
+
+/** Analog stick; reports a vector with length ≤ 1 in the stick's own frame, also when the game is turned. */
 export function Stick({ onMove, disabled, label = "Bewegungsstick" }: { onMove: (x: number, y: number) => void; disabled?: boolean; label?: string }) {
-  const pointer = useRef<number | undefined>(undefined), [knob, setKnob] = useState({ x: 0, y: 0 });
+  const pointer = useRef<number | undefined>(undefined), turn = useRef(0), [knob, setKnob] = useState({ x: 0, y: 0 });
   const update = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerId !== pointer.current) return;
     const box = event.currentTarget.getBoundingClientRect(), radius = box.width / 2 - 17;
-    let x = (event.clientX - box.left - box.width / 2) / radius, y = (event.clientY - box.top - box.height / 2) / radius;
+    const dx = (event.clientX - box.left - box.width / 2) / radius, dy = (event.clientY - box.top - box.height / 2) / radius;
+    const cos = Math.cos(turn.current), sin = Math.sin(turn.current);
+    let x = dx * cos + dy * sin, y = dy * cos - dx * sin;
     const length = Math.max(1, Math.hypot(x, y)); x /= length; y /= length;
     setKnob({ x, y }); onMove(x, y);
   };
   const release = () => { pointer.current = undefined; setKnob({ x: 0, y: 0 }); onMove(0, 0); };
   return <div className={`match-stick ${disabled ? "is-disabled" : ""}`} role="group" aria-label={label}
-    onPointerDown={event => { if (disabled || pointer.current !== undefined) return; pointer.current = event.pointerId; event.currentTarget.setPointerCapture(event.pointerId); update(event); }}
+    onPointerDown={event => { if (disabled || pointer.current !== undefined) return; pointer.current = event.pointerId; turn.current = turnOf(event.currentTarget); event.currentTarget.setPointerCapture(event.pointerId); update(event); }}
     onPointerMove={update} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
     <i style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
   </div>;

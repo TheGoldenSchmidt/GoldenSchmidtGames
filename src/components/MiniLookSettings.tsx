@@ -20,7 +20,7 @@ export function MiniLookSettings({ game, host, busy, send }: { game: PartyGame; 
     <label><span>Ansicht</span><select aria-label="Ansicht" value={look.view} onChange={event => choose({ renderer: look.renderer, view: event.target.value as MiniView })}>
       {choices[look.renderer]!.map(v => <option key={v} value={v}>{VIEW_NAMES[v]}</option>)}
     </select></label>
-    <p className="mini-look__note">{host ? "Gilt für alle Mitspielenden. Unity braucht Internet und lädt beim ersten Mal ca. 12 MB." : `Der Host hat ${lookLabel(look)} gewählt.`}</p>
+    <p className="mini-look__note">{host ? "Gilt für alle Mitspielenden. Unity braucht Internet und lädt beim ersten Mal ca. 13 MB." : `Der Host hat ${lookLabel(look)} gewählt.`}</p>
   </fieldset>;
 }
 
@@ -47,7 +47,7 @@ export function MiniLookPicker({ game, host, busy, send }: { game: PartyGame; ho
       <span>Ansicht</span>
       {views.map(v => option(v, VIEW_NAMES[v], v === look.view, () => choose({ renderer: look.renderer, view: v })))}
     </div>}
-    {look.renderer === "unity" && <small>Unity lädt beim ersten Mal ca. 12 MB; ohne Internet übernimmt Web.</small>}
+    {look.renderer === "unity" && <small>Unity lädt beim ersten Mal ca. 13 MB; ohne Internet übernimmt Web.</small>}
     {look.renderer === "unity-host" && <small>Test: Dein Handy rechnet mit Unity für alle und muss im Vordergrund bleiben. Fällt Unity aus, rechnet der Raum weiter.</small>}
   </div>;
 }

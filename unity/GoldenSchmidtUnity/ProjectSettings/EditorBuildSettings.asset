@@ -47,5 +47,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/GSG/Scenes/TankTrouble.unity
     guid: 60646c055fc04b198a763fff378f65a0
+  - enabled: 1
+    path: Assets/GSG/Scenes/Schulterkampf.unity
+    guid: 962057726ee97e427897f46dd3cad453
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

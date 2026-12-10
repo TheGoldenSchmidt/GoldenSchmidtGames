@@ -6,7 +6,7 @@ import type { MatchState } from "./matches/types";
 import { miniEligible, miniFamily, miniPool, type PlayableMiniId } from "./minigameCatalog";
 import { partyBoard, partyPaths, fieldCoins, fieldLabel, FINAL_ROUNDS, goalField, hasFullSet, isFinalStretch, isRollBoardId, rollBoard, shopFields, stationAt, TROPHY_SHOPS, type RollBoardId } from "./partyBoard";
 import { characterId, type CharacterId } from "./characters";
-import { checkMinigameSetup, isMinigameMode, minigameOptions, placeMinigameBet, type MinigameCompetition, type MinigameMode, type MinigameOptions } from "./minigameModes";
+import { checkMinigameSetup, fixedMini, isMinigameMode, minigameOptions, placeMinigameBet, type MinigameCompetition, type MinigameMode, type MinigameOptions } from "./minigameModes";
 /** `classic` keeps the 1st generation minigames in the draw; `board` picks the Roll It Up! board. */
 export interface PartyOptions { rounds: number; classic?: boolean; board?: RollBoardId }
 export const PARTY_DEFAULTS: PartyOptions = { rounds: 8, classic: true };
@@ -148,8 +148,9 @@ export function createPartyGame(players: {id:string;name:string;characterId?:Cha
     g.options.classic = settings.classic;
     g.opening = false;
     g.players.forEach(p => p.coins = 0);
-    g.competition = { rounds: mode === "free-minigame" ? 1 : settings.rounds, scores: Object.fromEntries(players.map(p => [p.id, 0])), used: Object.fromEntries(players.map(p => [p.id, []])), bets: {}, locked: [], history: [] };
-    if (mode === "free-minigame") g.miniBag = [settings.miniId];
+    const fixed = fixedMini(mode, settings);
+    g.competition = { rounds: fixed ? 1 : settings.rounds, scores: Object.fromEntries(players.map(p => [p.id, 0])), used: Object.fromEntries(players.map(p => [p.id, []])), bets: {}, locked: [], history: [] };
+    if (fixed) g.miniBag = [fixed];
     selectMini(g, now);
   } else {
     if (mode === "party") g.bonusPicks = pickBonusTrophies(seed);
@@ -419,7 +420,7 @@ function rewardMini(g:PartyGame,now:number){
     c.history.push({ miniId: m.id as PlayableMiniId, winnerIds, bets: { ...c.bets }, points });
     if (g.round === c.rounds) {
       const best = Math.max(...Object.values(c.scores));
-      g.winners = g.mode === "free-minigame" ? winnerIds : g.players.filter(p => c.scores[p.id] === best).map(p => p.id);
+      g.winners = g.mode === "free-minigame" || g.mode === "schulterkampf" ? winnerIds : g.players.filter(p => c.scores[p.id] === best).map(p => p.id);
       phase(g, "finished", now);
     } else phase(g, "mini-result", now);
     return;

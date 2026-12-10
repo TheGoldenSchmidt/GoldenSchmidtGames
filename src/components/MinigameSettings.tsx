@@ -13,6 +13,8 @@ export function MinigameSettings({ mode, value = MINIGAME_DEFAULTS, players, dis
   mode: MinigameMode; value?: MinigameOptions; players: number; disabled: boolean; onChange: (value: MinigameOptions) => void;
 }) {
   const options = { ...MINIGAME_DEFAULTS, ...value };
+  // Super Schulterkampf plays one fixed fight: nothing to set.
+  if (mode === "schulterkampf") return null;
   const pool = miniPool(players, options.classic);
   return <fieldset className="settings-fields" aria-label="Minispieloptionen" disabled={disabled}>
     {mode === "free-minigame" ? <>

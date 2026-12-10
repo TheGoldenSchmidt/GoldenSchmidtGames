@@ -16,10 +16,12 @@ export const FIRST_GEN_MATCH_IDS: readonly MatchId[] = ["hooks", "chaosrun", "wi
 export const PARCOURS_RUN_IDS: readonly MatchId[] = COURSE_IDS;
 export const isParcoursRun = (id: unknown): id is MatchId => typeof id === "string" && (PARCOURS_RUN_IDS as readonly string[]).includes(id);
 /** Match games that are only a view of another minigame (Turmsicht = Tank Trouble in 3rd/1st person) are left out. */
-export const NEW_MATCH_IDS: readonly MatchId[] = MATCH_IDS.filter(id => !FIRST_GEN_MATCH_IDS.includes(id) && !VIEW_VARIANT_IDS.includes(id));
+/** Match games with a tile of their own (Super Schulterkampf with three lives): played through their own mode, never drawn or chosen as a minigame. */
+export const STANDALONE_MATCH_IDS: readonly MatchId[] = ["schulterkampfvoll"];
+export const NEW_MATCH_IDS: readonly MatchId[] = MATCH_IDS.filter(id => !FIRST_GEN_MATCH_IDS.includes(id) && !VIEW_VARIANT_IDS.includes(id) && !STANDALONE_MATCH_IDS.includes(id));
 export const FIRST_GEN_MINI_IDS: readonly PlayableMiniId[] = [...FIRST_GEN_MATCH_IDS, ...ACTION_MINI_IDS];
 export const PLAYABLE_MINI_IDS: readonly PlayableMiniId[] = [...NEW_MATCH_IDS, ...FIRST_GEN_MINI_IDS];
-export const isPlayableMini = (id: unknown): id is PlayableMiniId => typeof id === "string" && (isArenaId(id) || (isMatchId(id) && !VIEW_VARIANT_IDS.includes(id)));
+export const isPlayableMini = (id: unknown): id is PlayableMiniId => typeof id === "string" && (isArenaId(id) || (isMatchId(id) && !VIEW_VARIANT_IDS.includes(id) && !STANDALONE_MATCH_IDS.includes(id)));
 export const isClassicMini = (id: unknown): id is PlayableMiniId => typeof id === "string" && (FIRST_GEN_MINI_IDS as readonly string[]).includes(id);
 
 export function miniName(id: PlayableMiniId) { return isMatchId(id) ? MATCH_MODULES[id].meta.name : ARENA_META[id].name; }
@@ -33,7 +35,7 @@ export function miniPlayerHint(id: PlayableMiniId) { return isMatchId(id) ? `${p
 export function miniFamily(id: PlayableMiniId): string {
   const key: string = id;
   if (key === "standhaft" || key === "wippenwerk" || isParcoursRun(key)) return "parcours";
-  return ({ tankview: "tanks", towersurvival: "tower", racertilt: "racer" } as Record<string, string>)[key] ?? key;
+  return ({ tankview: "tanks", towersurvival: "tower", racertilt: "racer", schulterkampfvoll: "schulterkampf" } as Record<string, string>)[key] ?? key;
 }
 
 /** Draw pool for a room, every minigame (each obstacle run too) as one entry. Callers check `length`. */

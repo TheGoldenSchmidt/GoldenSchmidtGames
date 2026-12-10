@@ -145,6 +145,8 @@
 @media (prefers-reduced-motion:reduce) { .iw-menu *, .iw-menu, .iw-dialog * {animation:none;transition:none;} }
 /* Room creation shares the illustrated shelf, stone surfaces and gemstone controls. */
 .game-art:is(.game-art--roll-it-up,.game-art--party,.game-art--free-minigame,.game-art--goldenschmidt) { background-image:url("../assets/expedition/online-art.webp"); }
+/* Super Schulterkampf: a moment from the Unity arena (Schulterinsel). */
+.game-art--schulterkampf { background-image:url("../assets/expedition/schulterkampf.webp"); background-size:cover; background-position:50% 50%; }
 .game-art--roll-it-up { background-position:0 0; }
 .game-art--party { background-position:100% 0; }
 .game-art--free-minigame { background-position:0 100%; }

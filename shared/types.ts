@@ -1,4 +1,4 @@
-export type GameId = "qwixx" | "durak" | "kribbeln" | "reihen-spiel" | "fuenf-wege" | "binokel" | "party" | "roll-it-up" | "free-minigame" | "goldenschmidt";
+export type GameId = "qwixx" | "durak" | "kribbeln" | "reihen-spiel" | "fuenf-wege" | "binokel" | "party" | "roll-it-up" | "free-minigame" | "goldenschmidt" | "schulterkampf";
 
 export type QwixxColor = "red" | "yellow" | "green" | "blue";
 
