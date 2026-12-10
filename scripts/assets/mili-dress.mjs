@@ -23,6 +23,8 @@ export const DRESS = {
   back: 1.275,
   /** Half width of the blend between front panels and back edge around the sides (depth from the body's centre). */
   side: .035,
+  /** Half width of the skirt's blend between the left and the right leg. */
+  seam: .045,
   /** Slit on her right thigh: centre line (x), its top, half width at the hem. */
   slit: { x: -.098, top: .89, half: .02 }
 };
@@ -197,7 +199,8 @@ export function boundaryEdges(index) {
 
 /** The skirt's weights below the hips: from the hips over to the thighs, the two legs blended in the middle. */
 export function skirtWeights([x, y]) {
-  const leg = smoothstep(.96, .84, y), side = smoothstep(-.045, .045, x);
+  // Between the legs the skirt bridges both: an even blend across the centre (DRESS.seam), no hard split.
+  const leg = smoothstep(.96, .84, y), side = smoothstep(-DRESS.seam, DRESS.seam, x);
   const w = new Map([["Hips", 1 - leg]]);
   if (leg > 0) { w.set("UpperLegL", leg * side); w.set("UpperLegR", leg * (1 - side)); }
   return w;

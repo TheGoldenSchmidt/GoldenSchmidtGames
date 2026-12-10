@@ -204,7 +204,9 @@ function clothWeights(p) {
   }
   const sum = [...w.values()].reduce((a, b) => a + b, 0) || 1;
   for (const [name, v] of w) w.set(name, v / sum);
-  const skirt = smoothstep(.97, .9, p[1]);
+  // Over each thigh the skirt moves with the skin under it (else the thigh pokes through when it swings);
+  // only the bridge between the legs, front and back, takes the even blend of the skirt.
+  const skirt = smoothstep(.97, .9, p[1]) * (1 - smoothstep(.035, .075, Math.abs(p[0])));
   if (skirt > 0) {
     for (const [name, v] of w) w.set(name, v * (1 - skirt));
     for (const [name, v] of skirtWeights(p)) w.set(name, (w.get(name) ?? 0) + v * skirt);
@@ -554,7 +556,21 @@ for (const [name, list] of Object.entries(parts)) {
 }
 root.updateMatrixWorld(true);
 root.userData.paintedTexture = true;
-const clips = claudeClips(root);
+// Her chest and hips are fuller than Max's: the arms swing a little further out, so the hands pass beside them.
+const ARMS_OUT = { down: 7, forward: 12 };
+function armsOut(list) {
+  const turn = side => new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), side * ARMS_OUT.forward * Math.PI / 180)
+    .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), side * ARMS_OUT.down * Math.PI / 180));
+  const by = { UpperArmL: turn(1), UpperArmR: turn(-1) }, q = new T.Quaternion();
+  for (const clip of list) for (const track of clip.tracks) {
+    const [bone, prop] = track.name.split(".");
+    if (prop !== "quaternion" || !by[bone]) continue;
+    // Rest rotations are identity, so the shoulder's frame is the character's: turn in it.
+    for (let i = 0; i < track.values.length; i += 4) q.fromArray(track.values, i).premultiply(by[bone]).toArray(track.values, i);
+  }
+  return list;
+}
+const clips = armsOut(claudeClips(root));
 const scene = new T.Scene(); scene.add(root);
 const glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations: clips, onlyVisible: false });
 mkdirSync(`${OUT}/lab`, { recursive: true }); mkdirSync(`${OUT}/tex/lab`, { recursive: true });
@@ -563,7 +579,7 @@ const png = atlasPng();
 writeFileSync(`${OUT}/tex/lab/${FILE}.png`, png);
 // The gallery's second style: the shared kit's game clips on Mili's bones (they bind by name).
 const kit = readFileSync("public/models/anims.glb"), anims = await new GLTFLoader().parseAsync(kit.buffer.slice(kit.byteOffset, kit.byteOffset + kit.byteLength), "");
-const styleGlb = await new GLTFExporter().parseAsync(boneScene(root), { binary: true, animations: quaterniusClips(root, anims.scene, anims.animations), onlyVisible: false });
+const styleGlb = await new GLTFExporter().parseAsync(boneScene(root), { binary: true, animations: armsOut(quaterniusClips(root, anims.scene, anims.animations)), onlyVisible: false });
 writeFileSync(`${OUT}/lab/${FILE}.quaternius.glb`, Buffer.from(styleGlb));
 const triangles = model.children.reduce((n, m) => n + m.geometry.index.count / 3, 0);
 console.log(`${FILE}.glb ${(glb.byteLength / 1024).toFixed(0)} KB + Textur ${(png.length / 1024).toFixed(0)} KB + Stil Quaternius ${(styleGlb.byteLength / 1024).toFixed(0)} KB, ${triangles} Dreiecke, ${bones.length} Knochen, ${((Date.now() - started) / 1000).toFixed(1)} s`);
