@@ -470,8 +470,8 @@ hub.onPeer((socket) => {
   withPayload("wege:priority", (payload: { number?: unknown; a?: unknown; b?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
     runWegeAction(callback, (game, playerId) => swapWegePriority(game, playerId, payload.number, payload.a, payload.b), false);
   });
-  withPayload("wege:done", (payload: { number?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
-    runWegeAction(callback, (game, playerId) => finishWegeTactic(game, playerId, payload.number));
+  withPayload("wege:done", (payload: { number?: unknown; jump?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
+    runWegeAction(callback, (game, playerId) => finishWegeTactic(game, playerId, payload.number, payload.jump));
   });
   withPayload("wege:next", (payload: { number?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
     runWegeAction(callback, (game, playerId) => nextWegeGame(game, playerId, payload.number));

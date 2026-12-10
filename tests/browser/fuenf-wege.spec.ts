@@ -167,7 +167,11 @@ test("Beide Handys zeigen denselben gegenseitigen Bogentreffer",async({page,brow
     for(const device of [page,guest]){
       await expect(device.getByText("Auswertung",{exact:true})).toBeVisible({timeout:15000});
       await device.getByText("Feldkarte ansehen",{exact:true}).click();
-      for(const team of ["Bronze","Schiefer"])await expect(device.getByRole("button",{name:team+", Weg 1, Feld 4, leer, aufgedeckt",exact:true})).toBeVisible();
+      for(const team of ["Bronze","Schiefer"]){
+        const casualty=device.getByRole("button",{name:team+", Weg 1, Feld 4, Bogenschütze, ausgeschaltet, aufgedeckt",exact:true});
+        await expect(casualty.locator('[data-fallen="true"] .fallen-weapon')).toBeVisible();
+        await expect(casualty.locator(".piece-points")).toHaveText("0");
+      }
     }
   }finally{await context.close()}
 });

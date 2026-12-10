@@ -348,3 +348,10 @@
 @media(prefers-reduced-motion:reduce){.ru-feldkarte .volley,.ru-feldkarte .shield-block{display:none}.ru-feldkarte .piece-points,.ru-feldkarte .counter[data-hit=true] img{animation:none}}
 
 .army-window {box-sizing:border-box;width:min(28rem,92vw);max-height:85dvh;overflow:auto;background:#f4e8cc;color:#382d20;border:2px solid #816c49;border-radius:.65rem;padding:1.2rem}.army-window::backdrop {background:#19170fc4}.army-window button {margin:.3rem;min-height:44px}
+
+.ru-feldkarte .tile .counter[data-fallen="true"] { background: #d77875; border: 2px solid #87232a; background-image: none; }
+.ru-feldkarte .counter[data-fallen="true"] img { filter: grayscale(1); mix-blend-mode: multiply; }
+.ru-feldkarte .counter[data-fallen="true"]::after { display: none; }
+.ru-feldkarte .fallen-weapon { position:absolute; inset:0 0 auto auto; width:85%; height:85%; }
+.ru-feldkarte .road[data-focus="true"] { outline: 2px solid #9a6a22; background: #ffe09180; }
+.ru-feldkarte .counter[data-fallen="true"][data-hit="true"] img { animation: none; }

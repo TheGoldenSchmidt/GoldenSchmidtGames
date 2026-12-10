@@ -5,7 +5,7 @@
  */
 import {
   army,
-  canMoveTo,
+  jumpTargets, jumpSpringer, canMoveTo,
   emptyArmy,
   disguise, defaultSpecials, specialists, validRoster,
   indices, exchange, resolveCompleteWays, result,
@@ -177,6 +177,15 @@ export function botDecision(g: Round, publicPriorities = [3,3,3,3,3]) {
   }
   search(bot, []);
   for (const [from, to] of bestMoves) moveFigure(bot, from, to);
+  let jump: number | undefined;
+  let jumpScore = score(bot);
+  for (const to of jumpTargets(bot)) {
+    const candidate = structuredClone(bot);
+    jumpSpringer(candidate, to);
+    const value = score(candidate);
+    if (value > jumpScore) { jumpScore = value; jump = to; }
+  }
+  if (jump !== undefined) jumpSpringer(bot, jump);
   if (!bot.prioritySwap) return;
   let bestScore = score(bot);
   let best: [number, number] | undefined;

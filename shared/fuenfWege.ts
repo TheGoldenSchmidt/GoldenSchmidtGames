@@ -4,10 +4,11 @@
  * Online-Fassung auf zwei Handys; online entscheidet der Raum über Aufstellung,
  * Taktikzug und Wertung.
  */
-export type Piece = "S" | "N" | "B" | "I" | "A" | "bow" | "bolt" | "guard" | "captain" | "assassin" | "flag" | "dummyS" | "dummyN";
+export type Piece = "springer" | "S" | "N" | "B" | "I" | "A" | "bow" | "bolt" | "guard" | "captain" | "assassin" | "flag" | "dummyS" | "dummyN";
 export type Side = 0 | 1;
 export const teams = ["Bronze", "Schiefer"];
 export const pieces = {
+  springer: { name: "Springer", points: 2, count: 0, rule: "2 Clashpunkte. Zum Abschluss der Taktikpause darf er auf ein freies eigenes Feld im Weg direkt darüber oder darunter springen. Bereits ausgewertete Wege sind abgeschlossen." },
   S: { name: "Ritter", points: 1, count: 6, rule: "1 Clashpunkt." },
   N: { name: "Adliger Ritter", points: 2, count: 3, rule: "2 Clashpunkte." },
   dummyS: { name: "Ritter-Attrappe", points: 0, count: 1, rule: "Imitiert bis zum Clash einen Ritter. Der Vogel bringt keine Clashpunkte." },
@@ -55,7 +56,7 @@ export function shuffle<T>(input: T[]) {
   return values;
 }
 export const defaultSpecials: Piece[] = ["B","bow","guard","bolt"];
-export const specialists: Piece[] = ["B", "bow", "guard", "bolt", "captain", "assassin", "flag"];
+export const specialists: Piece[] = ["B", "bow", "guard", "bolt", "captain", "assassin", "flag", "springer"];
 export function disguise(k: Piece | null): Piece | null {
   return k === "dummyS" ? "S" : k === "dummyN" ? "N" : k;
 }
@@ -141,6 +142,16 @@ export function moveFigure(p: Army, from: number, to: number) {
   p.moved[from] = occupied;
   p.moved[to] = true;
   p.moves--;
+}
+/** The optional jump is separate from the two ordinary tactical movements. */
+export function jumpTargets(p: Army): number[] {
+  const from = p.cells.indexOf("springer");
+  if (from < 0 || p.activated?.[lane(from)]) return [];
+  return indices.filter(i => !p.cells[i] && !p.activated?.[lane(i)] && Math.abs(lane(i) - lane(from)) === 1);
+}
+export function jumpSpringer(p: Army, to: number) {
+  if (!jumpTargets(p).includes(to)) throw new Error("Wähle ein freies Feld im benachbarten Weg.");
+  exchange(p.cells, p.cells.indexOf("springer"), to);
 }
 export function swapPriority(p: Army, a: number, b: number) {
   if (!p.prioritySwap || a === b || !ways.includes(a) || !ways.includes(b)) return;
@@ -304,6 +315,8 @@ export interface WegeGame {
   ready: boolean[];
   /** Prioritäten beider Seiten nach den vorderen Feldern; während der Taktikpause öffentlich. */
   publicPriorities: number[][];
+  /** Private simultaneous orders, discarded before revelation. */
+  jumps?: (number | null)[];
   /** Wertung der zuletzt beendeten Partie. */
   outcome: Outcome | null;
   seriesWinner: string | null;
@@ -431,15 +444,21 @@ export function swapWegePriority(current: WegeGame, playerId: string, number: un
 }
 
 /** Schließt den eigenen Taktikzug ab. Sobald beide fertig sind, öffnen die hinteren Felder und die Partie wird gewertet. */
-export function finishWegeTactic(current: WegeGame, playerId: string, number: unknown): WegeGame {
+export function finishWegeTactic(current: WegeGame, playerId: string, number: unknown, jump?: unknown): WegeGame {
   const side = sideOf(current, playerId);
   if (isStale(current, number)) return current;
   if (current.phase === "result" || current.phase === "finished") return current;
   if (current.phase !== "tactics") throw new Error("Der Taktikzug folgt nach den vorderen Feldern.");
   if (current.ready[side]) return current;
   const game = structuredClone(current);
+  if (jump != null) {
+    if (typeof jump !== "number" || !jumpTargets(game.round.players[side]).includes(jump)) throw new Error("Ungültiges Sprungziel.");
+    (game.jumps ??= [null,null])[side] = jump;
+  }
   game.ready[side] = true;
   if (!game.ready.every(Boolean)) return game;
+  game.jumps?.forEach((to,s) => { if (to !== null) jumpSpringer(game.round.players[s],to); });
+  delete game.jumps;
   revealThrough(game, STEPS - 1);
   game.ready = [false, false];
   const outcome = result(game.round);
@@ -477,6 +496,7 @@ export function nextWegeGame(current: WegeGame, playerId: string, number: unknow
  */
 export function publicWege(game: WegeGame, viewerId: string): WegeGame {
   const view = structuredClone(game);
+  delete view.jumps;
   const over = view.phase === "result" || view.phase === "finished";
   view.order.forEach((id, side) => {
     if (id === viewerId || over) return;
