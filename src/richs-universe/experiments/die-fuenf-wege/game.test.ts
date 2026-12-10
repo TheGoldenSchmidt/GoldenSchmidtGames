@@ -79,3 +79,55 @@ test("Bot erh채lt denselben Taktikzug, Wertung benutzt die endg체ltigen Priorit�
   assert.deepEqual(result(h).rows[0], [5, 0]);
   assert.deepEqual(result(h).rows[1], [1, 1]);
 });
+
+test("Bot nutzt seinen Priorit채tentausch auf einem sicher gewonnenen Weg", () => {
+  const g = newRound(true);
+  for (const p of g.players) p.open.fill(true);
+  g.players[1].cells[0] = "N";
+  g.players[0].cells[20] = "N";
+  botDecision(g, [1,2,3,4,5]);
+  assert.equal(g.players[1].priorities[0], 5);
+  assert.equal(g.players[1].priorities[4], 1);
+});
+
+test("Verdeckte Gegnerfelder, heimliche Priorit채ten und Attrappen verraten dem Bot nichts", () => {
+  const g = newRound();
+  g.players[0].cells = army();
+  for (const _ of ways) reveal(g);
+  const other = structuredClone(g);
+  const enemy = other.players[0];
+  const hidden = enemy.cells.filter((_,i) => !enemy.open[i]).reverse();
+  enemy.cells = enemy.cells.map((k,i) => !enemy.open[i] ? hidden.pop() ?? null :
+    k === "dummyN" ? "N" : k === "dummyS" ? "S" : k);
+  enemy.priorities.reverse();
+  const random = Math.random;
+  try {
+    for (const game of [g,other]) {
+      let seed = 53;
+      Math.random = () => (seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 2**32;
+      botDecision(game, [1,2,3,4,5]);
+    }
+  } finally { Math.random = random; }
+  assert.deepEqual(g.players[1],other.players[1]);
+});
+
+test("Zwei Verst채rkungen gewinnen den Weg, obwohl jede f체r sich abgefangen wird", () => {
+  const g = newRound(true);
+  const [enemy, bot] = g.players;
+  for (const p of g.players) p.open.fill(true);
+  enemy.cells[0] = "bolt";
+  enemy.cells[1] = "assassin";
+  // Each donor lane remains won after its noble knight leaves.
+  for (const start of [5, 10]) {
+    bot.cells[start] = "S";
+    bot.cells[start + 3] = "N";
+    bot.open[start + 3] = false;
+  }
+  bot.open[3] = bot.open[4] = false;
+  bot.prioritySwap = false;
+  botDecision(g);
+  assert.deepEqual(bot.cells.slice(3,5), ["N","N"]);
+  assert.equal(bot.moves, 0);
+  while (g.step < 9) reveal(g);
+  assert.deepEqual(result(g).rows[0], [0, 1]);
+});
