@@ -142,8 +142,8 @@ const localSetup=renderToString(<LocalSetupScreen onTest={exit} onBack={exit} on
 // Party modes appear only in the bot section: each human still plays on an own device, bots fill the other places.
 // Bot games first, then the shared-phone table games.
 const botSection=localSetup.indexOf("Allein mit Bots"),tableSection=localSetup.indexOf("Ein Handy für alle");assert.ok(botSection>=0&&botSection<tableSection&&tableSection<localSetup.indexOf("Kribbeln"));
-for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt"]){const card=`<strong>${name}</strong>`;assert.ok(localSetup.indexOf(card)>botSection&&localSetup.indexOf(card)<tableSection,name);assert.equal(localSetup.split(card).length,2,`${name} genau einmal`);}
-assert.equal((localSetup.match(/1–5 Bots/g)??[]).length,4);assert.doesNotMatch(localSetup,/Minispiele testen/);
+for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt","Super Schulterkampf"]){const card=`<strong>${name}</strong>`;assert.ok(localSetup.indexOf(card)>botSection&&localSetup.indexOf(card)<tableSection,name);assert.equal(localSetup.split(card).length,2,`${name} genau einmal`);}
+assert.equal((localSetup.match(/1–5 Bots/g)??[]).length,5);assert.doesNotMatch(localSetup,/Minispiele testen/);
 assert.doesNotMatch(localSetup,/Das Reihen Spiel/,"Das Reihen Spiel für ein Handy liegt in Rich’s Universe");
 // Das Reihen Spiel online: Annas Sicht in jeder Phase, Bens Aufstellung bleibt verdeckt.
 {

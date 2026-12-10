@@ -167,6 +167,50 @@ for (const [miniId, name, key] of [["bombs", "Bomb Arena", "bombs"], ["snowball"
   } finally { session.close(); }
 });
 
+// Super Schulterkampf in Unity, held sideways: in portrait the Unity frame turns by 90° with the match stage
+// (a landscape point (x, y) lies at (390 − y, x) on the screen); stick, attack and jump reach the room.
+test("Super Schulterkampf mit Unity-Darstellung: quer gedreht, Unity-HUD steuert den Raum", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(240000);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "schulterkampf" });
+  try {
+    await expect(page.getByRole("group", { name: "Variante" }).getByRole("button", { name: "Unity", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await unityLoaded(page);
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
+    await expect(page.locator(".match-world")).toHaveAttribute("data-ready", "true", { timeout: 150000 });
+    await expect(page.locator(".match-game")).toHaveClass(/is-unity-hud/, { timeout: 30000 });
+    await expect(page.locator(".party-connection")).toHaveCount(0, { timeout: 30000 });
+    // The frame renders in landscape although the phone is held upright.
+    await expect(page.locator(".unity-match")).toHaveClass(/is-landscape/);
+    const frame = page.frames().find(f => f.url().includes("spiel=online"))!;
+    expect(await frame.evaluate(() => [innerWidth, innerHeight])).toEqual([844, 390]);
+    await expect.poll(async () => (await session.state()).partyGame!.mini!.match!.time, { timeout: 15000 }).toBeGreaterThan(300);
+    const own = async () => (await session.state()).partyGame!.mini!.match!.players.find(p => p.id === session.ids[0])!;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", points: [number, number][]) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })) });
+    const screen = (x: number, y: number): [number, number] => [390 - y, x];
+    await page.waitForTimeout(800);
+    // Stick to the right (landscape): the room gets x > 0.
+    await touch("touchStart", [screen(150, 300)]);
+    for (const dx of [15, 30, 45, 60]) await touch("touchMove", [screen(150 + dx, 300)]);
+    await expect.poll(async () => (await own()).input.x, { timeout: 5000 }).toBeGreaterThan(.7);
+    await page.screenshot({ path: info.outputPath("unity-schulterkampf.png") });
+    await touch("touchEnd", []);
+    // Attack (big button in the corner) and jump (left of it) are counted by the room.
+    const before = await own();
+    await touch("touchStart", [screen(792, 339)]); await page.waitForTimeout(120); await touch("touchEnd", []);
+    await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before.usedA);
+    await touch("touchStart", [screen(709, 349)]); await page.waitForTimeout(120); await touch("touchEnd", []);
+    await expect.poll(async () => (await own()).usedN, { timeout: 5000 }).toBeGreaterThan(before.usedN);
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
 // Floor is Lava in Unity (3rd person by default): stick, jump ("a") and the dive command reach the room.
 test("Floor is Lava mit Unity-Darstellung: Springen und Hechten aus dem Unity-HUD", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");

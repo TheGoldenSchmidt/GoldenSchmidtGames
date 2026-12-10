@@ -377,3 +377,51 @@
 .is-hidden {
     display: none;
 }
+
+/* Held sideways (Super Schulterkampf): wider, flatter dialogs that fit the low screen. */
+.gsg-root--wide .gsg-panel {
+    max-width: 600px;
+    padding: 14px 22px 12px 22px;
+}
+
+.gsg-root--wide .gsg-panel__title {
+    font-size: 30px;
+}
+
+.gsg-root--wide .gsg-panel__text {
+    font-size: 14px;
+    margin-top: 4px;
+}
+
+.gsg-root--wide .gsg-panel__rows {
+    margin-top: 6px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+/* Result rows in two columns: six fighters fit in three lines. */
+.gsg-root--wide .gsg-row {
+    width: 49.5%;
+    height: 32px;
+    flex-shrink: 0;
+}
+
+.gsg-root--wide .gsg-row__name,
+.gsg-root--wide .gsg-row__value {
+    font-size: 13px;
+}
+
+.gsg-root--wide .gsg-buttons {
+    margin-top: 8px;
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.gsg-root--wide .gsg-button {
+    flex-grow: 1;
+    flex-basis: 40%;
+    margin-left: 4px;
+    margin-right: 4px;
+    margin-top: 6px;
+}

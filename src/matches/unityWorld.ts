@@ -1,5 +1,5 @@
 import { followCamera, takeCameraTurn, type ChaseLocal, type MatchIO, type MatchWorld, type MatchWorldFrame } from "./client";
-import { isUnityHost, UNITY_MATCH_SCENES, UNITY_SNAPSHOTS, unityInput, unityMatchSetup, unityRelay, unityStage } from "../unityMatch";
+import { isLandscapeUnityMatch, isUnityHost, UNITY_MATCH_SCENES, UNITY_SNAPSHOTS, unityInput, unityMatchSetup, unityRelay, unityStage } from "../unityMatch";
 import type { LavaHostGame } from "../../shared/matches/lavaHost";
 import type { PartyUnityReport } from "../../shared/party";
 import type { MatchState } from "../../shared/matches/types";
@@ -37,6 +37,7 @@ export function createUnityWorld(view: MiniView, host: HTMLElement, read: () => 
   host.dataset.ready = "false";
   // Shown at once: while the build still loads, its own loading bar is visible under the countdown.
   unityStage.show(true);
+  unityStage.landscape(isLandscapeUnityMatch(read().cur.id));
   const off = unityStage.listen(message => {
     if (!started) return;
     if (message.type === "cam" && typeof message.yaw === "number" && Number.isFinite(message.yaw)) { camYaw = message.yaw; host.dataset.yaw = camYaw.toFixed(3); }

@@ -240,11 +240,12 @@ const far = (s: FS) => put(s, "p1", { x: 7, y: 0, ground: 0 });
   assert.equal(matchStandings(t).at(-1)!.id, "p2");
 }
 
-// Öffentliche Sicht ohne Warteschlangen; Bots spielen ganze Partien, deterministisch und JSON-fest.
+// Öffentliche Sicht: fremde Warteschlangen leer, die eigene bleibt; Bots spielen ganze Partien, deterministisch und JSON-fest.
 {
   const s = make(); send(s, "p0", {}, { a: true });
   assert.equal(me(s).queue.length, 1);
   assert.equal((publicMatch(s, "p1").game as FightGame).players.p0.queue.length, 0);
+  assert.equal((publicMatch(s, "p0").game as FightGame).players.p0.queue.length, 1, "own waiting press for the prediction");
   const play = (count: number, seed: number, restart = false) => {
     let t = createMatch("schulterkampf", Array.from({ length: count }, (_, i) => ({ id: `b${i}`, style: i, bot: true })), seed) as FS;
     let seq = 0, kos = 0;

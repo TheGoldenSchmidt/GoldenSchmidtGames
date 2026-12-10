@@ -74,6 +74,19 @@ namespace GSG
         public static readonly Color TankScorch = Hex("#3a3330");
 
         // UI materials of the island world (designregeln.md).
+        // Super Schulterkampf: the floating fighting island over the sea (island-world materials).
+        public static readonly Color IsleGrass = Hex("#6fd16b");
+        public static readonly Color IsleGrassDeep = Hex("#3f9a57");
+        public static readonly Color IsleCliff = Hex("#c99a72");
+        public static readonly Color IsleCliffDeep = Hex("#8a5a4a");
+        public static readonly Color IsleSand = Hex("#ffe3a3");
+        public static readonly Color IsleSea = Hex("#2f8fd8");
+        public static readonly Color IsleSeaDeep = Hex("#1d4f9a");
+        public static readonly Color IslePlank = Hex("#c98a4b");
+        public static readonly Color IslePlankDeep = Hex("#8a5a3c");
+        public static readonly Color IslePalm = Hex("#2f9a55");
+        public static readonly Color IsleSteel = Hex("#cfe3ff");
+
         public static readonly Color Gold = Hex("#ffd777");
         public static readonly Color GoldDeep = Hex("#f1aa4c");
         public static readonly Color Stone2 = Hex("#7c7092");

@@ -36,6 +36,20 @@
   touch-action: manipulation;
 }
 
+/* Super Schulterkampf is held sideways: in portrait the frame and the way back turn by 90°. */
+@media (orientation: portrait) {
+  .unity-game--wide {
+    inset: auto;
+    top: 0;
+    left: 100vw;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    transform-origin: top left;
+    transform: rotate(90deg);
+  }
+}
+
 .unity-game__exit:active {
   border-bottom-width: 3px;
   transform: translateY(3px);

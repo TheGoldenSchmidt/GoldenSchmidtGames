@@ -1,0 +1,96 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using GSG.Fight;
+
+// Replays the TypeScript reference traces (scripts/unity-fight-trace.ts) on the C# port and
+// compares the state after every step; then a few direct rule checks of the port itself.
+static void Check(bool condition, string message)
+{
+    if (!condition) throw new InvalidOperationException(message);
+    Console.WriteLine("ok  " + message);
+}
+
+string path = args.Length > 0 ? args[0] : ".artifacts/fight-traces.json";
+using var doc = JsonDocument.Parse(File.ReadAllText(path));
+const double Tolerance = 1e-6;
+foreach (var trace in doc.RootElement.EnumerateArray())
+{
+    int count = trace.GetProperty("players").GetInt32();
+    var ids = Enumerable.Range(0, count).Select(i => "p" + i).ToList();
+    var sim = new FightSim(ids, trace.GetProperty("lives").GetInt32(), trace.GetProperty("minutes").GetDouble(), trace.GetProperty("seed").GetUInt32());
+    int n = 0, hits = 0;
+    foreach (var step in trace.GetProperty("steps").EnumerateArray())
+    {
+        n++;
+        int i = 0;
+        foreach (var input in step.GetProperty("inputs").EnumerateArray())
+        {
+            sim.inputs[i++] = new FightInput { x = input[0].GetDouble(), y = input[1].GetDouble(), hb = input[2].GetInt32() == 1 };
+        }
+        foreach (var press in step.GetProperty("presses").EnumerateArray())
+            sim.Press(press[0].GetInt32(), press[1].GetString(), press[2].GetInt32());
+        sim.Advance();
+        hits += sim.events.Count(e => e.kind == "hit" || e.kind == "bighit");
+        sim.events.Clear();
+        string where = $"{count} Spieler, Schritt {n} ({sim.time} ms)";
+        int k = 0;
+        foreach (var expected in step.GetProperty("players").EnumerateArray())
+        {
+            var b = sim.players[k++];
+            double[] got = { b.x, b.y, b.vx, b.vy, b.dmg };
+            for (int f = 0; f < got.Length; f++)
+                if (Math.Abs(got[f] - expected[f].GetDouble()) > Tolerance)
+                    throw new InvalidOperationException($"{where}: {b.id} Wert {f} ist {got[f]}, erwartet {expected[f].GetDouble()} (Aktion {b.act}, erwartet {expected[9].GetString()})");
+            if (b.lives != expected[5].GetInt32() || b.kos != expected[6].GetInt32() || b.ground != expected[7].GetInt32() || b.ledge != expected[8].GetInt32()
+                || b.act != expected[9].GetString() || b.weapon != expected[10].GetString() || b.ammo != expected[11].GetInt32() || b.face != expected[12].GetInt32())
+                throw new InvalidOperationException($"{where}: {b.id} Zustand {b.lives}/{b.kos}/{b.ground}/{b.ledge}/{b.act}/{b.weapon}/{b.ammo}/{b.face}, erwartet {expected}");
+        }
+        var items = step.GetProperty("items");
+        if (items.GetArrayLength() != sim.items.Count || items.EnumerateArray().Zip(sim.items).Any(p => p.First[0].GetInt32() != p.Second.id || p.First[1].GetString() != p.Second.kind || Math.Abs(p.First[3].GetDouble() - p.Second.y) > Tolerance))
+            throw new InvalidOperationException($"{where}: Gegenstände {string.Join(",", sim.items.Select(x => x.kind + "@" + x.x))}, erwartet {items}");
+        var shots = step.GetProperty("shots");
+        if (shots.GetArrayLength() != sim.shots.Count || shots.EnumerateArray().Zip(sim.shots).Any(p => p.First[0].GetInt32() != p.Second.id || Math.Abs(p.First[2].GetDouble() - p.Second.x) > Tolerance))
+            throw new InvalidOperationException($"{where}: Geschosse {sim.shots.Count}, erwartet {shots}");
+        if (sim.done != step.GetProperty("done").GetBoolean() || (sim.winner ?? "") != step.GetProperty("winner").GetString())
+            throw new InvalidOperationException($"{where}: Ende {sim.done}/{sim.winner}, erwartet {step.GetProperty("done")}/{step.GetProperty("winner")}");
+    }
+    Check(hits > 20, $"{count} Spieler: {n} Schritte wie die TypeScript-Regeln, {hits} Treffer, {(sim.done ? "Sieger " + (sim.winner ?? "keiner") : "läuft noch")}");
+}
+
+// Own bots play whole matches without errors and end them.
+foreach (int count in new[] { 2, 4, 6 })
+{
+    var sim = new FightSim(Enumerable.Range(0, count).Select(i => "b" + i).ToList(), 2, 2.5, (uint)(100 + count));
+    while (!sim.done) { for (int i = 0; i < count; i++) sim.ApplyBot(i, sim.Bot(i)); sim.Advance(); sim.events.Clear(); }
+    var order = sim.Standings();
+    Check(order[0].outAt < 0 || sim.winner == null, $"C#-Bots, {count} Spieler: Partie endet nach {sim.time / 1000} s, vorn {order[0].id}");
+}
+
+// Direct checks: jump, platform landing, ledge and a charged shoulder charge.
+{
+    var sim = new FightSim(new[] { "a", "b" }, 2, 2.5, 1);
+    sim.Press(0, "n", 1);
+    double top = 0;
+    for (int i = 0; i < 20; i++) { sim.Advance(); top = Math.Max(top, sim.players[0].y); }
+    Check(top > 2 && top < 3, $"Sprung erreicht {top:0.00} m");
+    var a = sim.players[0];
+    a.x = -4.4; a.y = 4; a.vy = 0; a.ground = -1;
+    for (int i = 0; i < 20; i++) sim.Advance();
+    Check(a.ground == 1 && Math.Abs(a.y - 2.9) < 1e-9, "Landung auf der linken Plattform");
+    a.x = -8.2; a.y = -1.5; a.vy = -1; a.ground = -1;
+    sim.Advance();
+    Check(a.ledge == -1, "Kante links gegriffen");
+    sim.inputs[0] = new FightInput { x = 1 };
+    for (int i = 0; i < 12; i++) sim.Advance();
+    Check(a.ledge == 0 && a.ground == 0, "Hochgeklettert");
+    var b = sim.players[1];
+    a.x = 0; b.x = 1.2; b.dmg = 120; sim.inputs[0] = new FightInput { x = 1, hb = true };
+    sim.Press(0, "b");
+    for (int i = 0; i < 18; i++) sim.Advance();
+    sim.inputs[0] = new FightInput { x = 1, hb = false };
+    for (int i = 0; i < 80 && b.lives == 2; i++) sim.Advance();
+    Check(b.lives == 1 && a.kos == 1, "Voll geladener Rempler wirft bei 120 % hinaus, K.o. zählt");
+}
+Console.WriteLine("Alle C#-Prüfungen bestanden.");

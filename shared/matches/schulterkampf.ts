@@ -736,9 +736,10 @@ export function schulterkampfModule(id: string, lives: number, minutes: number):
       }));
     },
     finish(s) { s.game.decided = true; },
-    publicGame(s) {
+    publicGame(s, viewer) {
+      // The hit lists and the viewer's own waiting presses let Unity's prediction continue exactly.
       const g = s.game, players: Record<string, Brawler> = {};
-      for (const [pid, me] of Object.entries(g.players)) players[pid] = { ...me, hitIds: [], queue: [] };
+      for (const [pid, me] of Object.entries(g.players)) players[pid] = { ...me, hitIds: [...me.hitIds], queue: pid === viewer ? me.queue.map(q => ({ ...q })) : [] };
       return { ...g, players, items: g.items.map(i => ({ ...i })), shots: g.shots.map(x => ({ ...x })) };
     },
     bot: (s, id) => botIntent(s as FightState, id)
