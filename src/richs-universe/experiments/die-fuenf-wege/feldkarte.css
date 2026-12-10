@@ -326,3 +326,23 @@
     .notice { background-size: cover; }
   }
 }
+
+.ru-feldkarte {
+  .army-customization > summary {cursor:pointer;padding:.65rem .25rem;font-weight:700}
+  .special-choice {display:flex;flex-wrap:wrap;gap:.45rem;border:1px solid var(--rule);margin:.5rem 0;padding:.5rem}
+  .special-choice label {display:grid;font-size:.85rem;flex:1 1 8rem}
+  .special-choice select {max-width:100%;min-height:40px}
+  .special-choice small {width:100%}
+  .piece-points {position:absolute;bottom:0;left:2%;border-radius:1em;background:#443828;color:white;padding:0 .28em;font:bold 12px Georgia;animation:wege-points .25s ease-out}
+  .counter[data-boost=true] {outline:2px solid #986d21}
+  .shield-block {position:absolute;inset:10% 0;color:#e5f6ff;text-shadow:0 0 3px #183648;font:bold 32px Georgia;animation:wege-shield .65s both;z-index:3}
+  .volley {position:absolute;inset:0;pointer-events:none;z-index:4}
+  .volley span {position:absolute;animation:wege-flight .43s ease-in both;color:#502716;font:bold 24px/1 Georgia;text-shadow:0 0 2px white}
+  .volley i {display:block}
+  .counter[data-hit=true] img {animation:wege-hit .58s both}
+}
+@keyframes wege-flight {0%{transform:translate(-50%,-50%)}94%{opacity:1}100%{transform:translate(calc(var(--dx) - 50%),calc(var(--dy) - 50%));opacity:0}}
+@keyframes wege-shield {0%,45%{opacity:0}65%{opacity:1}100%{opacity:0}}
+@keyframes wege-hit {0%,65%{opacity:1}78%{filter:sepia(1) saturate(5);transform:scale(.88)}100%{opacity:0}}
+@keyframes wege-points {from{transform:scale(1.25)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.ru-feldkarte .volley,.ru-feldkarte .shield-block{display:none}.ru-feldkarte .piece-points,.ru-feldkarte .counter[data-hit=true] img{animation:none}}

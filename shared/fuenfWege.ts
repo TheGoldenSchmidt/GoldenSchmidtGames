@@ -4,7 +4,7 @@
  * Online-Fassung auf zwei Handys; online entscheidet der Raum über Aufstellung,
  * Taktikzug und Wertung.
  */
-export type Piece = "S" | "N" | "B" | "I" | "A";
+export type Piece = "S" | "N" | "B" | "I" | "A" | "bow" | "bolt" | "guard" | "captain" | "assassin" | "flag";
 export type Side = 0 | 1;
 export const teams = ["Bronze", "Schiefer"];
 export const pieces = {
@@ -13,8 +13,8 @@ export const pieces = {
   B: {
     name: "Bannerträger",
     points: 1,
-    count: 2,
-    rule: "1 Clashpunkt. Verdoppelt alle eigenen Punkte des Weges, einschließlich seiner eigenen. Zwei Banner zählen vierfach.",
+    count: 1,
+    rule: "1 Clashpunkt. Verdoppelt alle eigenen Punkte des Weges, einschließlich seiner eigenen.",
   },
   I: {
     name: "Spion",
@@ -28,12 +28,18 @@ export const pieces = {
     count: 1,
     rule: "1 Clashpunkt. Blockiert den gegnerischen Spion auf seinem Weg, auch verdeckt.",
   },
+  bow: { name: "Bogenschütze", points: 1, count: 0, rule: "1 Clashpunkt. Trifft eine Figur auf einem der zwei hintersten Gegnerfelder. Sind beide besetzt, entscheidet das Los." },
+  bolt: { name: "Armbrustschütze", points: 1, count: 0, rule: "1 Clashpunkt. Trifft die vorderste gegnerische Figur." },
+  guard: { name: "Beschützer", points: 1, count: 1, rule: "1 Clashpunkt. Wehrt gegnerische Angriffe auf den gesamten Weg ab, einschließlich Angriffen auf sich selbst. Spione umgehen den Schild." },
+  captain: { name: "Hauptmann", points: 1, count: 0, rule: "1 Clashpunkt. Solange er steht, erhält jeder eigene normale Ritter auf dem Weg einen zusätzlichen Punkt." },
+  assassin: { name: "Attentäter", points: 0, count: 0, rule: "0 Clashpunkte. Trifft die stärkste gegnerische Figur einschließlich Boni. Bei Gleichstand trifft er die vorderste." },
+  flag: { name: "Fahnenträger", points: 0, count: 0, rule: "0 Grundpunkte. Jede weitere eigene Figur auf dem Weg gibt ihm einen Clashpunkt, solange sie steht." },
 } as const;
 export const types = Object.keys(pieces) as Piece[];
 /** Die Wege öffnen von I bis V, erst vorne, dann hinten. */
 export const ways = [0, 1, 2, 3, 4];
 export const indices = Array.from({ length: 25 }, (_, i) => i);
-/** Figuren je Seite: 7 Ritter, 4 adlige Ritter, 2 Bannerträger, 1 Spion, 1 Späher. */
+/** Figuren je Seite: 7 Ritter, 4 adlige Ritter, 4 verschiedene Spezialfiguren. */
 export const FIGURES = types.reduce((sum, k) => sum + pieces[k].count, 0);
 /** Aufdeckschritte einer Partie: fünf vordere, dann fünf hintere Abschnitte. */
 export const STEPS = ways.length * 2;
@@ -46,15 +52,33 @@ export function shuffle<T>(input: T[]) {
   }
   return values;
 }
-export function army(): (Piece | null)[] {
+export const defaultSpecials: Piece[] = ["B","guard","I","A"];
+export const specialists: Piece[] = types.filter(k => k !== "S" && k !== "N");
+export function quota(k: Piece, roster: Piece[]) {
+  return specialists.includes(k) ? roster.filter(v => v === k).length : pieces[k].count;
+}
+export function validRoster(roster: Piece[], previous?: Piece[]) {
+  return roster.length === 4 && roster.every(k => specialists.includes(k))
+    && new Set(roster).size === roster.length
+    && (!previous || specialists.reduce((n,k) => n + Math.max(0, quota(k,roster)-quota(k,previous)),0) <= 2);
+}
+/** Keep placed pieces when changing one of the four reserve slots. */
+export function fitRoster(cells: (Piece|null)[], roster: Piece[]) {
+  const available = Object.fromEntries(types.map(k => [k,quota(k,roster)]));
+  return cells.map(k => k && available[k]-- > 0 ? k : null);
+}
+export function army(roster = defaultSpecials): (Piece | null)[] {
   return shuffle([
-    ...types.flatMap((k) => Array<Piece>(pieces[k].count).fill(k)),
+    ...types.flatMap((k) => Array<Piece>(quota(k,roster)).fill(k)),
     ...Array<null>(25 - FIGURES).fill(null),
   ]);
 }
 
 /** Eine Seite: Felder 0–24 (Weg = Feld / 5, Spalten 0–2 vorne, 3–4 hinten). */
 export interface Army {
+  roster?: Piece[];
+  previous?: Piece[];
+  activated?: boolean[];
   cells: (Piece | null)[];
   open: boolean[];
   priorities: number[];
@@ -65,7 +89,10 @@ export interface Army {
   moves: number;
   prioritySwap: boolean;
 }
+export interface Shot { side: Side; from: number; to: number; kind: "bow"|"bolt"|"assassin"; victim: Piece|null; blocked: boolean }
+export interface Resolution { way: number; step: number; shots: Shot[] }
 export interface Round {
+  resolutions?: Resolution[];
   players: Army[];
   step: number;
   events: string[];
@@ -114,7 +141,7 @@ export function movableSources(p: Army) {
   return indices.filter(from => canStartMove(p, from) && indices.some(to => canMoveTo(p, from, to)));
 }
 /** Deckt den nächsten Abschnitt beider Seiten auf; Spione wirken danach. */
-export function reveal(g: Round) {
+export function reveal(g: Round, random = Math.random) {
   if (g.step >= STEPS - 1) return;
   g.step++;
   g.events = [];
@@ -134,13 +161,13 @@ export function reveal(g: Round) {
   for (const { side, r } of spies) {
     const foe = side === 0 ? 1 : 0,
       opponent = g.players[foe];
-    if (opponent.cells.slice(r * 5, r * 5 + 5).includes("A")) {
-      g.events.push("Der Späher blockiert den Spion auf Weg " + (r + 1) + ".");
+    const target = [r, ...ways].find(n => [3,4].some(c => !opponent.open[5*n+c]));
+    if (opponent.cells.slice(r * 5, r * 5 + 5).includes("A") ||
+        (target !== undefined && opponent.cells.slice(target*5,target*5+5).includes("A"))) {
+      g.events.push("Der Späher blockiert den Spion auf Weg " + ((opponent.cells.slice(r*5,r*5+5).includes("A") ? r : target ?? r) + 1) + ".");
       continue;
     }
-    const target = [r, ...ways].find((n) =>
-      [3, 4].some((c) => !opponent.open[5 * n + c]),
-    );
+
     if (target !== undefined) {
       uncover(foe, target, [3, 4]);
       g.events.push(
@@ -151,15 +178,53 @@ export function reveal(g: Round) {
       );
     }
   }
+  resolveCompleteWays(g, random);
 }
-export function power(p: Army, r: number, visible: boolean) {
-  const figs = p.cells
-    .slice(5 * r, 5 * r + 5)
-    .filter((_, c) => !visible || p.open[5 * r + c]);
-  return (
-    figs.reduce((sum, k) => sum + (k ? pieces[k].points : 0), 0) *
-    2 ** figs.filter((k) => k === "B").length
-  );
+
+export function unitPoints(p: Army, index: number, active: boolean) {
+  const piece = p.cells[index];
+  if (!piece) return 0;
+  if (!active) return pieces[piece].points;
+  const start = lane(index)*5;
+  const allies = p.cells.slice(start,start+5).filter(Boolean);
+  let base: number = pieces[piece].points;
+  if (piece === "flag") base = allies.length-1;
+  if (piece === "S" && allies.includes("captain")) base++;
+  return base * 2 ** allies.filter(k=>k==="B").length;
+}
+
+export function resolveCompleteWays(g: Round, random = Math.random) {
+  const log = g.resolutions ??= [];
+  for (const way of ways) {
+    const slots = indices.slice(way*5,way*5+5);
+    if (!g.players.every(p=>slots.every(i=>p.open[i])) || log.some(e=>e.way===way)) continue;
+    const shots: Shot[] = [];
+    for (const side of [0,1] as const) {
+      const own = g.players[side], foe = g.players[1-side];
+      (own.activated ??= ways.map(()=>false))[way] = true;
+      const enemies = slots.filter(i=>foe.cells[i]);
+      for (const from of slots) {
+        const kind = own.cells[from];
+        if (kind!=="bow" && kind!=="bolt" && kind!=="assassin") continue;
+        let to = enemies[0] ?? slots[0];
+        if (kind==="bow") {
+          const rear = enemies.filter(i=>i%5>=3);
+          to = rear.length===2 ? rear[Math.floor(random()*2)] : rear[0] ?? slots[4];
+        } else if (kind==="assassin") {
+          for (const i of enemies) if (unitPoints(foe,i,true)>unitPoints(foe,to,true)) to=i;
+        }
+        shots.push({side,from,to,kind,victim:foe.cells[to],blocked:!!foe.cells[to] && slots.some(i=>foe.cells[i]==="guard")});
+      }
+    }
+    log.push({way,step:g.step,shots});
+    for (const shot of shots) if (!shot.blocked) g.players[1-shot.side].cells[shot.to]=null;
+  }
+}
+export function power(p: Army, r: number, visible: boolean, active = !visible || !!p.activated?.[r]) {
+  return ways.reduce((total,c)=>{
+    const i=r*5+c;
+    return total + (visible && !p.open[i] ? 0 : unitPoints(p,i,active));
+  },0);
 }
 export interface Outcome {
   /** Siegespunkte je Weg, [Bronze, Schiefer]. */
@@ -276,7 +341,8 @@ function isStale(game: WegeGame, number: unknown) {
 export function isValidArmy(cells: unknown): cells is (Piece | null)[] {
   if (!Array.isArray(cells) || cells.length !== 25) return false;
   if (!cells.every((value) => value === null || types.includes(value as Piece))) return false;
-  return types.every((k) => cells.filter((value) => value === k).length === pieces[k].count);
+  return cells.filter(k=>k==="S").length===7 && cells.filter(k=>k==="N").length===4
+    && validRoster(cells.filter((k): k is Piece => specialists.includes(k)));
 }
 
 export function isValidPriorities(priorities: unknown): priorities is number[] {
@@ -302,10 +368,12 @@ export function placeWege(current: WegeGame, playerId: string, number: unknown, 
   if (isStale(current, number)) return current;
   if (current.phase !== "planning") throw new Error("Die Aufstellung ist bereits abgeschlossen.");
   if (current.ready[side]) throw new Error("Deine Aufstellung ist bereits verdeckt.");
-  if (!isValidArmy(cells)) throw new Error(`Stelle alle ${FIGURES} Figuren auf: ${types.map((k) => `${pieces[k].count} × ${pieces[k].name}`).join(", ")}.`);
+  if (!isValidArmy(cells)) throw new Error(`Stelle alle ${FIGURES} Figuren auf: 7 Ritter, 4 adlige Ritter und 4 verschiedene Spezialfiguren.`);
+  const roster = cells.filter((k): k is Piece => k !== null && specialists.includes(k));
+  if (!validRoster(roster,current.round.players[side].previous)) throw new Error("Höchstens zwei Spezialfiguren austauschen.");
   if (!isValidPriorities(priorities)) throw new Error("Vergib jede Priorität von 1 bis 5 genau einmal.");
   const game = structuredClone(current);
-  game.round.players[side] = { ...emptyArmy(), cells: [...cells], priorities: [...priorities] };
+  game.round.players[side] = { ...current.round.players[side], roster, cells: [...cells], priorities: [...priorities] };
   game.ready[side] = true;
   if (!game.ready.every(Boolean)) return game;
   revealThrough(game, ways.length - 1);
@@ -384,7 +452,9 @@ export function nextWegeGame(current: WegeGame, playerId: string, number: unknow
   const game = structuredClone(current);
   game.ready[side] = true;
   if (!game.ready.every(Boolean)) return game;
-  return { ...game, ...freshRound(), number: game.number + 1, phase: "planning" };
+  const fresh = freshRound();
+  fresh.round.players.forEach((p,s)=>p.previous=game.round.players[s].roster ?? defaultSpecials);
+  return { ...game, ...fresh, number: game.number + 1, phase: "planning" };
 }
 
 /**
@@ -402,6 +472,7 @@ export function publicWege(game: WegeGame, viewerId: string): WegeGame {
       ...emptyArmy(),
       cells: army.cells.map((value, i) => (army.open[i] ? value : null)),
       open: army.open,
+      activated: army.activated,
       priorities: [],
     };
     view.openedAt[side] = view.openedAt[side].map((step, i) => (army.open[i] ? step : -1));

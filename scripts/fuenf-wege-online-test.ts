@@ -20,8 +20,8 @@ async function connect() {
 const move = (room: RoomState) => ({ code: room.code, moveSequence: (room.moveSequence ?? 0) + 1, id: randomUUID() });
 const plan = (placed: Record<number, Piece>) => Array.from({ length: 25 }, (_, i) => placed[i] ?? null);
 // Anna: stark auf Weg I und II. Ben: stark auf Weg III und V und gewinnt mit gleichen Prioritäten 10 : 5.
-const annaArmy = plan({ 0: "N", 1: "N", 2: "N", 3: "B", 4: "B", 5: "N", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "S", 18: "I", 20: "A" });
-const benArmy = plan({ 0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 15: "S", 16: "A", 18: "I", 20: "N", 21: "N", 22: "N", 23: "N", 24: "B" });
+const annaArmy = plan({ 0: "N", 1: "N", 2: "N", 3: "B", 4: "guard", 5: "N", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "S", 18: "I", 20: "A" });
+const benArmy = plan({ 0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 15: "S", 16: "A", 18: "I", 20: "N", 21: "N", 22: "N", 23: "N", 24: "guard" });
 const priorities = [1, 2, 3, 4, 5];
 
 try {
@@ -141,6 +141,24 @@ try {
   b = await request(guest, "room:ready");
   assert.equal(b.wegeGame?.number, 1);
   assert.deepEqual(b.wegeGame?.wins, [0, 0]);
+
+  // Beide Sichtweisen und ein erneuter Abruf erhalten exakt den vom Raum gewürfelten Schuss.
+  const duell = annaArmy.map((piece,i) => i===3 ? "bow" : piece);
+  a = await request(host,"qwixx:state");
+  a = await request(host,"wege:place",{number:1,cells:duell,priorities},move(a));
+  b = await request(guest,"qwixx:state");
+  assert.ok(!b.wegeGame?.round.players[0].roster);
+  b = await request(guest,"wege:place",{number:1,cells:duell,priorities},move(b));
+  a = await request(host,"qwixx:state");
+  a = await request(host,"wege:done",{number:1},move(a));
+  b = await request(guest,"wege:done",{number:1},move(b));
+  a = await request(host,"qwixx:state");
+  const shots = a.wegeGame!.round.resolutions!.flatMap(e=>e.shots);
+  assert.equal(shots.filter(s=>s.kind==="bow").length,2);
+  assert.deepEqual(a.wegeGame!.round,b.wegeGame!.round);
+  const resumed = await request(guest,"qwixx:state");
+  assert.deepEqual(resumed.wegeGame!.round,b.wegeGame!.round);
+  assert.deepEqual(resumed.wegeGame!.outcome,b.wegeGame!.outcome);
 
   console.log("Die Fünf Wege online erfolgreich: zwei Plätze, Serienformat, verdeckte Aufstellung, private Taktikzüge, gleichzeitiger Abschluss, Serie, Lobby");
 } finally {
