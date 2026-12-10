@@ -122,7 +122,7 @@ export default function FuenfWege({ onExit }: ExperimentProps) {
       setHandoff(true);
       return;
     }
-    if (!twoPlayers && tactics) botDecision(game);
+    if (!twoPlayers && tactics) botDecision(game, publicPriorities[0]);
     setActive(0);
     setPhase(planning ? "front" : "rear");
     uncoverNext();
