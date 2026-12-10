@@ -3,7 +3,8 @@
  * character (Universal Base Characters, CC0) on the prototype skeleton of Wikinger Max plus two
  * breast bones (BreastL, BreastR) that the app swings with a spring (riggedFigure.ts).
  *
- * - public/models/lab/mili.glb       skinned meshes by material (skin, fabric, hair, hardware: eyes and gold),
+ * - public/models/lab/mili.glb       skinned meshes by material (skin with the eyes, fabric, hair with the
+ *                                    lashes, hardware: gold necklace and silver nose ring),
  *                                    skeleton, Claude's clips (idle, run, jump pieces, punch, taunt)
  * - public/models/tex/lab/mili.png   painted texture: the face at full resolution (left), the body
  *                                    and the colour cells (right)
@@ -23,9 +24,9 @@ import { readPng } from "./max-quaternius-head.mjs";
 import { boneScene, claudeClips, quaterniusClips } from "./max-animation-styles.mjs";
 import {
   loadFemale, relaxHands, taubin, softness, smoothNormals, breastFrame, breastWeight, reshape,
-  SKIN_TEXTURE, EYE_TEXTURE, lipSeam
+  SKIN_TEXTURE, EYE_TEXTURE, lipSeam, lineAt, bell, EYE, MOUTH
 } from "./mili-body.mjs";
-import { paintFace, paintTattoo, tattooCoords, scalp, TATTOOS } from "./mili-paint.mjs";
+import { paintFace, paintTattoo, tattooCoords, scalp, TATTOOS, UPPER } from "./mili-paint.mjs";
 import { DRESS, dressMesh, dressMask, boundaryEdges, skirtWeights } from "./mili-dress.mjs";
 import { hairPaths, lockMesh } from "./mili-hair.mjs";
 
@@ -38,9 +39,9 @@ const started = Date.now();
 
 // ---------- colours (from the picture) ----------
 const COLORS = {
-  skin: "#c98a62", lips: "#b35a50", lipUpper: "#c06a5f", lipLine: "#8e3f3a", lipShine: "#e0a093", brow: "#3a2219", liner: "#1b1210", lash: "#1a110f",
-  shadow: "#8c5538", blush: "#cf6f5c", mole: "#4f2c20", nail: "#e9b39b", ink: "#2b2326", scalp: "#3b2416", mouth: "#4a1d1c",
-  dress: "#e8611a", dressEdge: "#b9470f", hairRoot: "#2a1810", hairMid: "#5a3018", hairEnd: "#b77a48", hairTip: "#d6a46e", gold: "#d9a74a"
+  skin: "#c98a62", lips: "#c47a6e", lipUpper: "#b4645c", lipLine: "#8a4a46", lipShine: "#e0a093", brow: "#2a1711", liner: "#1b1210", lash: "#1a110f",
+  shadow: "#8c5538", blush: "#d97a64", mole: "#4f2c20", nail: "#e9b39b", ink: "#2b2326", scalp: "#3b2416", mouth: "#4a1d1c",
+  dress: "#e8611a", dressEdge: "#b9470f", hairRoot: "#2a1810", hairMid: "#5a3018", hairEnd: "#b77a48", hairTip: "#d6a46e", gold: "#d9a74a", silver: "#dcdde2"
 };
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
@@ -66,11 +67,63 @@ const isLower = i => { const y = smooth[3 * i + 1], seam = lipSeam(Math.abs(smoo
 const at = (arr, i) => [arr[3 * i], arr[3 * i + 1], arr[3 * i + 2]];
 const bodyPos = new Float32Array(nBody * 3);
 for (let i = 0; i < nBody; i++) bodyPos.set(reshape(at(smooth, i), at(srcNormal, i), frame, isLower(i)), 3 * i);
+{
+  // Smooth below the eyes: the source has a fold there that makes her look tired (the lid margins stay).
+  const eye = reshape([EYE.x, EYE.y, EYE.z], [0, 0, 0], frame);
+  const under = (x, y, z) => bell(Math.hypot((Math.abs(x) - eye[0]) / 1.6, y - (eye[1] - .02)), 0, .011) * smoothstep(eye[1] - .012, eye[1] - .018, y) * smoothstep(.03, .05, z);
+  bodyPos.set(taubin(bodyPos, body.index, under, { passes: 16, lambda: .6, mu: 0 }));
+}
 const bodyNormal = smoothNormals(bodyPos, body.index);
-/** Outer point of the wing of her right nostril (Mili's place). */
+// Smoother shading on the lips (the source's lips are fans of long thin triangles): each lip's
+// normals averaged with their neighbours on the same lip.
+{
+  const inMouth = i => Math.abs(smooth[3 * i]) < .03 && smooth[3 * i + 1] > 1.572 && smooth[3 * i + 1] < 1.6 && smooth[3 * i + 2] > .068;
+  const nbr = new Map(), link = (a, b) => { if (!nbr.has(a)) nbr.set(a, new Set()); nbr.get(a).add(b); };
+  for (let t = 0; t < body.index.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = body.index[t + k], b = body.index[t + (k + 1) % 3];
+    if (inMouth(a) && inMouth(b) && isLower(a) === isLower(b)) { link(a, b); link(b, a); }
+  }
+  for (let pass = 0; pass < 4; pass++) {
+    const next = bodyNormal.slice();
+    for (const [i, set] of nbr) {
+      const n = [0, 0, 0];
+      for (const j of [i, i, ...set]) for (let k = 0; k < 3; k++) n[k] += bodyNormal[3 * j + k];
+      const l = Math.hypot(...n) || 1; for (let k = 0; k < 3; k++) next[3 * i + k] = n[k] / l;
+    }
+    bodyNormal.set(next);
+  }
+  // The outer lip surfaces turned a little to the front: under light from above, the upper lip
+  // (it faces down) fell dark and read as an open mouth.
+  for (const i of nbr.keys()) {
+    if (smooth[3 * i + 2] < .079) continue;
+    const lo = isLower(i), w = lo ? .2 : .4, t = lo ? [0, .35, 1] : [0, -.2, 1];
+    const n = [0, 1, 2].map(k => bodyNormal[3 * i + k] * (1 - w) + t[k] / Math.hypot(...t) * w), l = Math.hypot(...n) || 1;
+    for (let k = 0; k < 3; k++) bodyNormal[3 * i + k] = n[k] / l;
+  }
+}
+// Soft shading on the face: the normals of cheeks, under-eyes, jaw and forehead blended towards those of a
+// heavily smoothed copy of the head, so the low-poly facets and the folds below the eyes cast no shadows.
+// The lids, the nose and the lips keep their own normals.
+{
+  const soft = taubin(bodyPos, body.index, (x, y) => smoothstep(1.5, 1.54, y), { passes: 30, lambda: .6, mu: 0 });
+  const proxy = smoothNormals(soft, body.index);
+  for (let i = 0; i < nBody; i++) {
+    const [x, y, z] = at(smooth, i), ax = Math.abs(x);
+    const face = smoothstep(1.535, 1.555, y) * (1 - smoothstep(1.7, 1.725, y)) * smoothstep(0, .035, z) * (1 - smoothstep(.068, .08, ax));
+    if (!face) continue;
+    const eye = 1 - smoothstep(EYE.r, 1.2 * EYE.r, Math.hypot(ax - EYE.x, y - EYE.y, z - EYE.z));
+    const nose = 1 - smoothstep(.012, .034, Math.hypot(x, y - 1.612, z - .1));
+    const lips = 1 - smoothstep(1, 1.5, Math.hypot(ax / (MOUTH.half * 1.2), (y - 1.585) / .011));
+    const w = .85 * face * (1 - Math.max(eye, nose, lips));
+    if (w <= 0) continue;
+    const n = [0, 1, 2].map(k => bodyNormal[3 * i + k] * (1 - w) + proxy[3 * i + k] * w), l = Math.hypot(...n) || 1;
+    for (let k = 0; k < 3; k++) bodyNormal[3 * i + k] = n[k] / l;
+  }
+}
+/** Lower outer point of the wing of her right nostril (Mili's place), where the ring goes through. */
 const NOSE_WING = (() => {
   let best = -1, far = 0;
-  for (let i = 0; i < nBody; i++) { const [x, y, z] = at(smooth, i); if (x < 0 && x > -.02 && y > 1.596 && y < 1.612 && z > .085 && -x > far) { far = -x; best = i; } }
+  for (let i = 0; i < nBody; i++) { const [x, y, z] = at(smooth, i); if (x < -.012 && x > -.02 && y > 1.606 && y < 1.612 && z > .09 && -x > far) { far = -x; best = i; } }
   return at(bodyPos, best);
 })();
 const nEyes = eyes.position.length / 3, eyePos = new Float32Array(nEyes * 3);
@@ -316,7 +369,8 @@ const skinTris = [];
 {
   const position = Array.from(eyePos), normal = Array.from(eyeNormal), uv = [], weights = [];
   for (let i = 0; i < nEyes; i++) { uv.push(...eyeUV(eyes.uv[2 * i], eyes.uv[2 * i + 1])); weights.push(new Map([["Head", 1]])); }
-  parts.hardware.push({ name: "eyes", position, normal, uv, weights, index: eyes.index });
+  // Matt like the skin: the glossy hardware material greys the whites under the app's lights.
+  parts.skin.push({ name: "eyes", position, normal, uv, weights, index: eyes.index });
 }
 
 {
@@ -411,15 +465,39 @@ const mirror = list => [...list, ...list.slice(0, -1).reverse().map(([x, y, z]) 
   });
 }
 {
-  // Nose ring through the wing of her right nostril.
-  const wing = NOSE_WING, ring = new T.TorusGeometry(.0042, .0008, 6, 18);
-  ring.lookAt(new T.Vector3(-.85, 0, .5));
-  ring.translate(wing[0] + .0022, wing[1] - .0036, wing[2] + .0004);
+  // Nose ring: a 2.8 mm silver hoop through the wing of her right nostril, facing a little to her
+  // right as in the picture.
+  const wing = NOSE_WING, ring = new T.TorusGeometry(.0028, .00055, 8, 24);
+  ring.lookAt(new T.Vector3(-.3, 0, .95));
+  ring.translate(wing[0] - .0008, wing[1] - .0004, wing[2] - .0008);
   const position = Array.from(ring.attributes.position.array), n = position.length / 3;
   parts.hardware.push({
     name: "nosering", position, normal: Array.from(ring.attributes.normal.array), index: Array.from(ring.index.array),
-    uv: Array.from({ length: n }, () => cellUV("gold")).flat(), weights: Array.from({ length: n }, () => new Map([["Head", 1]]))
+    uv: Array.from({ length: n }, () => cellUV("silver")).flat(), weights: Array.from({ length: n }, () => new Map([["Head", 1]]))
   });
+}
+{
+  // Lashes: tapered clumps along the upper lid margins, longer and swept outwards towards the
+  // outer corners (the liner and the lower lash line are painted).
+  const add = (a, b) => a.map((v, k) => v + b[k]), scale = (a, f) => a.map(v => v * f);
+  const unit = a => scale(a, 1 / (Math.hypot(...a) || 1));
+  const position = [], normal = [], index = [], N = 16;
+  for (const side of [1, -1]) {
+    const centre = reshape([side * EYE.x, EYE.y, EYE.z], [0, 0, 0], frame);
+    for (let k = 0; k < N; k++) {
+      const t = (k + .5) / N, ax = UPPER[0][0] + (UPPER.at(-1)[0] - UPPER[0][0]) * (.1 + .88 * t), y = lineAt(UPPER, ax) + .0003;
+      const dx = ax - EYE.x, dy = y - EYE.y, z = EYE.z + Math.sqrt(Math.max(0, EYE.r ** 2 - dx * dx - dy * dy)) + .0008;
+      const base = reshape([side * ax, y, z], [0, 0, 0], frame), radial = unit(add(base, scale(centre, -1)));
+      const L = .0038 + .0058 * t ** 1.2;
+      const d0 = unit(add(scale(radial, .6), [0, 0, .8])), d1 = unit(add(add(radial, [0, .55, 0]), [side * .5 * t, 0, .12]));
+      const p1 = add(base, scale(d0, L * .5)), p2 = add(p1, scale(d1, L * .55));
+      const tube = sweep(spline([base, p1, p2], 3), { rw: .00055 + .00015 * t, sides: 3, up: () => [0, 0, 1], taper: s2 => 1 - .9 * s2 });
+      const offset = position.length / 3;
+      position.push(...tube.position); normal.push(...tube.normal); index.push(...tube.index.map(i => i + offset));
+    }
+  }
+  const n = position.length / 3;
+  parts.hair.push({ name: "lashes", position, normal, index, uv: Array.from({ length: n }, () => cellUV("lash")).flat(), weights: Array.from({ length: n }, () => new Map([["Head", 1]])) });
 }
 
 function geometryOf(list) {
@@ -455,6 +533,7 @@ function sample(u, v, n) {
   return c.map(v2 => v2 / (n * n));
 }
 const lum = c => .3 * c[0] + .59 * c[1] + .11 * c[2];
+const mixc = (a, b, t) => a.map((v, k) => v + (b[k] - v) * clamp(t, 0, 1));
 const C = Object.fromEntries(Object.entries(COLORS).map(([k, v]) => [k, hex(v)]));
 // Reference brightness of the source skin (a cheek).
 const ref = lum(sample(.245, .217, 16));
@@ -491,10 +570,13 @@ for (const { region, corners } of skinTris) {
     const u = w0 * uvs[0][0] + w1 * uvs[1][0] + w2 * uvs[2][0], v = w0 * uvs[0][1] + w1 * uvs[1][1] + w2 * uvs[2][1];
     const place = [0, 1, 2].map(k => w0 * ps[0][k] + w1 * ps[1][k] + w2 * ps[2][k]);
     let c;
-    if (region === "face") c = paintFace(place, recolor(sample(u, v, 5), .45), C);
+    if (region === "face") c = paintFace(place, recolor(sample(u, v, 5), .1), C);
     else {
       c = recolor(sample(u, v, region === "body" ? 2 : 3), .3);
       for (const tat of TATTOOS) c = paintTattoo(tat, place, c, C);
+      // The insides of the lips (their own island in the source map): lip colour, darker inwards.
+      if (Math.abs(place[0]) < .028 && place[1] > 1.576 && place[1] < 1.592 && place[2] > .064)
+        c = mixc(place[1] > lipSeam(Math.abs(place[0])) ? C.lipUpper : C.lips, C.lipLine, .3 * smoothstep(.082, .072, place[2]));
     }
     put(x, y, c);
   }
@@ -527,15 +609,18 @@ for (let tone = 0; tone < HAIR_TONES; tone++) {
 // Colour cells and the eye (the source eye map).
 PALETTE.forEach((name, i) => { for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) put(PALETTE_AT[0] + i * CELL + x, PALETTE_AT[1] + y, C[name]); });
 {
-  // The iris 15 % larger, the white a little warmer.
-  const eye = readPng(EYE_TEXTURE), IRIS = 1.15, WHITE = [236, 228, 220];
+  // The eye: the source's iris 42 % larger and warmed to amber (a darker rim, a golden ring round the
+  // pupil), pupil and highlight as painted, and a clean warm white around it (the source's is grey).
+  const eye = readPng(EYE_TEXTURE), IRIS = 1.42, WHITE = [246, 240, 233];
   for (let y = 0; y < EYE_BOX[3]; y++) for (let x = 0; x < EYE_BOX[2]; x++) {
-    const u = .5 + (x / EYE_BOX[2] - .5) / IRIS, v = .5 + (y / EYE_BOX[3] - .5) / IRIS;
+    const u = .5 + (x / EYE_BOX[2] - .5) / IRIS, v = .5 + (y / EYE_BOX[3] - .5) / IRIS, r = Math.hypot(u - .5, v - .5);
     const sx = clamp(Math.floor(u * eye.width), 0, eye.width - 1), sy = clamp(Math.floor(v * eye.height), 0, eye.height - 1), o = (sy * eye.width + sx) * 4;
-    let c = [eye.data[o], eye.data[o + 1], eye.data[o + 2]];
-    const white = smoothstep(150, 200, Math.min(...c));
-    c = c.map((v2, k) => v2 + (WHITE[k] - v2) * white);
-    put(EYE_BOX[0] + x, EYE_BOX[1] + y, c);
+    const src = [eye.data[o], eye.data[o + 1], eye.data[o + 2]], l = clamp((lum(src) - 15) / 85, 0, 1);
+    const white = WHITE.map(w => w * (1 - .14 * smoothstep(.18, .42, r)));
+    let iris = mixc([92, 50, 18], [186, 122, 52], smoothstep(.1, .05, r)).map(c => c * (.72 + .5 * l));
+    iris = mixc(iris, [38, 20, 9], .7 * smoothstep(.084, .1, r));
+    if (r < .04 || Math.min(...src) > 200) iris = src;
+    put(EYE_BOX[0] + x, EYE_BOX[1] + y, mixc(white, iris, 1 - smoothstep(.098, .106, r)));
   }
 }
 

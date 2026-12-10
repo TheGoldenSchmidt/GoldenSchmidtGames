@@ -29,13 +29,13 @@ function alongLine(points, x, y) {
 
 // ---------- face (left side; the right mirrors) ----------
 /** Upper and lower lid margin of the left eye (source), inner → outer corner. */
-const UPPER = [[.0177, 1.6528], [.0233, 1.6597], [.0274, 1.6613], [.0332, 1.6621], [.0397, 1.6623], [.046, 1.6619], [.0493, 1.6609], [.0517, 1.6569]];
+export const UPPER = [[.0177, 1.6528], [.0233, 1.6597], [.0274, 1.6613], [.0332, 1.6621], [.0397, 1.6623], [.046, 1.6619], [.0493, 1.6609], [.0517, 1.6569]];
 const LOWER = [[.0177, 1.6528], [.025, 1.6485], [.0304, 1.6483], [.037, 1.6482], [.0408, 1.6486], [.046, 1.6494], [.0501, 1.653], [.0517, 1.6569]];
-const OUTER = UPPER[UPPER.length - 1], WING_TIP = [.0668, 1.6668];
+const OUTER = UPPER[UPPER.length - 1], WING_TIP = [.0702, 1.6688];
 /** Brow centre line with its half thickness: a full head, a high arch at two thirds, a fine tail. */
-const BROW = [[.0122, 1.6738, .0046], [.022, 1.6772, .0044], [.032, 1.6807, .0039], [.0415, 1.6838, .0032], [.0478, 1.6846, .0027], [.0545, 1.6822, .002], [.0612, 1.6772, .0012], [.0668, 1.6716, .0003]];
+const BROW = [[.0118, 1.6718, .0056], [.021, 1.6748, .0054], [.031, 1.6782, .005], [.0405, 1.6815, .0044], [.048, 1.6834, .0037], [.0538, 1.682, .0029], [.0595, 1.678, .002], [.065, 1.672, .0011], [.0702, 1.6655, .0003]];
 /** Lip outline (source): top of the upper lip (with the cupid's bow) and bottom of the lower lip. */
-const LIP_TOP = [[0, 1.5937], [.0058, 1.5952], [.012, 1.5934], [.019, 1.5905], [.0255, 1.5866]];
+const LIP_TOP = [[0, 1.5931], [.0032, 1.5948], [.0062, 1.5959], [.012, 1.5938], [.019, 1.5906], [.0255, 1.5866]];
 const LIP_BOTTOM = [[0, 1.5728], [.008, 1.5735], [.016, 1.5768], [.022, 1.5822], [.0255, 1.5866]];
 /** Mole on her left cheek, below the outer corner of the eye. */
 const MOLE = [.0548, 1.6335, .0705];
@@ -59,28 +59,35 @@ export function paintFace([x, y, z], c, C) {
     if (hair > 0) c = mixc(c, mixc(C.hairRoot, C.scalp, .35 + .3 * hash(x * 4000, y * 4000)), hair);
   }
   if (!front) return c;
+  // Even skin below the eyes (the source map has dark circles there), a touch lighter.
+  {
+    const glow = bell(Math.hypot((ax - .034) / 1.6, y - 1.634), 0, .012) * smoothstep(1.6485, 1.6455, y);
+    if (glow > 0) c = mixc(c, C.skin.map(v => Math.min(255, v * 1.04)), .85 * glow);
+  }
   // Soft warm shadow on the lid, deeper towards the outer corner, up into the crease.
   const upper = lineAt(UPPER, ax), lower = lineAt(LOWER, ax);
   if (ax > .012 && ax < .072 && y > upper - .001 && y < upper + .018) {
     const lid = bell(y - upper, .004, .0075) * smoothstep(.014, .03, ax) * (1 - smoothstep(.064, .072, ax));
     c = mixc(c, C.shadow, .42 * lid * (.6 + .4 * smoothstep(.03, .055, ax)));
   }
-  // Brows: dark, hair strokes along the brow, soft at the head.
+  // Brows: dark and full, fine hair strokes along the brow.
   {
     const { d, along, value: half } = alongLine(BROW, ax, y);
-    const strokes = .9 + .1 * noise3(ax * 3000 * (1 - along * .3), (y - ax * .4) * 700, 3);
-    const edge = half + .00045 * noise3(ax * 2200, y * 2200, 7);
-    const a = (1 - smoothstep(edge - .0007, edge + .0004, d)) * smoothstep(-.02, .06, along) * strokes;
-    if (a > 0) c = mixc(c, C.brow, a * (.72 + .28 * smoothstep(0, .2, along)));
+    const strokes = .93 + .07 * noise3(ax * 3000 * (1 - along * .3), (y - ax * .4) * 700, 3);
+    const edge = half + .00025 * noise3(ax * 2200, y * 2200, 7);
+    // The head starts square, feathered by short upward hairs (no round cap before it).
+    const head = smoothstep(BROW[0][0] - .0002, BROW[0][0] + .0016 + .0012 * noise3(y * 2600, 1, 5), ax);
+    const a = (1 - smoothstep(edge - .0005, edge + .0002, d)) * head * strokes;
+    if (a > 0) c = mixc(c, C.brow, a * (.86 + .14 * smoothstep(0, .15, along)));
   }
   // Upper liner: thin at the inner corner, thicker outside, then the wing up to its tip.
   if (ax > .015 && ax < .072 && y > lower - .002 && y < upper + .006) {
-    const t = clamp((ax - UPPER[0][0]) / (OUTER[0] - UPPER[0][0]), 0, 1), thick = .0005 + .0017 * t ** 1.4;
+    const t = clamp((ax - UPPER[0][0]) / (OUTER[0] - UPPER[0][0]), 0, 1), thick = .0008 + .0024 * t ** 1.3;
     let a = ax <= OUTER[0] ? (1 - smoothstep(thick - .0003, thick + .0002, y - upper)) * smoothstep(-.0012, -.0004, y - upper) * smoothstep(.0205, .025, ax) : 0;
     // Wing: between the line from the outer corner to the tip and the lid line extended to it.
     if (ax > OUTER[0] - .006) {
       const s = clamp((ax - OUTER[0]) / (WING_TIP[0] - OUTER[0]), 0, 1);
-      const bottom = OUTER[1] + (WING_TIP[1] - OUTER[1]) * s - .0002, top = OUTER[1] + .0038 * (1 - s) ** .8 + (WING_TIP[1] - OUTER[1]) * s;
+      const bottom = OUTER[1] + (WING_TIP[1] - OUTER[1]) * s - .0002, top = OUTER[1] + .0046 * (1 - s) ** .8 + (WING_TIP[1] - OUTER[1]) * s;
       const inside = smoothstep(bottom - .0003, bottom + .0002, y) * (1 - smoothstep(top - .0003, top + .0002, y)) * (ax < WING_TIP[0] ? 1 : 0);
       a = Math.max(a, inside * (ax >= OUTER[0] - .002 ? 1 : smoothstep(OUTER[0] - .006, OUTER[0] - .002, ax)));
     }
@@ -89,7 +96,8 @@ export function paintFace([x, y, z], c, C) {
     if (a > 0) c = mixc(c, C.liner, a);
   }
   // Blush on the apples of the cheeks.
-  c = mixc(c, C.blush, .22 * bell(Math.hypot(ax - .047, y - 1.623), 0, .016) * smoothstep(.045, .07, z));
+  c = mixc(c, C.blush, .3 * bell(Math.hypot((ax - .048) / 1.3, y - 1.614), 0, .011) * smoothstep(.045, .07, z));
+  c = mixc(c, C.blush, .16 * bell(Math.hypot(ax, y - 1.614), 0, .007) * smoothstep(.095, .11, z));
   // Lips: overlined a little, darker at the border, a highlight on the lower lip.
   if (ax < .03 && y > 1.565 && y < 1.6) {
     const top = lineAt(LIP_TOP, ax), bottom = lineAt(LIP_BOTTOM, ax);
@@ -99,10 +107,15 @@ export function paintFace([x, y, z], c, C) {
       let lip = mixc(y > lineAt(MOUTH.top, ax) ? C.lipUpper : C.lips, C.lipLine, .35 * deep);
       // Where the lips meet (their edges in the source): a darker line; the lower lip catches light in the middle.
       const edge = Math.max(lineAt(MOUTH.bottom, ax) - y, y - lineAt(MOUTH.top, ax));
-      lip = mixc(lip, C.lipLine, .6 * (1 - smoothstep(.0003, .0012, edge)));
+      lip = mixc(lip, C.lipLine, .4 * (1 - smoothstep(.0002, .0005, edge)));
       lip = mixc(lip, C.lipShine, .45 * bell(ax, 0, .009) * bell(y, 1.5795, .0028));
       c = mixc(c, lip, inLip);
     }
+  }
+  // The corners of the mouth: a fine dark crease where the lips meet, running out a little.
+  if (ax > MOUTH.half - .004 && ax < MOUTH.half + .004 && Math.abs(y - MOUTH.corner) < .002) {
+    const along = smoothstep(MOUTH.half + .004, MOUTH.half + .0005, ax), line = 1 - smoothstep(.0003, .0009, Math.abs(y - MOUTH.corner));
+    c = mixc(c, C.lipLine, .55 * along * line);
   }
   // Mole on her left cheek.
   if (x > 0) c = mixc(c, C.mole, 1 - smoothstep(.0007, .0012, Math.hypot(x - MOLE[0], y - MOLE[1], z - MOLE[2])));

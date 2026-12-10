@@ -248,46 +248,67 @@ export function reshapeBody([x, y, z], [nx, ny, nz], frame) {
 export function reshapeFace([x, y, z], lower) {
   const ax = Math.abs(x), s = Math.sign(x) || 1, front = smoothstep(-.02, .04, z);
   let dx = 0, dy = 0, dz = 0;
-  // Lower face 13 % shorter (towards the eye line), blended out over the neck.
+  // Lower face 17 % shorter (towards the eye line), blended out over the neck.
   if (y < EYE.y) {
-    const k = .13 * smoothstep(1.49, 1.545, y) * smoothstep(-.06, .02, z);
+    const k = .17 * smoothstep(1.49, 1.545, y) * smoothstep(-.06, .02, z);
     dy += (EYE.y - y) * k;
   }
-  // Heart-shaped: wide, full cheekbones, a narrower jaw, a small round chin.
+  // A round, soft face: wide, full cheekbones, full cheeks down to a slightly wider jaw, a small
+  // round chin.
   const cheeks = bell(y, 1.628, .03) * front;
   dx += x * .085 * cheeks;
   const jaw = bell(y, 1.572, .022) * smoothstep(-.03, .03, z);
-  dx -= x * .05 * jaw;
+  dx += x * .01 * jaw;
+  // Full lower cheeks: the face stays round down to the jaw.
+  const full = bell(y, 1.597, .018) * smoothstep(.03, .055, ax) * (1 - smoothstep(.07, .085, ax)) * front;
+  dx += s * .008 * full; dz += .0015 * full;
   const apple = bell(len(ax - .042, y - 1.622, 0), 0, .018) * smoothstep(.04, .07, z);
-  dz += .004 * apple; dy += .002 * apple;
+  dz += .006 * apple; dy += .002 * apple;
   const chin = bell(y, 1.548, .022) * front;
-  dx -= x * .1 * chin; dz -= .002 * chin;
-  // Eyes 20 % larger about their centres (lids follow the eyeball); heavier upper lids that cover
-  // the top of the iris, lower lids a little up (turned along the eyeball), outer corners lifted.
+  dx -= x * .015 * chin; dz -= .002 * chin;
+  // A rounder, shorter chin: its lowest part up, a little wider.
+  const chinTip = bell(y, 1.535, .012) * bell(ax, 0, .022) * front;
+  dy += .008 * chinTip; dx += x * .15 * chinTip;
+  // Smooth under the eyes (the source has a fold below the lower lid).
+  for (const side of [1, -1]) { const bag = bell(len(x - side * EYE.x, y - (EYE.y - .019)), 0, .009) * front; dz += .002 * bag; }
+  // Eyes 46 % larger about their centres (lids follow the eyeball); the lids turned a little along
+  // the eyeball (upper ones over the top of the iris, lower ones up), outer corners lifted.
   for (const side of [1, -1]) {
     const c = [side * EYE.x, EYE.y, EYE.z];
     let d = [x - c[0], y - c[1], z - c[2]];
     const r = len(...d);
     const lid = (1 - smoothstep(1.25 * EYE.r, 1.9 * EYE.r, r)) * (1 - smoothstep(.9 * EYE.r, 1.3 * EYE.r, Math.abs(d[0]))) * smoothstep(.0, .002, d[2]);
     if (lid > 0) {
-      const phi = Math.atan2(d[1], d[2]), turn = (d[1] > 0 ? -.08 : .1) * lid * Math.min(1, Math.abs(phi) / .25), rr = Math.hypot(d[1], d[2]);
+      const phi = Math.atan2(d[1], d[2]), turn = (d[1] > 0 ? -.08 : .08) * lid * Math.min(1, Math.abs(phi) / .25), rr = Math.hypot(d[1], d[2]);
       d = [d[0], rr * Math.sin(phi + turn), rr * Math.cos(phi + turn)];
     }
-    const f = .2 * (1 - smoothstep(1.15 * EYE.r, 2.0 * EYE.r, r)) * smoothstep(.0, .03, z);
+    const f = .46 * (1 - smoothstep(1.15 * EYE.r, 2.0 * EYE.r, r)) * smoothstep(.0, .03, z);
     dx += c[0] + d[0] * (1 + f) - x; dy += c[1] + d[1] * (1 + f) - y; dz += c[2] + d[2] * (1 + f) - z;
     const outer = smoothstep(EYE.x, EYE.x + .016, x * side) * bell(y, EYE.y, .01) * (1 - smoothstep(1.4 * EYE.r, 2.4 * EYE.r, r));
-    dy += .0016 * outer;
+    dy += .003 * outer;
+    // The eyes a little further apart (the bridge of the nose stays as wide).
+    dx += side * .0015 * (1 - smoothstep(1.4 * EYE.r, 2.6 * EYE.r, r)) * smoothstep(.0, .03, z);
   }
-  // Nose 20 % smaller about its base (the wings narrower still), the tip a little up.
+  // Nose smaller about its base (the wings narrower still), the tip a little up, the whole nose a
+  // little higher (a shorter midface, as in the picture).
   const nose = bell(len(x, y - 1.615, z - .1), 0, .026) * smoothstep(.07, .09, z);
-  dx += (x - NOSE.base[0]) * -.28 * nose; dy += (y - NOSE.base[1]) * -.2 * nose; dz += (z - NOSE.base[2]) * -.2 * nose;
+  dx += (x - NOSE.base[0]) * -.42 * nose; dy += (y - NOSE.base[1]) * -.24 * nose; dz += (z - NOSE.base[2]) * -.22 * nose;
+  const bridge = bell(y, 1.64, .018) * (1 - smoothstep(.008, .016, ax)) * smoothstep(.07, .095, z);
+  dx -= x * .25 * bridge;
+  dy += .006 * bell(len(x, y - 1.607, z - .1), 0, .02) * smoothstep(.07, .09, z);
   const tip = bell(len(x, y - NOSE.tip[1], z - NOSE.tip[2]), 0, .009);
   dy += .0012 * tip;
-  // Lips: fuller (taller and forward), closed, corners up in a smirk (higher on her left).
+  // Lips: fuller (the lower one taller than the upper one, both forward), closed, corners up in a
+  // smirk (higher on her left).
   const seam = lipSeam(ax), mouth = bell(ax / (MOUTH.half * 1.25), 0, 1) * bell(y, seam, .012) * smoothstep(.07, .085, z);
-  const taller = .25 * mouth;
-  dy += (y - seam) * taller; dz += .0025 * mouth;
-  dx -= x * .07 * bell(y, seam, .014) * smoothstep(.05, .075, z);
+  const taller = (lower ? .45 : .3) * mouth;
+  dy += (y - seam) * taller; dz += .002 * mouth;
+  // The lower lip a little ahead of the upper one (it catches the light, as in the picture).
+  dz += (lower ? .0012 : -.0004) * mouth;
+  dx -= x * .03 * bell(y, seam, .014) * smoothstep(.05, .075, z);
+  // The lips meet in front: the underside of the upper lip and both lip edges come forward to the
+  // seam (the source's open mouth rolls them far back, so the upper lip hung over a dark band).
+  dz += .01 * bell(ax / (MOUTH.half * 1.1), 0, 1) * bell(y, seam + .0025, .005) * smoothstep(.077, .081, z) * (1 - smoothstep(.086, .096, z));
   // Closed: both lip edges onto the seam (pressed together by a fraction of a millimetre), the
   // inside of the mouth behind them flattened onto it.
   if (ax < MOUTH.half) {
@@ -298,7 +319,7 @@ export function reshapeFace([x, y, z], lower) {
   }
   for (const side of [1, -1]) {
     const corner = bell(len(x - side * MOUTH.half, y - MOUTH.corner), 0, .011) * smoothstep(.055, .075, z);
-    dy += (side > 0 ? .0034 : .0026) * corner; dz -= .001 * corner; dx += side * .0012 * corner;
+    dy += (side > 0 ? .00578 : .00442) * corner; dz -= .0017 * corner; dx += side * .0012 * corner;
   }
   return [x + dx, y + dy, z + dz];
 }
