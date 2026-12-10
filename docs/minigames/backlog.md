@@ -25,6 +25,7 @@ Architektur und gültige Regeln: [Konzept](konzept.md). Ausgangsregeln: [Spezifi
 | Bots | Insbesondere Hook Wars und Chaos Run einfach; im Kreiselkurs bleibt gelegentlich ein Bot am Rührwerk hängen. Keine hohe Spielstärke zugesichert. |
 | Arrow Masters | Ego-Perspektive offen, Spezialpfeile vorhanden. |
 | Neon Racer | Kippsteuerung auf Android und iPhone (Vorzeichen, Ruhelage, Querformat-Layout, Freigabe) prüfen; Streckenlänge, Item-Balance und Lenkradgefühl beurteilen. Nur Canvas, keine 3D-Variante. |
+| Super Schulterkampf | Auf echten Handys quer prüfen: Daumenbogen der Tasten, Kamera mit sechs Kämpfern, Spürbarkeit der Vorhersage bei Funklatenz, Balance von Waffen und Rempler. |
 | Schneeballschlacht | Zielhilfe (±22°, Antippen ±66° im Kamerabild) und Antippen-Formen auf echten Handys beurteilen; Reichweite, Bot-Stärke und 3D-Leistung mit sechs Figuren prüfen. |
 | Parcours-Länge | Verlängerte Fallklappen, Windkanal und Serpentinen-Glibberflut (Dauer, Glibbertempo, Kamera an Ecken) mit Menschen beurteilen; Bots sind kein Maßstab für die Schwierigkeit. |
 | Kanten | Zeitfenster fürs Festhalten (320 ms) mit Funklatenz auf echten Handys prüfen. |

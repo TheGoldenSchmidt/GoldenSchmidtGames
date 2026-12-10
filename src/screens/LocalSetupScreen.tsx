@@ -117,7 +117,7 @@ export function LocalSetupScreen({
           <GameTile key={entry.id} game={entry} players="1–5 Bots" onSelect={() => onTest(entry.id)}/>
         )}
         <h2 className="iw-plank game-shelf__group">Ein Handy für alle</h2>
-        {GAMES.filter(entry => entry.status === "ready" && !isPartyMode(entry.id)).map(entry =>
+        {GAMES.filter(entry => entry.status === "ready" && !entry.onlineOnly && !isPartyMode(entry.id)).map(entry =>
           <GameTile key={entry.id} game={entry} onSelect={() => {
             setGameId(entry.id);
             changeCount(Math.max(entry.minPlayers, Math.min(entry.maxPlayers, count)));

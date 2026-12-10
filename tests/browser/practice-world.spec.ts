@@ -39,6 +39,13 @@ for(const motion of ["no-preference","reduce"] as const)test(`Proberaum: Station
  await expect(page.getByRole("status")).toContainText("Animation: Tanzen");
  await expect(world).toHaveAttribute("data-figures",/rig_glubschi/);
  await page.getByRole("button",{name:"Animation beenden"}).tap();
+ // Own model with its own skeleton (Wikinger Max): loaded when chosen, then shown in the world.
+ await page.getByRole("button",{name:"Proberaum-Werkzeuge"}).tap();
+ await page.getByRole("combobox",{name:"Deine Figur"}).selectOption("rig_max");
+ await page.getByRole("dialog").getByRole("button",{name:"Schlagen",exact:true}).tap();
+ await expect(page.getByRole("status")).toContainText("Animation: Schlagen");
+ await expect(world).toHaveAttribute("data-figures",/rig_max/,{timeout:20000});
+ await page.getByRole("button",{name:"Animation beenden"}).tap();
  await page.setViewportSize({width:844,height:390});await page.screenshot({path:info.outputPath("proberaum-quer.png")});
  await world.locator("canvas").evaluate(c=>(c as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
  await expect(page.locator('canvas[aria-label="2D-Proberaum"]')).toBeVisible();

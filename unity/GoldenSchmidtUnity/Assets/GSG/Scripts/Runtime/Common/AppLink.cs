@@ -9,9 +9,17 @@ namespace GSG
     /// </summary>
     public static class AppLink
     {
+#if UNITY_EDITOR
+        /// <summary>Editor checks: stands in for the iframe address, e.g. "?figur=rig_max&amp;ruhig=1".</summary>
+        public static string EditorUrl = "";
+#endif
+
         public static string Param(string key, string fallback = "")
         {
             var url = Application.absoluteURL;
+#if UNITY_EDITOR
+            if (string.IsNullOrEmpty(url)) url = EditorUrl;
+#endif
             if (string.IsNullOrEmpty(url)) return fallback;
             int q = url.IndexOf('?');
             if (q < 0) return fallback;

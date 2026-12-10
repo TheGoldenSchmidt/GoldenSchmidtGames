@@ -2,7 +2,7 @@
 
 Skelettfiguren in der vorhandenen Three.js-Architektur. Register/Freigabe: [Figuren](../approved-character-design.md). Gerätetest offen.
 
-## Quellen (alle CC0, Quaternius)
+## Quellen (Quaternius, CC0)
 
 Die Originale liegen in `src/3DModels/` (≈ 257 MB, nur Quelle, wird nicht
 ausgeliefert und nicht gebündelt):
@@ -29,7 +29,7 @@ Ergebnis in `public/models/` (im PWA-Cache):
 | --- | --- |
 | `body_m.glb`, `body_f.glb` | gehäutete Körper ohne Texturen, mit Kleidungsbereichen je Eckpunkt (≈ 720 KB je Körper) |
 | `hair_*.glb` | sechs Frisuren/Bart am selben Skelett (55–224 KB) |
-| `anims.glb` | benötigte Animationen auf einem nackten Skelett (≈ 750 KB): dazu Klettern (`ClimbUp_1m`, daraus beim Laden auch die Hängepose), Hocken (stehend und gehend) und Fahren (`Driving_Loop` für Bumper Mayhem); das Skelett trägt auch Bolt und Glubschi |
+| `anims.glb` | benötigte Animationen auf einem nackten Skelett (≈ 780 KB): dazu Klettern (`ClimbUp_1m`, daraus beim Laden auch die Hängepose), Hocken (stehend und gehend), Fahren (`Driving_Loop` für Bumper Mayhem) und „Hintern zeigen“ (`taunt`, kein Bibliotheksclip: von Claude als Posen gesetzt, `kitTaunt` in `scripts/assets/max-animation-styles.mjs`); das Skelett trägt auch Bolt und Glubschi |
 | `tex/body_<m|f>_<light|dark>.jpg` | Haut/Kleidung 512 px |
 | `tex/outfit_<m|f>.png` | Maske der Kleidung (grau, ungesättigt) |
 | `tex/hair_1.jpg`, `hair_2.jpg`, `eye.jpg` | Haar (graustufig) und Augen |
@@ -77,7 +77,77 @@ Knochennamen eindeutig.
 - **Alle übrigen 3D-Szenen** (Insel, Intros, klassische Arenen, Bomb Arena, Tank
   Trouble, Floor is Lava, Vorschau-Bühne) erhalten animierte Figuren über einen
   Adapter in `src/figures/character.ts` hinter derselben Schnittstelle wie die
-  klassischen Figuren; `loadFigure`/`preloadFigures` laden dafür das Kit.
+  klassischen Figuren; `loadFigure`/`preloadFigures` laden dafür das Kit. Der
+  Adapter spielt beim Absprung `jumpStart`, in der Luft `air`, beim Aufsetzen
+  `land`; Höhenwechsel unter 150 ms (eigene Vorhersage trifft auf den Raumzustand)
+  lösen nichts aus. In der Arena steht der laufende Zustand als `anim` in `data-actors`.
+
+## Eigene Modelle (Wikinger Max)
+
+Eigene Figuren mit eigenem Skelett, eigenen Clips und Farbpalette, z. B. aus Blender als FBX. Quelle `src/3DModels/Max Hornhelm/` (FBX mit 21 Knochen, 32 976 Dreiecken, Clips Idle, Run, Jump, Punch; Palette 256 px).
+
+```bash
+node scripts/assets/build-own-figures.mjs            # --inspect zeigt Maße, Hierarchie und Hüftverlauf
+npm run build && node scripts/assets/render-rigged-portraits.mjs rig_max
+```
+
+- Ergebnis: `public/models/max_hornhelm.glb` (≈ 1,1 MB: gemeinsame Eckpunkte, Knochenindizes als Byte, Gewichte 16 Bit, nur Rotationen plus Hüftposition) und `tex/max_hornhelm.png`. Das Skript prüft Blickrichtung +Z und bricht bei unbekannten Materialien oder bewegten Spuren außer der Hüfte ab.
+- Prototyp-Skelett (27 Knochen, `rig` in `OWN_FIGURES`, `upgradeRig`): Das Skript ergänzt das 21-Knochen-Skelett der Quelle um
+  - `Root`: Bodenknochen unter der Hüfte, erstes Gelenk der Haut; ruht im Ursprung des Rigs, daher bleiben die Hüftpositionen der Clips gültig.
+  - `UpperChest`: dritter Rückenknochen zwischen `Chest` und `Neck` (Namen wie Unitys Humanoid), trägt Hals und Schultern; die Brustgewichte gehen oberhalb von 1,22–1,38 m weich auf ihn über.
+  - `ThumbL/R` und `FingersL/R`: Daumen und Fingergruppe. Die Fäuste der Quelle bestehen aus getrennten Teilen (Handfläche, Daumen, vier Finger); jedes Teil folgt starr seinem Knochen, der Drehpunkt liegt am Ansatz (Daumenwurzel, Knöchel). Damit gehen Daumen hoch, festere oder lockere Faust und Greifen; eine flache, offene Hand braucht ein neues Handmodell mit gestreckten Fingern.
+  Neue Knochen ruhen ohne Drehung: Clips ohne Spuren für sie bewegen die Figur wie vorher (geprüft: alle Clips, Abweichung < 0,001 mm).
+  Unity: Nach einem Skelettwechsel erneuert `GSG → 4b` Prefab und Controller von `rig_max`. Der WebGL-Build braucht erst dann einen Neubau, wenn die Spiel-Clips die neuen Knochen bewegen.
+- Clips: `idle`, `run` (auf der Stelle), `jump` (ganzer Sprung mit ≈ 0,2 m Hüfthub), `punch` und für die Spiele die Sprungteile `jumpStart`, `air` (gehaltene Gipfelpose) und `land`. In den Sprungteilen ist die Hüfte auf Standhöhe begrenzt, weil die Spielphysik die ganze Figur hebt; sonst wäre der Sprung doppelt so hoch.
+- Laufzeit: `RIGGED_SPECS` mit `kind: "own"`. `OWN_LOOPS`/`OWN_SHOTS` legen die Spielzustände auf die eigenen Clips: Stehen → `idle`, Joggen und Sprinten → `run` (Sprinten schneller), Luft → `air`, Absprung, Landung und Schlag auf ihre Clips, „Hintern zeigen“ auf `taunt` (nur im Stil Claude; das Modell selbst hat keinen, dort steht Max). Alles, wofür das Modell keine Animation hat, steht: Dauerzustände (Klettern, Hängen, Rutschen, Schieben, Hocken, Tanzen, Fahren) nutzen `idle`, Einmal-Aktionen (Treffer, Hechten, Rolle, Jubeln, Ausscheiden) eine kurze Stehpose (0,6 s), danach läuft der Dauerzustand weiter. Materialien `fabric` (matt) und `hardware` (leicht glänzend) teilen sich die Palette; keine Spielerfarbe.
+- Laden: nur wenn die Figur gewählt ist (`loadCharacterKit(ids)` über `loadFigure`/`preloadFigures`). Fehlt das Modell trotzdem, erscheint ein Basismensch nach Farbplatz.
+- Unity: Das Skript legt dieselbe Figur zusätzlich nach `unity/GoldenSchmidtUnity/Assets/GSG/Models/` (ein Material `palette` für die Kontur als zweites Material, V-Koordinate auf glTF-Ursprung gespiegelt). `GSGSetup.OwnFigures` (Menü GSG → 4b) baut daraus `Resources/GSG/Figures/rig_max.prefab` mit eigenem Animator: dieselben Zustandsnamen wie bei den Basismenschen, Laufen/Sprint, Sprungteile und Schlag auf Max' Clips, alles andere auf `idle`. `Figure.OwnIds` lässt die Wahl aus der App (`?figur=`, online `figure`) zu; Bots bleiben Basismenschen. Für den Super Schulterkampf kommen die Kampfzustände `k_*` (`GSGSetup.FightStates`) dazu: Basismenschen aus `fight_anims.glb` (weitere Clips der Universal Animation Library, z. B. Schwertschläge, Pistole schießen/nachladen, Zauber, Schild, Wurf, Trank), Max aus `max_fight.glb` mit denselben Clips, nach dem Quaternius-Stil (unten) auf sein Skelett übertragen; das Modell bleibt unverändert. Erzeugung: `node scripts/assets/build-fight-anims.mjs`. Nach Modelländerungen Skript, GSG → 4b und einen neuen WebGL-Build ausführen ([UnityGames](../../UnityGames.md)).
+
+### Animationsstile (Prototyp Max)
+
+Max ist der Prototyp für weitere Menschen auf einem eigenen Skelett. Die Galerie vergleicht dafür drei Stile (`src/three/animationStyles.ts`); die Spiele nutzen weiter nur die Clips des Modells (Ausnahme: die Kampfzustände im Unity-Schulterkampf, siehe oben).
+
+| Stil | Herkunft | Clips |
+| --- | --- | --- |
+| Codex | mit dem Modell geliefert (`max_hornhelm.glb`) | idle, run, jump, jumpStart, air, land, punch |
+| Claude | als Posen im Figurenraum gesetzt, Beine per Zwei-Knochen-IK (Füße bleiben stehen), Catmull-Rom zwischen den Schlüsseln; nutzt `UpperChest`, Daumen und Finger | dieselben Namen und Rollen, dazu `taunt` (Hintern zeigen, 2,8 s) |
+| Quaternius | alle 23 Spielzustände aus `anims.glb`, übertragen | Namen wie die Spielzustände |
+
+```bash
+node scripts/assets/build-max-styles.mjs   # schreibt public/models/lab/max_hornhelm.{claude,quaternius}.glb
+```
+
+- Quelle der Bewegungen: `scripts/assets/max-animation-styles.mjs`. Die Übertragung nimmt je Max-Knochen die Weltdrehung seines Quaternius-Knochens gegenüber dessen T-Pose (drei Rückenknochen je Skelett), richtet vorher die Knochenrichtungen beider T-Posen aufeinander aus und verschiebt die Hüfte im Verhältnis der Beinlängen. Daumen und Fingergruppe folgen `thumb_02`/`middle_01` als Änderung gegenüber einer Quaternius-Faust (erstes Bild von `idle`), weil Max' Hände als Fäuste modelliert sind; höchstens 45°. So zeigt Jubeln den Daumen hoch.
+- Die Dateien enthalten nur Knochen und Clips (Spuren nach Knochennamen) und liegen nicht im PWA-Cache; die Galerie lädt sie beim ersten Antippen des Stils. Die Größe der Figur richtet sich in jedem Stil nach Max' eigener Stehpose.
+- In der Galerie bleibt der laufende Zustand beim Stilwechsel erhalten, wenn der Stil ihn hat; sonst steht Max.
+
+### Entwürfe (nur Galerie)
+
+Varianten zum Vergleich, z. B. wie gut ein Modell nach Foto gelingt. Sie stehen in `LAB_FIGURES`/`FIGURE_SPECS` (`src/three/riggedFigure.ts`), nicht in `shared/characters.ts`: nicht wählbar, nicht in Unity. `loadCharacterKit` lädt sie nur mit `{ lab: true }` (Galerie); ohne geladene Datei zeigt `riggedFigure` einen Basismenschen. Dateien in `models/lab/`, `models/tex/lab/` und `characters/lab/`, nicht im PWA-Cache; die Galerie lädt sie beim ersten Antippen.
+
+- `lab_max_claude` – Wikinger Max (Claude): unabhängig vom Codex-Modell von Claude nach einem Foto modelliert, auf Max' Skelett (27 Knochen, gleiche Eltern) mit seinen Clips und allen drei Stilen. Formen als Abstandsfelder in `scripts/assets/build-max-claude.mjs` (Werkzeuge `scripts/assets/sdf-model.mjs`: Glättung, Netz, verdeckte Flächen entfernen, Vereinfachen), Gewichte nach Körperzonen, Hände mit offenen Fingern. Das Gesicht ist gemalt: Bartstoppeln, Brauen, Lidstriche, Lippen, Zähne und Iris liegen in einer 512-px-Textur (oben die Farbfelder à 16 px, darunter Augen- und Gesichtsbereich), die das Skript beim Bauen auf die Kopfform projiziert. Ergebnis ≈ 42 000 Dreiecke, 1,3 MB plus 111 KB Textur. Die Fotos liegen nicht im Repo.
+- `lab_max_q` – Wikinger Max (Q-Kopf): derselbe Entwurf (Körper, Kleidung, Brille), aber mit dem Kopf der Quaternius-Grundfigur *Superhero Male* (Universal Base Characters, CC0) aus `public/models/body_m.glb`, damit Wangen, Kinn, Nase und Lider natürlicher wirken. `scripts/assets/max-quaternius-head.mjs` setzt ihn an den Augen auf Max' Kopf, formt ihn nach den Fotos um (volleres Untergesicht, breitere Nasenspitze, Lächeln mit geöffneten Lippen, entspanntere Lider) und malt die Haut neu: hellerer Teint, Bartstoppeln mit Schnurrbart, gerade Brauen (statt des Brauennetzes der Vorlage), graublaue Iris. Grundlage ist die Farbtextur der Vorlage aus `src/3DModels/Universal Base Characters[Standard]/`, halb aufgelöst in einer 1024 × 512-Textur (links Gesicht, rechts Farbfelder und Iris). Zähne als eigene Teile, der Hals unter dem Kinn entfällt (Kapuze und Hoodie verdecken ihn). Ergebnis ≈ 42 000 Dreiecke, 1,3 MB plus 342 KB Textur.
+
+- **Größe klein halten:** Formen ohne Rauschen (das verhindert Vereinfachung), Vereinfachungsfehler je Teil nach Sichtbarkeit (Kleidung 1,2–2 mm, Gesicht 0,3 mm, Hände 0,3 mm), Details als Farbe statt Geometrie, UV und Gewichte als 16-Bit-, Knochenindizes als 8-Bit-Werte. Der Baubereich (`box`) jedes Teils muss die Form ganz umschließen, sonst werden Spitzen abgeschnitten.
+- **Filterung:** `paintedTexture` in den Modell-Extras schaltet in `ownModel` weiche Filterung mit Mipmaps ein; reine Farbpaletten (Codex-Max) bleiben scharf (`Nearest`).
+
+```bash
+node scripts/assets/build-max-claude.mjs                    # public/models/lab/max_claude.glb und tex/lab/max_claude.png
+node scripts/assets/build-max-claude.mjs --quaternius-kopf  # public/models/lab/max_claude_q.glb und tex/lab/max_claude_q.png
+```
+
+Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben Bühne wie die Auswahlporträts (`CharacterPreview`); `render-rigged-portraits.mjs` erreicht Entwürfe nicht, weil sie nicht wählbar sind.
+
+## Figurengalerie
+
+Entwickler und Admins öffnen sie über die Schatztruhe im Startbild (`HomeScreen.tsx`, Tippfläche `.expedition-chest` folgt der gemalten Truhe bei jeder Bildschirmgröße). Für Spieler und Gäste ist die Truhe nur Bild. Ansicht `src/screens/FigureGalleryScreen.tsx`, Bühne `src/three/figureGallery.ts` (eine WebGL-Fläche, Figur auf kleiner schwebender Insel).
+
+- Alle zwölf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die Entwürfe (siehe oben), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
+- Die Clips der Figur mit deutschem Namen, Kennung und Länge: aus `anims.glb` alle 23, bei eigenen Modellen deren eigene (Max: Stehen, Laufen, In der Luft, Springen, Absprung, Landung, Schlagen; „Hintern zeigen“ ist ausgegraut, solange der Stil keinen Clip dafür hat). Bei Max und seinen Entwürfen wählt „Animationsstil“ zwischen Codex, Claude und Quaternius (siehe oben). Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
+- Pause, Tempo 1×/½×/¼×, Drehen (auch durch seitliches Ziehen), Spielerfarbe. Die Kamera hebt sich mit der Hüfte, damit Hochziehen im Bild bleibt.
+- Zoom bis 6× mit zwei Fingern oder +/−: Die Kamera geht dabei von der ganzen Figur zum Gesicht und folgt dem Kopfknochen durch jede Animation (Quaternius-Kopfknochen am Kiefer, Max' Prototyp-Skelett an der Nase; Bolt und Glubschi nach Mitte und Höhe ihres Kopfs, große Köpfe halten mehr Abstand). Vergrößert verschiebt Ziehen nach oben/unten den Ausschnitt. Der Zoom bleibt beim Figurwechsel, damit Gesichter gleich groß vergleichbar sind.
+- „Aufbau“ nennt Grundkörper, Haar, Kleidung, Zubehör, Herkunft, Knochen (bei eigenen Modellen mit Namen) sowie Netze und Dreiecke als Maß für neue Modelle.
+- Ohne WebGL steht das Portrait auf der Bühne; Auswahl und Angaben bleiben nutzbar.
 
 ## Szenen
 
@@ -86,8 +156,14 @@ Sumo: Dohyo/Kamera für alle, Kontakt-, Stoß- und Ring-Out-Animation. Chaos Run
 ## Prüfungen
 
 Playwright `phone`: betroffene Spiele mit Figuren, Bedienung, beiden
-Bewegungseinstellungen, sechs Spielern und Rückfall ohne WebGL;
-Produktionsprüfung: Figurendateien im PWA-Cache und ausgeliefert.
+Bewegungseinstellungen, sechs Spielern und Rückfall ohne WebGL; Galerie und Truhenzugang
+in `tests/browser/figure-gallery.spec.ts`; Wikinger Max mit Touch-Steuerung (Stehen,
+Laufen, Sprung mit Landung, ein Schlag) in `approved-characters.spec.ts`, im Proberaum in
+`practice-world.spec.ts`. `scripts/party-characters-test.ts` prüft eigene Modelle (Clips,
+Materialien, Größe, Blickrichtung, Sprungteile ohne Hüfthub) und ihre Animationsstile (Spuren
+treffen Knochen, vollständige Clips, gleiche Größe, fehlende Zustände stehen), bei Entwürfen
+zusätzlich: nicht wählbar, nicht in Unity, Skelett von Max.
+Produktionsprüfung: Figurendateien im PWA-Cache und ausgeliefert, Labordateien ausgeliefert, aber nicht im Cache.
 
 ## Gewählte klassische Figuren in Skelett-Szenen
 
@@ -101,7 +177,7 @@ Spielerfarbe. Die übrigen 3D-Szenen zeigen klassische Figuren über den Adapter
 
 ## Offen
 
-- Gerätetest: Bildrate mit sechs gehäuteten Figuren, Ladezeit beim ersten Mal, Lesbarkeit der Hindernisse in Chaos Run.
+- Gerätetest: Bildrate mit sechs gehäuteten Figuren, Ladezeit beim ersten Mal, Lesbarkeit der Hindernisse in Chaos Run; Wikinger Max (33 000 Dreiecke) mit mehreren Spielern.
 - Die sechs Basis-Menschen tragen nur Unterwäsche in Spielerfarbe; Outfits
   wären mit den Kleidungsbereichen schnell ergänzt.
 - Umstellung der übrigen Minispiele auf eigene Skelett-Szenen (Animationen

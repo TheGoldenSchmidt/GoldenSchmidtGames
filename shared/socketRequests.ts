@@ -17,7 +17,7 @@ export function socketRequests(socket: RoomPeer, tx: RoomTransactions, sequenceM
   let pending = 0;
   function register(event: string, payloadCount: number, optionalReply: boolean,
     handle: (payload: unknown, reply: Reply<unknown>, acknowledged: boolean) => void) {
-    const sequenced = /^(qwixx|durak|kribbeln):/.test(event) && !event.endsWith(":state");
+    const sequenced = /^(qwixx|durak|kribbeln|reihen|wege):/.test(event) && !event.endsWith(":state");
     socket.on(event, (...args: unknown[]) => {
       const last = args.at(-1);
       const reply = isReply(last) ? last : undefined;

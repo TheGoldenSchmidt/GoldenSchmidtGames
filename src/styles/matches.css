@@ -265,3 +265,27 @@ body:has(.match-game) { overflow:hidden; }
 .match-game.is-unity-hud .match-hud__side,
 .match-game.is-unity-hud .match-done { pointer-events: auto; }
 .unity-match.is-interactive iframe { pointer-events: auto; }
+
+/* Unity drawing a sideways match: the frame turns with the match stage above it, so Unity renders
+   in landscape and touches land where its HUD is drawn. */
+@media (orientation:portrait) {
+  .unity-match.is-landscape iframe { inset:auto; top:0; left:100vw; width:100vh; width:100dvh; height:100vw; transform-origin:top left; transform:rotate(90deg); }
+}
+
+/* Super Schulterkampf: held sideways. In portrait the whole game turns by 90° like Neon Racer – Kippen;
+   phones that rotate show the same layout without turning it. Stick left, fighting buttons under the right thumb. */
+@media (orientation:portrait) {
+  .match-game:is(.match-game--schulterkampf,.match-game--schulterkampfvoll) { inset:auto; top:0; left:100vw; width:100vh; width:100dvh; height:100vw; transform-origin:top left; transform:rotate(90deg); }
+  .match-game:is(.match-game--schulterkampf,.match-game--schulterkampfvoll) .match-hud { padding:8px max(8px, env(safe-area-inset-bottom)) 0 max(8px, env(safe-area-inset-top)); }
+  .match-game:is(.match-game--schulterkampf,.match-game--schulterkampfvoll) .match-controls { padding:12px max(12px, env(safe-area-inset-bottom)) 12px max(12px, env(safe-area-inset-top)); }
+}
+.match-preview--schulterkampf, .match-preview--schulterkampfvoll { background:linear-gradient(#5fb7e8 0 55%, #67b94b 55% 62%, #7a5a3e 62% 80%, #2a7fb8 80%); color:#24133f; }
+.fight-pad { display:grid; grid-template-columns:auto auto; grid-template-rows:auto auto auto; gap:8px 10px; align-items:end; justify-items:center; }
+.fight-pad__small { grid-column:1 / span 2; display:flex; gap:10px; justify-content:flex-end; width:100%; }
+.fight-pad__small .match-action { width:64px; height:64px; }
+.fight-pad__small .match-action b { font-size:1.15rem; }
+.fight-pad__small .match-action span { font-size:.5rem; letter-spacing:-.02em; }
+.fight-pad > .match-action--pink { grid-column:1; grid-row:2; width:76px; height:76px; }
+.fight-pad > .match-action--cyan { grid-column:2; grid-row:2; width:70px; height:70px; }
+.fight-pad > .match-action--gold { grid-column:1 / span 2; grid-row:3; width:96px; height:96px; justify-self:end; }
+@media (max-height:360px) { .fight-pad { gap:6px 8px; } .fight-pad > .match-action--gold { width:82px; height:82px; } .fight-pad > .match-action--pink { width:66px; height:66px; } .fight-pad > .match-action--cyan { width:62px; height:62px; } .fight-pad__small .match-action { width:56px; height:56px; } .fight-pad__small .match-action span { font-size:.45rem; } }

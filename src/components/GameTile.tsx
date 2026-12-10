@@ -1,6 +1,6 @@
 import { useId, useRef } from "react";
 import type { GameDefinition } from "../../shared/types";
-import { GameCardFace } from "./GameCardFace";
+import { GameCardFace, playerRange } from "./GameCardFace";
 
 const rules: Record<GameDefinition["id"], string> = {
   party: "Das Auftakt-Minispiel legt die Zugreihenfolge fest. Würfle, wähle an Abzweigungen deinen Weg und kaufe Trophäen. Nach jeder Brettrunde spielt ihr um Münzen. Für den Gesamtsieg zählen zuerst die Trophäen.",
@@ -10,6 +10,9 @@ const rules: Record<GameDefinition["id"], string> = {
   qwixx: "Alle dürfen die Summe der beiden weißen Würfel ankreuzen. Wer am Zug ist, darf zusätzlich einen weißen mit einem farbigen Würfel kombinieren. Kreuze jede Farbreihe von links nach rechts an. Mehr Kreuze bringen mehr Punkte, Fehlwürfe kosten Punkte.",
   durak: "Greife mit einer Karte an. Die Verteidigung deckt mit einer höheren Karte derselben Farbe oder mit Trumpf. Wer nicht decken kann oder möchte, nimmt die Karten auf. Sobald der Nachziehstapel leer ist, gewinnt, wer seine Karten loswird. Wer zuletzt Karten hält, verliert.",
   kribbeln: "Würfle bis zu dreimal und behalte passende Würfel für die Farbaufgabe. Erfüllst du sie, zählt die Summe aller sechs Würfel. Auf dem Kribbelfeld muss die nächste eigene Summe höher sein als die vorherige. Punkte gibt es für die Platzierung in jeder Zeile.",
+  "reihen-spiel": "Beide verteilen gleichzeitig auf dem eigenen Handy 13 Figuren verdeckt auf drei Linien, höchstens 10 pro Linie. Danach werden die Linien nacheinander enthüllt: Gleich viele Figuren schlagen sich gegenseitig, bei einem Überschuss gewinnt die stärkere Seite die Linie. Wer mehr Linien gewinnt, gewinnt die Partie; bei Gleichstand entscheidet Schere, Stein, Papier. In Stufe 2 teilt ihr die Figuren auf zwei Durchgänge auf.",
+  "fuenf-wege": "Beide stellen gleichzeitig auf dem eigenen Handy 17 Figuren verdeckt auf fünf Wege und vergeben die Prioritäten 1 bis 5. Erst öffnen die vorderen Felder von Weg I bis V, dann folgt die Taktikpause: Jede Seite darf bis zu zwei verdeckte Figuren bewegen und einmal zwei Prioritäten tauschen. Danach öffnen die hinteren Felder. Wer auf einem Weg mehr Clashpunkte hat, erhält dessen Priorität als Siegespunkte; adlige Ritter zählen doppelt, Bannerträger verdoppeln den Weg, Spione decken auf, Späher blockieren Spione. Der Host wählt eine Serie über Best of 1, 3 oder 5.",
+  schulterkampf: "Plattformkampf von der Seite, Handy quer halten. Treffer erhöhen den Schaden in Prozent, und je höher er ist, desto weiter fliegt man. Wer aus der Arena fliegt, verliert eines von drei Leben. Stick und A für Angriffe in jede Richtung, Spezial halten lädt den Schulterrempler auf, dazu Sprung, Doppelsprung, Ausweichen und Kantengriff. Vom Himmel fallen Schwert, Blaster, Zauberstab, Wurfbombe und Kräutertrank. Wer zuletzt noch Leben hat, gewinnt. Zum Üben gibt es den Kampf unter „Allein mit Bots“.",
   binokel: "Reize, melde Kombinationen und sammle Punkte in den Stichen."
 };
 
@@ -23,7 +26,7 @@ export function GameTile({game, selected, disabled, players, onSelect}: {
     <button type="button" className="game-help" aria-label={`Regeln für ${game.name}`} aria-haspopup="dialog"
       onClick={() => dialog.current?.showModal()}><span aria-hidden="true">?</span></button>
     <dialog ref={dialog} className="game-rules" aria-labelledby={heading}>
-      <small>Spielregeln · {game.minPlayers}–{game.maxPlayers} Spieler</small>
+      <small>Spielregeln · {playerRange(game)}</small>
       <h2 id={heading}>{game.name}</h2>
       <p>{game.shortDescription}</p><p>{rules[game.id]}</p>
       <button type="button" onClick={() => dialog.current?.close()}>Schließen</button>

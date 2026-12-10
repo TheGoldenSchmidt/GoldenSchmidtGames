@@ -4,7 +4,10 @@ import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterId, characterPortrait, isCharacterId, isRiggedCharacter } from "../shared/characters";
-import { RIGGED_SPECS, riggedIdFor } from "../src/three/riggedFigure";
+import { FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, isLabFigure, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
+import { ANIMATION_STYLES } from "../src/three/animationStyles";
+import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { access } from "node:fs/promises";
 import { getFigure,preloadFigures } from "../src/figures/catalog";
 import {buildOptimizedFigure} from "../src/figures/optimizedFigure";
@@ -24,16 +27,138 @@ for(const source of sources){const bytes=await readFile(new URL(`../src/figures/
 
 assert.equal(isCharacterId("kenny_mccormick"),false);
 // Animierte Figuren: eigenes Register hinter den klassischen, je ein Aussehen und ein Vorschaubild.
-assert.equal(RIGGED_CHARACTERS.length,11);assert.equal(ALL_CHARACTERS.length,24);
+assert.equal(RIGGED_CHARACTERS.length,12);assert.equal(ALL_CHARACTERS.length,25);
 assert.deepEqual(ALL_CHARACTERS.slice(0,13).map(c=>c.id),CHARACTERS.map(c=>c.id),"Klassische Figuren behalten ihre Reihenfolge (Standardfigur je Platz)");
 assert.deepEqual(Object.keys(RIGGED_SPECS).sort(),RIGGED_CHARACTERS.map(c=>c.id).sort());
 for(const entry of RIGGED_CHARACTERS){
   assert.match(entry.id,/^rig_[a-z_]+$/);assert.ok(isCharacterId(entry.id)&&isRiggedCharacter(entry.id));assert.ok(!isRiggedCharacter("alpha_morty_smith"));
   await access(new URL(`../public${characterPortrait(entry.id)}`,import.meta.url));
 }
-assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,24,"Namen sind eindeutig");
+assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,25,"Namen sind eindeutig");
 // Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen einen Menschen je Farbplatz.
 assert.equal(riggedIdFor("rig_bolt",3),"rig_bolt");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_amara");assert.equal(riggedIdFor(undefined,7),"rig_amara");
+
+// Entwürfe (Wikinger Max von Claude): nur in der Galerie, weder wählbar noch in Unity; im Spiel ein Basismensch.
+const figureJs=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8");
+for(const {id} of LAB_FIGURES){
+  assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isCharacterId(id)&&!isRiggedCharacter(id),`${id}: nicht wählbar`);
+  assert.equal(riggedIdFor(id,1),"rig_amara",`${id}: im Spiel ein Basismensch`);
+  assert.ok(!figureJs.includes(id),`${id}: nicht in Unity`);
+  await access(new URL(`../public/characters/lab/${id}.png`,import.meta.url));
+  const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
+}
+assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
+
+// Eigene Modelle (Wikinger Max und Entwürfe): eigene Clips, jeder Spielzustand auf einem vorhandenen Clip, Sprungteile ohne Hüfthub.
+const maxBones:string[]=[];
+for(const [id,spec] of Object.entries(FIGURE_SPECS)){
+  if(spec.kind!=="own")continue;
+  const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
+  await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));await access(new URL(`../${spec.source.replace(/ --[a-z-]+$/,"")}`,import.meta.url));
+  const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
+  const clips=new Map(gltf.animations.map(c=>[c.name,c]));
+  for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.entries(OWN_SHOTS).filter(([shot])=>shot!=="taunt").map(([,clip])=>clip),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
+  // Hintern zeigen bringt nur der Stil Claude mit; mit den Clips des Modells (Codex) steht Max dafür.
+  assert.ok(!clips.has("taunt"),`${id}: kein eigener taunt-Clip`);
+  // Unity: dieselbe Figur mit einem Material (Kontur als zweites Material), Prefab und Zulassung in Figure.Spawn.
+  const unity=`../unity/GoldenSchmidtUnity/Assets/GSG`;
+  if(!isLabFigure(id)){
+  const unityBytes=await readFile(new URL(`${unity}/Models/${spec.file}.glb`,import.meta.url));
+  const unityJson=JSON.parse(unityBytes.subarray(20,20+unityBytes.readUInt32LE(12)).toString("utf8")) as {animations:{name:string}[];materials:{name:string}[]};
+  assert.deepEqual(unityJson.animations.map(a=>a.name).sort(),[...clips.keys()].sort(),`${id}: Unity-Clips wie in der App (node scripts/assets/build-own-figures.mjs)`);
+  assert.deepEqual(unityJson.materials.map(m=>m.name),["palette"],`${id}: Unity-Modell mit einem Material`);
+  assert.ok((await readFile(new URL(`${unity}/Models/tex/${spec.file}.png`,import.meta.url))).equals(await readFile(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url))),`${id}: Unity-Palette aktuell`);
+  await access(new URL(`${unity}/Resources/GSG/Figures/${id}.prefab`,import.meta.url));
+  assert.match(await readFile(new URL(`${unity}/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8"),new RegExp(`OwnIds = \\{[^}]*"${id}"`),`${id}: in Figure.OwnIds`);
+  }
+  assert.deepEqual(OWN_SHOWN.loops.map(state=>OWN_LOOPS[state].clip),["idle","run","air"]);
+  // Was das Modell nicht hat, steht: Dauerzustände auf idle, Einmal-Aktionen ohne eigenen Clip als kurzes Stehen.
+  for(const [state,{clip}] of Object.entries(OWN_LOOPS))assert.equal(clip,state==="jog"||state==="sprint"?"run":state==="air"?"air":"idle",`${id}: ${state}`);
+  assert.deepEqual(Object.keys(OWN_SHOTS).sort(),["jump","jumpStart","land","punch","taunt"]);
+  const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
+  assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
+  // Handytauglich: höchstens 45 000 Dreiecke. Gemalte Texturen (Gesichter der Entwürfe) weich gefiltert, Farbpaletten scharf.
+  let triangles=0;gltf.scene.traverse(o=>{if(o instanceof T.Mesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
+  assert.ok(triangles<=45000,`${id}: ${triangles} Dreiecke (höchstens 45 000)`);
+  let painted=false;gltf.scene.traverse(o=>{painted||=o.userData.paintedTexture===true;});
+  assert.equal(painted,id==="lab_max_claude"||id==="lab_max_q",`${id}: gemalte Textur`);
+  const map=new T.Texture();ownModel(gltf.scene,gltf.animations,map);
+  assert.equal(map.minFilter,painted?T.LinearMipmapLinearFilter:T.NearestFilter,`${id}: Texturfilter`);assert.equal(map.generateMipmaps,painted);
+  // Prototyp-Skelett: Bodenknochen als erstes Gelenk, drei Rückenknochen (Hals und Schultern am oberen), Daumen und Fingergruppe mit Gewichten.
+  const skinned:T.SkinnedMesh[]=[];gltf.scene.traverse(o=>{if((o as T.SkinnedMesh).isSkinnedMesh)skinned.push(o as T.SkinnedMesh);});
+  const joints=skinned[0].skeleton.bones,parentOf=(name:string)=>joints.find(b=>b.name===name)?.parent?.name;
+  assert.equal(joints[0].name,"Root",`${id}: Bodenknochen zuerst`);assert.equal(joints.length,27,`${id}: 27 Knochen`);
+  // Entwürfe auf Max' Skelett: dieselben Knochen an denselben Eltern, damit seine Clips und Stile passen (sie binden per Name).
+  const tree=joints.map(b=>`${parentOf(b.name)??"-"}>${b.name}`).sort();
+  if(id==="rig_max")maxBones.push(...tree);else if(spec.skeleton)assert.deepEqual(tree,maxBones,`${id}: Skelett von Wikinger Max`);
+  assert.equal(parentOf("Hips"),"Root");assert.equal(parentOf("UpperChest"),"Chest");
+  for(const name of ["Neck","ShoulderL","ShoulderR"])assert.equal(parentOf(name),"UpperChest",`${id}: ${name} am oberen Rückenknochen`);
+  for(const side of ["L","R"])for(const piece of ["Thumb","Fingers"]){
+    assert.equal(parentOf(piece+side),"Hand"+side);
+    const joint=joints.findIndex(b=>b.name===piece+side);
+    assert.ok(skinned.some(m=>{const si=m.geometry.attributes.skinIndex,sw=m.geometry.attributes.skinWeight;for(let i=0;i<si.count;i++)for(let k=0;k<4;k++)if(si.getComponent(i,k)===joint&&sw.getComponent(i,k)>.99)return true;return false;}),`${id}: ${piece}${side} bewegt Teile der Hand`);
+  }
+  // Hüfthöhe: der ganze Sprung hebt die Figur an, die Teile fürs Spiel nicht (die Spielphysik hebt sie schon).
+  const hip=(name:string)=>{const track=clips.get(name)!.tracks.find(t=>t.name.endsWith(".position"))!,up=[0,1,2].reduce((a,k)=>Math.abs(track.values[k])>Math.abs(track.values[a])?k:a,0);return track.values.filter((_,i)=>i%3===up);};
+  const rest=hip("idle")[0];
+  assert.ok(Math.max(...hip("jump"))>rest+.15,`${id}: ganzer Sprung hebt die Hüfte`);
+  for(const piece of ["jumpStart","air","land"])assert.ok(Math.max(...hip(piece))<=rest+1e-6,`${id}: ${piece} ohne Hüfthub`);
+  // Als Spielfigur: 1,65 groß, Füße am Boden, Blick nach +Z; Zustände ohne eigenen Clip ändern nichts.
+  const kit={own:{[spec.file]:ownModel(gltf.scene,gltf.animations,null)}} as unknown as CharacterKit;
+  const fig=riggedFigure(kit,id,0,0xff0000,1.65);assert.equal(fig.group.userData.characterId,id);
+  const box=()=>{fig.group.updateMatrixWorld(true);return new T.Box3().setFromObject(fig.group,true);},stand=box();
+  assert.ok(Math.abs(stand.max.y-stand.min.y-1.65)<.01&&Math.abs(stand.min.y)<.01,`${id}: Größe und Bodenkontakt`);
+  const hips=fig.group.getObjectByName("Hips")!,toes=fig.group.getObjectByName("ToesL")!,at=(o:T.Object3D)=>o.getWorldPosition(new T.Vector3());
+  assert.ok(at(toes).z>at(hips).z,`${id}: Blick nach +Z`);
+  const standHip=at(hips).y;
+  fig.play("jumpStart");fig.setLoop("air");for(let i=0;i<40;i++){fig.update(1/30);assert.ok(at(hips).y<=standHip+.01,`${id}: Sprung im Spiel ohne doppelte Höhe`);}
+  fig.play("land");fig.setLoop("jog");fig.update(.5);fig.setLoop("sprint",1.2);fig.update(.1);fig.play("punch");fig.update(.2);
+  // Fehlende Animationen: Klettern, Hängen, Treffer, Ausscheiden … zeigen die Stehpose (Hüfte auf Standhöhe, Füße am Boden).
+  const standing=()=>{const b=box();assert.ok(Math.abs(at(hips).y-standHip)<.03&&Math.abs(b.min.y)<.03,`${id}: steht`);};
+  for(const state of ["climb","hang","slide","push","crouchWalk","drive","dance"] as const){fig.setLoop(state,2);fig.update(.5);standing();}
+  for(const shot of ["hit","hitLight","roll","death","dash","cheer","slideStart"] as const){fig.play(shot);fig.update(.3);standing();assert.equal(fig.group.userData.animation,shot);fig.update(.5);assert.equal(fig.group.userData.animation,"dance",`${id}: nach ${shot} zurück`);}
+  let top=0;fig.setLoop("idle");fig.update(1);fig.play("jump");for(let i=0;i<40;i++){fig.update(1/30);top=Math.max(top,at(hips).y);}
+  assert.ok(top>standHip+.1,`${id}: Jubeln springt aus eigener Kraft`);
+  fig.dispose();
+
+  // Animationsstile (Galerie, node scripts/assets/build-max-styles.mjs): die Clips des Modells zuerst, dann Laborsätze aus models/lab/.
+  const styles=ANIMATION_STYLES[id as keyof typeof ANIMATION_STYLES]??[];
+  if(!styles.length)continue;
+  assert.ok(!styles[0].file&&!styles[0].byState,`${id}: erster Stil sind die Clips des Modells`);
+  const bones=new Set<string>();gltf.scene.traverse(o=>{if((o as T.Bone).isBone)bones.add(o.name);});
+  for(const style of styles.slice(1)){
+    assert.match(style.file!,/^lab\/[a-z_]+\.[a-z]+\.glb$/,`${id}/${style.id}: Datei in models/lab/ (nicht vorgeladen)`);
+    const labBytes=await readFile(new URL(`../public/models/${style.file}`,import.meta.url));
+    const lab=await new GLTFLoader().parseAsync(labBytes.buffer.slice(labBytes.byteOffset,labBytes.byteOffset+labBytes.byteLength),"");
+    const set=new Map(lab.animations.map(c=>[c.name,c]));
+    for(const clip of lab.animations)for(const track of clip.tracks)assert.ok(bones.has(track.name.split(".")[0]),`${id}/${style.id}: ${track.name} trifft einen Knochen`);
+    // Gleiche Clipnamen wie das Modell, oder (byState) jeder Spielzustand wie beim Basisskelett.
+    const wanted=style.byState?[...RIGGED_LOOPS.map(a=>a.clip as string),...RIGGED_SHOTS.map(a=>a.clip as string).filter(c=>c!=="jump")]:[...clips.keys()];
+    for(const clip of wanted)assert.ok(set.has(clip),`${id}/${style.id}: Clip ${clip}`);
+    if(!style.byState){
+      const labHip=(name:string)=>{const track=set.get(name)!.tracks.find(t=>t.name.endsWith(".position"))!,up=[0,1,2].reduce((a,k)=>Math.abs(track.values[k])>Math.abs(track.values[a])?k:a,0);return track.values.filter((_,i)=>i%3===up);};
+      assert.ok(Math.max(...labHip("jump"))>labHip("idle")[0]+.15,`${id}/${style.id}: ganzer Sprung hebt die Hüfte`);
+      for(const piece of ["jumpStart","air","land"])assert.ok(Math.max(...labHip(piece))<=labHip("idle")[0]+1e-6,`${id}/${style.id}: ${piece} ohne Hüfthub`);
+    }
+    // Als Figur: gleiche Größe wie mit den eigenen Clips, Füße am Boden; vorhandene Zustände spielen, fehlende stehen.
+    const styled=riggedFigure(kit,id,0,0xff0000,1.65,{clips:withStand(lab.animations),byState:style.byState});
+    const sb=()=>{styled.group.updateMatrixWorld(true);return new T.Box3().setFromObject(styled.group,true);},sh=styled.group.getObjectByName("Hips")!;
+    const standing=sb(),standY=at(sh).y;
+    assert.ok(Math.abs(standing.min.y)<.03&&Math.abs(standing.max.y-standing.min.y-1.65)<.06,`${id}/${style.id}: Größe und Bodenkontakt`);
+    const plays=(state:LoopState)=>{styled.setLoop(state);styled.update(.6);return Math.abs(at(sh).y-standY)>.05;};
+    if(style.byState){assert.ok(plays("crouch"),`${id}/${style.id}: Hocken senkt die Hüfte`);assert.ok(plays("drive"),`${id}/${style.id}: Fahren sitzt`);}
+    else{for(const state of ["crouch","drive","climb"] as LoopState[])assert.ok(!plays(state),`${id}/${style.id}: ${state} steht`);}
+    styled.setLoop("idle");styled.update(1);
+    for(const shot of ["punch","jumpStart","land",...(style.byState?["roll","hit"]:["hit"])] as OneShot[]){styled.play(shot);styled.update(.1);assert.equal(styled.group.userData.animation,shot,`${id}/${style.id}: ${shot}`);styled.update(3);}
+    // Hintern zeigen (Claude, auf Quaternius übertragen): Rücken nach vorn, Füße am Boden, am Ende wieder vorn.
+    assert.ok(set.has("taunt"),`${id}/${style.id}: Clip taunt`);
+    const turned=()=>{styled.group.updateMatrixWorld(true);return at(styled.group.getObjectByName("UpperLegL")!).x<at(styled.group.getObjectByName("UpperLegR")!).x;};
+    styled.play("taunt");styled.update(1.2);assert.equal(styled.group.userData.animation,"taunt");
+    assert.ok(turned(),`${id}/${style.id}: taunt dreht den Rücken nach vorn`);assert.ok(Math.abs(sb().min.y)<.05,`${id}/${style.id}: taunt mit Füßen am Boden`);
+    styled.update(2);styled.update(.5);assert.ok(!turned(),`${id}/${style.id}: taunt endet wieder vorn`);
+    styled.dispose();
+  }
+}
 for(const entry of CHARACTERS){
   const data=getFigure(entry.id),snapshot=JSON.stringify(data),built=buildFigure({...data.visual,height:.8},{useGeometryCache:false});
   const box=new T.Box3().setFromObject(built.root);
@@ -85,6 +210,21 @@ assert.equal(base.visual.palette!.shirt,"#000000");assert.equal(resolved.animati
 assert.throws(()=>resolveFigure({...variant,baseId:"missing"},{base},{},{}));
 assert.throws(()=>validateFigure({cardId:"bad",visual:{parts:[{id:"a",shape:"group",parent:"b"},{id:"b",shape:"group",parent:"a"}]}}));
 assert.throws(()=>validateFigure({cardId:"bad",visual:{parts:[]},animations:{bad:{duration:1,tracks:[{part:"missing",prop:"pos.x",keys:[[0,0],[1,1]]}]}}}));
+// Gemeinsamer Satz (anims.glb, auch Bolt und Glubschi): jeder Spielzustand genau einmal; Hintern zeigen
+// sind Posen von Claude auf dem Quaternius-Skelett: umdrehen, vorbeugen mit Füßen am Boden, zurück nach vorn.
+{
+  const bytes=await readFile(new URL("../public/models/anims.glb",import.meta.url));
+  const anims=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
+  assert.deepEqual(anims.animations.map(c=>c.name).sort(),[...RIGGED_LOOPS.map(a=>a.clip as string).filter(c=>c!=="hang"),...RIGGED_SHOTS.map(a=>a.clip as string).filter(c=>c!=="jump")].sort());
+  const clip=anims.animations.find(c=>c.name==="taunt")!;
+  assert.ok(Math.abs(clip.duration-2.8)<.01,"taunt: 2,8 s");
+  for(const track of clip.tracks)assert.ok(anims.scene.getObjectByName(track.name.split(".")[0]),`taunt: ${track.name} trifft einen Knochen`);
+  const mixer=new T.AnimationMixer(anims.scene);mixer.clipAction(clip).play();
+  const pose=(t:number)=>{mixer.setTime(t);anims.scene.updateMatrixWorld(true);const p=(n:string)=>anims.scene.getObjectByName(n)!.getWorldPosition(new T.Vector3());return {turned:p("thigh_l").x<p("thigh_r").x,torso:p("spine_03").y-p("pelvis").y,feet:Math.max(p("foot_l").y,p("foot_r").y)};};
+  const start=pose(0),bent=pose(1.3),end=pose(2.79);
+  assert.ok(!start.turned&&bent.turned&&!end.turned,"taunt: umdrehen und zurück");
+  assert.ok(bent.torso<start.torso*.6,"taunt: vorgebeugt");assert.ok(bent.feet<.2,"taunt: Füße am Boden");
+}
 console.log(`Figuren: ${CHARACTERS.length} Modelle, Hierarchien, Größen, Animationen und Varianten geprüft.`);
 
 // Clips whose last keyframe is non-neutral still blend back without snapping.

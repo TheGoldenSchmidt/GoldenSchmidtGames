@@ -17,6 +17,12 @@ export function resultStatements(room: RoomState, owner: string): InStatement[] 
     case "kribbeln":
       if (!room.kribbelnGame?.finished) return [];
       participants = room.kribbelnGame.order; winners = room.kribbelnGame.winners; break;
+    case "reihen-spiel":
+      if (room.reihenGame?.phase !== "finished") return [];
+      participants = room.reihenGame.order; winners = room.reihenGame.winner ? [room.reihenGame.winner] : []; break;
+    case "fuenf-wege":
+      if (room.wegeGame?.phase !== "finished") return [];
+      participants = room.wegeGame.order; winners = room.wegeGame.seriesWinner ? [room.wegeGame.seriesWinner] : []; break;
     default:
       if (room.partyGame?.phase !== "finished") return [];
       participants = room.partyGame.players.filter(player => !player.bot).map(player => player.id);

@@ -6,6 +6,8 @@ import type { SnowGame } from "../shared/matches/snowball";
 import type { LavaGame } from "../shared/matches/floorIsLava";
 import type { LavaHostGame } from "../shared/matches/lavaHost";
 import type { ParcoursGame } from "../shared/matches/parcours";
+import type { FightGame } from "../shared/matches/schulterkampf";
+import { matchModule } from "../shared/matches/framework";
 
 /**
  * Unity as the rendering of a room's match: the room authority keeps computing with the rules
@@ -16,8 +18,10 @@ import type { ParcoursGame } from "../shared/matches/parcours";
 export const UNITY_MATCH_URL = "/unity/spiele/index.html?spiel=online";
 
 /** Match modules with a Unity rendering → game id in the Unity build (`GameSwitch`). */
-export const UNITY_MATCH_SCENES: Readonly<Record<string, string>> = { tanks: "tanks", tankview: "tanks", sumo: "sumo", bumpercars: "bumpercars", bombs: "bombs", snowball: "snowball", lava: "lava", lavahost: "lava", tuerenlotto: "tuerenlotto", kreiselkurs: "kreiselkurs", standhaft: "standhaft" };
+export const UNITY_MATCH_SCENES: Readonly<Record<string, string>> = { tanks: "tanks", tankview: "tanks", sumo: "sumo", bumpercars: "bumpercars", bombs: "bombs", snowball: "snowball", lava: "lava", lavahost: "lava", tuerenlotto: "tuerenlotto", kreiselkurs: "kreiselkurs", standhaft: "standhaft", schulterkampf: "schulterkampf", schulterkampfvoll: "schulterkampf" };
 export const hasUnityMatch = (matchId: string) => matchId in UNITY_MATCH_SCENES;
+/** Unity scenes held sideways (the app's match stage turns the same way, see matches.css). */
+export const isLandscapeUnityMatch = (matchId: string) => UNITY_MATCH_SCENES[matchId] === "schulterkampf";
 
 export interface UnityMessage { type: string; yaw?: number; kind?: string; value?: number; x?: number; y?: number; ax?: number; ay?: number; ha?: boolean; hb?: boolean; snap?: object }
 type Listener = (message: UnityMessage) => void;
@@ -36,7 +40,9 @@ class UnityStage {
     if (message.type === "ready") this.ready = true;
     for (const listener of this.listeners) listener(message);
   }
-  show(on: boolean) { this.frame?.parentElement?.classList.toggle("is-shown", on); if (!on) this.interactive(false); }
+  show(on: boolean) { this.frame?.parentElement?.classList.toggle("is-shown", on); if (!on) { this.interactive(false); this.landscape(false); } }
+  /** Held sideways (Super Schulterkampf): in portrait the frame turns by 90° like the app's match stage. */
+  landscape(on: boolean) { this.frame?.parentElement?.classList.toggle("is-landscape", on); }
   /** Unity's own HUD takes the touches (the app layer above lets them through). */
   interactive(on: boolean) { this.frame?.parentElement?.classList.toggle("is-interactive", on); }
 }
@@ -200,7 +206,27 @@ export function unityParcoursSnapshot(s: MatchState) {
   };
 }
 
+/**
+ * Super Schulterkampf (schulterkampf.ts): the whole rules state, fighters in seat order, so the
+ * scene can load it into its C# copy of the rules (FightSim) and predict the own fighter ahead.
+ * Ids stay strings (the bots' salt hashes them); `limit` is the match length in ms.
+ */
+export function unitySchulterkampfSnapshot(s: MatchState) {
+  const g = s.game as FightGame;
+  return {
+    type: "snap", time: s.time, done: s.done, endAt: g.endAt, limit: matchModule(s.id).meta.seconds * 1000, lives: g.lives, nextId: g.nextId,
+    decided: g.decided, winner: g.winner ?? "",
+    fighters: s.players.map(p => {
+      const b = g.players[p.id];
+      return { ...b, usedA: p.usedA, usedB: p.usedB, usedN: p.usedN, gone: p.gone, hitIds: [...b.hitIds], queue: b.queue.map(q => ({ ...q })) };
+    }),
+    items: g.items.map(i => ({ ...i })),
+    shots: g.shots.map(x => ({ ...x })),
+    events: unityEvents(s)
+  };
+}
+
 export const UNITY_SNAPSHOTS: Readonly<Record<string, (s: MatchState) => object | undefined>> = {
   tanks: unityTankSnapshot, sumo: unityRingSnapshot, bumpercars: unityRingSnapshot, bombs: unityBombSnapshot, snowball: unitySnowSnapshot, lava: unityLavaSnapshot,
-  tuerenlotto: unityParcoursSnapshot, kreiselkurs: unityParcoursSnapshot, standhaft: unityParcoursSnapshot
+  tuerenlotto: unityParcoursSnapshot, kreiselkurs: unityParcoursSnapshot, standhaft: unityParcoursSnapshot, schulterkampf: unitySchulterkampfSnapshot
 };

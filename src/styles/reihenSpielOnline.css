@@ -1,0 +1,47 @@
+/* Online-Fassung von Das Reihen Spiel. Spielfläche und Bedienelemente kommen aus
+   src/richs-universe/experiments/das-reihen-spiel/dasReihenSpiel.css; hier nur die Duellleiste. */
+.reihen-online__duel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 6px;
+}
+.reihen-online__seat {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 7px;
+  border: 1px solid #d6c6b0;
+  border-radius: 12px;
+  background: #fff9ec;
+}
+/* Rider colours from the Burgfeld: bronze in front (this phone), slate opposite. */
+.reihen-online__seat--bronze { border-left: 5px solid #97653a; }
+.reihen-online__seat--schiefer { flex-direction: row-reverse; border-right: 5px solid #495970; text-align: right; }
+.reihen-online .reihen-online__seat .character-avatar { flex: 0 0 34px; width: 34px; height: 38px; border-radius: 8px; }
+.reihen-online__seat > span:last-child { display: grid; gap: 1px; min-width: 0; }
+.reihen-online__seat strong {
+  overflow: hidden;
+  color: #312438;
+  font-size: .86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reihen-online__seat small { color: var(--quiet); font-size: .7rem; line-height: 1.25; }
+.reihen-online__seat.is-away { border-style: dashed; }
+.reihen-online__seat.is-away small { color: #8a2f2a; font-weight: 600; }
+.reihen-online__tally {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  color: #312438;
+}
+.reihen-online__tally strong { font: 400 1.45rem/1 var(--iw-font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reihen-online__tally small { color: var(--quiet); font-size: .66rem; }
+@media (max-width: 360px) {
+  .reihen-online .reihen-online__seat .character-avatar { display: none; }
+}

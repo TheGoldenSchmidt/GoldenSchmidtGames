@@ -15,8 +15,8 @@ export const CLASSIC_CHARACTERS = [
   {id:"alpha_korvo",name:"Korvo",color:"#79b8de"}
 ] as const;
 /**
- * Animierte Figuren mit Skelett (Quaternius, CC0, und eigene Entwürfe); Aussehen in
- * src/three/riggedFigure.ts. Langfristig lösen sie die klassischen Figuren ab.
+ * Animierte Figuren mit Skelett (Quaternius, CC0, eigene Entwürfe und eigene Modelle wie
+ * Wikinger Max); Aussehen in src/three/riggedFigure.ts. Langfristig lösen sie die klassischen Figuren ab.
  */
 export const RIGGED_CHARACTERS = [
   {id:"rig_jonas",name:"Jonas",color:"#b98a5e"},
@@ -29,7 +29,8 @@ export const RIGGED_CHARACTERS = [
   {id:"rig_lil_schmidt",name:"Lil Schmidt",color:"#8a7dff"},
   {id:"rig_kiki_komet",name:"Kiki Komet",color:"#ff86c8"},
   {id:"rig_bolt",name:"Bolt",color:"#9fb3c8"},
-  {id:"rig_glubschi",name:"Glubschi",color:"#57e4cb"}
+  {id:"rig_glubschi",name:"Glubschi",color:"#57e4cb"},
+  {id:"rig_max",name:"Wikinger Max",color:"#a98ae3"}
 ] as const;
 export const CHARACTERS = [...CLASSIC_CHARACTERS, ...RIGGED_CHARACTERS] as const;
 export type ClassicCharacterId=typeof CLASSIC_CHARACTERS[number]["id"];

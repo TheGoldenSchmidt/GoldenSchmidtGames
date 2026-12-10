@@ -6,7 +6,7 @@
  */
 export const UNITY_BUILD = "/unity/spiele/index.html";
 /** Shown once above the Unity list. */
-export const UNITY_LOAD_NOTE = "Gegen Bots auf diesem Handy. Der erste Start braucht Internet und lädt ca. 12 MB, danach kommen alle Spiele aus dem Cache.";
+export const UNITY_LOAD_NOTE = "Gegen Bots auf diesem Handy. Der erste Start braucht Internet und lädt ca. 13 MB, danach kommen alle Spiele aus dem Cache.";
 export const UNITY_GAME_CATALOG = [
   { id: "parcours", name: "Parcours-Probelevel", text: "15 Stationen mit allen Hindernisarten, gebaut in Unity.", note: "Allein" },
   { id: "lava", name: "Floor is Lava", text: "Drei Etagen über der Lava gegen drei Bots, gebaut in Unity.", note: "Gegen Bots" },
@@ -20,7 +20,8 @@ export const UNITY_GAME_CATALOG = [
   { id: "kreiselkurs", name: "Kreiselkurs", text: "Parcours-Lauf: Drehbalken, fahrende Inseln, Wippen und das Rührwerk.", note: "Gegen Bots" },
   { id: "standhaft", name: "Standhaft", text: "Weiche zwei Drehbalken aus und bleib auf den Fallklappen als Letzte stehen.", note: "Gegen Bots" },
   // Im Raum (Partien, Freies Minispiel, „Allein mit Bots“) wählt der Host Unity oder Web; hier die lokalen C#-Fassungen zum Testen.
-  { id: "tanks", name: "Tank Trouble", text: "Nutze Abpraller und spreng Ziegelmauern im Panzerlabyrinth.", note: "Gegen Bots" }
+  { id: "tanks", name: "Tank Trouble", text: "Nutze Abpraller und spreng Ziegelmauern im Panzerlabyrinth.", note: "Gegen Bots" },
+  { id: "schulterkampf", name: "Super Schulterkampf", text: "Plattform-Prügelei auf der Schulterinsel mit Waffen vom Himmel, Handy quer.", note: "Gegen Bots" }
   // Neue Einträge mit `pendingBuild: true` erst zusammen mit dem WebGL-Build freischalten, damit die Galerie keine fehlenden Szenen startet.
 ] as const;
 

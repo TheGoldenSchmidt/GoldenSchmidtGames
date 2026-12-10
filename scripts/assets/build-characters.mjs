@@ -7,7 +7,8 @@
  *                            separately from public/models/tex, see the .py script)
  * - hair_<name>.glb          hairstyles skinned to the same 65-bone skeleton
  * - anims.glb                the clips used by the games (Universal Animation
- *                            Library 1 and 2) on a bare skeleton
+ *                            Library 1 and 2) on a bare skeleton, plus the taunt
+ *                            keyed by Claude (max-animation-styles.mjs, kitTaunt)
  *
  * Separate files keep bone names unique, so every clip binds to every figure by
  * name. Run: node scripts/assets/build-characters.mjs
@@ -17,6 +18,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { kitTaunt } from "./max-animation-styles.mjs";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
 globalThis.ProgressEvent ??= class extends Event { constructor(type, init = {}) { super(type); Object.assign(this, init); } };
@@ -121,6 +123,8 @@ for (const [source, name] of Object.entries(CLIPS)) {
 const rig = libraries[0].scene.clone(true);
 rig.traverse(o => { if (o.isMesh) o.visible = false; });
 const bones = new T.Group(); rig.traverse(o => { if (o.isBone && !o.parent?.isBone) bones.add(o.clone(true)); });
+// Turn round and wiggle the bottom: no library clip, keyed as poses on the same skeleton.
+clips.push(thin(kitTaunt(bones, clips)));
 report.push(await write("anims.glb", bones, clips));
 
 // The earlier single-file prototype figure is replaced.

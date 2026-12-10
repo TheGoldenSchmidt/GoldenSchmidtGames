@@ -1,0 +1,51 @@
+/* Online-Fassung von Die Fünf Wege. Gestaltung und Feldkarte kommen aus
+   src/richs-universe/experiments/die-fuenf-wege/feldkarte.css und auswertung.css;
+   hier nur Ergänzungen für zwei Handys: Namen, Warte- und Fehlerhinweise sowie
+   Tippflächen von mindestens 44 px. */
+.ru-feldkarte.wege-online {
+  .realm-names small {
+    max-width: 9em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .turn-line {
+    min-height: 44px;
+    text-align: center;
+  }
+  .reveal-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .reveal-status strong,
+  .reveal-status span {
+    flex-basis: 100%;
+  }
+  .wege-online__skip {
+    margin-top: 4px;
+  }
+  .lane-rank select,
+  .lane-rank button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .wege-online__wait {
+    margin: 16px 0 0;
+    color: var(--muted);
+  }
+  .wege-online__error {
+    margin: 8px 0;
+    padding: 8px 10px;
+    color: var(--rubric);
+    font-weight: bold;
+    border: 1px solid var(--rubric);
+    background: var(--sheet);
+  }
+  @media (max-width: 680px) {
+    .map-zoom button {
+      min-height: 44px;
+    }
+  }
+}

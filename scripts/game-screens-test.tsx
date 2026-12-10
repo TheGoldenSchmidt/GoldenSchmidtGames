@@ -1,3 +1,4 @@
+import { register } from "node:module";
 import { boardWalking } from "../src/lib/boardMotion";
 import {boardGame} from "./party-fixtures";
 import assert from "node:assert/strict";
@@ -24,8 +25,20 @@ import { PartyMini } from "../src/components/PartyMini";
 import { ACTION_MINI_IDS } from "../shared/partyArena";
 import { MATCH_IDS, MATCH_MODULES } from "../shared/matches/framework";
 import { LocalSetupScreen } from "../src/screens/LocalSetupScreen";
+import { ReihenSpielGameScreen } from "../src/screens/ReihenSpielGameScreen";
+import { createWegeGame, finishWegeTactic, moveWegeFigure, nextWegeGame, placeWege, publicWege, type Piece, type WegeGame } from "../shared/fuenfWege";
+import { GameCardFace } from "../src/components/GameCardFace";
+import { getGame } from "../shared/games";
+import { chooseReihenRps, continueReihen, createReihenGame, placeReihenLines, publicReihen, revealReihenLine, type ReihenGame } from "../shared/reihenSpiel";
 import { MinigameSettings } from "../src/components/MinigameSettings";
 import { applyPartyAction } from "../shared/party";
+
+// Richs Feldkarte bindet Drucke (webp) und CSS ein; außerhalb von Vite liefert dieser Lader nur die Adresse.
+register("data:text/javascript," + encodeURIComponent(`export async function load(url, context, next) {
+  if (/\\.(css|webp|png)$/.test(url)) return { format: "module", shortCircuit: true, source: "export default " + JSON.stringify(url) + ";" };
+  return next(url, context);
+}`));
+const { FuenfWegeGameScreen } = await import("../src/screens/FuenfWegeGameScreen");
 
 const players = [{ id: "a", name: "Anna" }, { id: "b", name: "Ben" }];
 // tsx verwendet außerhalb des Vite-Builds den klassischen JSX-Laufzeitpfad.
@@ -129,8 +142,86 @@ const localSetup=renderToString(<LocalSetupScreen onTest={exit} onBack={exit} on
 // Party modes appear only in the bot section: each human still plays on an own device, bots fill the other places.
 // Bot games first, then the shared-phone table games.
 const botSection=localSetup.indexOf("Allein mit Bots"),tableSection=localSetup.indexOf("Ein Handy für alle");assert.ok(botSection>=0&&botSection<tableSection&&tableSection<localSetup.indexOf("Kribbeln"));
-for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt"]){const card=`<strong>${name}</strong>`;assert.ok(localSetup.indexOf(card)>botSection&&localSetup.indexOf(card)<tableSection,name);assert.equal(localSetup.split(card).length,2,`${name} genau einmal`);}
-assert.equal((localSetup.match(/1–5 Bots/g)??[]).length,4);assert.doesNotMatch(localSetup,/Minispiele testen/);
+for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt","Super Schulterkampf"]){const card=`<strong>${name}</strong>`;assert.ok(localSetup.indexOf(card)>botSection&&localSetup.indexOf(card)<tableSection,name);assert.equal(localSetup.split(card).length,2,`${name} genau einmal`);}
+assert.equal((localSetup.match(/1–5 Bots/g)??[]).length,5);assert.doesNotMatch(localSetup,/Minispiele testen/);
+assert.doesNotMatch(localSetup,/Das Reihen Spiel/,"Das Reihen Spiel für ein Handy liegt in Rich’s Universe");
+// Das Reihen Spiel online: Annas Sicht in jeder Phase, Bens Aufstellung bleibt verdeckt.
+{
+  assert.match(renderToString(<GameCardFace game={getGame("reihen-spiel")}/>).replaceAll("<!-- -->",""),/2 Spieler · Taktik/);
+  assert.match(renderToString(<GameCardFace game={getGame("durak")}/>).replaceAll("<!-- -->",""),/2–6 Spieler · Karten/);
+  const view=(game:ReihenGame)=>{const reihenRoom=structuredClone(room);reihenRoom.config={gameId:"reihen-spiel",playerCount:2,reihenLevel:game.level};reihenRoom.reihenGame=publicReihen(game,"a");
+    return renderToString(<ReihenSpielGameScreen profile={profile} initialRoom={reihenRoom} onExit={exit} onLobby={exit}/>).replaceAll("<!-- -->","");};
+  let game=createReihenGame(players,2);
+  let html=view(game);
+  assert.match(html,/Figuren verteilen/);assert.match(html,/Figuren für Durchgang 1/);assert.match(html,/Ben stellt gleichzeitig/);assert.match(html,/Aufstellung verdecken/);
+  assert.match(html,/>Du</);assert.match(html,/Stellt auf/);assert.match(html,/Gewonnene Linien: du 0, Ben 0/);
+  game=placeReihenLines(game,"b",[9,2,1]);
+  assert.match(view(game),/Aufstellung verdeckt/,"Ben ist fertig");
+  game=placeReihenLines(game,"a",[2,2,2]);
+  html=view(game);assert.match(html,/Beide stehen bereit/);assert.match(html,/Linie 1 enthüllen/);assert.doesNotMatch(html,/Figuren von Ben/);
+  game=revealReihenLine(game,"a",1,0);
+  html=view(game);assert.match(html,/Deine Figuren: 2\. Figuren von Ben: 9\./);assert.match(html,/Ben gewinnt<\/strong> die Linie\. 7 Figuren bleiben übrig/);assert.match(html,/Linie 2 enthüllen/);
+  game=revealReihenLine(revealReihenLine(game,"b",1,1),"b",1,2);
+  html=view(game);assert.match(html,/Durchgang 2 vorbereiten/);assert.match(html,/deine übrigen 7 Figuren/);
+  game=continueReihen(game,"a",1);
+  html=view(game);assert.match(html,/Durchgang 2 von 2/);assert.match(html,/bleiben dir 7 Figuren/);assert.doesNotMatch(html,/Figuren für Durchgang 1/);
+  let tie=createReihenGame(players,1);tie=placeReihenLines(placeReihenLines(tie,"a",[5,5,3]),"b",[5,5,3]);
+  for(let line=0;line<3;line++)tie=revealReihenLine(tie,"a",1,line);
+  tie=continueReihen(tie,"a",1);
+  html=view(tie);assert.match(html,/Schere, Stein, Papier/);assert.match(html,/aria-label="Deine geheime Wahl"/);
+  tie=chooseReihenRps(tie,"b","Stein");
+  assert.match(view(tie),/Hat gewählt/);assert.doesNotMatch(view(tie),/Ben.{0,40}Stein/);
+  tie=chooseReihenRps(tie,"a","Papier");
+  html=view(tie);assert.match(html,/Du gewinnst!/);assert.match(html,/Stichentscheid hast du Papier gewählt, Ben Stein/);assert.match(html,/Zurück zur Lobby/);
+}
+assert.doesNotMatch(localSetup,/Die Fünf Wege/,"Die Fünf Wege für ein Handy liegt in Rich’s Universe");
+// Die Fünf Wege online: Annas Sicht in jeder Phase, Bens Armee bleibt bis zum Aufdecken verdeckt.
+{
+  assert.match(renderToString(<GameCardFace game={getGame("fuenf-wege")}/>).replaceAll("<!-- -->",""),/2 Spieler · Taktik/);
+  const view=(game:WegeGame,id="a")=>{const wegeRoom=structuredClone(room);wegeRoom.config={gameId:"fuenf-wege",playerCount:2,wegeFormat:game.format};wegeRoom.wegeGame=publicWege(game,id);
+    return renderToString(<FuenfWegeGameScreen profile={{id,username:id==="a"?"Anna":"Ben"}} initialRoom={wegeRoom} onExit={exit} onLobby={exit}/>).replaceAll("<!-- -->","");};
+  const army=(placed:Record<number,Piece>)=>Array.from({length:25},(_,i)=>placed[i]??null);
+  const anna=army({0: "N", 1: "N", 2: "N", 3: "B", 4: "guard", 5: "dummyN", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "dummyS", 18: "I", 20: "A", 23: "flag", 24: "captain"});
+  const ben=army({0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 14: "flag", 15: "dummyS", 16: "A", 17: "captain", 18: "I", 20: "N", 21: "N", 22: "N", 23: "dummyN", 24: "guard"});
+  let game=createWegeGame(players,3);
+  let html=view(game);
+  assert.match(html,/class="ru-feldkarte wege-online"/,"Gestaltung aus Richs Feldkarte");
+  assert.match(html,/Armee aufstellen/);assert.match(html,/0 \/ 17 Figuren/);assert.match(html,/Ben stellt gleichzeitig auf/);
+  assert.match(html,/disabled="">Aufstellung bestätigen/);assert.match(html,/Bronze<small>Du<\/small>/);assert.match(html,/Schiefer<small>Ben<\/small>/);
+  assert.match(html,/Best of 3 · Partie 1 · Seriensiege 0 : 0/);assert.match(html,/Planungsphase/);assert.match(html,/links einsetzen/);
+  assert.match(html,/Adliger Ritter, 3 verfügbar/);
+  assert.equal((html.match(/<select aria-label="Bronze, Priorität für Weg [IV]+"/g)??[]).length,5,"Prioritäten an jedem Weg");
+  assert.match(html,/data-detail="0"/,"Auf schmalen Handys zuerst die eigene Seite");
+  assert.match(view(game,"b"),/rechts einsetzen/);
+  game=placeWege(game,"b",1,ben,[5,4,3,2,1]);
+  html=view(game);assert.match(html,/Ben hat die Aufstellung verdeckt/);
+  assert.equal((html.match(/Schiefer, Weg \d, Feld \d, verdeckt/g)??[]).length,25,"Bens Armee bleibt verdeckt");
+  assert.match(html,/Schiefer, Priorität für Weg I verdeckt/);
+  game=placeWege(game,"a",1,anna,[2,3,1,5,4]);
+  html=view(game);
+  assert.match(html,/Taktikpause/);assert.match(html,/Taktikzug abschließen/);assert.match(html,/Figur bewegen \(2\)/);assert.match(html,/Prioritäten tauschen \(1\)/);
+  assert.match(html,/Schiefer, Weg 1, Feld 1, Ritter, aufgedeckt/);assert.match(html,/Schiefer, Weg 1, Feld 4, verdeckt/);
+  assert.match(html,/Schiefer, Priorität für Weg I 5/,"Bens Prioritäten sind in der Taktikpause sichtbar");
+  assert.doesNotMatch(html,/Armee aufstellen/);
+  game=moveWegeFigure(game,"a",1,3,8);
+  html=view(game);assert.match(html,/Figur bewegen \(1\)/);assert.match(html,/Bronze, Weg 2, Feld 4, Bannerträger/);
+  assert.match(view(game,"b"),/Bronze, Weg 2, Feld 4, verdeckt/,"Ben sieht die Bewegung nicht");
+  game=finishWegeTactic(game,"a",1);
+  assert.match(view(game),/Taktikzug abgeschlossen\.<\/strong> Warte auf Ben/);
+  assert.match(view(game,"b"),/Anna hat den Taktikzug abgeschlossen/);
+  game=finishWegeTactic(game,"b",1);
+  html=view(game);
+  assert.match(html,/Ben gewinnt die Partie/);assert.match(html,/Bereit für Partie 2/);assert.match(html,/<b>5<\/b>Bronze/);assert.match(html,/<b>6<\/b>Schiefer/);
+  assert.match(html,/Auswertung/);assert.match(html,/Seriensiege 0 : 1/);assert.match(html,/Feldkarte ansehen/);
+  assert.match(view(game,"b"),/Du gewinnst die Partie/);
+  game=nextWegeGame(game,"a",1);
+  assert.match(view(game),/Warte auf Ben\. Partie 2 beginnt/);
+  assert.match(view(game,"b"),/Anna ist bereit für Partie 2/);
+  let single=createWegeGame(players,1);
+  single=placeWege(placeWege(single,"a",1,ben,[1,2,3,4,5]),"b",1,anna,[1,2,3,4,5]);
+  single=finishWegeTactic(finishWegeTactic(single,"a",1),"b",1);
+  html=view(single);assert.match(html,/Du gewinnst die Serie/);assert.match(html,/Zurück zur Lobby/);assert.doesNotMatch(html,/Bereit für Partie/);
+}
 for(const mode of ["free-minigame","goldenschmidt"] as const) {
   room.config.gameId=mode;room.partyGame=createPartyGame(players,undefined,true,123,100000,mode,{rounds:1,miniId:"dash"});
   const start=renderToString(<PartyGameScreen profile={profile} initialRoom={room} onExit={exit}/>);

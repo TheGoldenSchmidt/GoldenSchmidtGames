@@ -17,7 +17,8 @@ namespace GSG
             { "sumo", "SumoSmash" }, { "bumpercars", "BumperMayhem" }, { "bombs", "BombArena" },
             { "snowball", "Schneeballschlacht" }, { "tower", "TowerTumble" }, { "towersurvival", "TowerSurvival" },
             { "tuerenlotto", "Tuerenlotto" }, { "kreiselkurs", "Kreiselkurs" },
-            { "standhaft", "Standhaft" }, { "tanks", "TankTrouble" }
+            { "standhaft", "Standhaft" }, { "tanks", "TankTrouble" },
+            { "schulterkampf", "Schulterkampf" }
         };
 
         void Start()

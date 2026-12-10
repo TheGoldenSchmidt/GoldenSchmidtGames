@@ -6,12 +6,12 @@ import type { MatchId } from "./matches/framework";
  * stays one entry; a view only changes rules where it changes what a player may know
  * (Tank Trouble: in 3rd and 1st person every device only sees what its own tank sees).
  */
-export type MiniView = "top" | "third" | "first";
+export type MiniView = "top" | "third" | "first" | "side";
 /** "unity-host" (pilot, Floor is Lava): the host's Unity scene simulates the match for everyone; online only. */
 export type MiniRenderer = "unity" | "unity-host" | "web";
 export interface MiniLook { renderer: MiniRenderer; view: MiniView }
 
-export const VIEW_NAMES: Record<MiniView, string> = { top: "Draufsicht", third: "3rd Person", first: "1st Person" };
+export const VIEW_NAMES: Record<MiniView, string> = { top: "Draufsicht", third: "3rd Person", first: "1st Person", side: "Seitenansicht" };
 export const RENDERER_NAMES: Record<MiniRenderer, string> = { unity: "Unity", "unity-host": "Unity · Host rechnet", web: "Web" };
 
 /**
@@ -27,7 +27,9 @@ export const MINI_LOOKS: Readonly<Record<string, Partial<Record<MiniRenderer, re
   lava: { unity: ["third", "top"], web: ["third"], "unity-host": ["third", "top"] },
   tuerenlotto: { unity: ["third"], web: ["third"] },
   kreiselkurs: { unity: ["third"], web: ["third"] },
-  standhaft: { unity: ["third", "top"], web: ["third"] }
+  standhaft: { unity: ["third", "top"], web: ["third"] },
+  schulterkampf: { unity: ["side"], web: ["side"] },
+  schulterkampfvoll: { unity: ["side"], web: ["side"] }
 };
 
 /** Match modules that only are a view of another minigame: never drawn or chosen on their own. */

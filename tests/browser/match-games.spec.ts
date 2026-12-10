@@ -17,6 +17,7 @@ import type { TowerGame } from "../../shared/matches/towerTumble";
 import type { HookGame } from "../../shared/matches/hookWars";
 import type { RacerGame } from "../../shared/matches/neonRacer";
 import type { SnowGame } from "../../shared/matches/snowball";
+import type { FightGame } from "../../shared/matches/schulterkampf";
 import { CHARACTERS } from "../../shared/characters";
 import { miniPool } from "../../shared/minigameCatalog";
 
@@ -930,6 +931,43 @@ test("Schneeballschlacht-Übungsrunde: Kamera startet hinter der Figur mit Blick
   await page.screenshot({ path: testInfo.outputPath("snow-practice-lock.png") });
   if (center) await page.mouse.up();
 });
+
+test("Super Schulterkampf – Web: im Hochformat quer gedreht, Stick nach rechts läuft rechts, Angriff und Sprung zählen", async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "schulterkampf" });
+  try {
+    await page.getByRole("group", { name: "Variante" }).getByRole("button", { name: /Web/ }).tap();
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
+    const game = page.locator(".match-game--schulterkampf");
+    await expect(game).toBeVisible();
+    // Portrait turns the game by 90°: laid out in landscape, its width runs down the screen.
+    const view = page.viewportSize()!;
+    expect(await game.evaluate(el => [el.offsetWidth, el.offsetHeight])).toEqual([view.height, view.width]);
+    expect(await game.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).b)).toBeCloseTo(1);
+    const match = async () => (await session.state()).partyGame!.mini!.match as MatchState<FightGame>;
+    const own = async () => (await match()).players.find(p => p.id === session.ids[0])!;
+    // Right in the turned game is down on the screen.
+    const stick = (await page.getByRole("group", { name: "Bewegungsstick" }).boundingBox())!;
+    await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2); await page.mouse.down();
+    await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2 + 45, { steps: 3 });
+    await expect.poll(async () => (await own()).input.x, { timeout: 3000 }).toBeGreaterThan(.7);
+    expect(Math.abs((await own()).input.y)).toBeLessThan(.3);
+    await page.mouse.up();
+    const before = await own();
+    await page.getByRole("button", { name: "Angriff", exact: true }).tap();
+    await expect.poll(async () => (await own()).usedA, { timeout: 3000 }).toBeGreaterThan(before.usedA);
+    await page.getByRole("button", { name: "Sprung", exact: true }).tap();
+    await expect.poll(async () => (await own()).usedN, { timeout: 3000 }).toBeGreaterThan(before.usedN);
+    await page.screenshot({ path: testInfo.outputPath("schulterkampf-web.png") });
+    await session.action({ type: "finish" }, session.ids[1]);
+    await expect(page.getByRole("heading", { name: "Euer Ergebnis", exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Schneeballschlacht 3D (${motion}): Zielen zeigt die Wurflinie, Loslassen wirft, Antippen formt und wirft`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: motion });

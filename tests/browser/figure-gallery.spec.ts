@@ -1,0 +1,217 @@
+import { test, expect } from "@playwright/test";
+import { loginTestOwner } from "./account-session";
+
+test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Animationen und Rückkehr", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const chest = page.getByRole("button", { name: "Figurengalerie öffnen" });
+
+  // Guests see the painting only; the chest is no control for them.
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /Lokal spielen/ })).toBeVisible();
+  await expect(chest).toHaveCount(0);
+
+  await loginTestOwner(page.request);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "GoldenSchmidtGames", exact: true })).toBeVisible();
+  // The touch area lies on the painted chest: right half of the island, below the crest.
+  const island = (await page.locator(".expedition-island").boundingBox())!, spot = (await chest.boundingBox())!;
+  expect(spot.width).toBeGreaterThanOrEqual(44);
+  expect(spot.height).toBeGreaterThanOrEqual(44);
+  expect(spot.x).toBeGreaterThan(island.x + island.width * .5);
+  expect(spot.x + spot.width).toBeLessThanOrEqual(island.x + island.width + 1);
+  await chest.tap();
+
+  await expect(page.getByRole("heading", { name: "Figurengalerie", exact: true })).toBeVisible();
+  const stage = page.getByRole("img", { name: /^3D-Ansicht/ });
+  await expect(stage).toHaveAttribute("data-webgl", "ready");
+  await expect(stage).toHaveAttribute("data-character", "rig_mc_goldie");
+  await expect(stage).toHaveAttribute("data-loop", "idle");
+  await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
+  const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
+  await expect(picks).toHaveCount(14);
+  await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
+  await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
+  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
+  await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
+  // Zoom: buttons step towards the face, two fingers pinch.
+  const zoomIn = page.getByRole("button", { name: "Heranzoomen" }), zoomOut = page.getByRole("button", { name: "Herauszoomen" });
+  await expect(stage).toHaveAttribute("data-zoom", "1.00");
+  await expect(zoomOut).toBeDisabled();
+  await zoomIn.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "1.80");
+  await zoomOut.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "1.00");
+  const box = (await stage.boundingBox())!, cx = box.x + box.width / 2, cy = box.y + box.height / 2, cdp = await page.context().newCDPSession(page);
+  const fingers = (type: "touchStart" | "touchMove" | "touchEnd", apart: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ id: 1, x: cx - apart, y: cy }, { id: 2, x: cx + apart, y: cy }] });
+  await fingers("touchStart", 30);
+  for (const apart of [45, 60, 75, 90]) await fingers("touchMove", apart);
+  await fingers("touchEnd", 0);
+  await expect.poll(async () => Number(await stage.getAttribute("data-zoom"))).toBeCloseTo(3, 1);
+  await page.screenshot({ path: info.outputPath("galerie-zoom.png") });
+  await zoomOut.tap(); await zoomOut.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "1.00");
+  await expect(zoomOut).toBeDisabled();
+  // All clips of anims.glb are listed with their length and can be played.
+  await expect(page.locator(".figure-clip")).toHaveCount(23);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await expect(page.locator(".figure-facts")).toContainText("Knochen");
+  await expect(page.locator(".figure-facts")).toContainText("Goldkette mit G");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: info.outputPath("galerie-mc-goldie.png") });
+
+  await page.getByRole("button", { name: "Lil Schmidt" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_lil_schmidt");
+  await expect(page.locator(".figure-facts")).toContainText("Goldkette mit £");
+  await page.getByRole("button", { name: /^Tanzen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "dance");
+  await expect(page.getByRole("button", { name: /^Tanzen/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status")).toContainText("Tanzen");
+  // A one-shot plays once, then the figure returns to the chosen loop.
+  await page.getByRole("button", { name: /^Treffer/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "hit");
+  await expect(page.getByRole("status")).toContainText("Treffer");
+  await expect(stage).toHaveAttribute("data-shot", "", { timeout: 8000 });
+  await expect(page.getByRole("status")).toContainText("Tanzen");
+  // Paused, a one-shot does not end.
+  await page.getByRole("button", { name: "Pause", exact: true }).tap();
+  await page.getByRole("button", { name: /^Jubeln/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "cheer");
+  await page.waitForTimeout(2500);
+  await expect(stage).toHaveAttribute("data-shot", "cheer");
+  await page.getByRole("button", { name: "Weiter", exact: true }).tap();
+  await page.getByRole("button", { name: "Viertel Tempo" }).tap();
+  await expect(page.getByRole("button", { name: "Viertel Tempo" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Blau" }).tap();
+  await expect(page.getByRole("button", { name: "Blau" })).toHaveAttribute("aria-pressed", "true");
+  await expect(stage).toHaveAttribute("data-character", "rig_lil_schmidt");
+  await page.getByRole("button", { name: "Glubschi" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_glubschi");
+  await expect(page.locator(".figure-facts")).toContainText("Eigener Entwurf");
+  // Own model: only its own clips (from max_hornhelm.glb); a running state it lacks falls back to standing.
+  await page.getByRole("button", { name: "Normales Tempo" }).tap();
+  await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_max");
+  await expect(stage).toHaveAttribute("data-loop", "idle");
+  await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen", "Hintern zeigen"]);
+  // The model's own clips (Codex) have no taunt: listed, but greyed out.
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Hintern zeigen/ })).toBeDisabled();
+  await expect(page.locator(".figure-card").first()).toContainText("max_hornhelm.glb");
+  await expect(page.locator(".figure-facts")).toContainText("27 Knochen");
+  // Own models name their bones: the prototype skeleton with floor bone, three spine bones, thumb and fingers.
+  for (const bone of ["Root", "UpperChest", "ThumbL", "FingersR"]) await expect(page.locator(".figure-bones")).toContainText(bone);
+  await expect(page.locator(".figure-facts")).toContainText("Feste Farbpalette");
+  await page.getByRole("button", { name: /^Laufen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "jog");
+  await page.getByRole("button", { name: /^Springen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "jump");
+  await expect(page.getByRole("status")).toContainText("Springen");
+  await expect(stage).toHaveAttribute("data-shot", "", { timeout: 5000 });
+  await page.getByRole("button", { name: /^Schlagen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "punch");
+  await page.screenshot({ path: info.outputPath("galerie-max.png") });
+
+  // Prototype figure: animation styles to compare. Codex (the model's clips) first; Claude has the same clips.
+  const styles = page.getByRole("group", { name: "Animationsstil" });
+  await expect(styles.getByRole("button")).toHaveText(["Codex", "Claude", "Quaternius"]);
+  await expect(styles.getByRole("button", { name: "Codex" })).toHaveAttribute("aria-pressed", "true");
+  await expect(stage).toHaveAttribute("data-style", "codex");
+  await styles.getByRole("button", { name: "Claude" }).tap();
+  await expect(stage).toHaveAttribute("data-style", "claude");
+  await expect(styles.getByRole("button", { name: "Claude" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen", "Hintern zeigen"]);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await expect(page.locator(".figure-card").first()).toContainText("lab/max_hornhelm.claude.glb");
+  await expect(stage).toHaveAttribute("data-loop", "jog");
+  await expect(page.getByRole("status")).toContainText("Laufen, Stil Claude");
+  await page.getByRole("button", { name: /^Springen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "jump");
+  await expect(stage).toHaveAttribute("data-shot", "", { timeout: 5000 });
+  await page.screenshot({ path: info.outputPath("galerie-max-claude.png") });
+  // Taunt: turn round, bottom to the viewer, turn back; then the loop goes on.
+  await page.getByRole("button", { name: /^Hintern zeigen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "taunt");
+  await expect(page.getByRole("status")).toContainText("Hintern zeigen, Stil Claude");
+  await page.waitForTimeout(1300);
+  await page.screenshot({ path: info.outputPath("galerie-max-hintern.png") });
+  await expect(stage).toHaveAttribute("data-shot", "", { timeout: 6000 });
+  await expect(stage).toHaveAttribute("data-loop", "jog");
+  // Quaternius: every game state of the shared clips, transferred onto Max's skeleton.
+  await styles.getByRole("button", { name: "Quaternius" }).tap();
+  await expect(stage).toHaveAttribute("data-style", "quaternius");
+  await expect(page.locator(".figure-clip")).toHaveCount(23);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await expect(stage).toHaveAttribute("data-loop", "jog");
+  await page.getByRole("button", { name: /^Hochziehen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "climb");
+  await page.getByRole("button", { name: /^Rollen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "roll");
+  await expect(page.getByRole("status")).toContainText("Rollen, Stil Quaternius");
+  await page.screenshot({ path: info.outputPath("galerie-max-quaternius.png") });
+  // Back to Codex: climbing is not among its clips, so Max stands; other figures have no styles.
+  await styles.getByRole("button", { name: "Codex" }).tap();
+  await expect(stage).toHaveAttribute("data-style", "codex");
+  await expect(stage).toHaveAttribute("data-loop", "idle");
+  // Design variant by Claude: loads on first pick, same skeleton and styles, gallery only.
+  await page.getByRole("button", { name: "Wikinger Max (Claude)" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "lab_max_claude", { timeout: 20000 });
+  await expect(page.getByRole("button", { name: "Wikinger Max (Claude)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".figure-facts")).toContainText("Nur in dieser Galerie");
+  await expect(page.locator(".figure-facts")).toContainText("Eigener Entwurf von Claude");
+  await expect(page.locator(".figure-facts")).toContainText("27 Knochen");
+  await expect(styles.getByRole("button")).toHaveText(["Codex", "Claude", "Quaternius"]);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Schlagen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "punch");
+  await styles.getByRole("button", { name: "Quaternius" }).tap();
+  await expect(stage).toHaveAttribute("data-style", "quaternius");
+  await expect(stage).toHaveAttribute("data-character", "lab_max_claude");
+  await page.getByRole("button", { name: /^Jubeln/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "cheer");
+  await page.screenshot({ path: info.outputPath("galerie-max-entwurf-claude.png") });
+  // Same design with the reshaped Quaternius head: the style stays, the licence of the head is named.
+  await page.getByRole("button", { name: "Wikinger Max (Q-Kopf)" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "lab_max_q", { timeout: 20000 });
+  await expect(stage).toHaveAttribute("data-style", "quaternius");
+  await expect(page.locator(".figure-facts")).toContainText("Kopf aus Universal Base Characters von Quaternius (CC0)");
+  await expect(page.locator(".figure-facts")).toContainText("27 Knochen");
+  await expect(styles.getByRole("button")).toHaveText(["Codex", "Claude", "Quaternius"]);
+  await page.getByRole("button", { name: /^Jubeln/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "cheer");
+  await page.screenshot({ path: info.outputPath("galerie-max-quaternius-kopf.png") });
+  // Closest zoom shows the face.
+  for (let tap = 0; tap < 4; tap++) await zoomIn.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "6.00");
+  await expect(zoomIn).toBeDisabled();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath("galerie-zoom-gesicht.png") });
+  for (let tap = 0; tap < 3; tap++) await zoomOut.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "1.00");
+  await styles.getByRole("button", { name: "Codex" }).tap();
+  await page.getByRole("button", { name: "Bolt" }).tap();
+  await expect(styles).toHaveCount(0);
+  await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_max");
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.screenshot({ path: info.outputPath("galerie-320.png") });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.screenshot({ path: info.outputPath("galerie-quer.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // Without WebGL the portrait stands in; the list stays usable.
+  await stage.locator("canvas").evaluate(canvas => (canvas as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+  await expect(page.getByRole("img", { name: "Wikinger Max", exact: true })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("nicht verfügbar");
+  await page.getByRole("button", { name: "MC Goldie" }).tap();
+  await expect(page.getByRole("img", { name: "MC Goldie" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Zurück", exact: true }).tap();
+  await expect(chest).toBeVisible();
+  expect(errors).toEqual([]);
+});

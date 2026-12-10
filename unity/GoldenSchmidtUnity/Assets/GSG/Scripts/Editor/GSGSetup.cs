@@ -14,7 +14,7 @@ namespace GSG.EditorTools
 {
     /// <summary>
     /// Reproducible project setup (menu "GSG" or batch): palette materials, UI panel settings,
-    /// the six approved base humans as prefabs with remapped clips and an animator, both test
+    /// the six approved base humans and the own figures (Wikinger Max) as prefabs with an animator, both test
     /// scenes, project and WebGL settings, and the two separate WebGL builds into the app's
     /// public/unity folder.
     /// </summary>
@@ -28,7 +28,7 @@ namespace GSG.EditorTools
         public const string StartScene = Root + "/Scenes/Start.unity";
         static string GameScene(string name) => $"{Root}/Scenes/{name}.unity";
         /// <summary>Match games built by <see cref="BuildMatchScenes"/> (scene name = GameSwitch entry).</summary>
-        static readonly string[] MatchScenes = { "SumoSmash", "BumperMayhem", "BombArena", "Schneeballschlacht", "TowerTumble", "TowerSurvival", "Tuerenlotto", "Kreiselkurs", "Standhaft", "TankTrouble" };
+        static readonly string[] MatchScenes = { "SumoSmash", "BumperMayhem", "BombArena", "Schneeballschlacht", "TowerTumble", "TowerSurvival", "Tuerenlotto", "Kreiselkurs", "Standhaft", "TankTrouble", "Schulterkampf" };
 
         [MenuItem("GSG/1 Alles einrichten")]
         public static void All()
@@ -36,6 +36,7 @@ namespace GSG.EditorTools
             Materials();
             Panel();
             Figures();
+            OwnFigures();
             Project();
             BuildParcoursScene();
             BuildLavaScene();
@@ -255,6 +256,137 @@ namespace GSG.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        // ---- own figures: own skeleton, own clips, fixed colour palette ---------------------
+
+        struct Own { public string id, file, hips, fight; }
+
+        /// <summary>Own figures (docs/minigames/figuren-rigged.md), made by scripts/assets/build-own-figures.mjs;
+        /// <c>fight</c>: their Super Schulterkampf clips (scripts/assets/build-fight-anims.mjs).</summary>
+        static readonly Own[] Owns = { new Own { id = "rig_max", file = "max_hornhelm", hips = "Hips", fight = "max_fight" } };
+
+        /// <summary>
+        /// Super Schulterkampf states (FightGame): state → clip of the base humans (anims.glb or
+        /// fight_anims.glb), clip of an own figure (its fight file), speed. Only the fight plays them,
+        /// so the other games keep their states (own figures still stand where their model has no clip).
+        /// </summary>
+        static readonly (string state, string human, string own, float speed)[] FightStates =
+        {
+            ("k_jab", "punch", "punch", 1.3f), ("k_cross", "cross", "cross", 1.4f), ("k_hook", "hook", "hook", 1f),
+            ("k_aimUp", "aimUp", "aimUp", 1f), ("k_hammer", "hammer", "hammer", 1.3f), ("k_dash", "dash", "dash", 1.2f),
+            ("k_slide", "slideStart", "slideStart", 1.2f), ("k_crouch", "crouch", "crouch", 1f),
+            ("k_shield", "shield", "shield", 1f), ("k_break", "shieldBreak", "shieldBreak", 1f), ("k_dizzy", "dizzy", "dizzy", 1f),
+            ("k_roll", "roll", "roll", 1.6f), ("k_ninjaStart", "ninjaStart", "ninjaStart", 1.5f), ("k_ninjaAir", "ninjaAir", "ninjaAir", 1f),
+            ("k_ninjaLand", "ninjaLand", "ninjaLand", 1.5f), ("k_getUp", "getUp", "getUp", 1.4f),
+            ("k_hit", "hit", "hit", 1f), ("k_hitLight", "hitLight", "hitLight", 1f), ("k_hitHead", "hitHead", "hitHead", 1f),
+            ("k_climb", "climb", "climb", 1.3f), ("k_hang", "climb", "hang", 0f),
+            ("k_pickUp", "pickUp", "pickUp", 2f), ("k_throw", "throw", "throw", 1.6f), ("k_drink", "drink", "drink", 1.4f),
+            ("k_sword1", "sword1", "sword1", 1f), ("k_sword2", "sword2", "sword2", 1f), ("k_sword3", "sword3", "sword3", 1.4f),
+            ("k_swordAttack", "swordAttack", "swordAttack", 1.6f), ("k_swordDash", "swordDash", "swordDash", 1.5f),
+            ("k_swordIdle", "swordIdle", "swordIdle", 1f), ("k_swordBlock", "swordBlock", "swordBlock", 1f),
+            ("k_pistolIdle", "pistolIdle", "pistolIdle", 1f), ("k_pistolShoot", "pistolShoot", "pistolShoot", 1.2f),
+            ("k_pistolReload", "pistolReload", "pistolReload", 1.3f), ("k_spellShoot", "spellShoot", "spellShoot", 1f),
+            ("k_cheer", "cheer", "cheer", 1f), ("k_dance", "dance", "dance", 1f)
+        };
+
+        /// <summary>Game state → clip of an own figure and its speed. Every other state the games play stands (idle clip).</summary>
+        static readonly Dictionary<string, (string clip, float speed)> OwnStates = new Dictionary<string, (string, float)>
+        {
+            ["idle"] = ("idle", 1f), ["jog"] = ("run", 1f), ["sprint"] = ("run", 1.3f), ["air"] = ("air", 1f),
+            ["jumpStart"] = ("jumpStart", 1f), ["land"] = ("land", 1f), ["jump"] = ("jump", 1f), ["punch"] = ("punch", 1f)
+        };
+
+        [MenuItem("GSG/4b Eigene Figuren")]
+        public static void OwnFigures()
+        {
+            var outline = AssetDatabase.LoadAssetAtPath<Material>($"{Res}/Materials/Outline.mat");
+            // The same state names as the shared figure controller (anims.glb plus "hang"), so Figure.Loop/Shot work unchanged.
+            var states = Clips().Keys.Append("hang").Append("jump").Distinct().ToArray();
+            foreach (var own in Owns)
+            {
+                var glb = $"{Root}/Models/{own.file}.glb";
+                var clips = AssetDatabase.LoadAllAssetsAtPath(glb).OfType<AnimationClip>().ToDictionary(c => c.name, c => c);
+                foreach (var need in OwnStates.Values.Select(v => v.clip).Distinct())
+                    if (!clips.ContainsKey(need)) throw new System.Exception($"{own.file}: Clip fehlt: {need}");
+
+                var controllerPath = $"{Root}/Figures/Figur_{own.id}.controller";
+                var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath) ?? AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+                var sm = controller.layers[0].stateMachine;
+                foreach (var st in sm.states.ToArray()) sm.RemoveState(st.state);
+                foreach (var name in states)
+                {
+                    var (clip, speed) = OwnStates.TryGetValue(name, out var m) ? m : ("idle", 1f);
+                    var state = sm.AddState(name);
+                    state.motion = clips[clip];
+                    state.speed = speed;
+                    if (name == "idle") sm.defaultState = state;
+                }
+                // Super Schulterkampf: the fight clips transferred onto the own skeleton (same node chain, same animator).
+                var fightPath = $"{Root}/Models/{own.fight}.glb";
+                var fight = own.fight == null ? new Dictionary<string, AnimationClip>()
+                    : AssetDatabase.LoadAllAssetsAtPath(fightPath).OfType<AnimationClip>().ToDictionary(c => c.name, c => c);
+                foreach (var (name, _, ownClip, speed) in FightStates)
+                {
+                    var state = sm.AddState(name);
+                    state.motion = fight.TryGetValue(ownClip, out var f) ? f : clips["idle"];
+                    state.speed = fight.ContainsKey(ownClip) ? speed : 1f;
+                }
+                EditorUtility.SetDirty(controller);
+
+                // Palette: exact colours per UV island, no blending between neighbouring swatches.
+                var palettePath = $"{Root}/Models/tex/{own.file}.png";
+                var importer = (TextureImporter)AssetImporter.GetAtPath(palettePath);
+                importer.filterMode = FilterMode.Point;
+                importer.mipmapEnabled = false;
+                importer.sRGBTexture = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+                var look = Toon($"Figur_{own.id}", Color.white, 0f, 0, null, 1f, 0.18f);
+                look.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(palettePath));
+
+                var root = new GameObject(own.id);
+                var visual = new GameObject("Visual").transform;
+                visual.SetParent(root.transform, false);
+                var model = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(glb), visual);
+                model.name = "Modell";
+                foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    r.sharedMaterials = new[] { look, outline };
+                    r.shadowCastingMode = ShadowCastingMode.On;
+                    r.updateWhenOffscreen = true;
+                }
+                // The clips address the bones from a node of the file: the animator sits where their hip path resolves.
+                var hipPath = AnimationUtility.GetCurveBindings(clips["idle"]).Select(b => b.path).First(p => p == own.hips || p.EndsWith("/" + own.hips));
+                var holder = model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.Find(hipPath))
+                    ?? throw new System.Exception($"{own.file}: kein Knoten für {hipPath}");
+                var animator = holder.GetComponent<Animator>() ?? holder.gameObject.AddComponent<Animator>();
+                animator.runtimeAnimatorController = controller;
+                animator.applyRootMotion = false;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                // Height and footing from the idle pose (the rest pose is a T-pose), the whole figure
+                // (horns included) as tall as the base humans, as in the app.
+                clips["idle"].SampleAnimation(holder.gameObject, 0f);
+                float low = float.MaxValue, high = float.MinValue;
+                foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    var baked = new Mesh();
+                    r.BakeMesh(baked, true);
+                    foreach (var v in baked.vertices) { float y = r.transform.TransformPoint(v).y; low = Mathf.Min(low, y); high = Mathf.Max(high, y); }
+                    Object.DestroyImmediate(baked);
+                }
+                float scale = 1.6f / Mathf.Max(0.5f, high - low);
+                model.transform.localScale = Vector3.one * scale;
+                model.transform.localPosition = Vector3.down * (low * scale);
+                var figure = root.AddComponent<Figure>();
+                figure.animator = animator;
+                figure.visual = visual;
+                Debug.Log($"[GSG] {own.id}: Animator auf {holder.name}, Hüftpfad {hipPath}, Stand {low:0.000}…{high:0.000} → 1,6 m, {states.Length} Zustände");
+                PrefabUtility.SaveAsPrefabAsset(root, $"{Res}/Figures/{own.id}.prefab");
+                Object.DestroyImmediate(root);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
         static void Rebind(SkinnedMeshRenderer smr, Transform armature)
         {
             var map = armature.GetComponentsInChildren<Transform>().GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
@@ -284,6 +416,15 @@ namespace GSG.EditorTools
                 var hang = sm.AddState("hang");
                 hang.motion = climb;
                 hang.speed = 0f;
+            }
+            // Super Schulterkampf: its own "k_…" states on the clips of anims.glb and fight_anims.glb.
+            var fight = AssetDatabase.LoadAllAssetsAtPath($"{Root}/Models/fight_anims.glb").OfType<AnimationClip>().ToDictionary(c => c.name, c => c);
+            foreach (var (name, human, _, speed) in FightStates)
+            {
+                var clip = fight.TryGetValue(human, out var f) ? f : clips.TryGetValue(human, out var b) ? b : throw new System.Exception($"Kampfclip fehlt: {human}");
+                var state = sm.AddState(name);
+                state.motion = clip;
+                state.speed = speed;
             }
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
@@ -470,7 +611,12 @@ namespace GSG.EditorTools
         [MenuItem("GSG/10 Szenen der Match-Spiele")]
         public static void BuildMatchScenes()
         {
-            foreach (var name in MatchScenes)
+            foreach (var name in MatchScenes) BuildMatchScene(name);
+        }
+
+        /// <summary>One match scene (e.g. after changing only that game).</summary>
+        public static void BuildMatchScene(string name)
+        {
             {
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 switch (name)
@@ -504,7 +650,7 @@ namespace GSG.EditorTools
                     case "Tuerenlotto":
                     case "Kreiselkurs":
                         var runType = System.Type.GetType("GSG.Parcours.RunGame, GSG.Runtime");
-                        if (runType == null) continue;
+                        if (runType == null) return;
                         Frame("Sky", Palette.Sun, 1.25f, new Vector3(42f, -35f, 0f), new Color(0.56f, 0.55f, 0.88f), new Color(0.8f, 0.64f, 0.74f), new Color(0.23f, 0.17f, 0.31f),
                             new Color(0.62f, 0.45f, 0.66f), 80f, 260f, 0.4f, false, "Lauf");
                         var run = new GameObject("Spiel").AddComponent(runType);
@@ -519,6 +665,11 @@ namespace GSG.EditorTools
                         Frame("Sky", new Color(1f, 0.92f, 0.85f), 1.15f, new Vector3(60f, -25f, 0f), new Color(0.5f, 0.5f, 0.85f), new Color(0.72f, 0.6f, 0.75f), new Color(0.2f, 0.16f, 0.3f),
                             new Color(0.35f, 0.3f, 0.6f), 40f, 120f, 0.7f, false, "Bomben");
                         new GameObject("Spiel").AddComponent<GSG.Tanks.TankGame>();
+                        break;
+                    case "Schulterkampf":
+                        Frame("Sky", Palette.Sun, 1.25f, new Vector3(40f, -32f, 0f), new Color(0.56f, 0.6f, 0.92f), new Color(0.8f, 0.7f, 0.8f), new Color(0.25f, 0.22f, 0.4f),
+                            new Color(0.62f, 0.6f, 0.86f), 70f, 230f, 0.45f, false, "Schulterkampf");
+                        new GameObject("Spiel").AddComponent<GSG.Fight.FightGame>();
                         break;
                 }
                 EditorSceneManager.SaveScene(scene, GameScene(name));

@@ -10,6 +10,7 @@ export const GAMES: GameDefinition[] = [
   { id: "party", name: "Inselparty", shortDescription: "Eine Insel, Trophäen, Items und gemeinsame Minispiele.", minPlayers: 2, maxPlayers: 6, status: "ready" },
   { id: "free-minigame", name: "Freies Minispiel", shortDescription: "Wählt ein Minispiel und spielt direkt gegeneinander.", minPlayers: 2, maxPlayers: 6, status: "ready" },
   { id: "goldenschmidt", name: "Schlag den GoldenSchmidt", shortDescription: "Zufällige Minispiele, einmalige Einsätze und ein Gesamtsieg.", minPlayers: 2, maxPlayers: 6, status: "ready" },
+  { id: "schulterkampf", name: "Super Schulterkampf", shortDescription: "Plattformkampf mit drei Leben: Schaden sammeln, rausrempeln, als Letzter stehen.", minPlayers: 2, maxPlayers: 6, status: "ready" },
   {
     id: "qwixx",
     name: "Qwixx",
@@ -33,6 +34,24 @@ export const GAMES: GameDefinition[] = [
     minPlayers: 2,
     maxPlayers: 5,
     status: "ready"
+  },
+  {
+    id: "reihen-spiel",
+    name: "Das Reihen Spiel",
+    shortDescription: "Verteilt 13 Figuren verdeckt auf drei Linien und gewinnt die meisten.",
+    minPlayers: 2,
+    maxPlayers: 2,
+    status: "ready",
+    onlineOnly: true
+  },
+  {
+    id: "fuenf-wege",
+    name: "Die Fünf Wege",
+    shortDescription: "Stellt 17 Figuren verdeckt auf fünf Wege und gewinnt den Clash.",
+    minPlayers: 2,
+    maxPlayers: 2,
+    status: "ready",
+    onlineOnly: true
   },
   {
     id: "binokel",

@@ -39,5 +39,23 @@ export const EXPERIMENTS: UniverseExperiment[] = [
     title: "Hallo Universum",
     detail: "Vorlage für eigene Experimente",
     component: lazy(() => import("./experiments/hallo-universum/HalloUniversum"))
+  },
+  {
+    id: "das-reihen-spiel",
+    title: "Das Reihen Spiel",
+    detail: "Verteile 13 Figuren auf drei Linien",
+    component: lazy(() => import("./experiments/das-reihen-spiel/DasReihenSpiel"))
+  },
+  {
+    id: "letzter-stich",
+    title: "Letzter Stich",
+    detail: "Werde deine Karten los, bevor du den Stich nehmen musst",
+    component: lazy(() => import("./experiments/letzter-stich/LetzterStich"))
+  },
+  {
+    id: "die-fuenf-wege",
+    title: "Die Fünf Wege",
+    detail: "Führe deine Armee über fünf Wege zum Seriensieg",
+    component: lazy(() => import("./experiments/die-fuenf-wege/FuenfWege"))
   }
 ];
