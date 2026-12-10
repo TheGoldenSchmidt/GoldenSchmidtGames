@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  army, canMoveTo, exchange, FIGURES, movableSources, pieces, power, types, ways,
+  army, defaultSpecials, fitRoster, quota, canMoveTo, exchange, FIGURES, movableSources, pieces, power, types, ways,
   type Piece, type Round, type Side, type WegeGame
 } from "../../shared/fuenfWege";
 import type { Ack, GuestProfile, RoomState } from "../../shared/types";
 import { sendGameMove, socket } from "../lib/socket";
+import { Spezialwahl, effectRules } from "../richs-universe/experiments/die-fuenf-wege/Spezialwahl";
+import { useImpactFrame } from "../richs-universe/experiments/die-fuenf-wege/WegeEffekte";
 import Feldkarte, { numerals, portraits } from "../richs-universe/experiments/die-fuenf-wege/Feldkarte";
 import ClashAuswertung from "../richs-universe/experiments/die-fuenf-wege/ClashAuswertung";
 import type { Phase } from "../richs-universe/experiments/die-fuenf-wege/game";
@@ -18,9 +20,15 @@ function revealedUntil(game: WegeGame, at: number, mySide: Side): Round {
   return {
     step: at,
     events: game.reports[at] ?? [],
+    resolutions: game.round.resolutions?.filter(e=>e.step<=at),
     players: game.round.players.map((army, side) => {
       const open = game.openedAt[side].map(step => step >= 0 && step <= at);
-      return { ...army, open, cells: side === mySide ? army.cells : army.cells.map((value, i) => (open[i] ? value : null)) };
+      const cells = army.cells.slice();
+      for (const event of game.round.resolutions ?? []) if (event.step > at) {
+        for (const shot of event.shots) if (shot.side !== side && !shot.blocked) cells[shot.to]=shot.victim;
+      }
+      const activated = ways.map(r=>game.round.resolutions?.some(e=>e.way===r && e.step<=at) ?? false);
+      return { ...army, activated, open, cells: cells.map((k,i)=>side===mySide || open[i] ? k : null) };
     }),
   };
 }
@@ -42,6 +50,7 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
   const [draft, setDraft] = useState(emptyCells);
+  const [selection,setSelection] = useState<{number:number; roster:Piece[]}|null>(null);
   const [priorities, setPriorities] = useState([1, 2, 3, 4, 5]);
   const [card, setCard] = useState<Piece>("S");
   const [mode, setMode] = useState<"figures" | "priority" | null>(null);
@@ -78,6 +87,8 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
     return () => window.clearTimeout(timer);
   }, [revealAt, game?.round.step]);
 
+  const playback = game && revealAt !== null ? revealedUntil(game,revealAt,game.order.indexOf(profile.id) as Side) : game?.round;
+  const shown = useImpactFrame(playback ?? {players:[],step:-1,events:[]},revealAt !== null);
   if (!game) return <main className="ru-feldkarte wege-online"><div className="folio"><p className="map-note" role="status">Partie wird geladen …</p></div></main>;
 
   const seat = game.order.indexOf(profile.id);
@@ -100,16 +111,18 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
     : game.phase === "planning" ? "planning" : game.phase === "tactics" ? "tactics" : "result";
   const planning = phase === "planning", tactics = phase === "tactics", finished = phase === "result";
   const editing = planning && !ready;
-  const shown: Round = playing ? revealedUntil(game, revealAt, mySide) : game.round;
+
   const board: Round = editing
     ? { ...shown, players: shown.players.map((army, side) => (side === mySide ? { ...army, cells: draft, priorities } : army)) }
     : shown;
   const own = board.players[mySide];
+  const previous = game.round.players[mySide].previous;
+  const roster = selection?.number===game.number ? selection.roster : previous ?? defaultSpecials;
   const count = draft.filter(Boolean).length;
   const names = game.order.map(id => (id === me ? "Du" : game.names[id] ?? ""));
   const seriesWinner = game.phase === "finished" && game.seriesWinner ? game.order.indexOf(game.seriesWinner) : -1;
   const hidden = (side: Side) => planning && side !== mySide;
-  const totals = board.players.map(p => ways.reduce((n, r) => n + power(p, r, !planning), 0));
+  const totals = board.players.map(p => ways.reduce((n, r) => n + power(p, r, !planning, !!p.activated?.[r]), 0));
 
   function act(event: string, payload: object, done?: () => void) {
     if (lock.current) return;
@@ -136,11 +149,11 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
   function placeTile(i: number) {
     const next = draft.slice();
     if (next[i]) next[i] = null;
-    else if (next.filter(k => k === card).length < pieces[card].count) {
+    else if (next.filter(k => k === card).length < quota(card,roster)) {
       next[i] = card;
       // When a figure type runs out, pick the next one that is still available.
-      if (next.filter(k => k === card).length === pieces[card].count) {
-        const open = types.find(k => next.filter(v => v === k).length < pieces[k].count);
+      if (next.filter(k => k === card).length === quota(card,roster)) {
+        const open = types.find(k => next.filter(v => v === k).length < quota(k,roster));
         if (open) setCard(open);
       }
     }
@@ -182,9 +195,10 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
       {types.map(k => (
         <p key={k}>
           <img className="rule-print" src={portraits[k]} alt="" />
-          <b>{pieces[k].count} × {pieces[k].name}</b> · {pieces[k].rule}
+          <b>{pieces[k].name}</b> · {pieces[k].rule}
         </p>
       ))}
+      <p>{effectRules}</p>
       <p>
         Ihr stellt gleichzeitig auf, jede Seite auf dem eigenen Handy: alle {FIGURES} Figuren und jede Priorität von 1 bis 5 einmal.
         Sobald beide bestätigt haben, öffnen sich die drei vorderen Felder beider Seiten von Weg I bis V.
@@ -280,9 +294,12 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
               <h2>Armee aufstellen</h2>
               <span role="status">{count} / {FIGURES} Figuren</span>
             </div>
+            <Spezialwahl roster={roster} previous={previous} onChange={next=>{
+              setSelection({number:game.number,roster:next}); setDraft(fitRoster(draft,next)); setCard("S");
+            }}/>
             <div className="reserve" role="group" aria-label="Figur wählen">
-              {types.map(k => {
-                const left = pieces[k].count - draft.filter(v => v === k).length;
+              {types.filter(k=>quota(k,roster)>0).map(k => {
+                const left = quota(k,roster) - draft.filter(v => v === k).length;
                 return (
                   <button type="button" className="unit" key={k} aria-pressed={card === k}
                     aria-label={pieces[k].name + ", " + left + " verfügbar"} onClick={() => setCard(k)}>
@@ -293,7 +310,7 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
               })}
             </div>
             <div className="orders">
-              <button type="button" onClick={() => setDraft(army())}>Zufällig aufstellen</button>
+              <button type="button" onClick={() => setDraft(army(roster))}>Zufällig aufstellen</button>
               <button type="button" className="primary" disabled={count !== FIGURES || pending}
                 onClick={() => act("wege:place", { number: game.number, cells: draft, priorities })}>
                 {pending ? "Wird verdeckt …" : "Aufstellung bestätigen"}
@@ -312,8 +329,8 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
               <thead><tr><th>Weg</th><th>Bronze</th><th>Schiefer</th></tr></thead>
               <tbody>{ways.map(r => <tr key={r}>
                 <th>{numerals[r]}</th>
-                <td>{hidden(0) ? "?" : power(board.players[0], r, !planning)}</td>
-                <td>{hidden(1) ? "?" : power(board.players[1], r, !planning)}</td>
+                <td>{hidden(0) ? "?" : power(board.players[0], r, !planning, !!board.players[0].activated?.[r])}</td>
+                <td>{hidden(1) ? "?" : power(board.players[1], r, !planning, !!board.players[1].activated?.[r])}</td>
               </tr>)}</tbody>
             </table>
           </details>

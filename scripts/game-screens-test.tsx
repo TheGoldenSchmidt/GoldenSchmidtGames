@@ -181,8 +181,8 @@ assert.doesNotMatch(localSetup,/Die Fünf Wege/,"Die Fünf Wege für ein Handy l
   const view=(game:WegeGame,id="a")=>{const wegeRoom=structuredClone(room);wegeRoom.config={gameId:"fuenf-wege",playerCount:2,wegeFormat:game.format};wegeRoom.wegeGame=publicWege(game,id);
     return renderToString(<FuenfWegeGameScreen profile={{id,username:id==="a"?"Anna":"Ben"}} initialRoom={wegeRoom} onExit={exit} onLobby={exit}/>).replaceAll("<!-- -->","");};
   const army=(placed:Record<number,Piece>)=>Array.from({length:25},(_,i)=>placed[i]??null);
-  const anna=army({0:"N",1:"N",2:"N",3:"B",4:"B",5:"N",6:"S",7:"S",10:"S",11:"S",12:"S",15:"S",16:"S",18:"I",20:"A"});
-  const ben=army({0:"S",1:"S",2:"S",5:"S",6:"S",10:"S",11:"B",15:"S",16:"A",18:"I",20:"N",21:"N",22:"N",23:"N",24:"B"});
+  const anna=army({0:"N",1:"N",2:"N",3:"B",4:"guard",5:"N",6:"S",7:"S",10:"S",11:"S",12:"S",15:"S",16:"S",18:"I",20:"A"});
+  const ben=army({0:"S",1:"S",2:"S",5:"S",6:"S",10:"S",11:"B",15:"S",16:"A",18:"I",20:"N",21:"N",22:"N",23:"N",24:"guard"});
   let game=createWegeGame(players,3);
   let html=view(game);
   assert.match(html,/class="ru-feldkarte wege-online"/,"Gestaltung aus Richs Feldkarte");
