@@ -213,7 +213,7 @@ export function resolveCompleteWays(g: Round, random = Math.random) {
         } else if (kind==="assassin") {
           for (const i of enemies) if (unitPoints(foe,i,true)>unitPoints(foe,to,true)) to=i;
         }
-        shots.push({side,from,to,kind,victim:foe.cells[to],blocked:slots.some(i=>foe.cells[i]==="guard")});
+        shots.push({side,from,to,kind,victim:foe.cells[to],blocked:!!foe.cells[to] && slots.some(i=>foe.cells[i]==="guard")});
       }
     }
     log.push({way,step:g.step,shots});

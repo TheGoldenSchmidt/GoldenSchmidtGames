@@ -136,3 +136,33 @@ test("Die Fünf Wege auf zwei Handys: verdeckt aufstellen, Taktikpause, gleichze
     await context.close();
   }
 });
+
+test("Beide Handys zeigen denselben gegenseitigen Bogentreffer",async({page,browser})=>{
+  test.setTimeout(90000);
+  const context=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
+  try {
+    const guest=await context.newPage();
+    await enterRoom(page,"Anna");await selectLobbyGame(page,"fuenf-wege");
+    await enterRoom(guest,"Ben",await page.locator(".room-code strong").innerText());
+    for(const device of [page,guest])await device.getByRole("button",{name:"Ich bin bereit",exact:true}).tap();
+    for(const [device,team] of [[page,"Bronze"],[guest,"Schiefer"]] as const){
+      await device.locator(".special-choice select").first().selectOption("bow");
+      await device.getByRole("button",{name:"Bogenschütze, 1 verfügbar",exact:true}).tap();
+      await device.getByRole("button",{name:team+", Weg 1, Feld 4, leer",exact:true}).tap();
+      for(let i=0;i<14;i++){
+        const way=2+Math.floor(i/5),col=i%5+1;
+        await device.getByRole("button",{name:team+", Weg "+way+", Feld "+col+", leer",exact:true}).tap();
+      }
+      await device.getByRole("button",{name:"Aufstellung bestätigen",exact:true}).tap();
+    }
+    for(const device of [page,guest]){
+      await device.getByRole("button",{name:"Aufdecken überspringen",exact:true}).tap();
+      await device.getByRole("button",{name:"Taktikzug abschließen",exact:true}).tap();
+    }
+    for(const device of [page,guest]){
+      await expect(device.getByText("Auswertung",{exact:true})).toBeVisible({timeout:15000});
+      await device.getByText("Feldkarte ansehen",{exact:true}).click();
+      for(const team of ["Bronze","Schiefer"])await expect(device.getByRole("button",{name:team+", Weg 1, Feld 4, leer, aufgedeckt",exact:true})).toBeVisible();
+    }
+  }finally{await context.close()}
+});

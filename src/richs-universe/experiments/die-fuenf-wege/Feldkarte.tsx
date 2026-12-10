@@ -8,12 +8,12 @@ import banner from "./drucke/banner.webp";
 import spion from "./drucke/spion.webp";
 import spaeher from "./drucke/spaeher.webp";
 
-import bow from "./drucke/bow.svg";
-import bolt from "./drucke/bolt.svg";
-import guard from "./drucke/guard.svg";
-import captain from "./drucke/captain.svg";
-import assassin from "./drucke/assassin.svg";
-import flag from "./drucke/flag.svg";
+const bow = new URL("./drucke/bow.svg", import.meta.url).href;
+const bolt = new URL("./drucke/bolt.svg", import.meta.url).href;
+const guard = new URL("./drucke/guard.svg", import.meta.url).href;
+const captain = new URL("./drucke/captain.svg", import.meta.url).href;
+const assassin = new URL("./drucke/assassin.svg", import.meta.url).href;
+const flag = new URL("./drucke/flag.svg", import.meta.url).href;
 
 export const portraits: Record<Piece, string> = { S: soldat, N: adliger, B: banner, I: spion, A: spaeher, bow, bolt, guard, captain, assassin, flag };
 export const numerals = ["I", "II", "III", "IV", "V"];
