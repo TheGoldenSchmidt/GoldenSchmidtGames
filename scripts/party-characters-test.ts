@@ -8,6 +8,7 @@ import { FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPEC
 import { ANIMATION_STYLES } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { checkSonnenschmied } from "./sonnenschmied-test";
 import { access } from "node:fs/promises";
 import { getFigure,preloadFigures } from "../src/figures/catalog";
 import {buildOptimizedFigure} from "../src/figures/optimizedFigure";
@@ -27,14 +28,14 @@ for(const source of sources){const bytes=await readFile(new URL(`../src/figures/
 
 assert.equal(isCharacterId("kenny_mccormick"),false);
 // Animierte Figuren: eigenes Register hinter den klassischen, je ein Aussehen und ein Vorschaubild.
-assert.equal(RIGGED_CHARACTERS.length,12);assert.equal(ALL_CHARACTERS.length,25);
+assert.equal(RIGGED_CHARACTERS.length,13);assert.equal(ALL_CHARACTERS.length,26);
 assert.deepEqual(ALL_CHARACTERS.slice(0,13).map(c=>c.id),CHARACTERS.map(c=>c.id),"Klassische Figuren behalten ihre Reihenfolge (Standardfigur je Platz)");
 assert.deepEqual(Object.keys(RIGGED_SPECS).sort(),RIGGED_CHARACTERS.map(c=>c.id).sort());
 for(const entry of RIGGED_CHARACTERS){
   assert.match(entry.id,/^rig_[a-z_]+$/);assert.ok(isCharacterId(entry.id)&&isRiggedCharacter(entry.id));assert.ok(!isRiggedCharacter("alpha_morty_smith"));
   await access(new URL(`../public${characterPortrait(entry.id)}`,import.meta.url));
 }
-assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,25,"Namen sind eindeutig");
+assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,26,"Namen sind eindeutig");
 // Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen einen Menschen je Farbplatz.
 assert.equal(riggedIdFor("rig_bolt",3),"rig_bolt");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_amara");assert.equal(riggedIdFor(undefined,7),"rig_amara");
 
@@ -53,6 +54,7 @@ assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
 const maxBones:string[]=[];
 for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   if(spec.kind!=="own")continue;
+  if(spec.embedded){ await checkSonnenschmied(id,spec.file); continue; }
   const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
   await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));await access(new URL(`../${spec.source.replace(/ --[a-z-]+$/,"")}`,import.meta.url));
   const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");

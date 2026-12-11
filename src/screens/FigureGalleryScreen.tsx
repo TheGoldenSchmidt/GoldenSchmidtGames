@@ -3,7 +3,7 @@ import { RIGGED_CHARACTERS, characterPortrait } from "../../shared/characters";
 import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { RIGGED_LOOPS, RIGGED_SHOTS, animationName } from "../figures/riggedAnimations";
-import { BASE_HUMANS, FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LoopState, type OneShot } from "../three/riggedFigure";
+import { BASE_HUMANS, FIGURE_SPECS, LAB_FIGURES, ownLoopClip, ownShotClip, OWN_SHOWN, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LoopState, type OneShot } from "../three/riggedFigure";
 import { loadAnimationStyle, stylesOf, type AnimationStyle } from "../three/animationStyles";
 import { PLAYER_COLORS } from "../three/sceneKit";
 import { ZOOM_MAX, clipDurations, createFigureGallery, type FigureStats, type GalleryView } from "../three/figureGallery";
@@ -30,7 +30,11 @@ const seconds = (value: number) => value < .1 ? "Pose" : `${value.toFixed(1).rep
 /** The animations a figure brings in a style: game state, clip name in its file and the file. */
 function animationsOf(id: FigureId, style?: AnimationStyle) {
   const spec = FIGURE_SPECS[id];
-  if (spec.kind === "own" && !style?.byState) return { file: style?.file ?? `${spec.file}.glb`, loops: OWN_SHOWN.loops.map(state => ({ state, clip: OWN_LOOPS[state].clip })), shots: OWN_SHOWN.shots.map(state => ({ state, clip: OWN_SHOTS[state]! })) };
+  if (spec.kind === "own" && !style?.byState) {
+    const loops: LoopState[] = spec.embedded ? ["idle", "jog", "sprint", "air"] : OWN_SHOWN.loops;
+    const shots: OneShot[] = spec.embedded ? ["jump", "jumpStart", "land", "punch", "present"] : OWN_SHOWN.shots;
+    return { file: style?.file ?? `${spec.file}.glb`, loops: loops.map(state => ({ state, clip: ownLoopClip(id, state) })), shots: shots.map(state => ({ state, clip: ownShotClip(state)! })) };
+  }
   // Named by game state like the shared kit; `jump` (a whole jump in place) only exists in own models' clips.
   return { file: style?.file ?? "anims.glb", loops: RIGGED_LOOPS.map(a => ({ state: a.clip, clip: a.clip as string })), shots: RIGGED_SHOTS.filter(a => a.clip !== "jump").map(a => ({ state: a.clip, clip: a.clip as string })) };
 }

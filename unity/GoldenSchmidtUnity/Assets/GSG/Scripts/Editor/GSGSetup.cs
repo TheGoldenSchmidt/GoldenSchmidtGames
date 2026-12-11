@@ -258,11 +258,12 @@ namespace GSG.EditorTools
 
         // ---- own figures: own skeleton, own clips, fixed colour palette ---------------------
 
-        struct Own { public string id, file, hips, fight; }
+        struct Own { public string id, file, hips, fight; public bool embeddedMaterials; }
 
         /// <summary>Own figures (docs/minigames/figuren-rigged.md), made by scripts/assets/build-own-figures.mjs;
         /// <c>fight</c>: their Super Schulterkampf clips (scripts/assets/build-fight-anims.mjs).</summary>
-        static readonly Own[] Owns = { new Own { id = "rig_max", file = "max_hornhelm", hips = "Hips", fight = "max_fight" } };
+        static readonly Own[] Owns = { new Own { id = "rig_max", file = "max_hornhelm", hips = "Hips", fight = "max_fight" },
+            new Own { id = "rig_sonnenschmied", file = "TheGoldenSchmidt_Sonnenschmied_Mobile", hips = "Hips", fight = "max_fight", embeddedMaterials = true } };
 
         /// <summary>
         /// Super Schulterkampf states (FightGame): state → clip of the base humans (anims.glb or
@@ -316,7 +317,7 @@ namespace GSG.EditorTools
                 {
                     var (clip, speed) = OwnStates.TryGetValue(name, out var m) ? m : ("idle", 1f);
                     var state = sm.AddState(name);
-                    state.motion = clips[clip];
+                    state.motion = own.embeddedMaterials && name == "jog" ? clips["walk"] : clips[clip];
                     state.speed = speed;
                     if (name == "idle") sm.defaultState = state;
                 }
@@ -333,16 +334,20 @@ namespace GSG.EditorTools
                 EditorUtility.SetDirty(controller);
 
                 // Palette: exact colours per UV island, no blending between neighbouring swatches.
-                var palettePath = $"{Root}/Models/tex/{own.file}.png";
-                var importer = (TextureImporter)AssetImporter.GetAtPath(palettePath);
-                importer.filterMode = FilterMode.Point;
-                importer.mipmapEnabled = false;
-                importer.sRGBTexture = true;
-                importer.wrapMode = TextureWrapMode.Clamp;
-                importer.textureCompression = TextureImporterCompression.Uncompressed;
-                importer.SaveAndReimport();
-                var look = Toon($"Figur_{own.id}", Color.white, 0f, 0, null, 1f, 0.18f);
-                look.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(palettePath));
+                Material look = null;
+                if (!own.embeddedMaterials)
+                {
+                    var palettePath = $"{Root}/Models/tex/{own.file}.png";
+                    var importer = (TextureImporter)AssetImporter.GetAtPath(palettePath);
+                    importer.filterMode = FilterMode.Point;
+                    importer.mipmapEnabled = false;
+                    importer.sRGBTexture = true;
+                    importer.wrapMode = TextureWrapMode.Clamp;
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    importer.SaveAndReimport();
+                    look = Toon($"Figur_{own.id}", Color.white, 0f, 0, null, 1f, 0.18f);
+                    look.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(palettePath));
+                }
 
                 var root = new GameObject(own.id);
                 var visual = new GameObject("Visual").transform;
@@ -351,7 +356,8 @@ namespace GSG.EditorTools
                 model.name = "Modell";
                 foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
                 {
-                    r.sharedMaterials = new[] { look, outline };
+                    if (!own.embeddedMaterials) r.sharedMaterials = new[] { look, outline };
+                    else if (r.sharedMaterials.All(m => m && m.renderQueue < 3000)) r.sharedMaterials = r.sharedMaterials.Append(outline).ToArray();
                     r.shadowCastingMode = ShadowCastingMode.On;
                     r.updateWhenOffscreen = true;
                 }

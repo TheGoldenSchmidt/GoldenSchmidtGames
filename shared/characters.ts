@@ -30,7 +30,8 @@ export const RIGGED_CHARACTERS = [
   {id:"rig_kiki_komet",name:"Kiki Komet",color:"#ff86c8"},
   {id:"rig_bolt",name:"Bolt",color:"#9fb3c8"},
   {id:"rig_glubschi",name:"Glubschi",color:"#57e4cb"},
-  {id:"rig_max",name:"Wikinger Max",color:"#a98ae3"}
+  {id:"rig_max",name:"Wikinger Max",color:"#a98ae3"},
+  {id:"rig_sonnenschmied",name:"TheGoldenSchmidt",color:"#c99a51"}
 ] as const;
 export const CHARACTERS = [...CLASSIC_CHARACTERS, ...RIGGED_CHARACTERS] as const;
 export type ClassicCharacterId=typeof CLASSIC_CHARACTERS[number]["id"];

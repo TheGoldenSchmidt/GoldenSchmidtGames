@@ -4,7 +4,7 @@ Register: `shared/characters.ts`. Neue Modelle nur nach ausdrücklicher Freigabe
 
 | Gruppe | Freigabe |
 | --- | --- |
-| Animiert | Jonas, Amara, Malik, Lena, Erik, Zoe; MC Goldie, Lil Schmidt, Kiki Komet; Bolt, Glubschi; Wikinger Max |
+| Animiert | Jonas, Amara, Malik, Lena, Erik, Zoe; MC Goldie, Lil Schmidt, Kiki Komet; Bolt, Glubschi; Wikinger Max; TheGoldenSchmidt (Sonnenschmied) |
 | Klassisch | Die 13 ausgewählten `alpha_*`-Modelle; The Coon einmal. Originale aus PC_Fighters unverändert, Kopien mit Herkunfts-Hashes. |
 
 Sechs Basismenschen bleiben in Unterwäsche in Spielerfarbe. MC Goldie: Oversize-Hoodie in Spielerfarbe, dunkle weite Jeans, Sneaker, Cap, Sonnenbrille, schwere Goldkette mit G. Lil Schmidt: heller Oversize-Hoodie, weite Trainingshose in Spielerfarbe, Beanie, Sneaker, feine Goldkette mit £. Kleidung als Stoffschicht. Kiki Komet: Comic-Proportionen, Kontur, Stern/Maske. Bolt: Roboter; Glubschi: einäugiges Monster aus eigenen Grundformen. Wikinger Max: eigenes Modell mit eigenem Skelett, Hornhelm, lila Jacke, Gürteltasche und festen Farben (keine Spielerfarbe). Quellen CC0 bzw. eigene Gestaltung; keine neuen Nachbildungen geschützter Figuren.

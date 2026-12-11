@@ -50,7 +50,7 @@ try {
   const worldModules=[...new Set(workerSource.match(/assets\/(?:sceneKit|boardWorld|arenaWorld)-[A-Za-z0-9_-]+\.js/g)??[])];
   assert.equal(worldModules.length,3,"Alle nachgeladenen 3D-Module müssen im PWA-Cache liegen");
   assert.match(workerSource,/assets\/characterPreview-[A-Za-z0-9_-]+\.js/,"Auch die Figuren-Vorschau muss im PWA-Cache liegen");
-  for(const file of ["body_m.glb","body_f.glb","anims.glb","hair_long.glb","tex/body_m_light.jpg","tex/outfit_f.png","max_hornhelm.glb","tex/max_hornhelm.png"]){
+  for(const file of ["body_m.glb","body_f.glb","anims.glb","hair_long.glb","tex/body_m_light.jpg","tex/outfit_f.png","max_hornhelm.glb","tex/max_hornhelm.png","TheGoldenSchmidt_Sonnenschmied_Mobile.glb"]){
     assert.ok(workerSource.includes(`models/${file}`),`Figurendatei ${file} muss im PWA-Cache liegen`);
     const response=await fetch(`${origin}/models/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>500);
   }
