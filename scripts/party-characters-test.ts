@@ -103,7 +103,9 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   if(spec.textured){
     const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString("utf8")) as {images?:unknown[];asset:{copyright?:string}};
     assert.ok((json.images?.length??0)>0,`${id}: Texturen in der Datei`);
-    assert.doesNotMatch(json.asset.copyright??"",/Elvaerwyn/,`${id}: ohne Codex' CC-BY-Haar`);
+    // Codex' Haar nach „Hazel Hair“ (CC BY 4.0) braucht den Urheber in der Datei und in der Galerie (Aufbau).
+    assert.match(json.asset.copyright??"",/Elvaerwyn \(CC BY\)/,`${id}: Haar-Urheber in der Datei`);
+    assert.match(spec.parts??"",/„Hazel Hair“ von Elvaerwyn \(CC BY 4\.0\)/,`${id}: Haar-Urheber in der Galerie`);
   }
   const clips=new Map(gltf.animations.map(c=>[c.name,c]));
   for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.entries(OWN_SHOTS).filter(([shot])=>shot!=="taunt").map(([,clip])=>clip),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
@@ -128,7 +130,7 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
   if(spec.textured)assert.ok(materials.size>5&&![...materials].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
   else assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
-  // Handytauglich: höchstens 45 000 Dreiecke, mit jeder Frisur. Gemalte Texturen (Gesichter der Entwürfe) weich gefiltert, Farbpaletten scharf.
+  // Handytauglich: höchstens 45 000 Dreiecke. Gemalte Texturen (Gesichter der Entwürfe) weich gefiltert, Farbpaletten scharf.
   let triangles=0;gltf.scene.traverse(o=>{if(o instanceof T.Mesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
   assert.ok(triangles<=45000,`${id}: ${triangles} Dreiecke (höchstens 45 000)`);
   if(!spec.textured){
@@ -161,7 +163,6 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   // Als Spielfigur: 1,65 groß, Füße am Boden, Blick nach +Z; Zustände ohne eigenen Clip ändern nichts.
   const kit={own:{[spec.file]:spec.textured?texturedModel(gltf.scene,gltf.animations):ownModel(gltf.scene,gltf.animations,null)}} as unknown as CharacterKit;
   const fig=riggedFigure(kit,id,0,0xff0000,1.65);assert.equal(fig.group.userData.characterId,id);
-  const bareScale=fig.group.children[0].scale.x;
   const box=()=>{fig.group.updateMatrixWorld(true);return new T.Box3().setFromObject(fig.group,true);},stand=box();
   assert.ok(Math.abs(stand.max.y-stand.min.y-1.65)<.01&&Math.abs(stand.min.y)<.01,`${id}: Größe und Bodenkontakt`);
   const hips=fig.group.getObjectByName("Hips")!,toes=fig.group.getObjectByName("ToesL")!,at=(o:T.Object3D)=>o.getWorldPosition(new T.Vector3());
@@ -176,38 +177,6 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   let top=0;fig.setLoop("idle");fig.update(1);fig.play("jump");for(let i=0;i<40;i++){fig.update(1/30);top=Math.max(top,at(hips).y);}
   assert.ok(top>standHip+.1,`${id}: Jubeln springt aus eigener Kraft`);
   fig.dispose();
-
-  // Frisuren (hot Mili von Claude): je eine Datei auf denselben Knochen, mit dem Körper höchstens 45 000 Dreiecke. Nur Kopf
-  // und Wirbelsäule tragen das Haar (an Schultern und Brüsten flöge es beim Schlagen und Laufen ab); Größe wie ohne Haar.
-  for(const [k,hairstyle] of (spec.hairstyles??[]).entries()){
-    const hairBytes=await readFile(new URL(`../public/models/${spec.file}.hair_${hairstyle.id}.glb`,import.meta.url));
-    const hairJson=JSON.parse(hairBytes.subarray(20,20+hairBytes.readUInt32LE(12)).toString("utf8")) as {images?:unknown[];materials:{alphaMode?:string}[];animations?:unknown[]};
-    assert.ok((hairJson.images?.length??0)>0&&hairJson.materials.every(m=>m.alphaMode==="MASK"),`${id}/${hairstyle.id}: Haartexturen mit Alpha-Test`);
-    assert.ok(!hairJson.animations?.length,`${id}/${hairstyle.id}: ohne eigene Clips`);
-    const hair=(await new GLTFLoader().parseAsync(withoutTextures(hairBytes),"")).scene;
-    let hairTriangles=0;const carriers=new Set<string>();
-    hair.traverse(o=>{
-      const mesh=o as T.SkinnedMesh;if(!mesh.isSkinnedMesh)return;
-      const si=mesh.geometry.attributes.skinIndex,sw=mesh.geometry.attributes.skinWeight;
-      hairTriangles+=(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3;
-      for(let i=0;i<si.count;i++)for(let c=0;c<4;c++)if(sw.getComponent(i,c)>0)carriers.add(mesh.skeleton.bones[si.getComponent(i,c)].name);
-    });
-    assert.ok(triangles+hairTriangles<=45000,`${id}/${hairstyle.id}: ${triangles} + ${hairTriangles} Dreiecke mit Frisur (höchstens 45 000)`);
-    assert.ok(carriers.has("Head")&&[...carriers].every(b=>/^(Head|Neck|UpperChest|Chest|Spine)$/.test(b)),`${id}/${hairstyle.id}: Haar an Kopf und Wirbelsäule (${[...carriers].join(", ")})`);
-    // An der Figur: auf deren Knochen gebunden und außerhalb der Größe. Ohne Wahl die erste Frisur, eine nicht geladene ebenso.
-    const model=kit.own[spec.file];model.hairs={...model.hairs,[hairstyle.id]:hair};
-    const worn=riggedFigure(kit,id,0,0xff0000,1.65,undefined,hairstyle.id);
-    assert.equal(worn.group.userData.hairstyle,hairstyle.id,`${id}/${hairstyle.id}: Frisur gewählt`);
-    const figureBones=new Set<T.Object3D>(),hairMeshes:T.SkinnedMesh[]=[];
-    worn.group.traverse(o=>{if((o as T.Bone).isBone)figureBones.add(o);if((o as T.SkinnedMesh).isSkinnedMesh&&o.userData.extra)hairMeshes.push(o as T.SkinnedMesh);});
-    assert.ok(hairMeshes.length>0&&hairMeshes.every(m=>m.skeleton.bones.every(b=>figureBones.has(b))),`${id}/${hairstyle.id}: Haar auf den Knochen der Figur`);
-    assert.ok(Math.abs(worn.group.children[0].scale.x-bareScale)<1e-9,`${id}/${hairstyle.id}: gleiche Größe wie ohne Haar`);
-    worn.setLoop("jog");worn.update(.4);worn.play("punch");worn.update(.3);worn.dispose();
-    if(k===0){
-      for(const asked of [undefined,spec.hairstyles!.at(-1)!.id]){const first=riggedFigure(kit,id,0,0xff0000,1.65,undefined,asked);assert.equal(first.group.userData.hairstyle,hairstyle.id,`${id}: erste Frisur ohne Wahl oder ungeladen`);first.dispose();}
-    }
-  }
-  if(spec.hairstyles)kit.own[spec.file].hairs=undefined;
 
   // Animationsstile (Galerie, node scripts/assets/build-max-styles.mjs): die Clips des Modells zuerst, dann Laborsätze aus models/lab/.
   const styles=ANIMATION_STYLES[id as keyof typeof ANIMATION_STYLES]??[];
@@ -262,6 +231,25 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   // An Mili: Joggen bewegt die Brüste sichtbar, Stehen kaum; mit reduzierter Bewegung bleiben sie fest, der Körper spielt gleich.
   const gltf=await new GLTFLoader().parseAsync(withoutTextures(await readFile(new URL(`../public/models/lab/mili.glb`,import.meta.url))),"");
   const kit={own:{"lab/mili":texturedModel(gltf.scene,gltf.animations)}} as unknown as CharacterKit;
+  // Haut und Kleid hängen gleich an den Brustknochen (sonst wackelt nur das Kleid): die Brustspitze der Haut fast ganz,
+  // jeder stark mitschwingende Punkt des Kleids wie die Haut darunter.
+  const meshOf=(material:string)=>{let found:T.SkinnedMesh|undefined;gltf.scene.traverse(o=>{if((o as T.SkinnedMesh).isSkinnedMesh&&((o as T.Mesh).material as T.Material).name===material)found=o as T.SkinnedMesh;});assert.ok(found,`Mili: ${material}`);return found!;};
+  const shareOf=(mesh:T.SkinnedMesh,bone:string)=>{const joint=mesh.skeleton.bones.findIndex(b=>b.name===bone),si=mesh.geometry.attributes.skinIndex,sw=mesh.geometry.attributes.skinWeight;return (i:number)=>{let w=0;for(let k=0;k<4;k++)if(si.getComponent(i,k)===joint)w+=sw.getComponent(i,k);return w;};};
+  const skin=meshOf("Satin and skin"),dress=meshOf("Tangerine jersey"),sp=skin.geometry.attributes.position,dp=dress.geometry.attributes.position;
+  for(const [side,sign] of [["L",1],["R",-1]] as const){
+    const onSkin=shareOf(skin,"Breast"+side),onDress=shareOf(dress,"Breast"+side);
+    let apex=-1;for(let i=0;i<sp.count;i++){const x=sign*sp.getX(i),y=sp.getY(i);if(x>.03&&x<.17&&y>1.15&&y<1.42&&(apex<0||sp.getZ(i)>sp.getZ(apex)))apex=i;}
+    assert.ok(onSkin(apex)>=.9,`Mili: Haut an der Brustspitze ${side} am Brustknochen (${onSkin(apex).toFixed(2)})`);
+    let compared=0;
+    for(let i=0;i<dp.count;i++){
+      if(onDress(i)<=.5)continue;
+      let near=-1,best=.025**2;
+      for(let j=0;j<sp.count;j++){const d=(sp.getX(j)-dp.getX(i))**2+(sp.getY(j)-dp.getY(i))**2+(sp.getZ(j)-dp.getZ(i))**2;if(d<best){best=d;near=j;}}
+      if(near<0)continue;compared++;
+      assert.ok(Math.abs(onDress(i)-onSkin(near))<.25,`Mili: Kleid und Haut ${side} gleich am Brustknochen (${onDress(i).toFixed(2)} / ${onSkin(near).toFixed(2)})`);
+    }
+    assert.ok(compared>50,`Mili: Kleid über der Brust ${side} verglichen (${compared} Punkte)`);
+  }
   const range=(reduce:boolean)=>{
     const media=(globalThis as {matchMedia?:unknown}).matchMedia;
     if(reduce)(globalThis as {matchMedia?:unknown}).matchMedia=(query:string)=>({matches:query.includes("reduce")});

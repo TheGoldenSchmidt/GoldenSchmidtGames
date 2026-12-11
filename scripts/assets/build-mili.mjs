@@ -1,22 +1,24 @@
 /**
  * "hot Mili (Claude)": Codex' Mili (public/models/lab/mili_codex.glb, delivered in src/3DModels/Mili Codex/:
- * body, face, eyes and teeth from MakeHuman, CC0; dress and jewellery) without his hair, reworked by Claude:
+ * body, face, eyes and teeth from MakeHuman, CC0; dress and jewellery; hair after "Hazel Hair" by Elvaerwyn,
+ * CC BY 4.0), reworked by Claude:
  *
  * - on the prototype skeleton of Wikinger Max (rest rotations identity, at Codex' joints, so the arms rest
  *   in his A-pose) plus BreastL/BreastR, which the app swings with a spring (riggedFigure.ts `breastSprings`);
- * - breasts a little smaller, a bigger, rounder bottom, a fuller upper lip, the smile of Codex' own
- *   presentation baked in (no morph targets);
+ *   skin and dress carry them alike, by place;
+ * - rounder breasts that stand less forward, a bigger, rounder bottom, a fuller upper lip, the smile of
+ *   Codex' own presentation baked in (no morph targets);
  * - the neck seam closed: where head and body meet, both share their normals and the body's skin darkens
  *   towards the face's tone;
- * - the nose ring through her right nostril (as in the picture), nearer the tip than Codex' ring;
+ * - Codex' hair on the head, its ends below the jaw on the spine;
+ * - the nose ring in her left nostril, nearer the tip than Codex' ring;
  * - standing: Codex' idle; the other clips are Claude's (max-animation-styles.mjs), keyed on a copy of the
  *   skeleton turned into the T-pose those poses assume and lowered to his stance (knees relaxed); the
- *   Quaternius style as a file of its own;
- * - hairstyles as files of their own, bound to the same bones (mili-hair.mjs).
+ *   Quaternius style as a file of its own.
  *
- * Writes public/models/lab/mili.glb (Codex' materials and textures embedded, glb-embed.mjs),
- * lab/mili.quaternius.glb and lab/mili.hair_<style>.glb. Admin-only design in the developer gallery,
- * not precached. Run: node scripts/assets/build-mili.mjs [--no-hair] [--scratch <dir>]
+ * Writes public/models/lab/mili.glb (Codex' materials and textures embedded, glb-embed.mjs, with the hair's
+ * credit) and lab/mili.quaternius.glb. Admin-only design in the developer gallery, not precached.
+ * Run: node scripts/assets/build-mili.mjs [--scratch <dir>]
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import * as T from "three";
@@ -45,10 +47,10 @@ const at = name => codex[name].getWorldPosition(new T.Vector3()).toArray();
 /** The smile Codex shows his Mili with (RIG.md), baked into the face. */
 const SMILE = { Smile_L: .5, Smile_R: .66 };
 
-/** The meshes Mili keeps (not Codex' hair): bind-pose arrays, Codex' bone names per influence. */
+/** Codex' meshes: bind-pose arrays, Codex' bone names per influence. */
 const pieces = [];
 gltf.scene.traverse(o => {
-  if (!o.isSkinnedMesh || /^Hair_/.test(o.name)) return;
+  if (!o.isSkinnedMesh) return;
   const g = o.geometry, n = g.attributes.position.count, position = new Float64Array(n * 3), normal = new Float64Array(n * 3);
   const p = new T.Vector3(), q = new T.Vector3(), normalMatrix = new T.Matrix3().getNormalMatrix(o.matrixWorld);
   const morphs = Object.entries(SMILE).flatMap(([key, w]) => o.morphTargetDictionary?.[key] === undefined ? [] : [[g.morphAttributes.position[o.morphTargetDictionary[key]], w]]);
@@ -153,31 +155,71 @@ function neck(q) {
 }
 
 // ---------- shape ----------
-// Every change is a field over space, applied to all pieces alike: skin, dress and jewellery keep their distance.
+// Each change is a field over space or follows the skin beneath: skin, dress, jewellery and hair keep their distance.
 const before = pieces.map(p => weldedNormals(p.position, p.index));
-
-/** Breasts: the share of Codex' bust bones around a point (skin and dress), moved towards the bone by `BUST`. */
-const BUST = .07;
-const bustSources = [SKIN, DRESS].flatMap(p => Array.from({ length: p.position.length / 3 }, (_, i) => ({ p: vec(p.position, i), L: p.weights[i].get("BustL") ?? 0, R: p.weights[i].get("BustR") ?? 0 })));
-const nearBust = grid(bustSources.map(s => s.p));
-const bustCentre = { L: at("BustL"), R: at("BustR") };
-function bustShare(p) {
-  let L = 0, R = 0, sum = 0;
-  for (const [i, d2] of nearBust(p, .025)) { const w = 1 / (d2 + 1e-6); L += bustSources[i].L * w; R += bustSources[i].R * w; sum += w; }
-  return sum ? { L: L / sum, R: R / sum } : { L: 0, R: 0 };
+const SIDES = [["L", 1], ["R", -1]];
+const isHair = p => /^Hair_/.test(p.name);
+/** Share of arm bones in a vertex: the arms hang beside breasts and bottom and stay as they are. */
+const armShare = (p, i) => { let arm = 0, all = 0; for (const [bone, v] of p.weights[i]) { all += v; if (/Arm|Hand|Thumb|Index|Middle|Ring|Little/.test(bone)) arm += v; } return all ? arm / all : 0; };
+/** The front of one breast (side 1 her left, −1 her right): its most forward skin point. */
+function apexOf(position, side) {
+  let apex = null;
+  for (let i = 0; i < position.length / 3; i++) {
+    const q = vec(position, i);
+    if (side * q[0] < .03 || side * q[0] > .17 || q[1] < 1.15 || q[1] > 1.42) continue;
+    if (!apex || q[2] > apex[2]) apex = q;
+  }
+  return apex;
 }
 
 /**
- * Bottom: bigger and rounder. Codex' dress spans both cheeks as one mass, deepest (z −.15) from y .80 to .92.
- * Everything behind the hips there grows away from an axis inside it (`centre`): `back` of its depth, `out`
- * of its width, most at the fullest part, fading out to the waist (y 1.02), into the fold above the thighs (.72)
- * and to the hips' sides; the lower half lifts a little.
+ * Breasts: Codex' stand 11 cm out from the chest wall, with a flat front and a steep upper slope. Rounder and less
+ * forward: the skin over each moves `s` of the way to a dome on the chest wall (an ellipsoid `forward` deep, fuller
+ * below and outside than above and inside), most on the mound, nothing beyond it or on the arms. What lies on the
+ * skin (dress, necklace, hair) moves as the skin beneath it (`followSkin`).
  */
-const BOTTOM = { centre: [0, .87, -.05], back: .22, out: .1, lift: .006 };
+const BREAST = { wall: .07, forward: .087, out: .085, in: .07, up: .11, down: .09, s: .9 };
+const codexApex = Object.fromEntries(SIDES.map(([S, side]) => [S, apexOf(SKIN.position, side)]));
+function dome(q, side, apex) {
+  const d = sub(q, [apex[0], apex[1] + .005, BREAST.wall]);
+  if (d[2] <= 0) return [0, 0, 0];
+  const e = Math.hypot(d[0] / (side * d[0] > 0 ? BREAST.out : BREAST.in), d[1] / (d[1] > 0 ? BREAST.up : BREAST.down), d[2] / BREAST.forward);
+  const m = smoothstep(.15, .45, d[2] / len(d)) * (1 - smoothstep(1.35, 1.7, e));
+  return scale(d, (1 / e - 1) * BREAST.s * m);
+}
+const skinMove = new Float64Array(SKIN.position.length);
+for (let i = 0; i < count(SKIN); i++) {
+  if (armShare(SKIN, i) > .4) continue;
+  const q = vec(SKIN.position, i);
+  skinMove.set(SIDES.reduce((m, [S, side]) => add(m, dome(q, side, codexApex[S])), [0, 0, 0]), 3 * i);
+}
+const nearSkin = grid(Array.from({ length: count(SKIN) }, (_, i) => vec(SKIN.position, i)));
+/** The skin's move under a point: weighted by nearness within 3 cm, fading out from 2 cm. */
+function followSkin(q) {
+  if (q[1] < 1.05 || q[1] > 1.55 || q[2] < 0) return [0, 0, 0];
+  let sum = [0, 0, 0], total = 0, nearest = Infinity;
+  for (const [j, d2] of nearSkin(q, .03)) { const w = 1 / (d2 + 1e-6); sum = add(sum, scale(vec(skinMove, j), w)); total += w; nearest = Math.min(nearest, d2); }
+  return total ? scale(sum, (1 - smoothstep(.02, .03, Math.sqrt(nearest))) / total) : [0, 0, 0];
+}
+
+/**
+ * Bottom: bigger and rounder. Codex' dress spans both cheeks as one mass, flat at the back from y .80 to .93.
+ * Each cheek grows from a point inside it (`at`, mirrored) like a ball: most at its back and fullest height
+ * (4.5 cm there), fading round it to the waist, the fold above the thighs and the hips' sides; the upper half
+ * grows upwards, the whole lifts a little. Both cheeks together stay one mass under the dress.
+ */
+const BOTTOM = { at: [.072, .87, -.03], reach: .12, above: .15, below: .1, out: .16, up: .08, back: .33, lift: .008 };
 function bottom([x, y, z]) {
-  const w = smoothstep(.72, .83, y) * (1 - smoothstep(.88, 1.02, y)) * smoothstep(-.03, -.1, z) * (1 - smoothstep(.12, .19, Math.abs(x)));
-  if (w <= 0) return [0, 0, 0];
-  return scale([x * BOTTOM.out, BOTTOM.lift * smoothstep(.87, .78, y), (z - BOTTOM.centre[2]) * BOTTOM.back], w);
+  if (z > -.01) return [0, 0, 0];
+  let out = [0, 0, 0];
+  for (const [, side] of SIDES) {
+    const c = [side * BOTTOM.at[0], BOTTOM.at[1], BOTTOM.at[2]];
+    const q2 = ((x - c[0]) / BOTTOM.reach) ** 2 + ((y - c[1]) / (y > c[1] ? BOTTOM.above : BOTTOM.below)) ** 2;
+    if (q2 >= 1) continue;
+    const w = (1 - q2) ** 2 * smoothstep(-.01, -.08, z);
+    out = add(out, scale([(x - c[0]) * BOTTOM.out, Math.max(0, y - c[1]) * BOTTOM.up + BOTTOM.lift, (z - c[2]) * BOTTOM.back], w));
+  }
+  return out;
 }
 
 /**
@@ -199,13 +241,10 @@ for (const p of pieces) {
   const n = p.position.length / 3;
   if (p === HEAD) { for (let i = 0; i < n; i++) { const q = vec(p.position, i); p.position.set(add(add(q, upperLip(q)), neck(q)), 3 * i); } continue; }
   for (let i = 0; i < n; i++) {
-    let q = vec(p.position, i);
-    const seam = p === SKIN ? neck(q) : [0, 0, 0];
-    if (Math.abs(q[1] - 1.3) < .2 && q[2] > -.02) {
-      const share = bustShare(q);
-      for (const S of ["L", "R"]) if (share[S] > 1e-3) q = add(bustCentre[S], scale(sub(q, bustCentre[S]), 1 - BUST * share[S]));
-    }
-    p.position.set(add(add(q, bottom(q)), seam), 3 * i);
+    const q = vec(p.position, i);
+    if (p === SKIN) { p.position.set(add(add(add(q, vec(skinMove, i)), armShare(p, i) > .4 ? [0, 0, 0] : bottom(q)), neck(q)), 3 * i); continue; }
+    const arm = isHair(p) ? 0 : armShare(p, i);
+    p.position.set(add(add(q, followSkin(q)), arm > .4 ? [0, 0, 0] : bottom(q)), 3 * i);
   }
 }
 // Normals follow the change of the surface (Codex' own normals turned by it).
@@ -252,18 +291,34 @@ for (let i = 0; i < count(SKIN); i++) {
 }
 
 // ---------- nose ring ----------
-// Codex' ring sits in the crease of her left nostril. Mirrored to her right (as in the picture) and moved
-// along the rim towards the tip, a little out of the skin.
-const NOSE_RING = { move: [-.0008, .0002, .0025], at: [0, 0, 0] };
+// Codex' ring sits in the crease of her left nostril; moved along the rim towards the tip, a little out of the skin.
+const NOSE_RING = { move: [.0008, .0002, .0025], at: [0, 0, 0] };
 {
   const ring = piece("NosePiercing_L"), n = ring.position.length / 3;
   ring.name = "NoseRing";
   for (let i = 0; i < n; i++) {
-    ring.position[3 * i] *= -1; ring.normal[3 * i] *= -1;
     ring.position.set(add(vec(ring.position, i), NOSE_RING.move), 3 * i);
     NOSE_RING.at = add(NOSE_RING.at, scale(vec(ring.position, i), 1 / n));
   }
-  for (let t = 0; t < ring.index.length; t += 3) [ring.index[t + 1], ring.index[t + 2]] = [ring.index[t + 2], ring.index[t + 1]];
+}
+
+// ---------- breast bones ----------
+/**
+ * Each breast swings as one with its bone (spring in the app): skin, dress and what lies on them by place, full on
+ * the mound and fading to the chest round it, as in Claude's first Mili. (Codex' bust weights were strong on the
+ * dress but weak on the skin, so only the dress moved.) The root sits 6 cm behind the front of the breast, the
+ * spring's tip on the front; the axis points forward, a little out and down.
+ */
+const FRAME = Object.fromEntries(SIDES.map(([S, side]) => {
+  const apex = apexOf(SKIN.position, side), axis = unit([side * .22, -.06, 1]);
+  return [S, { apex, root: [apex[0] - side * .008, apex[1] + .004, apex[2] - .062], axis, up: unit(sub([0, 1, 0], scale(axis, axis[1]))) }];
+}));
+/** Round the axis the share reaches 8.8 cm, further below (the breast hangs) than above; smooth in every direction. */
+function breastShare(q, S) {
+  const { root, axis, up } = FRAME[S], d = sub(q, root), h = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2];
+  const across = sub(d, scale(axis, h)), lift = across[0] * up[0] + across[1] * up[1] + across[2] * up[2];
+  const r = Math.hypot(len(sub(across, scale(up, lift))), lift / (lift < 0 ? 1.18 : .92)), R = .088;
+  return smoothstep(-.02, .03, h) * (1 - smoothstep(.45 * R, R, r));
 }
 
 // ---------- skeleton: the prototype bones at Codex' joints ----------
@@ -279,13 +334,14 @@ const RIG = [
   ["ShoulderR", "UpperChest", at("ShoulderR")], ["UpperArmR", "ShoulderR", at("UpperArmR")], ["LowerArmR", "UpperArmR", at("LowerArmR")], ["HandR", "LowerArmR", at("HandR")],
   ["ThumbR", "HandR", at("Thumb1R")], ["FingersR", "HandR", mean(at("Index1R"), at("Middle1R"), at("Ring1R"), at("Little1R"))],
   ["UpperLegR", "Hips", at("UpperLegR")], ["LowerLegR", "UpperLegR", at("LowerLegR")], ["FootR", "LowerLegR", at("FootR")], ["ToesR", "FootR", at("ToesR")],
-  ["BreastL", "UpperChest", at("BustL")], ["BreastR", "UpperChest", at("BustR")]
+  ["BreastL", "UpperChest", FRAME.L.root], ["BreastR", "UpperChest", FRAME.R.root]
 ];
 /** Codex' bone → prototype bones with shares; his chest splits into Chest and UpperChest by height. */
 function targetBones(name, y) {
   if (name === "Chest") { const s = smoothstep(1.28, 1.4, y); return [["Chest", 1 - s], ["UpperChest", s]]; }
   if (/^(Head|Jaw|Eye_[LR]|Hair(L|R|Back)|Hoop[LR])$/.test(name)) return [["Head", 1]];
-  if (/^Bust[LR]$/.test(name)) return [[`Breast${name.at(-1)}`, 1]];
+  // His bust weights go to the chest; the breast bones get their own by place (`breastShare`).
+  if (/^Bust[LR]$/.test(name)) return targetBones("Chest", y);
   if (/^(Index|Middle|Ring|Little)\d[LR]$/.test(name)) return [[`Fingers${name.at(-1)}`, 1]];
   if (/^Thumb\d[LR]$/.test(name)) return [[`Thumb${name.at(-1)}`, 1]];
   if (RIG.some(([bone]) => bone === name)) return [[name, 1]];
@@ -310,14 +366,7 @@ function skeleton(rotations = {}) {
 const { root, bones, byName } = skeleton();
 const boneIndex = Object.fromEntries(bones.map((b, i) => [b.name, i]));
 // The breast bones swing with a spring in the app: its tip, the front of each breast in the bone's frame.
-for (const S of ["L", "R"]) {
-  let tip = null;
-  for (const p of [SKIN, DRESS]) for (let i = 0; i < p.position.length / 3; i++) {
-    if ((p.weights[i].get(`Bust${S}`) ?? 0) < .6) continue;
-    const q = vec(p.position, i); if (!tip || q[2] > tip[2]) tip = q;
-  }
-  byName[`Breast${S}`].userData.spring = { tip: sub(tip, at(`Bust${S}`)).map(v => +v.toFixed(4)) };
-}
+for (const [S] of SIDES) byName[`Breast${S}`].userData.spring = { tip: sub(FRAME[S].apex, FRAME[S].root).map(v => +v.toFixed(4)) };
 
 // ---------- clips ----------
 const FPS = 30;
@@ -373,7 +422,7 @@ const standing = codexIdle(), standHips = standing.tracks.find(t => t.name === "
 const clips = [standing, ...claudeClips(tPose(), { standHips }).filter(c => c.name !== "idle")];
 
 // ---------- meshes ----------
-const MATERIAL_ORDER = ["Satin and skin", "Tangerine jersey", "Lacquer", "Jewelry", "Skin | warm rose", "Eyes", "Brow", "Lash", "Enamel", "Tongue", "Gold", "Sterling"];
+const MATERIAL_ORDER = ["Satin and skin", "Tangerine jersey", "Lacquer", "Jewelry", "Skin | warm rose", "Eyes", "Brow", "Lash", "Enamel", "Tongue", "Gold", "Sterling", "Roots", "Waves", "Fine hair"];
 /** Top four weights, quantized to 16 bits (summing to one). */
 function packWeights(w, index, skinIndex, skinWeight) {
   const top = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((s, [, v]) => s + v, 0);
@@ -400,10 +449,38 @@ function geometryOf(list, weightsOf, index) {
   g.setIndex(position.length / 3 > 65535 ? new T.Uint32BufferAttribute(indices, 1) : new T.Uint16BufferAttribute(indices, 1));
   return g;
 }
-/** Codex' weights on the prototype bones. */
+/**
+ * Codex' hair hangs from bones his clips swing. Here it follows the head, and below the jaw more and more the
+ * spine under it (as its nearest body point; shoulders and breasts move too much in a punch or a jog), so its
+ * ends stay on her shoulders and back when she turns her head.
+ */
+const SPINE = /^(Neck|UpperChest|Chest|Spine)$/;
+const bodyPoints = [SKIN, DRESS].flatMap(p => Array.from({ length: count(p) }, (_, i) => ({ p, i }))).filter(({ p, i }) => armShare(p, i) <= .4);
+const nearBody = grid(bodyPoints.map(({ p, i }) => vec(p.position, i)), .04);
+function hairWeights(q) {
+  if (q[1] > 1.56) return new Map([["Head", 1]]);
+  const share = smoothstep(1.56, 1.46, q[1]), w = new Map([["Head", 1 - share]]);
+  let best = null, gap = Infinity;
+  for (const [j, d2] of nearBody(q, .12)) if (d2 < gap) { gap = d2; best = bodyPoints[j]; }
+  let spine = new Map();
+  if (best) for (const [name, v] of best.p.weights[best.i]) for (const [bone, s] of targetBones(name, best.p.position[3 * best.i + 1])) if (SPINE.test(bone)) spine.set(bone, (spine.get(bone) ?? 0) + v * s);
+  const sum = [...spine.values()].reduce((a, b) => a + b, 0);
+  if (!sum) spine = new Map([["UpperChest", 1]]);
+  for (const [bone, v] of spine) w.set(bone, (w.get(bone) ?? 0) + share * v / (sum || 1));
+  return w;
+}
+/** Codex' weights on the prototype bones, the breasts' by place (not on head, arms and hair); the hair by height. */
 const mapped = (p, i) => {
+  if (isHair(p)) return hairWeights(vec(p.position, i));
   const w = new Map();
   for (const [name, v] of p.weights[i]) for (const [bone, share] of targetBones(name, p.position[3 * i + 1])) w.set(bone, (w.get(bone) ?? 0) + v * share);
+  if (p === HEAD || armShare(p, i) > .4) return w;
+  for (const [S] of SIDES) {
+    const b = breastShare(vec(p.position, i), S);
+    if (b <= 1e-3) continue;
+    for (const [bone, v] of w) w.set(bone, v * (1 - b));
+    w.set(`Breast${S}`, (w.get(`Breast${S}`) ?? 0) + b);
+  }
   return w;
 };
 const model = new T.Group(); model.name = "Mili"; root.add(model);
@@ -439,7 +516,8 @@ JSON.stringify(materials, (k, v) => {
 }
 const scene = new T.Scene(); scene.add(root);
 const exported = Buffer.from(await new GLTFExporter().parseAsync(scene, { binary: true, animations: clips, onlyVisible: false }));
-const glb = embed(exported, { images, materials, sampler: source.json.samplers[0], extensionsUsed: ["KHR_materials_specular", "KHR_materials_sheen"] });
+const glb = embed(exported, { images, materials, sampler: source.json.samplers[0], extensionsUsed: ["KHR_materials_specular", "KHR_materials_sheen"],
+  copyright: "hot Mili (Claude) / GoldenSchmidtGames, after Codex' Mili. Hazel hair by Elvaerwyn (CC BY), adapted. See src/3DModels/Mili Codex/CREDITS.md." });
 mkdirSync(`${OUT}/lab`, { recursive: true });
 writeFileSync(`${OUT}/lab/${FILE}.glb`, glb);
 
@@ -448,25 +526,6 @@ const kit = readFileSync("public/models/anims.glb"), anims = await new GLTFLoade
 const styleGlb = Buffer.from(await new GLTFExporter().parseAsync(boneScene(root), { binary: true, animations: quaterniusClips(root, anims.scene, anims.animations), onlyVisible: false }));
 writeFileSync(`${OUT}/lab/${FILE}.quaternius.glb`, styleGlb);
 
-// Hairstyles: skinned to the same bones by name, each in a file of its own.
-const sizes = [];
-if (!process.argv.includes("--no-hair")) {
-  const { HAIRSTYLES, hairPieces } = await import("./mili-hair.mjs");
-  for (const style of HAIRSTYLES) {
-    const { root: hairRoot, bones: hairBones } = skeleton(), hairSkin = new T.Skeleton(hairBones);
-    const hairIndex = Object.fromEntries(hairBones.map((b, i) => [b.name, i]));
-    for (const p of hairPieces(style, { head: HEAD, skin: SKIN, dress: DRESS, weights: mapped })) {
-      const mesh = new T.SkinnedMesh(geometryOf([p], (q, i) => q.weights[i], hairIndex), new T.MeshStandardMaterial({ name: p.material, vertexColors: Boolean(p.color) }));
-      mesh.name = p.name; hairRoot.add(mesh); mesh.bind(hairSkin, new T.Matrix4());
-    }
-    hairRoot.updateMatrixWorld(true);
-    const hairScene = new T.Scene(); hairScene.add(hairRoot);
-    const hairGlb = embed(Buffer.from(await new GLTFExporter().parseAsync(hairScene, { binary: true, onlyVisible: false })), style.embed);
-    writeFileSync(`${OUT}/lab/${FILE}.hair_${style.id}.glb`, hairGlb);
-    sizes.push(`${style.id} ${(hairGlb.length / 1024).toFixed(0)} KB`);
-  }
-}
-
 const triangles = model.children.reduce((n, m) => n + m.geometry.index.count / 3, 0);
-console.log(`${FILE}.glb ${(glb.length / 1024).toFixed(0)} KB + Stil Quaternius ${(styleGlb.length / 1024).toFixed(0)} KB${sizes.length ? `, Frisuren ${sizes.join(", ")}` : ""}; ${triangles} Dreiecke, ${bones.length} Knochen, ${((Date.now() - started) / 1000).toFixed(1)} s`);
+console.log(`${FILE}.glb ${(glb.length / 1024).toFixed(0)} KB + Stil Quaternius ${(styleGlb.length / 1024).toFixed(0)} KB; ${triangles} Dreiecke, ${bones.length} Knochen, ${((Date.now() - started) / 1000).toFixed(1)} s`);
 console.log("Clips", clips.map(c => `${c.name} ${c.duration.toFixed(2)}`).join(", "), "| Nasenring", NOSE_RING.at.map(v => v.toFixed(4)).join(" "), "| Federn", ["L", "R"].map(S => byName[`Breast${S}`].userData.spring.tip.join(" ")).join(" / "));

@@ -40,10 +40,11 @@ export function withoutImages(bytes) {
 /**
  * Embeds images and material definitions into an exported .glb.
  * `images`: { name: { mimeType, bytes } }; `materials`: { name: glTF material whose texture infos
- * name their image (`{ image: "Face", ... }` instead of `index`) }; `sampler`: one sampler for all.
- * Placeholders without a definition stay as exported.
+ * name their image (`{ image: "Face", ... }` instead of `index`) }; `sampler`: one sampler for all;
+ * `copyright`: the asset's credit line (licences that ask for attribution). Placeholders without a
+ * definition stay as exported.
  */
-export function embed(bytes, { images, materials, sampler, extensionsUsed = [] }) {
+export function embed(bytes, { images, materials, sampler, extensionsUsed = [], copyright }) {
   const { json, bin } = readGlb(bytes), parts = [bin], used = new Map();
   let offset = bin.length;
   json.images = []; json.textures = []; json.samplers = [sampler];
@@ -74,5 +75,6 @@ export function embed(bytes, { images, materials, sampler, extensionsUsed = [] }
   json.materials = (json.materials ?? []).map(m => materials[m.name] ? { name: m.name, ...resolve(materials[m.name]) } : m);
   json.buffers[0].byteLength = offset;
   if (extensionsUsed.length) json.extensionsUsed = [...new Set([...(json.extensionsUsed ?? []), ...extensionsUsed])];
+  if (copyright) json.asset.copyright = copyright;
   return writeGlb(json, Buffer.concat(parts));
 }

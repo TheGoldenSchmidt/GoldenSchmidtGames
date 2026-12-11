@@ -55,10 +55,8 @@ interface Built { kind: "robot" | "monster" }
  * `rig` describes an own rig in one line; `parts` names pieces taken from elsewhere, with their licence.
  * `textured`: its own materials and textures inside the file (no palette). `delivered`: a finished file as handed
  * over (textured too); `face` sets its shape keys (an expression) on every mesh that has them.
- * `hairstyles`: hair in files of their own (<file>.hair_<id>.glb, bound to the model's bones by name), the first by default.
  */
-interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string; textured?: boolean; delivered?: boolean; face?: Record<string, number>; hairstyles?: readonly Hairstyle[] }
-export interface Hairstyle { id: string; name: string }
+interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string; textured?: boolean; delivered?: boolean; face?: Record<string, number> }
 /** Own models whose file brings its materials and textures. */
 const textured = (spec: Own) => Boolean(spec.textured || spec.delivered);
 type Spec = Human | Built | Own;
@@ -108,12 +106,11 @@ export const FIGURE_SPECS: Record<FigureId, Spec> = {
   lab_max_claude: { kind: "own", file: "lab/max_claude", source: "scripts/assets/build-max-claude.mjs", by: "Claude", skeleton: "Wikinger Max" },
   // The same, but with the head of Quaternius' base character, reshaped and repainted after the photos.
   lab_max_q: { kind: "own", file: "lab/max_claude_q", source: "scripts/assets/build-max-claude.mjs --quaternius-kopf", by: "Claude", skeleton: "Wikinger Max", parts: "Kopf aus Universal Base Characters von Quaternius (CC0), umgeformt und neu bemalt" },
-  // Codex' Mili reworked by Claude: his body, face and dress with their materials, on Max' prototype skeleton plus two breast
-  // bones that swing along (`breastSprings`); Codex' standing, Claude's other clips; Claude's hair in four styles.
+  // Codex' Mili reworked by Claude: his body, face, dress and hair with their materials, on Max' prototype skeleton plus
+  // two breast bones that swing along (`breastSprings`); Codex' standing, Claude's other clips.
   lab_mili: { kind: "own", file: "lab/mili", source: "scripts/assets/build-mili.mjs", by: "Claude", textured: true,
     rig: "Prototyp-Skelett von Wikinger Max plus zwei Brustknochen, die beim Bewegen nachfedern; Stehen von Codex, die übrigen Animationen von Claude",
-    parts: "Körper, Gesicht, Kleid und Schmuck aus Codex’ Fassung (MakeHuman, CC0), umgeformt; Haar und Nasenring neu",
-    hairstyles: [{ id: "original", name: "Original" }, { id: "blond", name: "Blond" }, { id: "kurz", name: "Kurz" }, { id: "pony", name: "Pony" }] },
+    parts: "Körper, Gesicht, Kleid und Schmuck aus Codex’ Fassung (MakeHuman, CC0), umgeformt; Haar aus Codex’ Fassung nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), angepasst" },
   // The same woman as delivered by Codex (unchanged file): MakeHuman body and face, own rig with fingers, jaw and
   // breast bones whose motion is baked into the five clips; smiling as in Codex' own presentation (RIG.md).
   lab_mili_codex: { kind: "own", file: "lab/mili_codex", source: "src/3DModels/Mili Codex", by: "Codex", delivered: true, face: { Smile_L: .5, Smile_R: .66 },
@@ -142,8 +139,8 @@ export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amar
 export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => isRiggedCharacter(chosen) ? chosen : BASE_HUMANS[((slot % BASE_HUMANS.length) + BASE_HUMANS.length) % BASE_HUMANS.length];
 const HAIRS = ["simpleparted", "buns", "buzzed", "long", "buzzedfemale", "beard"] as const;
 
-/** A loaded own model; `textured` keeps the materials of its file, `hairs` holds the hairstyles loaded so far (`loadHairstyle`). */
-export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material>; textured?: boolean; hairs?: Record<string, T.Object3D> }
+/** A loaded own model; `textured` keeps the materials of its file. */
+export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material>; textured?: boolean }
 /**
  * Another set of clips for an own model (the gallery compares animation styles): named like
  * the model's own clips (`OWN_LOOPS`/`OWN_SHOTS` apply), or `byState` after the game states
@@ -244,25 +241,6 @@ export function texturedModel(scene: T.Object3D, clips: T.AnimationClip[]): OwnM
   return { scene, clips: withStand(clips), materials: {}, textured: true };
 }
 
-const hairPending = new Map<string, Promise<T.Object3D>>();
-/**
- * A hairstyle of an own model (`hairstyles`): its file, loaded once and kept with the model (`OwnModel.hairs`).
- * `loadCharacterKit` brings the first one; the gallery loads the others when picked.
- */
-export async function loadHairstyle(id: FigureId, hairstyle: string): Promise<void> {
-  const spec = FIGURE_SPECS[id];
-  if (spec.kind !== "own" || !spec.hairstyles?.some(h => h.id === hairstyle)) throw new Error(`Keine Frisur ${hairstyle} für ${id}`);
-  const file = `${spec.file}.hair_${hairstyle}`;
-  let request = hairPending.get(file);
-  if (!request) {
-    request = new GLTFLoader().register(embeddedImages).loadAsync(`${import.meta.env.BASE_URL}models/${file}.glb`).then(gltf => gltf.scene);
-    hairPending.set(file, request);
-    request.catch(() => hairPending.delete(file));
-  }
-  const [own, scene] = await Promise.all([loadOwn(spec.file, textured(spec)), request]);
-  (own.hairs ??= {})[hairstyle] = scene;
-}
-
 let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
 /**
  * Loads bodies, hairstyles, clips and textures once (precached by the service worker),
@@ -273,10 +251,8 @@ export async function loadCharacterKit(ids: readonly unknown[] = [], { lab = fal
   const wanted = ids.filter((id): id is FigureId => isRiggedCharacter(id) || (lab && isLabFigure(id)));
   const owns = new Map(wanted.map(id => FIGURE_SPECS[id]).flatMap(spec => spec.kind === "own" ? [[spec.file, textured(spec)] as const] : []));
   const files = [...owns.keys()];
-  const hairs = wanted.flatMap(id => { const spec = FIGURE_SPECS[id]; return spec.kind === "own" && spec.hairstyles ? [loadHairstyle(id, spec.hairstyles[0].id)] : []; });
   const [kit, ...models] = await Promise.all([loadShared(), ...files.map(file => loadOwn(file, owns.get(file)))]);
   files.forEach((file, i) => { kit.own[file] = models[i]; });
-  await Promise.all(hairs);
   return kit;
 }
 function loadShared(): Promise<CharacterKit> {
@@ -744,12 +720,8 @@ function buildParts(kit: CharacterKit, kind: Built["kind"], player: number, mate
   return { model, pelvis };
 }
 
-/**
- * Own model: a copy of the loaded scene with the shared palette materials (fixed colours), or the file's own ones
- * (`textured`); `face` sets its expression. Its hairstyle (`hairstyles`: the one asked for if loaded, else the first)
- * follows the model's bones; it stays out of the size (`extra`), so every hairstyle stands equally tall.
- */
-function buildOwn(own: OwnModel, spec: Own, hairstyle?: string) {
+/** Own model: a copy of the loaded scene with the shared palette materials (fixed colours), or the file's own ones (`textured`); `face` sets its expression. */
+function buildOwn(own: OwnModel, spec: Own) {
   const model = cloneSkinned(own.scene) as T.Object3D;
   model.traverse(o => {
     const mesh = o as T.SkinnedMesh;
@@ -761,13 +733,6 @@ function buildOwn(own: OwnModel, spec: Own, hairstyle?: string) {
     }
     mesh.castShadow = true; mesh.frustumCulled = false;
   });
-  const shown = [hairstyle, spec.hairstyles?.[0].id].find(h => h && own.hairs?.[h]);
-  if (shown) {
-    const meshes: T.SkinnedMesh[] = [];
-    (cloneSkinned(own.hairs![shown]) as T.Object3D).traverse(o => { if ((o as T.SkinnedMesh).isSkinnedMesh) meshes.push(o as T.SkinnedMesh); });
-    for (const mesh of meshes) { bindTo(mesh, model); mesh.userData.extra = true; mesh.castShadow = true; mesh.frustumCulled = false; model.add(mesh); }
-    model.userData.hairstyle = shown;
-  }
   return { model, pelvis: 1 };
 }
 
@@ -821,17 +786,16 @@ function clipsFor(kit: CharacterKit, pelvis: number) {
  * selected character (rigged ids, or a design variant whose file the gallery loaded;
  * others fall back to a base human by slot);
  * `color` is the player colour for clothing and accents. `style` replaces an own model's clips
- * (with `withStand` added); its size still follows the model's own standing pose. `hairstyle` picks
- * one of an own model's `hairstyles` (loaded with `loadHairstyle`).
+ * (with `withStand` added); its size still follows the model's own standing pose.
  */
-export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number, style?: ClipSet, hairstyle?: string): RiggedFigure {
+export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number, style?: ClipSet): RiggedFigure {
   let id: FigureId = isLabFigure(chosen) ? chosen : riggedIdFor(chosen, slot), spec = FIGURE_SPECS[id];
   // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
   if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = FIGURE_SPECS[id]; }
   const group = new T.Group(), materials: T.Material[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
-  const { model, pelvis } = own ? buildOwn(own, spec as Own, hairstyle) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
+  const { model, pelvis } = own ? buildOwn(own, spec as Own) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
   mergeStatic(model);
-  group.add(model); group.userData.characterId = id; group.userData.hairstyle = model.userData.hairstyle;
+  group.add(model); group.userData.characterId = id;
 
   const mixer = new T.AnimationMixer(model), actions = new Map<string, T.AnimationAction>();
   // Own models map game states to their clip names, unless a style names its clips by state.
