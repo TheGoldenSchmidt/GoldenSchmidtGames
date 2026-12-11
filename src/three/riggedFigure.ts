@@ -1,5 +1,5 @@
 import * as T from "three";
-import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { isRiggedCharacter, RIGGED_CHARACTERS, type RiggedCharacterId } from "../../shared/characters";
@@ -53,8 +53,10 @@ interface Built { kind: "robot" | "monster" }
  * Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png,
  * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares,
  * `rig` describes an own rig in one line; `parts` names pieces taken from elsewhere, with their licence.
+ * `delivered`: a finished file as handed over, with its own materials and textures inside (no palette),
+ * clip names in any case; `face` sets its shape keys (an expression) on every mesh that has them.
  */
-interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string }
+interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string; delivered?: boolean; face?: Record<string, number> }
 type Spec = Human | Built | Own;
 
 export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
@@ -88,13 +90,14 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
 export const LAB_FIGURES = [
   { id: "lab_max_claude", name: "Wikinger Max (Claude)" },
   { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" },
-  { id: "lab_mili", name: "hot Mili (Claude)" }
+  { id: "lab_mili", name: "hot Mili (Claude)" },
+  { id: "lab_mili_codex", name: "hot Mili (Codex)" }
 ] as const;
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
 /** Design variants only admins see in the gallery (developers do not). */
-export const ADMIN_ONLY: readonly LabFigureId[] = ["lab_mili"];
+export const ADMIN_ONLY: readonly LabFigureId[] = ["lab_mili", "lab_mili_codex"];
 export const FIGURE_SPECS: Record<FigureId, Spec> = {
   ...RIGGED_SPECS,
   // Viking Max modelled independently from the photo by Claude, on the rig of rig_max (same clips).
@@ -104,7 +107,12 @@ export const FIGURE_SPECS: Record<FigureId, Spec> = {
   // Woman after a reference picture: Max' prototype skeleton plus two breast bones that swing along (`breastSprings`), Claude's clips.
   lab_mili: { kind: "own", file: "lab/mili", source: "scripts/assets/build-mili.mjs", by: "Claude",
     rig: "Prototyp-Skelett von Wikinger Max plus zwei Brustknochen, die beim Bewegen nachfedern; Animationen von Claude",
-    parts: "Körper und Kopf aus Universal Base Characters von Quaternius (CC0), umgeformt und neu bemalt; Kleid, Haar und Schmuck eigene Gestaltung" }
+    parts: "Körper und Kopf aus Universal Base Characters von Quaternius (CC0), umgeformt und neu bemalt; Kleid, Haar und Schmuck eigene Gestaltung" },
+  // The same woman as delivered by Codex (unchanged file): MakeHuman body and face, own rig with fingers, jaw and
+  // breast bones whose motion is baked into the five clips; smiling as in Codex' own presentation (RIG.md).
+  lab_mili_codex: { kind: "own", file: "lab/mili_codex", source: "src/3DModels/Mili Codex", by: "Codex", delivered: true, face: { Smile_L: .5, Smile_R: .66 },
+    rig: "eigenes Skelett mit Fingern, Kiefer, Augen, Haar- und Brustknochen, 26 Gesichtsformen; die Brustbewegung steckt in den Clips",
+    parts: "Körper, Gesicht, Augen und Zähne aus MakeHuman (CC0); Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), angepasst" }
 };
 /**
  * Own models bring idle, run, jump and punch plus pieces of the jump (jumpStart,
@@ -128,7 +136,7 @@ export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amar
 export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => isRiggedCharacter(chosen) ? chosen : BASE_HUMANS[((slot % BASE_HUMANS.length) + BASE_HUMANS.length) % BASE_HUMANS.length];
 const HAIRS = ["simpleparted", "buns", "buzzed", "long", "buzzedfemale", "beard"] as const;
 
-export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material> }
+export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material>; delivered?: boolean }
 /**
  * Another set of clips for an own model (the gallery compares animation styles): named like
  * the model's own clips (`OWN_LOOPS`/`OWN_SHOTS` apply), or `byState` after the game states
@@ -153,12 +161,13 @@ export interface CharacterKit {
 
 const ownPending = new Map<string, Promise<OwnModel>>();
 /** An own model with its palette; fabric is matt, hardware (helmet, buckles, eyes) a little glossy, skin and hair in between. */
-function loadOwn(file: string): Promise<OwnModel> {
+function loadOwn(file: string, delivered = false): Promise<OwnModel> {
   let request = ownPending.get(file);
   if (!request) {
     const base = `${import.meta.env.BASE_URL}models/`;
-    request = Promise.all([new GLTFLoader().loadAsync(`${base}${file}.glb`), new T.TextureLoader().loadAsync(`${base}tex/${file}.png`)])
-      .then(([gltf, map]) => ownModel(gltf.scene, gltf.animations, map));
+    request = delivered ? new GLTFLoader().register(embeddedImages).loadAsync(`${base}${file}.glb`).then(gltf => deliveredModel(gltf.scene, gltf.animations))
+      : Promise.all([new GLTFLoader().loadAsync(`${base}${file}.glb`), new T.TextureLoader().loadAsync(`${base}tex/${file}.png`)])
+        .then(([gltf, map]) => ownModel(gltf.scene, gltf.animations, map));
     ownPending.set(file, request);
     request.catch(() => ownPending.delete(file));
   }
@@ -187,6 +196,47 @@ export function ownModel(scene: T.Object3D, clips: T.AnimationClip[], map: T.Tex
   return { scene, clips: withStand(clips), materials };
 }
 
+const FILTERS: Record<number, T.MagnificationTextureFilter | T.MinificationTextureFilter> = { 9728: T.NearestFilter, 9729: T.LinearFilter, 9984: T.NearestMipmapNearestFilter, 9985: T.LinearMipmapNearestFilter, 9986: T.NearestMipmapLinearFilter, 9987: T.LinearMipmapLinearFilter };
+const WRAPS: Record<number, T.Wrapping> = { 33071: T.ClampToEdgeWrapping, 33648: T.MirroredRepeatWrapping, 10497: T.RepeatWrapping };
+/**
+ * Images inside a .glb, decoded straight from its bytes. GLTFLoader would read them through blob: URLs,
+ * which the app's content security policy allows neither to fetch nor to show (textures would stay white).
+ */
+function embeddedImages(parser: GLTFParser): GLTFLoaderPlugin {
+  const cache = new Map<number, Promise<T.Texture>>();
+  return {
+    name: "gsg_embedded_images",
+    loadTexture(index) {
+      const json = parser.json, def = json.textures[index], image = def?.source === undefined ? undefined : json.images?.[def.source];
+      if (image?.bufferView === undefined || typeof createImageBitmap !== "function") return null;
+      let request = cache.get(index);
+      if (!request) {
+        request = parser.getDependency("bufferView", image.bufferView)
+          .then((bytes: ArrayBuffer) => createImageBitmap(new Blob([bytes], { type: image.mimeType }), { premultiplyAlpha: "none" }))
+          .then(bitmap => {
+            const texture = new T.Texture(bitmap), sampler = json.samplers?.[def.sampler] ?? {};
+            texture.flipY = false; texture.name = def.name || image.name || "";
+            texture.magFilter = (FILTERS[sampler.magFilter] ?? T.LinearFilter) as T.MagnificationTextureFilter;
+            texture.minFilter = (FILTERS[sampler.minFilter] ?? T.LinearMipmapLinearFilter) as T.MinificationTextureFilter;
+            texture.wrapS = WRAPS[sampler.wrapS] ?? T.RepeatWrapping; texture.wrapT = WRAPS[sampler.wrapT] ?? T.RepeatWrapping;
+            texture.generateMipmaps = texture.minFilter !== T.NearestFilter && texture.minFilter !== T.LinearFilter;
+            texture.needsUpdate = true;
+            parser.associations.set(texture, { textures: index });
+            return texture;
+          });
+        cache.set(index, request);
+      }
+      return request;
+    }
+  };
+}
+
+/** A delivered model (`delivered`): its own materials stay, clip names become lower case (Idle → idle) for `OWN_LOOPS`. */
+export function deliveredModel(scene: T.Object3D, clips: T.AnimationClip[]): OwnModel {
+  for (const clip of clips) clip.name = clip.name.toLowerCase();
+  return { scene, clips: withStand(clips), materials: {}, delivered: true };
+}
+
 let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
 /**
  * Loads bodies, hairstyles, clips and textures once (precached by the service worker),
@@ -195,8 +245,9 @@ let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
  */
 export async function loadCharacterKit(ids: readonly unknown[] = [], { lab = false } = {}): Promise<CharacterKit> {
   const wanted = ids.filter((id): id is FigureId => isRiggedCharacter(id) || (lab && isLabFigure(id)));
-  const files = [...new Set(wanted.map(id => FIGURE_SPECS[id]).flatMap(spec => spec.kind === "own" ? [spec.file] : []))];
-  const [kit, ...models] = await Promise.all([loadShared(), ...files.map(loadOwn)]);
+  const owns = new Map(wanted.map(id => FIGURE_SPECS[id]).flatMap(spec => spec.kind === "own" ? [[spec.file, Boolean(spec.delivered)] as const] : []));
+  const files = [...owns.keys()];
+  const [kit, ...models] = await Promise.all([loadShared(), ...files.map(file => loadOwn(file, owns.get(file)))]);
   files.forEach((file, i) => { kit.own[file] = models[i]; });
   return kit;
 }
@@ -665,13 +716,17 @@ function buildParts(kit: CharacterKit, kind: Built["kind"], player: number, mate
   return { model, pelvis };
 }
 
-/** Own model: a copy of the loaded scene with the shared palette materials (fixed colours). */
-function buildOwn(own: OwnModel) {
+/** Own model: a copy of the loaded scene with the shared palette materials (fixed colours); a delivered one keeps its own and gets its `face`. */
+function buildOwn(own: OwnModel, face?: Record<string, number>) {
   const model = cloneSkinned(own.scene) as T.Object3D;
   model.traverse(o => {
     const mesh = o as T.SkinnedMesh;
     if (!mesh.isMesh) return;
-    mesh.material = own.materials[(mesh.material as T.Material).name] ?? own.materials.fabric;
+    if (!own.delivered) mesh.material = own.materials[(mesh.material as T.Material).name] ?? own.materials.fabric;
+    for (const [key, value] of Object.entries(face ?? {})) {
+      const index = mesh.morphTargetDictionary?.[key];
+      if (index !== undefined && mesh.morphTargetInfluences) mesh.morphTargetInfluences[index] = value;
+    }
     mesh.castShadow = true; mesh.frustumCulled = false;
   });
   return { model, pelvis: 1 };
@@ -734,7 +789,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
   if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = FIGURE_SPECS[id]; }
   const group = new T.Group(), materials: T.Material[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
-  const { model, pelvis } = own ? buildOwn(own) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
+  const { model, pelvis } = own ? buildOwn(own, (spec as Own).face) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
   mergeStatic(model);
   group.add(model); group.userData.characterId = id;
 

@@ -32,10 +32,10 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
   const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
   // The test owner is an admin: the drafts include hot Mili (developers do not see her, see below).
-  await expect(picks).toHaveCount(15);
+  await expect(picks).toHaveCount(16);
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
-  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)", "hot Mili (Claude)"]);
+  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)", "hot Mili (Claude)", "hot Mili (Codex)"]);
   await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
   // Zoom: buttons step towards the face, two fingers pinch.
@@ -218,6 +218,24 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
   await page.getByRole("button", { name: /^Hintern zeigen/ }).tap();
   await expect(stage).toHaveAttribute("data-shot", "taunt");
+  // hot Mili von Codex: delivered file with its own textures and rig, five clips; what it lacks is greyed out.
+  // Its embedded images must load without blob: URLs (the CSP blocks them, the figure would stay white).
+  const blocked: string[] = [];
+  page.on("console", message => { if (/Content Security Policy/i.test(message.text())) blocked.push(message.text()); });
+  await page.getByRole("button", { name: "hot Mili (Codex)" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "lab_mili_codex", { timeout: 30000 });
+  await expect(styles).toHaveCount(0);
+  await expect(page.locator(".figure-facts")).toContainText("61 Knochen");
+  await expect(page.locator(".figure-facts")).toContainText("Hazel Hair");
+  await expect(page.locator(".figure-facts")).toContainText("nur für Admins");
+  await expect(page.locator(".figure-clip:disabled strong")).toHaveText(["In der Luft", "Absprung", "Landung", "Hintern zeigen"]);
+  await page.getByRole("button", { name: /^Laufen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "jog");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath("galerie-mili-codex.png") });
+  expect(blocked).toEqual([]);
+  await page.getByRole("button", { name: /^Schlagen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "punch");
   await page.getByRole("button", { name: "Bolt" }).tap();
   await expect(styles).toHaveCount(0);
   await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
@@ -260,4 +278,5 @@ test("Figurengalerie: Entwickler sehen keine Admin-Entwürfe", async ({ page }, 
   await expect(page.getByRole("group", { name: "Figur wählen" }).getByRole("button")).toHaveCount(14);
   await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
   await expect(page.getByRole("button", { name: "hot Mili (Claude)" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "hot Mili (Codex)" })).toHaveCount(0);
 });

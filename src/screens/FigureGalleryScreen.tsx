@@ -40,8 +40,8 @@ function construction(id: FigureId): [string, string][] {
   const spec = FIGURE_SPECS[id];
   if (spec.kind === "own") return [
     ["Grundlage", spec.skeleton ? `Eigenes Modell auf dem Skelett von ${spec.skeleton}, dieselben Animationen` : spec.rig ? `Eigenes Modell: ${spec.rig}` : "Eigenes Modell mit eigenem Skelett und eigenen Animationen"],
-    ["Farben", "Feste Farbpalette, keine Spielerfarbe"],
-    ["Herkunft", `Eigener Entwurf${spec.by ? ` von ${spec.by}` : ""}${spec.parts ? `; ${spec.parts}` : ""}. Quelle ${spec.source}`],
+    ["Farben", spec.delivered ? "Eigene Materialien und Texturen aus der Datei, keine Spielerfarbe" : "Feste Farbpalette, keine Spielerfarbe"],
+    ["Herkunft", `${spec.delivered ? "Fertige Datei" : "Eigener Entwurf"}${spec.by ? ` von ${spec.by}` : ""}${spec.parts ? `; ${spec.parts}` : ""}. Quelle ${spec.source}`],
     ...(isLabFigure(id) ? [["Verwendung", `Nur in dieser Galerie${ADMIN_ONLY.includes(id) ? " und nur für Admins" : ""}, im Spiel nicht wählbar`] as [string, string]] : [])
   ];
   if (spec.kind !== "human") return [["Grundlage", `${spec.kind === "robot" ? "Roboter" : "Monster"} aus Grundformen, jedes Teil folgt einem Knochen`], ["Herkunft", "Eigener Entwurf"]];

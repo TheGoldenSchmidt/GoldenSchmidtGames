@@ -4,7 +4,7 @@ import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterId, characterPortrait, isCharacterId, isRiggedCharacter } from "../shared/characters";
-import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
+import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, deliveredModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
 import { ANIMATION_STYLES } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -48,13 +48,53 @@ for(const {id} of LAB_FIGURES){
   const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
 }
 assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
-// hot Mili sehen nur Admins (Galerie filtert ADMIN_ONLY für Entwickler).
-assert.deepEqual(ADMIN_ONLY,["lab_mili"]);assert.ok(ADMIN_ONLY.every(isLabFigure));
+// hot Mili (beide Fassungen) sehen nur Admins (Galerie filtert ADMIN_ONLY für Entwickler).
+assert.deepEqual(ADMIN_ONLY,["lab_mili","lab_mili_codex"]);assert.ok(ADMIN_ONLY.every(isLabFigure));
+
+// Gelieferte Dateien (hot Mili von Codex): unverändert, mit eigenen Materialien und Texturen. Node lädt keine Bilder, daher ohne Texturen geprüft.
+const withoutTextures=(bytes:Buffer)=>{
+  const size=bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,20+size).toString("utf8"));
+  const strip=(o:Record<string,unknown>)=>{for(const key of Object.keys(o)){if(/Texture$/.test(key))delete o[key];else if(o[key]&&typeof o[key]==="object")strip(o[key] as Record<string,unknown>);}};
+  delete json.images;delete json.textures;delete json.samplers;strip(json.materials);
+  let text=JSON.stringify(json);while(text.length%4)text+=" ";
+  const out=Buffer.concat([Buffer.alloc(20),Buffer.from(text),bytes.subarray(20+size)]);
+  out.write("glTF",0);out.writeUInt32LE(2,4);out.writeUInt32LE(out.length,8);out.writeUInt32LE(text.length,12);out.write("JSON",16);
+  return out.buffer.slice(out.byteOffset,out.byteOffset+out.byteLength);
+};
+async function checkDelivered(id:string,spec:{file:string;source:string;face?:Record<string,number>}){
+  const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
+  for(const file of ["CREDITS.md","RIG.md"])await access(new URL(`../${spec.source}/${file}`,import.meta.url));
+  const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString("utf8")) as {images?:unknown[];asset:{copyright?:string}};
+  assert.ok((json.images?.length??0)>0,`${id}: Texturen in der Datei`);assert.match(json.asset.copyright??"",/Elvaerwyn \(CC BY\)/,`${id}: Haar-Urheber in der Datei`);
+  const gltf=await new GLTFLoader().parseAsync(withoutTextures(bytes),"");
+  const own=deliveredModel(gltf.scene,gltf.animations),clips=new Set(own.clips.map(c=>c.name));
+  for(const clip of ["idle","walk","run","jump","punch","stand"])assert.ok(clips.has(clip),`${id}: Clip ${clip}`);
+  const names=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)names.add((o.material as T.Material).name);});
+  assert.ok(names.size>5&&![...names].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
+  let triangles=0;gltf.scene.traverse(o=>{if(o instanceof T.Mesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
+  assert.ok(triangles<=45000,`${id}: ${triangles} Dreiecke (höchstens 45 000)`);
+  // Brustbewegung steckt in den Clips (keine Feder zur Laufzeit), Gesicht lächelt über die Gesichtsformen.
+  const fig=riggedFigure({own:{[spec.file]:own}} as unknown as CharacterKit,id,0,0xff0000,1.65);
+  const box=()=>{fig.group.updateMatrixWorld(true);return new T.Box3().setFromObject(fig.group,true);},stand=box();
+  assert.ok(Math.abs(stand.max.y-stand.min.y-1.65)<.01&&Math.abs(stand.min.y)<.01,`${id}: Größe und Bodenkontakt`);
+  const at=(name:string)=>fig.group.getObjectByName(name)!.getWorldPosition(new T.Vector3());
+  assert.ok(at("ToesL").z>at("Hips").z,`${id}: Blick nach +Z`);assert.equal(breastSprings(fig.group),undefined);
+  for(const [key,value] of Object.entries(spec.face??{})){let set=false;fig.group.traverse(o=>{const m=o as T.Mesh,i=m.morphTargetDictionary?.[key];if(i!==undefined){assert.equal(m.morphTargetInfluences![i],value);set=true;}});assert.ok(set,`${id}: Gesichtsform ${key}`);}
+  const bust=fig.group.getObjectByName("BustL")!,rest=bust.quaternion.clone();fig.setLoop("jog");fig.update(.3);assert.ok(bust.quaternion.angleTo(rest)>.01,`${id}: Brust bewegt sich beim Laufen`);
+  // Was fehlt (Luft, Absprung, Landung, Klettern …), steht.
+  const standHip=(fig.setLoop("idle"),fig.update(1),at("Hips").y);
+  for(const state of ["air","climb","hang"] as const){fig.setLoop(state);fig.update(.5);assert.ok(Math.abs(at("Hips").y-standHip)<.03&&Math.abs(box().min.y)<.03,`${id}: ${state} steht`);}
+  for(const shot of ["jumpStart","land","taunt","cheer"] as const){fig.play(shot);fig.update(.3);assert.ok(Math.abs(at("Hips").y-standHip)<.03,`${id}: ${shot} steht`);fig.update(.5);}
+  let top=0;fig.setLoop("idle");fig.update(1);fig.play("jump");for(let i=0;i<40;i++){fig.update(1/30);top=Math.max(top,at("Hips").y);}
+  assert.ok(top>standHip+.1,`${id}: Sprung hebt die Hüfte`);
+  fig.dispose();
+}
 
 // Eigene Modelle (Wikinger Max und Entwürfe): eigene Clips, jeder Spielzustand auf einem vorhandenen Clip, Sprungteile ohne Hüfthub.
 const maxBones:string[]=[];
 for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   if(spec.kind!=="own")continue;
+  if(spec.delivered){await checkDelivered(id,spec);continue;}
   const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
   await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));await access(new URL(`../${spec.source.replace(/ --[a-z-]+$/,"")}`,import.meta.url));
   const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
