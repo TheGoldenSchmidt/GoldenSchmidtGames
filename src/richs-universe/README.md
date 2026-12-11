@@ -87,6 +87,8 @@ Zwei bis neun Plätze an einem Gerät, freie Plätze übernehmen Bots. Drillinge
 
 ## Die Fünf Wege
 
+Der Übungsplatz erklärt zuerst das Standardset und die Reserve, begleitet eine Partie und bietet anschließend die Figurenschule an. Der Springer ist eine optionale Spezialfigur mit 2 Clashpunkten. Beim Abschluss des Taktikzugs kann er zusätzlich auf ein freies eigenes Feld im direkt benachbarten, noch ungewerteten Weg springen. Getroffene Figuren bleiben als rote Markierungen mit Pfeil oder Messer sichtbar und zählen als leere Felder.
+
 Lokales Strategiespiel gegen den Bot oder zu zweit auf einem Gerät. Im Zweipersonenmodus verdeckt ein Übergabebildschirm beide Aufstellungen und Taktikzüge. Beide Armeen besetzen fünf Wege mit je sechs Rittern, drei adligen Rittern (je zwei Clashpunkte), Spion, Späher, zwei Attrappen und vier verschiedenen Spezialfiguren. Die eigenen Prioritäten bestimmen die Siegespunkte der Wege. Best of 1, 3 oder 5 endet mit dem ersten, zweiten oder dritten Partiesieg einer Seite. Unentschiedene Partien zählen für keine Seite.
 
 Der Bot vergleicht vor jeder Partie mehrere Spezialsets und Aufstellungen anhand simulierter Clashes. In der Taktikpause schätzt er verdeckte Figuren anhand der sichtbaren Aufstellung. Er vergleicht Abwarten, Einzelzüge und legale Folgen aus zwei Bewegungen. Bei gleichem erwarteten Punktevorsprung spart er Bewegungen. Anschließend prüft er den Prioritätentausch. Regelgrundlage ist dieselbe Clash-Wertung wie im Spiel.

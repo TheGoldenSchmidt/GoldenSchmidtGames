@@ -70,7 +70,7 @@ test("Bot erhält denselben Taktikzug, Wertung benutzt die endgültigen Priorit�
   const bot = g.players[1], old = bot.cells.slice();
   botDecision(g);
   assert.deepEqual(bot.cells.slice().sort(), old.slice().sort());
-  bot.open.forEach((v, i) => { if (v) assert.equal(bot.cells[i], old[i]); });
+  bot.open.forEach((v, i) => { if (v && bot.cells[i] !== old[i]) assert.deepEqual([bot.cells[i],old[i]].sort(), ["springer",null].sort()); });
   assert.ok(bot.moves >= 0 && bot.moves <= 2);
   const h = newRound(true);
   h.players[0].cells[0] = "N";
