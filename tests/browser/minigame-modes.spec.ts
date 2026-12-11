@@ -1,7 +1,7 @@
 import { selectLobbyGame } from "./select-lobby-game";
 import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect } from "@playwright/test";
-import { endOwnAttempt, onlineSession, participate } from "./party-session";
+import { endOwnAttempt, onlineSession, participate, webLook } from "./party-session";
 import { CHARACTERS } from "../../shared/characters";
 import { PLAYABLE_MINI_IDS } from "../../shared/minigameCatalog";
 
@@ -76,6 +76,8 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       await session.action({ type: "bet", value: 1 }, session.ids[1]);
       for (let round = 1; round <= 2; round++) {
         await expect(page.locator(".party-mini-intro")).toBeVisible();
+        // The draw may default to Unity; this test plays the app's own controls.
+        await webLook(session);
         await page.getByRole("button", { name: "Ich bin bereit", exact: true }).click();
         await session.action({ type: "ready" }, session.ids[1]);
         // Die Ziehung ist zufällig: 3D-Arena oder neues Match-Spiel, beides über die echte Bedienung.

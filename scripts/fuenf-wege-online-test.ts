@@ -20,8 +20,8 @@ async function connect() {
 const move = (room: RoomState) => ({ code: room.code, moveSequence: (room.moveSequence ?? 0) + 1, id: randomUUID() });
 const plan = (placed: Record<number, Piece>) => Array.from({ length: 25 }, (_, i) => placed[i] ?? null);
 // Anna: stark auf Weg I und II. Ben: stark auf Weg III und V und gewinnt mit gleichen Prioritäten 10 : 5.
-const annaArmy = plan({ 0: "N", 1: "N", 2: "N", 3: "B", 4: "guard", 5: "N", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "S", 18: "I", 20: "A" });
-const benArmy = plan({ 0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 15: "S", 16: "A", 18: "I", 20: "N", 21: "N", 22: "N", 23: "N", 24: "guard" });
+const annaArmy = plan({0: "N", 1: "N", 2: "N", 3: "B", 4: "guard", 5: "dummyN", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "dummyS", 18: "I", 20: "A", 23: "flag", 24: "captain"});
+const benArmy = plan({0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 14: "flag", 15: "dummyS", 16: "A", 17: "captain", 18: "I", 20: "N", 21: "N", 22: "N", 23: "dummyN", 24: "guard"});
 const priorities = [1, 2, 3, 4, 5];
 
 try {
@@ -50,7 +50,7 @@ try {
   a = await request(host, "qwixx:state");
 
   // Verdeckte Aufstellung: ungültige Armeen werden abgelehnt, eine wiederholte Zugnummer wirkt einmal.
-  await assert.rejects(request(host, "wege:place", { number: 1, cells: annaArmy.slice(0, 24), priorities }, move(a)), /15 Figuren/);
+  await assert.rejects(request(host, "wege:place", { number: 1, cells: annaArmy.slice(0, 24), priorities }, move(a)), /17 Figuren/);
   a = await request(host, "qwixx:state");
   await assert.rejects(request(host, "wege:place", { number: 1, cells: annaArmy, priorities: [1, 1, 2, 3, 4] }, move(a)), /Priorität/);
   a = await request(host, "qwixx:state");
@@ -83,7 +83,7 @@ try {
   await assert.rejects(request(host, "wege:move", { number: 1, from: 0, to: 8 }, move(a)), /eigene verdeckte Figur/, "Offene Figuren bleiben stehen");
   a = await request(host, "qwixx:state");
   a = await request(host, "wege:move", { number: 1, from: 3, to: 8 }, move(a));
-  assert.deepEqual(a.wegeGame?.round.players[0].cells.slice(5, 10), ["N", "S", "S", "B", null]);
+  assert.deepEqual(a.wegeGame?.round.players[0].cells.slice(5, 10), ["dummyN", "S", "S", "B", null]);
   assert.equal(a.wegeGame?.round.players[0].moves, 1);
   await assert.rejects(request(host, "wege:move", { number: 1, from: 4, to: 9 }, move(a)), /eigene verdeckte Figur/, "Aus Weg I wurde schon bewegt");
   a = await request(host, "qwixx:state");
@@ -108,7 +108,7 @@ try {
   b = await request(guest, "qwixx:state");
   assert.equal(b.wegeGame?.phase, "result", "Nach der ersten Partie läuft die Serie weiter");
   assert.equal(b.wegeGame?.outcome?.winner, 1, "Ben gewinnt die erste Partie");
-  assert.deepEqual(b.wegeGame?.outcome?.total, [5, 10]);
+  assert.deepEqual(b.wegeGame?.outcome?.total, [3, 12]);
   assert.deepEqual(b.wegeGame?.wins, [0, 1]);
   assert.ok(b.wegeGame?.round.players[0].open.every(Boolean), "Nach der Partie liegt alles offen");
   assert.deepEqual(b.wegeGame?.round.players[0].priorities, [1, 2, 4, 3, 5], "Jetzt sieht Ben Annas Tausch");

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  army, defaultSpecials, fitRoster, quota, canMoveTo, exchange, FIGURES, movableSources, pieces, power, types, ways,
+  jumpTargets, visibleArmy, army, defaultSpecials, fitRoster, quota, canMoveTo, exchange, FIGURES, movableSources, pieces, power, types, ways,
   type Piece, type Round, type Side, type WegeGame
 } from "../../shared/fuenfWege";
 import type { Ack, GuestProfile, RoomState } from "../../shared/types";
 import { sendGameMove, socket } from "../lib/socket";
+import { Sprungwahl } from "../richs-universe/experiments/die-fuenf-wege/Sprungwahl";
 import { Spezialwahl, effectRules } from "../richs-universe/experiments/die-fuenf-wege/Spezialwahl";
 import { useImpactFrame } from "../richs-universe/experiments/die-fuenf-wege/WegeEffekte";
 import Feldkarte, { numerals, portraits } from "../richs-universe/experiments/die-fuenf-wege/Feldkarte";
@@ -47,6 +48,7 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
 }) {
   const [room, setRoom] = useState(initialRoom);
   const [error, setError] = useState("");
+  const [jump,setJump] = useState<number|null>(null);
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
   const [draft, setDraft] = useState(emptyCells);
@@ -71,7 +73,7 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
   // Each game of the series starts with an empty board.
   useEffect(() => { setDraft(emptyCells()); setPriorities([1, 2, 3, 4, 5]); setCard("S"); }, [game?.number]);
   const ownReady = game ? game.ready[game.order.indexOf(profile.id)] : false;
-  useEffect(() => { setMode(null); setFirst(null); }, [game?.number, game?.phase, ownReady]);
+  useEffect(() => { setMode(null); setFirst(null); setJump(null); }, [game?.number, game?.phase, ownReady]);
   useEffect(() => {
     if (!game) return;
     if (game.number !== seen.current.number) seen.current = { number: game.number, step: -1 };
@@ -114,7 +116,7 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
 
   const board: Round = editing
     ? { ...shown, players: shown.players.map((army, side) => (side === mySide ? { ...army, cells: draft, priorities } : army)) }
-    : shown;
+    : { ...shown, players: shown.players.map((p,s)=>visibleArmy(p, s!==mySide && phase!=="rear" && !finished)) };
   const own = board.players[mySide];
   const previous = game.round.players[mySide].previous;
   const roster = selection?.number===game.number ? selection.roster : previous ?? defaultSpecials;
@@ -264,7 +266,8 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
                   onClick={() => { setFirst(null); setMode(mode === "priority" ? null : "priority"); }}>
                   Prioritäten tauschen ({Number(own.prioritySwap)})
                 </button>
-                <button type="button" className="primary" disabled={pending} onClick={() => act("wege:done", { number: game.number })}>
+                <Sprungwahl army={own} value={jump} change={setJump}/>
+                <button type="button" className="primary" disabled={pending} onClick={() => act("wege:done", { number: game.number, jump: jump !== null && jumpTargets(own).includes(jump) ? jump : null })}>
                   Taktikzug abschließen
                 </button>
               </div>
@@ -294,7 +297,7 @@ export function FuenfWegeGameScreen({ profile, initialRoom, onExit, onLobby }: {
               <h2>Armee aufstellen</h2>
               <span role="status">{count} / {FIGURES} Figuren</span>
             </div>
-            <Spezialwahl roster={roster} previous={previous} onChange={next=>{
+            <Spezialwahl series={game.format > 1} key={game.number} roster={roster} previous={previous} onChange={next=>{
               setSelection({number:game.number,roster:next}); setDraft(fitRoster(draft,next)); setCard("S");
             }}/>
             <div className="reserve" role="group" aria-label="Figur wählen">

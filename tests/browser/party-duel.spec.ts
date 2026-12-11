@@ -33,6 +33,9 @@ for (const motion of ["reduce", "no-preference"] as const) test(`Duellfeld (${mo
   await expect(page.locator(".party-duel-headline")).toContainText("Pott 10 Münzen");
   await expect(page.locator(".party-ready-players > span")).toHaveCount(2);
   await page.screenshot({ path: info.outputPath(`duel-intro-${motion}.png`) });
+  // Duel games may default to Unity; this test plays the app's own view (the host taps "Web").
+  const web = page.getByRole("group", { name: "Variante" }).getByRole("button", { name: "Web", exact: true });
+  if (await web.count()) { await web.click(); await expect(web).toHaveAttribute("aria-pressed", "true"); }
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).click();
   // The match runs (a quick bot may already decide it); otherwise give up after a moment of play.
   const result = page.getByRole("heading", { name: /gewinnt!|Unentschieden|Duell gewonnen!/ });

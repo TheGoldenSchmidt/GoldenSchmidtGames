@@ -20,7 +20,7 @@ import { RollItUpBoard } from "../src/components/RollItUpBoard";
 import { Collection } from "../src/components/RollItUp";
 import { stationsOf } from "../shared/partyBoard";
 const STATIONS = stationsOf({ mode: "roll-it-up" });
-import { createPartyGame, createSoloMini, publicParty } from "../shared/party";
+import { createPartyGame, createSoloMini, publicParty, tickParty } from "../shared/party";
 import { PartyMini } from "../src/components/PartyMini";
 import { ACTION_MINI_IDS } from "../shared/partyArena";
 import { MATCH_IDS, MATCH_MODULES } from "../shared/matches/framework";
@@ -181,15 +181,15 @@ assert.doesNotMatch(localSetup,/Die Fünf Wege/,"Die Fünf Wege für ein Handy l
   const view=(game:WegeGame,id="a")=>{const wegeRoom=structuredClone(room);wegeRoom.config={gameId:"fuenf-wege",playerCount:2,wegeFormat:game.format};wegeRoom.wegeGame=publicWege(game,id);
     return renderToString(<FuenfWegeGameScreen profile={{id,username:id==="a"?"Anna":"Ben"}} initialRoom={wegeRoom} onExit={exit} onLobby={exit}/>).replaceAll("<!-- -->","");};
   const army=(placed:Record<number,Piece>)=>Array.from({length:25},(_,i)=>placed[i]??null);
-  const anna=army({0:"N",1:"N",2:"N",3:"B",4:"guard",5:"N",6:"S",7:"S",10:"S",11:"S",12:"S",15:"S",16:"S",18:"I",20:"A"});
-  const ben=army({0:"S",1:"S",2:"S",5:"S",6:"S",10:"S",11:"B",15:"S",16:"A",18:"I",20:"N",21:"N",22:"N",23:"N",24:"guard"});
+  const anna=army({0: "N", 1: "N", 2: "N", 3: "B", 4: "guard", 5: "dummyN", 6: "S", 7: "S", 10: "S", 11: "S", 12: "S", 15: "S", 16: "dummyS", 18: "I", 20: "A", 23: "flag", 24: "captain"});
+  const ben=army({0: "S", 1: "S", 2: "S", 5: "S", 6: "S", 10: "S", 11: "B", 14: "flag", 15: "dummyS", 16: "A", 17: "captain", 18: "I", 20: "N", 21: "N", 22: "N", 23: "dummyN", 24: "guard"});
   let game=createWegeGame(players,3);
   let html=view(game);
   assert.match(html,/class="ru-feldkarte wege-online"/,"Gestaltung aus Richs Feldkarte");
-  assert.match(html,/Armee aufstellen/);assert.match(html,/0 \/ 15 Figuren/);assert.match(html,/Ben stellt gleichzeitig auf/);
+  assert.match(html,/Armee aufstellen/);assert.match(html,/0 \/ 17 Figuren/);assert.match(html,/Ben stellt gleichzeitig auf/);
   assert.match(html,/disabled="">Aufstellung bestätigen/);assert.match(html,/Bronze<small>Du<\/small>/);assert.match(html,/Schiefer<small>Ben<\/small>/);
   assert.match(html,/Best of 3 · Partie 1 · Seriensiege 0 : 0/);assert.match(html,/Planungsphase/);assert.match(html,/links einsetzen/);
-  assert.match(html,/Adliger Ritter, 4 verfügbar/);
+  assert.match(html,/Adliger Ritter, 3 verfügbar/);
   assert.equal((html.match(/<select aria-label="Bronze, Priorität für Weg [IV]+"/g)??[]).length,5,"Prioritäten an jedem Weg");
   assert.match(html,/data-detail="0"/,"Auf schmalen Handys zuerst die eigene Seite");
   assert.match(view(game,"b"),/rechts einsetzen/);
@@ -211,9 +211,9 @@ assert.doesNotMatch(localSetup,/Die Fünf Wege/,"Die Fünf Wege für ein Handy l
   assert.match(view(game,"b"),/Anna hat den Taktikzug abgeschlossen/);
   game=finishWegeTactic(game,"b",1);
   html=view(game);
-  assert.match(html,/Du gewinnst die Partie/);assert.match(html,/Bereit für Partie 2/);assert.match(html,/<b>8<\/b>Bronze/);assert.match(html,/<b>5<\/b>Schiefer/);
-  assert.match(html,/Auswertung/);assert.match(html,/Seriensiege 1 : 0/);assert.match(html,/Feldkarte ansehen/);
-  assert.match(view(game,"b"),/Anna gewinnt die Partie/);
+  assert.match(html,/Ben gewinnt die Partie/);assert.match(html,/Bereit für Partie 2/);assert.match(html,/<b>5<\/b>Bronze/);assert.match(html,/<b>6<\/b>Schiefer/);
+  assert.match(html,/Auswertung/);assert.match(html,/Seriensiege 0 : 1/);assert.match(html,/Feldkarte ansehen/);
+  assert.match(view(game,"b"),/Du gewinnst die Partie/);
   game=nextWegeGame(game,"a",1);
   assert.match(view(game),/Warte auf Ben\. Partie 2 beginnt/);
   assert.match(view(game,"b"),/Anna ist bereit für Partie 2/);
@@ -250,7 +250,11 @@ for(const mode of ["free-minigame","goldenschmidt"] as const) {
   const loadingRoom:RoomState={...room,config:{...room.config,gameId:"free-minigame"}};
   loadingRoom.partyGame=applyPartyAction(createPartyGame(players,undefined,true,7,100000,"free-minigame",{miniId:"sumo"}),"b",{type:"loading",loading:true},100000);
   const html=renderToString(<PartyGameScreen profile={profile} initialRoom={loadingRoom} onExit={exit}/>).replaceAll("<!-- -->","");
-  assert.match(html,/Das Spiel lädt noch bei: Ben/);assert.match(html,/Ben<small> · lädt<\/small>/);assert.match(html,/disabled="">Übungsrunde für alle starten</);
+  assert.match(html,/Das Spiel lädt noch bei: Ben/);
+  // Someone stopped playing: the intro says why another minigame was drawn.
+  const replaced:RoomState={...loadingRoom,partyGame:structuredClone(loadingRoom.partyGame)};
+  replaced.partyGame!.players[1].passive=true;replaced.partyGame=tickParty(replaced.partyGame!,replaced.partyGame!.deadline);
+  assert.match(renderToString(<PartyGameScreen profile={profile} initialRoom={replaced} onExit={exit}/>).replaceAll("<!-- -->",""),/Neu gezogen: .*Sumo Smash passt nicht mehr zur Zahl der Mitspielenden/);assert.match(html,/Ben<small> · lädt<\/small>/);assert.match(html,/disabled="">Übungsrunde für alle starten</);
 }
 // Ohne beforeinstallprompt muss die Installationshilfe trotzdem erreichbar bleiben.
 const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import {
   defaultSpecials,
+  specialists,
+  FIGURES,
+  isValidArmy,
   emptyArmy,
   resolveCompleteWays,
   reveal,
@@ -98,8 +101,8 @@ for (const counter of ["guard", "A"] as const) {
   assert.equal(g.players[1].open[3], counter === "guard");
   assert.equal(g.resolutions?.length, 0);
 }
-assert.ok(!validRoster(["B", "B", "I", "A"]));
-assert.ok(validRoster(["B", "captain", "flag", "I"], defaultSpecials));
+assert.ok(!validRoster(["B", "B", "bolt", "bow"]));
+assert.ok(validRoster(["B", "captain", "flag", "bow"], defaultSpecials));
 assert.ok(!validRoster(["B", "captain", "flag", "assassin"], defaultSpecials));
 let online = createWegeGame(
   [
@@ -125,7 +128,7 @@ for (const id of ["a", "b"]) {
   }
 }
 online = finishWegeTactic(finishWegeTactic(online, "a", 1), "b", 1);
-assert.ok(online.round.resolutions![0].shots.some((s) => s.kind === "bow"));
+assert.ok(online.round.resolutions!.find(e => e.way === 0)!.shots.some((s) => s.kind === "bow"));
 const restored = JSON.parse(JSON.stringify(online));
 assert.deepEqual(finishWegeTactic(restored, "b", 1), online);
 assert.deepEqual(
@@ -135,3 +138,45 @@ assert.deepEqual(
 console.log(
   "Spezialfiguren, gleichzeitige Treffer, Reserve und synchronisierte Wertung geprüft.",
 );
+
+assert.equal(FIGURES, 17);
+assert.deepEqual(defaultSpecials, ["B","bow","guard","bolt"]);
+for (const fixed of ["I","A","dummyS","dummyN"] as const) {
+  assert.ok(!specialists.includes(fixed));
+  assert.equal(army().filter(k=>k===fixed).length,1);
+  assert.ok(!isValidArmy(army().map(k=>k===fixed ? null : k)));
+}
+const bait = field(["dummyS","dummyN","captain","B","flag"],[]);
+assert.deepEqual([0,1,4].map(i=>unitPoints(bait.players[0],i,true)),[0,0,8]);
+const disguised = createWegeGame([{id:"a",name:"Anna"},{id:"b",name:"Ben"}],3);
+disguised.phase="tactics";
+disguised.round=bait;
+bait.resolutions=[{step:3,way:0,shots:[{side:1,from:0,to:0,kind:"bow",blocked:true,victim:"dummyS"}]}];
+const other = publicWege(disguised,"b").round;
+assert.deepEqual(other.players[0].cells.slice(0,2),["S","N"]);
+assert.equal(other.resolutions![0].shots[0].victim,"S");
+assert.equal(publicWege(disguised,"a").round.players[0].cells[0],"dummyS");
+disguised.phase="result";
+assert.deepEqual(publicWege(disguised,"b").round.players[0].cells.slice(0,2),["dummyS","dummyN"]);
+
+{
+  const match = createWegeGame([{id:"a", name:"A"},{id:"b",name:"B"}]);
+  match.phase = "tactics";
+  match.round.step = 4;
+  const [a,b] = match.round.players;
+  a.cells[10] = b.cells[10] = "springer";
+  a.cells[9] = "N";
+  a.open[10] = true;
+  a.moves = 0;
+  a.activated = [false,false,false,true,false];
+  for (const to of [0,9,10,15,20,7.5,"7"]) assert.throws(()=>finishWegeTactic(match,"a",1,to));
+  const pending = finishWegeTactic(match,"a",1,7);
+  assert.equal(pending.round.players[0].cells[10],"springer");
+  assert.equal(publicWege(pending,"b").jumps,undefined);
+  const done = finishWegeTactic(pending,"b",1,16);
+  assert.equal(done.round.players[0].cells[7],"springer");
+  assert.equal(done.round.players[1].cells[16],"springer");
+  assert.equal(done.round.players[0].cells[10],null);
+  const stay = finishWegeTactic(finishWegeTactic(match,"a",1),"b",1);
+  assert.equal(stay.round.players[0].cells[10],"springer");
+}
