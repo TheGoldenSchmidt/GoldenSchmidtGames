@@ -7,6 +7,8 @@ export interface GalleryView {
   id: FigureId; color: number; loop: LoopState;
   /** Animation style (see animationStyles.ts) and its loaded clips; no clips: the model's own. */
   style: string; clips?: ClipSet;
+  /** Hairstyle of an own model that has several (`hairstyles`), once loaded; none: its first. */
+  hair?: string;
   shot?: OneShot; shotSeq: number;
   /** Turn of the figure in radians; eased towards unless `reduce` or `dragging`. */
   angle: number; dragging: boolean; reduce: boolean;
@@ -53,7 +55,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   const headY = () => headBone ? headBone.getWorldPosition(new T.Vector3()).y + faceAbove : face;
   const hipHeight = () => hips!.getWorldPosition(new T.Vector3()).y;
   let durations: Record<string, number> = {}, mapped = false;
-  const key = (view: GalleryView) => `${view.id}/${view.color}/${FIGURE_SPECS[view.id].kind === "own" ? view.style : ""}`;
+  const key = (view: GalleryView) => `${view.id}/${view.color}/${FIGURE_SPECS[view.id].kind === "own" ? `${view.style}/${view.hair ?? ""}` : ""}`;
 
   function build(view: GalleryView) {
     // A one-shot that was running ends with its figure.
@@ -64,11 +66,11 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
       figure.group.traverse(o => (o as T.Mesh).geometry?.dispose());
     }
     const own = FIGURE_SPECS[view.id].kind === "own", set = own ? view.clips : undefined;
-    figure = riggedFigure(characterKit(), view.id, 0, view.color, 1.65, set);
+    figure = riggedFigure(characterKit(), view.id, 0, view.color, 1.65, set, own ? view.hair : undefined);
     turntable.add(figure.group);
     shown = key(view); loop = undefined; shotLeft = 0; seq = view.shotSeq;
     durations = clipDurations(view.id, set); mapped = own && !set?.byState;
-    host.dataset.character = view.id; host.dataset.shot = ""; host.dataset.style = own ? view.style : "";
+    host.dataset.character = view.id; host.dataset.shot = ""; host.dataset.style = own ? view.style : ""; host.dataset.hair = figure.group.userData.hairstyle ?? "";
     const stats: FigureStats = { triangles: 0, bones: 0, meshes: 0 };
     figure.group.traverse(o => {
       const mesh = o as T.Mesh;
@@ -128,7 +130,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   return {
     dispose() {
       cancelAnimationFrame(frame); figure?.dispose(); kit.dispose();
-      for (const name of ["character", "loop", "shot", "style", "zoom"]) delete host.dataset[name];
+      for (const name of ["character", "loop", "shot", "style", "hair", "zoom"]) delete host.dataset[name];
     }
   };
 }

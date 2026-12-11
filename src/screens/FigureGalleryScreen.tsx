@@ -3,7 +3,7 @@ import { RIGGED_CHARACTERS, characterPortrait } from "../../shared/characters";
 import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { RIGGED_LOOPS, RIGGED_SHOTS, animationName } from "../figures/riggedAnimations";
-import { ADMIN_ONLY, BASE_HUMANS, FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LoopState, type OneShot } from "../three/riggedFigure";
+import { ADMIN_ONLY, BASE_HUMANS, FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, isLabFigure, loadCharacterKit, loadHairstyle, type ClipSet, type FigureId, type Hairstyle, type LoopState, type OneShot } from "../three/riggedFigure";
 import { loadAnimationStyle, stylesOf, type AnimationStyle } from "../three/animationStyles";
 import { PLAYER_COLORS } from "../three/sceneKit";
 import { ZOOM_MAX, clipDurations, createFigureGallery, type FigureStats, type GalleryView } from "../three/figureGallery";
@@ -40,7 +40,7 @@ function construction(id: FigureId): [string, string][] {
   const spec = FIGURE_SPECS[id];
   if (spec.kind === "own") return [
     ["Grundlage", spec.skeleton ? `Eigenes Modell auf dem Skelett von ${spec.skeleton}, dieselben Animationen` : spec.rig ? `Eigenes Modell: ${spec.rig}` : "Eigenes Modell mit eigenem Skelett und eigenen Animationen"],
-    ["Farben", spec.delivered ? "Eigene Materialien und Texturen aus der Datei, keine Spielerfarbe" : "Feste Farbpalette, keine Spielerfarbe"],
+    ["Farben", spec.textured || spec.delivered ? "Eigene Materialien und Texturen aus der Datei, keine Spielerfarbe" : "Feste Farbpalette, keine Spielerfarbe"],
     ["Herkunft", `${spec.delivered ? "Fertige Datei" : "Eigener Entwurf"}${spec.by ? ` von ${spec.by}` : ""}${spec.parts ? `; ${spec.parts}` : ""}. Quelle ${spec.source}`],
     ...(isLabFigure(id) ? [["Verwendung", `Nur in dieser Galerie${ADMIN_ONLY.includes(id) ? " und nur für Admins" : ""}, im Spiel nicht wählbar`] as [string, string]] : [])
   ];
@@ -67,8 +67,13 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   const [loop, setLoop] = useState<LoopState>("idle");
   // Animation style of figures that have several (Wikinger Max); styles from files load on first use.
   const [styleId, setStyleId] = useState("codex");
+  // Loaded style clips by file (Max and Mili both have a Quaternius style, each in a file of its own).
   const [sets, setSets] = useState<Record<string, ClipSet>>({});
   const [styleLoad, setStyleLoad] = useState<{ id: string; failed: boolean }>();
+  // Hairstyle of figures that have several (hot Mili); the first comes with the figure, the others load on first pick.
+  const [hairId, setHairId] = useState("");
+  const [hairsReady, setHairsReady] = useState<readonly string[]>([]);
+  const [hairLoad, setHairLoad] = useState<{ id: string; failed: boolean }>();
   const [shot, setShot] = useState<{ clip: OneShot; seq: number }>();
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -79,13 +84,17 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   const [mode, setMode] = useState<"loading" | "ready" | "flat">("loading");
   const [stats, setStats] = useState<FigureStats>();
   const [reduce, setReduce] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const wantedStyle = useRef(""), wantedFigure = useRef<FigureId>(id), host = useRef<HTMLDivElement>(null), shots = useRef(0);
+  const wantedStyle = useRef(""), wantedHair = useRef(""), wantedFigure = useRef<FigureId>(id), host = useRef<HTMLDivElement>(null), shots = useRef(0);
   // One finger turns the figure (sideways) or, zoomed in, moves the view (up and down); two fingers zoom.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{ x: number; y: number; angle: number; lift: number; axis?: "turn" | "lift" }>(undefined), pinch = useRef<{ spread: number; zoom: number }>(undefined);
   const view = useRef<GalleryView>(undefined as unknown as GalleryView);
-  const styles = stylesOf(id), style = styles.find(s => s.id === styleId) ?? styles[0], clips = style?.file ? sets[style.id] : undefined;
-  view.current = { id, color: PLAYER_COLORS[color], loop, style: style?.id ?? "", clips, shot: shot?.clip, shotSeq: shots.current, angle, dragging: Boolean(drag.current || pinch.current), reduce, zoom, lift, paused, speed };
+  // A style from a file shows once its file is loaded (each figure has its own); until then the model's own clips.
+  const styles = stylesOf(id), chosen = styles.find(s => s.id === styleId);
+  const style = chosen && (!chosen.file || sets[chosen.file]) ? chosen : styles[0], clips = style?.file ? sets[style.file] : undefined;
+  const spec = FIGURE_SPECS[id], hairstyles = spec.kind === "own" ? spec.hairstyles ?? [] : [];
+  const hair = hairstyles.find(h => h.id === hairId && (h.id === hairstyles[0].id || hairsReady.includes(`${id}/${h.id}`))) ?? hairstyles[0];
+  view.current = { id, color: PLAYER_COLORS[color], loop, style: style?.id ?? "", clips, hair: hair?.id, shot: shot?.clip, shotSeq: shots.current, angle, dragging: Boolean(drag.current || pinch.current), reduce, zoom, lift, paused, speed };
 
   useEffect(() => { if (zoom === 1) setLift(0); }, [zoom]);
   useEffect(() => {
@@ -111,7 +120,12 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   const available = (clip: string) => live && clip in durations;
   // Another figure or style may not have the running state (own models bring fewer clips): it starts standing.
   const keepLoop = (figure: FigureId, next?: AnimationStyle) => { if (!animationsOf(figure, next).loops.some(l => l.state === view.current.loop)) setLoop("idle"); };
-  const show = (figure: FigureId) => { setId(figure); setFigureLoad(undefined); keepLoop(figure, stylesOf(figure).find(s => s.id === styleId) ?? stylesOf(figure)[0]); };
+  // The chosen style goes along to the next figure; its file for that figure loads now (the button says "lädt …").
+  const show = (figure: FigureId) => {
+    const next = stylesOf(figure).find(s => s.id === styleId), waits = Boolean(next?.file && !sets[next.file]);
+    setId(figure); setFigureLoad(undefined); keepLoop(figure, next && !waits ? next : stylesOf(figure)[0]);
+    if (next && waits) chooseStyle(next);
+  };
   // The last tapped figure wins, as with styles.
   const pick = (figure: FigureId) => {
     wantedFigure.current = figure;
@@ -126,12 +140,24 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   const chooseStyle = (next: AnimationStyle) => {
     wantedStyle.current = next.id;
     const apply = () => { setStyleId(next.id); setStyleLoad(undefined); keepLoop(view.current.id, next); };
-    if (!next.file || sets[next.id]) { apply(); return; }
+    const file = next.file;
+    if (!file || sets[file]) { apply(); return; }
     setStyleLoad({ id: next.id, failed: false });
-    loadAnimationStyle({ ...next, file: next.file }).then(set => {
-      setSets(all => ({ ...all, [next.id]: set }));
+    loadAnimationStyle({ ...next, file }).then(set => {
+      setSets(all => ({ ...all, [file]: set }));
       if (wantedStyle.current === next.id) apply();
     }, () => { if (wantedStyle.current === next.id) setStyleLoad({ id: next.id, failed: true }); });
+  };
+  // Hairstyles work the same way: the last tapped one wins.
+  const chooseHair = (next: Hairstyle) => {
+    wantedHair.current = next.id;
+    const apply = () => { setHairId(next.id); setHairLoad(undefined); }, ready = `${id}/${next.id}`;
+    if (next.id === hairstyles[0]?.id || hairsReady.includes(ready)) { apply(); return; }
+    setHairLoad({ id: next.id, failed: false });
+    loadHairstyle(id, next.id).then(() => {
+      setHairsReady(all => [...all, ready]);
+      if (wantedHair.current === next.id) apply();
+    }, () => { if (wantedHair.current === next.id) setHairLoad({ id: next.id, failed: true }); });
   };
   const spread = () => { const [a, b] = [...pointers.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const grab = (event: PointerEvent<HTMLDivElement>) => {
@@ -220,6 +246,18 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
             </button></li>)}
           </ul>
         </section>
+
+        {hairstyles.length > 1 && hair && <section className="iw-card figure-card">
+          <h2 className="iw-plank iw-card__title" id="figure-hair-title">Frisur</h2>
+          <div className="figure-styles figure-styles--hair" role="group" aria-labelledby="figure-hair-title">
+            {hairstyles.map(h => <button key={h.id} className="figure-style" disabled={!live} aria-pressed={h.id === hair.id} aria-busy={hairLoad?.id === h.id && !hairLoad.failed} onClick={() => chooseHair(h)}>
+              {h.name}{hairLoad?.id === h.id && !hairLoad.failed && <small>lädt …</small>}
+            </button>)}
+          </div>
+          <p className="figure-style__note" role={hairLoad?.failed ? "alert" : undefined}>
+            {hairLoad?.failed ? `Frisur ${hairstyles.find(h => h.id === hairLoad.id)?.name} ließ sich nicht laden. Verbindung prüfen und erneut tippen.` : "Jede Frisur ist eine eigene Datei auf denselben Knochen und lädt beim ersten Antippen."}
+          </p>
+        </section>}
 
         <section className="iw-card figure-card">
           <h2 className="iw-plank iw-card__title">Spielerfarbe</h2>

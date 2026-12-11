@@ -236,7 +236,8 @@ function solve(max, p) {
   // Cumulative world deltas (a child's delta is relative to its parent's).
   const world = {};
   for (const bone of max.bones) { const parent = max.parentOf(bone); world[bone] = (world[parent] ?? new T.Quaternion()).clone().multiply(delta[bone]); }
-  const hipsAt = max.rest.Hips.at.clone().add(new T.Vector3(...p["Hips.p"]));
+  // `lower`: every pose a little lower (claudeClips `standHips`), the planted feet bend the knees for it.
+  const hipsAt = max.rest.Hips.at.clone().add(new T.Vector3(...p["Hips.p"])).add(new T.Vector3(0, max.lower ?? 0, 0));
   for (const side of ["L", "R"]) {
     const weight = p[`ik${side}`];
     if (weight <= 0) continue;
@@ -415,9 +416,14 @@ function taunt(max) {
   ], false);
 }
 
-/** Claude's clips for Max: the same names and roles as the clips that come with the model. */
-export function claudeClips(maxRoot) {
+/**
+ * Claude's clips for Max: the same names and roles as the clips that come with the model. `standHips`: the hip
+ * height (character space, metres) of another idle they play with (Mili stands in Codex' idle, knees relaxed);
+ * every pose then sits as much lower, so standing, punching and the jump pieces start where that idle stands.
+ */
+export function claudeClips(maxRoot, { standHips } = {}) {
   const max = rigOf(maxRoot, SAME);
+  if (standHips !== undefined) max.lower = standHips - (max.rest.Hips.at.y + BASE["Hips.p"][1]);
   return [idle(max), run(max), ...jumps(max), punch(max), taunt(max)];
 }
 

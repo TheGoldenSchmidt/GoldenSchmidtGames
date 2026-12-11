@@ -29,7 +29,7 @@ export const ANIMATION_STYLES: Partial<Record<FigureId, readonly AnimationStyle[
   lab_max_claude: LAB_MAX_STYLES,
   lab_max_q: LAB_MAX_STYLES,
   lab_mili: [
-    { id: "claude", name: "Claude", note: "Mit dem Modell gebaut: Claudes Posen auf Milis Skelett, Füße per IK am Boden.", byState: false },
+    { id: "claude", name: "Claude", note: "Mit dem Modell gebaut: Stehen von Codex, alle übrigen Bewegungen als Claudes Posen; Füße per IK am Boden.", byState: false },
     { id: "quaternius", name: "Quaternius", note: "Alle Spielbewegungen der Universal Animation Library (CC0), auf Milis Skelett übertragen.", file: "lab/mili.quaternius.glb", byState: true }
   ]
 };

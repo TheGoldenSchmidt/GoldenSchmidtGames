@@ -192,14 +192,23 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await page.screenshot({ path: info.outputPath("galerie-zoom-gesicht.png") });
   for (let tap = 0; tap < 3; tap++) await zoomOut.tap();
   await expect(stage).toHaveAttribute("data-zoom", "1.00");
-  await styles.getByRole("button", { name: "Codex" }).tap();
-  // hot Mili (admins only): own skeleton with breast bones, Claude's clips first, Quaternius transferred.
+  // hot Mili (admins only): Codex' body on the prototype skeleton with breast bones, Claude's clips, Quaternius transferred.
+  // Files with embedded images must load without blob: URLs (the CSP blocks them, the figure would stay white).
+  const blocked: string[] = [];
+  page.on("console", message => { if (/Content Security Policy/i.test(message.text())) blocked.push(message.text()); });
+  // The chosen style goes along: Mili's own Quaternius file loads (not Max's).
+  const miliStyle = page.waitForResponse(response => response.url().includes("/models/lab/mili.quaternius.glb"));
   await page.getByRole("button", { name: "hot Mili (Claude)" }).tap();
   await expect(stage).toHaveAttribute("data-character", "lab_mili", { timeout: 20000 });
+  await miliStyle;
+  await expect(stage).toHaveAttribute("data-style", "quaternius", { timeout: 20000 });
+  await expect(page.locator(".figure-clip")).toHaveCount(23);
   await expect(page.locator(".figure-facts")).toContainText("nur für Admins");
+  await expect(page.locator(".figure-facts")).toContainText("Codex’ Fassung");
   await expect(page.locator(".figure-facts")).toContainText("29 Knochen");
   for (const bone of ["Root", "BreastL", "BreastR"]) await expect(page.locator(".figure-bones")).toContainText(bone);
   await expect(styles.getByRole("button")).toHaveText(["Claude", "Quaternius"]);
+  await styles.getByRole("button", { name: "Claude" }).tap();
   await expect(stage).toHaveAttribute("data-style", "claude");
   await expect(page.locator(".figure-clip strong")).toHaveText(["Stehen", "Laufen", "In der Luft", "Springen", "Absprung", "Landung", "Schlagen", "Hintern zeigen"]);
   await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
@@ -210,6 +219,20 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   for (let tap = 0; tap < 4; tap++) await zoomIn.tap();
   await page.waitForTimeout(400);
   await page.screenshot({ path: info.outputPath("galerie-mili-gesicht.png") });
+  // Hairstyles: the first comes with the figure, each other one loads on its first tap; zoom and animation stay.
+  const hair = page.getByRole("group", { name: "Frisur" });
+  await expect(hair.getByRole("button")).toHaveText(["Original", "Blond", "Kurz", "Pony"]);
+  await expect(stage).toHaveAttribute("data-hair", "original");
+  for (const [name, file] of [["Pony", "pony"], ["Kurz", "kurz"], ["Blond", "blond"]]) {
+    await hair.getByRole("button", { name }).tap();
+    await expect(stage).toHaveAttribute("data-hair", file, { timeout: 20000 });
+    await expect(hair.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+    await expect(stage).toHaveAttribute("data-loop", "jog");
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: info.outputPath(`galerie-mili-${file}.png`) });
+  }
+  await hair.getByRole("button", { name: "Original" }).tap();
+  await expect(stage).toHaveAttribute("data-hair", "original");
   for (let tap = 0; tap < 3; tap++) await zoomOut.tap();
   await expect(stage).toHaveAttribute("data-zoom", "1.00");
   await styles.getByRole("button", { name: "Quaternius" }).tap();
@@ -218,13 +241,11 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
   await page.getByRole("button", { name: /^Hintern zeigen/ }).tap();
   await expect(stage).toHaveAttribute("data-shot", "taunt");
-  // hot Mili von Codex: delivered file with its own textures and rig, five clips; what it lacks is greyed out.
-  // Its embedded images must load without blob: URLs (the CSP blocks them, the figure would stay white).
-  const blocked: string[] = [];
-  page.on("console", message => { if (/Content Security Policy/i.test(message.text())) blocked.push(message.text()); });
+  // hot Mili von Codex: delivered file with its own textures and rig, five clips; what it lacks is greyed out. One hairstyle.
   await page.getByRole("button", { name: "hot Mili (Codex)" }).tap();
   await expect(stage).toHaveAttribute("data-character", "lab_mili_codex", { timeout: 30000 });
   await expect(styles).toHaveCount(0);
+  await expect(hair).toHaveCount(0);
   await expect(page.locator(".figure-facts")).toContainText("61 Knochen");
   await expect(page.locator(".figure-facts")).toContainText("Hazel Hair");
   await expect(page.locator(".figure-facts")).toContainText("nur für Admins");
