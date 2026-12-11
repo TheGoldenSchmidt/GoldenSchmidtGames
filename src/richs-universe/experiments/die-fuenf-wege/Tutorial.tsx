@@ -36,8 +36,14 @@ export function Tutorial({school, onStart, onExit}: {school:boolean; onStart:()=
   return <section className="panel"><h2>{["Das Spielprinzip","Dein Standardset","Weitere Spezialfiguren"][page]}</h2>
     {page===0 ? <>
       <p>Wer auf den fünf Wegen insgesamt mehr Siegespunkte sammelt, gewinnt die Partie. Bei gleicher Summe endet sie unentschieden.</p>
-      <ol><li>Stelle 17 Figuren verdeckt auf und vergib jede Priorität von 1 bis 5 einmal.</li><li>Die drei vorderen Felder beider Seiten öffnen sich. In der Taktikpause darfst du bis zu zwei Figuren bewegen und zwei Prioritäten tauschen.</li><li>Jetzt öffnen sich die hinteren Felder. Sind alle zehn Felder eines Weges offen, greifen seine Spezialfiguren gleichzeitig. Spion und Späher reagieren schon beim Aufdecken.</li></ol>
-      <p>Die Clashpunkte der Überlebenden entscheiden den Weg. Ein Ritter und ein Adliger gewinnen mit 1 + 2 gegen zwei Ritter. Bei eigener Priorität 5 gibt das fünf Siegespunkte. Bei Gleichstand bekommt jede Seite ihre halbe Priorität, aufgerundet.</p>
+      <ol>
+        <li><strong>Planungsphase.</strong> Verteile deine 17 Figuren verdeckt auf fünf Reihen. Weise jeder Reihe eine Priorität von 1 bis 5 zu. Jede Zahl darf nur einmal vorkommen. Gewinnst du eine Reihe, erhältst du so viele Siegespunkte, wie deine eigene Priorität für diese Reihe angibt.</li>
+        <li><strong>Erste Enthüllungsphase.</strong> In jeder Reihe werden auf beiden Seiten die drei vordersten Felder aufgedeckt.</li>
+        <li><strong>Taktikphase.</strong> Du darfst bis zu zwei verdeckte Figuren auf eigene verdeckte Felder bewegen. Aus jeder Reihe darf höchstens eine Figur bewegt werden. Zusätzlich oder stattdessen kannst du die Prioritäten zweier eigener Reihen tauschen.</li>
+        <li><strong>Zweite Enthüllungsphase.</strong> In jeder Reihe werden auf beiden Seiten die zwei hinteren Felder aufgedeckt.</li>
+        <li><strong>Clashphase.</strong> Sobald alle zehn Felder einer Reihe offen sind, wirken die Spezialeffekte dieser Reihe. Spion und Späher reagieren bereits beim Aufdecken. Der Springer entscheidet am Ende der Taktikphase, ob er springt. Anschließend zählt jede Seite die Clashpunkte ihrer überlebenden Figuren. Wer mehr Clashpunkte hat, gewinnt die Reihe. Bei Gleichstand erhält jede Seite die Hälfte ihrer eigenen Priorität als Siegespunkte, aufgerundet.</li>
+      </ol>
+      <p>Beispiel: Dein Ritter und dein Adliger gewinnen mit 3 zu 2 Clashpunkten gegen zwei Ritter. Hast du dieser Reihe Priorität 5 gegeben, erhältst du 5 Siegespunkte.</p>
     </> : page===1 ? <><h3>13 feste Figuren</h3>{list(fixed)}<h3>Vier Spezialfiguren</h3>{list(defaultSpecials)}</> : list(specialists.filter(k=>!defaultSpecials.includes(k)))}
     {page>0 && <button onClick={()=>setPage(page-1)}>Zurück</button>}
     <button className="primary" onClick={()=>page===2 ? onStart() : setPage(page+1)}>{["Standardset kennenlernen","Weitere Spezialfiguren","Testdurchlauf starten"][page]}</button>
