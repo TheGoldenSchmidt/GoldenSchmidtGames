@@ -1,7 +1,7 @@
 import { advanceArena, ARENA_META, createArena, isArenaId, NEUTRAL_INPUT, publicArena, setArenaControl, type ArenaId, type ArenaInput, type ArenaState } from "./partyArena";
 import { defaultLook, isMiniLook, matchIdForLook, type MiniLook, type MiniRenderer, type MiniView } from "./minigameLooks";
 import { checkedHostSnap, type LavaHostGame } from "./matches/lavaHost";
-import { advanceMatch, createMatch, finishMatch, isMatchId, MATCH_IDS, MATCH_MODULES, matchStandings, neutralizeMatch, publicMatch, removeMatchPlayer, setMatchControl, type MatchId } from "./matches/framework";
+import { advanceMatch, createMatch, finishMatch, isMatchId, MATCH_IDS, MATCH_MODULES, matchEligible, matchStandings, neutralizeMatch, publicMatch, removeMatchPlayer, setMatchControl, type MatchId } from "./matches/framework";
 import type { MatchState } from "./matches/types";
 import { miniEligible, miniFamily, miniPool, type PlayableMiniId } from "./minigameCatalog";
 import { partyBoard, partyPaths, fieldCoins, fieldLabel, FINAL_ROUNDS, goalField, hasFullSet, isFinalStretch, isRollBoardId, rollBoard, shopFields, stationAt, TROPHY_SHOPS, type RollBoardId } from "./partyBoard";
@@ -47,7 +47,7 @@ export const MINIS: Record<MiniId, { name: string; seconds: number; instruction:
 export interface PartyPlayer { id: string; name: string; characterId?: CharacterId; bot?: boolean; position: number; supplies?: number[]; coins: number; trophies: number; wins: number; items: Item[]; shield: boolean; passive: boolean; walked?: number; lost?: number; duels?: number; spent?: number; found?: number }
 export interface MiniRun { ready: boolean; done: boolean; score: number; feedback: string; lastInput: number }
 /** `resultReady`: humans who confirmed the result; the game continues once all active humans have. */
-export interface PartyMini { resultReady?: string[]; id: MiniId; startAt: number; runs: Record<string, MiniRun>; arenaSeed?:number; arena?:ArenaState; match?: MatchState; /** Rendering and view chosen by the host (minigames with a choice only). */ look?: MiniLook; /** "Unity · Host rechnet": the player whose Unity scene simulates (the host who chose it). */ unityHost?: string; /** Practice rounds the host started before this minigame. */ practice?: PartyPractice; /** Players whose device still loads the game (Unity look); the start waits for them, see `miniLoading`. */ loading?: string[] }
+export interface PartyMini { resultReady?: string[]; id: MiniId; startAt: number; runs: Record<string, MiniRun>; arenaSeed?:number; arena?:ArenaState; match?: MatchState; /** Rendering and view chosen by the host (minigames with a choice only). */ look?: MiniLook; /** "Unity · Host rechnet": the player whose Unity scene simulates (the host who chose it). */ unityHost?: string; /** Practice rounds the host started before this minigame. */ practice?: PartyPractice; /** Players whose device still loads the game (Unity look); the start waits for them, see `miniLoading`. */ loading?: string[]; /** Drawn instead of this minigame, which no longer fitted the number of players. */ replaced?: MiniId }
 /**
  * Practice round started by the host in the intro: the same minigame, look and players as the
  * real game (bots only where the room has them), on its own layout; it never counts.
@@ -298,11 +298,31 @@ export function miniLoading(g:PartyGame){
 const everyoneReady=(g:PartyGame)=>g.players.filter(p=>!p.passive).every(p=>g.mini!.runs[p.id].ready);
 /** Starts once everyone is ready and the game has loaded on every device (rooms only). */
 const readyToStart=(g:PartyGame)=>g.online&&g.phase==="mini-intro"&&everyoneReady(g)&&!miniLoading(g).length;
+/** Who enters the coming minigame: in a duel only the two duelists, otherwise everyone still playing. */
+const miniContenders=(g:PartyGame)=>g.duel?g.players.filter(p=>p.id===g.duel!.challenger||p.id===g.duel!.opponent):g.players.filter(p=>!p.passive);
+/**
+ * People may stop playing after the draw (the host continues without them). A minigame that no
+ * longer fits the number of players is replaced by one that does, with a fresh intro; without
+ * anybody left it ends without participants. False when the minigame did not start.
+ */
+function fitMini(g:PartyGame,now:number){
+  const m=g.mini!,count=miniContenders(g).length;
+  if(!count){rewardMini(g,now);return false;}
+  if(!isMatchId(m.id)||matchEligible(matchIdForLook(m.id,m.look),count))return true;
+  const old=m.id;
+  while(g.miniBag.length&&!miniEligible(g.miniBag.at(-1)!,count))g.miniBag.pop();
+  if(!g.miniBag.length)fillMiniBag(g,count);
+  // Without matching games in the chosen pool, the classic arenas (1–6 players) always fit.
+  if(!g.miniBag.length)g.miniBag=shuffle(g,miniPool(count,true));
+  const id=g.miniBag.pop()!;g.lastMini=id;
+  prepareMini(g,id,now);g.mini!.replaced=old;
+  log(g,`${MINIS[old].name} passt nicht mehr zur Zahl der Mitspielenden; stattdessen gibt es ${MINIS[id].name}.`);
+  return false;
+}
 function startMini(g:PartyGame,now:number) {
-  const m=g.mini!,seed=attemptSeed(m);m.startAt=now+3000;delete m.loading;
+  if(!fitMini(g,now))return;
+  const m=g.mini!,seed=attemptSeed(m),contenders=miniContenders(g);m.startAt=now+3000;delete m.loading;
   if(isArenaId(m.id))m.arena=createArena(m.id,g.players.filter((p,i)=>!p.passive&&(g.online||i===g.localMiniIndex)).map(p=>({id:p.id,style:g.players.indexOf(p),characterId:p.characterId})),seed);
-  // In a duel only the two duelists enter the match.
-  const contenders=g.duel?g.players.filter(p=>p.id===g.duel!.challenger||p.id===g.duel!.opponent):g.players.filter(p=>!p.passive);
   if(isMatchId(m.id))m.match=createMatch(matchIdForLook(m.id,m.look),contenders.map(p=>({id:p.id,style:g.players.indexOf(p),characterId:p.characterId,bot:p.bot})),seed);
   if(m.match?.id==="lavahost")(m.match.game as LavaHostGame).host=m.unityHost??contenders.find(p=>!p.bot)?.id??"";
   phase(g,"mini-play",now);g.deadline=m.startAt+MINIS[m.id].seconds*1000;
@@ -600,6 +620,8 @@ export function publicParty(current:PartyGame,viewer:string,now=Date.now()):Part
     }
   }
   if(g.mini){const m=g.mini,original=current.mini!;
+    // The minigame's seed stays with the authority (it would reveal hidden parts of match games).
+    delete m.arenaSeed;
     if(m.arena)m.arena=publicArena(m.arena,viewer);
     if(original.match)m.match=publicMatch(original.match,viewer);
     if(g.phase!=="mini-result"&&g.phase!=="finished")for(const [id,run] of Object.entries(m.runs))if(id!==viewer)m.runs[id]={...run,score:0};

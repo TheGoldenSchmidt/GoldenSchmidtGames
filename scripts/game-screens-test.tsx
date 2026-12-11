@@ -20,7 +20,7 @@ import { RollItUpBoard } from "../src/components/RollItUpBoard";
 import { Collection } from "../src/components/RollItUp";
 import { stationsOf } from "../shared/partyBoard";
 const STATIONS = stationsOf({ mode: "roll-it-up" });
-import { createPartyGame, createSoloMini, publicParty } from "../shared/party";
+import { createPartyGame, createSoloMini, publicParty, tickParty } from "../shared/party";
 import { PartyMini } from "../src/components/PartyMini";
 import { ACTION_MINI_IDS } from "../shared/partyArena";
 import { MATCH_IDS, MATCH_MODULES } from "../shared/matches/framework";
@@ -250,7 +250,11 @@ for(const mode of ["free-minigame","goldenschmidt"] as const) {
   const loadingRoom:RoomState={...room,config:{...room.config,gameId:"free-minigame"}};
   loadingRoom.partyGame=applyPartyAction(createPartyGame(players,undefined,true,7,100000,"free-minigame",{miniId:"sumo"}),"b",{type:"loading",loading:true},100000);
   const html=renderToString(<PartyGameScreen profile={profile} initialRoom={loadingRoom} onExit={exit}/>).replaceAll("<!-- -->","");
-  assert.match(html,/Das Spiel lädt noch bei: Ben/);assert.match(html,/Ben<small> · lädt<\/small>/);assert.match(html,/disabled="">Übungsrunde für alle starten</);
+  assert.match(html,/Das Spiel lädt noch bei: Ben/);
+  // Someone stopped playing: the intro says why another minigame was drawn.
+  const replaced:RoomState={...loadingRoom,partyGame:structuredClone(loadingRoom.partyGame)};
+  replaced.partyGame!.players[1].passive=true;replaced.partyGame=tickParty(replaced.partyGame!,replaced.partyGame!.deadline);
+  assert.match(renderToString(<PartyGameScreen profile={profile} initialRoom={replaced} onExit={exit}/>).replaceAll("<!-- -->",""),/Neu gezogen: .*Sumo Smash passt nicht mehr zur Zahl der Mitspielenden/);assert.match(html,/Ben<small> · lädt<\/small>/);assert.match(html,/disabled="">Übungsrunde für alle starten</);
 }
 // Ohne beforeinstallprompt muss die Installationshilfe trotzdem erreichbar bleiben.
 const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");

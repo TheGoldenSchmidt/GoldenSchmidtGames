@@ -23,7 +23,10 @@ export class RoomTransactions {
         if (this.changes.size) {
           await this.store.save(new Map([...this.changes].map(code => [code, this.snapshot(code)])));
         }
-        for (const effect of this.effects) effect();
+        // The state is stored: a failing message after the commit concerns only its room, not the store.
+        for (const effect of this.effects) {
+          try { effect(); } catch (error) { console.error("Nachricht nach dem Speichern fehlgeschlagen.", error); }
+        }
       } catch (error) {
         // Commit outcome may be unknown. Resume only from the database, never this draft.
         this.available = false;

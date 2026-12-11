@@ -3,7 +3,7 @@ import { checkMinigameSetup, isMinigameMode, minigameOptions, type MinigameOptio
 import { isPlayableMini, miniPool, type PlayableMiniId } from "./minigameCatalog";
 import type { LavaHostGame } from "./matches/lavaHost";
 import { MATCH_MODULES, publicMatch, type MatchId } from "./matches/framework";
-import { applyPartyAction, applyPartyControl, applyPartyUnity, createPartyGame, neutralizePartyInputs, PARTY_DEFAULTS, partyOptions, publicParty, selectPartyTestMini, shiftPartyClock, startPartyTestDuel, tickParty, type PartyAction, type PartyOptions, type PartyUnityReport } from "./party";
+import { applyPartyAction, applyPartyControl, applyPartyUnity, createPartyGame, neutralizePartyInputs, PARTY_DEFAULTS, partyOptions, publicParty, selectPartyTestMini, shiftPartyClock, startPartyTestDuel, tickParty, type PartyAction, type PartyGame, type PartyOptions, type PartyUnityReport } from "./party";
 import { CHARACTERS, characterId, isCharacterId } from "./characters";
 import { PartyBotDriver } from "./partyBots";
 import { publicArena, type ArenaInput } from "./partyArena";
@@ -37,6 +37,9 @@ const rooms = new Map<string, RoomState>();
 const socketMembership = new Map<string, { roomCode: string; playerId: string }>();
 const roomTokens = new Map<string, Map<string, string>>();
 const botDrivers = new Map<string,PartyBotDriver>();
+/** Consecutive failed game ticks per room: an error stays in its room, see `tickRoom`. */
+const tickFailures = new Map<string, number>();
+const TICK_FAILURE_LIMIT = 20;
 
 const moveSequences = new Map<string, Map<string, { sequence: number; id: string }>>();
 const emptySince = new Map<string, number>();
@@ -60,6 +63,7 @@ async function restore(records: SavedRoom[]) {
   roomTokens.clear();
   moveSequences.clear();
   botDrivers.clear();
+  tickFailures.clear();
   socketMembership.clear();
   emptySince.clear();
   checkpointAt.clear();
@@ -174,7 +178,7 @@ function broadcast(room: RoomState) {
 }
 
 function forgetRoom(code: string) {
-  rooms.delete(code); roomTokens.delete(code); moveSequences.delete(code); botDrivers.delete(code);
+  rooms.delete(code); roomTokens.delete(code); moveSequences.delete(code); botDrivers.delete(code); tickFailures.delete(code);
   checkpointAt.delete(code); emptySince.delete(code); closingRooms.delete(code);
 }
 
@@ -873,6 +877,32 @@ hub.onPeer((socket) => {
   let pulse = 0, ticking = false;
   let lastTick = Date.now();
   let nextCleanup = 0;
+  /**
+   * One game step of a room. A rules error stays in this room: the others keep running and the
+   * store stays available (a thrown tick used to count as a storage failure and dropped every
+   * connection). It is logged once; if it keeps failing, this game ends for its players.
+   */
+  function tickRoom(room: RoomState, before: PartyGame, now: number): PartyGame | undefined {
+    try {
+      const withBots = room.partyTest ? botDrivers.get(room.code)!.step(before, now) : before;
+      const after = tickParty(withBots, now);
+      tickFailures.delete(room.code);
+      return after;
+    } catch (error) {
+      const failures = (tickFailures.get(room.code) ?? 0) + 1;
+      tickFailures.set(room.code, failures);
+      if (failures === 1) console.error(`Raum ${room.code}: Spielschritt fehlgeschlagen.`, error);
+      if (failures < TICK_FAILURE_LIMIT) return undefined;
+      tickFailures.delete(room.code);
+      console.error(`Raum ${room.code}: Partie nach wiederholtem Fehler beendet.`);
+      try {
+        // Without the broken minigame, the end screen and every later message can be built again.
+        const ended = applyPartyAction(before, room.hostId, { type: "abort" }, now);
+        delete ended.mini; delete ended.duel;
+        return ended;
+      } catch { return undefined; }
+    }
+  }
   function tick() {
     const now = Date.now();
     // Mobile operating systems may freeze the worker without a visibility event.
@@ -901,8 +931,8 @@ hub.onPeer((socket) => {
       if (!before || emptySince.has(room.code)) continue;
       const realtime = before.phase === "mini-play" && !!(before.mini?.arena || before.mini?.match) && !before.pausedAt;
       if (!realtime && pulse % 5 !== 0) continue;
-      const withBots = room.partyTest ? botDrivers.get(room.code)!.step(before, now) : before;
-      const after = tickParty(withBots, now);
+      const after = tickRoom(room, before, now);
+      if (!after) continue;
       room.partyGame = after;
       if (realtime && after.phaseId === before.phaseId && after.mini?.match) {
         if (now - (checkpointAt.get(room.code) ?? 0) >= 1000) transactions.dirty(room.code);

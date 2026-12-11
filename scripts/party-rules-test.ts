@@ -32,6 +32,12 @@ for(let event=0;event<6;event++){g=make();g.events=[event];activePartyPlayer(g).
 
 let privacy=createSoloMini("dash",now);
 privacy.mini!.runs.spectator.score=999;assert.equal(publicParty(privacy,"practice",now).mini!.runs.spectator.score,0);
+// Hidden parts of match games (Türenlotto doors) must not be recomputable on a device: no seed leaves the authority.
+{
+  const doors=createSoloMini("tuerenlotto",now),view=publicParty(doors,"practice",now);
+  assert.equal(view.mini!.arenaSeed,undefined);assert.equal(view.mini!.match!.seed,0);assert.equal(view.mini!.match!.rng,0);
+  assert.ok(doors.mini!.arenaSeed!>0&&doors.mini!.match!.seed>0,"Die Autorität behält den Seed");
+}
 
 // Vollständige Partien: jede Spielerzahl, jede angebotene Rundenzahl, feste Seeds.
 let completed=0;
