@@ -60,6 +60,33 @@ export async function checkSonnenschmied(id: string, file: string) {
   assert.ok((fig.group.getObjectByName("Face") as T.Mesh).morphTargetInfluences![2]>.9);
   fig.stopShot();fig.setLoop("jog");for(let i=0;i<30;i++)fig.update(1/30);
   assert.ok(cube.scale.length()<.001,"Würfel nach Abbruch ausgeblendet");
-  fig.play("punch");fig.update(.2);assert.equal(fig.group.userData.animation,"punch");
+  const arms = fig.group.getObjectByName("CastGold") as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>;
+  assert.ok(arms.material.metalness > .6);
+  const fist = arms.morphTargetDictionary!.Fist_R;
+  const hand = fig.group.getObjectByName("HandR")!;
+  fig.play("punch");
+  fig.update(.126);
+  const windup = hand.getWorldPosition(new T.Vector3());
+  // The stride lands at 166 ms, after the 160 ms crossfade out of the run.
+  fig.update(.040);
+  const feet = ["FootR", "FootL"].map(name => fig.group.getObjectByName(name)!);
+  const planted = feet.map(foot => foot.getWorldPosition(new T.Vector3()));
+  for (let ms = 167; ms <= 324; ms++) {
+    fig.update(.001);
+    for (const [index, foot] of feet.entries()) {
+      const slip = foot.getWorldPosition(new T.Vector3()).distanceTo(planted[index]);
+      assert.ok(slip < .01, `${foot.name} bei ${ms} ms um ${slip} m verschoben`);
+    }
+    if (ms === 210) {
+      assert.ok(hand.getWorldPosition(new T.Vector3()).z > windup.z + .45, "Die Faust streckt sich nach vorn");
+      assert.ok(arms.morphTargetInfluences![fist] > .95, "Faust beim Streckpunkt geschlossen");
+    }
+  }
+  assert.equal(fig.group.userData.animation, "punch");
+  assert.ok(cube.scale.length() < .001, "Würfel beim Schlag ausgeblendet");
+  fig.update(.29);
+  fig.update(.2);
+  assert.equal(fig.group.userData.animation, "jog");
+  assert.ok(arms.morphTargetInfluences![fist] < .01, "Hand im Lauf wieder geöffnet");
   fig.dispose();
 }

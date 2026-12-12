@@ -22,6 +22,10 @@ blender -b --python-exit-code 1 -P scripts/assets/sonnenschmied-blender.py -- pu
 
 Die Armatur enthält Max’ 27 Grundknochen sowie zwei Gelenke für das Tuch und zwei für die Blickrichtung. Das Gesicht bietet `Blink_L`, `Blink_R`, `Smile_L`, `Smile_R` und `JawOpen`. Die Zahnreihe folgt der Würfelpose über einen weiteren Shape Key. Den Würfel trägt `SunGrip` an `HandL`. Im Spiel steuert `present` seine Skalierung. Er besitzt keine Trefferlogik.
 
+Der wadenlange Umhang trägt ein Sonnenmotiv und folgt mit `DrapeUpper` und `DrapeHem` der Körperdrehung. `CastGold` umfasst die Arme bis zu den Fingerspitzen.
+
+Das Skript `scripts/assets/sonnenschmied-punch.mjs` erzeugt den eigenen Schlag `punch` mit Ausfallschritt, Hüftdrehung und Faustschluss über `Fist_R`. `shared/partyArena.ts` wertet Treffer im ersten Simulationsschritt des Schlags. Durch das Ausholen erreicht die Faust nach 0,21 Sekunden den sichtbaren Streckpunkt. Nach 0,60 Sekunden endet der Clip.
+
 ## Unity
 
 Projektversion 6000.6.10f1 mit glTFast 6.21.0 und URP 17.6.0. Die GLB nach dem Kopieren importieren und **GSG → 4b Eigene Figuren** ausführen. Dieser Schritt erzeugt Prefab und Animator. Die opaken Skinned Meshes bekommen den Konturpass. Die Sonderzustände des Schulterkampfs beziehen ihre Clips aus `max_fight.glb`. Anschließend gemäß `UnityGames.md` den gemeinsamen WebGL-Build erzeugen und mit `?figur=rig_sonnenschmied` prüfen.

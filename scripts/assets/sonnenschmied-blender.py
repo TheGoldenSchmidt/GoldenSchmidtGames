@@ -13,6 +13,9 @@ assert {'Head','FingersL','ThumbR','DrapeHem'} <= names
 face=next(o for o in bpy.context.scene.objects if o.type=='MESH' and o.data.shape_keys and 'Smile_L' in o.data.shape_keys.key_blocks)
 keys=face.data.shape_keys.key_blocks
 assert all(k in keys for k in ['Blink_L','Blink_R','Smile_L','Smile_R','JawOpen'])
+fist = next(obj.data.shape_keys for obj in bpy.context.scene.objects
+            if obj.type == 'MESH' and obj.data.shape_keys and 'Fist_R' in obj.data.shape_keys.key_blocks)
+assert 'punch' in fist.animation_data.nla_tracks
 for mesh in (o for o in bpy.context.scene.objects if o.type=='MESH'):
     for v in mesh.data.vertices:
         assert all(math.isfinite(c) for c in v.co)

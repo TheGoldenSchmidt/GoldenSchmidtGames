@@ -46,7 +46,11 @@ for offset in range(0,len(indices),3):
             mix=.91*smooth(-.015,.057,z)*(1-smooth(1.643,1.658,y))*smooth(1.567,1.584,y)
             if mix<=0: continue
             sx=min(369,max(0,round(194+x*1740)));sy=min(437,max(0,round(315-(y-1.622)*1960)))
-            src=photo.getpixel((sx,sy));avg=sum(src)/3
+            sample = photo.getpixel((sx,sy))
+            jaw = smooth(.030,.052,-x)*(1-smooth(1.619,1.633,y))
+            opposite = photo.getpixel((min(369,388-sx),sy))
+            src = [left*(1-jaw)+right*jaw for left,right in zip(sample,opposite)]
+            avg=sum(src)/3
             color=[min(255,max(0,(k*.77+avg*.23)*gain+lift)) for k,gain,lift in zip(src,[1.09,1.05,1.06],[19,19,17])]
             pixels[px,py]=tuple(round(old*(1-mix)+new*mix) for old,new in zip(pixels[px,py],color))
 atlas.save('scripts/assets/sonnenschmied-face.png',optimize=True)

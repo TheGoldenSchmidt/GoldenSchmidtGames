@@ -8,6 +8,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { heroicPunch } from "./sonnenschmied-punch.mjs";
 import { quaterniusHead } from "./max-quaternius-head.mjs";
 
 globalThis.FileReader = class {
@@ -39,8 +40,8 @@ const materials = {};
 function mat(name,color,roughness=.74,metalness=0,more={}) {
   materials[name]=new T.MeshStandardMaterial({name,color,roughness,metalness,...more});
 }
-mat("Skin",0xd3a080); mat("FaceAtlas",0xf4d9c6); mat("Hair",0x372721);
-mat("HairLight",0x53392b); mat("Teal",0x124349); mat("DeepTeal",0x102e34);
+mat("Skin",0xd3a080); mat("FaceAtlas",0xf4d9c6); mat("Hair",0x624638,.73,0,{vertexColors:true});
+mat("CastGold",0xd39b43,.31,.70); mat("Teal",0x124349); mat("DeepTeal",0x102e34);
 mat("Silk",0x22585c); mat("Ivory",0xf4ddae,.85); mat("LinenEdge",0xb69765);
 mat("Leather",0x49332b); mat("Stitch",0x95764e); mat("Gold",0xd5a047,.33,.62);
 mat("Polished",0xffcf72,.25,.68);mat("Bronze",0x986029,.49,.5); mat("Sole",0x292524);
@@ -58,7 +59,7 @@ function torso(x,y) {
 function attach(name,material,geometry,weights,tag=name) {
   if(tag===name && !["Face","EyeL","EyeR","Frame","Glasses"].includes(name))tag=material;
   if(!geometry.index) geometry.setIndex(Array.from({length:geometry.attributes.position.count},(_,i)=>i));
-  for(const a of Object.keys(geometry.attributes)) if(!["normal","position","uv"].includes(a))geometry.deleteAttribute(a);
+  for(const a of Object.keys(geometry.attributes)) if(!["normal","position","uv","color"].includes(a))geometry.deleteAttribute(a);
   const pos=geometry.attributes.position, joints=[], values=[];
   for(let i=0;i<pos.count;i++){
     const w=typeof weights==="string"?fixed(weights):weights(pos.getX(i),pos.getY(i),pos.getZ(i),i);
@@ -85,7 +86,7 @@ function surface(rows,wrap=true){
   g.setIndex(index);g.computeVertexNormals();return g;
 }
 function orb(name,mat,c,r,w,tag=name) {
-  const g=new T.SphereGeometry(1,name==="Rivets"?8:12,name==="Rivets"?5:7);g.scale(...r).translate(...c);attach(name,mat,g,w,tag);
+  const g=new T.SphereGeometry(1,name==="Rivets"?6:12,name==="Rivets"?4:7);g.scale(...r).translate(...c);attach(name,mat,g,w,tag);
 }
 function box(name,mat,c,size,w,rot=[0,0,0],rad=.006) {
   const g=new RoundedBoxGeometry(...size,1,rad);g.rotateX(rot[0]).rotateY(rot[1]).rotateZ(rot[2]).translate(...c);attach(name,mat,g,w);
@@ -106,7 +107,7 @@ function cuff(side,x1,x2,ry1,ry2,rz1,rz2,mat,name) {
   const pt=(x,ry,rz,a)=>[side*x,1.417+ry*Math.sin(a)*side,.007+rz*Math.cos(a)];
   const xs=[[x1,ry1*.96,rz1*.96],[x1+.005,ry1,rz1],[x2-.005,ry2,rz2],[x2,ry2*.97,rz2*.97]];
   // A positive section normal points from the forearm to the outside.
-  const g=surface(xs.map(([x,ry,rz])=>ring(32,a=>pt(x,ry,rz,-a))));
+  const g=surface(xs.map(([x,ry,rz])=>ring(24,a=>pt(x,ry,rz,-a))));
   attach(name,mat,g,"LowerArm"+(side>0?"L":"R"));
 }
 
@@ -147,8 +148,33 @@ const skin=subset(bodyGeom,indices,armPos,i=>{
     w.set(n,(w.get(n)||0)+a);
   }}return [...w];
 });
-attach("Anatomy","Skin",skin.geom,skin.w);
-yloft("Neck","Skin",[[1.445,.061,.061,0,.011],[1.505,.058,.056,0,.015],[1.556,.056,.055,0,.014],[1.603,.060,.061,0,.018]],(x,y)=>blend("Neck","Head",unit(1.51,1.58,y)));
+// Bend the four fingers around the palm only for the striking hand. The other
+// hand remains open for its articulated armour and the cube presentation.
+const fistDelta = [];
+const armVertices = skin.geom.attributes.position;
+for (let i=0; i<armVertices.count; i++) {
+  const x = armVertices.getX(i), y = armVertices.getY(i), z = armVertices.getZ(i);
+  const reach = -x - .776;
+  const thumb = skin.w(0,0,0,i).find(([name]) => name === "ThumbR")?.[1] ?? 0;
+  let dx=0, dy=0, dz=0;
+  if (reach>0) {
+    const radius=.019, bend=Math.min(4.15,reach/radius), offset=y-1.414;
+    dx=(reach-(radius+offset)*Math.sin(bend))*(1-thumb);
+    dy=((radius+offset)*(Math.cos(bend)-1))*(1-thumb);
+  }
+  if (thumb>0) {
+    const fold=thumb*unit(.712,.784,-x);
+    dx-=.018*fold; dy+=.040*fold; dz-=.059*fold;
+  }
+  const clench=unit(.696,.765,-x);
+  dy+=.32*clench*(y+dy-1.406);
+  dz+=.15*clench*(z+dz-.007);
+  fistDelta.push(dx,dy,dz);
+}
+const fist=new T.Float32BufferAttribute(fistDelta,3); fist.name="Fist_R";
+skin.geom.morphAttributes.position=[fist]; skin.geom.morphTargetsRelative=true;
+attach("CastGold","CastGold",skin.geom,skin.w);
+yloft("Neck","Skin",[[1.445,.061,.061,0,.011],[1.505,.058,.06,0,.008],[1.549,.056,.06,0,.005],[1.58,.056,.06,0,.005],[1.609,.052,.054,0,.008]],(x,y)=>blend("Neck","Head",unit(1.51,1.55,y)));
 const faceAt=[0,1.674,.107];
 const q=await quaterniusHead({eyeAt:faceAt,scale:[1.035,1.05,1.02],
   faceUV:(u,v)=>[u,2*v],cellUV:n=>n==="mouth"?[.895,.014]:[.524,.014]});
@@ -167,6 +193,13 @@ for(let i=0;i<neutral.count;i++){
   // Lengthen the chin and soften the squared jaw. Neutral mouth rests over the teeth.
   const raw=q.toModel([x,y,z]),mouthZone=front*bell(y,1.62,.026)*bell(ax,0,.035);
   neutral.setXYZ(i,neutral.getX(i)*(1-.035*bell(y,1.605,.039)),T.MathUtils.lerp(neutral.getY(i),raw[1],mouthZone)-.004*bell(y,1.582,.018)+(lower?.001:-.001)*local-.0005*lid,neutral.getZ(i)+.002*bell(y,1.65,.018)*front);
+  const nape=(1-unit(1.603,1.646,y))*(1-unit(.007,.048,z));
+  const radius=Math.hypot(neutral.getX(i),neutral.getZ(i)-.005);
+  const taper=T.MathUtils.lerp(1,Math.min(1,.052/Math.max(radius,.001)),nape);
+  neutral.setX(i,neutral.getX(i)*taper);
+  neutral.setZ(i,.005+(neutral.getZ(i)-.005)*taper);
+  const chin=front*(1-unit(1.584,1.598,y));
+  neutral.setY(i,T.MathUtils.lerp(neutral.getY(i),1.547+4.4*x*x+.10*(.09-z),chin));
   for(let k=0;k<5;k++){
     const side=k%2===0?1:-1,share=unit(-.009,.009,x*side);
     if(k<2)shapes[k].push(0,-.0135*lid*share,.0020*lid*share);
@@ -199,25 +232,70 @@ for(const side of [1,-1])for(let i=0;i<6;i++) {
   const x=side*(.0026+.0047*i);const pt=q.toModel([x,1.6239+.001*(x/.026)**2,.0912-18*x*x-.0055]);
   box("Teeth","Teeth",pt,[.0048,.009,.003],"Head",[0,x*5,0],.0012);
 }
-// Fit a short swept crop to the sculpted skull. The dense ridges belong to the cap
-// itself, so no transparent hair cards or detached tufts appear at the hairline.
 const scalp=new T.Mesh(head,new T.MeshBasicMaterial({side:T.DoubleSide}));
 const centre=v(q.toModel([0,1.707,-.012])),ray=new T.Raycaster();
-const hairRows=Array.from({length:23},(_,j)=>ring(88,angle=>{
-  const front=(1+Math.cos(angle))*.5,t=j/22;
-  const temple=bell(Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle))),.89,.23);
-  const border=2.12-1.09*front**2+.15*temple+.018*Math.sin(13*angle);
-  const polar=.002+(1-t)*(border-.002),sin=Math.sin(polar);
-  const direction=v([sin*Math.sin(angle),Math.cos(polar),sin*Math.cos(angle)]);
+function scalpAt(angle,polar) {
+  const direction=v([Math.sin(polar)*Math.sin(angle),Math.cos(polar),Math.sin(polar)*Math.cos(angle)]);
   ray.set(centre.clone().addScaledVector(direction,.26),direction.clone().negate());
-  const hit=ray.intersectObject(scalp,false)[0];
-  const base=hit?hit.point:centre.clone().addScaledVector(direction,.091);
-  base.x=T.MathUtils.clamp(base.x,-.083,.083);
-  const wave=Math.sin(23*angle+6*t+1.9*Math.sin(3*angle+3*t));
-  const thickness=.0025+unit(0,.27,t)*(.005+.010*front+.0025*wave)*Math.min(1,2.4*sin);
-  return base.addScaledVector(direction,thickness).add(v([.009*t,.006*t,0])).toArray();
+  const point=ray.intersectObject(scalp,false)[0]?.point ?? centre.clone().addScaledVector(direction,.091);
+  return point.addScaledVector(direction,.004);
+}
+function shadedHair(rows,shade) {
+  const geometry=surface(rows);
+  const colors=rows.flatMap((row,j)=>row.flatMap((_,i)=>{
+    const value=T.MathUtils.clamp(shade(j/(rows.length-1),2*Math.PI*i/row.length),0,1);
+    return [value,value*.97,value*.91];
+  }));
+  geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  attach("Hair","Hair",geometry,"Head");
+}
+const hairRows=Array.from({length:16},(_,j)=>ring(72,angle=>{
+  const front=(1+Math.cos(angle))*.5,t=j/15;
+  const temple=bell(Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle))),.89,.23);
+  const border=2.06-.99*front**1.25+.245*temple-.13*bell(Math.cos(angle),0,.23)+.018*Math.sin(13*angle);
+  const polar=.002+(1-t)*(border-.002);
+  const point=scalpAt(angle,polar);
+  const crest=unit(.02,.58,t)*(.007+.020*front**2);
+  point.y+=crest;
+  point.x*=1+.047*Math.sin(Math.PI*t);
+  return point.toArray();
 }));
-attach("Hair","Hair",surface(hairRows),"Head");
+shadedHair(hairRows,(t,a)=>.34+.16*t+.042*Math.cos(29*a+5*t));
+// Stagger the short front strands between the broader swept locks.
+const hairLayers = [
+  {layer:-.35, count:12, arc:1.68, rootPolar:1.075},
+  {layer:0, count:15, arc:1.82, rootPolar:1.045},
+  {layer:1, count:14, arc:2.50, rootPolar:.825},
+  {layer:2, count:11, arc:3.40, rootPolar:.52}
+];
+for (const {layer,count,arc,rootPolar} of hairLayers) {
+  const fringe=layer<0;
+  for(let n=0;n<count;n++) {
+    const u=n/(count-1),angle=(u-.5)*arc+.043*Math.sin(n*8.7+layer);
+    const polar=rootPolar+.16*(1-Math.cos(angle))+.047*Math.cos(n*4.9);
+    const base=scalpAt(angle,polar);
+    const lift=bell(u,.39,.39), variation=Math.sin(n*4.3+layer);
+    const tip=v([base.x*.83-.008-.022*lift+.010*Math.cos(5*n+layer),
+      1.783+.050*lift-.009*layer+.008*variation-(fringe ? .013 : 0),
+      base.z-.038-.019*layer+.010*Math.sin(13*n+layer)]);
+    base.z-=.006;
+    const sweep=new T.CubicBezierCurve3(base,
+      base.clone().add(v([.009*variation,.033,.019-.006*layer])),
+      tip.clone().add(v([.010+.006*variation,-.019+.004*variation,.015])),tip);
+    const width=(.012+.004*Math.cos(angle)+.003*variation)*(fringe ? .45 : 1);
+    const thickness=fringe ? .004 : .008;
+    const rows=Array.from({length:10},(_,k)=>{
+      const t=k/9,point=sweep.getPoint(t),axis=sweep.getTangent(t).normalize();
+      const depth=new T.Vector3().crossVectors(v([1,0,0]),axis).normalize();
+      const across=new T.Vector3().crossVectors(axis,depth).normalize();
+      const envelope=(.54+.65*Math.sin(Math.PI*t))*(1-.98*unit(.47,1,t));
+      return ring(8,a=>point.clone()
+        .addScaledVector(across,width*envelope*Math.cos(a))
+        .addScaledVector(depth,-thickness*envelope*Math.sin(a)).toArray());
+    });
+    shadedHair(rows,(t,a)=>.28+.43*t+.19*(1+Math.cos(3*a+.7*t))+.12*Math.sin(4*n+layer));
+  }
+}
 // Aviators, double bridge and curved temples. The lens rims follow the cheek.
 for(const s of [-1,1]){
   const lensPoint=a=>{const h=Math.sin(a),w=.032*(1+.16*h);
@@ -295,7 +373,8 @@ for(const s of [-1,1]){
     yloft("BootStraps","Bronze",[[y-.009,rx,rz,cx,cz],[y+.009,rx,rz,cx,cz]],w);
     line("BootTrim","Polished",ring(32,a=>[cx+rx*Math.sin(a),y+.008,cz+rz*Math.cos(a)]),.0025,w,true);
   }
-  cuff(s,.487,.684,.077,.05,.077,.048,"Bronze","Bracers");
+  cuff(s,.487,.684,.077,.05,.077,.048,"Gold","Bracers");
+  cuff(s,.68,.703,.050,.032,.049,.038,"Gold","Wrist");
   for(let i=0;i<4;i++){const x=.488+i*.049,r=.081-.0075*i;
     cuff(s,x,x+.045,r,r-.005,r,r-.005,"Gold","BracersGold");
     cuff(s,x+.004,x+.010,r+.003,r+.002,r+.003,r+.002,"Polished","Rims");
@@ -303,27 +382,72 @@ for(const s of [-1,1]){
   }
 }
 // Gold lamellae across the back of the left hand and the proximal finger joints.
-orb("Gauntlet","Bronze",[.743,1.43,.007],[.055,.023,.052],"HandL");
+orb("Gauntlet","Gold",[.743,1.43,.007],[.055,.023,.052],"HandL");
 for(let i=0;i<4;i++)for(let j=0;j<2;j++)
   box("FingerPlates","Gold",[.785+j*.027,1.435,.035-i*.018],[.027,.016,.015],j?"FingersL":"HandL",[0,0,-.08],.004);
 orb("ThumbPlate","Gold",[.742,1.416,.060],[.026,.018,.019],"ThumbL");
-// A pleated mantle wraps over the left shoulder and fans away from the back of the leg.
-const mantleRows=[];
-for(let i=0;i<=36;i++){
-  const t=i/36, row=[];
-  for(let j=0;j<=28;j++){
-    const u=j/28,f=Math.cos(5*Math.PI*u+.65*t);
-    const x=.151+(.065+.194*t)*(u-.46)+.063*t+.031*Math.sin(Math.PI*t)+.010*f*t;
-    const y=1.482-.893*t+.091*t*(u-.5)+.011*Math.sin(Math.PI*u*2)*t;
-    const z=.126-.144*unit(0,.13,t)-.11*unit(.15,.55,t)-.014*t+(.014+.014*t)*f;
-    row.push([x,y,z]);
-  }mantleRows.push(row);
+// One continuous panel from the clasp, over the shoulder and across the back.
+const sections=[
+  [0,    .150,1.454, .135,.056,.003],
+  [.075, .151,1.513, .095,.082,.007],
+  [.15,  .145,1.533, .016,.140,.009],
+  [.23,  .087,1.496,-.121,.315,.014],
+  [.34,  .038,1.340,-.193,.455,.021],
+  [.60,  .041, .965,-.244,.590,.031],
+  [.82,  .068, .609,-.293,.739,.046],
+  [1,    .086, .320,-.330,.866,.054]
+];
+const sectionCurves=[1,2,3,4,5].map(k=>new T.SplineCurve(sections.map(row=>new T.Vector2(row[0],row[k]))));
+function mantlePoint(t,u) {
+  const next=sections.findIndex(row=>row[0]>=t);
+  const k=Math.max(1,next), fraction=(t-sections[k-1][0])/(sections[k][0]-sections[k-1][0]);
+  const param=(k-1+fraction)/(sections.length-1);
+  const [x,y,z,width,depth]=sectionCurves.map(curve=>curve.getPoint(param).y);
+  const flare=unit(.22,1,t),edge=u*2-1;
+  const fold=Math.cos(8*Math.PI*u+.75*Math.sin(t*2.7)+.42*u);
+  return [x+width*edge/2,
+    y+flare*(.112*edge*edge+.066*edge+.015*Math.cos(4*Math.PI*u)),
+    z+depth*fold+unit(.16,.83,t)*(.065*edge*edge+.033*edge)];
 }
-const drape=(x,y)=>y>1.39?blend("DrapeUpper","UpperChest",unit(1.39,1.48,y)):blend("DrapeHem","DrapeUpper",unit(.85,1.24,y));
-materials.Ivory.side=T.DoubleSide;materials.Silk.side=T.DoubleSide;
+const mantleRows=Array.from({length:37},(_,i)=>Array.from({length:37},(_,j)=>mantlePoint(i/36,j/36)));
+const drape=(x,y)=>y>1.38?blend("DrapeUpper","UpperChest",unit(1.38,1.46,y)):blend("DrapeHem","DrapeUpper",unit(.78,1.25,y));
+materials.Ivory.side=T.DoubleSide; materials.Silk.side=T.DoubleSide;
 attach("Mantle","Ivory",surface(mantleRows,false),drape);
-for(let j of [0,2,26,28])line("Border","LinenEdge",mantleRows.map(r=>r[j]),j%28?.0015:.0026,drape);
-line("Border","LinenEdge",mantleRows.at(-1),.0025,drape);
+// Sew the darker binding to the same weighted vertices so the hem turns with the cloth.
+for (const j of [0,36]) line("Border","LinenEdge",mantleRows.map(row=>row[j]),.003,drape);
+line("Border","LinenEdge",mantleRows.at(-1),.0035,drape);
+function embroidery(steps,coordinates,material="LinenEdge") {
+  const rows=Array.from({length:steps+1},(_,index)=>coordinates(index/steps).map(([row,column])=>{
+    const vertical=row*36, horizontal=column*36;
+    const top=Math.floor(vertical), left=Math.floor(horizontal);
+    const along=vertical-top, across=horizontal-left;
+    const upperLeft=v(mantleRows[top][left]), bottomRight=v(mantleRows[top+1][left+1]);
+    const upperRight=v(mantleRows[top][left+1]), bottomLeft=v(mantleRows[top+1][left]);
+    const point=along+across<=1 ? upperLeft.multiplyScalar(1-along-across)
+      .addScaledVector(upperRight,across).addScaledVector(bottomLeft,along) :
+      bottomRight.multiplyScalar(along+across-1).addScaledVector(upperRight,1-along).addScaledVector(bottomLeft,1-across);
+    point.z-=.004;
+    return point.toArray();
+  }));
+  attach("Embroidery",material,surface(rows,false),drape);
+}
+materials.LinenEdge.side=T.DoubleSide;
+for(const [start,end] of [[.915,.919],[.930,.945],[.978,.982]]){
+  embroidery(72,column=>[[start,column*.998],[end,column*.998]]);
+}
+const sunPoint=(angle,radius)=>[.566+Math.sin(angle)*radius/1.53,.50+Math.cos(angle)*radius/.57];
+for(const [inner,outer] of [[.054,.063],[.073,.076]]){
+  embroidery(72,phase=>[sunPoint(phase*2*Math.PI,inner),sunPoint(phase*2*Math.PI,outer)]);
+}
+for(let rayIndex=0;rayIndex<16;rayIndex++){
+  const angle=rayIndex*Math.PI/8;
+  embroidery(10,phase=>{
+    const radius=T.MathUtils.lerp(.083,rayIndex%2===0?.178:.128,phase);
+    const spread=.145*(1-phase)+.0001;
+    return [sunPoint(angle-spread,radius),sunPoint(angle+spread,radius)];
+  });
+}
+
 const pin=[.15,1.454,.125];
 orb("Brooch","Gold",pin,[.042,.042,.014],"UpperChest");
 line("Brooch","Polished",ring(32,a=>[pin[0]+.035*Math.cos(a),pin[1]+.035*Math.sin(a),.138]),.0028,"UpperChest",true);
@@ -351,8 +475,9 @@ for(let axis=0;axis<3;axis++)for(const a of [-1,1])for(const b of [-1,1]){
   const pt=[a*.036,b*.036,0],dim=[.005,.005,.074];for(let j=0;j<axis;j++){pt.push(pt.shift());dim.push(dim.shift());}
   const trim=new T.Mesh(new T.BoxGeometry(...dim),materials.Polished);trim.position.set(...pt);cube.add(trim);
 }
-const clips=source.animations.map(c=>c.clone());
+const clips=source.animations.filter(c=>c.name!=="punch").map(c=>c.clone());
 const idle=clips.find(c=>c.name==="idle");
+clips.push(heroicPunch(rig,idle));
 const time=[0,.50,1,1.95,2.55];
 // Aim from the standing pose using the exported joint axes, including the rotated FBX parent.
 const idleMixer=new T.AnimationMixer(scene);idleMixer.clipAction(idle).play();idleMixer.update(0);scene.updateMatrixWorld(true);
@@ -391,6 +516,7 @@ for(const track of walk.tracks){for(let i=0;i<track.times.length;i++)track.times
     const stand=new T.Quaternion().fromArray(base.values);for(let i=0;i<track.values.length;i+=4)stand.clone().slerp(new T.Quaternion().fromArray(track.values,i),.63).toArray(track.values,i);}
 }walk.resetDuration();clips.push(walk);
 for(const clip of clips){
+  if(clip.name==="punch")continue; // Baked follow-through in the strike.
   const t=Array.from({length:9},(_,i)=>clip.duration*i/8),amount=clip.name==="run"?.12:clip.name==="jump"?.15:.033;
   const vals=t.flatMap((_,i)=>new T.Quaternion().setFromEuler(new T.Euler(amount*Math.sin(Math.PI*i/4),0,amount*.4*Math.sin(Math.PI*i/4))).toArray());
   clip.tracks.push(new T.QuaternionKeyframeTrack("DrapeHem.quaternion",t,vals));
