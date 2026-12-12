@@ -145,6 +145,12 @@ node scripts/assets/build-mili-codex.mjs                    # public/models/lab/
 
 Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben Bühne wie die Auswahlporträts (`CharacterPreview`); `render-rigged-portraits.mjs` erreicht Entwürfe nicht; Admin-Entwürfe nutzen dieselben Porträts auch in der Figurenwahl (`characterPortrait`).
 
+## Sonnenschmied
+
+**TheGoldenSchmidt** ist mit `rig_sonnenschmied` eigenständig wählbar. Galerie und Spiel laden dieselbe portable GLB mit eingebetteten Gesichts- und Stofftexturen. Joggen verwendet `walk`, Sprinten `run`. Im Spiel verwenden `jumpStart`, `air` und `land` die bestehende Sprungphysik. Beim Schlag spielt die Figur ihren eigenen Clip `punch` ab. Die Galerie bietet zusätzlich den ganzen Sprung und die Würfelpose mit Lächeln. Alle anderen Spielaktionen folgen den Fallbacks der Eigenfiguren.
+
+[Blender-Quelle, Export, Unity-Setup und Herkunft](../../src/3DModels/Sonnenschmied/README.md). Der gemeinsame ausgelieferte Unity-Build enthält die Figur erst nach dem Erzeugen von Prefab und Animator und einem WebGL-Neubau. Der Gerätetest mit einer und sechs Figuren steht aus.
+
 ## Figurengalerie
 
 Entwickler und Admins öffnen sie über die Schatztruhe im Startbild (`HomeScreen.tsx`, Tippfläche `.expedition-chest` folgt der gemalten Truhe bei jeder Bildschirmgröße). Für Spieler und Gäste ist die Truhe nur Bild. Ansicht `src/screens/FigureGalleryScreen.tsx`, Bühne `src/three/figureGallery.ts` (eine WebGL-Fläche, Figur auf kleiner schwebender Insel).

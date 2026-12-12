@@ -1,6 +1,6 @@
 import * as T from "three";
 import { SceneKit } from "./sceneKit";
-import { FIGURE_SPECS, OWN_SHOTS, characterKit, looksOf, riggedFigure, type ClipSet, type FigureId, type LookChoice, type LookGroup, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
+import { FIGURE_SPECS, ownShotClip, characterKit, looksOf, riggedFigure, type ClipSet, type FigureId, type LookChoice, type LookGroup, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
 
 /** What the gallery shows; read every frame. A new `shotSeq` starts `shot` once. */
 export interface GalleryView {
@@ -100,7 +100,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     figure.group.updateMatrixWorld(true);
     hips = figure.group.getObjectByName("pelvis") ?? figure.group.getObjectByName("Hips"); rest = hips ? hipHeight() : 0; rise = 0;
     const kind = FIGURE_SPECS[view.id].kind, built = kind === "robot" || kind === "monster";
-    headBone = figure.group.getObjectByName("Head"); faceAbove = own ? .035 : .045; near = NEAR;
+    headBone = figure.group.getObjectByName("Head"); faceAbove = view.id === "rig_sonnenschmied" ? .135 : own ? .035 : .045; near = NEAR;
     if (headBone && built) {
       const box = new T.Box3();
       headBone.traverse(o => { if ((o as T.Mesh).isMesh && !o.userData.extra) box.expandByObject(o); });
@@ -119,7 +119,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     if (view.loop !== loop) { fig.setLoop(view.loop); loop = view.loop; host.dataset.loop = view.loop; }
     if (view.shotSeq !== seq) {
       seq = view.shotSeq;
-      if (view.shot) { fig.play(view.shot); shotLeft = durations[(mapped ? OWN_SHOTS[view.shot] : view.shot) ?? ""] ?? 0; host.dataset.shot = view.shot; }
+      if (view.shot) { fig.play(view.shot); shotLeft = durations[(mapped ? ownShotClip(view.shot) : view.shot) ?? ""] ?? 0; host.dataset.shot = view.shot; }
       if (!shotLeft) { host.dataset.shot = ""; events.onShotEnd(seq); }
     }
     if (shotLeft > 0 && (shotLeft -= step) <= 0) { host.dataset.shot = ""; events.onShotEnd(seq); }

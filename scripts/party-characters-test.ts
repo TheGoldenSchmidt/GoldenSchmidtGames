@@ -8,6 +8,7 @@ import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, texturedModel, LAB_FIGURES, OW
 import { ANIMATION_STYLES } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { checkSonnenschmied } from "./sonnenschmied-test";
 import { access } from "node:fs/promises";
 import { getFigure,preloadFigures } from "../src/figures/catalog";
 import {buildOptimizedFigure} from "../src/figures/optimizedFigure";
@@ -27,14 +28,14 @@ for(const source of sources){const bytes=await readFile(new URL(`../src/figures/
 
 assert.equal(isCharacterId("kenny_mccormick"),false);
 // Animierte Figuren: eigenes Register hinter den klassischen, je ein Aussehen und ein Vorschaubild.
-assert.equal(RIGGED_CHARACTERS.length,12);assert.equal(ALL_CHARACTERS.length,25);
+assert.equal(RIGGED_CHARACTERS.length,13);assert.equal(ALL_CHARACTERS.length,26);
 assert.deepEqual(ALL_CHARACTERS.slice(0,13).map(c=>c.id),CHARACTERS.map(c=>c.id),"Klassische Figuren behalten ihre Reihenfolge (Standardfigur je Platz)");
 assert.deepEqual(Object.keys(RIGGED_SPECS).sort(),RIGGED_CHARACTERS.map(c=>c.id).sort());
 for(const entry of RIGGED_CHARACTERS){
   assert.match(entry.id,/^rig_[a-z_]+$/);assert.ok(isCharacterId(entry.id)&&isRiggedCharacter(entry.id));assert.ok(!isRiggedCharacter("alpha_morty_smith"));
   await access(new URL(`../public${characterPortrait(entry.id)}`,import.meta.url));
 }
-assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,25,"Namen sind eindeutig");
+assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,26,"Namen sind eindeutig");
 // Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen einen Menschen je Farbplatz.
 assert.equal(riggedIdFor("rig_bolt",3),"rig_bolt");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_amara");assert.equal(riggedIdFor(undefined,7),"rig_amara");
 
@@ -67,7 +68,7 @@ assert.deepEqual(selectableCharacters(false),ALL_CHARACTERS);
 assert.deepEqual(selectableCharacters(true).map(c=>c.id),[...ALL_CHARACTERS,...ADMIN_CHARACTERS].map(c=>c.id),"Admin-Entwürfe hinter allen freigegebenen Figuren");
 assert.equal(new Set(selectableCharacters(true).map(c=>c.name)).size,selectableCharacters(true).length,"Namen sind eindeutig");
 for(let i=0;i<60;i++){assert.ok(!isAdminCharacter(characterId(undefined,i)),"Ersatzfigur nie ein Admin-Entwurf");assert.ok(!isAdminCharacter(randomCharacter(()=>i/60)),"Zufallswahl nie ein Admin-Entwurf");}
-for(const id of ["rig_max","alpha_korvo"])assert.ok(isSelectableCharacter(id,false)&&isSelectableCharacter(id,true));
+for(const id of ["rig_max","rig_sonnenschmied","alpha_korvo"])assert.ok(isSelectableCharacter(id,false)&&isSelectableCharacter(id,true));
 
 // Dateien mit eigenen Materialien und Texturen (hot Mili, beide Fassungen). Node lädt keine Bilder, daher ohne Texturen geprüft.
 const withoutTextures=(bytes:Buffer)=>{
@@ -142,6 +143,12 @@ async function checkDelivered(id:string,spec:{file:string;source:string;face?:Re
 const maxBones:string[]=[];
 for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   if(spec.kind!=="own")continue;
+  if (id === "rig_sonnenschmied") {
+    assert.equal(characterName(id), "TheGoldenSchmidt");
+    assert.ok(spec.textured);
+    await checkSonnenschmied(id, spec.file);
+    continue;
+  }
   if(spec.delivered){await checkDelivered(id,spec);continue;}
   const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
   // Eigene Materialien in der Datei (hot Mili von Claude, auf Codex' Körper) oder feste Farbpalette als Textur daneben.

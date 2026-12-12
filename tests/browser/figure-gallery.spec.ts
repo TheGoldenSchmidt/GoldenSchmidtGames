@@ -32,12 +32,18 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
   const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
   // The test owner is an admin: the drafts include hot Mili (developers do not see her, see below).
-  await expect(picks).toHaveCount(16);
+  await expect(picks).toHaveCount(17);
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
   await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)", "hot Mili (Claude)", "hot Mili (Codex)"]);
   await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", {name: "TheGoldenSchmidt", exact: true}).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_sonnenschmied");
+  await page.getByRole("button", {name: /^Sonnenwürfel zeigen/}).tap();
+  await expect(stage).toHaveAttribute("data-shot", "present");
+  await page.getByRole("button", {name: "MC Goldie",exact:true}).tap();
+  await expect(stage).toHaveAttribute("data-character","rig_mc_goldie");
   // Zoom: buttons step towards the face, two fingers pinch.
   const zoomIn = page.getByRole("button", { name: "Heranzoomen" }), zoomOut = page.getByRole("button", { name: "Herauszoomen" });
   await expect(stage).toHaveAttribute("data-zoom", "1.00");
@@ -319,7 +325,8 @@ test("Figurengalerie: Entwickler sehen keine Admin-Entwürfe", async ({ page }, 
   await page.goto("/");
   await page.getByRole("button", { name: "Figurengalerie öffnen" }).tap();
   await expect(page.getByRole("heading", { name: "Figurengalerie", exact: true })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Figur wählen" }).getByRole("button")).toHaveCount(14);
+  await expect(page.getByRole("group", { name: "Figur wählen" }).getByRole("button")).toHaveCount(15);
+  await expect(page.getByRole("button", { name: "TheGoldenSchmidt", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
   await expect(page.getByRole("button", { name: "hot Mili (Claude)" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "hot Mili (Codex)" })).toHaveCount(0);
