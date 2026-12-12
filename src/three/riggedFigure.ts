@@ -53,8 +53,8 @@ interface Built { kind: "robot" | "monster" }
  * Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png,
  * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares,
  * `rig` describes an own rig in one line; `parts` names pieces taken from elsewhere, with their licence.
- * `textured`: its own materials and textures inside the file (no palette). `delivered`: a finished file as handed
- * over (textured too); `face` sets its shape keys (an expression) on every mesh that has them.
+ * `textured`: its own materials and textures inside the file (no palette). `delivered`: based on the delivered rig
+ * and its materials; `face` sets its shape keys (an expression) on every mesh that has them.
  */
 interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string; textured?: boolean; delivered?: boolean; face?: Record<string, number> }
 /** Own models whose file brings its materials and textures. */
@@ -111,11 +111,11 @@ export const FIGURE_SPECS: Record<FigureId, Spec> = {
   lab_mili: { kind: "own", file: "lab/mili", source: "scripts/assets/build-mili.mjs", by: "Claude", textured: true,
     rig: "Prototyp-Skelett von Wikinger Max plus zwei Brustknochen, die beim Bewegen nachfedern; Stehen von Codex, die übrigen Animationen von Claude",
     parts: "Körper, Gesicht, Kleid und Schmuck aus Codex’ Fassung (MakeHuman, CC0), umgeformt; Haar aus Codex’ Fassung nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), angepasst" },
-  // The same woman as delivered by Codex (unchanged file): MakeHuman body and face, own rig with fingers, jaw and
-  // breast bones whose motion is baked into the five clips; smiling as in Codex' own presentation (RIG.md).
-  lab_mili_codex: { kind: "own", file: "lab/mili_codex", source: "src/3DModels/Mili Codex", by: "Codex", delivered: true, face: { Smile_L: .5, Smile_R: .66 },
+  // The mobile v4 model with its new portrait and hair: MakeHuman body and face, own rig with fingers, jaw and
+  // breast motion in the five baked clips. The expression uses two smile targets (RIG.md).
+  lab_mili_codex: { kind: "own", file: "lab/mili_codex", source: "src/3DModels/Mili Codex", by: "Codex", delivered: true, face: { Smile_L: .325, Smile_R: .43 },
     rig: "eigenes Skelett mit Fingern, Kiefer, Augen, Haar- und Brustknochen, 26 Gesichtsformen; die Brustbewegung steckt in den Clips",
-    parts: "Körper, Gesicht, Augen und Zähne aus MakeHuman (CC0); Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), angepasst" }
+    parts: "Körper, Gesicht, Augen und Zähne aus MakeHuman (CC0). Offenes Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), blonder Pferdeschwanz aus eigener Modellierung" }
 };
 /**
  * Own models bring idle, run, jump and punch plus pieces of the jump (jumpStart,
