@@ -4,7 +4,7 @@ Register: `shared/characters.ts`. Neue Modelle nur nach ausdrücklicher Freigabe
 
 | Gruppe | Freigabe |
 | --- | --- |
-| Animiert | Jonas, Amara, Malik, Lena, Erik, Zoe; MC Goldie, Lil Schmidt, Kiki Komet; Bolt, Glubschi; Wikinger Max |
+| Animiert | Jonas, Amara, Malik, Lena, Erik, Zoe; MC Goldie, Lil Schmidt, Kiki Komet; Bolt, Glubschi; Wikinger Max; TheGoldenSchmidt (Sonnenschmied) |
 | Klassisch | Die 13 ausgewählten `alpha_*`-Modelle; The Coon einmal. Originale aus PC_Fighters unverändert, Kopien mit Herkunfts-Hashes. |
 | Nur Admins | hot Mili (Claude), hot Mili (Codex): Entwürfe aus der Figurengalerie (`ADMIN_CHARACTERS`). Nur Admins sehen sie in der Figurenwahl; Mitspieler sehen sie im Raum. Nie Bot, Zufallswahl oder Ersatzfigur, in Unity ein Basismensch. |
 

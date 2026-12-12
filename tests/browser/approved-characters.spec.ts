@@ -40,7 +40,7 @@ test("Animierte Figuren stehen in der Auswahl: Porträtkarten, Vorschau auf der 
   await page.getByRole("button",{name:"Neuen Raum erstellen"}).click();
   const summary=page.locator(".room summary").filter({hasText:"Deine Spielfigur"});
   const grid=page.getByRole("group",{name:"Deine Spielfigur",exact:true});
-  for(const [name,id] of [["Bolt","rig_bolt"],["MC Goldie","rig_mc_goldie"],["Lil Schmidt","rig_lil_schmidt"],["Wikinger Max","rig_max"],["Morty Smith","alpha_morty_smith"]] as const){
+  for(const [name,id] of [["Bolt","rig_bolt"],["MC Goldie","rig_mc_goldie"],["Lil Schmidt","rig_lil_schmidt"],["Wikinger Max","rig_max"],["TheGoldenSchmidt","rig_sonnenschmied"],["Morty Smith","alpha_morty_smith"]] as const){
     await selectEntryCharacter(page,name);
     await expect(summary).toContainText(name);
     await summary.click();
@@ -81,17 +81,18 @@ test("Animierte und klassische Figuren gemischt: Insel und klassische Arena zeig
   }finally{session.close();}
 });
 
-test("Wikinger Max in der Arena: Stand, Laufen, Sprung mit Landung und ein Schlag über die Touch-Steuerung",async({page},info)=>{
+for (const [id,name] of [["rig_max","Wikinger Max"],["rig_sonnenschmied","TheGoldenSchmidt"]] as const)
+test(`${name} in der Arena: Stand, Laufen, Sprung mit Landung und ein Schlag über die Touch-Steuerung`,async({page},info)=>{
   test.skip(info.project.name==="desktop","Inselparty ist nur für Smartphones vorgesehen.");
   test.setTimeout(90000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
-  const session=await onlineSession(page,false,["rig_max","alpha_morty_smith"],false,"free-minigame",{rounds:1,miniId:"crates"});
+  const session=await onlineSession(page,false,[id,"alpha_morty_smith"],false,"free-minigame",{rounds:1,miniId:"crates"});
   try{
     await page.getByRole("button",{name:"Übungsrunde für alle starten",exact:true}).click();
     const arena=page.locator(".party-action-world");await expect(arena).toHaveAttribute("data-webgl","ready",{timeout:20000});
     type Actor={id:string;characterId:string;anim?:string;y:number};
     const max=async()=>(JSON.parse(await arena.getAttribute("data-actors")??"[]") as Actor[]).find(a=>a.id===session.ids[0]);
-    await expect.poll(async()=>(await max())?.characterId).toBe("rig_max");
+    await expect.poll(async()=>(await max())?.characterId).toBe(id);
     await expect(page.locator(".party-action-countdown")).toHaveCount(0,{timeout:12000});
     await expect.poll(async()=>(await max())?.anim).toBe("idle");
     // Every change of Max' animation in the order the arena draws it, with the highest jump.

@@ -16,9 +16,9 @@ import { clothing, clothSurface, type Garment } from "./garments";
  */
 export type LoopState = "idle" | "jog" | "sprint" | "push" | "air" | "slide" | "dance" | "climb" | "hang" | "crouch" | "crouchWalk" | "drive";
 /** `jump` is a whole jump in place (own models only; the games use jumpStart, air and land). */
-export type OneShot = "dash" | "hit" | "hitLight" | "jumpStart" | "land" | "slideStart" | "cheer" | "roll" | "punch" | "death" | "jump" | "taunt";
+export type OneShot = "dash" | "hit" | "hitLight" | "jumpStart" | "land" | "slideStart" | "cheer" | "roll" | "punch" | "death" | "jump" | "taunt" | "present";
 // Every one-shot plays once and holds its last frame; a record, so a new OneShot fails to compile until listed.
-const ONE_SHOT: Record<OneShot, true> = { dash: true, hit: true, hitLight: true, jumpStart: true, land: true, slideStart: true, cheer: true, roll: true, punch: true, death: true, jump: true, taunt: true };
+const ONE_SHOT: Record<OneShot, true> = { dash: true, hit: true, hitLight: true, jumpStart: true, land: true, slideStart: true, cheer: true, roll: true, punch: true, death: true, jump: true, taunt: true, present: true };
 const ONE_SHOTS: readonly string[] = Object.keys(ONE_SHOT);
 
 type Body = "m" | "f";
@@ -82,7 +82,8 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
   rig_bolt: { kind: "robot" },
   rig_glubschi: { kind: "monster" },
   // Viking with horned helmet, purple jacket and belt bag on an own 21-bone rig (fixed colours).
-  rig_max: { kind: "own", file: "max_hornhelm", source: "src/3DModels/Max Hornhelm/Max_Hornhelm.fbx", by: "Codex" }
+  rig_max: { kind: "own", file: "max_hornhelm", source: "src/3DModels/Max Hornhelm/Max_Hornhelm.fbx", by: "Codex" },
+  rig_sonnenschmied: { kind: "own", textured: true, file: "TheGoldenSchmidt_Sonnenschmied_Mobile", source: "scripts/assets/build-sonnenschmied.mjs", by: "Codex", rig: "Max-Rig mit zwei Tuch- und zwei Augenknochen", parts: "Körper und Kopf nach Quaternius (CC0)" }
 };
 /**
  * Design variants for comparison, shown in the developer gallery. The Max variants are not selectable:
@@ -131,7 +132,9 @@ export const OWN_LOOPS: Record<LoopState, { clip: string; rate?: number }> = {
 export const OWN_SHOTS: Partial<Record<OneShot, string>> = { jump: "jump", jumpStart: "jumpStart", land: "land", punch: "punch", taunt: "taunt" };
 /** Standing as a one-shot (seconds of the idle clip) for actions an own model has no clip for. */
 const STAND = { clip: "stand", seconds: .6 };
-/** The states an own model can play with a clip of its own (not a stand-in), in the order the gallery shows them; one without its clip is greyed out. */
+/** The Sonnenschmied has separate walking and running cycles. */
+export const ownLoopClip = (id: FigureId, state: LoopState) => id === "rig_sonnenschmied" && state === "jog" ? "walk" : OWN_LOOPS[state].clip;
+export const ownShotClip = (state: OneShot) => state === "present" ? "present" : OWN_SHOTS[state];
 export const OWN_SHOWN: { loops: LoopState[]; shots: OneShot[] } = { loops: ["idle", "jog", "air"], shots: ["jump", "jumpStart", "land", "punch", "taunt"] };
 /** Players without a rigged choice get one of the six base humans by colour slot. */
 export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe"];
@@ -795,9 +798,17 @@ function buildParts(kit: CharacterKit, kind: Built["kind"], player: number, mate
 /** Own model: a copy of the loaded scene with the shared palette materials (fixed colours), or the file's own ones (`textured`); `face` sets its expression. */
 function buildOwn(own: OwnModel, spec: Own) {
   const model = cloneSkinned(own.scene) as T.Object3D;
+  // SkeletonUtils clones a skeleton for each mesh. Parts using the same skin can upload
+  // one bone texture per character. Separate instances still have independent poses.
+  const skins = new Map<T.Matrix4[], T.Skeleton>();
   model.traverse(o => {
     const mesh = o as T.SkinnedMesh;
     if (!mesh.isMesh) return;
+    if (mesh.isSkinnedMesh) {
+      const skin = mesh.skeleton, shared = skins.get(skin.boneInverses);
+      if (shared && shared.bones.length === skin.bones.length && shared.bones.every((b, i) => b === skin.bones[i])) mesh.skeleton = shared;
+      else skins.set(skin.boneInverses, skin);
+    }
     if (!own.textured) mesh.material = own.materials[(mesh.material as T.Material).name] ?? own.materials.fabric;
     for (const [key, value] of Object.entries(spec.face ?? {})) {
       const index = mesh.morphTargetDictionary?.[key];
@@ -881,8 +892,8 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
     actions.set(clip.name, action);
   }
   // Game state → action: by name, for own models via their nearest clip; what is missing stands.
-  const loopAction = (state: LoopState) => actions.get(mapped ? OWN_LOOPS[state].clip : state) ?? actions.get("idle")!;
-  const shotAction = (name: OneShot) => actions.get(mapped ? OWN_SHOTS[name] ?? STAND.clip : name) ?? (own ? actions.get(STAND.clip) : undefined);
+  const loopAction = (state: LoopState) => actions.get(mapped ? ownLoopClip(id, state) : state) ?? actions.get("idle")!;
+  const shotAction = (name: OneShot) => actions.get(mapped ? ownShotClip(name) ?? STAND.clip : name) ?? (own ? actions.get(STAND.clip) : undefined);
   let loop: LoopState = "idle", shot: T.AnimationAction | undefined;
   // The running state (one-shot before loop), for tests and data attributes.
   const mark = (name?: OneShot) => { group.userData.animation = name ?? loop; };
