@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { io, type Socket } from "socket.io-client";
 import { createSpielraumServer } from "../server/index";
 import type { Ack, RoomState } from "../shared/types";
-import {CHARACTERS,isCharacterId} from "../shared/characters";
+import {ADMIN_CHARACTERS,CHARACTERS,isAdminCharacter,isCharacterId} from "../shared/characters";
 import { activePartyPlayer } from "../shared/party";
 
 const server=createSpielraumServer(),port=await server.listen(0),clients:Socket[]=[];
@@ -21,6 +21,7 @@ try{
   assert.equal((await emit(host,"party:test-create",{characterId:"alpha_rick_prime",playerId:id,bots:1,seed:-1})).ok,false);
   let room=await request(host,"party:test-create",{characterId:"alpha_rick_prime",playerId:id,name:"Testerin",bots:5,seed:42});
   assert.ok(room.players.every(p=>isCharacterId(p.characterId)),"All bots use the approved roster");
+  assert.ok(room.players.every(p=>!isAdminCharacter(p.characterId)),"Bots never take an admin draft");
   assert.equal(room.players.length,6);assert.equal(room.players.filter(p=>p.bot&&p.ready).length,5);
   assert.equal((await emit(other,"room:join",{characterId:"alpha_rick_prime",code:room.code,playerId:room.players[1].id})).ok,false);
   assert.equal((await emit(other,"room:join",{characterId:"alpha_rick_prime",code:room.code,playerId:randomUUID()})).ok,false);
@@ -60,6 +61,9 @@ try{
     await request(other,"room:configure",{gameId,playerCount:2});
     for(const entry of CHARACTERS){const state=await request(other,"room:character",{characterId:entry.id});assert.equal(state.players[0].characterId,entry.id);}
   }
+  // Admin drafts (hot Mili) are valid room figures (only admins see them in the choice); other drafts are not.
+  for(const entry of ADMIN_CHARACTERS){const state=await request(other,"room:character",{characterId:entry.id});assert.equal(state.players[0].characterId,entry.id);}
+  assert.equal((await emit(other,"room:character",{characterId:"lab_max_claude"})).ok,false,"Gallery-only drafts are no room figures");
   await request(other,"room:character",{characterId:"alpha_eric_cartman"});
   const friend=await connect(),friendId=randomUUID();await request(friend,"room:join",{characterId:"alpha_rick_prime",code:normal.code,playerId:friendId});
   await request(friend,"room:character",{characterId:"alpha_rick_prime",playerId:normalId});

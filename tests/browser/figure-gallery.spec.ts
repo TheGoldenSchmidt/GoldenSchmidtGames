@@ -203,7 +203,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await miliStyle;
   await expect(stage).toHaveAttribute("data-style", "quaternius", { timeout: 20000 });
   await expect(page.locator(".figure-clip")).toHaveCount(23);
-  await expect(page.locator(".figure-facts")).toContainText("nur für Admins");
+  await expect(page.locator(".figure-facts")).toContainText("Nur für Admins: in dieser Galerie und in der Figurenwahl der Spiele");
   await expect(page.locator(".figure-facts")).toContainText("Codex’ Fassung");
   await expect(page.locator(".figure-facts")).toContainText("Hazel Hair");
   await expect(page.locator(".figure-facts")).toContainText("31 Knochen");
@@ -262,7 +262,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(page.getByRole("heading", { name: "Aussehen" })).toHaveCount(0);
   await expect(stage).toHaveAttribute("data-look", "");
   await expect(page.locator(".figure-facts")).toContainText("Hazel Hair");
-  await expect(page.locator(".figure-facts")).toContainText("nur für Admins");
+  await expect(page.locator(".figure-facts")).toContainText("Nur für Admins: in dieser Galerie und in der Figurenwahl der Spiele");
   await expect(page.locator(".figure-clip:disabled strong")).toHaveText(["In der Luft", "Absprung", "Landung", "Hintern zeigen"]);
   await page.getByRole("button", { name: /^Laufen/ }).tap();
   await expect(stage).toHaveAttribute("data-loop", "jog");

@@ -3,7 +3,7 @@ import type { Fighter, RingGame } from "../../shared/matches/ringCore";
 import { SUMO } from "../../shared/matches/sumoSmash";
 import type { MatchWorld, MatchWorldFrame } from "../matches/client";
 import { Debris, frameBox, Impact } from "./matchScene";
-import { riggedFigure, riggedIdFor, type CharacterKit, type RiggedFigure } from "./riggedFigure";
+import { riggedFigure, type CharacterKit, type RiggedFigure } from "./riggedFigure";
 import { PLAYER_COLORS, SceneKit } from "./sceneKit";
 
 /**
@@ -139,7 +139,7 @@ export function createSumoWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     dust.update(time);
     impact.update(time, reduced);
     kit.render();
-    host.dataset.figures = JSON.stringify(Object.fromEntries(s.players.filter(p => views.has(p.id)).map(p => [p.id, riggedIdFor(frameData.characters[p.id], p.style)])));
+    host.dataset.figures = JSON.stringify(Object.fromEntries([...views].map(([id, v]) => [id, v.fig.group.userData.characterId])));
     frame = requestAnimationFrame(animate);
   };
   frame = requestAnimationFrame(animate);

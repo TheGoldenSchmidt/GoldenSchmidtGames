@@ -3,7 +3,7 @@ import type { Fighter, RingGame, RingItemKind } from "../../shared/matches/ringC
 import { BUMPER, ITEMS } from "../../shared/matches/bumperMayhem";
 import type { MatchWorld, MatchWorldFrame } from "../matches/client";
 import { Debris, frameBox, Impact } from "./matchScene";
-import { riggedFigure, riggedIdFor, type CharacterKit, type RiggedFigure } from "./riggedFigure";
+import { riggedFigure, type CharacterKit, type RiggedFigure } from "./riggedFigure";
 import { PLAYER_COLORS, SceneKit } from "./sceneKit";
 
 /**
@@ -225,7 +225,7 @@ export function createBumperWorld(host: HTMLElement, read: () => MatchWorldFrame
     sparks.update(time);
     impact.update(time, reduced);
     kit.render();
-    host.dataset.figures = JSON.stringify(Object.fromEntries(s.players.filter(p => cars.has(p.id)).map(p => [p.id, riggedIdFor(frameData.characters[p.id], p.style)])));
+    host.dataset.figures = JSON.stringify(Object.fromEntries([...cars].map(([id, car]) => [id, car.fig.group.userData.characterId])));
     frame = requestAnimationFrame(animate);
   };
   frame = requestAnimationFrame(animate);

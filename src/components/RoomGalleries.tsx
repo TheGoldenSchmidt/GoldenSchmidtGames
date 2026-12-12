@@ -1,5 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
-import { CHARACTERS, characterName, type CharacterId } from "../../shared/characters";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { characterName, selectableCharacters, type CharacterId } from "../../shared/characters";
 import { GAMES, getGame } from "../../shared/games";
 import type { GameId } from "../../shared/types";
 import { GameTile } from "./GameTile";
@@ -33,13 +33,17 @@ export function GameGallery({gameId, disabled = false, initiallyOpen = false, on
       </EntryGallery>;
 }
 
+/** Ob die Person Admin ist: Figurenwahlen zeigen dann auch die Admin-Entwürfe (`ADMIN_CHARACTERS`). Gesetzt in `App.tsx`. */
+export const AdminFigures = createContext(false);
+
 export function CharacterGallery({characterId, previewIndex, title = "Deine Spielfigur", disabled = false, onChange}: {
   characterId?: CharacterId; previewIndex?: number; title?: string; disabled?: boolean; onChange: (id: CharacterId) => void;
 }) {
+  const characters = selectableCharacters(useContext(AdminFigures));
   return <EntryGallery title={title} selection={characterName(characterId)}
         preview={previewIndex !== undefined && characterId && <CharacterPreview value={characterId} index={previewIndex}/>}
         portrait={<CharacterAvatar id={characterId} decorative/>}>
-        {CHARACTERS.map(character =>
+        {characters.map(character =>
           <button type="button" key={character.id} disabled={disabled} aria-pressed={character.id === characterId}
             onClick={() => onChange(character.id)}>
             <CharacterAvatar id={character.id} decorative/>

@@ -2,7 +2,7 @@ import * as T from "three";
 import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { isRiggedCharacter, RIGGED_CHARACTERS, type RiggedCharacterId } from "../../shared/characters";
+import { ADMIN_CHARACTERS, isAdminCharacter, isRiggedCharacter, RIGGED_CHARACTERS, type RiggedCharacterId } from "../../shared/characters";
 import { clothing, clothSurface, type Garment } from "./garments";
 
 /**
@@ -85,21 +85,21 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
   rig_max: { kind: "own", file: "max_hornhelm", source: "src/3DModels/Max Hornhelm/Max_Hornhelm.fbx", by: "Codex" }
 };
 /**
- * Design variants for comparison: only the developer gallery loads and shows them. They are not
- * selectable (not in shared/characters.ts), the games never load their files and show a base human
- * instead, Unity does not know them. Files in models/lab/, not precached.
+ * Design variants for comparison, shown in the developer gallery. The Max variants are not selectable:
+ * the games never load their files and show a base human instead. hot Mili (both) is selectable by
+ * admins only (`ADMIN_CHARACTERS` in shared/characters.ts); the games load her file when she is chosen.
+ * Unity knows none of them. Files in models/lab/, not precached.
  */
 export const LAB_FIGURES = [
   { id: "lab_max_claude", name: "Wikinger Max (Claude)" },
   { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" },
-  { id: "lab_mili", name: "hot Mili (Claude)" },
-  { id: "lab_mili_codex", name: "hot Mili (Codex)" }
+  ...ADMIN_CHARACTERS
 ] as const;
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
-/** Design variants only admins see in the gallery (developers do not). */
-export const ADMIN_ONLY: readonly LabFigureId[] = ["lab_mili", "lab_mili_codex"];
+/** Design variants only admins see, in the gallery (developers do not) and in the figure choice. */
+export const ADMIN_ONLY: readonly LabFigureId[] = ADMIN_CHARACTERS.map(c => c.id);
 export const FIGURE_SPECS: Record<FigureId, Spec> = {
   ...RIGGED_SPECS,
   // Viking Max modelled independently from the photo by Claude, on the rig of rig_max (same clips).
@@ -245,10 +245,10 @@ let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
 /**
  * Loads bodies, hairstyles, clips and textures once (precached by the service worker),
  * plus the own models of the given characters (each only when one of them is chosen).
- * Design variants (`LAB_FIGURES`) load only with `lab` (the developer gallery).
+ * Design variants (`LAB_FIGURES`) load only with `lab` (the developer gallery), except those admins may choose.
  */
 export async function loadCharacterKit(ids: readonly unknown[] = [], { lab = false } = {}): Promise<CharacterKit> {
-  const wanted = ids.filter((id): id is FigureId => isRiggedCharacter(id) || (lab && isLabFigure(id)));
+  const wanted = ids.filter((id): id is FigureId => isRiggedCharacter(id) || isAdminCharacter(id) || (lab && isLabFigure(id)));
   const owns = new Map(wanted.map(id => FIGURE_SPECS[id]).flatMap(spec => spec.kind === "own" ? [[spec.file, textured(spec)] as const] : []));
   const files = [...owns.keys()];
   const [kit, ...models] = await Promise.all([loadShared(), ...files.map(file => loadOwn(file, owns.get(file)))]);
@@ -855,7 +855,7 @@ function clipsFor(kit: CharacterKit, pelvis: number) {
 
 /**
  * A player's character, `height` world units tall, facing +Z. `chosen` is the
- * selected character (rigged ids, or a design variant whose file the gallery loaded;
+ * selected character (rigged ids, or a design variant whose file was loaded: the gallery, an admin's choice;
  * others fall back to a base human by slot);
  * `color` is the player colour for clothing and accents. `style` replaces an own model's clips
  * (with `withStand` added); its size still follows the model's own standing pose.
