@@ -1,0 +1,1013 @@
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, SHOTS, fatalityArrows, fatalityOf, factionOf, opponentOf,
+  type Act, type Faction, type KombatGame, type Kombatant, type Move
+} from "../../../shared/matches/goldenKombat";
+import type { MatchState } from "../../../shared/matches/types";
+import { Stick } from "../controls";
+import { lerp, playerColor, type MatchClient, type MatchControlsProps, type MatchFrame } from "../client";
+
+/**
+ * Golden Kombat in the web view: the Goldschmiede arena from the side, both fighters as jointed
+ * figures in their faction armour, health bars below the floating HUD, announcer calls and both
+ * fatality scenes. Everything is derived from the authority's snapshots; reduced motion keeps
+ * the same states and drops shakes, particles and the animated steps of the fatalities.
+ */
+
+// ---- palette (materials from the design rules) -------------------------------------------------
+
+const INK = "#1a1030", PAPER = "#fff8ea", GOLD_HI = "#ffd777", GOLD_LO = "#f1aa4c", AME_HI = "#dcaefc", AME_LO = "#c18ef2", EMBER = "#ff7a3c";
+const DISPLAY = `"Lilita One", "Trebuchet MS", sans-serif`, UI = `"Lexend", "Trebuchet MS", sans-serif`;
+
+interface Look { metal: string; metal2: string; cloth: string; cloth2: string; under: string; glow: string; line: string }
+const LOOKS: Record<Faction, readonly [Look, Look]> = {
+  garde: [
+    { metal: GOLD_HI, metal2: "#c9852f", cloth: PAPER, cloth2: "#e3c98f", under: "#4a3326", glow: "#fff1b8", line: INK },
+    { metal: "#f6b99a", metal2: "#b0623e", cloth: PAPER, cloth2: "#e8c3b0", under: "#3d2a2a", glow: "#ffe3d3", line: INK }],
+  schatten: [
+    { metal: AME_LO, metal2: "#7b4bc4", cloth: "#3a2a5c", cloth2: "#251a3d", under: "#1b1430", glow: "#f4e8ff", line: INK },
+    { metal: "#7fe0d0", metal2: "#2f8f86", cloth: "#1f3f4a", cloth2: "#142a33", under: "#0f1f26", glow: "#e6fffb", line: INK }]
+};
+const SILHOUETTE: Look = { metal: "#3a3052", metal2: "#2b2340", cloth: "#3a3052", cloth2: "#2b2340", under: "#2b2340", glow: "#7c7092", line: "#120c1f" };
+const STATUE: Look = { metal: "#ffe08a", metal2: "#d89a3c", cloth: GOLD_HI, cloth2: "#e8b24e", under: "#d39a40", glow: "#fff4c9", line: "#7a4a12" };
+const FLASH: Look = { metal: PAPER, metal2: PAPER, cloth: PAPER, cloth2: PAPER, under: PAPER, glow: PAPER, line: PAPER };
+
+function lookOf(g: KombatGame, me: Kombatant): Look {
+  if (!me.faction) return SILHOUETTE;
+  const other = opponentOf(g, me.id);
+  return LOOKS[me.faction][other?.faction === me.faction && me.slot === 1 ? 1 : 0];
+}
+
+// ---- small helpers ----------------------------------------------------------------------------
+
+type V = readonly [number, number];
+const rad = (d: number) => d * Math.PI / 180;
+const clamp01 = (k: number) => Math.max(0, Math.min(1, k));
+const ease = (k: number) => { const c = clamp01(k); return c * c * (3 - 2 * c); };
+const rnd = (i: number, k = 0) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+/** Screen mapping: `ax` is the screen x of the camera centre (left of the middle, clear of the attack buttons). */
+interface View { X(x: number): number; Y(y: number): number; s: number; ax: number; w: number; h: number; reduced: boolean }
+
+// ---- poses: hand and foot targets relative to the feet (x towards the facing), solved with two-bone IK ----
+
+interface Pose { hip: number; hx: number; lean: number; head: number; fh: V; bh: V; ff: V; bf: V; spin?: number; at?: number }
+const STANCE: Pose = { hip: .8, hx: -.02, lean: 8, head: -4, fh: [.34, 1.42], bh: [.18, 1.3], ff: [.28, 0], bf: [-.3, 0] };
+const pose = (o: Partial<Pose>): Pose => ({ ...STANCE, ...o });
+const mixV = (a: V, b: V, k: number): V => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+function mix(a: Pose, b: Pose, k: number): Pose {
+  if (k <= 0) return a;
+  if (k >= 1) return b;
+  return { hip: lerp(a.hip, b.hip, k), hx: lerp(a.hx, b.hx, k), lean: lerp(a.lean, b.lean, k), head: lerp(a.head, b.head, k),
+    fh: mixV(a.fh, b.fh, k), bh: mixV(a.bh, b.bh, k), ff: mixV(a.ff, b.ff, k), bf: mixV(a.bf, b.bf, k),
+    spin: lerp(a.spin ?? 0, b.spin ?? 0, k), at: lerp(a.at ?? a.hip, b.at ?? b.hip, k) };
+}
+
+const P = {
+  crouch: pose({ hip: .5, lean: 32, head: -14, fh: [.42, 1.0], bh: [.28, .92], ff: [.34, 0], bf: [-.34, 0] }),
+  block: pose({ lean: -2, head: -10, fh: [.4, 1.66], bh: [.36, 1.42] }),
+  crouchBlock: pose({ hip: .5, lean: 26, head: -12, fh: [.46, 1.18], bh: [.4, 1.0], ff: [.34, 0], bf: [-.34, 0] }),
+  hit: pose({ hx: -.1, lean: -20, head: -26, fh: [.1, 1.15], bh: [-.2, 1.2], ff: [.3, 0], bf: [-.34, 0] }),
+  crouchHit: pose({ hip: .5, lean: 10, head: -24, fh: [.2, .8], bh: [-.1, .85], ff: [.34, 0], bf: [-.34, 0] }),
+  jump: pose({ hip: 1.0, lean: 4, head: -6, fh: [.34, 1.5], bh: [.06, 1.62], ff: [.3, .45], bf: [-.14, .3] }),
+  fall: pose({ hip: .95, lean: 6, fh: [.4, 1.45], bh: [.1, 1.5], ff: [.2, .05], bf: [-.2, .15] }),
+  air: pose({ hip: .9, lean: -8, head: -24, fh: [.3, 1.75], bh: [-.25, 1.6], ff: [.3, .25], bf: [0, .1] }),
+  lying: pose({ hip: .86, lean: 0, head: 6, fh: [.2, .95], bh: [-.15, 1.0], ff: [.06, 0], bf: [-.1, .02], spin: 88, at: .17 }),
+  dizzy: pose({ lean: -4, head: -16, fh: [.16, .95], bh: [-.08, .92], ff: [.18, 0], bf: [-.2, 0] })
+};
+const S = {
+  jab: pose({ lean: 14, hx: .05, fh: [.8, 1.48], bh: [.2, 1.34], ff: [.38, 0] }),
+  cross: pose({ lean: 20, hx: .08, fh: [.3, 1.36], bh: [.84, 1.44], ff: [.4, 0], bf: [-.32, 0] }),
+  hookWind: pose({ lean: -4, hx: -.04, fh: [.1, 1.3], bh: [-.1, 1.2] }),
+  hook: pose({ lean: 24, hip: .78, hx: .12, fh: [.94, 1.12], bh: [.18, 1.3], ff: [.5, 0], bf: [-.36, 0] }),
+  palm: pose({ lean: 20, hx: .1, fh: [.88, 1.26], bh: [.12, 1.3], ff: [.45, 0] }),
+  upperWind: pose({ lean: 30, hip: .58, fh: [.36, 1.05], bh: [.25, .75], ff: [.34, 0], bf: [-.34, 0] }),
+  upper: pose({ lean: -4, hip: .82, hx: .06, head: -16, fh: [.25, 1.3], bh: [.6, 1.98], ff: [.36, 0], bf: [-.24, 0] }),
+  overWind: pose({ lean: -10, hx: -.04, fh: [.3, 1.4], bh: [-.1, 2.05] }),
+  over: pose({ lean: 28, hip: .76, hx: .14, fh: [.25, 1.3], bh: [.9, 1.28], ff: [.52, 0], bf: [-.36, 0] }),
+  chamber: pose({ lean: -6, fh: [.3, 1.42], bh: [.05, 1.3], ff: [.42, .62], bf: [-.1, 0] }),
+  kick: pose({ lean: -16, hx: -.06, fh: [.28, 1.42], bh: [-.06, 1.3], ff: [1.02, .95], bf: [-.1, 0] }),
+  kickHigh: pose({ lean: -20, hx: -.08, fh: [.24, 1.46], bh: [-.12, 1.26], ff: [1.0, 1.22], bf: [-.1, 0] }),
+  high: pose({ lean: -26, hx: -.1, head: 8, fh: [.2, 1.5], bh: [-.2, 1.2], ff: [1.0, 1.44], bf: [-.1, 0] }),
+  sweep: pose({ hip: .4, lean: 34, head: -8, hx: -.02, fh: [.22, .25], bh: [-.05, .7], ff: [1.08, .1], bf: [-.28, 0] }),
+  poke: pose({ hip: .48, lean: 26, head: -10, fh: [.4, .98], bh: [.26, .9], ff: [.98, .12], bf: [-.3, 0] }),
+  axeWind: pose({ lean: -20, fh: [.2, 1.5], bh: [-.05, 1.3], ff: [.45, 1.95], bf: [-.12, 0] }),
+  axe: pose({ lean: 6, fh: [.25, 1.42], bh: [.05, 1.3], ff: [.86, 1.05], bf: [-.12, 0] }),
+  slide: pose({ hip: .3, lean: -46, hx: -.15, head: 20, fh: [-.35, .35], bh: [.05, .9], ff: [.8, .22], bf: [.2, .05] }),
+  grab: pose({ lean: 20, hx: .1, fh: [.76, 1.32], bh: [.7, 1.18], ff: [.42, 0] }),
+  lift: pose({ lean: -14, hx: -.05, head: -10, fh: [-.12, 1.95], bh: [-.25, 1.85] }),
+  push: pose({ lean: -14, fh: [.3, 1.42], bh: [-.05, 1.3], ff: [.96, 1.0], bf: [-.1, 0] }),
+  coinWind: pose({ lean: -8, fh: [.38, 1.38], bh: [-.38, 1.9] }),
+  coin: pose({ lean: 18, hx: .06, fh: [.2, 1.25], bh: [.86, 1.38], ff: [.4, 0] }),
+  bladeWind: pose({ lean: 10, fh: [-.08, 1.25], bh: [.05, 1.2] }),
+  blade: pose({ lean: 16, hx: .05, fh: [.88, 1.34], bh: [.1, 1.25] }),
+  rise: pose({ hip: .95, lean: -2, head: -14, fh: [.42, 2.3], bh: [.05, 1.15], ff: [.3, .4], bf: [-.1, .15] }),
+  shield: pose({ lean: -4, fh: [.5, 1.48], bh: [.24, 1.25] }),
+  airPunch: pose({ hip: 1.0, lean: 10, fh: [.66, .98], bh: [.1, 1.4], ff: [.25, .35], bf: [-.2, .4] }),
+  airKick: pose({ hip: 1.0, lean: -14, fh: [.25, 1.6], bh: [-.15, 1.5], ff: [.86, .55], bf: [-.1, .55] }),
+  breaker: pose({ lean: -10, head: -10, fh: [.55, 1.95], bh: [-.45, 1.9] }),
+  raise: pose({ lean: -4, head: -18, fh: [.22, 2.22], bh: [.12, 1.25] }),
+  cast: pose({ lean: 12, head: -6, fh: [.96, 1.46], bh: [.86, 1.24], ff: [.38, 0] })
+};
+
+interface ActPose { strike?: Pose; seq?: readonly Pose[]; wind?: Pose; after?: Pose; at?: readonly [number, number] }
+const ACT_POSE: Partial<Record<Exclude<Act, "">, ActPose>> = {
+  gS1: { strike: S.jab }, gS2: { strike: S.cross }, gK3: { strike: S.hook, wind: S.hookWind },
+  gT1: { strike: S.kick, wind: S.chamber }, gT2: { strike: S.kickHigh, wind: S.chamber }, gS3: { strike: S.upper, wind: S.upperWind },
+  gFS: { strike: S.over, wind: S.overWind }, gFS2: { strike: S.hook }, gFT: { strike: S.kick, wind: S.chamber },
+  gBS: { strike: S.cross }, gBT: { strike: S.high, wind: S.chamber }, gDS: { strike: S.upper, wind: S.upperWind },
+  gDT: { strike: S.sweep, wind: P.crouch }, gJS: { strike: S.airPunch }, gJT: { strike: S.airKick },
+  gThrow: { strike: S.grab, after: S.lift, at: [50, GK.throwAt] }, gTaler: { strike: S.coin, wind: S.coinWind },
+  gSturz: { strike: S.rise, wind: S.upperWind }, gSchild: { strike: S.shield, at: GK.parry }, gKonter: { strike: S.cross, at: [90, 260] },
+  gSuper: { seq: [S.cross, S.jab, S.upper] },
+  sS1: { strike: S.jab }, sS2: { strike: S.cross }, sS3: { strike: S.palm, wind: S.hookWind }, sK2: { strike: S.kick, wind: S.chamber },
+  sS4: { strike: S.jab }, sK5: { strike: S.high, wind: S.chamber }, sT1: { strike: S.kick, wind: S.chamber }, sFS: { strike: S.palm },
+  sFT: { strike: S.axe, wind: S.axeWind }, sBS: { strike: S.cross }, sBT: { strike: S.kick, wind: S.chamber }, sBT2: { strike: S.axe, wind: S.axeWind },
+  sDS: { strike: S.upper, wind: S.upperWind }, sDT: { strike: S.poke, wind: P.crouch }, sJS: { strike: S.airPunch }, sJT: { strike: S.airKick },
+  sThrow: { strike: S.grab, after: S.push, at: [50, GK.throwAt] }, sKlinge: { strike: S.blade, wind: S.bladeWind },
+  sSchritt: { strike: S.palm, at: [380, 460] }, sRutsch: { strike: S.slide, wind: P.crouch }, sSuper: { seq: [S.jab, S.kick, S.cross, S.high] },
+  breaker: { strike: S.breaker, at: [0, 260] }
+};
+
+/** Pose of a fighter that is not in an attack: stuns first, then stance, crouch, jump or walk. */
+function basePose(me: Kombatant, now: number, freeze: number): Pose {
+  if (me.stun === "ko" || me.stun === "down") return P.lying;
+  if (me.stun === "dizzy" || me.stun === "fatal") {
+    const t = me.stun === "fatal" ? freeze : now, k = Math.sin(t / 260);
+    return { ...P.dizzy, lean: -4 + k * 10, head: -16 + Math.sin(t / 190) * 14, hx: k * .06 };
+  }
+  if (me.stun === "air") return { ...P.air, spin: Math.max(20, Math.min(78, 25 + Math.max(0, -me.vy) * 4.5)) };
+  if (me.stun === "hit") return me.crouch ? P.crouchHit : P.hit;
+  if (me.stun === "block" || me.guard) return me.crouch ? P.crouchBlock : P.block;
+  if (!me.ground) return me.vy > 0 ? P.jump : P.fall;
+  if (me.crouch) return P.crouch;
+  if (Math.abs(me.vx) > .5 && !me.act) {
+    const ph = me.x * 3.1, s1 = Math.sin(ph), c1 = Math.cos(ph);
+    return pose({ hip: .79 + Math.abs(c1) * .02, ff: [.26 + s1 * .2, Math.max(0, c1) * .1], bf: [-.28 - s1 * .2, Math.max(0, -c1) * .1], fh: [.36, 1.4 + c1 * .02] });
+  }
+  const b = Math.sin(now / 320) * .012;
+  return pose({ hip: .8 + b, fh: [.34, 1.42 + b], bh: [.18, 1.3 + b] });
+}
+
+/** Attack poses follow the move's own timing: wind-up until the first active frame, hold, recover. */
+function actPose(me: Kombatant, t: number, base: Pose): Pose {
+  const act = me.act;
+  if (!act) return base;
+  if (act === "land") return mix(P.crouch, base, .5 + .5 * ease(t / GK.landMs));
+  if (act === "getup") return mix(P.lying, base, ease(t / GK.getupMs));
+  if (act === "fatality") return mix(base, factionOf(me) === "garde" ? S.raise : S.cast, ease(t / 420));
+  const spec = ACT_POSE[act], def = MOVES[act] as Move;
+  if (!spec) return base;
+  const hits = def.hits ?? [];
+  if (spec.seq && hits.length) {
+    let i = -1;
+    hits.forEach((hh, k) => { if (t >= hh.from - 110) i = k; });
+    if (i < 0) return mix(base, spec.seq[0], ease(t / Math.max(1, hits[0].from - 110)));
+    const strike = spec.seq[Math.min(i, spec.seq.length - 1)], before = i === 0 ? base : spec.seq[Math.min(i - 1, spec.seq.length - 1)];
+    const last = hits[hits.length - 1];
+    if (i === hits.length - 1 && t >= last.to) return mix(strike, base, ease((t - last.to) / Math.max(1, def.ms - last.to)));
+    return mix(before, strike, ease((t - (hits[i].from - 110)) / 90));
+  }
+  const strike = spec.strike ?? base;
+  const from = spec.at?.[0] ?? hits[0]?.from ?? (def.shot ? def.shot.at - 40 : def.ms * .3);
+  const to = spec.at?.[1] ?? (hits.length ? hits[hits.length - 1].to : def.shot ? def.shot.at + 90 : from + 100);
+  if (t < from) {
+    const e = t / Math.max(1, from);
+    if (spec.wind) return e < .6 ? mix(base, spec.wind, ease(e / .6)) : mix(spec.wind, strike, ease((e - .6) / .4));
+    return mix(base, strike, ease(e));
+  }
+  if (t < to) return strike;
+  const r = (t - to) / Math.max(1, def.ms - to);
+  if (spec.after) return r < .55 ? mix(strike, spec.after, ease(r / .55)) : mix(spec.after, base, ease((r - .55) / .45));
+  return mix(strike, base, ease(r));
+}
+
+// ---- skeleton ----------------------------------------------------------------------------------
+
+const BONE = { thigh: .43, shin: .43, spine: .54, neck: .08, head: .15, upper: .31, fore: .31 };
+interface Sk { pel: V; neck: V; sh: V; head: V; up: V; hd: V; fk: V; ff: V; ft: V; bp: V; bk: V; bf: V; bt: V; fe: V; fh: V; bs: V; be: V; bh: V }
+
+/** Two-bone IK from `r` towards `t`; `side` 1 bends forward (knees), −1 downward (elbows). Returns joint and end. */
+function ik(r: V, t: V, a: number, b: number, side: 1 | -1): [V, V] {
+  const dx = t[0] - r[0], dy = t[1] - r[1], d0 = Math.hypot(dx, dy) || 1e-4;
+  const ux = dx / d0, uy = dy / d0, d = Math.max(Math.abs(a - b) + .01, Math.min(a + b - .002, d0));
+  const cos = (a * a + d * d - b * b) / (2 * a * d), sin = Math.sqrt(Math.max(0, 1 - cos * cos));
+  const nx = -uy * side, ny = ux * side;
+  return [[r[0] + (ux * cos + nx * sin) * a, r[1] + (uy * cos + ny * sin) * a], [r[0] + ux * d, r[1] + uy * d]];
+}
+
+function skeleton(p: Pose): Sk {
+  const L = rad(p.lean), up: V = [Math.sin(L), Math.cos(L)], pel: V = [p.hx, p.hip];
+  const add = (o: V, d: V, k: number): V => [o[0] + d[0] * k, o[1] + d[1] * k];
+  const neck = add(pel, up, BONE.spine), sh = add(pel, up, BONE.spine - .06);
+  const H = rad(p.lean + p.head), hd: V = [Math.sin(H), Math.cos(H)];
+  const head = add(neck, hd, BONE.neck + BONE.head);
+  const [fk, ff] = ik(pel, p.ff, BONE.thigh, BONE.shin, 1);
+  const bp: V = [pel[0] - .05, pel[1]];
+  const [bk, bf] = ik(bp, p.bf, BONE.thigh, BONE.shin, 1);
+  const bs: V = [sh[0] - .08, sh[1] + .01];
+  const [fe, fh] = ik(sh, p.fh, BONE.upper, BONE.fore, -1);
+  const [be, bh] = ik(bs, p.bh, BONE.upper, BONE.fore, -1);
+  const sk: Sk = { pel, neck, sh, head, up, hd, fk, ff, ft: [ff[0] + .13, ff[1] + .015], bp, bk, bf, bt: [bf[0] + .13, bf[1] + .015], fe, fh, bs, be, bh };
+  const spin = p.spin ?? 0, lift = (p.at ?? p.hip) - p.hip;
+  if (!spin && !lift) return sk;
+  const c = Math.cos(rad(spin)), s = Math.sin(rad(spin)), [px, py] = pel;
+  const turn = (q: V): V => [px + (q[0] - px) * c - (q[1] - py) * s, py + (q[0] - px) * s + (q[1] - py) * c + lift];
+  const dir = (q: V): V => [q[0] * c - q[1] * s, q[0] * s + q[1] * c];
+  const out = {} as Record<keyof Sk, V>;
+  for (const key of Object.keys(sk) as (keyof Sk)[]) out[key] = key === "up" || key === "hd" ? dir(sk[key]) : turn(sk[key]);
+  return out;
+}
+
+// ---- drawing a fighter --------------------------------------------------------------------------
+
+function drawFighter(ctx: CanvasRenderingContext2D, v: View, x: number, y: number, face: 1 | -1, sk: Sk, look: Look, faction: Faction | "", now: number) {
+  const s = v.s, ol = Math.max(1.5, s * .028);
+  const px = (q: V) => v.X(x + face * q[0]), py = (q: V) => v.Y(y + q[1]);
+  const path = (pts: readonly V[]) => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(px(q), py(q)) : ctx.moveTo(px(q), py(q))); };
+  const stroke = (pts: readonly V[], width: number, color: string, outline = true) => {
+    path(pts);
+    if (outline) { ctx.strokeStyle = look.line; ctx.lineWidth = width * s + ol * 2; ctx.stroke(); }
+    ctx.strokeStyle = color; ctx.lineWidth = width * s; ctx.stroke();
+  };
+  const limb = (a: V, j: V, b: V, w1: number, w2: number, c1: string, c2: string) => {
+    ctx.strokeStyle = look.line;
+    path([a, j]); ctx.lineWidth = w1 * s + ol * 2; ctx.stroke();
+    path([j, b]); ctx.lineWidth = w2 * s + ol * 2; ctx.stroke();
+    path([a, j]); ctx.strokeStyle = c1; ctx.lineWidth = w1 * s; ctx.stroke();
+    path([j, b]); ctx.strokeStyle = c2; ctx.lineWidth = w2 * s; ctx.stroke();
+  };
+  const dot = (q: V, r: number, fill: string, outline = true) => {
+    ctx.beginPath(); ctx.arc(px(q), py(q), r * s, 0, Math.PI * 2);
+    ctx.fillStyle = fill; ctx.fill();
+    if (outline) { ctx.strokeStyle = look.line; ctx.lineWidth = ol; ctx.stroke(); }
+  };
+  const poly = (pts: readonly V[], fill: string) => { path(pts); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = look.line; ctx.lineWidth = ol; ctx.stroke(); };
+  const heavy = faction === "garde", shade = faction === "schatten";
+  const W = heavy ? { th: .17, sh: .14, up: .13, fo: .12, fist: .07 } : { th: .15, sh: .12, up: .11, fo: .1, fist: .06 };
+  const perp: V = [sk.up[1], -sk.up[0]];
+  const T = (o: V, a: number, b: number): V => [o[0] + perp[0] * a + sk.up[0] * b, o[1] + perp[1] * a + sk.up[1] * b];
+  const hp: V = [sk.hd[1], -sk.hd[0]];
+  const Hd = (a: number, b: number): V => [sk.head[0] + hp[0] * a + sk.hd[0] * b, sk.head[1] + hp[1] * a + sk.hd[1] * b];
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+
+  // Far side: arm and leg in the darker shades.
+  limb(sk.bs, sk.be, sk.bh, W.up, W.fo, heavy ? look.under : look.cloth2, heavy ? look.metal2 : look.cloth2);
+  dot(sk.bh, W.fist, heavy ? look.metal2 : look.under);
+  limb(sk.bp, sk.bk, sk.bf, W.th, W.sh, heavy ? look.under : look.cloth2, heavy ? look.metal2 : look.cloth2);
+  stroke([sk.bf, sk.bt], .09, look.under);
+  // Schattenklan: the scarf trails behind.
+  if (shade) {
+    const wave = (k: number, ph: number, len: number): V => {
+      const q = T(sk.neck, -(.04 + k * .09 * len), -.04);
+      return [q[0] + Math.sin(now / 160 + k * 1.1 + ph) * .02 * k, q[1] - k * .1 * len];
+    };
+    stroke([0, 1, 2, 3, 4].map(k => wave(k, 0, 1)), .055, look.metal);
+    stroke([0, 1, 2, 3].map(k => wave(k, 1.9, .8)), .045, look.metal2);
+  }
+  // Near leg.
+  limb(sk.pel, sk.fk, sk.ff, W.th, W.sh, heavy ? look.under : look.cloth, heavy ? look.metal : look.cloth);
+  if (heavy) dot(sk.fk, .075, look.metal);
+  if (shade) for (const k of [.3, .55, .8]) { const a = mixV(sk.fk, sk.ff, k); stroke([[a[0] - .05, a[1] + .02], [a[0] + .05, a[1] - .02]], .025, look.metal2, false); }
+  stroke([sk.ff, sk.ft], .095, look.under);
+  // Torso.
+  poly(heavy
+    ? [T(sk.pel, -.13, -.02), T(sk.pel, .12, -.02), T(sk.sh, .17, -.08), T(sk.sh, .1, .07), T(sk.sh, -.13, .06)]
+    : [T(sk.pel, -.11, -.02), T(sk.pel, .1, -.02), T(sk.sh, .13, -.08), T(sk.sh, .08, .06), T(sk.sh, -.11, .05)], heavy ? look.metal : look.cloth);
+  if (heavy) {
+    stroke([T(sk.sh, .07, -.04), T(sk.pel, .06, .14)], .03, look.glow, false);
+    poly([T(sk.pel, -.02, .1), T(sk.pel, .11, .1), T(sk.pel, .14, -.34), T(sk.pel, -.01, -.34)], look.cloth);
+    stroke([T(sk.pel, .06, .08), T(sk.pel, .075, -.32)], .025, look.metal2, false);
+    stroke([T(sk.pel, -.13, .1), T(sk.pel, .12, .1)], .05, look.metal2);
+  } else if (shade) {
+    stroke([T(sk.sh, -.1, .02), T(sk.pel, .09, .06)], .055, look.metal);
+    stroke([T(sk.pel, -.11, .1), T(sk.pel, .1, .1)], .04, look.metal2);
+    dot(T(sk.pel, .1, .09), .035, look.metal);
+  }
+  // Head: crowned helmet with T-visor, or hood with glowing eyes.
+  if (heavy) {
+    // Helmet with a cream plume, a crown band and a face plate with the eye slit.
+    stroke([Hd(-.04, .13), Hd(-.2, .1), Hd(-.3, -.06)], .075, look.cloth);
+    dot(sk.head, .155, look.metal);
+    poly([Hd(.02, .06), Hd(.165, .04), Hd(.16, -.1), Hd(.06, -.16), Hd(-.02, -.12)], look.metal2);
+    stroke([Hd(.05, .0), Hd(.17, -.005)], .035, look.line, false);
+    poly([Hd(-.11, .09), Hd(-.1, .2), Hd(-.05, .14), Hd(0, .23), Hd(.05, .14), Hd(.1, .2), Hd(.11, .09)], look.metal);
+    stroke([Hd(-.11, .095), Hd(.11, .095)], .035, look.metal2, false);
+  } else if (shade) {
+    // Hood falling back over the neck.
+    poly([Hd(-.02, .15), Hd(-.2, .06), Hd(-.24, -.16), Hd(-.06, -.12)], look.cloth2);
+    dot(sk.head, .15, look.cloth2);
+    stroke([Hd(.03, -.07), Hd(.135, -.06)], .07, look.cloth, false);
+    const [ex, ey] = [px(Hd(.1, .02)), py(Hd(.1, .02))], halo = ctx.createRadialGradient(ex, ey, 0, ex, ey, .11 * s);
+    halo.addColorStop(0, `${look.glow}cc`); halo.addColorStop(1, `${look.glow}00`);
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(ex, ey, .11 * s, 0, Math.PI * 2); ctx.fill();
+    stroke([Hd(.05, .025), Hd(.15, .02)], .035, look.glow, false);
+  } else dot(sk.head, .15, look.cloth);
+  // Near arm on top.
+  limb(sk.sh, sk.fe, sk.fh, W.up, W.fo, heavy ? look.under : look.cloth, heavy ? look.metal : look.cloth);
+  if (shade) for (const k of [.35, .65]) { const a = mixV(sk.fe, sk.fh, k); stroke([[a[0] - .04, a[1] - .03], [a[0] + .04, a[1] + .03]], .022, look.metal2, false); }
+  dot(sk.fh, W.fist, heavy ? look.metal : look.under);
+  if (heavy) dot(T(sk.sh, .01, .02), .12, look.metal);
+}
+
+// ---- arena -----------------------------------------------------------------------------------------
+
+const WALL_K = .6;
+
+function emblem(c: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  // The Golden Kombat crest: an anvil under a crown inside a gold ring.
+  const ring = c.createLinearGradient(cx, cy - r, cx, cy + r);
+  ring.addColorStop(0, GOLD_HI); ring.addColorStop(1, GOLD_LO);
+  c.fillStyle = "#1b1330"; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = ring; c.lineWidth = r * .13; c.stroke();
+  c.strokeStyle = "#7a4a12"; c.lineWidth = Math.max(1, r * .03); c.beginPath(); c.arc(cx, cy, r * .84, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = ring;
+  c.beginPath();
+  c.moveTo(cx - r * .62, cy - r * .02); c.lineTo(cx + r * .5, cy - r * .02); c.quadraticCurveTo(cx + r * .62, cy - r * .02, cx + r * .7, cy - r * .14);
+  c.lineTo(cx + r * .38, cy + r * .16); c.lineTo(cx + r * .18, cy + r * .16); c.lineTo(cx + r * .26, cy + r * .42); c.lineTo(cx - r * .3, cy + r * .42);
+  c.lineTo(cx - r * .2, cy + r * .16); c.lineTo(cx - r * .42, cy + r * .16); c.closePath(); c.fill();
+  c.beginPath();
+  c.moveTo(cx - r * .4, cy - r * .14); c.lineTo(cx - r * .46, cy - r * .58); c.lineTo(cx - r * .22, cy - r * .36); c.lineTo(cx, cy - r * .66);
+  c.lineTo(cx + r * .22, cy - r * .36); c.lineTo(cx + r * .46, cy - r * .58); c.lineTo(cx + r * .4, cy - r * .14); c.closePath(); c.fill();
+}
+
+/** Crown (Garde) or crescent with a blade (Schattenklan) for banners and the VS screen. */
+function factionMark(c: CanvasRenderingContext2D, faction: Faction, cx: number, cy: number, r: number, fill: string) {
+  c.fillStyle = fill; c.beginPath();
+  if (faction === "garde") {
+    c.moveTo(cx - r, cy + r * .55); c.lineTo(cx - r, cy - r * .55); c.lineTo(cx - r * .45, cy - r * .05); c.lineTo(cx, cy - r * .8);
+    c.lineTo(cx + r * .45, cy - r * .05); c.lineTo(cx + r, cy - r * .55); c.lineTo(cx + r, cy + r * .55); c.closePath(); c.fill();
+  } else {
+    // Crescent: the left part of a circle minus a smaller circle shifted to the right.
+    c.arc(cx, cy, r, rad(53.9), rad(306.1)); c.arc(cx + r * .45, cy, r * .82, rad(-80.2), rad(80.2), true); c.closePath(); c.fill();
+  }
+}
+
+/**
+ * Back wall at 60 % of the floor's scale and speed (parallax): forge arches, pillars, the banners
+ * of both factions and the Golden Kombat crest. Drawn as a few vector shapes per frame, so the
+ * camera may zoom.
+ */
+function drawWall(c: CanvasRenderingContext2D, v: View, camX: number, back: number) {
+  const S = v.s * WALL_K, U = (u: number) => v.ax + (u - camX) * S, Vy = (y: number) => back - y * S;
+  const lo = camX - v.ax / S - 2, hi = camX + (v.w - v.ax) / S + 2, seen = (u: number, r: number) => u + r > lo && u - r < hi;
+  const sky = c.createLinearGradient(0, 0, 0, back);
+  sky.addColorStop(0, "#110b1d"); sky.addColorStop(.7, "#221a35"); sky.addColorStop(1, "#30254a");
+  c.fillStyle = sky; c.fillRect(0, 0, v.w, back);
+  // Forge arches with fire glowing inside.
+  for (const u of [-18, -12, -6, 6, 12, 18]) {
+    if (!seen(u, 2)) continue;
+    const x0 = U(u - 1.7), x1 = U(u + 1.7), top = Vy(3.6);
+    c.beginPath(); c.moveTo(x0, back); c.lineTo(x0, top); c.arc(U(u), top, (x1 - x0) / 2, Math.PI, 0); c.lineTo(x1, back); c.closePath();
+    c.fillStyle = "#0c0715"; c.fill();
+    const fire = c.createRadialGradient(U(u), back, 0, U(u), back, 2.6 * S);
+    fire.addColorStop(0, "#ff7a3ccc"); fire.addColorStop(.45, "#f1aa4c55"); fire.addColorStop(1, "#f1aa4c00");
+    c.fillStyle = fire; c.fill();
+    c.strokeStyle = "#4a3f63"; c.lineWidth = .22 * S; c.stroke();
+  }
+  // Pillars with gold bands.
+  for (const u of [-15, -9, -3, 3, 9, 15]) {
+    if (!seen(u, 1)) continue;
+    const x0 = U(u - .45), pw = .9 * S, grad = c.createLinearGradient(x0, 0, x0 + pw, 0);
+    grad.addColorStop(0, "#3a3052"); grad.addColorStop(.45, "#5a4d74"); grad.addColorStop(1, "#2b2340");
+    c.fillStyle = grad; c.fillRect(x0, 0, pw, back);
+    c.fillStyle = "#c9852f"; for (const y of [1.1, 3.9]) c.fillRect(x0 - .06 * S, Vy(y), pw + .12 * S, .16 * S);
+  }
+  // Banners of both factions beside the crest.
+  for (const [u, faction] of [[-1.95, "garde"], [1.95, "schatten"]] as const) {
+    if (!seen(u, 1)) continue;
+    const x0 = U(u - .45), x1 = U(u + .45), y0 = Vy(5.4), y1 = Vy(1.9);
+    c.fillStyle = faction === "garde" ? "#b97a2a" : "#4b2f7a";
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.lineTo(x1, y1); c.lineTo(U(u), y1 - .32 * S); c.lineTo(x0, y1); c.closePath(); c.fill();
+    c.strokeStyle = faction === "garde" ? GOLD_HI : AME_LO; c.lineWidth = .06 * S; c.stroke();
+    factionMark(c, faction, U(u), Vy(2.75), .28 * S, faction === "garde" ? GOLD_HI : AME_HI);
+  }
+  if (seen(0, 1.2)) emblem(c, U(0), Vy(3.05), 1.12 * S);
+  // Plinth along the back of the floor.
+  c.fillStyle = "#3d3155"; c.fillRect(0, Vy(.5), v.w, back - Vy(.5) + 1);
+  c.fillStyle = "#5a4d74"; c.fillRect(0, Vy(.5), v.w, .07 * S);
+}
+
+function drawArena(ctx: CanvasRenderingContext2D, v: View, camX: number, t: number) {
+  const { w, h, s, ax } = v, fy = v.Y(0), back = fy - .55 * s;
+  drawWall(ctx, v, camX, back);
+  // Molten gold channel between wall and floor.
+  const melt = ctx.createLinearGradient(0, back - .16 * s, 0, back + .04 * s);
+  melt.addColorStop(0, EMBER); melt.addColorStop(.5, GOLD_HI); melt.addColorStop(1, GOLD_LO);
+  ctx.fillStyle = melt; ctx.fillRect(0, back - .16 * s, w, .2 * s);
+  const glow = ctx.createLinearGradient(0, back - 1.1 * s, 0, back);
+  glow.addColorStop(0, "#ff7a3c00"); glow.addColorStop(1, "#ff7a3c40");
+  ctx.fillStyle = glow; ctx.fillRect(0, back - 1.1 * s, w, 1.1 * s);
+  const flow = v.reduced ? 0 : t / 1000 * .45;
+  ctx.fillStyle = "#fff8eacc";
+  for (let i = 0; i < 14; i++) {
+    const u = ((rnd(i) * 24 + flow) % 24) - 12, sx = ax + (u - camX * .9) * s;
+    if (sx < -40 || sx > w + 40) continue;
+    ctx.beginPath(); ctx.ellipse(sx, back - .07 * s, (.18 + rnd(i, 1) * .25) * s, .025 * s, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // Floor plates in perspective with a gold inlay ring.
+  const floor = ctx.createLinearGradient(0, back, 0, h);
+  floor.addColorStop(0, "#4a3f63"); floor.addColorStop(.35, "#3a3052"); floor.addColorStop(1, "#1f1830");
+  ctx.fillStyle = floor; ctx.fillRect(0, back + .04 * s, w, h - back);
+  ctx.strokeStyle = "#1a103066"; ctx.lineWidth = 1.5;
+  for (let u = -12; u <= 12; u += 1.5) {
+    ctx.beginPath(); ctx.moveTo(ax + (u - camX) * s * .9, back + .04 * s); ctx.lineTo(ax + (u - camX) * s * 1.35, h); ctx.stroke();
+  }
+  for (const k of [.32, .72]) { const y = back + (h - back) * k; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  ctx.strokeStyle = "#ffd77766"; ctx.lineWidth = Math.max(1.5, s * .035);
+  ctx.beginPath(); ctx.ellipse(v.X(0), fy + .02 * s, 3.3 * s, .3 * s, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "#ffd77733"; ctx.beginPath(); ctx.ellipse(v.X(0), fy + .02 * s, 2.9 * s, .24 * s, 0, 0, Math.PI * 2); ctx.stroke();
+  // Pillars mark the arena walls.
+  for (const side of [-1, 1]) {
+    const inner = v.X(side * GK.arena.x1), outer = v.X(side * (GK.arena.x1 + 1.1)), x0 = Math.min(inner, outer), pw = Math.abs(outer - inner);
+    if (x0 > w || x0 + pw < 0) continue;
+    const grad = ctx.createLinearGradient(x0, 0, x0 + pw, 0);
+    grad.addColorStop(0, side < 0 ? "#2b2340" : "#6a5c86"); grad.addColorStop(1, side < 0 ? "#6a5c86" : "#2b2340");
+    ctx.fillStyle = grad; ctx.fillRect(x0, 0, pw, fy + .1 * s);
+    ctx.fillStyle = GOLD_LO; for (const yy of [.9, 2.6, 4.3]) ctx.fillRect(x0, v.Y(yy), pw, .14 * s);
+    ctx.fillStyle = "#1a103055"; ctx.fillRect(side < 0 ? x0 + pw - 3 : x0, 0, 3, fy);
+  }
+  // Embers rising from the molten channel.
+  if (!v.reduced) for (let i = 0; i < 16; i++) {
+    const period = 2600 + rnd(i, 3) * 2400, ph = ((t + rnd(i, 4) * period) % period) / period;
+    const sx = ax + ((rnd(i, 5) * 22 - 11) - camX * .85 + Math.sin(ph * 6 + i) * .25) * s, sy = back - .1 * s - ph * 3.2 * s;
+    ctx.fillStyle = i % 3 ? `rgba(255,215,119,${(1 - ph) * .75})` : `rgba(255,122,60,${(1 - ph) * .8})`;
+    ctx.fillRect(sx, sy, 2.5, 2.5);
+  }
+}
+
+// ---- effects ----------------------------------------------------------------------------------------
+
+function sparkAt(ctx: CanvasRenderingContext2D, x: number, y: number, age: number, size: number, colors: readonly [string, string], rays = 8) {
+  const k = clamp01(age / 220), r = size * (.35 + k * .9);
+  ctx.globalAlpha = 1 - k;
+  ctx.strokeStyle = colors[0]; ctx.lineWidth = Math.max(2, size * .09); ctx.lineCap = "round";
+  for (let i = 0; i < rays; i++) {
+    const a = i / rays * Math.PI * 2 + .3, inner = r * .35;
+    ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * inner, y + Math.sin(a) * inner); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke();
+  }
+  ctx.fillStyle = colors[1]; ctx.beginPath(); ctx.arc(x, y, size * .22 * (1 - k * .6), 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function drawShot(ctx: CanvasRenderingContext2D, v: View, kind: "taler" | "klinge", x: number, y: number, dir: number, t: number) {
+  const s = v.s, r = SHOTS[kind].r * s, sx = v.X(x), sy = v.Y(y);
+  for (let i = 1; i <= 3; i++) {
+    ctx.globalAlpha = .25 / i;
+    ctx.fillStyle = kind === "taler" ? GOLD_HI : AME_LO;
+    ctx.beginPath(); ctx.arc(sx - dir * i * r * .9, sy, r * (1 - i * .15), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (kind === "taler") {
+    const wobble = Math.max(.25, Math.abs(Math.cos(t / 60))), grad = ctx.createLinearGradient(sx, sy - r, sx, sy + r);
+    grad.addColorStop(0, GOLD_HI); grad.addColorStop(1, GOLD_LO);
+    ctx.fillStyle = grad; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(sx, sy, r * wobble, r, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#c9852f"; ctx.beginPath(); ctx.ellipse(sx, sy, r * wobble * .6, r * .6, 0, 0, Math.PI * 2); ctx.stroke();
+  } else {
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate((t / 45) * dir);
+    ctx.fillStyle = AME_HI; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, r, rad(-150), rad(150)); ctx.arc(r * .5, 0, r * .8, rad(140), rad(-140), true); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/** Large announcer text with a thick ink edge; pops in unless motion is reduced. */
+function callout(ctx: CanvasRenderingContext2D, v: View, text: string, x: number, y: number, size: number, age: number, fill: readonly [string, string] = [GOLD_HI, GOLD_LO]) {
+  const pop = v.reduced ? 1 : clamp01(age / 180), k = v.reduced ? 1 : .55 + .45 * (1 - Math.pow(1 - pop, 3)) + Math.sin(pop * Math.PI) * .12;
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  ctx.font = `${Math.round(size)}px ${DISPLAY}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const grad = ctx.createLinearGradient(0, -size / 2, 0, size / 2);
+  grad.addColorStop(0, fill[0]); grad.addColorStop(1, fill[1]);
+  ctx.lineJoin = "round"; ctx.lineWidth = size * .16; ctx.strokeStyle = INK; ctx.strokeText(text, 0, 0);
+  ctx.fillStyle = grad; ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+
+/** Small line on a glass pill (names, sub titles). */
+function pill(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size = 13, align: CanvasTextAlign = "center") {
+  ctx.font = `600 ${size}px ${UI}`; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+  const tw = ctx.measureText(text).width, pw = tw + size * 1.4, ph = size * 1.9;
+  const x0 = align === "center" ? x - pw / 2 : align === "right" ? x - pw : x;
+  ctx.fillStyle = "#1f1c54d9"; ctx.beginPath(); ctx.roundRect(x0, y - ph / 2, pw, ph, ph / 2); ctx.fill();
+  ctx.fillStyle = PAPER; ctx.fillText(text, x0 + size * .7, y + 1);
+}
+
+// ---- HUD: health bars, rounds, meter, timer and combo counter ----------------------------------
+
+const trail = new Map<string, { hp: number; at: number; shown: number }>();
+function trailHp(id: string, hp: number, now: number, reduced: boolean) {
+  let e = trail.get(id);
+  if (!e || hp > e.hp || reduced) { e = { hp, at: now, shown: hp }; trail.set(id, e); return hp; }
+  if (hp < e.hp) { e.hp = hp; e.at = now; }
+  if (now - e.at > 380) e.shown = Math.max(hp, e.shown - 1.2);
+  return e.shown;
+}
+
+function drawHud(ctx: CanvasRenderingContext2D, f: MatchFrame, g: KombatGame, list: Kombatant[], top: number) {
+  const { w } = f, now = f.simTime, mid = w / 2, gap = 40, barW = Math.max(110, Math.min(300, (w - 2 * gap - 40) / 2)), barH = 14;
+  const y0 = top + 6;
+  for (const me of list) {
+    const left = me.slot === 0, x0 = left ? mid - gap - barW : mid + gap, name = (f.names[me.id] ?? "?").slice(0, 16);
+    const plateX = x0 - 8, plateW = barW + 16;
+    ctx.fillStyle = "#1f1c54bd"; ctx.beginPath(); ctx.roundRect(plateX, y0, plateW, 50, 12); ctx.fill();
+    // Name and faction.
+    ctx.font = `15px ${DISPLAY}`; ctx.textBaseline = "middle"; ctx.textAlign = left ? "left" : "right";
+    ctx.fillStyle = PAPER;
+    const nx = left ? x0 : x0 + barW;
+    ctx.fillText(name, nx, y0 + 11);
+    const nameW = ctx.measureText(name).width;
+    if (me.id === f.viewer) {
+      ctx.font = `600 10px ${UI}`; const tagW = ctx.measureText("Du").width + 12, tx = left ? nx + nameW + 6 : nx - nameW - 6 - tagW;
+      ctx.fillStyle = GOLD_HI; ctx.beginPath(); ctx.roundRect(tx, y0 + 4, tagW, 14, 7); ctx.fill();
+      ctx.fillStyle = INK; ctx.textAlign = "left"; ctx.fillText("Du", tx + 6, y0 + 11.5);
+    }
+    ctx.font = `500 10px ${UI}`; ctx.textAlign = left ? "right" : "left"; ctx.fillStyle = me.faction === "schatten" ? AME_HI : GOLD_HI;
+    if (me.faction && barW > 170) ctx.fillText(FACTION_INFO[me.faction].name, left ? x0 + barW : x0, y0 + 11);
+    // Health: shrinks towards the outer edge; the recent damage stays visible for a moment.
+    const by = y0 + 20, k = me.hp / GK.hp, kt = trailHp(me.id, me.hp, now, f.reduced) / GK.hp;
+    ctx.fillStyle = "#120c1f"; ctx.fillRect(x0, by, barW, barH);
+    const fillX = (q: number) => left ? x0 + barW * (1 - q) : x0;
+    ctx.fillStyle = EMBER; ctx.fillRect(left ? x0 + barW * (1 - kt) : x0, by, barW * kt, barH);
+    const hpGrad = ctx.createLinearGradient(0, by, 0, by + barH);
+    hpGrad.addColorStop(0, k < .25 ? "#ffb08a" : GOLD_HI); hpGrad.addColorStop(1, k < .25 ? EMBER : GOLD_LO);
+    ctx.fillStyle = hpGrad; ctx.fillRect(fillX(k), by, barW * k, barH);
+    ctx.strokeStyle = PAPER; ctx.lineWidth = 1.5; ctx.strokeRect(x0, by, barW, barH);
+    // Round coins and the meter (mark at the breaker cost).
+    const ry = by + barH + 9;
+    for (let i = 0; i < GK.wins; i++) {
+      const cx = left ? x0 + 7 + i * 16 : x0 + barW - 7 - i * 16;
+      ctx.beginPath(); ctx.arc(cx, ry, 5.5, 0, Math.PI * 2);
+      if (me.rounds > i) { ctx.fillStyle = GOLD_HI; ctx.fill(); ctx.strokeStyle = "#c9852f"; } else ctx.strokeStyle = "#7c7092";
+      ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    const mw = Math.min(barW - 44, 150), mx0 = left ? x0 + barW - mw : x0, mk = me.meter / GK.meterMax, full = mk >= 1;
+    ctx.fillStyle = "#120c1f"; ctx.fillRect(mx0, ry - 3, mw, 6);
+    ctx.fillStyle = full ? (f.reduced || Math.floor(f.t / 220) % 2 ? GOLD_HI : PAPER) : AME_LO;
+    ctx.fillRect(left ? mx0 + mw * (1 - mk) : mx0, ry - 3, mw * mk, 6);
+    ctx.fillStyle = PAPER; ctx.fillRect(mx0 + mw / 2 - .75, ry - 4, 1.5, 8);
+    if (full) { ctx.font = `600 10px ${UI}`; ctx.textAlign = left ? "right" : "left"; ctx.fillStyle = GOLD_HI; ctx.fillText("Super bereit", left ? mx0 - 6 : mx0 + mw + 6, ry); }
+  }
+  // Timer medallion.
+  let clock = "";
+  if (g.phase === "fight") clock = String(Math.max(0, Math.ceil((GK.roundMs - (now - g.roundStart)) / 1000)));
+  else if (g.phase === "intro" || g.phase === "vs") clock = String(GK.roundMs / 1000);
+  else if (g.phase === "select") clock = String(Math.max(0, Math.ceil((GK.selectMs - (now - g.phaseAt)) / 1000)));
+  else clock = g.roundEnd === "time" ? "0" : "–";
+  const r = 22, cy = y0 + 25;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; ctx[i ? "lineTo" : "moveTo"](mid + Math.cos(a) * r, cy + Math.sin(a) * r); }
+  ctx.closePath(); ctx.fillStyle = "#1f1c54"; ctx.fill(); ctx.strokeStyle = GOLD_HI; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.font = `20px ${DISPLAY}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = g.phase === "fight" && Number(clock) <= 10 ? "#ffb08a" : GOLD_HI; ctx.fillText(clock, mid, cy + 1);
+  // Combo counter on the attacker's side.
+  for (const me of list) {
+    const o = opponentOf(g, me.id);
+    if (!o || o.combo < 2 || (o.stun !== "hit" && o.stun !== "air" && now - o.hurtAt > 500)) continue;
+    const left = me.slot === 0, x = left ? mid - gap - barW + 4 : mid + gap + barW - 4, y = y0 + 74;
+    ctx.font = `24px ${DISPLAY}`; ctx.textAlign = left ? "left" : "right"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    const text = `${o.combo} Treffer`;
+    ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.strokeText(text, x, y); ctx.fillStyle = GOLD_HI; ctx.fillText(text, x, y);
+  }
+  const combo = [...f.cur.events].reverse().find(e => e.kind === "combo" && now - e.at < 1600);
+  if (combo) {
+    const me = g.players[combo.ids[0]];
+    if (me) pill(ctx, combo.text, me.slot === 0 ? mid - gap - barW - 4 : mid + gap + barW + 4, y0 + 100, 13, me.slot === 0 ? "left" : "right");
+  }
+}
+
+// ---- fatality scenes --------------------------------------------------------------------------------
+
+/** Garde: a beam of light turns the loser into a gold statue that bursts into coins. */
+const STATUE_AT = 2900;
+function coins(ctx: CanvasRenderingContext2D, v: View, x: number, age: number) {
+  const tau = (age - STATUE_AT) / 1000;
+  if (tau < 0) return;
+  const grav = 14;
+  for (let i = 0; i < 22; i++) {
+    const x0 = x + (rnd(i, 1) - .5) * .5, y0 = .2 + rnd(i, 2) * 1.7, vx = (rnd(i, 3) - .5) * 6, vy = 1.5 + rnd(i, 4) * 5.5;
+    const land = (vy + Math.sqrt(vy * vy + 2 * grav * y0)) / grav, tt = Math.min(tau, land);
+    const cx = Math.max(GK.arena.x0, Math.min(GK.arena.x1, x0 + vx * tt)), cy = Math.max(0, y0 + vy * tt - .5 * grav * tt * tt);
+    const flying = tau < land, sx = v.X(cx), sy = v.Y(cy + (flying ? 0 : .02)), r = .1 * v.s;
+    ctx.fillStyle = i % 2 ? GOLD_HI : GOLD_LO; ctx.strokeStyle = "#7a4a12"; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (flying) ctx.ellipse(sx, sy, r * Math.max(.2, Math.abs(Math.cos(age / 70 + i))), r, 0, 0, Math.PI * 2);
+    else ctx.ellipse(sx, sy, r, r * .35, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+}
+
+function fatalityBack(ctx: CanvasRenderingContext2D, v: View, faction: Faction, x: number, age: number) {
+  const s = v.s;
+  if (faction === "garde") {
+    const a = ease(age / 400) * (1 - ease((age - 2500) / 500));
+    if (a <= 0) return;
+    const x0 = v.X(x) - .6 * s, grad = ctx.createLinearGradient(0, 0, 0, v.Y(0));
+    grad.addColorStop(0, "#ffd77700"); grad.addColorStop(1, `rgba(255,215,119,${.55 * a})`);
+    ctx.fillStyle = grad; ctx.fillRect(x0, 0, 1.2 * s, v.Y(0));
+    ctx.fillStyle = `rgba(255,241,184,${.5 * a})`; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0), .9 * s, .16 * s, 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    const r = ease(age / 700) * (1 - ease((age - 2800) / 500)) * 1.3;
+    if (r <= .01) return;
+    const cx = v.X(x), cy = v.Y(0), grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * s);
+    grad.addColorStop(0, "#07040d"); grad.addColorStop(.75, "#241638"); grad.addColorStop(1, "#4b2f7a");
+    ctx.fillStyle = grad; ctx.beginPath(); ctx.ellipse(cx, cy, r * s, r * .24 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = AME_LO; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+function fatalityFront(ctx: CanvasRenderingContext2D, v: View, faction: Faction, x: number, age: number) {
+  const s = v.s;
+  if (faction === "garde") {
+    if (age >= 2100 && age < STATUE_AT) {
+      // Cracks run through the statue just before it bursts.
+      const k = ease((age - 2100) / 600);
+      ctx.strokeStyle = "#7a4a12"; ctx.lineWidth = 2;
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        let cx = x + (rnd(i, 7) - .5) * .3, cy = .2 + rnd(i, 8) * 1.5;
+        ctx.moveTo(v.X(cx), v.Y(cy));
+        for (let j = 0; j < 4; j++) { cx += (rnd(i * 4 + j, 9) - .5) * .3 * k; cy += (rnd(i * 4 + j, 10) - .3) * .3 * k; ctx.lineTo(v.X(cx), v.Y(cy)); }
+        ctx.stroke();
+      }
+    }
+    if (age >= STATUE_AT && age < STATUE_AT + 300) sparkAt(ctx, v.X(x), v.Y(1), (age - STATUE_AT) * .8, 1.8 * s, [GOLD_HI, PAPER], 12);
+    coins(ctx, v, x, age);
+  } else {
+    // Tendrils rise from the pool and pull the loser down; the pool closes in a puff of smoke.
+    const height = ease((age - 400) / 800) * (1 - ease((age - 2600) / 400)) * 2.2;
+    if (height > .02) for (let i = 0; i < 5; i++) {
+      const bx = x + (i - 2) * .24, tipX = bx + Math.sin(age / 180 + i * 1.7) * .28, tipY = height * (.65 + .35 * rnd(i, 11));
+      const pts: [number, number][] = [[v.X(bx), v.Y(0)], [v.X(bx + Math.sin(age / 240 + i) * .3), v.Y(tipY * .5)], [v.X(tipX), v.Y(tipY)]];
+      for (const [width, color] of [[.11, "#120c1f"], [.07, "#7b4bc4"]] as const) {
+        ctx.strokeStyle = color; ctx.lineWidth = width * s; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(...pts[0]); ctx.quadraticCurveTo(...pts[1], ...pts[2]); ctx.stroke();
+      }
+      ctx.fillStyle = AME_HI; ctx.beginPath(); ctx.arc(pts[2][0], pts[2][1], .04 * s, 0, Math.PI * 2); ctx.fill();
+    }
+    const puff = (age - 2800) / 900;
+    if (puff > 0 && puff < 1) for (let i = 0; i < 7; i++) {
+      const a = i / 7 * Math.PI, r = (.25 + puff * .8) * s;
+      ctx.fillStyle = `rgba(58,42,92,${.75 * (1 - puff)})`;
+      ctx.beginPath(); ctx.arc(v.X(x) + Math.cos(a) * r * 1.4, v.Y(.2) - Math.sin(a) * r * .9, r * .55, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+// ---- VS screen ------------------------------------------------------------------------------------
+
+function drawVs(ctx: CanvasRenderingContext2D, v: View, f: MatchFrame, list: Kombatant[], top: number, age: number) {
+  const { w, h } = v, k = v.reduced ? 1 : ease(age / 380), cy = top + (h - top) * .5;
+  ctx.fillStyle = "#110b1dd9"; ctx.fillRect(0, 0, w, h);
+  for (const me of list) {
+    const left = me.slot === 0, faction = factionOf(me), off = (1 - k) * w * .6 * (left ? -1 : 1);
+    ctx.save(); ctx.translate(off, 0);
+    ctx.beginPath();
+    if (left) { ctx.moveTo(0, top); ctx.lineTo(w / 2 + 30, top); ctx.lineTo(w / 2 - 30, h); ctx.lineTo(0, h); }
+    else { ctx.moveTo(w, top); ctx.lineTo(w / 2 + 34, top); ctx.lineTo(w / 2 - 26, h); ctx.lineTo(w, h); }
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, top, 0, h);
+    if (faction === "garde") { grad.addColorStop(0, GOLD_HI); grad.addColorStop(1, GOLD_LO); } else { grad.addColorStop(0, "#3a2458"); grad.addColorStop(1, "#1d1230"); }
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.strokeStyle = faction === "garde" ? "#c9852f" : AME_LO; ctx.lineWidth = 3; ctx.stroke();
+    const x = left ? w * .25 : w * .75, ink = faction === "garde" ? INK : PAPER;
+    factionMark(ctx, faction, x, cy - 46, 26, faction === "garde" ? "#c9852f" : AME_LO);
+    ctx.font = `${Math.round(Math.min(34, w * .045))}px ${DISPLAY}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink;
+    ctx.fillText(FACTION_INFO[faction].name, x, cy + 8);
+    ctx.font = `600 15px ${UI}`; ctx.fillText((f.names[me.id] ?? "?").slice(0, 18), x, cy + 40);
+    ctx.restore();
+  }
+  callout(ctx, v, "VS", w / 2, cy, Math.min(84, h * .22), age - 250);
+}
+
+// ---- frame ---------------------------------------------------------------------------------------
+
+let fontsAsked = false;
+
+function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
+  if (!fontsAsked && typeof document !== "undefined" && document.fonts) { fontsAsked = true; void document.fonts.load(`20px "Lilita One"`); void document.fonts.load(`600 12px "Lexend"`); }
+  const s0 = f.cur, g = s0.game as KombatGame, prev = f.prev.game as KombatGame, { w, h } = f, now = f.simTime, top = f.top;
+  const list = s0.players.filter(p => g.players[p.id]).map(p => g.players[p.id]).sort((a, b) => a.slot - b.slot);
+  if (list.length === 0) return;
+  // Camera: both fighters in view, rising with high jumps; the HUD plates stay clear.
+  const pos = (me: Kombatant) => {
+    const b = prev.players?.[me.id], jump = !b || Math.abs(b.x - me.x) > 1.5;
+    return { x: jump ? me.x : lerp(b.x, me.x, f.alpha), y: jump ? me.y : lerp(b.y, me.y, f.alpha) };
+  };
+  const at = list.map(pos);
+  // Camera: zooms out as the fighters part (like the genre), centred left of the middle so both stand
+  // between the stick and the attack buttons; rises with high jumps; the HUD plates stay clear.
+  const hudBottom = top + 60, floorY = h - Math.max(22, Math.round(h * .07));
+  const sMax = Math.max(26, Math.min(w / 9.6, (floorY - hudBottom - 8) / 2.5)), sMin = Math.min(sMax, Math.max(24, w / 16));
+  const gap = at.length === 2 ? Math.abs(at[0].x - at[1].x) : 0;
+  const s = Math.max(sMin, Math.min(sMax, w * .6 / (gap + 2.2))), ax = w * .46;
+  const x0 = GK.arena.x0 - 1.1, x1 = GK.arena.x1 + 1.1, left = ax / s, right = (w - ax) / s;
+  const mid = at.reduce((sum, p) => sum + p.x, 0) / at.length;
+  const camX = left + right >= x1 - x0 ? (left - right) / 2 : Math.max(x0 + left, Math.min(x1 - right, mid));
+  const room = (floorY - hudBottom - 8) / s, camY = Math.max(0, Math.max(...at.map(p => p.y)) + 2.05 - room);
+  // Screen shake for heavy hits (not with reduced motion).
+  let shake = 0;
+  if (!f.reduced) for (const e of s0.events) {
+    const age = now - e.at, amp = e.kind === "bighit" ? 5 : e.kind === "throw" || e.kind === "ko" ? 7 : e.kind === "finished" ? 8 : 0;
+    if (amp && age >= 0 && age < 220) shake = Math.max(shake, amp * (1 - age / 220));
+  }
+  const shakeX = shake ? Math.sin(f.t / 18) * shake : 0, shakeY = shake ? Math.cos(f.t / 23) * shake * .6 : 0;
+  const v: View = { X: x => ax + (x - camX) * s + shakeX, Y: y => floorY - (y - camY) * s + shakeY, s, ax, w, h, reduced: f.reduced };
+  drawArena(ctx, v, camX, f.t);
+
+  // Fatality scene timing; reduced motion shows the end state at once.
+  const winner = g.winner ? g.players[g.winner] : undefined, loser = g.loser ? g.players[g.loser] : undefined;
+  const scene = g.finisher === "fatality" && winner && loser && (g.phase === "fatality" || g.phase === "end")
+    ? { faction: factionOf(winner), age: g.phase === "end" || f.reduced ? 99999 : now - g.phaseAt, at: pos(loser) } : undefined;
+  if (scene) fatalityBack(ctx, v, scene.faction, scene.at.x, scene.age);
+
+  // Shadows and player rings.
+  list.forEach((me, i) => {
+    const { x, y } = at[i], k = Math.max(.4, 1 - y / 4);
+    if (scene && me === loser && scene.age > (scene.faction === "garde" ? STATUE_AT : 2600)) return;
+    ctx.fillStyle = "#0b061466"; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0) + 2, .5 * s * k, .1 * s * k, 0, 0, Math.PI * 2); ctx.fill();
+    const player = s0.players.find(p => p.id === me.id);
+    if (player) { ctx.strokeStyle = playerColor(player.style); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0) + 2, .52 * s, .13 * s, 0, 0, Math.PI * 2); ctx.stroke(); }
+  });
+
+  // Fighters: the attacker is drawn on top.
+  const order = list.map((me, i) => ({ me, i })).sort((a, b) => (a.me.act ? 1 : 0) - (b.me.act ? 1 : 0));
+  for (const { me, i } of order) {
+    const { x, y } = at[i], faction = me.faction, look = lookOf(g, me), t = now - me.actAt;
+    const base = basePose(me, now, g.phaseAt), p = me.stun === "" || me.act === "getup" ? actPose(me, t, base) : base;
+    const sk = skeleton(p);
+    // Special glow behind the body while a special move or the super runs.
+    const def = me.act ? MOVES[me.act] as Move : undefined;
+    if (def?.special || me.act === "breaker" || me.act === "fatality") {
+      const cx = v.X(x + me.face * sk.sh[0]), cy = v.Y(y + sk.sh[1] - .2), r = (me.act === "gSuper" || me.act === "sSuper" ? 1.3 : .9) * s;
+      const aura = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      aura.addColorStop(0, faction === "schatten" ? "#c18ef266" : "#ffd77766"); aura.addColorStop(1, "#ffd77700");
+      ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    }
+    let alpha = 1;
+    if (me.act === "sSchritt") alpha = t < 260 ? 1 - clamp01(t / 220) : clamp01((t - 260) / 120);
+    if (scene && me === loser) {
+      if (scene.faction === "garde") {
+        if (scene.age >= STATUE_AT) continue;
+        drawFighter(ctx, v, x, y, me.face, sk, look, faction, now);
+        const k = ease((scene.age - 500) / 1600);
+        if (k > 0) { ctx.save(); ctx.beginPath(); ctx.rect(0, v.Y(y + 2.2 * k), w, h); ctx.clip(); drawFighter(ctx, v, x, y, me.face, sk, STATUE, faction, now); ctx.restore(); }
+      } else {
+        const sink = ease((scene.age - 1300) / 1400) * 2.2;
+        if (sink >= 2.15) continue;
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, v.Y(0)); ctx.clip(); drawFighter(ctx, v, x, y - sink, me.face, sk, look, faction, now); ctx.restore();
+      }
+      continue;
+    }
+    ctx.globalAlpha = alpha;
+    drawFighter(ctx, v, x, y, me.face, sk, look, faction, now);
+    if (now - me.hurtAt >= 0 && now - me.hurtAt < 110) { ctx.globalAlpha = .45 * alpha; drawFighter(ctx, v, x, y, me.face, sk, FLASH, faction, now); }
+    ctx.globalAlpha = 1;
+    // Goldschild: a disc of light in the parry window.
+    if (me.act === "gSchild" && t >= GK.parry[0] && t < GK.parry[1]) {
+      ctx.strokeStyle = GOLD_HI; ctx.lineWidth = 4; ctx.fillStyle = "#ffd77744";
+      ctx.beginPath(); ctx.ellipse(v.X(x + me.face * (sk.fh[0] + .08)), v.Y(y + sk.fh[1]), .16 * s, .42 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    if (me.act === "breaker" && !f.reduced && t < 360) {
+      ctx.strokeStyle = `rgba(255,248,234,${1 - t / 360})`; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(v.X(x), v.Y(y + 1), (.4 + t / 360 * 1.6) * s, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (me.stun === "dizzy") for (let k = 0; k < 3; k++) {
+      const a = (f.reduced ? 0 : now / 300) + k * Math.PI * 2 / 3, hx = v.X(x + me.face * sk.head[0] + Math.cos(a) * .25), hy = v.Y(y + sk.head[1] + .3) + Math.sin(a) * .06 * s;
+      factionMark(ctx, "garde", hx, hy, .07 * s, GOLD_HI);
+    }
+    // Own fighter: a gold marker above the head.
+    if (me.id === f.viewer && me.stun !== "ko" && me.stun !== "down") {
+      const mx = v.X(x + me.face * sk.head[0]), my = v.Y(y + sk.head[1] + .36);
+      ctx.fillStyle = GOLD_HI; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(mx - 7, my - 8); ctx.lineTo(mx + 7, my - 8); ctx.lineTo(mx, my); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    if (!me.faction && g.phase === "select") { ctx.font = `${Math.round(.5 * s)}px ${DISPLAY}`; ctx.textAlign = "center"; ctx.fillStyle = "#7c7092"; ctx.fillText("?", v.X(x), v.Y(y + 2.3)); }
+  }
+
+  // Projectiles.
+  for (const shot of g.shots) {
+    const b = prev.shots?.find(o => o.id === shot.id), x = b ? lerp(b.x, shot.x, f.alpha) : shot.x;
+    drawShot(ctx, v, shot.kind, x, shot.y, Math.sign(shot.vx) || 1, f.reduced ? 0 : now);
+  }
+  // Sparks for hits, blocks, parries and clashes.
+  for (const e of s0.events) {
+    const age = now - e.at;
+    if (age < 0 || age > 240) continue;
+    const o = g.players[e.ids[0]];
+    if ((e.kind === "hit" || e.kind === "bighit" || e.kind === "block") && o) {
+      const big = e.kind === "bighit", sx = v.X(o.x + o.face * .28), sy = v.Y(o.y + (o.crouch ? .8 : 1.25));
+      if (e.kind === "block") sparkAt(ctx, sx, sy, age, .55 * s, [AME_HI, PAPER], 6);
+      else sparkAt(ctx, sx, sy, age, (big ? 1 : .7) * s, big ? [GOLD_HI, EMBER] : [PAPER, GOLD_HI], big ? 10 : 8);
+    } else if (e.kind === "parry" && o) sparkAt(ctx, v.X(o.x + o.face * .5), v.Y(o.y + 1.4), age, .9 * s, [GOLD_HI, PAPER], 12);
+    else if (e.kind === "clash" && list.length === 2) sparkAt(ctx, v.X((list[0].x + list[1].x) / 2), v.Y(1.3), age, .8 * s, [AME_HI, GOLD_HI], 10);
+    else if (e.kind === "teleport" && o) {
+      ctx.fillStyle = `rgba(58,42,92,${.7 * (1 - age / 240)})`;
+      for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(v.X(o.x + (k - 2) * .2), v.Y(o.y + .4 + (k % 2) * .5), (.25 + age / 600) * s, 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+  if (scene) fatalityFront(ctx, v, scene.faction, scene.at.x, scene.age);
+
+  // HUD and announcer (no shake).
+  drawHud(ctx, f, g, list, top);
+  const cy = hudBottom + (floorY - hudBottom) * .36, big = Math.min(92, h * .2), age = now - g.phaseAt;
+  const name = (id?: string) => id ? (id === f.viewer ? "Du" : (f.names[id] ?? "?").slice(0, 14)) : "";
+  switch (g.phase) {
+    case "select": ctx.fillStyle = "#110b1d99"; ctx.fillRect(0, 0, w, h); break;
+    case "vs": drawVs(ctx, v, f, list, top, age); break;
+    case "intro": {
+      const last = list.every(me => me.rounds === GK.wins - 1);
+      if (age < GK.fightCall) callout(ctx, v, last ? "Letzte Runde" : `Runde ${g.round}`, w / 2, cy, big * .8, age);
+      else callout(ctx, v, "FIGHT!", w / 2, cy, big, age - GK.fightCall, [PAPER, GOLD_HI]);
+      break;
+    }
+    case "fight": if (age < 450) callout(ctx, v, "FIGHT!", w / 2, cy, big, 999, [PAPER, GOLD_HI]); break;
+    case "ko": {
+      callout(ctx, v, g.roundEnd === "time" ? "Zeit!" : "K.O.", w / 2, cy, big, age, [PAPER, EMBER]);
+      if (age > 800) pill(ctx, g.roundWinner ? `${name(g.roundWinner)} ${g.roundWinner === f.viewer ? "gewinnst" : "gewinnt"} die Runde${g.flawless ? " · makellos" : ""}` : "Unentschieden", w / 2, cy + big * .7, 15);
+      break;
+    }
+    case "finish":
+      if (g.phaseAt < 0) callout(ctx, v, g.roundEnd === "time" ? "Zeit!" : "K.O.", w / 2, cy, big, now - (s0.events.find(e => e.kind === "ko" || e.kind === "time")?.at ?? now), [PAPER, EMBER]);
+      else if (age < 1600) callout(ctx, v, "FINISH IT!", w / 2, cy, big * .9, age, [PAPER, EMBER]);
+      else callout(ctx, v, "FINISH IT!", w / 2, hudBottom + 22, big * .4, 999, [PAPER, EMBER]);
+      break;
+    case "fatality": {
+      const show = scene ? (scene.faction === "garde" ? STATUE_AT - 200 : 2700) : 0;
+      if (scene && (scene.age >= show || f.reduced)) {
+        callout(ctx, v, "FATALITY", w / 2, cy, big, scene.age - show, [GOLD_HI, EMBER]);
+        pill(ctx, FATALITIES[scene.faction].name, w / 2, cy + big * .7, 15);
+      }
+      break;
+    }
+    case "end": {
+      if (g.finisher === "fatality") callout(ctx, v, "FATALITY", w / 2, cy, big, 999, [GOLD_HI, EMBER]);
+      else if (g.winner) callout(ctx, v, g.finisher === "hit" ? "Erledigt!" : "Sieg", w / 2, cy, big * .8, age);
+      pill(ctx, g.winner ? `${name(g.winner)} ${g.winner === f.viewer ? "gewinnst" : "gewinnt"} den Kampf` : "Unentschieden", w / 2, cy + big * .7, 15);
+      break;
+    }
+  }
+}
+
+// ---- touch controls ------------------------------------------------------------------------------
+
+const icon = (d: string, filled = false) => filled
+  ? <path d={d} fill="currentColor" />
+  : <path d={d} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />;
+const ICON = {
+  fist: icon("M6.5 11V8.4a1.7 1.7 0 0 1 3.4 0V11M9.9 10.2V7.3a1.7 1.7 0 0 1 3.4 0v2.9M13.3 10.2V8a1.7 1.7 0 0 1 3.4 0v4.6a6.4 6.4 0 0 1-6.4 6.4h-.6A4.7 4.7 0 0 1 5 14.3v-1.4a1.9 1.9 0 0 1 1.9-1.9h3.4"),
+  kick: icon("M9 3v8.5l-3.6 5.2A1.6 1.6 0 0 0 6.7 19H18a1.8 1.8 0 0 0 1.8-1.8v-.4a2.8 2.8 0 0 0-2.2-2.7L13.5 13V3"),
+  shield: icon("M12 3l7 2.8v5.6c0 4.3-3 7.6-7 9.6-4-2-7-5.3-7-9.6V5.8z", true),
+  spark: icon("M12 2.5l2.3 6.2 6.2 2.3-6.2 2.3L12 19.5l-2.3-6.2L3.5 11l6.2-2.3z", true),
+  flame: icon("M12 2.8c1 3.6 5.2 5.6 5.2 10.3a5.2 5.2 0 0 1-10.4 0c0-2.5 1.3-3.9 2.5-5.2.3 1.7 1 2.7 2.2 3.2C11 8.7 11.3 5.6 12 2.8z", true),
+  grab: icon("M5 19v-7a7 7 0 0 1 14 0v1.5M15.5 10.5 19 14l3.5-3.5")
+};
+
+type Tone = "gold" | "amethyst" | "stone" | "glass";
+function PadButton({ label, glyph, tone, slot, disabled, charge, ready, onDown, onUp }: { label: string; glyph: ReactNode; tone: Tone; slot: string; disabled?: boolean; charge?: number; ready?: boolean; onDown: () => void; onUp?: () => void }) {
+  return <button type="button" className={`gk-btn gk-btn--${tone} gk-btn--${slot}${ready ? " is-ready" : ""}`} aria-label={label} disabled={disabled}
+    style={charge === undefined ? undefined : { ["--charge" as string]: `${Math.round(clamp01(charge) * 360)}deg` }}
+    onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); onDown(); }}
+    onPointerUp={() => onUp?.()} onPointerCancel={() => onUp?.()} onLostPointerCapture={() => onUp?.()}
+    onClick={event => { if (event.detail === 0) { onDown(); onUp?.(); } }}
+    onContextMenu={event => event.preventDefault()}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">{glyph}</svg><span>{label}</span>
+  </button>;
+}
+
+function Emblem({ faction }: { faction: Faction }) {
+  return <svg className="gk-emblem" viewBox="0 0 48 48" aria-hidden="true">
+    {faction === "garde"
+      ? <path d="M6 36V14l10 10 8-14 8 14 10-10v22z" fill="currentColor" />
+      : <path d="M34.2 9.2A18 18 0 1 0 34.2 38.8A15 15 0 1 1 34.2 9.2z" fill="currentColor" />}
+  </svg>;
+}
+
+function FactionPick({ g, me, viewer, io, active, now }: { g: KombatGame; me: Kombatant; viewer: string; io: MatchControlsProps["io"]; active: boolean; now: number }) {
+  const other = opponentOf(g, viewer), left = Math.max(0, Math.ceil((GK.selectMs - (now - g.phaseAt)) / 1000));
+  return <div className="gk-pick" role="group" aria-labelledby="gk-pick-title">
+    <h3 id="gk-pick-title">Wähle deine Fraktion</h3>
+    <div className="gk-pick__cards">
+      {FACTIONS.map(faction => {
+        const picked = me.faction === faction, info = FACTION_INFO[faction], list = MOVE_LIST[faction];
+        return <button key={faction} type="button" className={`gk-card gk-card--${faction}${picked ? " is-picked" : ""}`} aria-pressed={picked}
+          aria-label={info.name} aria-describedby={`gk-card-${faction}`}
+          disabled={!active || (!!me.faction && !picked)} onClick={() => { if (!me.faction) io.command(faction === "garde" ? GK_CMD.garde : GK_CMD.schatten); }}>
+          <Emblem faction={faction} />
+          <strong>{info.name}</strong>
+          <span id={`gk-card-${faction}`}>{info.text}</span>
+          <ul aria-hidden="true">{[...list.strings.slice(0, 2), ...list.specials.slice(0, 2)].map(e => <li key={e.name}><b>{e.name}</b> {e.input}</li>)}</ul>
+          <small aria-hidden="true">Fatality „{FATALITIES[faction].name}“</small>
+          {picked && <em>Gewählt ✓</em>}
+        </button>;
+      })}
+    </div>
+    <p>{other?.faction ? `Gegenüber: ${FACTION_INFO[other.faction].name}` : "Dein Gegenüber wählt noch …"} · noch {left} s, danach entscheidet der Zufall</p>
+  </div>;
+}
+
+function MovePanel({ faction, onClose }: { faction: Faction; onClose: () => void }) {
+  const list = MOVE_LIST[faction], fat = FATALITIES[faction];
+  const row = (e: { input: string; name: string; note: string }) => <li key={e.name}><b>{e.name}</b><kbd>{e.input}</kbd><span>{e.note}</span></li>;
+  return <section className="gk-moves" aria-label={`Kombos der ${FACTION_INFO[faction].name}`}>
+    <header><h3>{FACTION_INFO[faction].name}</h3><button type="button" onClick={onClose}>Schließen</button></header>
+    <div className="gk-moves__scroll">
+      <p>→ heißt zum Gegenüber, ← weg. Tasten im Takt drücken.</p>
+      <h4>Kombos</h4><ul>{list.strings.map(row)}</ul>
+      <h4>Spezial</h4><ul>{list.specials.map(row)}</ul>
+      <h4>Fatality</h4>
+      <ul><li><b>{fat.name}</b><kbd>{fat.seq.map(d => DIR_NAMES[d]).join(" · ")} + {fat.button === "a" ? "Schlag" : "Tritt"}</kbd><span>{fat.range === "nah" ? "nah dran" : "mit mindestens drei Metern Abstand"}, nach FINISH IT!</span></li></ul>
+      <h4>Allgemein</h4>
+      <ul>
+        <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
+        <li><b>Ausbrechen</b><kbd>Block tippen</kbd><span>während einer gegnerischen Kombo, kostet die halbe Leiste</span></li>
+        <li><b>Wurf</b><kbd>Wurf</kbd><span>packt aus der Nähe, auch durch den Block</span></li>
+      </ul>
+    </div>
+  </section>;
+}
+
+function FinishHint({ me, opp, now }: { me: Kombatant; opp: Kombatant; now: number }) {
+  const def = fatalityOf(me), arrows = fatalityArrows(def, me.face);
+  const recent = me.hist.filter(e => now - e.at <= GK.historyMs).map(e => e.d);
+  let done = 0;
+  for (let k = Math.min(def.seq.length, recent.length); k > 0; k--) if (def.seq.slice(0, k).every((d, i) => recent[recent.length - k + i] === d)) { done = k; break; }
+  const dist = Math.abs(opp.x - me.x), inRange = dist >= def.min && dist <= def.max, button = def.button === "a" ? "Schlag" : "Tritt";
+  return <div className="gk-finish" role="status" aria-label={`Fatality ${def.name}: ${def.seq.map(d => DIR_NAMES[d]).join(", ")}, dann ${button}`}>
+    <b>{def.name}</b>
+    <ol>{arrows.map((a, i) => <li key={i} className={i < done ? "is-done" : ""}>{a}</li>)}<li className="gk-finish__key">{button}</li></ol>
+    <span className={inRange ? "is-ok" : ""}>{inRange ? "Abstand passt ✓" : def.range === "nah" ? "Näher heran" : "Mehr Abstand"}</span>
+  </div>;
+}
+
+function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
+  const g = view.game as KombatGame, me = g.players[viewer];
+  const [moves, setMoves] = useState(false);
+  const controlled = active && !!me && (g.phase === "fight" || (g.phase === "finish" && g.winner === viewer && g.phaseAt >= 0));
+  // A held block must not outlast the fight (a disabled button gets no release).
+  useEffect(() => { if (!controlled) io.set({ ha: false }, true); }, [controlled, io]);
+  if (!me) return null;
+  if (g.phase === "select") return <FactionPick g={g} me={me} viewer={viewer} io={io} active={active} now={view.time} />;
+  const faction = factionOf(me), superReady = me.meter >= GK.meterMax, opp = opponentOf(g, viewer);
+  const finishing = g.phase === "finish" && g.winner === viewer && g.phaseAt >= 0;
+  return <>
+    <Stick disabled={!active} onMove={(x, y) => io.set({ x, y }, true)} />
+    <button type="button" className="gk-moves-toggle" aria-expanded={moves} onClick={() => setMoves(!moves)}>Kombos</button>
+    {moves && <MovePanel faction={faction} onClose={() => setMoves(false)} />}
+    {finishing && opp && <FinishHint me={me} opp={opp} now={view.time} />}
+    <div className="gk-pad" role="group" aria-label="Angriffe">
+      <PadButton slot="schlag" tone="gold" label="Schlag" glyph={ICON.fist} disabled={!controlled} onDown={() => io.press("a")} />
+      <PadButton slot="tritt" tone="amethyst" label="Tritt" glyph={ICON.kick} disabled={!controlled} onDown={() => io.press("b")} />
+      <PadButton slot="block" tone="stone" label="Block" glyph={ICON.shield} disabled={!controlled}
+        onDown={() => { io.set({ ha: true }); io.command(GK_CMD.block); }} onUp={() => io.set({ ha: false }, true)} />
+      <PadButton slot="spezial" tone="glass" label="Spezial" glyph={ICON.spark} disabled={!controlled} onDown={() => io.command(GK_CMD.special)} />
+      <PadButton slot="super" tone={superReady ? "gold" : "glass"} label="Super" glyph={ICON.flame} disabled={!controlled || !superReady} ready={superReady}
+        charge={me.meter / GK.meterMax} onDown={() => io.command(GK_CMD.super)} />
+      <PadButton slot="wurf" tone="stone" label="Wurf" glyph={ICON.grab} disabled={!controlled} onDown={() => io.command(GK_CMD.throw)} />
+    </div>
+  </>;
+}
+
+// ---- client ------------------------------------------------------------------------------------------
+
+function status(view: MatchState, viewer: string) {
+  const g = view.game as KombatGame, me = g.players[viewer], now = view.time;
+  const sec = (ms: number) => Math.max(0, Math.ceil(ms / 1000));
+  switch (g.phase) {
+    case "select": return `Fraktion wählen · noch ${sec(GK.selectMs - (now - g.phaseAt))} s`;
+    case "vs": return "Gleich geht es los";
+    case "intro": return `Runde ${g.round}`;
+    case "fight": return `Runde ${g.round} · noch ${sec(GK.roundMs - (now - g.roundStart))} s`;
+    case "ko":
+      if (!g.roundWinner) return `Runde ${g.round}: unentschieden`;
+      return !me ? `Runde ${g.round} entschieden` : g.roundWinner === viewer ? `Runde ${g.round} geht an dich` : `Runde ${g.round} geht an dein Gegenüber`;
+    case "finish": return !me ? "FINISH IT!" : g.winner === viewer ? "FINISH IT! Gib die Fatality ein" : "Du bist benommen …";
+    case "fatality": return `Fatality: ${g.winner ? fatalityOf(g.players[g.winner]).name : ""}`;
+    case "end": return !g.winner ? "Unentschieden" : !me ? "Kampf entschieden" : g.winner === viewer ? "Du gewinnst den Kampf!" : "Kampf verloren";
+  }
+}
+
+export const goldenKombatClient: MatchClient = {
+  render,
+  fullBleed: true,
+  backdrop: "#110b1d",
+  unit: "Runden",
+  quiet: ["combo"],
+  Controls: KombatControls,
+  status,
+  sound(event, viewer) {
+    switch (event.kind) {
+      case "hit": case "bighit": return event.ids[0] === viewer ? "fail" : "hit";
+      case "block": case "clash": return "bounce";
+      case "throw": case "ko": case "time": case "fatality": return "boom";
+      case "shot": return event.ids.includes(viewer) ? "shot" : undefined;
+      case "parry": case "super": case "breaker": return "power";
+      case "round": case "pick": return "tick";
+      case "fight": case "finish": return "go";
+      case "finished": return "hit";
+      case "combo": return event.ids.includes(viewer) ? "score" : undefined;
+      case "win": return event.ids.includes(viewer) ? "win" : "score";
+      default: return undefined;
+    }
+  }
+};

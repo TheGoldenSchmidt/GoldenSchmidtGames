@@ -17,6 +17,7 @@ import type { TowerGame } from "../../shared/matches/towerTumble";
 import type { HookGame } from "../../shared/matches/hookWars";
 import type { RacerGame } from "../../shared/matches/neonRacer";
 import type { SnowGame } from "../../shared/matches/snowball";
+import type { KombatGame } from "../../shared/matches/goldenKombat";
 import type { FightGame } from "../../shared/matches/schulterkampf";
 import { CHARACTERS } from "../../shared/characters";
 import { miniPool } from "../../shared/minigameCatalog";
@@ -968,6 +969,61 @@ test("Super Schulterkampf – Web: im Hochformat quer gedreht, Stick nach rechts
   } finally { session.close(); }
 });
 
+
+test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Schlag, Block halten und Kombo-Liste", async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  const session = await onlineSession(page, false, undefined, false, "golden-kombat");
+  try {
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
+    const game = page.locator(".match-game--goldenkombat");
+    await expect(game).toBeVisible();
+    const view = page.viewportSize()!;
+    expect(await game.evaluate(el => [el.offsetWidth, el.offsetHeight])).toEqual([view.height, view.width]);
+    const match = async () => (await session.state()).partyGame!.mini!.match as MatchState<KombatGame>;
+    const own = async () => (await match()).players.find(p => p.id === session.ids[0])!;
+    const fighter = async () => (await match()).game.players[session.ids[0]];
+    // Fraktionswahl: zwei gleichrangige Tafeln, die erste Wahl gilt.
+    const garde = page.getByRole("button", { name: /^Goldene Garde/ }), schatten = page.getByRole("button", { name: /^Schattenklan/ });
+    await expect(schatten).toBeEnabled();
+    await page.screenshot({ path: testInfo.outputPath("golden-kombat-wahl.png") });
+    await garde.tap();
+    await expect(garde).toHaveAttribute("aria-pressed", "true");
+    await expect(schatten).toBeDisabled();
+    await expect.poll(async () => (await fighter()).faction).toBe("garde");
+    await session.control(session.ids[1], { x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false, ca: 0, cb: 0, cn: 1, n: 11 }, 1);
+    await expect.poll(async () => (await match()).game.phase, { timeout: 10000 }).toBe("fight");
+    // Rechts im gedrehten Spiel ist auf dem Bildschirm unten.
+    const stick = (await page.getByRole("group", { name: "Bewegungsstick" }).boundingBox())!;
+    await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2); await page.mouse.down();
+    await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2 + 45, { steps: 3 });
+    await expect.poll(async () => (await own()).input.x, { timeout: 3000 }).toBeGreaterThan(.7);
+    await page.mouse.up();
+    const before = await own();
+    await page.getByRole("button", { name: "Schlag", exact: true }).tap();
+    await expect.poll(async () => (await own()).usedA, { timeout: 3000 }).toBeGreaterThan(before.usedA);
+    // Block wirkt, solange der Finger liegt.
+    const block = (await page.getByRole("button", { name: "Block", exact: true }).boundingBox())!;
+    await page.mouse.move(block.x + block.width / 2, block.y + block.height / 2); await page.mouse.down();
+    await expect.poll(async () => (await own()).input.ha, { timeout: 3000 }).toBe(true);
+    await page.mouse.up();
+    await expect.poll(async () => (await own()).input.ha, { timeout: 3000 }).toBe(false);
+    await expect(page.getByRole("button", { name: "Super", exact: true })).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath("golden-kombat-kampf.png") });
+    await page.getByRole("button", { name: "Kombos", exact: true }).tap();
+    await expect(page.getByRole("region", { name: "Kombos der Goldene Garde" })).toContainText("Goldkette");
+    await page.screenshot({ path: testInfo.outputPath("golden-kombat-web.png") });
+    await page.getByRole("button", { name: "Schließen", exact: true }).tap();
+    await session.action({ type: "finish" }, session.ids[1]);
+    // Ein Einzelkampf ohne Einsätze: Ergebnis wie beim freien Minispiel, kein Punktepodest.
+    await expect(page.getByRole("heading", { name: "Euer Ergebnis", exact: true })).toBeVisible();
+    await expect(page.getByText("Kampf gewonnen!")).toBeVisible();
+    await expect(page.locator(".gs-podium")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
 
 for (const motion of ["no-preference", "reduce"] as const) test(`Schneeballschlacht 3D (${motion}): Zielen zeigt die Wurflinie, Loslassen wirft, Antippen formt und wirft`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: motion });

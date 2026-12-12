@@ -13,6 +13,9 @@ import { useBackStep } from "../lib/backNavigation";
 /** `games`: the main list; `unity`: Unity minigames and developer tools. */
 export type LocalSection = "games" | "unity";
 
+/** Bot seats a game against bots offers: up to five, one for a duel. */
+const botRange = (maxPlayers: number) => { const most = Math.min(5, maxPlayers - 1); return most === 1 ? "1 Bot" : `1–${most} Bots`; };
+
 export function LocalSetupScreen({
   section = "games",
   onSection,
@@ -114,7 +117,7 @@ export function LocalSetupScreen({
         <h2 className="iw-plank game-shelf__group">Allein mit Bots</h2>
         <p className="iw-note game-shelf__note">Läuft nur auf diesem Handy, auch ohne Internet.</p>
         {GAMES.filter(entry => entry.status === "ready" && isPartyMode(entry.id)).map(entry =>
-          <GameTile key={entry.id} game={entry} players="1–5 Bots" onSelect={() => onTest(entry.id)}/>
+          <GameTile key={entry.id} game={entry} players={botRange(entry.maxPlayers)} onSelect={() => onTest(entry.id)}/>
         )}
         <h2 className="iw-plank game-shelf__group">Ein Handy für alle</h2>
         {GAMES.filter(entry => entry.status === "ready" && !entry.onlineOnly && !isPartyMode(entry.id)).map(entry =>

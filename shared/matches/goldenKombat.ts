@@ -1,0 +1,866 @@
+import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
+
+/**
+ * Golden Kombat – a one-on-one fighting game seen from the side. Each fighter picks a
+ * faction at the start; the faction (not the chosen figure) decides normals, strings,
+ * specials, the super and the fatality. Best of three rounds (at most five with draws);
+ * whoever takes the deciding round may finish the dizzy opponent with a fatality.
+ *
+ * World units are metres: x to the right, y up, the floor at y = 0, walls at the arena ends.
+ * Controls (`MatchInput`): stick (x right, y down as on every device; up = jump, down = crouch),
+ * held `ha` = block, A = punch (Schlag), B = kick (Tritt), commands: see `GK_CMD`.
+ * Presses wait up to `GK.buffer` ms and run at the next fixed sub-step, so string timing
+ * does not depend on the network packet that carried them.
+ */
+export type Faction = "garde" | "schatten";
+export const FACTIONS: readonly Faction[] = ["garde", "schatten"];
+export const FACTION_INFO: Record<Faction, { name: string; text: string }> = {
+  garde: { name: "Goldene Garde", text: "Schwere Rüstung, harte Treffer, Goldtaler und Konter mit dem Goldschild." },
+  schatten: { name: "Schattenklan", text: "Schnell, lange Kombos, Wurfklinge, Teleport und Rutschtritt." }
+};
+
+/** Commands carried in `MatchInput.n`. */
+export const GK_CMD = { special: 1, super: 2, throw: 3, block: 4, garde: 10, schatten: 11 } as const;
+
+export const GK = {
+  substeps: 5,
+  arena: { x0: -7, x1: 7 },
+  startX: 2.3,
+  /** Largest distance between both fighters (the camera keeps both in view). */
+  maxGap: 9,
+  halfW: .36, height: 1.8, crouch: 1.1,
+  walk: { garde: 3, schatten: 3.6 }, back: { garde: 2.3, schatten: 2.8 },
+  gravity: 34, jumpVy: 12.5, jumpVx: 3.4,
+  /** Launched fighters fall a little slower so juggles are possible; each juggle hit adds weight. */
+  juggleGravity: 28, juggleWeight: .14,
+  friction: 28,
+  hp: 100, wins: 2, maxRounds: 5,
+  roundMs: 60000,
+  selectMs: 15000, vsMs: 2000, introMs: 1800, fightCall: 1100, koMs: 2600, finishMs: 6500, fatalityMs: 4600, endMs: 2200,
+  buffer: 200,
+  meterMax: 100, breakerCost: 50, breakerInv: 450,
+  downMs: 650, getupMs: 320, landMs: 80,
+  throwRange: 1.3, throwAt: 110,
+  /** Goldschild: a hit inside this window (ms into the move) is caught and countered. */
+  parry: [70, 520] as const,
+  /** Direction inputs older than this do not count towards a fatality. */
+  historyMs: 2200
+} as const;
+
+export type Level = "high" | "mid" | "low" | "over";
+export const LEVEL_NAMES: Record<Level, string> = { high: "hoch", mid: "mittel", low: "tief", over: "Überkopf" };
+/**
+ * One hit: a circle relative to the feet (x along the facing), active from…to ms into the move.
+ * `stun`/`block`: stun in ms on hit/block; `push`: slide speed (m/s); `launch`: [vx, vy] into the air.
+ * `link`: only lands if an earlier hit of the same move landed (super sequences).
+ */
+export interface Hit { from: number; to: number; x: number; y: number; r: number; dmg: number; level: Level; stun: number; block: number; push: number; launch?: readonly [number, number]; chip?: number; link?: boolean }
+export interface Move {
+  ms: number; hits?: Hit[];
+  /** Next move of a string for Schlag (a) or Tritt (b) when pressed from `from` ms on. */
+  next?: { a?: string; b?: string; from: number };
+  /** String ender: its name is announced when it finishes a combo of three or more hits. */
+  name?: string;
+  /** Forward push along the facing between from…to ms (m/s). */
+  step?: readonly [number, number, number];
+  /** Invulnerable between from…to ms. */
+  inv?: readonly [number, number];
+  /** Low profile: crouching hurt box during the move. */
+  low?: boolean;
+  /** Jump attack: ends on landing. */
+  air?: boolean;
+  special?: boolean;
+  shot?: { at: number; kind: ShotKind };
+  /** Rises from `at` ms with the given vertical speed (rising uppercut). */
+  rise?: readonly [number, number];
+}
+
+const hit = (from: number, to: number, x: number, y: number, r: number, dmg: number, level: Level, stun: number, block: number, push: number, extra: Partial<Hit> = {}): Hit =>
+  ({ from, to, x, y, r, dmg, level, stun, block, push, ...extra });
+
+/**
+ * All moves, prefixed by faction (g = Goldene Garde, s = Schattenklan). Frame data in ms,
+ * damage in hit points of 100. Uppercut (↓ Schlag) and the string enders launch.
+ */
+export const MOVES = {
+  // --- Goldene Garde: slower, heavier, armoured.
+  gS1: { ms: 300, hits: [hit(90, 150, .72, 1.5, .36, 4, "high", 300, 200, 2.2)], next: { a: "gS2", b: "gT2", from: 110 } },
+  gS2: { ms: 340, hits: [hit(100, 160, .75, 1.45, .38, 5, "high", 320, 210, 2.4)], next: { b: "gK3", from: 120 } },
+  gK3: { ms: 560, step: [40, 200, 2], hits: [hit(160, 240, .95, 1.05, .46, 9, "mid", 560, 260, 6.5)], name: "Goldkette" },
+  gT1: { ms: 400, hits: [hit(130, 200, .95, .95, .42, 6, "mid", 360, 220, 2.6)], next: { b: "gT2", from: 160 } },
+  gT2: { ms: 430, hits: [hit(140, 210, .95, 1.25, .42, 6, "mid", 380, 230, 2.6)], next: { a: "gS3", from: 170 } },
+  gS3: { ms: 640, hits: [hit(170, 270, .7, 1.6, .52, 10, "mid", 0, 280, 0, { launch: [2.4, 11] })], name: "Kronenbrecher" },
+  gFS: { ms: 620, step: [0, 220, 2.2], hits: [hit(270, 350, .85, 1.35, .5, 9, "over", 420, 260, 2.4)], next: { a: "gFS2", from: 300 } },
+  gFS2: { ms: 480, hits: [hit(120, 190, .95, 1.3, .45, 8, "mid", 500, 250, 7)], name: "Hammerfaust" },
+  gFT: { ms: 520, step: [0, 200, 3], hits: [hit(170, 250, 1.05, .95, .45, 8, "mid", 420, 240, 5)] },
+  gBS: { ms: 380, hits: [hit(110, 170, .7, 1.25, .4, 6, "mid", 340, 210, 3)] },
+  gBT: { ms: 600, hits: [hit(220, 300, 1.05, 1.45, .45, 10, "high", 0, 260, 0, { launch: [6, 5] })] },
+  gDS: { ms: 720, hits: [hit(190, 290, .6, 1.5, .55, 13, "mid", 0, 300, 0, { launch: [3, 13.5] })] },
+  gDT: { ms: 680, low: true, hits: [hit(190, 290, 1.05, .22, .45, 8, "low", 0, 280, 0, { launch: [1.5, 4.5] })] },
+  gJS: { ms: 900, air: true, hits: [hit(90, 480, .6, .95, .5, 8, "over", 420, 250, 2)] },
+  gJT: { ms: 900, air: true, hits: [hit(90, 480, .8, .55, .5, 9, "over", 440, 260, 2.4)] },
+  gThrow: { ms: 650 },
+  gTaler: { ms: 620, special: true, shot: { at: 260, kind: "taler" } },
+  gSturz: { ms: 860, special: true, inv: [0, 170], step: [0, 220, 2], rise: [110, 10], hits: [hit(110, 380, .6, 1.8, .6, 12, "mid", 0, 300, 0, { launch: [2, 14], chip: .2 })] },
+  gSchild: { ms: 760, special: true },
+  gKonter: { ms: 560, special: true, inv: [0, 560] },
+  gSuper: { ms: 1150, special: true, inv: [0, 220], step: [0, 260, 9], hits: [
+    hit(150, 300, .85, 1.2, .6, 10, "mid", 1000, 420, 0, { chip: .25 }),
+    hit(480, 560, .9, 1.2, .9, 8, "mid", 800, 0, 0, { link: true }),
+    hit(800, 880, .9, 1.2, .9, 12, "mid", 0, 0, 0, { link: true, launch: [7, 9] })] },
+  // --- Schattenklan: faster, longer strings, less damage per hit.
+  sS1: { ms: 260, hits: [hit(70, 130, .7, 1.5, .34, 3, "high", 280, 180, 2)], next: { a: "sS2", b: "sK2", from: 100 } },
+  sS2: { ms: 280, hits: [hit(80, 140, .72, 1.45, .36, 4, "high", 300, 190, 2.2)], next: { a: "sS3", from: 110 } },
+  sS3: { ms: 520, step: [40, 200, 3], hits: [hit(150, 220, .9, 1.25, .45, 8, "mid", 520, 250, 7)], name: "Rauchstoß" },
+  sK2: { ms: 330, hits: [hit(100, 160, .9, 1.0, .4, 4, "mid", 320, 200, 2.2)], next: { a: "sS4", from: 120 } },
+  sS4: { ms: 320, hits: [hit(90, 150, .75, 1.4, .38, 4, "high", 320, 200, 2.2)], next: { b: "sK5", from: 120 } },
+  sK5: { ms: 600, hits: [hit(160, 260, .95, 1.2, .5, 9, "mid", 0, 280, 0, { launch: [4.5, 8.5] })], name: "Schattenwirbel" },
+  sT1: { ms: 360, hits: [hit(110, 170, .95, .9, .4, 5, "mid", 330, 210, 2.6)] },
+  sFS: { ms: 440, step: [0, 180, 3.5], hits: [hit(130, 200, .9, 1.3, .42, 6, "mid", 380, 220, 3)] },
+  sFT: { ms: 580, step: [0, 260, 3], hits: [hit(240, 320, .8, 1.2, .48, 8, "over", 420, 250, 3)] },
+  sBS: { ms: 340, hits: [hit(100, 160, .7, 1.2, .4, 5, "mid", 330, 200, 2.6)] },
+  sBT: { ms: 420, hits: [hit(130, 200, .95, 1.0, .42, 5, "mid", 360, 220, 2.4)], next: { b: "sBT2", from: 170 } },
+  sBT2: { ms: 580, hits: [hit(230, 310, .85, 1.3, .5, 8, "over", 0, 260, 0, { launch: [3, 6] })], name: "Nachtsichel" },
+  sDS: { ms: 700, hits: [hit(180, 280, .6, 1.5, .55, 12, "mid", 0, 300, 0, { launch: [3, 13] })] },
+  sDT: { ms: 360, low: true, hits: [hit(100, 160, .95, .2, .4, 4, "low", 300, 190, 2)] },
+  sJS: { ms: 900, air: true, hits: [hit(80, 460, .6, .95, .48, 7, "over", 400, 240, 2)] },
+  sJT: { ms: 900, air: true, hits: [hit(80, 460, .8, .55, .48, 8, "over", 420, 250, 2.4)] },
+  sThrow: { ms: 620 },
+  sKlinge: { ms: 520, special: true, shot: { at: 180, kind: "klinge" } },
+  sSchritt: { ms: 820, special: true, inv: [0, 300], hits: [hit(380, 460, .85, 1.25, .48, 9, "mid", 520, 260, 6, { chip: .2 })] },
+  sRutsch: { ms: 680, special: true, low: true, step: [80, 430, 8], hits: [hit(100, 420, .7, .3, .45, 8, "low", 0, 280, 0, { launch: [2, 5], chip: .2 })] },
+  sSuper: { ms: 1250, special: true, inv: [0, 240], step: [0, 240, 10], hits: [
+    hit(150, 280, .85, 1.2, .6, 8, "mid", 1100, 420, 0, { chip: .25 }),
+    hit(450, 520, .9, 1.2, .9, 5, "mid", 900, 0, 0, { link: true }),
+    hit(650, 720, .9, 1.2, .9, 5, "mid", 700, 0, 0, { link: true }),
+    hit(850, 930, .9, 1.2, .9, 9, "mid", 0, 0, 0, { link: true, launch: [6, 9] })] },
+  // --- Shared.
+  land: { ms: GK.landMs },
+  getup: { ms: GK.getupMs, inv: [0, GK.getupMs] },
+  breaker: { ms: 420, inv: [0, 420] },
+  fatality: { ms: GK.fatalityMs, inv: [0, GK.fatalityMs] }
+} satisfies Record<string, Move>;
+export type Act = keyof typeof MOVES | "";
+const move = (act: Act): Move | undefined => act ? (MOVES as Record<string, Move>)[act] : undefined;
+
+/** Projectiles: speed (m/s), radius, flight height and their hit. */
+export const SHOTS = {
+  taler: { speed: 9, r: .32, y: 1.3, hit: hit(0, 0, 0, 0, 0, 8, "mid", 420, 250, 3, { chip: .25 }) },
+  klinge: { speed: 13, r: .26, y: 1.3, hit: hit(0, 0, 0, 0, 0, 6, "mid", 360, 220, 2.6, { chip: .25 }) }
+} as const;
+export type ShotKind = keyof typeof SHOTS;
+
+/** Inputs per faction: what the move list and the controls show. */
+type Slot = "S1" | "T1" | "FS" | "FT" | "BS" | "BT" | "DS" | "DT" | "JS" | "JT" | "Throw" | "Shot" | "Down" | "Back" | "Super";
+const ACT: Record<Faction, Record<Slot, Act>> = {
+  garde: { S1: "gS1", T1: "gT1", FS: "gFS", FT: "gFT", BS: "gBS", BT: "gBT", DS: "gDS", DT: "gDT", JS: "gJS", JT: "gJT", Throw: "gThrow", Shot: "gTaler", Down: "gSturz", Back: "gSchild", Super: "gSuper" },
+  schatten: { S1: "sS1", T1: "sT1", FS: "sFS", FT: "sFT", BS: "sBS", BT: "sBT", DS: "sDS", DT: "sDT", JS: "sJS", JT: "sJT", Throw: "sThrow", Shot: "sKlinge", Down: "sSchritt", Back: "sRutsch", Super: "sSuper" }
+};
+
+/** Relative directions: 1 forward (towards the opponent), 2 back, 3 down, 4 up. */
+export type Dir = 0 | 1 | 2 | 3 | 4;
+export const DIR_NAMES: Record<Exclude<Dir, 0>, string> = { 1: "vor", 2: "zurück", 3: "runter", 4: "hoch" };
+export interface FatalityDef { name: string; seq: readonly Exclude<Dir, 0>[]; button: "a" | "b"; range: "nah" | "weit"; min: number; max: number }
+/** Entered during „FINISH IT!“: directions one after the other, then the button, at the right distance. */
+export const FATALITIES: Record<Faction, FatalityDef> = {
+  garde: { name: "Goldene Statue", seq: [1, 1, 3], button: "a", range: "nah", min: 0, max: 1.9 },
+  schatten: { name: "Schattenschlund", seq: [2, 3, 2], button: "b", range: "weit", min: 3, max: 99 }
+};
+
+/** Move list for the controls' help panel and the rules text. */
+export interface MoveListEntry { input: string; name: string; note: string }
+export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: MoveListEntry[] }> = {
+  garde: {
+    strings: [
+      { input: "Schlag · Schlag · Tritt", name: "Goldkette", note: "3 Treffer, stößt weg" },
+      { input: "Tritt · Tritt · Schlag", name: "Kronenbrecher", note: "3 Treffer, schleudert hoch" },
+      { input: "→ Schlag · Schlag", name: "Hammerfaust", note: "Überkopf, dann Stoß" },
+      { input: "↓ Schlag", name: "Aufwärtshaken", note: "schleudert hoch" },
+      { input: "↓ Tritt", name: "Fußfeger", note: "tief, wirft um" }
+    ],
+    specials: [
+      { input: "Spezial", name: "Goldtaler", note: "Münzwurf" },
+      { input: "↓ Spezial", name: "Kronensturz", note: "steigender Haken, kurz unverwundbar" },
+      { input: "← Spezial", name: "Goldschild", note: "fängt einen Treffer und kontert" },
+      { input: "Super (volle Leiste)", name: "Goldene Faust", note: "3 Treffer" }
+    ]
+  },
+  schatten: {
+    strings: [
+      { input: "Schlag · Tritt · Schlag · Tritt", name: "Schattenwirbel", note: "4 Treffer, schleudert hoch" },
+      { input: "Schlag · Schlag · Schlag", name: "Rauchstoß", note: "3 Treffer, stößt weg" },
+      { input: "← Tritt · Tritt", name: "Nachtsichel", note: "zweiter Tritt Überkopf" },
+      { input: "↓ Schlag", name: "Aufwärtshaken", note: "schleudert hoch" },
+      { input: "↓ Tritt", name: "Schienbeintritt", note: "tief und schnell" }
+    ],
+    specials: [
+      { input: "Spezial", name: "Schattenklinge", note: "schnelle Wurfklinge" },
+      { input: "↓ Spezial", name: "Schattenschritt", note: "Teleport hinter den Gegner" },
+      { input: "← Spezial", name: "Sichelrutsch", note: "tiefer Rutschtritt" },
+      { input: "Super (volle Leiste)", name: "Tausend Schatten", note: "4 Treffer" }
+    ]
+  }
+};
+
+/** Stun states: hit/block slide on the ground, air = launched, down = knocked down, dizzy = waiting for the finisher, ko/fatal = out. */
+export type Stun = "" | "hit" | "block" | "air" | "down" | "dizzy" | "ko" | "fatal";
+interface Queued { k: "a" | "b" | "sp" | "su" | "th" | "bl"; x: number; y: number; at: number }
+
+export interface Kombatant {
+  id: string; slot: number;
+  faction: Faction | "";
+  x: number; y: number; vx: number; vy: number; face: 1 | -1;
+  ground: boolean; crouch: boolean; guard: boolean; airUsed: boolean;
+  hp: number; rounds: number; meter: number; dealt: number; fatality: boolean;
+  act: Act; actAt: number;
+  stun: Stun; stunUntil: number; invUntil: number;
+  /** Hits taken in the running combo and juggle hits in the current flight. */
+  combo: number; juggle: number;
+  /** Time of the last hit taken (flinch), of the last landed own hit (string names). */
+  hurtAt: number;
+  /** Hits of the current move that landed or were blocked. */
+  hitIds: string[]; landed: number; blocked: number;
+  fired: boolean;
+  /** Recent direction changes (own view only) and the direction of the last sub-step. */
+  hist: { d: Dir; at: number }[]; dir: Dir;
+  /** Presses waiting for the next sub-step (own view only). */
+  queue: Queued[];
+}
+export interface KombatShot { id: number; kind: ShotKind; owner: string; x: number; y: number; vx: number; born: number }
+export type KombatPhase = "select" | "vs" | "intro" | "fight" | "ko" | "finish" | "fatality" | "end";
+export interface KombatGame {
+  phase: KombatPhase; phaseAt: number;
+  round: number; roundStart: number;
+  /** Winner of the last decided round ("" = draw) and how it ended. */
+  roundWinner?: string; roundEnd?: "ko" | "time"; flawless?: boolean;
+  players: Record<string, Kombatant>;
+  shots: KombatShot[]; nextId: number;
+  /** Match winner once decided; `finisher` says how the last round ended. */
+  winner?: string; loser?: string; finisher?: "fatality" | "hit" | "";
+  decided: boolean;
+}
+export type KombatState = MatchState<KombatGame>;
+
+const sign = (v: number): 1 | -1 => v < 0 ? -1 : 1;
+const approach = (v: number, target: number, delta: number) => v < target ? Math.min(target, v + delta) : Math.max(target, v - delta);
+const fighting = (g: KombatGame) => g.phase === "fight" || g.phase === "finish";
+const free = (me: Kombatant) => me.act === "" && me.stun === "";
+export const factionOf = (me: Kombatant): Faction => me.faction || "garde";
+export const opponentOf = (g: KombatGame, id: string) => Object.values(g.players).find(o => o.id !== id);
+export const fatalityOf = (me: Kombatant) => FATALITIES[factionOf(me)];
+export const actFor = (faction: Faction, slot: Slot): Act => ACT[faction][slot];
+
+/** Stick to a relative direction: the dominant axis wins, a light touch is neutral. */
+export function dirOf(x: number, y: number, face: 1 | -1): Dir {
+  if (Math.abs(y) >= Math.abs(x)) return y > .5 ? 3 : y < -.5 ? 4 : 0;
+  return x * face > .5 ? 1 : x * face < -.5 ? 2 : 0;
+}
+
+function newFighter(id: string, slot: number): Kombatant {
+  return { id, slot, faction: "", x: slot === 0 ? -GK.startX : GK.startX, y: 0, vx: 0, vy: 0, face: slot === 0 ? 1 : -1,
+    ground: true, crouch: false, guard: false, airUsed: false, hp: GK.hp, rounds: 0, meter: 0, dealt: 0, fatality: false,
+    act: "", actAt: 0, stun: "", stunUntil: 0, invUntil: 0, combo: 0, juggle: 0, hurtAt: -1e9,
+    hitIds: [], landed: 0, blocked: 0, fired: false, hist: [], dir: 0, queue: [] };
+}
+function startAct(me: Kombatant, act: Act, now: number) { me.act = act; me.actAt = now; me.hitIds = []; me.landed = 0; me.blocked = 0; me.fired = false; }
+function endAct(me: Kombatant) { me.act = ""; me.hitIds = []; me.landed = 0; me.blocked = 0; me.fired = false; }
+
+const invulnerable = (me: Kombatant, now: number) => {
+  if (now < me.invUntil || me.stun === "down" || me.stun === "ko" || me.stun === "fatal") return true;
+  const inv = move(me.act)?.inv;
+  return !!inv && now - me.actAt >= inv[0] && now - me.actAt < inv[1];
+};
+/** Crouching hurt box: ducking, crouch-blocking or a low-profile move. */
+const ducking = (me: Kombatant) => me.ground && (me.crouch || !!move(me.act)?.low);
+const hurtHeight = (me: Kombatant) => ducking(me) ? GK.crouch : GK.height;
+function touches(o: Kombatant, cx: number, cy: number, r: number) {
+  const nx = Math.max(o.x - GK.halfW, Math.min(cx, o.x + GK.halfW)), ny = Math.max(o.y, Math.min(cy, o.y + hurtHeight(o)));
+  return (cx - nx) ** 2 + (cy - ny) ** 2 <= r * r;
+}
+
+// ---- rounds and phases ----------------------------------------------------------------------
+
+function setPhase(s: KombatState, phase: KombatPhase, now: number) { s.game.phase = phase; s.game.phaseAt = now; }
+
+function startRound(s: KombatState, round: number, now: number) {
+  const g = s.game;
+  g.round = round; g.shots = []; g.roundWinner = undefined; g.roundEnd = undefined; g.flawless = undefined;
+  for (const me of Object.values(g.players)) {
+    Object.assign(me, { x: me.slot === 0 ? -GK.startX : GK.startX, y: 0, vx: 0, vy: 0, face: me.slot === 0 ? 1 : -1, ground: true, crouch: false, guard: false,
+      airUsed: false, hp: GK.hp, stun: "", stunUntil: 0, invUntil: 0, combo: 0, juggle: 0, hurtAt: -1e9, hist: [], dir: 0, queue: [] });
+    endAct(me);
+  }
+  setPhase(s, "intro", now);
+  emit(s, "round", "", []);
+}
+
+/** A round is over: by K.o. (`loser` at 0 HP, or both) or at the time limit. */
+function endRound(s: KombatState, now: number, how: "ko" | "time") {
+  const g = s.game, list = Object.values(g.players);
+  const [a, b] = list;
+  let winner: Kombatant | undefined;
+  if (how === "ko") winner = a.hp <= 0 && b.hp <= 0 ? undefined : a.hp <= 0 ? b : a;
+  else winner = a.hp === b.hp ? undefined : a.hp > b.hp ? a : b;
+  g.roundWinner = winner?.id ?? ""; g.roundEnd = how;
+  g.flawless = !!winner && winner.hp >= GK.hp;
+  g.shots = [];
+  if (winner) winner.rounds++;
+  const loser = winner && list.find(o => o !== winner)!;
+  if (winner && loser && winner.rounds >= GK.wins) {
+    // Deciding round: the loser stays up dizzy (after landing) and waits for the finisher.
+    g.winner = winner.id; g.loser = loser.id; g.decided = true;
+    loser.queue = []; endAct(loser);
+    setPhase(s, "finish", -1);
+    emit(s, how === "ko" ? "ko" : "time", "", [loser.id]);
+    return;
+  }
+  for (const me of list) { me.queue = []; if (me.hp <= 0 && me.stun !== "air") { endAct(me); me.stun = "ko"; } }
+  setPhase(s, "ko", now);
+  emit(s, how === "ko" ? "ko" : "time", "", loser ? [loser.id] : []);
+}
+
+/** Without a decided winner after the last round: more rounds, then more health, then more damage dealt. */
+function decideByPoints(g: KombatGame) {
+  const [a, b] = Object.values(g.players);
+  const key = (me: Kombatant) => [me.rounds, me.hp, me.dealt];
+  const ka = key(a), kb = key(b);
+  for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i] > kb[i] ? a : b;
+  return undefined;
+}
+
+function phaseTick(s: KombatState, now: number) {
+  const g = s.game, list = s.players.filter(p => !p.gone).map(p => g.players[p.id]);
+  const since = now - g.phaseAt;
+  switch (g.phase) {
+    case "select":
+      if (list.every(me => me.faction) || since >= GK.selectMs) {
+        for (const me of Object.values(g.players)) if (!me.faction) me.faction = FACTIONS[Math.floor(random(s) * FACTIONS.length)];
+        setPhase(s, "vs", now);
+        emit(s, "vs", "", []);
+      }
+      break;
+    case "vs": if (since >= GK.vsMs) startRound(s, 1, now); break;
+    case "intro":
+      if (since >= GK.introMs) { setPhase(s, "fight", now); g.roundStart = now; emit(s, "fight", "", []); }
+      break;
+    case "fight": if (now - g.roundStart >= GK.roundMs) endRound(s, now, "time"); break;
+    case "ko":
+      if (since >= GK.koMs) {
+        if (g.round >= GK.maxRounds) {
+          const best = decideByPoints(g);
+          g.winner = best?.id; g.loser = best ? opponentOf(g, best.id)?.id : undefined; g.decided = true; g.finisher = "";
+          setPhase(s, "end", now);
+          if (best) emit(s, "win", "", [best.id]);
+        } else startRound(s, g.round + 1, now);
+      }
+      break;
+    case "finish": {
+      const loser = g.players[g.loser!];
+      if (g.phaseAt < 0) {
+        // Waiting for the loser to land; then the dizzy stand.
+        if (loser.ground && loser.stun !== "air") {
+          endAct(loser); loser.stun = "dizzy"; loser.vx = 0; loser.crouch = false; loser.guard = false;
+          const winner = g.players[g.winner!]; winner.hist = [];
+          g.phaseAt = now;
+          emit(s, "finish", "", [g.winner!]);
+        }
+      } else if (since >= GK.finishMs) {
+        loser.stun = "ko"; g.finisher = "";
+        setPhase(s, "end", now);
+        emit(s, "win", "", [g.winner!]);
+      }
+      break;
+    }
+    case "fatality":
+      if (since >= GK.fatalityMs) { setPhase(s, "end", now); emit(s, "win", "", [g.winner!]); }
+      break;
+    case "end": if (since >= GK.endMs) s.done = true; break;
+  }
+}
+
+// ---- fighters --------------------------------------------------------------------------------
+
+function slotAct(me: Kombatant, slot: Slot): Act { return actFor(factionOf(me), slot); }
+
+/** Runs queued presses that fit the current state; others wait up to `GK.buffer` ms. */
+function handleQueue(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
+  const g = s.game;
+  me.queue = me.queue.filter(q => now - q.at <= GK.buffer);
+  while (me.queue.length) {
+    const q = me.queue[0], dir = dirOf(q.x, q.y, me.face);
+    // Breaker: block tap while taking a combo, paid with half the meter.
+    if (q.k === "bl") {
+      me.queue.shift();
+      if ((me.stun === "hit" || me.stun === "air") && me.meter >= GK.breakerCost && g.phase === "fight") breaker(s, me, opp, now);
+      continue;
+    }
+    if (me.stun !== "" || !fighting(g)) return;
+    const def = move(me.act), t = now - me.actAt;
+    // Strings: the next button inside the chain window continues the move (also on whiff or block).
+    if ((q.k === "a" || q.k === "b") && def?.next?.[q.k] && t >= def.next.from) {
+      me.queue.shift(); startAct(me, def.next[q.k] as Act, now); continue;
+    }
+    // Specials and the super cancel a normal that connected.
+    const cancel = (q.k === "sp" || q.k === "su") && def && !def.special && !def.air && me.act !== "gThrow" && me.act !== "sThrow" && me.landed + me.blocked > 0;
+    if (me.act && !cancel) return;
+    me.queue.shift();
+    if (cancel) endAct(me);
+    startPress(s, me, opp, q, dir, now);
+  }
+}
+
+function startPress(s: KombatState, me: Kombatant, opp: Kombatant, q: Queued, dir: Dir, now: number) {
+  const g = s.game;
+  if (q.k === "a" || q.k === "b") {
+    if (g.phase === "finish" && g.winner === me.id && g.phaseAt >= 0 && tryFatality(s, me, opp, q.k, now)) return;
+    const punch = q.k === "a";
+    if (!me.ground) { if (!me.airUsed) { me.airUsed = true; startAct(me, slotAct(me, punch ? "JS" : "JT"), now); } return; }
+    const slot: Slot = dir === 3 ? (punch ? "DS" : "DT") : dir === 1 ? (punch ? "FS" : "FT") : dir === 2 ? (punch ? "BS" : "BT") : (punch ? "S1" : "T1");
+    me.crouch = dir === 3;
+    startAct(me, slotAct(me, slot), now);
+    return;
+  }
+  if (!me.ground) return;
+  me.crouch = false;
+  if (q.k === "th") { startAct(me, slotAct(me, "Throw"), now); return; }
+  if (q.k === "su") {
+    if (me.meter < GK.meterMax) return;
+    me.meter = 0; startAct(me, slotAct(me, "Super"), now);
+    emit(s, "super", "", [me.id]);
+    return;
+  }
+  // Spezial: direction picks one of three.
+  const slot: Slot = dir === 3 ? "Down" : dir === 2 ? "Back" : "Shot";
+  if (slot === "Shot" && g.shots.some(shot => shot.owner === me.id)) return;
+  startAct(me, slotAct(me, slot), now);
+}
+
+function tryFatality(s: KombatState, me: Kombatant, opp: Kombatant, button: "a" | "b", now: number) {
+  const def = fatalityOf(me), dist = Math.abs(opp.x - me.x);
+  if (button !== def.button || dist < def.min || dist > def.max) return false;
+  const recent = me.hist.filter(h => now - h.at <= GK.historyMs).map(h => h.d);
+  if (recent.length < def.seq.length || def.seq.some((d, i) => recent[recent.length - def.seq.length + i] !== d)) return false;
+  const g = s.game;
+  me.fatality = true; me.queue = []; me.vx = 0; startAct(me, "fatality", now);
+  opp.stun = "fatal"; opp.vx = 0;
+  g.finisher = "fatality";
+  setPhase(s, "fatality", now);
+  emit(s, "fatality", "", [me.id, opp.id]);
+  return true;
+}
+
+function breaker(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
+  me.meter -= GK.breakerCost; me.stun = ""; me.combo = 0; me.vx = 0; startAct(me, "breaker", now);
+  const away = sign(opp.x - me.x);
+  // The attacker is knocked back and loses the rest of the string.
+  endAct(opp); opp.queue = [];
+  opp.vx = away * 9; opp.stun = "hit"; opp.stunUntil = now + 450;
+  emit(s, "breaker", "", [me.id]);
+}
+
+/** One sub-step of movement for a fighter during a fight phase. */
+function moveFighter(s: KombatState, p: MatchPlayer, me: Kombatant, opp: Kombatant, now: number, h: number) {
+  const g = s.game, input = inputOfPlayer(s, p);
+  const controlled = g.phase === "fight" || (g.phase === "finish" && g.winner === me.id && g.phaseAt >= 0);
+  // Stuns run out.
+  if ((me.stun === "hit" || me.stun === "block") && now >= me.stunUntil) { me.stun = ""; }
+  if (me.stun === "down" && now >= me.stunUntil) { me.stun = ""; startAct(me, "getup", now); }
+  if (me.stun === "" && !me.act) me.combo = 0;
+  // Moves end (jump attacks on landing).
+  const def = move(me.act);
+  if (def && now - me.actAt >= def.ms && !(def.air && !me.ground)) endAct(me);
+
+  // Direction history (fatality inputs) and held stance.
+  const dir = controlled ? dirOf(input.x, input.y, me.face) : 0;
+  if (dir !== me.dir) { if (dir) me.hist = [...me.hist.filter(e => now - e.at <= GK.historyMs).slice(-7), { d: dir, at: now }]; me.dir = dir; }
+  if (me.ground && (free(me) || me.stun === "block")) {
+    me.crouch = controlled && input.y > .5;
+    me.guard = controlled && input.ha && (free(me) || me.stun === "block");
+  } else if (!me.ground) { me.crouch = false; me.guard = false; }
+  else me.guard = false;
+  if (free(me) && me.ground && Math.abs(opp.x - me.x) > .05) me.face = sign(opp.x - me.x);
+
+  if (controlled) handleQueue(s, me, opp, now);
+  else me.queue = [];
+  actEffects(s, me, opp, now);
+
+  // Horizontal motion.
+  const act = me.act, t = now - me.actAt, d = move(act);
+  if (me.ground) {
+    if (free(me) && controlled && !me.guard && !me.crouch && input.y >= -.55 && Math.abs(input.x) > .3) {
+      const forward = sign(input.x) === me.face, faction = factionOf(me);
+      me.vx = sign(input.x) * (forward ? GK.walk[faction] : GK.back[faction]);
+    } else if (d?.step && t >= d.step[0] && t < d.step[1]) me.vx = me.face * d.step[2];
+    else me.vx = approach(me.vx, 0, GK.friction * h);
+    // Jump: stick up from a free stance.
+    if (free(me) && controlled && !me.guard && input.y < -.55) {
+      me.ground = false; me.vy = GK.jumpVy; me.airUsed = false; me.crouch = false; me.guard = false;
+      me.vx = Math.abs(input.x) > .3 ? sign(input.x) * GK.jumpVx : 0;
+    }
+  }
+  // Rising uppercut.
+  if (d?.rise && me.ground && t >= d.rise[0] && t < d.rise[0] + 30) { me.ground = false; me.vy = d.rise[1]; me.airUsed = true; }
+  // Vertical.
+  if (!me.ground) {
+    const gravity = me.stun === "air" ? GK.juggleGravity * (1 + GK.juggleWeight * me.juggle) : GK.gravity;
+    me.vy -= gravity * h;
+  }
+  me.x += me.vx * h; me.y += me.vy * h;
+  // Walls.
+  const lo = GK.arena.x0 + GK.halfW, hi = GK.arena.x1 - GK.halfW;
+  if (me.x < lo) { me.x = lo; if (me.stun === "air") me.vx = Math.abs(me.vx) * .3; else me.vx = Math.max(0, me.vx); }
+  if (me.x > hi) { me.x = hi; if (me.stun === "air") me.vx = -Math.abs(me.vx) * .3; else me.vx = Math.min(0, me.vx); }
+  // Landing.
+  if (!me.ground && me.y <= 0 && me.vy <= 0) land(s, me, now);
+}
+
+function land(s: KombatState, me: Kombatant, now: number) {
+  me.y = 0; me.vy = 0; me.ground = true; me.juggle = 0;
+  if (me.stun === "air") {
+    me.vx *= .3;
+    // Knocked out: lies down, except the loser of the deciding round, who gets up dizzy for the finisher.
+    if (me.hp <= 0) { endAct(me); const g = s.game; me.stun = g.phase === "finish" && g.loser === me.id && g.phaseAt < 0 ? "" : "ko"; return; }
+    me.stun = "down"; me.stunUntil = now + GK.downMs; endAct(me);
+    emit(s, "down", "", [me.id]);
+    return;
+  }
+  me.vx = 0;
+  const def = move(me.act);
+  if (def?.air || me.act === "gSturz") startAct(me, "land", now);
+}
+
+/** Projectiles, throws, teleport and the parry at their moment in the move. */
+function actEffects(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
+  const g = s.game, t = now - me.actAt, def = move(me.act);
+  if (!def || me.fired) return;
+  if (def.shot && t >= def.shot.at) {
+    me.fired = true;
+    const shot = SHOTS[def.shot.kind];
+    g.shots.push({ id: g.nextId++, kind: def.shot.kind, owner: me.id, x: me.x + me.face * .7, y: shot.y, vx: me.face * shot.speed, born: now });
+    emit(s, "shot", "", [me.id]);
+  } else if ((me.act === "gThrow" || me.act === "sThrow") && t >= GK.throwAt) {
+    me.fired = true;
+    const reach = Math.abs(opp.x - me.x) <= GK.throwRange && opp.ground && Math.abs(opp.y - me.y) < .3;
+    // Only a free or blocking opponent can be grabbed (no throws out of hit stun).
+    if (!reach || invulnerable(opp, now) || (opp.stun !== "" && opp.stun !== "block")) return;
+    // Throws beat blocks and the Goldschild; the Garde throws over the shoulder, the Schattenklan kicks away.
+    endAct(opp); opp.queue = []; opp.guard = false; opp.crouch = false;
+    const over = me.act === "gThrow";
+    if (over) { opp.x = Math.max(GK.arena.x0 + GK.halfW, Math.min(GK.arena.x1 - GK.halfW, me.x - me.face * 1.1)); }
+    const dmg = over ? 12 : 11;
+    damage(s, me, opp, dmg, now);
+    opp.combo++;
+    opp.ground = false; opp.y = .05; opp.vy = over ? 7 : 6; opp.vx = (over ? -me.face : me.face) * (over ? 3 : 5); opp.stun = "air"; opp.juggle = 3;
+    emit(s, "throw", "", [opp.id]);
+    checkKo(s, now);
+  } else if (me.act === "sSchritt" && t >= 260) {
+    me.fired = true;
+    // Appear behind the opponent; in a corner in front of them.
+    const side = sign(opp.x - me.x), lo = GK.arena.x0 + GK.halfW, hi = GK.arena.x1 - GK.halfW;
+    let x = opp.x + side * 1.1;
+    if (x < lo || x > hi) x = Math.max(lo, Math.min(hi, opp.x - side * 1.1));
+    me.x = x; me.y = 0; me.ground = true; me.vx = 0; me.face = sign(opp.x - me.x);
+    emit(s, "teleport", "", [me.id]);
+  }
+}
+
+function damage(s: KombatState, by: Kombatant, o: Kombatant, amount: number, now: number) {
+  const dealt = Math.min(o.hp, amount);
+  o.hp = Math.max(0, o.hp - amount); o.hurtAt = now;
+  by.dealt += dealt;
+  // The super pays with the whole meter; its own hits do not refill it.
+  if (by.act !== "gSuper" && by.act !== "sSuper") by.meter = Math.min(GK.meterMax, by.meter + amount * .9);
+  o.meter = Math.min(GK.meterMax, o.meter + amount * .6);
+}
+
+/** Combo scaling: full damage for two hits, then −10 % per hit down to half. */
+const scaleOf = (combo: number) => combo < 2 ? 1 : Math.max(.5, 1 - (combo - 1) * .1);
+
+/** Applies a hit; returns "hit", "block" or "parry". */
+function strike(s: KombatState, by: Kombatant, o: Kombatant, h: Hit, dirX: 1 | -1, now: number, projectile = false): "hit" | "block" | "parry" {
+  const g = s.game;
+  // Goldschild: catches the hit and counters a close attacker.
+  if (o.act === "gSchild" && now - o.actAt >= GK.parry[0] && now - o.actAt < GK.parry[1]) {
+    startAct(o, "gKonter", now);
+    o.meter = Math.min(GK.meterMax, o.meter + 5);
+    emit(s, "parry", "", [o.id]);
+    if (!projectile) {
+      endAct(by); by.queue = [];
+      damage(s, o, by, 12, now); by.combo = 1;
+      by.ground = false; by.y = Math.max(by.y, .05); by.vy = 9; by.vx = -dirX * 4; by.stun = "air"; by.juggle = 2;
+      emit(s, "hit", "", [by.id]);
+      checkKo(s, now);
+    }
+    return "parry";
+  }
+  // Dizzy loser: any hit finishes the fight.
+  if (o.stun === "dizzy") {
+    o.stun = "air"; o.ground = false; o.y = .05; o.vy = 7; o.vx = dirX * 5; o.hurtAt = now; o.hp = 0;
+    g.finisher = "hit";
+    setPhase(s, "end", now);
+    emit(s, "finished", "", [by.id, o.id]);
+    return "hit";
+  }
+  const stands = !ducking(o);
+  const guarded = o.guard && o.ground && (h.level === "high" || h.level === "mid" || (h.level === "low" && !stands) || (h.level === "over" && stands));
+  if (guarded) {
+    o.stun = "block"; o.stunUntil = now + h.block; o.vx = dirX * h.push * .7;
+    if (h.chip) { const chip = Math.max(1, Math.round(h.dmg * h.chip)); o.hp = Math.max(1, o.hp - chip); o.hurtAt = now; }
+    o.meter = Math.min(GK.meterMax, o.meter + 3); by.meter = Math.min(GK.meterMax, by.meter + 2);
+    emit(s, "block", "", [o.id]);
+    return "block";
+  }
+  const dmg = Math.max(1, Math.round(h.dmg * scaleOf(o.combo)));
+  endAct(o); o.queue = []; o.guard = false;
+  damage(s, by, o, dmg, now);
+  o.combo++;
+  if (h.launch || !o.ground || o.stun === "air") {
+    // Launch or juggle: into the air until landing; each juggle hit lifts less.
+    const lift = h.launch ? h.launch[1] : 5.5;
+    o.vy = lift * Math.max(.45, 1 - .12 * o.juggle); o.vx = dirX * (h.launch ? h.launch[0] : 1.5);
+    o.ground = false; o.y = Math.max(o.y, .05); o.stun = "air"; o.juggle++; o.crouch = false;
+  } else {
+    o.stun = "hit"; o.stunUntil = now + h.stun; o.vx = dirX * h.push;
+  }
+  // Against the wall the attacker slides back instead.
+  if (o.ground && (o.x <= GK.arena.x0 + GK.halfW + .05 || o.x >= GK.arena.x1 - GK.halfW - .05)) by.vx = -dirX * h.push * .6;
+  emit(s, dmg >= 10 ? "bighit" : "hit", "", [o.id]);
+  return "hit";
+}
+
+function checkKo(s: KombatState, now: number) {
+  const g = s.game;
+  if (g.phase !== "fight") return;
+  if (Object.values(g.players).some(me => me.hp <= 0)) endRound(s, now, "ko");
+}
+
+function resolveHits(s: KombatState, now: number) {
+  const g = s.game, list = s.players.filter(p => !p.gone).map(p => g.players[p.id]);
+  if (list.length < 2) return;
+  for (const me of list) {
+    if (!fighting(g)) return;
+    const o = list.find(x => x !== me)!, def = move(me.act), t = now - me.actAt;
+    if (!def?.hits || me.stun !== "" || invulnerable(o, now) || (g.phase === "finish" && o.stun !== "dizzy")) continue;
+    if (o.stun === "ko" || o.stun === "fatal") continue;
+    for (let i = 0; i < def.hits.length; i++) {
+      const box = def.hits[i];
+      if (t < box.from || t >= box.to || me.hitIds.includes(`${o.id}:${i}`)) continue;
+      if (box.link && me.landed === 0) continue;
+      if (!touches(o, me.x + me.face * box.x, me.y + box.y, box.r)) continue;
+      me.hitIds.push(`${o.id}:${i}`);
+      const result = strike(s, me, o, box, me.face, now);
+      if (result === "hit") {
+        me.landed++;
+        if (def.name && o.combo >= 3) emit(s, "combo", def.name, [me.id]);
+      } else if (result === "block") me.blocked++;
+      if (result === "parry" || g.phase === "end") break;
+      checkKo(s, now);
+    }
+  }
+}
+
+function moveShots(s: KombatState, now: number, h: number) {
+  const g = s.game, gone = new Set<KombatShot>();
+  for (const shot of g.shots) shot.x += shot.vx * h;
+  for (const shot of g.shots) {
+    if (gone.has(shot)) continue;
+    if (shot.x < GK.arena.x0 - .5 || shot.x > GK.arena.x1 + .5) { gone.add(shot); continue; }
+    // Two projectiles meeting cancel each other.
+    const clash = g.shots.find(o => o !== shot && !gone.has(o) && o.owner !== shot.owner && Math.abs(o.x - shot.x) < SHOTS[o.kind].r + SHOTS[shot.kind].r);
+    if (clash) { gone.add(shot); gone.add(clash); emit(s, "clash", "", []); continue; }
+    const owner = g.players[shot.owner], o = opponentOf(g, shot.owner);
+    const def = SHOTS[shot.kind];
+    if (o && owner && fighting(g) && !invulnerable(o, now) && o.stun !== "ko" && o.stun !== "fatal" && !(g.phase === "finish" && o.stun !== "dizzy") && touches(o, shot.x, shot.y, def.r)) {
+      gone.add(shot);
+      strike(s, owner, o, def.hit, sign(shot.vx), now, true);
+      checkKo(s, now);
+    }
+  }
+  // A round that just ended has cleared the list already.
+  g.shots = g.shots.filter(shot => !gone.has(shot));
+}
+
+/** Bodies push each other apart on the ground; a jump can pass over the head. */
+function separate(a: Kombatant, b: Kombatant) {
+  const over = a.y > b.y + GK.height * .75 || b.y > a.y + GK.height * .75;
+  const dx = b.x - a.x, min = GK.halfW * 2;
+  if (!over && Math.abs(dx) < min) {
+    const push = (min - Math.abs(dx)) / 2, side = dx === 0 ? (a.slot < b.slot ? 1 : -1) : sign(dx);
+    a.x -= side * push; b.x += side * push;
+  }
+  // Keep both on screen: the gap closes from both sides.
+  const gap = Math.abs(b.x - a.x);
+  if (gap > GK.maxGap) { const pull = (gap - GK.maxGap) / 2, side = sign(b.x - a.x); a.x += side * pull; b.x -= side * pull; }
+  const lo = GK.arena.x0 + GK.halfW, hi = GK.arena.x1 - GK.halfW;
+  for (const me of [a, b]) me.x = Math.max(lo, Math.min(hi, me.x));
+  // A body pushed into the wall moves the other one instead.
+  if (!over && Math.abs(b.x - a.x) < min - 1e-6) {
+    const side = sign(b.x - a.x);
+    if (a.x <= lo + 1e-6 || a.x >= hi - 1e-6) b.x = a.x + side * min; else a.x = b.x - side * min;
+  }
+}
+
+function step(s: KombatState, dt: number) {
+  const g = s.game, h = dt / GK.substeps;
+  for (let k = 0; k < GK.substeps; k++) {
+    const now = s.time - dt * 1000 + (k + 1) * h * 1000;
+    if (s.done) return;
+    phaseTick(s, now);
+    const ids = s.players.filter(p => !p.gone).map(p => p.id);
+    if (ids.length < 2 || g.phase === "select" || g.phase === "vs" || g.phase === "intro") continue;
+    if (g.phase === "fatality") continue;
+    for (const p of s.players) {
+      if (p.gone) continue;
+      const me = g.players[p.id], opp = opponentOf(g, p.id)!;
+      if (me.stun === "ko" || me.stun === "fatal") { me.vx = approach(me.vx, 0, GK.friction * h); continue; }
+      moveFighter(s, p, me, opp, now, h);
+    }
+    const [a, b] = ids.map(id => g.players[id]);
+    separate(a, b);
+    if (fighting(g)) { resolveHits(s, now); moveShots(s, now, h); }
+    else g.shots = [];
+  }
+}
+
+function press(s: KombatState, p: MatchPlayer, kind: Press, _at: number, value: number) {
+  const g = s.game, me = g.players[p.id];
+  if (!me || p.gone || s.done) return;
+  if (kind === "n" && (value === GK_CMD.garde || value === GK_CMD.schatten)) {
+    if (g.phase === "select" && !me.faction) { me.faction = value === GK_CMD.garde ? "garde" : "schatten"; emit(s, "pick", "", [me.id]); }
+    return;
+  }
+  const k: Queued["k"] | undefined = kind === "a" ? "a" : kind === "b" ? "b"
+    : value === GK_CMD.special ? "sp" : value === GK_CMD.super ? "su" : value === GK_CMD.throw ? "th" : value === GK_CMD.block ? "bl" : undefined;
+  if (!k || !fighting(g) || me.queue.length >= 3) return;
+  me.queue.push({ k, x: p.input.x, y: p.input.y, at: s.time });
+}
+
+// ---- bots ------------------------------------------------------------------------------------
+
+/** A string per faction the bot plays: the buttons after the opener. */
+const BOT_STRINGS: Record<Faction, { open: "a" | "b"; dir?: Dir; rest: ("a" | "b")[] }[]> = {
+  garde: [{ open: "a", rest: ["a", "b"] }, { open: "b", rest: ["b", "a"] }, { open: "a", dir: 1, rest: ["a"] }],
+  schatten: [{ open: "a", rest: ["b", "a", "b"] }, { open: "a", rest: ["a", "a"] }, { open: "b", dir: 2, rest: ["b"] }]
+};
+
+function botIntent(s: KombatState, id: string): BotIntent {
+  const g = s.game, me = g.players[id], opp = opponentOf(g, id);
+  if (!me || !opp) return {};
+  const salt = hash(`${id}:${Math.floor(s.time / 300)}`), roll = (salt % 1000) / 1000;
+  if (g.phase === "select") return !me.faction && s.time - g.phaseAt > 900 + (hash(id) % 1400) ? { command: hash(`${id}:${s.seed}`) % 2 ? GK_CMD.schatten : GK_CMD.garde } : {};
+  const fwd = sign(opp.x - me.x), dx = Math.abs(opp.x - me.x);
+  // Finisher: walk to the distance, enter the fatality (about two thirds of the time), else a plain hit.
+  if (g.phase === "finish") {
+    if (g.winner !== id || g.phaseAt < 0) return {};
+    const fat = fatalityOf(me), wants = hash(`${id}:${g.phaseAt}`) % 3 !== 0, since = s.time - g.phaseAt;
+    if (!wants) return dx > 1.3 ? { x: fwd } : since > 900 ? { pressA: true } : {};
+    if (dx > fat.max - .3) return { x: fwd };
+    if (dx < fat.min + .3) return { x: -fwd };
+    if (since < 1200) return {};
+    // Each direction for 100 ms with a neutral gap, then the button.
+    const beat = Math.floor((since - 1200) / 100) % (fat.seq.length * 2 + 2);
+    if (beat < fat.seq.length * 2) {
+      if (beat % 2) return {};
+      const d = fat.seq[beat / 2];
+      return d === 1 ? { x: me.face } : d === 2 ? { x: -me.face } : d === 3 ? { y: 1 } : { y: -1 };
+    }
+    return beat === fat.seq.length * 2 ? (fat.button === "a" ? { pressA: true } : { pressB: true }) : {};
+  }
+  if (g.phase !== "fight") return {};
+  // Breaker when a combo hurts and the meter allows it.
+  if (me.stun === "hit" && me.meter >= GK.breakerCost && me.combo >= 3 && roll < .3) return { command: GK_CMD.block, ha: true };
+  if (me.stun === "air" || me.stun === "down") return {};
+  const oppDef = move(opp.act), oppT = s.time - opp.actAt;
+  // Defence: block a coming attack (crouching against lows), sometimes too late.
+  const threat = oppDef?.hits?.some(box => oppT < box.to && box.from - oppT < 260) || g.shots.some(shot => shot.owner === opp.id && Math.abs(shot.x - me.x) < 4 && sign(me.x - shot.x) === sign(shot.vx));
+  if (threat && dx < 3.2 + (g.shots.length ? 2 : 0) && roll < .62) {
+    const low = oppDef?.hits?.some(box => box.level === "low");
+    return { ha: true, y: low ? 1 : 0 };
+  }
+  // Anti-air: uppercut against a jump-in.
+  if (!opp.ground && opp.stun === "" && dx < 2.2 && opp.vy < 2 && roll < .55) return { y: 1, pressA: true };
+  if (me.act) {
+    // Continue the chosen string inside the chain window.
+    const def = move(me.act), plan = BOT_STRINGS[factionOf(me)][salt % 3];
+    if (def?.next && s.time - me.actAt >= def.next.from) {
+      const next = plan.rest.find(k => def.next![k]);
+      if (next && roll < .9) return next === "a" ? { pressA: true } : { pressB: true };
+    }
+    // Cancel a landed normal into a special now and then.
+    if (def && !def.special && me.landed && roll > .82 && !def.next) return { command: GK_CMD.special, x: fwd };
+    return {};
+  }
+  if (me.stun !== "") return {};
+  // Presses on the bot's own beat (every 150 ms), walking in between.
+  const beat = (Math.floor(s.time / 50) + hash(id)) % 3 === 0;
+  if (me.meter >= GK.meterMax && dx < 2.2 && beat) return { command: GK_CMD.super };
+  if (dx > 4.2) {
+    if (beat && roll < .18 && !g.shots.some(shot => shot.owner === id)) return { command: GK_CMD.special };
+    if (factionOf(me) === "schatten" && beat && roll > .93) return { command: GK_CMD.special, y: 1 };
+    return { x: fwd };
+  }
+  if (dx > 1.5) {
+    if (beat && roll < .1) return { command: GK_CMD.special, x: -fwd };
+    if (beat && roll > .92) return { x: fwd, y: -1 };
+    return { x: fwd };
+  }
+  if (!beat) return roll < .2 ? { x: -fwd * .6 } : {};
+  if (opp.guard && roll < .35) return { command: GK_CMD.throw };
+  if (roll < .14) return { y: 1, pressB: true };
+  if (roll < .22) return { y: 1, pressA: true };
+  const plan = BOT_STRINGS[factionOf(me)][salt % 3];
+  const x = plan.dir === 1 ? fwd : plan.dir === 2 ? -fwd : 0;
+  return plan.open === "a" ? { x, pressA: true } : { x, pressB: true };
+}
+
+// ---- module ----------------------------------------------------------------------------------
+
+export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Zu Beginn wählt jede Person ihre Fraktion: Goldene Garde (schwer, harte Treffer) oder Schattenklan (schnell, lange Kombos). Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Stick: laufen, hoch springen, runter ducken. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Schlag und Tritt bilden Kombos, wenn man im Takt weiterdrückt; mit Richtung gibt es andere Angriffe (↓ Schlag ist der Aufwärtshaken). Spezial mit Richtung löst einen von drei Spezialangriffen aus. Treffer füllen die Leiste: voll gibt es den Super, mit halber Leiste bricht Block während einer gegnerischen Kombo aus. Wurf packt Blockende aus der Nähe. Nach der entscheidenden Runde heißt es FINISH IT!: Mit der eingeblendeten Eingabe im richtigen Abstand gelingt die Fatality.";
+
+export const goldenKombat: MatchModule<KombatGame> = {
+  id: "goldenkombat",
+  meta: {
+    name: "Golden Kombat", seconds: 360, players: [2], hz: 20,
+    instruction: "Wähle deine Fraktion und gewinne zwei Runden. Kombos, Spezialangriffe und am Ende eine Fatality.",
+    rules: GOLDEN_KOMBAT_RULES,
+    controls: "Stick laufen, springen, ducken · Schlag · Tritt · Block halten · Spezial mit Richtung · Super bei voller Leiste.",
+    look: { icon: "♛", action: "Kombos, Spezialangriffe, Fatality", hint: "Stick · Schlag · Tritt · Block · Spezial", goal: "Zwei Runden gewinnen" }
+  },
+  create(s) {
+    const g: KombatGame = { phase: "select", phaseAt: 0, round: 0, roundStart: 0, players: {}, shots: [], nextId: 1, decided: false };
+    s.players.forEach((p, i) => { g.players[p.id] = newFighter(p.id, i); });
+    return g;
+  },
+  step,
+  press,
+  remove(s, pid) {
+    const g = s.game, other = opponentOf(g, pid);
+    if (!g.winner && other) { g.winner = other.id; g.loser = pid; g.decided = true; g.finisher = ""; }
+  },
+  standings(s) {
+    const g = s.game;
+    return rank(s.players.map(p => {
+      const me = g.players[p.id], faction = me.faction ? FACTION_INFO[me.faction].name : "ohne Fraktion";
+      return { id: p.id, score: me.rounds,
+        detail: `${me.rounds} ${me.rounds === 1 ? "Runde" : "Runden"} · ${faction}${me.fatality ? " · Fatality" : ""}`,
+        keys: [presence(p), g.winner === p.id ? 1 : 0, me.rounds, me.hp, me.dealt] };
+    }));
+  },
+  finish(s) {
+    const g = s.game;
+    if (!g.winner) { const best = decideByPoints(g); g.winner = best?.id; g.loser = best ? opponentOf(g, best.id)?.id : undefined; }
+    g.decided = true;
+  },
+  publicGame(s, viewer) {
+    // Waiting presses and the direction history belong to their own device only.
+    const g = s.game, players: Record<string, Kombatant> = {};
+    for (const [pid, me] of Object.entries(g.players)) players[pid] = { ...me, hitIds: [...me.hitIds], queue: pid === viewer ? me.queue.map(q => ({ ...q })) : [], hist: pid === viewer ? me.hist.map(e => ({ ...e })) : [] };
+    return { ...g, players, shots: g.shots.map(x => ({ ...x })) };
+  },
+  bot: (s, id) => botIntent(s as KombatState, id)
+};
+
+/** The finisher input in screen arrows for a fighter facing `face` (forward = towards the opponent). */
+export function fatalityArrows(def: FatalityDef, face: 1 | -1) {
+  return def.seq.map(d => d === 3 ? "↓" : d === 4 ? "↑" : (d === 1) === (face === 1) ? "→" : "←");
+}

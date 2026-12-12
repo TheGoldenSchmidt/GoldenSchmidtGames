@@ -147,6 +147,8 @@
 .game-art:is(.game-art--roll-it-up,.game-art--party,.game-art--free-minigame,.game-art--goldenschmidt) { background-image:url("../assets/expedition/online-art.webp"); }
 /* Super Schulterkampf: a moment from the Unity arena (Schulterinsel). */
 .game-art--schulterkampf { background-image:url("../assets/expedition/schulterkampf.webp"); background-size:cover; background-position:50% 50%; }
+/* Golden Kombat: a frame from its own canvas view (Goldene Garde vs. Schattenklan). */
+.game-art--golden-kombat { background-image:url("../assets/expedition/golden-kombat.webp"); background-size:cover; background-position:50% 50%; }
 .game-art--roll-it-up { background-position:0 0; }
 .game-art--party { background-position:100% 0; }
 .game-art--free-minigame { background-position:0 100%; }

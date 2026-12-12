@@ -11,6 +11,7 @@ export const GAMES: GameDefinition[] = [
   { id: "free-minigame", name: "Freies Minispiel", shortDescription: "Wählt ein Minispiel und spielt direkt gegeneinander.", minPlayers: 2, maxPlayers: 6, status: "ready" },
   { id: "goldenschmidt", name: "Schlag den GoldenSchmidt", shortDescription: "Zufällige Minispiele, einmalige Einsätze und ein Gesamtsieg.", minPlayers: 2, maxPlayers: 6, status: "ready" },
   { id: "schulterkampf", name: "Super Schulterkampf", shortDescription: "Plattformkampf mit drei Leben: Schaden sammeln, rausrempeln, als Letzter stehen.", minPlayers: 2, maxPlayers: 6, status: "ready" },
+  { id: "golden-kombat", name: "Golden Kombat", shortDescription: "1 gegen 1 mit zwei Fraktionen: Kombos, Spezialangriffe und zum Schluss die Fatality.", minPlayers: 2, maxPlayers: 2, status: "ready" },
   {
     id: "qwixx",
     name: "Qwixx",

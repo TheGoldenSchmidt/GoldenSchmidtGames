@@ -17,9 +17,10 @@ import { neonRacerClient, neonRacerTiltClient } from "./games/neonRacer";
 import { snowballClient } from "./games/snowball";
 import { finalClient, parcoursClient } from "./games/parcours";
 import { schulterkampfClient } from "./games/schulterkampf";
+import { goldenKombatClient } from "./games/goldenKombat";
 
 /** Rendering and touch controls per match game; rules live in `shared/matches/`. */
-export const MATCH_CLIENTS: Record<MatchId, MatchClient> = { quickdraw: quickDrawClient, trails: lightTrailsClient, pong: neonPongClient, tanks: tankTroubleClient, tankview: tankViewClient, bombs: bombArenaClient, lava: floorIsLavaClient, lavahost: lavaHostClient, sumo: sumoClient, bumpercars: bumperClient, chaosrun: chaosRunClient, arrows: arrowMastersClient, tower: towerTumbleClient, towersurvival: towerTumbleClient, racer: neonRacerClient, racertilt: neonRacerTiltClient, snowball: snowballClient, hooks: hookWarsClient, tuerenlotto: parcoursClient, kreiselkurs: parcoursClient, wippenwerk: parcoursClient, glibberflut: parcoursClient, geisterpfad: parcoursClient, fallklappen: parcoursClient, windkanal: parcoursClient, kletterwand: parcoursClient, standhaft: finalClient(), schulterkampf: schulterkampfClient, schulterkampfvoll: schulterkampfClient };
+export const MATCH_CLIENTS: Record<MatchId, MatchClient> = { quickdraw: quickDrawClient, trails: lightTrailsClient, pong: neonPongClient, tanks: tankTroubleClient, tankview: tankViewClient, bombs: bombArenaClient, lava: floorIsLavaClient, lavahost: lavaHostClient, sumo: sumoClient, bumpercars: bumperClient, chaosrun: chaosRunClient, arrows: arrowMastersClient, tower: towerTumbleClient, towersurvival: towerTumbleClient, racer: neonRacerClient, racertilt: neonRacerTiltClient, snowball: snowballClient, hooks: hookWarsClient, tuerenlotto: parcoursClient, kreiselkurs: parcoursClient, wippenwerk: parcoursClient, glibberflut: parcoursClient, geisterpfad: parcoursClient, fallklappen: parcoursClient, windkanal: parcoursClient, kletterwand: parcoursClient, standhaft: finalClient(), schulterkampf: schulterkampfClient, schulterkampfvoll: schulterkampfClient, goldenkombat: goldenKombatClient };
 
 /** Loads a 3D match world and its figures ahead of time (during the minigame intro). */
 export function preloadMatchWorld(id: string, characters: readonly unknown[]) {

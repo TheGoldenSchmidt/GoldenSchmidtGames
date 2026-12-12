@@ -1,10 +1,19 @@
 import { isPlayableMini, miniEligible, miniName, miniPlayerHint, miniPool, PLAYABLE_MINI_IDS, type PlayableMiniId } from "./minigameCatalog";
 
-/** "schulterkampf": the tile of Super Schulterkampf – one fight with three lives (match `schulterkampfvoll`), run like a free minigame. */
-export type MinigameMode = "free-minigame" | "goldenschmidt" | "schulterkampf";
-export const isMinigameMode = (id: unknown): id is MinigameMode => id === "free-minigame" || id === "goldenschmidt" || id === "schulterkampf";
+/**
+ * "schulterkampf": the tile of Super Schulterkampf – one fight with three lives (match `schulterkampfvoll`);
+ * "golden-kombat": the tile of Golden Kombat – one duel (match `goldenkombat`). Both run like a free minigame.
+ */
+export type MinigameMode = "free-minigame" | "goldenschmidt" | "schulterkampf" | "golden-kombat";
+export const isMinigameMode = (id: unknown): id is MinigameMode => id === "free-minigame" || id === "goldenschmidt" || id === "schulterkampf" || id === "golden-kombat";
+/** Modes behind a game tile of their own that always play the same match. */
+const TILE_MINIS: Partial<Record<MinigameMode, PlayableMiniId>> = { schulterkampf: "schulterkampfvoll", "golden-kombat": "goldenkombat" };
 /** The single minigame a mode plays, if it plays a fixed one. */
-export const fixedMini = (mode: MinigameMode, options: MinigameOptions): PlayableMiniId | undefined => mode === "free-minigame" ? options.miniId : mode === "schulterkampf" ? "schulterkampfvoll" : undefined;
+export const fixedMini = (mode: MinigameMode, options: MinigameOptions): PlayableMiniId | undefined => mode === "free-minigame" ? options.miniId : TILE_MINIS[mode];
+/** True for modes with nothing to set: they always play their own match. */
+export const isTileMode = (mode: string) => Object.hasOwn(TILE_MINIS, mode);
+/** Modes that play exactly one match and take its winners (no bets, no points). */
+export const isSingleMatchMode = (mode: string) => mode === "free-minigame" || isTileMode(mode);
 
 /** `classic` keeps the 14 original 3D arenas in the random draw. */
 export interface MinigameOptions { rounds: number; miniId: PlayableMiniId; classic: boolean }

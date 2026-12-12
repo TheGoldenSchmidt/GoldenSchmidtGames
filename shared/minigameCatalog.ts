@@ -16,8 +16,8 @@ export const FIRST_GEN_MATCH_IDS: readonly MatchId[] = ["hooks", "chaosrun", "wi
 export const PARCOURS_RUN_IDS: readonly MatchId[] = COURSE_IDS;
 export const isParcoursRun = (id: unknown): id is MatchId => typeof id === "string" && (PARCOURS_RUN_IDS as readonly string[]).includes(id);
 /** Match games that are only a view of another minigame (Turmsicht = Tank Trouble in 3rd/1st person) are left out. */
-/** Match games with a tile of their own (Super Schulterkampf with three lives): played through their own mode, never drawn or chosen as a minigame. */
-export const STANDALONE_MATCH_IDS: readonly MatchId[] = ["schulterkampfvoll"];
+/** Match games with a tile of their own (Super Schulterkampf with three lives, Golden Kombat): played through their own mode, never drawn or chosen as a minigame. */
+export const STANDALONE_MATCH_IDS: readonly MatchId[] = ["schulterkampfvoll", "goldenkombat"];
 export const NEW_MATCH_IDS: readonly MatchId[] = MATCH_IDS.filter(id => !FIRST_GEN_MATCH_IDS.includes(id) && !VIEW_VARIANT_IDS.includes(id) && !STANDALONE_MATCH_IDS.includes(id));
 export const FIRST_GEN_MINI_IDS: readonly PlayableMiniId[] = [...FIRST_GEN_MATCH_IDS, ...ACTION_MINI_IDS];
 export const PLAYABLE_MINI_IDS: readonly PlayableMiniId[] = [...NEW_MATCH_IDS, ...FIRST_GEN_MINI_IDS];

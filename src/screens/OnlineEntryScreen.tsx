@@ -45,7 +45,8 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", onBack, onJ
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [bots, setBots] = useState(3);
+  const maxBots = Math.min(5, getGame(testGameId).maxPlayers - 1);
+  const [bots, setBots] = useState(Math.min(3, maxBots));
   const [seed, setSeed] = useState("42");
   const [gameId, setGameId] = useState<GameId>(mode === "host" ? "qwixx" : testGameId);
 
@@ -147,7 +148,7 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", onBack, onJ
       </>}
       {mode === "test" && <>
         <p>Du spielst allein gegen Bots. Alles läuft auf diesem Handy, auch ohne Internet, und der Spielstand bleibt hier.</p>
-        <label className="field"><span>Bot-Mitspieler</span><select value={bots} onChange={e => setBots(Number(e.target.value))}>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n} {n === 1 ? "Bot" : "Bots"}</option>)}</select></label>
+        <label className="field"><span>Bot-Mitspieler</span><select value={bots} onChange={e => setBots(Number(e.target.value))}>{Array.from({ length: maxBots }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n} {n === 1 ? "Bot" : "Bots"}</option>)}</select></label>
         <details><summary>Startwert anpassen</summary><label className="field"><span>Startwert für wiederholbare Partien</span><input type="number" min="0" max="4294967295" value={seed} onChange={e => setSeed(e.target.value)} /></label></details>
       </>}
       {!qr && <button className="button button--primary button--wide" disabled={!characterId || loading || (mode === "join" && code.length !== 5) || (mode === "test" && !validSeed)}>

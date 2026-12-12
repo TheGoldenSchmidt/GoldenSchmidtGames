@@ -1,5 +1,5 @@
 import { FIRST_GEN_LABEL, FIRST_GEN_MINI_IDS, miniEligible, miniName, miniPlayerHint, miniPool, NEW_MATCH_IDS, PLAYABLE_MINI_IDS, type PlayableMiniId } from "../../shared/minigameCatalog";
-import { MINIGAME_DEFAULTS, type MinigameMode, type MinigameOptions } from "../../shared/minigameModes";
+import { isTileMode, MINIGAME_DEFAULTS, type MinigameMode, type MinigameOptions } from "../../shared/minigameModes";
 
 /** The classic minigames (first generation: 14 arenas, Hook Wars, Chaos Run, Wippenwerk) can be left out of random draws. */
 export function ClassicToggle({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
@@ -13,8 +13,8 @@ export function MinigameSettings({ mode, value = MINIGAME_DEFAULTS, players, dis
   mode: MinigameMode; value?: MinigameOptions; players: number; disabled: boolean; onChange: (value: MinigameOptions) => void;
 }) {
   const options = { ...MINIGAME_DEFAULTS, ...value };
-  // Super Schulterkampf plays one fixed fight: nothing to set.
-  if (mode === "schulterkampf") return null;
+  // Super Schulterkampf and Golden Kombat play one fixed fight: nothing to set.
+  if (isTileMode(mode)) return null;
   const pool = miniPool(players, options.classic);
   return <fieldset className="settings-fields" aria-label="Minispieloptionen" disabled={disabled}>
     {mode === "free-minigame" ? <>
