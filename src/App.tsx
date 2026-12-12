@@ -370,7 +370,7 @@ export default function App() {
         />
       )}
       {view === "practice-world" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Proberaum wird geladen …</p>}><PracticeWorldScreen characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
-      {view === "figure-gallery" && canDevelop(account?.role) && <Suspense fallback={<p className="iw-note" role="status">Figurengalerie wird geladen …</p>}><FigureGalleryScreen onBack={()=>setView("home")}/></Suspense>}
+      {view === "figure-gallery" && canDevelop(account?.role) && <Suspense fallback={<p className="iw-note" role="status">Figurengalerie wird geladen …</p>}><FigureGalleryScreen admin={account?.role==="admin"} onBack={()=>setView("home")}/></Suspense>}
       {view === "unity" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Unity-Test wird geladen …</p>}><UnityGameScreen game={unityGame} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "local-setup" && (
         <LocalSetupScreen

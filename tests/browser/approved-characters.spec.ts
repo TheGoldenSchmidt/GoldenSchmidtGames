@@ -49,7 +49,7 @@ test("Animierte Figuren stehen in der Auswahl: Porträtkarten, Vorschau auf der 
   }
   await expect(grid.getByRole("button")).toHaveCount(CHARACTERS.length);
   // Design variants live in the developer gallery only.
-  await expect(grid.getByRole("button",{name:"Wikinger Max (Claude)"})).toHaveCount(0);
+  for(const draft of ["Wikinger Max (Claude)","hot Mili (Claude)"])await expect(grid.getByRole("button",{name:draft})).toHaveCount(0);
   await expect(grid.getByRole("button",{name:"Morty Smith"})).toHaveAttribute("aria-pressed","true");
   for(const c of CHARACTERS.filter(c=>c.id.startsWith("rig_")))expect(await grid.locator(`img[src="/characters/${c.id}.png"]`).evaluate((img:HTMLImageElement)=>img.complete?img.naturalWidth:-1),`${c.name}: Vorschaubild`).not.toBe(0);
   expect(errors).toEqual([]);
