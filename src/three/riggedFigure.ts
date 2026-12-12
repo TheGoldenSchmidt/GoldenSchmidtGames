@@ -286,17 +286,89 @@ export interface RiggedFigure {
   /** Ends a running one-shot early and fades back to the loop (e.g. on landing). */
   stopShot(): void;
   update(dt: number): void;
+  /** Shows the chosen looks of an own model that brings some (`looksOf`); others ignore it. */
+  setLook(choice: LookChoice): void;
   dispose(): void;
 }
 
 /**
- * Breasts of own models (bones `BreastL`/`BreastR`): a damped spring each, lagging behind the
- * chest and swinging back (frequency in Hz, damping ratio, largest swing in radians). Damped so
- * strongly that the steps of jogging (3 Hz) and sprinting (4.5 Hz) bounce them without building
- * up; jumps and blows swing further, eased into `maxAngle`. The tip comes from the bone's
- * `spring` extras (its frame), else 10 cm ahead.
+ * Ways an own model can look, from its root's `looks` extras (scripts/assets/build-mili.mjs): groups of options,
+ * the first shown on load. An option shows or hides meshes (by name), moves the base-colour map of materials
+ * (by name; offset in UV: palette copies, images stacked with KHR_texture_transform) and sets colours (linear RGB).
  */
-export const BREAST_SPRING = { hz: 4.2, damping: .5, maxAngle: .32 };
+export interface LookOption { id: string; name: string; swatch?: string; show?: string[]; hide?: string[]; maps?: Record<string, [number, number]>; colors?: Record<string, [number, number, number]> }
+export interface LookGroup { id: string; name: string; options: LookOption[] }
+/** Chosen option per look group; a group left out shows its first option. */
+export type LookChoice = Record<string, string>;
+/** The looks a model brings (none for most). */
+export function looksOf(model: T.Object3D): LookGroup[] {
+  let looks: LookGroup[] = [];
+  model.traverse(o => { if (Array.isArray(o.userData.looks)) looks = o.userData.looks as LookGroup[]; });
+  return looks;
+}
+/**
+ * Applies looks to a figure's model. Materials a look changes become the figure's own copies (`owned`), their maps
+ * copies that share the image, so the loaded file and other figures keep theirs.
+ */
+function looker(model: T.Object3D, owned: { materials: T.Material[]; textures: T.Texture[] }): ((choice: LookChoice) => void) | undefined {
+  const looks = looksOf(model);
+  if (!looks.length) return undefined;
+  const meshes = new Map<string, T.Mesh>(), byMaterial = new Map<string, T.Mesh[]>();
+  model.traverse(o => {
+    const mesh = o as T.Mesh;
+    if (!mesh.isMesh) return;
+    const name = (mesh.material as T.Material).name;
+    meshes.set(mesh.name, mesh); byMaterial.set(name, [...(byMaterial.get(name) ?? []), mesh]);
+  });
+  const own = new Map<string, T.MeshStandardMaterial>();
+  for (const name of new Set(looks.flatMap(g => g.options.flatMap(o => [...Object.keys(o.maps ?? {}), ...Object.keys(o.colors ?? {})])))) {
+    const users = byMaterial.get(name);
+    if (!users) continue;
+    const material = (users[0].material as T.MeshStandardMaterial).clone();
+    if (material.map) { material.map = material.map.clone(); owned.textures.push(material.map); }
+    owned.materials.push(material); own.set(name, material);
+    for (const mesh of users) mesh.material = material;
+  }
+  return choice => {
+    for (const group of looks) {
+      const option = group.options.find(o => o.id === choice[group.id]) ?? group.options[0];
+      for (const name of option.hide ?? []) { const mesh = meshes.get(name); if (mesh) mesh.visible = false; }
+      for (const name of option.show ?? []) { const mesh = meshes.get(name); if (mesh) mesh.visible = true; }
+      for (const [name, offset] of Object.entries(option.maps ?? {})) own.get(name)?.map?.offset.fromArray(offset);
+      for (const [name, rgb] of Object.entries(option.colors ?? {})) own.get(name)?.color.setRGB(rgb[0], rgb[1], rgb[2], T.LinearSRGBColorSpace);
+    }
+  };
+}
+
+/**
+ * Breasts of own models (bones `BreastL`/`BreastR`): a damped spring each, lagging behind the
+ * chest and swinging back (frequency in Hz, damping ratio, largest swing in radians). Soft and
+ * lightly damped, so each step of jogging and sprinting bounces them visibly (Mili: about 3.5 cm
+ * at the front); damped enough that the steps do not build up; jumps and blows swing further,
+ * eased into `maxAngle`. The tip comes from the bone's `spring` extras (its frame), else 10 cm ahead.
+ */
+export const BREAST_SPRING = { hz: 3, damping: .38, maxAngle: .38 };
+
+/**
+ * Helper bones that turn part of the way with another bone (`follow` extras: { bone, share }; both under the same
+ * parent): Mili's GluteL/R turn two thirds as far as each thigh, so the bottom bends gently with a step. Part of the body
+ * animation (also with reduced motion); call after the animation pose each frame.
+ */
+export function followers(model: T.Object3D): (() => void) | undefined {
+  const pairs: { bone: T.Bone; target: T.Bone; share: number; rest: T.Quaternion; from: T.Quaternion }[] = [];
+  model.traverse(o => {
+    const follow = o.userData.follow as { bone?: string; share?: number } | undefined, target = follow?.bone ? model.getObjectByName(follow.bone) as T.Bone | undefined : undefined;
+    if ((o as T.Bone).isBone && target?.isBone) pairs.push({ bone: o as T.Bone, target, share: follow?.share ?? .5, rest: o.quaternion.clone(), from: target.quaternion.clone().invert() });
+  });
+  if (!pairs.length) return undefined;
+  const turn = new T.Quaternion(), part = new T.Quaternion();
+  return () => {
+    for (const p of pairs) {
+      turn.copy(p.from).multiply(p.target.quaternion);
+      p.bone.quaternion.copy(p.rest).multiply(part.identity().slerp(turn, p.share));
+    }
+  };
+}
 
 /**
  * The springs of a model's breast bones, or none. Call after the animation pose each frame;
@@ -792,10 +864,13 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   let id: FigureId = isLabFigure(chosen) ? chosen : riggedIdFor(chosen, slot), spec = FIGURE_SPECS[id];
   // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
   if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = FIGURE_SPECS[id]; }
-  const group = new T.Group(), materials: T.Material[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
+  const group = new T.Group(), materials: T.Material[] = [], textures: T.Texture[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
   const { model, pelvis } = own ? buildOwn(own, spec as Own) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
   mergeStatic(model);
   group.add(model); group.userData.characterId = id;
+  // Own models with looks start with the first of each.
+  const look = own ? looker(model, { materials, textures }) : undefined;
+  look?.({});
 
   const mixer = new T.AnimationMixer(model), actions = new Map<string, T.AnimationAction>();
   // Own models map game states to their clip names, unless a style names its clips by state.
@@ -823,8 +898,8 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   model.position.y -= (bounds.isEmpty() ? 0 : bounds.min.y) * height / tall;
   if (measure !== loopAction("idle")) { measure.stop(); mixer.uncacheAction(measure.getClip()); }
   loopAction("idle").play(); mark();
-  // Breasts swing along (decoration: rigid with reduced motion, the body animation stays).
-  const springs = reducedMotion() ? undefined : breastSprings(model);
+  // Breasts swing along (decoration: rigid with reduced motion, the body animation stays); helper bones follow always.
+  const springs = reducedMotion() ? undefined : breastSprings(model), follow = followers(model);
 
   const fadeTo = (next: T.AnimationAction, from?: T.AnimationAction) => { next.reset().setEffectiveWeight(1).fadeIn(FADE).play(); if (from && from !== next) from.fadeOut(FADE); };
   mixer.addEventListener("finished", event => {
@@ -856,8 +931,9 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
       fadeTo(loopAction(loop), ended); mark();
     },
     // Body animations explain actions (running, being hit), so they also run with reduced motion.
-    update(dt) { mixer.update(dt); springs?.(dt); },
-    dispose() { mixer.stopAllAction(); materials.forEach(m => m.dispose()); }
+    update(dt) { mixer.update(dt); follow?.(); springs?.(dt); },
+    setLook(choice) { look?.(choice); },
+    dispose() { mixer.stopAllAction(); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); }
   };
 }
 

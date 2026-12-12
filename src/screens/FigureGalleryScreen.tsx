@@ -3,10 +3,10 @@ import { RIGGED_CHARACTERS, characterPortrait } from "../../shared/characters";
 import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { RIGGED_LOOPS, RIGGED_SHOTS, animationName } from "../figures/riggedAnimations";
-import { ADMIN_ONLY, BASE_HUMANS, FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LoopState, type OneShot } from "../three/riggedFigure";
+import { ADMIN_ONLY, BASE_HUMANS, FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LookChoice, type LoopState, type OneShot } from "../three/riggedFigure";
 import { loadAnimationStyle, stylesOf, type AnimationStyle } from "../three/animationStyles";
 import { PLAYER_COLORS } from "../three/sceneKit";
-import { ZOOM_MAX, clipDurations, createFigureGallery, type FigureStats, type GalleryView } from "../three/figureGallery";
+import { ZOOM_MAX, clipDurations, createFigureGallery, figureLooks, type FigureStats, type GalleryView } from "../three/figureGallery";
 import "../styles/figureGallery.css";
 
 /** Designed figures first (MC Goldie, Lil Schmidt, …), then design variants (gallery only; `ADMIN_ONLY` for admins), then the six base humans. */
@@ -26,6 +26,8 @@ const portraitOf = (id: FigureId) => isLabFigure(id) ? `/characters/lab/${id}.pn
 const ZOOM_STEP = 1.8;
 const clampZoom = (value: number) => { const zoom = Math.min(ZOOM_MAX, Math.max(1, value)); return zoom < 1.03 ? 1 : zoom; };
 const seconds = (value: number) => value < .1 ? "Pose" : `${value.toFixed(1).replace(".", ",")} s`;
+/** Every look group at its first option (the file's own look). */
+const FIRST_LOOK: LookChoice = {};
 
 /** The animations a figure brings in a style: game state, clip name in its file and the file. */
 function animationsOf(id: FigureId, style?: AnimationStyle) {
@@ -71,6 +73,8 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   const [sets, setSets] = useState<Record<string, ClipSet>>({});
   const [styleLoad, setStyleLoad] = useState<{ id: string; failed: boolean }>();
   const [shot, setShot] = useState<{ clip: OneShot; seq: number }>();
+  // Looks per figure (Mili: clothes, colour, hair colour); they stay when another figure is picked and back.
+  const [looks, setLooks] = useState<Partial<Record<FigureId, LookChoice>>>({});
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [angle, setAngle] = useState(.35);
@@ -88,7 +92,8 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   // A style from a file shows once its file is loaded (each figure has its own); until then the model's own clips.
   const styles = stylesOf(id), chosen = styles.find(s => s.id === styleId);
   const style = chosen && (!chosen.file || sets[chosen.file]) ? chosen : styles[0], clips = style?.file ? sets[style.file] : undefined;
-  view.current = { id, color: PLAYER_COLORS[color], loop, style: style?.id ?? "", clips, shot: shot?.clip, shotSeq: shots.current, angle, dragging: Boolean(drag.current || pinch.current), reduce, zoom, lift, paused, speed };
+  const look = looks[id] ?? FIRST_LOOK;
+  view.current = { id, color: PLAYER_COLORS[color], loop, style: style?.id ?? "", clips, shot: shot?.clip, shotSeq: shots.current, look, angle, dragging: Boolean(drag.current || pinch.current), reduce, zoom, lift, paused, speed };
 
   useEffect(() => { if (zoom === 1) setLift(0); }, [zoom]);
   useEffect(() => {
@@ -110,6 +115,8 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   }, [mode === "flat"]);
 
   const name = nameOf(id), live = mode === "ready", animations = animationsOf(id, style), durations = live ? clipDurations(id, clips) : {};
+  const lookGroups = live ? figureLooks(id) : [];
+  const dress = (group: string, option: string) => setLooks(all => ({ ...all, [id]: { ...all[id], [group]: option } }));
   const playing = shot ? animationName(shot.clip, animations.shots.find(s => s.state === shot.clip)?.clip) : animationName(loop, animations.loops.find(l => l.state === loop)?.clip);
   const available = (clip: string) => live && clip in durations;
   // Another figure or style may not have the running state (own models bring fewer clips): it starts standing.
@@ -229,6 +236,22 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
             </button></li>)}
           </ul>
         </section>
+
+        {lookGroups.length > 0 && <section className="iw-card figure-card">
+          <h2 className="iw-plank iw-card__title">Aussehen</h2>
+          {lookGroups.map(group => {
+            const chosen = group.options.find(o => o.id === look[group.id]) ?? group.options[0], swatches = group.options.every(o => o.swatch);
+            return <div key={group.id} className="figure-look">
+              <h3>{group.name}{swatches && <> <small>{chosen.name}</small></>}</h3>
+              <div className={swatches ? "figure-colors figure-colors--looks" : "figure-styles"} role="group" aria-label={group.name}>
+                {group.options.map(option => swatches
+                  ? <button key={option.id} className="figure-color" aria-label={option.name} aria-pressed={option.id === chosen.id} onClick={() => dress(group.id, option.id)}
+                    style={{ "--swatch": option.swatch } as CSSProperties}/>
+                  : <button key={option.id} className="figure-style" aria-pressed={option.id === chosen.id} onClick={() => dress(group.id, option.id)}>{option.name}</button>)}
+              </div>
+            </div>;
+          })}
+        </section>}
 
         <section className="iw-card figure-card">
           <h2 className="iw-plank iw-card__title">Spielerfarbe</h2>

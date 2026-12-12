@@ -1,6 +1,6 @@
 import * as T from "three";
 import { SceneKit } from "./sceneKit";
-import { FIGURE_SPECS, OWN_SHOTS, characterKit, riggedFigure, type ClipSet, type FigureId, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
+import { FIGURE_SPECS, OWN_SHOTS, characterKit, looksOf, riggedFigure, type ClipSet, type FigureId, type LookChoice, type LookGroup, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
 
 /** What the gallery shows; read every frame. A new `shotSeq` starts `shot` once. */
 export interface GalleryView {
@@ -8,6 +8,8 @@ export interface GalleryView {
   /** Animation style (see animationStyles.ts) and its loaded clips; no clips: the model's own. */
   style: string; clips?: ClipSet;
   shot?: OneShot; shotSeq: number;
+  /** Chosen looks of a figure that brings some (`figureLooks`); changes show without restarting the animation. */
+  look: LookChoice;
   /** Turn of the figure in radians; eased towards unless `reduce` or `dragging`. */
   angle: number; dragging: boolean; reduce: boolean;
   /** Magnification 1 … ZOOM_MAX: closer in, the camera aims from the middle of the body towards the face. */
@@ -22,13 +24,19 @@ const BODY_Y = .76, ABOVE = .34;
 /** Closest camera distance for a human head; bigger heads keep about twice their height. */
 const NEAR = .58;
 
-/** Draw load and skeleton of the shown figure; own models also name their bones (parent first). */
+/** Draw load (what shows: meshes a look hides do not count) and skeleton of the shown figure; own models also name their bones (parent first). */
 export interface FigureStats { triangles: number; bones: number; meshes: number; boneNames?: string[] }
 
 /** Clip lengths of a figure in seconds, by clip name (after `loadCharacterKit()` with the figure); `set` for another style. */
 export function clipDurations(id: FigureId, set?: ClipSet): Record<string, number> {
   const spec = FIGURE_SPECS[id], clips = spec.kind === "own" ? set?.clips ?? characterKit().own[spec.file]?.clips ?? [] : characterKit().clips;
   return Object.fromEntries(clips.map(clip => [clip.name, clip.duration]));
+}
+
+/** The looks a figure brings (Mili: clothes, colour, hair colour); none for most. After `loadCharacterKit()` with the figure. */
+export function figureLooks(id: FigureId): LookGroup[] {
+  const spec = FIGURE_SPECS[id], model = spec.kind === "own" ? characterKit().own[spec.file]?.scene : undefined;
+  return model ? looksOf(model) : [];
 }
 
 /** Developer gallery: one rigged figure on a small floating island, transparent over the stage's CSS sky. */
@@ -52,8 +60,22 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   let headBone: T.Object3D | undefined, faceAbove = 0, near = NEAR, face = 1.45, zoom = read().zoom, lift = read().lift;
   const headY = () => headBone ? headBone.getWorldPosition(new T.Vector3()).y + faceAbove : face;
   const hipHeight = () => hips!.getWorldPosition(new T.Vector3()).y;
-  let durations: Record<string, number> = {}, mapped = false;
+  let durations: Record<string, number> = {}, mapped = false, stats: FigureStats = { triangles: 0, bones: 0, meshes: 0 }, dressed = "";
   const key = (view: GalleryView) => `${view.id}/${view.color}/${FIGURE_SPECS[view.id].kind === "own" ? view.style : ""}`;
+
+  /** Shows the chosen looks (`data-look`: the option shown per group) and sends the draw load of what shows. */
+  function dress(view: GalleryView) {
+    figure!.setLook(view.look); dressed = JSON.stringify(view.look);
+    host.dataset.look = figureLooks(view.id).map(group => `${group.id}=${(group.options.find(o => o.id === view.look[group.id]) ?? group.options[0]).id}`).join(" ");
+    stats = { ...stats, triangles: 0, meshes: 0 };
+    figure!.group.traverseVisible(o => {
+      const mesh = o as T.Mesh;
+      if (!mesh.isMesh) return;
+      const geometry = mesh.geometry;
+      stats.meshes++; stats.triangles += (geometry.index?.count ?? geometry.attributes.position.count) / 3;
+    });
+    events.onStats(stats);
+  }
 
   function build(view: GalleryView) {
     // A one-shot that was running ends with its figure.
@@ -69,18 +91,12 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     shown = key(view); loop = undefined; shotLeft = 0; seq = view.shotSeq;
     durations = clipDurations(view.id, set); mapped = own && !set?.byState;
     host.dataset.character = view.id; host.dataset.shot = ""; host.dataset.style = own ? view.style : "";
-    const stats: FigureStats = { triangles: 0, bones: 0, meshes: 0 };
-    figure.group.traverse(o => {
-      const mesh = o as T.Mesh;
-      if (!mesh.isMesh) return;
-      const geometry = mesh.geometry;
-      stats.meshes++; stats.triangles += (geometry.index?.count ?? geometry.attributes.position.count) / 3;
-    });
+    stats = { triangles: 0, bones: 0, meshes: 0 };
     // Skeleton: every joint below "root" (built figures carry it as plain nodes, humans as bones); own models: their bones.
     const root = figure.group.getObjectByName("root");
     if (root) root.traverse(o => { if (!(o as T.Mesh).isMesh) stats.bones++; });
     else { stats.boneNames = []; figure.group.traverse(o => { if ((o as T.Bone).isBone) { stats.bones++; stats.boneNames!.push(o.name); } }); }
-    events.onStats(stats);
+    dress(view);
     figure.group.updateMatrixWorld(true);
     hips = figure.group.getObjectByName("pelvis") ?? figure.group.getObjectByName("Hips"); rest = hips ? hipHeight() : 0; rise = 0;
     const kind = FIGURE_SPECS[view.id].kind, built = kind === "robot" || kind === "monster";
@@ -98,6 +114,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     const view = read(), dt = Math.min(.1, Math.max(0, (now - last) / 1000)), step = view.paused ? 0 : dt * view.speed;
     last = now;
     if (key(view) !== shown) build(view);
+    else if (JSON.stringify(view.look) !== dressed) dress(view);
     const fig = figure!;
     if (view.loop !== loop) { fig.setLoop(view.loop); loop = view.loop; host.dataset.loop = view.loop; }
     if (view.shotSeq !== seq) {
@@ -128,7 +145,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   return {
     dispose() {
       cancelAnimationFrame(frame); figure?.dispose(); kit.dispose();
-      for (const name of ["character", "loop", "shot", "style", "zoom"]) delete host.dataset[name];
+      for (const name of ["character", "loop", "shot", "style", "zoom", "look"]) delete host.dataset[name];
     }
   };
 }

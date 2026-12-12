@@ -206,8 +206,8 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(page.locator(".figure-facts")).toContainText("nur für Admins");
   await expect(page.locator(".figure-facts")).toContainText("Codex’ Fassung");
   await expect(page.locator(".figure-facts")).toContainText("Hazel Hair");
-  await expect(page.locator(".figure-facts")).toContainText("29 Knochen");
-  for (const bone of ["Root", "BreastL", "BreastR"]) await expect(page.locator(".figure-bones")).toContainText(bone);
+  await expect(page.locator(".figure-facts")).toContainText("31 Knochen");
+  for (const bone of ["Root", "BreastL", "BreastR", "GluteL", "GluteR"]) await expect(page.locator(".figure-bones")).toContainText(bone);
   await expect(styles.getByRole("button")).toHaveText(["Claude", "Quaternius"]);
   await styles.getByRole("button", { name: "Claude" }).tap();
   await expect(stage).toHaveAttribute("data-style", "claude");
@@ -222,6 +222,32 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await page.screenshot({ path: info.outputPath("galerie-mili-gesicht.png") });
   for (let tap = 0; tap < 3; tap++) await zoomOut.tap();
   await expect(stage).toHaveAttribute("data-zoom", "1.00");
+  // Her looks: dress or bikini, the colours for both, brown or blond hair; the animation keeps running. Each outfit
+  // stays within the phone budget (the stats count only what shows).
+  const looks = page.locator(".figure-card").filter({ has: page.getByRole("heading", { name: "Aussehen" }) });
+  const triangles = async () => Number(((await page.locator(".figure-facts").textContent()) ?? "").match(/([\d.]+) Dreiecke/)?.[1].replace(/\./g, ""));
+  await expect(looks.getByRole("group", { name: "Kleidung" }).getByRole("button")).toHaveText(["Kleid", "Bikini"]);
+  await expect(looks.getByRole("group", { name: "Haarfarbe" }).getByRole("button")).toHaveText(["Braun", "Blond"]);
+  await expect(looks.getByRole("group", { name: "Farbe", exact: true }).getByRole("button")).toHaveCount(7);
+  await expect(stage).toHaveAttribute("data-look", "kleidung=kleid farbe=mandarine haar=braun");
+  const inDress = await triangles();
+  expect(inDress).toBeLessThanOrEqual(45000);
+  await looks.getByRole("button", { name: "Bikini" }).tap();
+  await looks.getByRole("button", { name: "Pink" }).tap();
+  await looks.getByRole("button", { name: "Blond" }).tap();
+  await expect(stage).toHaveAttribute("data-look", "kleidung=bikini farbe=pink haar=blond");
+  await expect(looks.getByRole("button", { name: "Pink" })).toHaveAttribute("aria-pressed", "true");
+  await expect(looks.getByRole("heading", { name: /^Farbe/ })).toContainText("Pink");
+  await expect(stage).toHaveAttribute("data-loop", "jog");
+  await expect.poll(triangles).not.toBe(inDress);
+  expect(await triangles()).toBeLessThanOrEqual(45000);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath("galerie-mili-bikini.png") });
+  await looks.screenshot({ path: info.outputPath("galerie-mili-aussehen.png") });
+  await looks.getByRole("button", { name: "Kleid" }).tap();
+  await looks.getByRole("button", { name: "Blau" }).tap();
+  await expect(stage).toHaveAttribute("data-look", "kleidung=kleid farbe=blau haar=blond");
+  await expect.poll(triangles).toBe(inDress);
   await styles.getByRole("button", { name: "Quaternius" }).tap();
   await expect(stage).toHaveAttribute("data-style", "quaternius");
   await expect(page.locator(".figure-clip")).toHaveCount(23);
@@ -233,6 +259,8 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-character", "lab_mili_codex", { timeout: 30000 });
   await expect(styles).toHaveCount(0);
   await expect(page.locator(".figure-facts")).toContainText("61 Knochen");
+  await expect(page.getByRole("heading", { name: "Aussehen" })).toHaveCount(0);
+  await expect(stage).toHaveAttribute("data-look", "");
   await expect(page.locator(".figure-facts")).toContainText("Hazel Hair");
   await expect(page.locator(".figure-facts")).toContainText("nur für Admins");
   await expect(page.locator(".figure-clip:disabled strong")).toHaveText(["In der Luft", "Absprung", "Landung", "Hintern zeigen"]);
