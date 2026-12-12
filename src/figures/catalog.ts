@@ -1,4 +1,4 @@
-import {characterId,isRiggedCharacter,type CharacterId,type ClassicCharacterId} from "../../shared/characters";
+import {characterId,isAdminCharacter,isRiggedCharacter,type CharacterId,type ClassicCharacterId} from "../../shared/characters";
 import type {Animations,FigureDef} from "./types";
 import {resolveFigure} from "./resolve";
 import defaults from "./data/animations.json";
@@ -18,9 +18,9 @@ const loaders:Record<ClassicCharacterId,()=>Promise<{default:unknown}>>={
   alpha_korvo:()=>import("./data/figures/alpha_korvo.json",{with:{type:"json"}})
 };
 const cache=new Map<ClassicCharacterId,FigureDef>(),pending=new Map<ClassicCharacterId,Promise<FigureDef>>();
-/** Lädt eine Figur: klassische Figurendaten oder (für animierte Figuren) das gemeinsame Figuren-Kit, bei eigenen Modellen samt Modelldatei. */
+/** Lädt eine Figur: klassische Figurendaten oder (für Skelettfiguren und Admin-Entwürfe) das gemeinsame Figuren-Kit, bei eigenen Modellen samt Modelldatei. */
 export function loadFigure(id:CharacterId):Promise<unknown>{
-  if(isRiggedCharacter(id))return import("../three/riggedFigure").then(m=>m.loadCharacterKit([id]));
+  if(isRiggedCharacter(id)||isAdminCharacter(id))return import("../three/riggedFigure").then(m=>m.loadCharacterKit([id]));
   const cached=cache.get(id);if(cached)return Promise.resolve(cached);
   const current=pending.get(id);if(current)return current;
   const loader=loaders[id];if(!loader)return Promise.reject(new Error(`Figur nicht verfügbar: ${id}`));

@@ -34,12 +34,29 @@ export const RIGGED_CHARACTERS = [
   {id:"rig_sonnenschmied",name:"TheGoldenSchmidt",color:"#c99a51"}
 ] as const;
 export const CHARACTERS = [...CLASSIC_CHARACTERS, ...RIGGED_CHARACTERS] as const;
+/**
+ * Entwürfe aus der Figurengalerie, die nur Admins in der Figurenwahl sehen (Aussehen: `LAB_FIGURES` in
+ * src/three/riggedFigure.ts, Modelle in models/lab/, Porträts in characters/lab/). Nicht in `CHARACTERS`:
+ * Bots, Zufallswahl und Ersatzfiguren nehmen sie nie. `credit` nennt fremde Teile, die eine Namensnennung verlangen.
+ */
+export const ADMIN_CHARACTERS = [
+  {id:"lab_mili",name:"hot Mili (Claude)",color:"#f08a3a",credit:"Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0)"},
+  {id:"lab_mili_codex",name:"hot Mili (Codex)",color:"#e2683c",credit:"Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0)"}
+] as const;
 export type ClassicCharacterId=typeof CLASSIC_CHARACTERS[number]["id"];
 export type RiggedCharacterId=typeof RIGGED_CHARACTERS[number]["id"];
 export const isRiggedCharacter=(id:unknown):id is RiggedCharacterId=>typeof id==="string"&&RIGGED_CHARACTERS.some(c=>c.id===id);
-export type CharacterId=typeof CHARACTERS[number]["id"];
-export const isCharacterId=(id:unknown):id is CharacterId=>typeof id==="string"&&CHARACTERS.some(c=>c.id===id);
+export type AdminCharacterId=typeof ADMIN_CHARACTERS[number]["id"];
+export const isAdminCharacter=(id:unknown):id is AdminCharacterId=>typeof id==="string"&&ADMIN_CHARACTERS.some(c=>c.id===id);
+/** Jede Figur, die ein Raum annimmt: die freigegebenen und die Admin-Entwürfe. */
+export type CharacterId=typeof CHARACTERS[number]["id"]|AdminCharacterId;
+export const isCharacterId=(id:unknown):id is CharacterId=>typeof id==="string"&&(CHARACTERS.some(c=>c.id===id)||isAdminCharacter(id));
+/** Die Figuren einer Figurenwahl: alle freigegebenen, für Admins dahinter die Admin-Entwürfe. */
+export const selectableCharacters=(admin:boolean)=>admin?[...CHARACTERS,...ADMIN_CHARACTERS]:CHARACTERS;
+/** Darf diese Person die Figur wählen (Admin-Entwürfe nur Admins)? */
+export const isSelectableCharacter=(id:unknown,admin:boolean):id is CharacterId=>isCharacterId(id)&&(admin||!isAdminCharacter(id));
+export const characterEntry=(id:unknown)=>[...CHARACTERS,...ADMIN_CHARACTERS].find(c=>c.id===id);
 export const characterId=(id:unknown,index=0):CharacterId=>isCharacterId(id)?id:CHARACTERS[index%CHARACTERS.length].id;
-export const characterName=(id:unknown)=>CHARACTERS.find(c=>c.id===id)?.name??"Figur wählen";
-export const characterPortrait=(id:CharacterId)=>`/characters/${id}.png`;
+export const characterName=(id:unknown)=>characterEntry(id)?.name??"Figur wählen";
+export const characterPortrait=(id:CharacterId)=>isAdminCharacter(id)?`/characters/lab/${id}.png`:`/characters/${id}.png`;
 export const randomCharacter=(random:()=>number=Math.random):CharacterId=>CHARACTERS[Math.min(CHARACTERS.length-1,Math.max(0,Math.floor(random()*CHARACTERS.length)))].id;

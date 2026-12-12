@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { CHARACTERS, isCharacterId, type CharacterId } from "../../shared/characters";
-import { GameGallery, CharacterGallery } from "../components/RoomGalleries";
+import { useContext, useEffect, useRef, useState } from "react";
+import { isSelectableCharacter, selectableCharacters, type CharacterId } from "../../shared/characters";
+import { AdminFigures, GameGallery, CharacterGallery } from "../components/RoomGalleries";
 import { MenuIcon } from "../components/MenuIcon";
 import { getGame } from "../../shared/games";
 import type { Ack, GameId, GuestProfile, RoomState } from "../../shared/types";
@@ -51,7 +51,9 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", onBack, onJ
 
   const active = useRef(true);
   const invitationCode = useRef("");
-  const characterId = isCharacterId(profile.characterId) ? profile.characterId : undefined;
+  // A saved admin draft counts only for admins; everyone else chooses again.
+  const admin = useContext(AdminFigures);
+  const characterId = isSelectableCharacter(profile.characterId, admin) ? profile.characterId : undefined;
   const title = mode === "host" ? "Raum erstellen" : mode === "join" ? "Raum beitreten" : getGame(gameId).name;
   const validSeed = seed !== "" && Number.isInteger(Number(seed)) && Number(seed) >= 0 && Number(seed) <= 0xffffffff;
 
@@ -126,8 +128,8 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", onBack, onJ
       <label className="local-character-field entry-character">
         <CharacterAvatar id={characterId} decorative />
         <span>Deine Spielfigur<select value={characterId ?? ""} disabled={loading || pairing} onChange={event => {
-          if (isCharacterId(event.target.value)) onCharacterChange(event.target.value);
-        }}><option value="" disabled>Figur wählen</option>{CHARACTERS.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></span>
+          if (isSelectableCharacter(event.target.value, admin)) onCharacterChange(event.target.value);
+        }}><option value="" disabled>Figur wählen</option>{selectableCharacters(admin).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></span>
       </label>}
       {mode === "host" && <fieldset className="hosting-choice" disabled={loading}>
         <legend>Wo spielt ihr?</legend>

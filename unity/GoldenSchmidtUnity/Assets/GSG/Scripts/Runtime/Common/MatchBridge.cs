@@ -9,6 +9,7 @@ namespace GSG
     /// <summary>`role` "host": this scene simulates for the room (pilot "Unity · Host rechnet"), otherwise it draws. `resume`: last report for a reloaded host.</summary>
     [Serializable] public class OnlineSetup { public string type, game, view, viewer, role, resume; public bool reduced, sound; public int startIn; public OnlinePlayer[] players; }
     [Serializable] class OnlineEnvelope { public string type; }
+    [Serializable] class OnlineSnapTime { public double time; public bool done; }
     /// <summary>One event of the room (kind, short text, player ids) for sounds, toasts and effects.</summary>
     [Serializable] public class OnlineEvent { public int seq; public string kind, text; public string[] ids; }
     [Serializable] class OnlineAim { public float x, y; }
@@ -62,6 +63,19 @@ namespace GSG
         static readonly OnlineInput lastInput = new();
         static float lastInputAt = -1f;
 
+        // Playout buffer: snapshots arrive unevenly over Wi-Fi; drawing them at the room's own pace keeps
+        // the interpolation smooth. Each snapshot is held until local time reaches its room time plus the
+        // fastest arrival seen lately plus a delay that covers the recent arrival spread (at most MaxDelay).
+        // Not for scenes that predict the own figure (Floor is Lava, Super Schulterkampf): they need every snapshot at once.
+        const double MaxDelay = 90.0, Window = 2500.0;
+        static readonly System.Collections.Generic.HashSet<string> Unbuffered = new() { "lava", "schulterkampf" };
+        readonly System.Collections.Generic.Queue<(double due, string json)> queue = new();
+        readonly System.Collections.Generic.List<(double at, double offset)> arrivals = new();
+        double lastSnapTime = double.NegativeInfinity, delay;
+        /// <summary>Current extra delay of the playout buffer in ms (0 without buffering).</summary>
+        public static double PlayoutDelay => instance ? instance.delay : 0.0;
+        static double Now => Time.realtimeSinceStartupAsDouble * 1000.0;
+
         public static void Create()
         {
             if (instance) return;
@@ -92,6 +106,7 @@ namespace GSG
                     Setup = setup;
                     game = null;
                     pending = null;
+                    ResetBuffer();
                     Fx.Reduced = setup.reduced || AppLink.ReducedMotion;
                     // Unity plays the match sounds (the app stays quiet); no music, like the app's matches.
                     Sfx.SfxOn = setup.sound;
@@ -100,7 +115,7 @@ namespace GSG
                     SceneManager.LoadScene(scene);
                     break;
                 case "snap":
-                    if (game != null) game.OnSnapshot(json); else pending = json;
+                    Buffer(json);
                     break;
                 case "inputs":
                     (game as IOnlineInputs)?.OnInputs(json);
@@ -119,10 +134,51 @@ namespace GSG
                 case "idle":
                     game = null;
                     pending = null;
+                    ResetBuffer();
                     Application.targetFrameRate = 4;
                     break;
             }
         }
+
+        void Deliver(string json) { if (game != null) game.OnSnapshot(json); else pending = json; }
+
+        void ResetBuffer() { queue.Clear(); arrivals.Clear(); lastSnapTime = double.NegativeInfinity; delay = 0.0; }
+
+        void Buffer(string json)
+        {
+            var stamp = JsonUtility.FromJson<OnlineSnapTime>(json);
+            // Not buffered: no scene yet, predicting scenes, the host's own pilot, and the last snapshot.
+            if (game == null || Setup == null || Unbuffered.Contains(Setup.game) || Host || stamp == null || stamp.done)
+            {
+                while (queue.Count > 0) Deliver(queue.Dequeue().json);
+                Deliver(json);
+                return;
+            }
+            double now = Now;
+            // A jump back (new round on the room's clock) starts the measurement over.
+            if (stamp.time < lastSnapTime - 1000.0) { while (queue.Count > 0) Deliver(queue.Dequeue().json); arrivals.Clear(); }
+            lastSnapTime = stamp.time;
+            arrivals.Add((now, now - stamp.time));
+            arrivals.RemoveAll(a => now - a.at > Window);
+            double fastest = double.PositiveInfinity;
+            foreach (var a in arrivals) fastest = Math.Min(fastest, a.offset);
+            // Spread: 90th percentile of how much later than the fastest the snapshots arrived.
+            var late = new System.Collections.Generic.List<double>(arrivals.Count);
+            foreach (var a in arrivals) late.Add(a.offset - fastest);
+            late.Sort();
+            double spread = late.Count >= 5 ? Math.Min(MaxDelay, late[(int)(late.Count * 0.9)]) : 0.0;
+            // Grows at once, shrinks slowly (no visible speed-up after a single hiccup).
+            delay = spread > delay ? spread : delay + (spread - delay) * 0.05;
+            queue.Enqueue((stamp.time + fastest + delay, json));
+            Release(now);
+        }
+
+        void Release(double now)
+        {
+            while (queue.Count > 0 && (queue.Peek().due <= now || queue.Count > 6)) Deliver(queue.Dequeue().json);
+        }
+
+        void Update() { if (queue.Count > 0) Release(Now); }
 
         /// <summary>A game scene is ready: it gets the newest snapshot that arrived while it loaded.</summary>
         public static void Register(IOnlineMatch match)

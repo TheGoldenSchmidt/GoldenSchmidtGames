@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { riggedFigure, withStand, type CharacterKit } from "../src/three/riggedFigure";
+import { riggedFigure, texturedModel, type CharacterKit } from "../src/three/riggedFigure";
 
 export async function checkSonnenschmied(id: string, file: string) {
   const bytes = await readFile(new URL(`../public/models/${file}.glb`, import.meta.url));
@@ -38,7 +38,7 @@ export async function checkSonnenschmied(id: string, file: string) {
     for(let i=0;i<w.count;i++)assert.ok(Math.abs(w.getX(i)+w.getY(i)+w.getZ(i)+w.getW(i)-1)<1e-5);
   });
   assert.ok(triangles<=45000,`${triangles} Dreiecke`);
-  const model={scene:gltf.scene,clips:withStand(gltf.animations),materials:{}};
+  const model = texturedModel(gltf.scene, gltf.animations);
   const kit={own:{[file]:model}} as unknown as CharacterKit;
   const fig=riggedFigure(kit,id,0,0xff0000,1.65);
   assert.equal(fig.group.userData.characterId,id);

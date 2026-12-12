@@ -6,6 +6,7 @@ Register: `shared/characters.ts`. Neue Modelle nur nach ausdrücklicher Freigabe
 | --- | --- |
 | Animiert | Jonas, Amara, Malik, Lena, Erik, Zoe; MC Goldie, Lil Schmidt, Kiki Komet; Bolt, Glubschi; Wikinger Max; TheGoldenSchmidt (Sonnenschmied) |
 | Klassisch | Die 13 ausgewählten `alpha_*`-Modelle; The Coon einmal. Originale aus PC_Fighters unverändert, Kopien mit Herkunfts-Hashes. |
+| Nur Admins | hot Mili (Claude), hot Mili (Codex): Entwürfe aus der Figurengalerie (`ADMIN_CHARACTERS`). Nur Admins sehen sie in der Figurenwahl; Mitspieler sehen sie im Raum. Nie Bot, Zufallswahl oder Ersatzfigur, in Unity ein Basismensch. |
 
 Sechs Basismenschen bleiben in Unterwäsche in Spielerfarbe. MC Goldie: Oversize-Hoodie in Spielerfarbe, dunkle weite Jeans, Sneaker, Cap, Sonnenbrille, schwere Goldkette mit G. Lil Schmidt: heller Oversize-Hoodie, weite Trainingshose in Spielerfarbe, Beanie, Sneaker, feine Goldkette mit £. Kleidung als Stoffschicht. Kiki Komet: Comic-Proportionen, Kontur, Stern/Maske. Bolt: Roboter; Glubschi: einäugiges Monster aus eigenen Grundformen. Wikinger Max: eigenes Modell mit eigenem Skelett, Hornhelm, lila Jacke, Gürteltasche und festen Farben (keine Spielerfarbe). Quellen CC0 bzw. eigene Gestaltung; keine neuen Nachbildungen geschützter Figuren.
 
@@ -13,7 +14,7 @@ Langfristig nur animierte Figuren; neue ergänzen die sechs Basismenschen. Klass
 
 ## Auswahl und Darstellung
 
-Vor Raumzugang/Solo-Test Figur wählen, ohne Wahl Aktionen sperren. In Lobby vor Start wechselbar, lokale Plätze im Setup. Animierte Gruppe zuerst. Eine gemeinsame drehbare 3D-Vorschau, statische Portraits in Listen; keine weiteren WebGL-Kontexte. Name, Auswahlrahmen, Häkchen und Modell stimmen überein. Lobby-Galerie zunächst zu, Bereitschaft erreichbar.
+Vor Raumzugang/Solo-Test Figur wählen, ohne Wahl Aktionen sperren. Admin-Entwürfe stehen hinter allen freigegebenen Figuren; ihre Vorschau nennt fremde Teile mit Namenspflicht (Milis Haar, CC BY 4.0). Der Server prüft die Rolle nicht: Räume nehmen die Entwürfe von jedem Gerät an, nur die Wahl zeigt sie allein Admins. In Lobby vor Start wechselbar, lokale Plätze im Setup. Animierte Gruppe zuerst. Eine gemeinsame drehbare 3D-Vorschau, statische Portraits in Listen; keine weiteren WebGL-Kontexte. Name, Auswahlrahmen, Häkchen und Modell stimmen überein. Lobby-Galerie zunächst zu, Bereitschaft erreichbar.
 
 Menüs nach [Designregeln](../designregeln.md); bestehende Spiele behalten Palette/Schrift bis beauftragter Umstellung. Portraits unverzerrt, auf Handybreite unterscheidbar; Spielerfarbe zusätzlich markieren.
 

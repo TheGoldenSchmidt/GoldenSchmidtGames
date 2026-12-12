@@ -1,0 +1,93 @@
+import { test, expect } from "@playwright/test";
+import { CHARACTERS } from "../../shared/characters";
+import { loginTestOwner } from "./account-session";
+import { matchStarted, onlineSession } from "./party-session";
+import { selectEntryCharacter } from "./select-entry-character";
+
+test("Admins wählen hot Mili: Proberaum, Figurenwahl, Vorschau mit Haar-Credit und Lobby", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(90000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Practice room (course figures need a skeleton): Mili is loaded and shown, not a base human.
+  await loginTestOwner(page.request);
+  await page.goto("/");
+  await page.getByRole("button", { name: /Lokal spielen/ }).tap();
+  await page.getByRole("button", { name: /^Unity-Minispiele/ }).tap();
+  await page.getByRole("button", { name: /Proberaum Eine Insel/ }).tap();
+  const world = page.getByRole("img", { name: "3D-Proberaum" });
+  await expect(world).toHaveAttribute("data-ready", "true");
+  await page.getByRole("button", { name: "Proberaum-Werkzeuge" }).tap();
+  const choice = page.getByRole("combobox", { name: "Deine Figur" });
+  await expect(choice.locator("option", { hasText: "hot Mili" })).toHaveCount(2);
+  await choice.selectOption("lab_mili");
+  await page.getByRole("dialog").getByRole("button", { name: "Schlagen", exact: true }).tap();
+  await expect(world).toHaveAttribute("data-figures", /"lab_mili"/, { timeout: 30000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath("proberaum-mili.png") });
+  await page.getByRole("button", { name: "Proberaum verlassen" }).tap();
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /Online spielen/ }).tap();
+  await page.getByRole("button", { name: /^Raum erstellen/ }).tap();
+  await selectEntryCharacter(page, "hot Mili (Claude)");
+  await page.getByRole("button", { name: "Neuen Raum erstellen" }).tap();
+
+  // Lobby: both drafts behind all approved figures, portraits from characters/lab/.
+  const summary = page.locator(".room summary").filter({ hasText: "Deine Spielfigur" });
+  await expect(summary).toContainText("hot Mili (Claude)");
+  await expect(page.locator(".player-row").first()).toContainText("hot Mili (Claude)");
+  await summary.click();
+  const grid = page.getByRole("group", { name: "Deine Spielfigur", exact: true });
+  await expect(grid.getByRole("button")).toHaveCount(CHARACTERS.length + 2);
+  await expect(grid.getByRole("button").nth(-2)).toHaveText("hot Mili (Claude)");
+  await expect(grid.getByRole("button").last()).toHaveText("hot Mili (Codex)");
+  for (const id of ["lab_mili", "lab_mili_codex"])
+    expect(await grid.locator(`img[src="/characters/lab/${id}.png"]`).evaluate((img: HTMLImageElement) => img.complete ? img.naturalWidth : -1), `${id}: Porträt`).toBeGreaterThan(0);
+
+  // The shared preview loads her model; the hair needs its credit (CC BY 4.0) wherever she is shown.
+  const canvas = page.locator(".party-character-canvas");
+  await expect(canvas).toHaveAttribute("data-character", "lab_mili", { timeout: 30000 });
+  await expect(canvas).toHaveAttribute("data-webgl", "ready");
+  await expect(page.locator(".party-character-credit")).toHaveText("Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0)");
+  await page.screenshot({ path: info.outputPath("lobby-mili.png") });
+  await selectEntryCharacter(page, "hot Mili (Codex)");
+  await summary.click();
+  await expect(canvas).toHaveAttribute("data-character", "lab_mili_codex", { timeout: 30000 });
+  await expect(page.locator(".player-row").first()).toContainText("hot Mili (Codex)");
+  await selectEntryCharacter(page, "Bolt");
+  await summary.click();
+  await expect(page.locator(".party-character-credit")).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
+test("Mitspieler ohne Admin-Rolle sehen hot Mili im Spiel", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(90000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // The page is a guest (player 0, Bolt); an admin's device chose Mili for player 1.
+  const session = await onlineSession(page, false, ["rig_bolt", "lab_mili"], false, "free-minigame", { miniId: "sumo" }, undefined, true);
+  try {
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
+    const world = page.locator(".match-world");
+    await expect(world).toHaveAttribute("data-webgl", "ready", { timeout: 20000 });
+    await expect.poll(async () => JSON.parse(await world.getAttribute("data-figures") ?? "{}"), { timeout: 30000 }).toEqual({ [session.ids[0]]: "rig_bolt", [session.ids[1]]: "lab_mili" });
+    await expect.poll(async () => Number(await world.getAttribute("data-frames")), { timeout: 5000 }).toBeGreaterThan(20);
+    await page.screenshot({ path: info.outputPath("sumo-mili.png") });
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
+test("Ohne Admin-Rolle fehlt hot Mili in der Figurenwahl", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Online spielen/ }).tap();
+  await page.getByRole("button", { name: /^Raum erstellen/ }).tap();
+  await page.locator("summary").filter({ hasText: "Deine Spielfigur" }).click();
+  const grid = page.getByRole("group", { name: "Deine Spielfigur", exact: true });
+  await expect(grid.getByRole("button")).toHaveCount(CHARACTERS.length);
+  await expect(grid.getByRole("button", { name: /hot Mili/ })).toHaveCount(0);
+});
