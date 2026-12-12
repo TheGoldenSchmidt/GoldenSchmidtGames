@@ -1,5 +1,5 @@
 import * as T from "three";
-import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { isRiggedCharacter, RIGGED_CHARACTERS, type RiggedCharacterId } from "../../shared/characters";
@@ -51,10 +51,14 @@ interface Human {
 interface Built { kind: "robot" | "monster" }
 /**
  * Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png,
- * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares;
- * `parts` names pieces taken from elsewhere, with their licence.
+ * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares,
+ * `rig` describes an own rig in one line; `parts` names pieces taken from elsewhere, with their licence.
+ * `textured`: its own materials and textures inside the file (no palette). `delivered`: a finished file as handed
+ * over (textured too); `face` sets its shape keys (an expression) on every mesh that has them.
  */
-interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; parts?: string }
+interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string; textured?: boolean; delivered?: boolean; face?: Record<string, number> }
+/** Own models whose file brings its materials and textures. */
+const textured = (spec: Own) => Boolean(spec.textured || spec.delivered);
 type Spec = Human | Built | Own;
 
 export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
@@ -87,17 +91,31 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
  */
 export const LAB_FIGURES = [
   { id: "lab_max_claude", name: "Wikinger Max (Claude)" },
-  { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" }
+  { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" },
+  { id: "lab_mili", name: "hot Mili (Claude)" },
+  { id: "lab_mili_codex", name: "hot Mili (Codex)" }
 ] as const;
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
+/** Design variants only admins see in the gallery (developers do not). */
+export const ADMIN_ONLY: readonly LabFigureId[] = ["lab_mili", "lab_mili_codex"];
 export const FIGURE_SPECS: Record<FigureId, Spec> = {
   ...RIGGED_SPECS,
   // Viking Max modelled independently from the photo by Claude, on the rig of rig_max (same clips).
   lab_max_claude: { kind: "own", file: "lab/max_claude", source: "scripts/assets/build-max-claude.mjs", by: "Claude", skeleton: "Wikinger Max" },
   // The same, but with the head of Quaternius' base character, reshaped and repainted after the photos.
-  lab_max_q: { kind: "own", file: "lab/max_claude_q", source: "scripts/assets/build-max-claude.mjs --quaternius-kopf", by: "Claude", skeleton: "Wikinger Max", parts: "Kopf aus Universal Base Characters von Quaternius (CC0), umgeformt und neu bemalt" }
+  lab_max_q: { kind: "own", file: "lab/max_claude_q", source: "scripts/assets/build-max-claude.mjs --quaternius-kopf", by: "Claude", skeleton: "Wikinger Max", parts: "Kopf aus Universal Base Characters von Quaternius (CC0), umgeformt und neu bemalt" },
+  // Codex' Mili reworked by Claude: his body, face, dress and hair with their materials, on Max' prototype skeleton plus
+  // two breast bones that swing along (`breastSprings`); Codex' standing, Claude's other clips.
+  lab_mili: { kind: "own", file: "lab/mili", source: "scripts/assets/build-mili.mjs", by: "Claude", textured: true,
+    rig: "Prototyp-Skelett von Wikinger Max plus zwei Brustknochen, die beim Bewegen nachfedern; Stehen von Codex, die übrigen Animationen von Claude",
+    parts: "Körper, Gesicht, Kleid und Schmuck aus Codex’ Fassung (MakeHuman, CC0), umgeformt; Haar aus Codex’ Fassung nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), angepasst" },
+  // The same woman as delivered by Codex (unchanged file): MakeHuman body and face, own rig with fingers, jaw and
+  // breast bones whose motion is baked into the five clips; smiling as in Codex' own presentation (RIG.md).
+  lab_mili_codex: { kind: "own", file: "lab/mili_codex", source: "src/3DModels/Mili Codex", by: "Codex", delivered: true, face: { Smile_L: .5, Smile_R: .66 },
+    rig: "eigenes Skelett mit Fingern, Kiefer, Augen, Haar- und Brustknochen, 26 Gesichtsformen; die Brustbewegung steckt in den Clips",
+    parts: "Körper, Gesicht, Augen und Zähne aus MakeHuman (CC0); Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), angepasst" }
 };
 /**
  * Own models bring idle, run, jump and punch plus pieces of the jump (jumpStart,
@@ -121,7 +139,8 @@ export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amar
 export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => isRiggedCharacter(chosen) ? chosen : BASE_HUMANS[((slot % BASE_HUMANS.length) + BASE_HUMANS.length) % BASE_HUMANS.length];
 const HAIRS = ["simpleparted", "buns", "buzzed", "long", "buzzedfemale", "beard"] as const;
 
-export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material> }
+/** A loaded own model; `textured` keeps the materials of its file. */
+export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material>; textured?: boolean }
 /**
  * Another set of clips for an own model (the gallery compares animation styles): named like
  * the model's own clips (`OWN_LOOPS`/`OWN_SHOTS` apply), or `byState` after the game states
@@ -145,13 +164,14 @@ export interface CharacterKit {
 }
 
 const ownPending = new Map<string, Promise<OwnModel>>();
-/** An own model with its palette; fabric is matt, hardware (helmet, buckles) a little glossy. */
-function loadOwn(file: string): Promise<OwnModel> {
+/** An own model with its palette (fabric matt, hardware such as helmet, buckles and eyes a little glossy) or its own materials. */
+function loadOwn(file: string, ownMaterials = false): Promise<OwnModel> {
   let request = ownPending.get(file);
   if (!request) {
     const base = `${import.meta.env.BASE_URL}models/`;
-    request = Promise.all([new GLTFLoader().loadAsync(`${base}${file}.glb`), new T.TextureLoader().loadAsync(`${base}tex/${file}.png`)])
-      .then(([gltf, map]) => ownModel(gltf.scene, gltf.animations, map));
+    request = ownMaterials ? new GLTFLoader().register(embeddedImages).loadAsync(`${base}${file}.glb`).then(gltf => texturedModel(gltf.scene, gltf.animations))
+      : Promise.all([new GLTFLoader().loadAsync(`${base}${file}.glb`), new T.TextureLoader().loadAsync(`${base}tex/${file}.png`)])
+        .then(([gltf, map]) => ownModel(gltf.scene, gltf.animations, map));
     ownPending.set(file, request);
     request.catch(() => ownPending.delete(file));
   }
@@ -173,9 +193,52 @@ export function ownModel(scene: T.Object3D, clips: T.AnimationClip[], map: T.Tex
   }
   const materials: Record<string, T.Material> = {
     fabric: new T.MeshStandardMaterial({ name: "fabric", map, roughness: .78, metalness: 0 }),
-    hardware: new T.MeshStandardMaterial({ name: "hardware", map, roughness: .38, metalness: .15 })
+    hardware: new T.MeshStandardMaterial({ name: "hardware", map, roughness: .38, metalness: .15 }),
+    skin: new T.MeshStandardMaterial({ name: "skin", map, roughness: .62, metalness: 0 }),
+    hair: new T.MeshStandardMaterial({ name: "hair", map, roughness: .5, metalness: 0 })
   };
   return { scene, clips: withStand(clips), materials };
+}
+
+const FILTERS: Record<number, T.MagnificationTextureFilter | T.MinificationTextureFilter> = { 9728: T.NearestFilter, 9729: T.LinearFilter, 9984: T.NearestMipmapNearestFilter, 9985: T.LinearMipmapNearestFilter, 9986: T.NearestMipmapLinearFilter, 9987: T.LinearMipmapLinearFilter };
+const WRAPS: Record<number, T.Wrapping> = { 33071: T.ClampToEdgeWrapping, 33648: T.MirroredRepeatWrapping, 10497: T.RepeatWrapping };
+/**
+ * Images inside a .glb, decoded straight from its bytes. GLTFLoader would read them through blob: URLs,
+ * which the app's content security policy allows neither to fetch nor to show (textures would stay white).
+ */
+function embeddedImages(parser: GLTFParser): GLTFLoaderPlugin {
+  const cache = new Map<number, Promise<T.Texture>>();
+  return {
+    name: "gsg_embedded_images",
+    loadTexture(index) {
+      const json = parser.json, def = json.textures[index], image = def?.source === undefined ? undefined : json.images?.[def.source];
+      if (image?.bufferView === undefined || typeof createImageBitmap !== "function") return null;
+      let request = cache.get(index);
+      if (!request) {
+        request = parser.getDependency("bufferView", image.bufferView)
+          .then((bytes: ArrayBuffer) => createImageBitmap(new Blob([bytes], { type: image.mimeType }), { premultiplyAlpha: "none" }))
+          .then(bitmap => {
+            const texture = new T.Texture(bitmap), sampler = json.samplers?.[def.sampler] ?? {};
+            texture.flipY = false; texture.name = def.name || image.name || "";
+            texture.magFilter = (FILTERS[sampler.magFilter] ?? T.LinearFilter) as T.MagnificationTextureFilter;
+            texture.minFilter = (FILTERS[sampler.minFilter] ?? T.LinearMipmapLinearFilter) as T.MinificationTextureFilter;
+            texture.wrapS = WRAPS[sampler.wrapS] ?? T.RepeatWrapping; texture.wrapT = WRAPS[sampler.wrapT] ?? T.RepeatWrapping;
+            texture.generateMipmaps = texture.minFilter !== T.NearestFilter && texture.minFilter !== T.LinearFilter;
+            texture.needsUpdate = true;
+            parser.associations.set(texture, { textures: index });
+            return texture;
+          });
+        cache.set(index, request);
+      }
+      return request;
+    }
+  };
+}
+
+/** A model with its own materials (`textured`, `delivered`): they stay; clip names start in lower case (Idle → idle) for `OWN_LOOPS`. */
+export function texturedModel(scene: T.Object3D, clips: T.AnimationClip[]): OwnModel {
+  for (const clip of clips) clip.name = clip.name.charAt(0).toLowerCase() + clip.name.slice(1);
+  return { scene, clips: withStand(clips), materials: {}, textured: true };
 }
 
 let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
@@ -186,8 +249,9 @@ let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
  */
 export async function loadCharacterKit(ids: readonly unknown[] = [], { lab = false } = {}): Promise<CharacterKit> {
   const wanted = ids.filter((id): id is FigureId => isRiggedCharacter(id) || (lab && isLabFigure(id)));
-  const files = [...new Set(wanted.map(id => FIGURE_SPECS[id]).flatMap(spec => spec.kind === "own" ? [spec.file] : []))];
-  const [kit, ...models] = await Promise.all([loadShared(), ...files.map(loadOwn)]);
+  const owns = new Map(wanted.map(id => FIGURE_SPECS[id]).flatMap(spec => spec.kind === "own" ? [[spec.file, textured(spec)] as const] : []));
+  const files = [...owns.keys()];
+  const [kit, ...models] = await Promise.all([loadShared(), ...files.map(file => loadOwn(file, owns.get(file)))]);
   files.forEach((file, i) => { kit.own[file] = models[i]; });
   return kit;
 }
@@ -222,8 +286,142 @@ export interface RiggedFigure {
   /** Ends a running one-shot early and fades back to the loop (e.g. on landing). */
   stopShot(): void;
   update(dt: number): void;
+  /** Shows the chosen looks of an own model that brings some (`looksOf`); others ignore it. */
+  setLook(choice: LookChoice): void;
   dispose(): void;
 }
+
+/**
+ * Ways an own model can look, from its root's `looks` extras (scripts/assets/build-mili.mjs): groups of options,
+ * the first shown on load. An option shows or hides meshes (by name), moves the base-colour map of materials
+ * (by name; offset in UV: palette copies, images stacked with KHR_texture_transform) and sets colours (linear RGB).
+ */
+export interface LookOption { id: string; name: string; swatch?: string; show?: string[]; hide?: string[]; maps?: Record<string, [number, number]>; colors?: Record<string, [number, number, number]> }
+export interface LookGroup { id: string; name: string; options: LookOption[] }
+/** Chosen option per look group; a group left out shows its first option. */
+export type LookChoice = Record<string, string>;
+/** The looks a model brings (none for most). */
+export function looksOf(model: T.Object3D): LookGroup[] {
+  let looks: LookGroup[] = [];
+  model.traverse(o => { if (Array.isArray(o.userData.looks)) looks = o.userData.looks as LookGroup[]; });
+  return looks;
+}
+/**
+ * Applies looks to a figure's model. Materials a look changes become the figure's own copies (`owned`), their maps
+ * copies that share the image, so the loaded file and other figures keep theirs.
+ */
+function looker(model: T.Object3D, owned: { materials: T.Material[]; textures: T.Texture[] }): ((choice: LookChoice) => void) | undefined {
+  const looks = looksOf(model);
+  if (!looks.length) return undefined;
+  const meshes = new Map<string, T.Mesh>(), byMaterial = new Map<string, T.Mesh[]>();
+  model.traverse(o => {
+    const mesh = o as T.Mesh;
+    if (!mesh.isMesh) return;
+    const name = (mesh.material as T.Material).name;
+    meshes.set(mesh.name, mesh); byMaterial.set(name, [...(byMaterial.get(name) ?? []), mesh]);
+  });
+  const own = new Map<string, T.MeshStandardMaterial>();
+  for (const name of new Set(looks.flatMap(g => g.options.flatMap(o => [...Object.keys(o.maps ?? {}), ...Object.keys(o.colors ?? {})])))) {
+    const users = byMaterial.get(name);
+    if (!users) continue;
+    const material = (users[0].material as T.MeshStandardMaterial).clone();
+    if (material.map) { material.map = material.map.clone(); owned.textures.push(material.map); }
+    owned.materials.push(material); own.set(name, material);
+    for (const mesh of users) mesh.material = material;
+  }
+  return choice => {
+    for (const group of looks) {
+      const option = group.options.find(o => o.id === choice[group.id]) ?? group.options[0];
+      for (const name of option.hide ?? []) { const mesh = meshes.get(name); if (mesh) mesh.visible = false; }
+      for (const name of option.show ?? []) { const mesh = meshes.get(name); if (mesh) mesh.visible = true; }
+      for (const [name, offset] of Object.entries(option.maps ?? {})) own.get(name)?.map?.offset.fromArray(offset);
+      for (const [name, rgb] of Object.entries(option.colors ?? {})) own.get(name)?.color.setRGB(rgb[0], rgb[1], rgb[2], T.LinearSRGBColorSpace);
+    }
+  };
+}
+
+/**
+ * Breasts of own models (bones `BreastL`/`BreastR`): a damped spring each, lagging behind the
+ * chest and swinging back (frequency in Hz, damping ratio, largest swing in radians). Soft and
+ * lightly damped, so each step of jogging and sprinting bounces them visibly (Mili: about 3.5 cm
+ * at the front); damped enough that the steps do not build up; jumps and blows swing further,
+ * eased into `maxAngle`. The tip comes from the bone's `spring` extras (its frame), else 10 cm ahead.
+ */
+export const BREAST_SPRING = { hz: 3, damping: .38, maxAngle: .38 };
+
+/**
+ * Helper bones that turn part of the way with another bone (`follow` extras: { bone, share }; both under the same
+ * parent): Mili's GluteL/R turn two thirds as far as each thigh, so the bottom bends gently with a step. Part of the body
+ * animation (also with reduced motion); call after the animation pose each frame.
+ */
+export function followers(model: T.Object3D): (() => void) | undefined {
+  const pairs: { bone: T.Bone; target: T.Bone; share: number; rest: T.Quaternion; from: T.Quaternion }[] = [];
+  model.traverse(o => {
+    const follow = o.userData.follow as { bone?: string; share?: number } | undefined, target = follow?.bone ? model.getObjectByName(follow.bone) as T.Bone | undefined : undefined;
+    if ((o as T.Bone).isBone && target?.isBone) pairs.push({ bone: o as T.Bone, target, share: follow?.share ?? .5, rest: o.quaternion.clone(), from: target.quaternion.clone().invert() });
+  });
+  if (!pairs.length) return undefined;
+  const turn = new T.Quaternion(), part = new T.Quaternion();
+  return () => {
+    for (const p of pairs) {
+      turn.copy(p.from).multiply(p.target.quaternion);
+      p.bone.quaternion.copy(p.rest).multiply(part.identity().slerp(turn, p.share));
+    }
+  };
+}
+
+/**
+ * The springs of a model's breast bones, or none. Call after the animation pose each frame;
+ * the bone's rotation then swings towards its lagging tip. A jump of the tip (a figure placed
+ * elsewhere) starts the spring anew.
+ */
+export function breastSprings(model: T.Object3D): ((dt: number) => void) | undefined {
+  const bones: T.Bone[] = [];
+  model.traverse(o => { if ((o as T.Bone).isBone && /^Breast[LR]$/.test(o.name)) bones.push(o as T.Bone); });
+  if (!bones.length) return undefined;
+  const w = 2 * Math.PI * BREAST_SPRING.hz, k = w * w, c = 2 * BREAST_SPRING.damping * w;
+  const state = bones.map(bone => {
+    const tip = bone.userData.spring?.tip as number[] | undefined;
+    return { bone, rest: bone.quaternion.clone(), tip: tip ? new T.Vector3().fromArray(tip) : new T.Vector3(0, 0, .1), pos: new T.Vector3(), vel: new T.Vector3(), last: new T.Vector3(), ready: false };
+  });
+  const target = new T.Vector3(), origin = new T.Vector3(), from = new T.Vector3(), to = new T.Vector3(), now = new T.Vector3(), vt = new T.Vector3(), acc = new T.Vector3();
+  const swing = new T.Quaternion(), parent = new T.Quaternion(), still = new T.Quaternion();
+  return dt => {
+    if (!(dt > 0)) return;
+    dt = Math.min(dt, .05);
+    for (const s of state) {
+      s.bone.quaternion.copy(s.rest);
+      s.bone.updateWorldMatrix(true, false);
+      origin.setFromMatrixPosition(s.bone.matrixWorld);
+      target.copy(s.tip).applyMatrix4(s.bone.matrixWorld);
+      const reach = target.distanceTo(origin);
+      if (!s.ready || target.distanceTo(s.last) > 4 * reach) { s.pos.copy(target); s.vel.set(0, 0, 0); s.last.copy(target); s.ready = true; continue; }
+      // Damped towards the moving tip (relative to its velocity: steady motion leaves no lag).
+      vt.copy(target).sub(s.last).divideScalar(dt);
+      const steps = Math.ceil(dt * 240), h = dt / steps;
+      for (let i = 1; i <= steps; i++) {
+        now.copy(s.last).lerp(target, i / steps).sub(s.pos);
+        acc.copy(vt).sub(s.vel).multiplyScalar(c).addScaledVector(now, k);
+        s.vel.addScaledVector(acc, h); s.pos.addScaledVector(s.vel, h);
+      }
+      s.last.copy(target);
+      from.copy(target).sub(origin).normalize(); to.copy(s.pos).sub(origin).normalize();
+      swing.setFromUnitVectors(from, to);
+      // The spring stays within a few times the largest swing; what shows eases into it (no hard stop).
+      const most = BREAST_SPRING.maxAngle;
+      let angle = 2 * Math.acos(Math.min(1, Math.abs(swing.w)));
+      if (angle > 2.5 * most) {
+        swing.slerp(still, 1 - 2.5 * most / angle); angle = 2.5 * most;
+        s.pos.copy(target).sub(origin).applyQuaternion(swing).add(origin); s.vel.multiplyScalar(.5);
+      }
+      if (angle > 1e-6) swing.slerp(still, 1 - most * Math.tanh(angle / most) / angle);
+      // The swing in world space, as the bone's rotation in its parent's frame.
+      s.bone.parent!.getWorldQuaternion(parent);
+      s.bone.quaternion.copy(parent).invert().multiply(swing).multiply(parent).multiply(s.rest);
+    }
+  };
+}
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const FADE = .16, INK = 0x24133f;
 let ramp: T.DataTexture | undefined;
@@ -594,13 +792,17 @@ function buildParts(kit: CharacterKit, kind: Built["kind"], player: number, mate
   return { model, pelvis };
 }
 
-/** Own model: a copy of the loaded scene with the shared palette materials (fixed colours). */
-function buildOwn(own: OwnModel) {
+/** Own model: a copy of the loaded scene with the shared palette materials (fixed colours), or the file's own ones (`textured`); `face` sets its expression. */
+function buildOwn(own: OwnModel, spec: Own) {
   const model = cloneSkinned(own.scene) as T.Object3D;
   model.traverse(o => {
     const mesh = o as T.SkinnedMesh;
     if (!mesh.isMesh) return;
-    mesh.material = own.materials[(mesh.material as T.Material).name] ?? own.materials.fabric;
+    if (!own.textured) mesh.material = own.materials[(mesh.material as T.Material).name] ?? own.materials.fabric;
+    for (const [key, value] of Object.entries(spec.face ?? {})) {
+      const index = mesh.morphTargetDictionary?.[key];
+      if (index !== undefined && mesh.morphTargetInfluences) mesh.morphTargetInfluences[index] = value;
+    }
     mesh.castShadow = true; mesh.frustumCulled = false;
   });
   return { model, pelvis: 1 };
@@ -662,10 +864,13 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   let id: FigureId = isLabFigure(chosen) ? chosen : riggedIdFor(chosen, slot), spec = FIGURE_SPECS[id];
   // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
   if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = FIGURE_SPECS[id]; }
-  const group = new T.Group(), materials: T.Material[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
-  const { model, pelvis } = own ? buildOwn(own) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
+  const group = new T.Group(), materials: T.Material[] = [], textures: T.Texture[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
+  const { model, pelvis } = own ? buildOwn(own, spec as Own) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
   mergeStatic(model);
   group.add(model); group.userData.characterId = id;
+  // Own models with looks start with the first of each.
+  const look = own ? looker(model, { materials, textures }) : undefined;
+  look?.({});
 
   const mixer = new T.AnimationMixer(model), actions = new Map<string, T.AnimationAction>();
   // Own models map game states to their clip names, unless a style names its clips by state.
@@ -693,6 +898,8 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   model.position.y -= (bounds.isEmpty() ? 0 : bounds.min.y) * height / tall;
   if (measure !== loopAction("idle")) { measure.stop(); mixer.uncacheAction(measure.getClip()); }
   loopAction("idle").play(); mark();
+  // Breasts swing along (decoration: rigid with reduced motion, the body animation stays); helper bones follow always.
+  const springs = reducedMotion() ? undefined : breastSprings(model), follow = followers(model);
 
   const fadeTo = (next: T.AnimationAction, from?: T.AnimationAction) => { next.reset().setEffectiveWeight(1).fadeIn(FADE).play(); if (from && from !== next) from.fadeOut(FADE); };
   mixer.addEventListener("finished", event => {
@@ -724,8 +931,9 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
       fadeTo(loopAction(loop), ended); mark();
     },
     // Body animations explain actions (running, being hit), so they also run with reduced motion.
-    update(dt) { mixer.update(dt); },
-    dispose() { mixer.stopAllAction(); materials.forEach(m => m.dispose()); }
+    update(dt) { mixer.update(dt); follow?.(); springs?.(dt); },
+    setLook(choice) { look?.(choice); },
+    dispose() { mixer.stopAllAction(); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); }
   };
 }
 

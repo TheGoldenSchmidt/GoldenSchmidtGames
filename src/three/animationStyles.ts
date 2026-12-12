@@ -22,11 +22,16 @@ const QUATERNIUS_STYLE: AnimationStyle = { id: "quaternius", name: "Quaternius",
 
 const LAB_MAX_STYLES: readonly AnimationStyle[] = [{ id: "codex", name: "Codex", note: "Die Clips von Wikinger Max, von Codex erstellt.", byState: false }, CLAUDE_STYLE, QUATERNIUS_STYLE];
 
-// Variants on Max' skeleton share his styles: the clips bind to the bones by name.
+// Variants on Max' skeleton share his styles: the clips bind to the bones by name. Mili's rig rests
+// differently (and has breast bones), so her styles are her own, built by scripts/assets/build-mili.mjs.
 export const ANIMATION_STYLES: Partial<Record<FigureId, readonly AnimationStyle[]>> = {
   rig_max: [{ id: "codex", name: "Codex", note: "Mit dem Modell geliefert, von Codex erstellt. Läuft so im Spiel.", byState: false }, CLAUDE_STYLE, QUATERNIUS_STYLE],
   lab_max_claude: LAB_MAX_STYLES,
-  lab_max_q: LAB_MAX_STYLES
+  lab_max_q: LAB_MAX_STYLES,
+  lab_mili: [
+    { id: "claude", name: "Claude", note: "Mit dem Modell gebaut: Stehen von Codex, alle übrigen Bewegungen als Claudes Posen; Füße per IK am Boden.", byState: false },
+    { id: "quaternius", name: "Quaternius", note: "Alle Spielbewegungen der Universal Animation Library (CC0), auf Milis Skelett übertragen.", file: "lab/mili.quaternius.glb", byState: true }
+  ]
 };
 
 /** The styles of a figure; none for figures without alternatives. */

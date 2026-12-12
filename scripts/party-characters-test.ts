@@ -4,7 +4,7 @@ import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterId, characterPortrait, isCharacterId, isRiggedCharacter } from "../shared/characters";
-import { FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, isLabFigure, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
+import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
 import { ANIMATION_STYLES } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -48,18 +48,71 @@ for(const {id} of LAB_FIGURES){
   const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
 }
 assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
+// hot Mili (beide Fassungen) sehen nur Admins (Galerie filtert ADMIN_ONLY für Entwickler).
+assert.deepEqual(ADMIN_ONLY,["lab_mili","lab_mili_codex"]);assert.ok(ADMIN_ONLY.every(isLabFigure));
+
+// Dateien mit eigenen Materialien und Texturen (hot Mili, beide Fassungen). Node lädt keine Bilder, daher ohne Texturen geprüft.
+const withoutTextures=(bytes:Buffer)=>{
+  const size=bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,20+size).toString("utf8"));
+  const strip=(o:Record<string,unknown>)=>{for(const key of Object.keys(o)){if(/Texture$/.test(key))delete o[key];else if(o[key]&&typeof o[key]==="object")strip(o[key] as Record<string,unknown>);}};
+  delete json.images;delete json.textures;delete json.samplers;strip(json.materials);
+  // Länge in Bytes (UTF-8: Umlaute in den Namen des Aussehens), mit Leerzeichen auf ein Vielfaches von 4 aufgefüllt.
+  let text=Buffer.from(JSON.stringify(json));if(text.length%4)text=Buffer.concat([text,Buffer.alloc(4-text.length%4,0x20)]);
+  const out=Buffer.concat([Buffer.alloc(20),text,bytes.subarray(20+size)]);
+  out.write("glTF",0);out.writeUInt32LE(2,4);out.writeUInt32LE(out.length,8);out.writeUInt32LE(text.length,12);out.write("JSON",16);
+  return out.buffer.slice(out.byteOffset,out.byteOffset+out.byteLength);
+};
+async function checkDelivered(id:string,spec:{file:string;source:string;face?:Record<string,number>}){
+  const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
+  for(const file of ["CREDITS.md","RIG.md"])await access(new URL(`../${spec.source}/${file}`,import.meta.url));
+  const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString("utf8")) as {images?:unknown[];asset:{copyright?:string}};
+  assert.ok((json.images?.length??0)>0,`${id}: Texturen in der Datei`);assert.match(json.asset.copyright??"",/Elvaerwyn \(CC BY\)/,`${id}: Haar-Urheber in der Datei`);
+  const gltf=await new GLTFLoader().parseAsync(withoutTextures(bytes),"");
+  const own=texturedModel(gltf.scene,gltf.animations),clips=new Set(own.clips.map(c=>c.name));
+  for(const clip of ["idle","walk","run","jump","punch","stand"])assert.ok(clips.has(clip),`${id}: Clip ${clip}`);
+  const names=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)names.add((o.material as T.Material).name);});
+  assert.ok(names.size>5&&![...names].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
+  let triangles=0;gltf.scene.traverse(o=>{if(o instanceof T.Mesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
+  assert.ok(triangles<=45000,`${id}: ${triangles} Dreiecke (höchstens 45 000)`);
+  // Brustbewegung steckt in den Clips (keine Feder zur Laufzeit), Gesicht lächelt über die Gesichtsformen.
+  const fig=riggedFigure({own:{[spec.file]:own}} as unknown as CharacterKit,id,0,0xff0000,1.65);
+  const box=()=>{fig.group.updateMatrixWorld(true);return new T.Box3().setFromObject(fig.group,true);},stand=box();
+  assert.ok(Math.abs(stand.max.y-stand.min.y-1.65)<.01&&Math.abs(stand.min.y)<.01,`${id}: Größe und Bodenkontakt`);
+  const at=(name:string)=>fig.group.getObjectByName(name)!.getWorldPosition(new T.Vector3());
+  assert.ok(at("ToesL").z>at("Hips").z,`${id}: Blick nach +Z`);assert.equal(breastSprings(fig.group),undefined);
+  for(const [key,value] of Object.entries(spec.face??{})){let set=false;fig.group.traverse(o=>{const m=o as T.Mesh,i=m.morphTargetDictionary?.[key];if(i!==undefined){assert.equal(m.morphTargetInfluences![i],value);set=true;}});assert.ok(set,`${id}: Gesichtsform ${key}`);}
+  const bust=fig.group.getObjectByName("BustL")!,rest=bust.quaternion.clone();fig.setLoop("jog");fig.update(.3);assert.ok(bust.quaternion.angleTo(rest)>.01,`${id}: Brust bewegt sich beim Laufen`);
+  // Was fehlt (Luft, Absprung, Landung, Klettern …), steht.
+  const standHip=(fig.setLoop("idle"),fig.update(1),at("Hips").y);
+  for(const state of ["air","climb","hang"] as const){fig.setLoop(state);fig.update(.5);assert.ok(Math.abs(at("Hips").y-standHip)<.03&&Math.abs(box().min.y)<.03,`${id}: ${state} steht`);}
+  for(const shot of ["jumpStart","land","taunt","cheer"] as const){fig.play(shot);fig.update(.3);assert.ok(Math.abs(at("Hips").y-standHip)<.03,`${id}: ${shot} steht`);fig.update(.5);}
+  let top=0;fig.setLoop("idle");fig.update(1);fig.play("jump");for(let i=0;i<40;i++){fig.update(1/30);top=Math.max(top,at("Hips").y);}
+  assert.ok(top>standHip+.1,`${id}: Sprung hebt die Hüfte`);
+  fig.dispose();
+}
 
 // Eigene Modelle (Wikinger Max und Entwürfe): eigene Clips, jeder Spielzustand auf einem vorhandenen Clip, Sprungteile ohne Hüfthub.
 const maxBones:string[]=[];
 for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   if(spec.kind!=="own")continue;
+  if(spec.delivered){await checkDelivered(id,spec);continue;}
   const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
-  await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));await access(new URL(`../${spec.source.replace(/ --[a-z-]+$/,"")}`,import.meta.url));
-  const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
+  // Eigene Materialien in der Datei (hot Mili von Claude, auf Codex' Körper) oder feste Farbpalette als Textur daneben.
+  if(!spec.textured)await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));
+  await access(new URL(`../${spec.source.replace(/ --[a-z-]+$/,"")}`,import.meta.url));
+  const gltf=await new GLTFLoader().parseAsync(spec.textured?withoutTextures(bytes):bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
+  if(spec.textured){
+    const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString("utf8")) as {images?:unknown[];asset:{copyright?:string}};
+    assert.ok((json.images?.length??0)>0,`${id}: Texturen in der Datei`);
+    // Codex' Haar nach „Hazel Hair“ (CC BY 4.0) braucht den Urheber in der Datei und in der Galerie (Aufbau).
+    assert.match(json.asset.copyright??"",/Elvaerwyn \(CC BY\)/,`${id}: Haar-Urheber in der Datei`);
+    assert.match(spec.parts??"",/„Hazel Hair“ von Elvaerwyn \(CC BY 4\.0\)/,`${id}: Haar-Urheber in der Galerie`);
+  }
   const clips=new Map(gltf.animations.map(c=>[c.name,c]));
   for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.entries(OWN_SHOTS).filter(([shot])=>shot!=="taunt").map(([,clip])=>clip),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
-  // Hintern zeigen bringt nur der Stil Claude mit; mit den Clips des Modells (Codex) steht Max dafür.
-  assert.ok(!clips.has("taunt"),`${id}: kein eigener taunt-Clip`);
+  // Hintern zeigen bringt nur der Stil Claude mit; mit den Clips des Modells (Codex) steht Max dafür. Milis eigene Clips sind Claudes.
+  const claudeOwn=id==="lab_mili",breasts=id==="lab_mili";
+  assert.equal(clips.has("taunt"),claudeOwn,`${id}: taunt-Clip nur bei Claudes eigenen Clips`);
   // Unity: dieselbe Figur mit einem Material (Kontur als zweites Material), Prefab und Zulassung in Figure.Spawn.
   const unity=`../unity/GoldenSchmidtUnity/Assets/GSG`;
   if(!isLabFigure(id)){
@@ -76,21 +129,38 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   for(const [state,{clip}] of Object.entries(OWN_LOOPS))assert.equal(clip,state==="jog"||state==="sprint"?"run":state==="air"?"air":"idle",`${id}: ${state}`);
   assert.deepEqual(Object.keys(OWN_SHOTS).sort(),["jump","jumpStart","land","punch","taunt"]);
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
-  assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
-  // Handytauglich: höchstens 45 000 Dreiecke. Gemalte Texturen (Gesichter der Entwürfe) weich gefiltert, Farbpaletten scharf.
-  let triangles=0;gltf.scene.traverse(o=>{if(o instanceof T.Mesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
-  assert.ok(triangles<=45000,`${id}: ${triangles} Dreiecke (höchstens 45 000)`);
-  let painted=false;gltf.scene.traverse(o=>{painted||=o.userData.paintedTexture===true;});
-  assert.equal(painted,id==="lab_max_claude"||id==="lab_max_q",`${id}: gemalte Textur`);
-  const map=new T.Texture();ownModel(gltf.scene,gltf.animations,map);
-  assert.equal(map.minFilter,painted?T.LinearMipmapLinearFilter:T.NearestFilter,`${id}: Texturfilter`);assert.equal(map.generateMipmaps,painted);
+  if(spec.textured)assert.ok(materials.size>5&&![...materials].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
+  else assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
+  // Handytauglich: höchstens 45 000 sichtbare Dreiecke, bei wählbarer Kleidung (hot Mili: Kleid oder Bikini) je Kleidung.
+  // Gemalte Texturen (Gesichter der Entwürfe) weich gefiltert, Farbpaletten scharf.
+  const outfits=looksOf(gltf.scene).filter(g=>g.options.some(o=>o.hide)).flatMap(g=>g.options.map(o=>({name:` (${o.name})`,hidden:new Set(o.hide)})));
+  for(const {name,hidden} of outfits.length?outfits:[{name:"",hidden:new Set<string>()}]){
+    let triangles=0;gltf.scene.traverse(o=>{if(o instanceof T.Mesh&&!hidden.has(o.name))triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
+    assert.ok(triangles<=45000,`${id}${name}: ${triangles} Dreiecke (höchstens 45 000)`);
+  }
+  if(!spec.textured){
+    let painted=false;gltf.scene.traverse(o=>{painted||=o.userData.paintedTexture===true;});
+    assert.equal(painted,id==="lab_max_claude"||id==="lab_max_q",`${id}: gemalte Textur`);
+    const map=new T.Texture();ownModel(gltf.scene,gltf.animations,map);
+    assert.equal(map.minFilter,painted?T.LinearMipmapLinearFilter:T.NearestFilter,`${id}: Texturfilter`);assert.equal(map.generateMipmaps,painted);
+  }
   // Prototyp-Skelett: Bodenknochen als erstes Gelenk, drei Rückenknochen (Hals und Schultern am oberen), Daumen und Fingergruppe mit Gewichten.
   const skinned:T.SkinnedMesh[]=[];gltf.scene.traverse(o=>{if((o as T.SkinnedMesh).isSkinnedMesh)skinned.push(o as T.SkinnedMesh);});
   const joints=skinned[0].skeleton.bones,parentOf=(name:string)=>joints.find(b=>b.name===name)?.parent?.name;
-  assert.equal(joints[0].name,"Root",`${id}: Bodenknochen zuerst`);assert.equal(joints.length,27,`${id}: 27 Knochen`);
+  assert.equal(joints[0].name,"Root",`${id}: Bodenknochen zuerst`);assert.equal(joints.length,breasts?31:27,`${id}: ${breasts?31:27} Knochen`);
   // Entwürfe auf Max' Skelett: dieselben Knochen an denselben Eltern, damit seine Clips und Stile passen (sie binden per Name).
-  const tree=joints.map(b=>`${parentOf(b.name)??"-"}>${b.name}`).sort();
+  // Mili: dasselbe Prototyp-Skelett plus zwei Brustknochen am oberen Rückenknochen und zwei Pobacken an der Hüfte, die zwei
+  // Drittel der Oberschenkeldrehung mitgehen (eigene Ruhelage, daher eigene Clips).
+  const tree=joints.map(b=>`${b.name==="Root"?"-":parentOf(b.name)}>${b.name}`).sort();
   if(id==="rig_max")maxBones.push(...tree);else if(spec.skeleton)assert.deepEqual(tree,maxBones,`${id}: Skelett von Wikinger Max`);
+  else if(breasts){
+    assert.deepEqual(tree.filter(b=>!/>(Breast|Glute)[LR]$/.test(b)),maxBones,`${id}: Prototyp-Skelett`);
+    for(const side of ["L","R"]){
+      assert.equal(parentOf("Breast"+side),"UpperChest");assert.equal(parentOf("Glute"+side),"Hips");
+      const follow=joints.find(b=>b.name==="Glute"+side)!.userData.follow;
+      assert.ok(follow?.bone==="UpperLeg"+side&&follow.share>.5&&follow.share<.8,`${id}: Glute${side} folgt dem Oberschenkel`);
+    }
+  }
   assert.equal(parentOf("Hips"),"Root");assert.equal(parentOf("UpperChest"),"Chest");
   for(const name of ["Neck","ShoulderL","ShoulderR"])assert.equal(parentOf(name),"UpperChest",`${id}: ${name} am oberen Rückenknochen`);
   for(const side of ["L","R"])for(const piece of ["Thumb","Fingers"]){
@@ -104,7 +174,7 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   assert.ok(Math.max(...hip("jump"))>rest+.15,`${id}: ganzer Sprung hebt die Hüfte`);
   for(const piece of ["jumpStart","air","land"])assert.ok(Math.max(...hip(piece))<=rest+1e-6,`${id}: ${piece} ohne Hüfthub`);
   // Als Spielfigur: 1,65 groß, Füße am Boden, Blick nach +Z; Zustände ohne eigenen Clip ändern nichts.
-  const kit={own:{[spec.file]:ownModel(gltf.scene,gltf.animations,null)}} as unknown as CharacterKit;
+  const kit={own:{[spec.file]:spec.textured?texturedModel(gltf.scene,gltf.animations):ownModel(gltf.scene,gltf.animations,null)}} as unknown as CharacterKit;
   const fig=riggedFigure(kit,id,0,0xff0000,1.65);assert.equal(fig.group.userData.characterId,id);
   const box=()=>{fig.group.updateMatrixWorld(true);return new T.Box3().setFromObject(fig.group,true);},stand=box();
   assert.ok(Math.abs(stand.max.y-stand.min.y-1.65)<.01&&Math.abs(stand.min.y)<.01,`${id}: Größe und Bodenkontakt`);
@@ -158,6 +228,88 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
     styled.update(2);styled.update(.5);assert.ok(!turned(),`${id}/${style.id}: taunt endet wieder vorn`);
     styled.dispose();
   }
+}
+// Brustfeder (eigene Modelle mit BreastL/BreastR): schwingt der Brustkorb, schwingen die Brüste nach (höchstens maxAngle),
+// in Ruhe zurück in die Ruhelage; ein Sprung der Figur an einen anderen Ort startet die Feder neu; ohne Brustknochen keine Feder.
+{
+  const swing=(bone:T.Bone,rest:T.Quaternion)=>2*Math.acos(Math.min(1,Math.abs(bone.quaternion.clone().multiply(rest.clone().invert()).w)));
+  const model=new T.Group(),chest=new T.Bone(),breast=new T.Bone();chest.name="UpperChest";breast.name="BreastL";breast.position.set(.06,0,.08);breast.userData.spring={tip:[0,0,.09]};
+  chest.add(breast);model.add(chest);
+  assert.equal(breastSprings(new T.Group().add(new T.Bone())),undefined,"ohne Brustknochen keine Feder");
+  const spring=breastSprings(model)!,rest=breast.quaternion.clone();let most=0;
+  for(let i=0;i<180;i++){chest.position.y=.04*Math.sin(i/60*2*Math.PI*3);spring(1/60);most=Math.max(most,swing(breast,rest));}
+  assert.ok(most>.05&&most<=BREAST_SPRING.maxAngle+1e-6,`Feder schwingt beim Hüpfen (${most.toFixed(3)} rad)`);
+  for(let i=0;i<120;i++)spring(1/60);assert.ok(swing(breast,rest)<.01,"Feder kommt in Ruhe zurück");
+  chest.position.set(5,0,0);spring(1/60);assert.ok(swing(breast,rest)<1e-6,"Ortswechsel startet die Feder neu");
+  // An Mili: Joggen bewegt die Brüste sichtbar, Stehen kaum; mit reduzierter Bewegung bleiben sie fest, der Körper spielt gleich.
+  const gltf=await new GLTFLoader().parseAsync(withoutTextures(await readFile(new URL(`../public/models/lab/mili.glb`,import.meta.url))),"");
+  const kit={own:{"lab/mili":texturedModel(gltf.scene,gltf.animations)}} as unknown as CharacterKit;
+  // Haut, Kleid und Bikini hängen gleich an den Brustknochen (sonst wackelt nur der Stoff): jeder stark mitschwingende
+  // Punkt des Stoffs wie die Haut darunter. Die Brust schwingt als Ganzes, statt sich zu verbiegen: im Umkreis von 4 cm
+  // um die Brustspitze hängt die Haut fast ganz am Brustknochen. Die Haut liegt in mehreren Netzen (unter dem Kleid nur beim Bikini).
+  const pointsOf=(material:string,bone:string)=>{
+    const points:{x:number;y:number;z:number;w:number}[]=[];
+    gltf.scene.traverse(o=>{
+      const mesh=o as T.SkinnedMesh;
+      if(!mesh.isSkinnedMesh||(mesh.material as T.Material).name!==material)return;
+      const joint=mesh.skeleton.bones.findIndex(b=>b.name===bone),p=mesh.geometry.attributes.position,si=mesh.geometry.attributes.skinIndex,sw=mesh.geometry.attributes.skinWeight;
+      for(let i=0;i<p.count;i++){let w=0;for(let k=0;k<4;k++)if(si.getComponent(i,k)===joint)w+=sw.getComponent(i,k);points.push({x:p.getX(i),y:p.getY(i),z:p.getZ(i),w});}
+    });
+    assert.ok(points.length,`Mili: ${material}`);return points;
+  };
+  for(const [side,sign] of [["L",1],["R",-1]] as const){
+    const skin=pointsOf("Satin and skin","Breast"+side),apex=skin.filter(q=>sign*q.x>.03&&sign*q.x<.17&&q.y>1.15&&q.y<1.42).reduce((a,q)=>q.z>a.z?q:a);
+    const mound=skin.filter(q=>Math.hypot(q.x-apex.x,q.y-apex.y,q.z-apex.z)<.04),loosest=Math.min(...mound.map(q=>q.w));
+    assert.ok(mound.length>20&&loosest>=.9,`Mili: Brust ${side} schwingt als Ganzes (${mound.length} Punkte, mindestens ${loosest.toFixed(2)})`);
+    for(const cloth of ["Tangerine jersey","Bikini"]){
+      let compared=0;
+      for(const q of pointsOf(cloth,"Breast"+side)){
+        if(q.w<=.5)continue;
+        let near:typeof q|undefined,best=.025**2;
+        for(const s of skin){const d=(s.x-q.x)**2+(s.y-q.y)**2+(s.z-q.z)**2;if(d<best){best=d;near=s;}}
+        if(!near)continue;compared++;
+        assert.ok(Math.abs(q.w-near.w)<.25,`Mili: ${cloth} und Haut ${side} gleich am Brustknochen (${q.w.toFixed(2)} / ${near.w.toFixed(2)})`);
+      }
+      assert.ok(compared>50,`Mili: ${cloth} über der Brust ${side} verglichen (${compared} Punkte)`);
+    }
+  }
+  // Aussehen (Galerie): Kleid oder Bikini, die Farben für beide, braune oder blonde Haare. Die Kleidung blendet Netze ein und
+  // aus (der Schlitz des Kleids gehört zum Kleid); Farbe und Haar verschieben Texturen und färben Kopien der Materialien.
+  {
+    const looks=looksOf(gltf.scene),group=(id:string)=>looks.find(g=>g.id===id)!;
+    assert.deepEqual(looks.map(g=>g.id),["kleidung","farbe","haar"],"Mili: Aussehen");
+    assert.deepEqual(group("kleidung").options.map(o=>o.id),["kleid","bikini"]);assert.deepEqual(group("haar").options.map(o=>o.id),["braun","blond"]);
+    const colours=group("farbe").options;
+    assert.ok(colours.length>=6&&colours.every(o=>/^#[0-9a-f]{6}$/.test(o.swatch??"")),"Mili: Farben mit Farbfeld");
+    assert.equal(new Set(colours.map(o=>String(o.maps?.["Tangerine jersey"]))).size,colours.length,"Mili: jede Farbe an eigener Stelle der Textur");
+    for(const o of colours)assert.deepEqual(o.maps?.Bikini,o.maps?.["Tangerine jersey"],`Mili: Bikini in ${o.name} wie das Kleid`);
+    const fig=riggedFigure(kit,"lab_mili",0,0xff0000,1.65),visible=(name:string)=>fig.group.getObjectByName(name)!.visible;
+    const [dress,bikini]=group("kleidung").options;
+    assert.ok(dress.show!.includes("Slit")&&bikini.hide!.includes("Slit"),"Mili: Schlitz nur mit dem Kleid");
+    const wears=(option:typeof dress)=>option.show!.every(visible)&&!option.hide!.some(visible);
+    assert.ok(wears(dress),"Mili: anfangs im Kleid");fig.setLook({kleidung:"bikini"});assert.ok(wears(bikini),"Mili: im Bikini");
+    const roots=()=>{let colour="";fig.group.traverse(o=>{const m=(o as T.Mesh).material as T.MeshStandardMaterial|undefined;if(m?.name==="Roots")colour=m.color.getHexString();});return colour;};
+    const brown=roots(),file=(()=>{let colour="";gltf.scene.traverse(o=>{const m=(o as T.Mesh).material as T.MeshStandardMaterial|undefined;if(m?.name==="Roots")colour=m.color.getHexString();});return colour;})();
+    fig.setLook({kleidung:"bikini",haar:"blond"});assert.notEqual(roots(),brown,"Mili: blonder Haaransatz");
+    fig.setLook({});assert.ok(wears(dress)&&roots()===brown,"Mili: zurück zum ersten Aussehen");
+    let shared=false;fig.group.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;gltf.scene.traverse(g=>{shared||=Boolean(m&&m.name==="Roots"&&(g as T.Mesh).material===m);});});
+    assert.ok(!shared&&file===brown,"Mili: Aussehen ändert nur die Figur, nicht die geladene Datei");
+    fig.dispose();
+  }
+  const range=(reduce:boolean)=>{
+    const media=(globalThis as {matchMedia?:unknown}).matchMedia;
+    if(reduce)(globalThis as {matchMedia?:unknown}).matchMedia=(query:string)=>({matches:query.includes("reduce")});
+    const fig=riggedFigure(kit,"lab_mili",0,0xff0000,1.65);(globalThis as {matchMedia?:unknown}).matchMedia=media;
+    const bones=["BreastL","BreastR"].map(name=>fig.group.getObjectByName(name) as T.Bone),rests=bones.map(b=>b.quaternion.clone());
+    const out={idle:0,jog:0,hips:[] as number[]};
+    for(const state of ["idle","jog"] as const){fig.setLoop(state);for(let i=0;i<150;i++){fig.update(1/60);if(i>=60)out[state]=Math.max(out[state],...bones.map((b,k)=>swing(b,rests[k])));if(state==="jog")out.hips.push(fig.group.getObjectByName("Hips")!.position.y);}}
+    fig.dispose();return out;
+  };
+  const live=range(false),still=range(true);
+  // Beim Joggen schwingen die Brüste deutlich (vorn rund 2,5 cm und mehr), aber nie über den größten Ausschlag.
+  assert.ok(live.jog>.25&&live.jog<=BREAST_SPRING.maxAngle+1e-6,`Mili: Joggen bewegt die Brüste (${live.jog.toFixed(3)} rad)`);
+  assert.ok(live.idle<.03,`Mili: im Stehen kaum Bewegung (${live.idle.toFixed(3)} rad)`);
+  assert.equal(still.jog,0,"Mili: reduzierte Bewegung ohne Feder");assert.deepEqual(still.hips,live.hips,"Mili: Körperanimation unabhängig von der Feder");
 }
 for(const entry of CHARACTERS){
   const data=getFigure(entry.id),snapshot=JSON.stringify(data),built=buildFigure({...data.visual,height:.8},{useGeometryCache:false});
