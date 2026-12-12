@@ -100,6 +100,21 @@ Eigene Meshes (Drehkörper, Hügel, Steine) brauchen UV-Koordinaten: `GSG/Toon` 
 
 ## Bauen und ausliefern
 
+### Sonnenschmied in den gemeinsamen Build aufnehmen
+
+Im Repository-Stamm mit geschlossenem Projekt, lizenziertem Unity 6000.6.10f1 und WebGL-Modul ausführen. Die GLB ist bereits exportiert. Bei abweichendem Installationsort `UNITY_EDITOR` auf die Editor-Datei setzen. Der erste Befehl prüft ohne Unity die GLB-Kopien und die Szenenliste.
+
+```bash
+node scripts/unity-build.mjs --check
+xvfb-run -a node scripts/unity-build.mjs
+```
+
+Der zweite Befehl übernimmt die Schritte 1–3 unten. `GSGSetup.BuildWebGL` erzeugt gezielt Prefab und Animator für `rig_sonnenschmied`, prüft Modell, Clip-Zuordnung und Szenen und baut den WebGL-Player. Das Skript ersetzt `public/unity/spiele/` erst nach erfolgreichem Editorlauf und Prüfung der Ausgabedateien. Die alte Fassung bleibt unter `Builds/export-*/previous/` außerhalb von Git.
+
+Anschließend `npm run build`, `npm run test:production` und `npm run test:browser -- tests/browser/unity-games.spec.ts` ausführen. Im neuen Build `/unity/spiele/index.html?spiel=sumo&figur=rig_sonnenschmied` auf Figur, Materialien, Vorstoß und Treffer prüfen. Für den Jubel und Tanz das Unity-Brett von Roll It Up! prüfen. Das neue `Resources/GSG/Figures/rig_sonnenschmied.prefab`, `Figures/Figur_rig_sonnenschmied.controller` unter `Assets/GSG/` samt beiden `.meta`-Dateien und den vollständigen Build unter `public/unity/spiele/` zusammen einchecken.
+
+### Manueller Ablauf im geöffneten Editor
+
 1. Plattform einmal auf WebGL umstellen: `unity command build.target switch -- --target WebGL --confirm true`.
 2. Vor jedem Build warten, bis der Editor bereit ist (kein Kompilieren, keine Domain-Reload) – sonst „Error building Player because scripts are compiling“ oder „No Pipeline instance found“.
 3. **Ein gemeinsamer Build mit allen Szenen der Build-Einstellungen, Startszene zuerst**, nach `unity/GoldenSchmidtUnity/Builds/spiele/`, danach nach `public/unity/spiele/` kopieren (vorher den alten Ordner löschen).

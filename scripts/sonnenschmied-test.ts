@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { riggedFigure, texturedModel, type CharacterKit } from "../src/three/riggedFigure";
+import { ownLoopClip, ownShotClip, ownShown, riggedFigure, texturedModel, type CharacterKit } from "../src/three/riggedFigure";
 
-export async function checkSonnenschmied(id: string, file: string) {
+export async function checkSonnenschmied(id: "rig_sonnenschmied", file: string) {
   const bytes = await readFile(new URL(`../public/models/${file}.glb`, import.meta.url));
   const unity = await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Models/${file}.glb`, import.meta.url));
   assert.ok(bytes.equals(unity), "Unity importiert die identische portable GLB");
@@ -28,7 +28,19 @@ export async function checkSonnenschmied(id: string, file: string) {
   const face = gltf.scene.getObjectByName("Face") as T.SkinnedMesh;
   assert.deepEqual(Object.keys(face.morphTargetDictionary!), ["Blink_L","Blink_R","Smile_L","Smile_R","JawOpen"]);
   assert.equal(face.skeleton.bones.length,31);
-  assert.deepEqual(gltf.animations.map(c=>c.name).sort(), ["air","idle","jump","jumpStart","land","present","punch","run","walk"]);
+  const expected = ["air","cheer","dance","dash","hit","idle","jump","jumpStart","land","present","punch","push","run","walk"];
+  assert.deepEqual(gltf.animations.map(c=>c.name).sort(), expected);
+  const { loops, shots } = ownShown(id);
+  assert.deepEqual([...loops.map(s => ownLoopClip(id, s)), ...shots.map(s => ownShotClip(id, s))].sort(), expected);
+  for (const clip of gltf.animations) {
+    assert.ok(clip.validate(), clip.name);
+    assert.equal(new Set(clip.tracks.map(t=>t.name)).size, clip.tracks.length, clip.name);
+    if (clip.name !== "dance" && clip.name !== "push") continue;
+    for (const track of clip.tracks) {
+      const count = track.getValueSize();
+      assert.deepEqual(track.values.slice(0, count), track.values.slice(-count), clip.name + ": " + track.name);
+    }
+  }
   let triangles=0;
   gltf.scene.traverse(o=>{
     if (!(o instanceof T.Mesh)) return;
@@ -88,5 +100,37 @@ export async function checkSonnenschmied(id: string, file: string) {
   fig.update(.2);
   assert.equal(fig.group.userData.animation, "jog");
   assert.ok(arms.morphTargetInfluences![fist] < .01, "Hand im Lauf wieder geöffnet");
+  const at = (name:string) => fig.group.getObjectByName(name)!.getWorldPosition(new T.Vector3());
+  fig.setLoop("push");
+  fig.update(.24);
+  assert.ok(at("HandL").z > .55 && at("HandR").z > .55, "Beide Arme stemmen sich nach vorn");
+  const plantedPush = feet.map(foot => foot.getWorldPosition(new T.Vector3()));
+  for (let i=0; i<40; i++) {
+    fig.update(.02);
+    for (const [j, foot] of feet.entries()) assert.ok(at(foot.name).distanceTo(plantedPush[j]) < .01, "Stemmen mit festem Stand");
+  }
+  fig.setLoop("dance");
+  fig.update(.17);
+  assert.ok(at("FingersL").distanceTo(at("FingersR")) < .11, "Die Faust trifft den Handteller");
+  fig.update(.83);
+  assert.ok(at("FingersL").x - at("FingersR").x > .6 * fig.height, "Beide Arme schwingen auseinander");
+  fig.play("cheer");
+  fig.update(.38);
+  assert.ok(at("HandR").y > height() + .23 && arms.morphTargetInfluences![fist] > .95);
+  assert.ok((fig.group.getObjectByName("Face") as T.Mesh).morphTargetInfluences![2] > .9);
+  assert.ok(cube.scale.length() < .001, "Jubel ohne Würfel");
+  fig.update(1.05);
+  assert.equal(fig.group.userData.animation, "dance");
+  fig.play("hit");
+  fig.update(.17);
+  assert.ok(height() < stand - .08 && at("HandL").y > height() - .14, "Abfangen hinter dem Unterarm");
+  fig.play("dash");
+  fig.update(.24);
+  assert.ok(at("HandL").z - at("HandR").z > .85, "Die Arme beim Vorstoß gegengleich ausstrecken");
+  fig.stopShot();
+  fig.setLoop("idle");
+  fig.update(.4);
+  assert.ok(arms.morphTargetInfluences![fist] < .01 && cube.scale.length() < .001);
+  assert.ok((fig.group.getObjectByName("Face") as T.Mesh).morphTargetInfluences![2] < .01);
   fig.dispose();
 }

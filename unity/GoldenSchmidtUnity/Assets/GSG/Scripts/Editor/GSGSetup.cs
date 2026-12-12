@@ -14,9 +14,8 @@ namespace GSG.EditorTools
 {
     /// <summary>
     /// Reproducible project setup (menu "GSG" or batch): palette materials, UI panel settings,
-    /// the six approved base humans and the own figures (Wikinger Max) as prefabs with an animator, both test
-    /// scenes, project and WebGL settings, and the two separate WebGL builds into the app's
-    /// public/unity folder.
+    /// the base humans and own figures as prefabs with an animator, scenes, project settings
+    /// and the shared WebGL player.
     /// </summary>
     public static class GSGSetup
     {
@@ -296,18 +295,27 @@ namespace GSG.EditorTools
             ["jumpStart"] = ("jumpStart", 1f), ["land"] = ("land", 1f), ["jump"] = ("jump", 1f), ["punch"] = ("punch", 1f)
         };
 
+        const string SunId = "rig_sonnenschmied";
+        static readonly string[] SunActions = { "push", "dance", "dash", "hit", "cheer" };
+
         [MenuItem("GSG/4b Eigene Figuren")]
-        public static void OwnFigures()
+        public static void OwnFigures() => CreateOwnFigures(Owns);
+
+        static void CreateOwnFigures(IEnumerable<Own> figures)
         {
             var outline = AssetDatabase.LoadAssetAtPath<Material>($"{Res}/Materials/Outline.mat");
             // The same state names as the shared figure controller (anims.glb plus "hang"), so Figure.Loop/Shot work unchanged.
             var states = Clips().Keys.Append("hang").Append("jump").Distinct().ToArray();
-            foreach (var own in Owns)
+            foreach (var own in figures)
             {
                 var glb = $"{Root}/Models/{own.file}.glb";
                 var clips = AssetDatabase.LoadAllAssetsAtPath(glb).OfType<AnimationClip>().ToDictionary(c => c.name, c => c);
-                foreach (var need in OwnStates.Values.Select(v => v.clip).Distinct())
-                    if (!clips.ContainsKey(need)) throw new System.Exception($"{own.file}: Clip fehlt: {need}");
+                bool sun = own.id == SunId;
+                var required = OwnStates.Values.Select(v => v.clip).Distinct();
+                if (sun) required = required.Concat(SunActions).Append("walk").Append("present");
+                foreach (var need in required)
+                    if (!clips.TryGetValue(need, out var motion) || motion.length <= 0)
+                        throw new System.Exception($"{own.file}: Clip fehlt oder ist leer: {need}");
 
                 var controllerPath = $"{Root}/Figures/Figur_{own.id}.controller";
                 var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath) ?? AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
@@ -316,8 +324,10 @@ namespace GSG.EditorTools
                 foreach (var name in states)
                 {
                     var (clip, speed) = OwnStates.TryGetValue(name, out var m) ? m : ("idle", 1f);
+                    if (sun && name == "jog") clip = "walk";
+                    if (sun && SunActions.Contains(name)) clip = name;
                     var state = sm.AddState(name);
-                    state.motion = own.embeddedMaterials && name == "jog" ? clips["walk"] : clips[clip];
+                    state.motion = clips[clip];
                     state.speed = speed;
                     if (name == "idle") sm.defaultState = state;
                 }
@@ -328,8 +338,10 @@ namespace GSG.EditorTools
                 foreach (var (name, _, ownClip, speed) in FightStates)
                 {
                     var state = sm.AddState(name);
-                    state.motion = fight.TryGetValue(ownClip, out var f) ? f : clips["idle"];
-                    state.speed = fight.ContainsKey(ownClip) ? speed : 1f;
+                    // Keep the fight timings. Only the celebrations use the figure's own choreography.
+                    var source = sun && (name == "k_cheer" || name == "k_dance") ? clips : fight;
+                    state.motion = source.TryGetValue(ownClip, out var f) ? f : clips["idle"];
+                    state.speed = source.ContainsKey(ownClip) ? speed : 1f;
                 }
                 EditorUtility.SetDirty(controller);
 
@@ -387,10 +399,47 @@ namespace GSG.EditorTools
                 figure.animator = animator;
                 figure.visual = visual;
                 Debug.Log($"[GSG] {own.id}: Animator auf {holder.name}, Hüftpfad {hipPath}, Stand {low:0.000}…{high:0.000} → 1,6 m, {states.Length} Zustände");
-                PrefabUtility.SaveAsPrefabAsset(root, $"{Res}/Figures/{own.id}.prefab");
+                PrefabUtility.SaveAsPrefabAsset(root, $"{Res}/Figures/{own.id}.prefab", out bool saved);
                 Object.DestroyImmediate(root);
+                if (!saved) throw new System.Exception($"Prefab konnte nicht gespeichert werden: {own.id}");
             }
             AssetDatabase.SaveAssets();
+        }
+
+        // Batch entry point. Regenerate only this prefab so existing figures keep their asset IDs.
+        public static void BuildWebGL()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL || EditorApplication.isCompiling)
+                throw new System.InvalidOperationException("WebGL als aktives Ziel und fertig kompilierte Skripte erforderlich.");
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            var required = new[] { StartScene, ParcoursScene, LavaScene, RollScene }.Concat(MatchScenes.Select(GameScene));
+            if (scenes.FirstOrDefault() != StartScene || required.Except(scenes).Any() || scenes.Any(path => !File.Exists(path)))
+                throw new System.InvalidOperationException("Build-Szenen unvollständig oder Startszene nicht an erster Stelle.");
+
+            var sun = Owns.Single(own => own.id == SunId);
+            CreateOwnFigures(new[] { sun });
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Res}/Figures/{SunId}.prefab");
+            var figure = prefab ? prefab.GetComponent<Figure>() : null;
+            if (!figure || !figure.animator || !figure.visual || !Figure.Known(SunId)
+                || !(figure.animator.runtimeAnimatorController is AnimatorController controller))
+                throw new System.InvalidOperationException($"{SunId}: Prefab oder Animator fehlt.");
+            var states = controller.layers[0].stateMachine.states.ToDictionary(s => s.state.name, s => s.state.motion);
+            foreach (var name in SunActions.Append("jog").Append("punch").Append("k_cheer").Append("k_dance"))
+            {
+                string clip = name == "jog" ? "walk" : name.StartsWith("k_") ? name.Substring(2) : name;
+                if (!states.TryGetValue(name, out var motion) || !motion || motion.name != clip
+                    || AssetDatabase.GetAssetPath(motion) != $"{Root}/Models/{sun.file}.glb")
+                    throw new System.InvalidOperationException($"{SunId}: Zustand {name} erwartet {clip} aus {sun.file}.");
+            }
+            var skins = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if (skins.Length == 0 || skins.Any(s => !s.sharedMesh || s.sharedMaterials.Any(m => !m)))
+                throw new System.InvalidOperationException($"{SunId}: Mesh oder Material fehlt.");
+
+            SetWebGLCodeOptimization("DiskSizeLTO");
+            var report = BuildPipeline.BuildPlayer(scenes, "Builds/spiele", BuildTarget.WebGL, BuildOptions.None);
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new System.Exception($"WebGL: {report.summary.result}, {report.summary.totalErrors} Fehler.");
+            Debug.Log($"[GSG] WebGL fertig: {scenes.Length} Szenen mit {SunId} in Builds/spiele.");
         }
 
         static void Rebind(SkinnedMeshRenderer smr, Transform armature)
