@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { RIGGED_CHARACTERS, isRiggedCharacter, type CharacterId } from "../../shared/characters";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ADMIN_CHARACTERS, RIGGED_CHARACTERS, isAdminCharacter, isRiggedCharacter, type CharacterId } from "../../shared/characters";
+import { AdminFigures } from "../components/RoomGalleries";
 import { createProberaum, PRACTICE_STATIONS, stepProberaum, visitStation } from "../../shared/proberaum";
 import { NEUTRAL_MATCH_INPUT } from "../../shared/matches/types";
 import { parcoursClient } from "../matches/games/parcours";
@@ -9,7 +10,9 @@ import { preloadFigures } from "../figures/catalog";
 import { PartyPanel } from "../components/PartyPanel";
 
 export function PracticeWorldScreen({characterId,onExit}:{characterId?:CharacterId;onExit:()=>void}) {
-  const [character,setCharacter]=useState<CharacterId>(isRiggedCharacter(characterId)?characterId:"rig_jonas"),[panel,setPanel]=useState<"stations"|"tools">(),[preview,setPreview]=useState("");
+  // Skeleton figures only (the course needs their actions); admins also get the admin drafts.
+  const admin=useContext(AdminFigures),choices=admin?[...RIGGED_CHARACTERS,...ADMIN_CHARACTERS]:RIGGED_CHARACTERS;
+  const [character,setCharacter]=useState<CharacterId>(isRiggedCharacter(characterId)||(admin&&isAdminCharacter(characterId))?characterId:"rig_jonas"),[panel,setPanel]=useState<"stations"|"tools">(),[preview,setPreview]=useState("");
   const [generation,setGeneration]=useState(0),[mode,setMode]=useState<"loading"|"ready"|"flat">("loading"),[paused,setPaused]=useState(false);
   const [reduced,setReduced]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const current=useRef(useMemo(()=>createProberaum(),[])),prev=useRef(current.current),[snapshot,setSnapshot]=useState(current.current);
@@ -62,7 +65,7 @@ export function PracticeWorldScreen({characterId,onExit}:{characterId?:Character
     {mode==="loading"&&<div className="practice-loading" role="status">Deine Übungsinsel wird aufgebaut …</div>}
     {panel&&<PartyPanel title={panel==="stations"?"Stationen":"Proberaum-Werkzeuge"} onClose={()=>setPanel(undefined)}>
       {panel==="stations"?<div className="practice-stations">{PRACTICE_STATIONS.map((s,i)=><button key={s.name} onClick={()=>travel(i)}><strong>{s.name}</strong><small>{s.hint}</small></button>)}</div>:<>
-        <label className="practice-character">Deine Figur<select value={character} onChange={e=>setCharacter(e.target.value as CharacterId)}>{RIGGED_CHARACTERS.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="practice-character">Deine Figur<select value={character} onChange={e=>setCharacter(e.target.value as CharacterId)}>{choices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <h3>Animationen ansehen</h3><p>Vorschau ohne Bewegung. Zum Testen der Physik die Aktionstasten benutzen.</p>
         {mode==="flat"?<p>Die Animationsvorschau benötigt 3D.</p>:<div className="practice-animation-list">{PRACTICE_LOOPS.map((a,i)=><button key={a.clip} onClick={()=>{local.current.practiceLoop=i;setPreview(a.name);setPanel(undefined);}}>{a.name}</button>)}{PRACTICE_SHOTS.map((a,i)=><button key={a.clip} onClick={()=>{local.current.practiceLoop=0;local.current.practiceShot=i;local.current.practiceShotSeq=(local.current.practiceShotSeq??0)+1;setPreview(a.name);setPanel(undefined);}}>{a.name}</button>)}</div>}
         <details><summary>Messwerte</summary><p>{Math.hypot(racer.vx,racer.vz).toFixed(1)} m/s · Höhe {racer.y.toFixed(2)} m · {racer.falls} Stürze</p><p>Stick: laufen · freie Fläche ziehen: Kamera drehen. Ducken gedrückt halten; Festhalten an Kanten genau beim Vorbeifallen drücken.</p></details>

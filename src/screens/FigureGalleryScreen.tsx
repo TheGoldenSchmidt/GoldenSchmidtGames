@@ -9,7 +9,7 @@ import { PLAYER_COLORS } from "../three/sceneKit";
 import { ZOOM_MAX, clipDurations, createFigureGallery, figureLooks, type FigureStats, type GalleryView } from "../three/figureGallery";
 import "../styles/figureGallery.css";
 
-/** Designed figures first (MC Goldie, Lil Schmidt, …), then design variants (gallery only; `ADMIN_ONLY` for admins), then the six base humans. */
+/** Designed figures first (MC Goldie, Lil Schmidt, …), then design variants (`ADMIN_ONLY` for admins only, who may also choose them in games), then the six base humans. */
 const GROUPS: { name: string; ids: FigureId[] }[] = [
   { name: "Eigene Figuren", ids: RIGGED_CHARACTERS.map(c => c.id).filter(id => !BASE_HUMANS.includes(id)) },
   { name: "Entwürfe", ids: LAB_FIGURES.map(f => f.id) },
@@ -44,7 +44,7 @@ function construction(id: FigureId): [string, string][] {
     ["Grundlage", spec.skeleton ? `Eigenes Modell auf dem Skelett von ${spec.skeleton}, dieselben Animationen` : spec.rig ? `Eigenes Modell: ${spec.rig}` : "Eigenes Modell mit eigenem Skelett und eigenen Animationen"],
     ["Farben", spec.textured || spec.delivered ? "Eigene Materialien und Texturen aus der Datei, keine Spielerfarbe" : "Feste Farbpalette, keine Spielerfarbe"],
     ["Herkunft", `${spec.delivered ? "Fertige Datei" : "Eigener Entwurf"}${spec.by ? ` von ${spec.by}` : ""}${spec.parts ? `; ${spec.parts}` : ""}. Quelle ${spec.source}`],
-    ...(isLabFigure(id) ? [["Verwendung", `Nur in dieser Galerie${ADMIN_ONLY.includes(id) ? " und nur für Admins" : ""}, im Spiel nicht wählbar`] as [string, string]] : [])
+    ...(isLabFigure(id) ? [["Verwendung", ADMIN_ONLY.includes(id) ? "Nur für Admins: in dieser Galerie und in der Figurenwahl der Spiele (in Unity ein Basismensch)" : "Nur in dieser Galerie, im Spiel nicht wählbar"] as [string, string]] : [])
   ];
   if (spec.kind !== "human") return [["Grundlage", `${spec.kind === "robot" ? "Roboter" : "Monster"} aus Grundformen, jedes Teil folgt einem Knochen`], ["Herkunft", "Eigener Entwurf"]];
   const clothes = [spec.wear?.hoodie !== undefined && "Oversize-Hoodie", spec.wear?.pants !== undefined && "weite Hose", spec.wear ? "" : spec.outfit ? "aufgemalte Kleidung" : "Unterwäsche in Spielerfarbe"].filter(Boolean);

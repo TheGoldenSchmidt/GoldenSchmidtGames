@@ -3,7 +3,7 @@ import {createHash} from "node:crypto";
 import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterId, characterPortrait, isCharacterId, isRiggedCharacter } from "../shared/characters";
+import { ADMIN_CHARACTERS, CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterEntry, characterId, characterName, characterPortrait, isAdminCharacter, isCharacterId, isRiggedCharacter, isSelectableCharacter, randomCharacter, selectableCharacters } from "../shared/characters";
 import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
 import { ANIMATION_STYLES } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
@@ -38,18 +38,36 @@ assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,25,"Namen sind eindeuti
 // Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen einen Menschen je Farbplatz.
 assert.equal(riggedIdFor("rig_bolt",3),"rig_bolt");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_amara");assert.equal(riggedIdFor(undefined,7),"rig_amara");
 
-// Entwürfe (Wikinger Max von Claude): nur in der Galerie, weder wählbar noch in Unity; im Spiel ein Basismensch.
+// Entwürfe: in der Galerie, nicht in Unity. Die Max-Entwürfe sind nicht wählbar (im Spiel ein Basismensch); hot Mili
+// (beide Fassungen) wählen nur Admins (ADMIN_CHARACTERS), Spiele laden dann ihre Datei. Nicht im allgemeinen Register.
 const figureJs=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8");
 for(const {id} of LAB_FIGURES){
-  assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isCharacterId(id)&&!isRiggedCharacter(id),`${id}: nicht wählbar`);
-  assert.equal(riggedIdFor(id,1),"rig_amara",`${id}: im Spiel ein Basismensch`);
+  const admin=(ADMIN_ONLY as readonly string[]).includes(id);
+  assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isRiggedCharacter(id)&&!ALL_CHARACTERS.some(c=>c.id===id),`${id}: nicht im allgemeinen Register`);
+  assert.equal(isCharacterId(id),admin,`${id}: ${admin?"für Admins wählbar":"nicht wählbar"}`);
+  assert.equal(isSelectableCharacter(id,true),admin,`${id}: Admins wählen nur hot Mili`);assert.equal(isSelectableCharacter(id,false),false,`${id}: nicht für Spieler und Entwickler`);
+  assert.equal(riggedIdFor(id,1),"rig_amara",`${id}: Skelettwahl ohne Entwurf bleibt ein Basismensch`);
   assert.ok(!figureJs.includes(id),`${id}: nicht in Unity`);
   await access(new URL(`../public/characters/lab/${id}.png`,import.meta.url));
   const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
 }
 assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
-// hot Mili (beide Fassungen) sehen nur Admins (Galerie filtert ADMIN_ONLY für Entwickler).
+// hot Mili (beide Fassungen) sehen nur Admins: Galerie (ADMIN_ONLY) und Figurenwahl (ADMIN_CHARACTERS), mit Porträt aus
+// characters/lab/ und Haar-Credit (CC BY) für die Vorschau. Bots, Zufallswahl und Ersatzfiguren nehmen sie nie.
 assert.deepEqual(ADMIN_ONLY,["lab_mili","lab_mili_codex"]);assert.ok(ADMIN_ONLY.every(isLabFigure));
+assert.deepEqual(ADMIN_CHARACTERS.map(c=>c.id),ADMIN_ONLY);
+for(const entry of ADMIN_CHARACTERS){
+  assert.ok(isAdminCharacter(entry.id)&&!isAdminCharacter("rig_max"));
+  assert.equal(LAB_FIGURES.find(f=>f.id===entry.id)?.name,entry.name,`${entry.id}: Galerie und Figurenwahl mit demselben Namen`);
+  assert.equal(characterName(entry.id),entry.name);assert.equal(characterEntry(entry.id),entry);assert.equal(characterId(entry.id,3),entry.id);
+  assert.equal(characterPortrait(entry.id),`/characters/lab/${entry.id}.png`);
+  assert.match(entry.credit,/„Hazel Hair“ von Elvaerwyn \(CC BY 4\.0\)/,`${entry.id}: Haar-Credit in der Vorschau`);
+}
+assert.deepEqual(selectableCharacters(false),ALL_CHARACTERS);
+assert.deepEqual(selectableCharacters(true).map(c=>c.id),[...ALL_CHARACTERS,...ADMIN_CHARACTERS].map(c=>c.id),"Admin-Entwürfe hinter allen freigegebenen Figuren");
+assert.equal(new Set(selectableCharacters(true).map(c=>c.name)).size,selectableCharacters(true).length,"Namen sind eindeutig");
+for(let i=0;i<60;i++){assert.ok(!isAdminCharacter(characterId(undefined,i)),"Ersatzfigur nie ein Admin-Entwurf");assert.ok(!isAdminCharacter(randomCharacter(()=>i/60)),"Zufallswahl nie ein Admin-Entwurf");}
+for(const id of ["rig_max","alpha_korvo"])assert.ok(isSelectableCharacter(id,false)&&isSelectableCharacter(id,true));
 
 // Dateien mit eigenen Materialien und Texturen (hot Mili, beide Fassungen). Node lädt keine Bilder, daher ohne Texturen geprüft.
 const withoutTextures=(bytes:Buffer)=>{

@@ -14,7 +14,7 @@ import { isWegeFormat, WEGE_FORMATS, winsNeeded, type WegeFormat } from "../../s
 import { GameGallery, CharacterGallery } from "../components/RoomGalleries";
 import {CharacterAvatar} from "../components/CharacterAvatar";
 import {preloadFigures} from "../figures/catalog";
-import { CHARACTERS, characterId, type CharacterId } from "../../shared/characters";
+import { characterId, characterName, type CharacterId } from "../../shared/characters";
 
 export function RoomScreen({
   profile,
@@ -119,7 +119,7 @@ export function RoomScreen({
               <CharacterAvatar id={player.characterId} className="player-avatar"/>
               <span className="player-row__name">
                 <strong>{player.name}{player.id === profile.id ? " (du)" : ""}</strong>
-                <small>{player.bot?"Bot":player.id === room.hostId ? "Host" : player.connected ? "Verbunden" : "Verbindung getrennt"}{` · ${CHARACTERS.find(c=>c.id===characterId(player.characterId,room.players.indexOf(player)))!.name}`}</small>
+                <small>{player.bot?"Bot":player.id === room.hostId ? "Host" : player.connected ? "Verbunden" : "Verbindung getrennt"}{` · ${characterName(characterId(player.characterId,room.players.indexOf(player)))}`}</small>
               </span>
               <span className={`ready-mark ${player.ready ? "is-ready" : ""}`}>{player.ready ? "Bereit" : "Wartet"}</span>
             </div>
