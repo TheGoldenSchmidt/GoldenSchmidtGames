@@ -116,6 +116,12 @@ Eigene Meshes (Drehkörper, Hügel, Steine) brauchen UV-Koordinaten: `GSG/Toon` 
 
 Auslieferung: Der Server erlaubt **nur unter `/unity/`** WebAssembly (`'wasm-unsafe-eval'`), `blob:`-Skripte und das Einbetten im eigenen App-Rahmen (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`); die App selbst bleibt streng. `Build/`-Dateien sind ein Jahr cachebar. `.unityweb`-Dateien gehen mit `Content-Encoding: gzip` (und `application/wasm` für den Code) hinaus: Der Browser entpackt selbst und übersetzt WebAssembly schon während des Downloads. Der Service Worker nimmt `unity/**` nicht in den Offline-Cache und leitet Navigationen nach `/unity/` nicht auf die App um. Andere Hoster brauchen dieselben Header ([Deployment](DEPLOYMENT.md#node-starten)). Der erste Start lädt ca. 13 MB für alle Spiele zusammen (Engine-Code ≈ 7,4 MB, Daten ≈ 5,8 MB, davon ≈ 1 MB Kampfclips des Schulterkampfs; neue Szenen sind sonst klein, weil ihre Welt zur Laufzeit entsteht); weitere Spiele kommen danach aus dem Browser-Cache. Jeder Neubau legt den ganzen Build neu im Repository ab, deshalb Spiele gesammelt bauen und nicht für Kleinigkeiten. Startzeit bis spielbereit (Chromium-Emulation, 4× gedrosselte CPU, 30 Mbit/s, 40 ms): Parcours 8,4 s → 6,4–7,1 s, Floor is Lava 7,4 s → 6,2–6,4 s, Bauschale 6 s. Die Bauschale lädt verdeckt schon während des Auftakt-Minispiels.
 
+Laufzeit (`TemplateData/boot.js`, Quelle im WebGL-Template, beim Bauen mitkopiert):
+
+- **Vorladen:** Kann die Ziehung einer Inselparty ein Unity-Minispiel bringen, lädt die Brettphase die vier Build-Dateien einmal pro Seite nacheinander mit niedriger Priorität in den Browser-Cache (`src/unityPrefetch.ts`; nicht mit Datensparmodus oder offline). Das erste Unity-Minispiel startet dann ohne Download in der Intro.
+- **Dynamische Auflösung:** Start mit höchstens doppelter CSS-Auflösung; liegt der Median der Bildabstände über 2 s über 24 ms (< ~42 Bilder/s), folgt die nächste Stufe (×1,75 / 1,5 / 1,25 / 1). Nach dreimal 2 s unter 18 ms geht es eine Stufe hoch, außer diese Stufe war schon zweimal zu langsam. Stromsparmodi mit 30 Bildern/s landen deshalb bei ×1. Aktueller Stand in `window.gsgResolution`, `?debug=1` protokolliert Wechsel.
+- **Parken:** `idle` (Match-Rahmen zwischen den Runden) bzw. `visible` aus (Roll It Up!-Brett) pausiert nach 1,5 s die Hauptschleife (`pauseMainLoop`); `setup` bzw. `visible` an setzt sie fort, bevor Unity die Nachricht liest. Versteckte Builds rechnen und zeichnen so nichts mehr.
+
 ## Prüfungen
 
 | Schritt | Prüfung |
@@ -165,7 +171,7 @@ dotnet .artifacts/unity-fight-sim-test/bin/FightSim.Tests/debug/FightSim.Tests.d
 
 ## Offen
 
-- Auf echten Handys Bildrate, Ladezeit, Akku/Wärme und Touch-Gefühl beurteilen; danach Schatten, MSAA oder Renderauflösung anpassen.
+- Auf echten Handys Bildrate, Ladezeit, Akku/Wärme und Touch-Gefühl beurteilen, auch welche Stufe der dynamischen Auflösung sich einstellt; danach Schatten oder MSAA anpassen.
 - Weitere Spiele auf die Darstellung im Raum umstellen (je Spiel: Schnappschuss in `UNITY_SNAPSHOTS`, `IOnlineMatch` in der Szene, Ansichten in `MINI_LOOKS`, Fall in `tests/browser/unity-match.spec.ts`). Offen: Tower Tumble (+ Survival; Box2D-Verhalten muss vorher in `physics2d.ts`).
 - Parcours-Probelevel: getimtes Festhalten, Lücken länger als Sprung + Hechten, Serpentinen-Glibberflut und Ventilatoren mit Anlauf nachziehen.
 - Kein Offline-Betrieb; ohne Internet übernimmt im Raum die Web-Darstellung.
