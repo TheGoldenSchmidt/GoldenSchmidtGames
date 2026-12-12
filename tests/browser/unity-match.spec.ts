@@ -162,6 +162,15 @@ for (const [miniId, name, key] of [["bombs", "Bomb Arena", "bombs"], ["snowball"
     const before = (await own()).usedA;
     await touch("touchStart", [[330, 780]]); await page.waitForTimeout(120); await touch("touchEnd", []);
     await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before);
+    if (miniId === "snowball") {
+      // Dragging on the right half aims (the room sees the aim while held), releasing throws.
+      const dragBefore = (await own()).usedA;
+      await touch("touchStart", [[300, 700]]);
+      for (const dx of [15, 30, 45, 60]) await touch("touchMove", [[300 + dx, 700]]);
+      await expect.poll(async () => { const input = (await own()).input; return Math.hypot(input.ax, input.ay); }, { timeout: 5000 }).toBeGreaterThan(.7);
+      await touch("touchEnd", []);
+      await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(dragBefore);
+    }
     expect(errors).toEqual([]);
     void key;
   } finally { session.close(); }
@@ -332,5 +341,20 @@ test("Unity-Darstellung: Der Start wartet, bis Unity auf jedem Handy geladen ist
     await expect.poll(async () => (await session.state()).partyGame!.phase, { timeout: 30000 }).toBe("mini-play");
     expect((await session.state()).partyGame!.mini!.loading).toBeUndefined();
     expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
+// On the board the build already lands in the browser cache, so the first Unity minigame does not wait for the download.
+test("Unity-Darstellung: Brettphase lädt den Unity-Build vorab in den Browser-Cache", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(120000);
+  const fetched = new Set<string>();
+  page.on("requestfinished", r => { const m = /\/unity\/spiele\/Build\/[^/]+\.(loader\.js|framework\.js\.unityweb|wasm\.unityweb|data\.unityweb)$/.exec(r.url()); if (m) fetched.add(m[1]); });
+  const session = await onlineSession(page);
+  try {
+    expect(["turn", "moving", "path"]).toContain((await session.state()).partyGame!.phase);
+    await expect.poll(() => fetched.size, { timeout: 60000 }).toBe(4);
+    // Only the bytes: no Unity frame runs on the board.
+    expect(page.frames().some(f => f.url().includes("/unity/"))).toBe(false);
   } finally { session.close(); }
 });

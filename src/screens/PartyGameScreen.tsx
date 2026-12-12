@@ -19,7 +19,10 @@ import { PartyDice } from "../components/PartyDice";
 import { PartyMini } from "../components/PartyMini";
 import { MiniLookSettings } from "../components/MiniLookSettings";
 import { UnityMatchHost } from "../components/UnityMatchHost";
-import { unityRelay } from "../unityMatch";
+import { hasUnityMatch, unityRelay } from "../unityMatch";
+import { prefetchUnityBuild } from "../unityPrefetch";
+import { miniPool } from "../../shared/minigameCatalog";
+import { defaultLook } from "../../shared/minigameLooks";
 import { preloadMatchWorld } from "../matches/registry";
 import { useUnityLoading } from "../components/useUnityLoading";
 import { webglAvailable } from "../lib/webgl";
@@ -107,6 +110,8 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   // The Unity frame starts loading with the first minigame that uses Unity and then stays for the whole match.
   const [unityHost,setUnityHost]=useState(false);
   useEffect(()=>{if(g.mini?.look?.renderer==="unity"||g.mini?.look?.renderer==="unity-host")setUnityHost(true);},[g.mini?.look?.renderer]);
+  // Until then, the board phase quietly warms the browser cache with the build when the draw can bring a Unity minigame.
+  useEffect(()=>{if(!unityHost&&BOARD_PHASES.includes(g.phase)&&webglAvailable()&&miniPool(g.players.length,g.options.classic??true).some(id=>hasUnityMatch(id)&&defaultLook(id)?.renderer==="unity"))prefetchUnityBuild();},[g.phase,unityHost]);
   const m=projected.mini,standings=partyStanding(g),busy=pending;
   const competition=g.competition;
   // Practice round started by the host: same game, look and players; nothing counts.
