@@ -162,6 +162,15 @@ for (const [miniId, name, key] of [["bombs", "Bomb Arena", "bombs"], ["snowball"
     const before = (await own()).usedA;
     await touch("touchStart", [[330, 780]]); await page.waitForTimeout(120); await touch("touchEnd", []);
     await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before);
+    if (miniId === "snowball") {
+      // Dragging on the right half aims (the room sees the aim while held), releasing throws.
+      const dragBefore = (await own()).usedA;
+      await touch("touchStart", [[300, 700]]);
+      for (const dx of [15, 30, 45, 60]) await touch("touchMove", [[300 + dx, 700]]);
+      await expect.poll(async () => { const input = (await own()).input; return Math.hypot(input.ax, input.ay); }, { timeout: 5000 }).toBeGreaterThan(.7);
+      await touch("touchEnd", []);
+      await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(dragBefore);
+    }
     expect(errors).toEqual([]);
     void key;
   } finally { session.close(); }

@@ -25,9 +25,11 @@ namespace GSG.Snow
         readonly List<View> views = new();
         readonly Dictionary<int, Transform> ballViews = new();
         readonly List<Transform> pileViews = new();
-        Transform marker;
+        Transform marker, aimLine;
         float acc;
         bool pendingThrow, pendingForm;
+        // Dragged aim (field direction) of the throw waiting for the next step; null = tap (lock-on or view).
+        Vector2? pendingAim;
         Vector2 playerDir;
         Baller tapTarget;
         // Online: own seat (−1 = watching), overview instead of the chase camera, event mark and last ball places.
@@ -37,7 +39,7 @@ namespace GSG.Snow
         readonly Dictionary<int, Vector2> lastBalls = new();
 
         protected override string GameName => "Schneeballschlacht";
-        protected override string Intro => "Du trägst höchstens zwei Schneebälle: „Formen“ tippen und kurz stehen bleiben, oder über einen Schneehaufen laufen. „Werfen“ wirft in Blickrichtung; steht ein Gegner fast genau davor, rastet der Wurf ein (goldener Ring). Wischen dreht die Kamera – laufende Gegner musst du selbst vorhalten. Jeder Treffer macht 10 % langsamer, nach drei Treffern bist du ein Schneemann. Wer zuletzt steht, gewinnt.";
+        protected override string Intro => "Du trägst höchstens zwei Schneebälle: „Formen“ tippen und kurz stehen bleiben, oder über einen Schneehaufen laufen. Rechts tippen wirft in Blickrichtung, rechts ziehen zielt (Linie) und Loslassen wirft; steht ein Gegner fast genau davor, rastet der Wurf ein (goldener Ring). Wischen dreht die Kamera – laufende Gegner musst du selbst vorhalten. Jeder Treffer macht 10 % langsamer, nach drei Treffern bist du ein Schneemann. Wer zuletzt steht, gewinnt.";
         protected override string ResultText => "Nach zwei Minuten gewinnt, wer am wenigsten getroffen wurde, dann wer mehr getroffen hat.";
         protected override bool ControlsVisible => sim != null && me >= 0 && !sim.players[me].Out && (!Online || built);
         Baller Own => me >= 0 ? sim.players[me] : null;
@@ -73,7 +75,13 @@ namespace GSG.Snow
             hud.AddChip("time", "120 s");
             hud.AddChip("balls", "Bälle 1/2");
             hud.AddAction("b", Hud.Icon.Grab, "Formen", Hud.Tone.Cyan);
-            hud.AddAction("a", Hud.Icon.Dive, "Werfen", Hud.Tone.Gold);
+            // Right half like the web version: tap = throw (view or lock-on), drag = aim, release = throw.
+            hud.UseAim();
+            hud.AimReleased += ReleaseThrow;
+            aimLine = Box(null, Palette.Accent, Vector3.zero, Vector3.one, 0f).transform;
+            aimLine.name = "Wurflinie";
+            aimLine.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            aimLine.gameObject.SetActive(false);
             NewSim();
             if (Online) { hud.SetControlsVisible(false); MatchBridge.Register(this); }
         }
@@ -173,6 +181,32 @@ namespace GSG.Snow
 
         // ---- play ----------------------------------------------------------------------------
 
+        /// <summary>Own dragged aim as a field direction (x right, y down), null while not dragging.</summary>
+        Vector2? DragAim()
+        {
+            if (!hud.Aiming || hud.Aim.sqrMagnitude < 0.1f) return null;
+            var d = rig.Relative(hud.Aim);
+            var v = new Vector2(d.x, -d.z);
+            return v.sqrMagnitude > 1e-6f ? v.normalized : null;
+        }
+
+        /// <summary>Released aim zone: a tap throws at the marked opponent or ahead, a drag in the dragged direction.</summary>
+        void ReleaseThrow(Vector2 panelDir)
+        {
+            if (!Playing || !ControlsVisible) return;
+            Vector2? aim = null;
+            if (panelDir.sqrMagnitude > 0.1f) { var d = rig.Relative(panelDir); var v = new Vector2(d.x, -d.z); if (v.sqrMagnitude > 1e-6f) aim = v.normalized; }
+            if (!Online) { pendingThrow = true; pendingAim = aim; return; }
+            var self = Own;
+            if (self == null) return;
+            // The room locks onto an opponent within ±11° of this direction, like the tap.
+            var target = aim.HasValue ? sim.Target(self, aim.Value, SnowSim.PlayerCone) : tapTarget;
+            var throwDir = target != null ? new Vector2(target.x - self.x, target.y - self.y).normalized : aim ?? ViewDir();
+            var move = rig.Relative(hud.Stick);
+            MatchBridge.Input(move.x, -move.z, throwDir.x, throwDir.y, now: true);
+            MatchBridge.Press("a");
+        }
+
         Vector2 ViewDir()
         {
             var f = Camera.main ? Camera.main.transform.forward : Vector3.forward;
@@ -191,18 +225,14 @@ namespace GSG.Snow
             {
                 if (!built) return;
                 var self = Own;
-                tapTarget = self == null || self.Out ? null : sim.Target(self, ViewDir(), SnowSim.PlayerCone);
+                var drag = DragAim();
+                tapTarget = self == null || self.Out ? null : sim.Target(self, drag ?? ViewDir(), SnowSim.PlayerCone);
                 if (Playing && ControlsVisible)
                 {
+                    // While dragging the aim goes along (the room remembers it for the throw); the throw itself comes with the release.
                     var dir = rig.Relative(hud.Stick);
-                    if (hud.Pressed("a"))
-                    {
-                        // Tap: at the opponent marked within ±11° of the view, else straight ahead (the room applies the same rule).
-                        var aim = tapTarget != null ? new Vector2(tapTarget.x - self.x, tapTarget.y - self.y).normalized : ViewDir();
-                        MatchBridge.Input(dir.x, -dir.z, aim.x, aim.y, now: true);
-                        MatchBridge.Press("a");
-                    }
-                    else MatchBridge.Input(dir.x, -dir.z, 0f, 0f);
+                    var aim = drag ?? Vector2.zero;
+                    MatchBridge.Input(dir.x, -dir.z, aim.x, aim.y);
                     if (hud.Pressed("b")) { MatchBridge.Press("b"); Sfx.Play("click", 0.6f); }
                 }
                 Draw();
@@ -213,14 +243,13 @@ namespace GSG.Snow
             {
                 var d = rig.Relative(hud.Stick);
                 playerDir = new Vector2(d.x, -d.z);
-                if (hud.Pressed("a")) pendingThrow = true;
                 if (hud.Pressed("b")) pendingForm = true;
                 acc += Time.deltaTime;
                 int guard = 0;
                 while (acc >= StepTime && !sim.done && guard++ < 6) { acc -= StepTime; Tick(); }
                 if (sim.done) Finish();
             }
-            tapTarget = sim.players[0].Out ? null : sim.Target(sim.players[0], ViewDir(), SnowSim.PlayerCone);
+            tapTarget = sim.players[0].Out ? null : sim.Target(sim.players[0], DragAim() ?? ViewDir(), SnowSim.PlayerCone);
             Draw();
             UpdateHud();
         }
@@ -236,7 +265,9 @@ namespace GSG.Snow
             {
                 pendingThrow = false;
                 var me = sim.players[0];
-                var aim = tapTarget != null ? new Vector2(tapTarget.x - me.x, tapTarget.y - me.y).normalized : ViewDir();
+                // A dragged aim locks onto an opponent near it in sim.Throw; a tap goes to the marked one or ahead.
+                var aim = pendingAim ?? (tapTarget != null ? new Vector2(tapTarget.x - me.x, tapTarget.y - me.y).normalized : ViewDir());
+                pendingAim = null;
                 throws.Add((0, aim));
             }
             for (int i = 1; i < views.Count; i++)
@@ -322,6 +353,20 @@ namespace GSG.Snow
                 pileViews[i].localScale = new Vector3(1.5f, 0.6f, 1.5f) * Mathf.Lerp(0.25f, 1f, k);
             }
             marker.gameObject.SetActive(tapTarget != null && phase == Phase.Play);
+            // Throw line along the dragged aim, as far as a ball flies.
+            var lineAim = phase == Phase.Play ? DragAim() : null;
+            var own = me >= 0 ? sim.players[me] : null;
+            bool showLine = lineAim.HasValue && own != null && !own.Out && own.balls > 0;
+            aimLine.gameObject.SetActive(showLine);
+            if (showLine)
+            {
+                var from = views[me].root.position;
+                var dir3 = new Vector3(lineAim.Value.x, 0f, -lineAim.Value.y);
+                float length = SnowSim.Range - 0.5f;
+                aimLine.position = from + dir3 * (0.6f + length / 2f) + Vector3.up * 0.06f;
+                aimLine.rotation = Quaternion.LookRotation(dir3);
+                aimLine.localScale = new Vector3(0.08f, 0.02f, length);
+            }
             if (tapTarget != null) { marker.position = views[tapTarget.seat].root.position + Vector3.up * 0.05f; marker.localScale = Vector3.one * (1f + Mathf.Sin(Time.time * 6f) * 0.08f); }
             if (top) focus.position = Ease.Damp(focus.position, me >= 0 && !views[me].p.Out ? views[me].root.position * 0.2f : Vector3.zero, 3f, Time.unscaledDeltaTime);
             else focus.position = views[Mathf.Max(0, me)].root.position;
@@ -333,7 +378,6 @@ namespace GSG.Snow
             hud.SetChip("time", $"{Mathf.CeilToInt(Mathf.Max(0f, (SnowSim.MaxMs - sim.time) / 1000f))} s");
             hud.SetChip("balls", $"Bälle {me.balls}/{SnowSim.MaxBalls}");
             SetTimer(1f - sim.time / SnowSim.MaxMs);
-            hud.SetActionEnabled("a", me.balls > 0);
             hud.SetActionEnabled("b", me.balls < SnowSim.MaxBalls);
             hud.SetCooldown("b", me.form > 0f ? 1f - me.form / SnowSim.FormMs : 0f);
             if (phase == Phase.Play || Online) hud.SetControlsVisible(ControlsVisible && phase == Phase.Play);
