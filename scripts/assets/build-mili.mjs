@@ -1,5 +1,5 @@
 /**
- * "hot Mili (Claude)": Codex' Mili (public/models/lab/mili_codex.glb, delivered in src/3DModels/Mili Codex/:
+ * "hot Mili (Claude)": Codex' Mili (original v4 from src/3DModels/Mili Codex/, independent of the gallery portrait:
  * body, face, eyes and teeth from MakeHuman, CC0; dress and jewellery; hair after "Hazel Hair" by Elvaerwyn,
  * CC BY 4.0), reworked by Claude:
  *
@@ -34,7 +34,7 @@ import { buildBikini } from "./mili-bikini.mjs";
 globalThis.self = globalThis; globalThis.window = globalThis;
 globalThis.FileReader = class { readAsArrayBuffer(blob) { blob.arrayBuffer().then(b => { this.result = b; this.onloadend?.(); this.onload?.({ target: this }); }); } readAsDataURL(blob) { blob.arrayBuffer().then(b => { this.result = `data:application/octet-stream;base64,${Buffer.from(b).toString("base64")}`; this.onloadend?.(); }); } };
 
-const FILE = "mili", SOURCE = "public/models/lab/mili_codex.glb";
+const FILE = "mili", SOURCE = "src/3DModels/Mili Codex/Game/Mili_Character_Mobile.glb";
 const OUT = process.argv.includes("--scratch") ? process.argv[process.argv.indexOf("--scratch") + 1] : "public/models";
 const started = Date.now();
 

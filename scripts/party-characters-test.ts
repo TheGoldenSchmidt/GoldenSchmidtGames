@@ -91,12 +91,41 @@ async function checkDelivered(id:string,spec:{file:string;source:string;face?:Re
   for(const clip of ["idle","walk","run","jump","punch","stand"])assert.ok(clips.has(clip),`${id}: Clip ${clip}`);
   const names=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)names.add((o.material as T.Material).name);});
   assert.ok(names.size>5&&![...names].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
-  let triangles=0;gltf.scene.traverse(o=>{if(o instanceof T.Mesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
-  assert.ok(triangles<=45000,`${id}: ${triangles} Dreiecke (höchstens 45 000)`);
   // Brustbewegung steckt in den Clips (keine Feder zur Laufzeit), Gesicht lächelt über die Gesichtsformen.
   const fig=riggedFigure({own:{[spec.file]:own}} as unknown as CharacterKit,id,0,0xff0000,1.65);
-  const box=()=>{fig.group.updateMatrixWorld(true);return new T.Box3().setFromObject(fig.group,true);},stand=box();
+  // Codex' hoher Zopf sitzt über der normalen Standhöhe. Jeweils nur die sichtbare Frisur zählt.
+  const box=()=>{
+    fig.group.updateMatrixWorld(true);
+    const b=new T.Box3();
+    fig.group.traverseVisible(o=>{if(o instanceof T.Mesh)b.expandByObject(o,true);});
+    return b;
+  };
+  const hair=looksOf(gltf.scene).find(g=>g.id==="haar")!;
+  assert.deepEqual(hair.options.map(o=>o.id),["braun","zopf"]);
+  const head=fig.group.getObjectByName("Head_Skin") as T.SkinnedMesh;
+  assert.equal(head.morphTargetInfluences?.length,26);
+  const lashes=fig.group.getObjectByName("Eyelashes") as T.SkinnedMesh;
+  for(const key of ["Blink_L","Blink_R","EyeSquint_L","EyeSquint_R"]){
+    for(const mesh of [head,lashes])assert.ok(mesh.morphTargetDictionary?.[key]!==undefined,`${mesh.name}: ${key}`);
+  }
+  const stand=box();
   assert.ok(Math.abs(stand.max.y-stand.min.y-1.65)<.01&&Math.abs(stand.min.y)<.01,`${id}: Größe und Bodenkontakt`);
+  const pony=fig.group.getObjectByName("Hair_Ponytail") as T.SkinnedMesh;
+  assert.ok(pony.isSkinnedMesh&&!pony.visible);
+  for(const option of hair.options){
+    fig.setLook({haar:option.id});
+    assert.equal(pony.visible,option.id==="zopf");
+    for(const n of ["Hair_Scalp","Hair_Waves_Cards","Hair_Flyaways"])assert.equal(fig.group.getObjectByName(n)?.visible,!pony.visible);
+    let triangles=0;
+    fig.group.traverseVisible(o=>{if(o instanceof T.Mesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
+    assert.ok(triangles<=45000,`${id} ${option.name}: ${triangles} Dreiecke (höchstens 45 000)`);
+    if(pony.visible){
+      const bounds=new T.Box3().setFromObject(pony,true);
+      assert.ok(bounds.max.y>stand.max.y&&bounds.min.y<1.32,"hoher Zopf über der Schulter");
+      assert.equal(box().min.y,stand.min.y,"Frisur lässt die Füße am Boden");
+    }
+  }
+  fig.setLook({});assert.equal(pony.visible,false);
   const at=(name:string)=>fig.group.getObjectByName(name)!.getWorldPosition(new T.Vector3());
   assert.ok(at("ToesL").z>at("Hips").z,`${id}: Blick nach +Z`);assert.equal(breastSprings(fig.group),undefined);
   for(const [key,value] of Object.entries(spec.face??{})){let set=false;fig.group.traverse(o=>{const m=o as T.Mesh,i=m.morphTargetDictionary?.[key];if(i!==undefined){assert.equal(m.morphTargetInfluences![i],value);set=true;}});assert.ok(set,`${id}: Gesichtsform ${key}`);}
