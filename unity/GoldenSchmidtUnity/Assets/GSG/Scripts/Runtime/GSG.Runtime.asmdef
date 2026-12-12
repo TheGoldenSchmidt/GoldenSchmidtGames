@@ -3,7 +3,8 @@
     "rootNamespace": "GSG",
     "references": [
         "Unity.InputSystem",
-        "Unity.Cinemachine"
+        "Unity.Cinemachine",
+        "glTFast"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

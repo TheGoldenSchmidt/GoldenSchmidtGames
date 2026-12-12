@@ -2,6 +2,8 @@
 // palette-tinted shadows, a soft rim, optional screen-space face borders on box faces,
 // object-space patterns (checker, scrolling chevrons, hazard stripes) and the outfit mask
 // of the approved base humans (underwear in the player colour, like the three.js figures).
+// Figures loaded at runtime (admin figures, LabFigures.cs) also use an alpha mask (hair cards,
+// lashes), both sides and vertex colours; all three are off by default.
 Shader "GSG/Toon"
 {
     Properties
@@ -21,6 +23,9 @@ Shader "GSG/Toon"
         _OutfitMap ("Kleidungsmaske", 2D) = "black" {}
         _OutfitColor ("Spielerfarbe", Color) = (0.9,0.36,0.4,1)
         _OutfitOn ("Maske aktiv", Float) = 0
+        _Cutoff ("Alpha-Schnitt (0 = aus)", Range(0,1)) = 0
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Seiten", Float) = 2
+        _VertexColor ("Vertexfarben", Float) = 0
     }
 
     SubShader
@@ -45,14 +50,25 @@ Shader "GSG/Toon"
             float _Scroll;
             float4 _OutfitColor;
             float _OutfitOn;
+            float _Cutoff;
+            float _VertexColor;
         CBUFFER_END
+
+        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+
+        // Alpha mask of the base map (glTF MASK), only where a material sets a cutoff.
+        void ClipAlpha(float2 uv)
+        {
+            if (_Cutoff > 0)
+                clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, TRANSFORM_TEX(uv, _BaseMap)).a * _BaseColor.a - _Cutoff);
+        }
         ENDHLSL
 
         Pass
         {
             Name "ToonForward"
             Tags { "LightMode"="UniversalForward" }
-            Cull Back
+            Cull [_Cull]
             ZWrite On
 
             HLSLPROGRAM
@@ -64,7 +80,6 @@ Shader "GSG/Toon"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_OutfitMap); SAMPLER(sampler_OutfitMap);
 
             struct Attributes
@@ -72,6 +87,7 @@ Shader "GSG/Toon"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                float4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -83,6 +99,7 @@ Shader "GSG/Toon"
                 float2 uv : TEXCOORD2;
                 float3 patternPos : TEXCOORD3;
                 float fog : TEXCOORD4;
+                half3 vertexColor : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -96,6 +113,7 @@ Shader "GSG/Toon"
                 o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 o.uv = input.uv;
+                o.vertexColor = lerp(half3(1, 1, 1), input.color.rgb, _VertexColor);
                 // Object space in metres: patterns stay on moving obstacles.
                 float3 scale = float3(length(UNITY_MATRIX_M._m00_m10_m20), length(UNITY_MATRIX_M._m01_m11_m21), length(UNITY_MATRIX_M._m02_m12_m22));
                 o.patternPos = input.positionOS.xyz * scale;
@@ -112,12 +130,13 @@ Shader "GSG/Toon"
                 return step(0.5, frac((p.x + p.z + p.y) / s));
             }
 
-            half4 Frag(Varyings i) : SV_Target
+            half4 Frag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 float2 uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
-                half3 albedo = tex.rgb * _BaseColor.rgb;
+                if (_Cutoff > 0) clip(tex.a * _BaseColor.a - _Cutoff);
+                half3 albedo = tex.rgb * _BaseColor.rgb * i.vertexColor;
 
                 // Outfit mask: masked areas take the player colour, keeping the fabric's shading.
                 half shade = dot(albedo, half3(0.299, 0.587, 0.114));
@@ -127,6 +146,7 @@ Shader "GSG/Toon"
                 albedo = lerp(albedo, _PatternColor.rgb, PatternMask(i.patternPos) * _PatternColor.a);
 
                 float3 n = normalize(i.normalWS);
+                n = IS_FRONT_VFACE(face, n, -n);
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 float ndl = saturate(dot(n, light.direction));
                 float lit = ndl * light.shadowAttenuation;
@@ -162,7 +182,7 @@ Shader "GSG/Toon"
             ZWrite On
             ZTest LEqual
             ColorMask 0
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex ShadowVert
@@ -174,8 +194,8 @@ Shader "GSG/Toon"
             float3 _LightDirection;
             float3 _LightPosition;
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
 
             Varyings ShadowVert(Attributes input)
             {
@@ -195,10 +215,11 @@ Shader "GSG/Toon"
                     positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
                 #endif
                 o.positionCS = positionCS;
+                o.uv = input.uv;
                 return o;
             }
 
-            half4 ShadowFrag(Varyings i) : SV_Target { return 0; }
+            half4 ShadowFrag(Varyings i) : SV_Target { ClipAlpha(i.uv); return 0; }
             ENDHLSL
         }
 
@@ -208,25 +229,26 @@ Shader "GSG/Toon"
             Tags { "LightMode"="DepthOnly" }
             ZWrite On
             ColorMask R
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
             #pragma multi_compile_instancing
 
-            struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; };
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
 
             Varyings DepthVert(Attributes input)
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(input);
                 o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                o.uv = input.uv;
                 return o;
             }
 
-            half DepthFrag(Varyings i) : SV_Target { return i.positionCS.z; }
+            half DepthFrag(Varyings i) : SV_Target { ClipAlpha(i.uv); return i.positionCS.z; }
             ENDHLSL
         }
 
@@ -235,15 +257,15 @@ Shader "GSG/Toon"
             Name "DepthNormals"
             Tags { "LightMode"="DepthNormals" }
             ZWrite On
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma vertex NormalsVert
             #pragma fragment NormalsFrag
             #pragma multi_compile_instancing
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float2 uv : TEXCOORD1; };
 
             Varyings NormalsVert(Attributes input)
             {
@@ -251,10 +273,11 @@ Shader "GSG/Toon"
                 UNITY_SETUP_INSTANCE_ID(input);
                 o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                o.uv = input.uv;
                 return o;
             }
 
-            half4 NormalsFrag(Varyings i) : SV_Target { return half4(normalize(i.normalWS), 0.0); }
+            half4 NormalsFrag(Varyings i) : SV_Target { ClipAlpha(i.uv); return half4(normalize(i.normalWS), 0.0); }
             ENDHLSL
         }
     }

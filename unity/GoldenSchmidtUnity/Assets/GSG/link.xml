@@ -1,0 +1,10 @@
+<!-- Admin figures are read with glTFast and JsonUtility at runtime (LabFigures.cs): keep their JSON
+     classes whole under the WebGL build's high managed stripping. -->
+<linker>
+    <assembly fullname="glTFast">
+        <namespace fullname="GLTFast.Schema" preserve="all"/>
+    </assembly>
+    <assembly fullname="GSG.Runtime">
+        <type fullname="GSG.LabFigures/Doc*" preserve="all"/>
+    </assembly>
+</linker>

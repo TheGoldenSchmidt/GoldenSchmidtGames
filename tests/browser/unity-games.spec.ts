@@ -41,3 +41,23 @@ for (const game of UNITY_GAMES) test(`Unity-Test ${game.name}: Eintrag, Start im
   await expect(entry).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// Admin figures are not in the build: Unity loads the app's own file (public/models/lab) when one plays (LabFigures.cs).
+for (const figure of [{ id: "lab_mili", file: "mili" }, { id: "lab_mili_codex", file: "mili_codex" }]) test(`Unity zeigt die Admin-Figur ${figure.id}: lädt die Datei der App unter der CSP`, async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (/CSP-VERSTOSS/.test(m.text()) || (/\[GSG\] lab_/.test(m.text()) && !/geladen/.test(m.text()))) errors.push(m.text()); });
+  await page.addInitScript(() => document.addEventListener("securitypolicyviolation", e => console.log(`CSP-VERSTOSS ${e.violatedDirective} ${e.blockedURI}`)));
+  const loaded = page.waitForEvent("console", { predicate: m => new RegExp(`\\[GSG\\] ${figure.id}: geladen`).test(m.text()), timeout: 150000 });
+  const file = page.waitForResponse(r => r.url().endsWith(`/models/lab/${figure.file}.glb`), { timeout: 150000 });
+  await page.goto(`/unity/spiele/index.html?spiel=sumo&figur=${figure.id}`);
+  expect((await file).status()).toBe(200);
+  expect((await loaded).text()).toMatch(/→ 1\.6 m, \d+ Clips/);
+  // Start the round (Unity UI: "Los geht's" sits at the bottom of the intro card) so the screenshot shows the figure.
+  await page.touchscreen.tap(195, 540);
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: info.outputPath(`${figure.id}.png`) });
+  expect(errors).toEqual([]);
+});

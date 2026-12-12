@@ -38,18 +38,27 @@ assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,25,"Namen sind eindeuti
 // Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen einen Menschen je Farbplatz.
 assert.equal(riggedIdFor("rig_bolt",3),"rig_bolt");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_amara");assert.equal(riggedIdFor(undefined,7),"rig_amara");
 
-// Entwürfe: in der Galerie, nicht in Unity. Die Max-Entwürfe sind nicht wählbar (im Spiel ein Basismensch); hot Mili
-// (beide Fassungen) wählen nur Admins (ADMIN_CHARACTERS), Spiele laden dann ihre Datei. Nicht im allgemeinen Register.
+// Entwürfe: in der Galerie. Die Max-Entwürfe sind nicht wählbar (im Spiel ein Basismensch, nicht in Unity); hot Mili
+// (beide Fassungen) wählen nur Admins (ADMIN_CHARACTERS), Spiele laden dann ihre Datei, Unity dieselbe Datei zur
+// Laufzeit (LabFigures.cs, nicht im Build) mit dem Gesicht der App. Nicht im allgemeinen Register.
 const figureJs=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8");
+const labUnity=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/LabFigures.cs`,import.meta.url),"utf8");
 for(const {id} of LAB_FIGURES){
   const admin=(ADMIN_ONLY as readonly string[]).includes(id);
   assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isRiggedCharacter(id)&&!ALL_CHARACTERS.some(c=>c.id===id),`${id}: nicht im allgemeinen Register`);
   assert.equal(isCharacterId(id),admin,`${id}: ${admin?"für Admins wählbar":"nicht wählbar"}`);
   assert.equal(isSelectableCharacter(id,true),admin,`${id}: Admins wählen nur hot Mili`);assert.equal(isSelectableCharacter(id,false),false,`${id}: nicht für Spieler und Entwickler`);
   assert.equal(riggedIdFor(id,1),"rig_amara",`${id}: Skelettwahl ohne Entwurf bleibt ein Basismensch`);
-  assert.ok(!figureJs.includes(id),`${id}: nicht in Unity`);
   await access(new URL(`../public/characters/lab/${id}.png`,import.meta.url));
   const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
+  assert.ok(!figureJs.includes(id),`${id}: kein Prefab in Unity`);
+  const unity=labUnity.match(new RegExp(`new Spec \\{ id = "${id}", file = "([^"]+)"(?:, face = new\\[\\] \\{ ([^}]*) \\})? \\}`));
+  assert.equal(!!unity,admin,`${id}: ${admin?"Unity lädt die Datei der App":"nicht in Unity"}`);
+  if(unity){
+    assert.equal(unity[1],spec.file,`${id}: Unity lädt dieselbe Datei wie die App`);
+    const face=[...(unity[2]??"").matchAll(/\("(\w+)", ([\d.]+)f\)/g)].map(m=>[m[1],Number(m[2])]);
+    assert.deepEqual(Object.fromEntries(face),spec.face??{},`${id}: Unity zeigt dasselbe Gesicht wie die App`);
+  }
 }
 assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
 // hot Mili (beide Fassungen) sehen nur Admins: Galerie (ADMIN_ONLY) und Figurenwahl (ADMIN_CHARACTERS), mit Porträt aus
