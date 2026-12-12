@@ -1,0 +1,247 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace GSG.Kombat
+{
+    /// <summary>
+    /// Golden Kombat in Unity, held sideways: one against one in the gold forge, two factions with
+    /// their own strings, specials, super and fatality. The rules are <see cref="KombatSim"/> (a port
+    /// of shared/matches/goldenKombat.ts). Alone it runs the fight against a bot; in a room
+    /// (<c>?spiel=online</c>) the room computes and this scene draws its snapshots, the own fighter
+    /// predicted ahead (KombatGame.Online.cs). Forge and fatality props in KombatGame.Arena.cs,
+    /// fighters, shots and camera in KombatGame.Views.cs, health bars, faction pick, move list and
+    /// announcer in KombatGame.Hud.cs.
+    /// </summary>
+    public partial class KombatGame : MatchGame, IOnlineMatch
+    {
+        const float StepTime = KombatSim.StepMs / 1000f;
+
+        KombatSim sim;
+        float acc;
+        int me;
+        bool built;
+        string[] ids;
+
+        protected override string GameName => "Golden Kombat";
+        protected override string Kicker => "Unity-Test · Du gegen einen Bot";
+        protected override int PlayerCount => 2;
+        protected override string Intro => "Eins gegen eins in der Goldschmiede. Wähle Goldene Garde oder Schattenklan, gewinne zwei Runden und beende den Kampf mit der Fatality. Stick: laufen, springen, ducken. Rechts Schlag, Tritt, Block, Spezial, Super und Wurf.";
+        protected override string ResultText => "Zwei gewonnene Runden entscheiden. Nach fünf Runden zählen Runden, dann Gesundheit, dann Schaden.";
+        /// <summary>Stick and buttons show from the first round on (the faction pick has its own cards).</summary>
+        protected override bool ControlsVisible => sim != null && me >= 0 && (!Online || built) && sim.phase != "select" && sim.phase != "vs" && !sim.gone[me];
+        Kombatant Own => me >= 0 && sim != null ? sim.players[me] : null;
+        /// <summary>Whether the own fighter takes input now (as the rules' <c>controlled</c>).</summary>
+        bool Controlled => Own != null && (sim.phase == "fight" || (sim.phase == "finish" && sim.winner == Own.id && sim.phaseAt >= 0));
+
+        protected override void Setup()
+        {
+            me = seats.FindIndex(s => s.isPlayer);
+            ids = seats.Select(s => Online ? MatchBridge.Setup.players[s.index].id : "p" + s.index).ToArray();
+            hud.Root.AddToClassList("gsg-root--wide");
+            BuildArena();
+            BuildCamera();
+            NewSim();
+            BuildViews();
+            BuildHud();
+            if (Online) { hud.SetControlsVisible(false); MatchBridge.Register(this); }
+        }
+
+        protected override void OnBegin()
+        {
+            // The round clock sits in the medallion between the health bars.
+            if (timerFill != null) timerFill.parent.style.display = UnityEngine.UIElements.DisplayStyle.None;
+            if (!Online) { NewSim(); ResetViews(); }
+        }
+
+        void NewSim()
+        {
+            sim = new KombatSim(ids, (uint)System.Environment.TickCount);
+            acc = 0f;
+        }
+
+        // ---- loop ------------------------------------------------------------------------------
+
+        void Update()
+        {
+            if (sim == null) return;
+            float dt = Time.deltaTime;
+            if (Online)
+            {
+                if (!built) return;
+                if (Playing && ControlsVisible) OnlineControls();
+                StepPrediction(dt);
+            }
+            else if (phase == Phase.Play)
+            {
+                LocalControls();
+                acc += dt;
+                int guard = 0;
+                while (acc >= StepTime && !sim.done && guard++ < 6)
+                {
+                    acc -= StepTime;
+                    for (int i = 0; i < sim.players.Count; i++) if (i != me) sim.ApplyBot(i, sim.Bot(i));
+                    Advance();
+                    foreach (var e in sim.events) OnEvent(e.kind, e.text, e.ids.Select(Seat).ToArray());
+                    sim.events.Clear();
+                }
+                if (sim.done) Finish();
+            }
+            Draw(dt, Mathf.Clamp01(acc / StepTime));
+            UpdateHud(dt);
+        }
+
+        int Seat(string id) => System.Array.IndexOf(ids, id);
+
+        /// <summary>The stick in field directions (y down, as the rules read it) and the held block.</summary>
+        KombatInput StickInput() => new KombatInput { x = hud.Stick.x, y = -hud.Stick.y, ha = hud.Held("bl") };
+
+        void LocalControls()
+        {
+            if (me < 0) return;
+            sim.inputs[me] = StickInput();
+            if (hud.Pressed("a")) sim.Press(me, "a");
+            if (hud.Pressed("b")) sim.Press(me, "b");
+            if (hud.Pressed("bl")) sim.Press(me, "n", KombatSim.CmdBlock);
+            if (hud.Pressed("sp")) sim.Press(me, "n", KombatSim.CmdSpecial);
+            if (hud.Pressed("su")) sim.Press(me, "n", KombatSim.CmdSuper);
+            if (hud.Pressed("th")) sim.Press(me, "n", KombatSim.CmdThrow);
+        }
+
+        /// <summary>A faction card was tapped during the pick.</summary>
+        void PickFaction(string faction)
+        {
+            if (me < 0 || sim.phase != "select" || Own.faction != "" || phase != Phase.Play) return;
+            int command = faction == "garde" ? KombatSim.CmdGarde : KombatSim.CmdSchatten;
+            Sfx.Play("click");
+            if (Online) Send("n", command, StickInput());
+            else sim.Press(me, "n", command);
+        }
+
+        /// <summary>One rules step; the views keep where everyone was for smooth drawing in between.</summary>
+        void Advance()
+        {
+            Remember();
+            sim.Advance();
+        }
+
+        // ---- events: sounds, effects, short notes ----------------------------------------------
+
+        /// <summary>One event of the rules (local) or of the room (online); seats as indices (−1 unknown).</summary>
+        void OnEvent(string kind, string text, int[] who)
+        {
+            int a = who.Length > 0 ? who[0] : -1;
+            bool mine = a >= 0 && a == me;
+            switch (kind)
+            {
+                case "hit":
+                    if (a < 0) break;
+                    Fx.Sparks(HitPoint(a), Palette.Paper, 10);
+                    Sfx.Play("hit", mine ? 0.9f : 0.6f, Random.Range(1.1f, 1.35f));
+                    if (mine) Shake(0.12f);
+                    break;
+                case "bighit":
+                    if (a < 0) break;
+                    Fx.Sparks(HitPoint(a), Palette.Accent, 22);
+                    Fx.Sparks(HitPoint(a), Palette.Warn, 10);
+                    Sfx.Play("thud", 1f, 0.9f);
+                    Sfx.Play("hit", mine ? 1f : 0.75f, 0.85f);
+                    Shake(mine ? 0.45f : 0.3f);
+                    if (!Online) Fx.HitStop(0.06f);
+                    break;
+                case "block":
+                    if (a < 0) break;
+                    Fx.Sparks(HitPoint(a), Palette.Hold, 8);
+                    Sfx.Play("click", 0.8f, 0.7f);
+                    break;
+                case "parry":
+                    if (a < 0) break;
+                    Fx.Sparks(HitPoint(a), Palette.Gold, 16);
+                    Sfx.Play("chime", 0.9f, 1.2f);
+                    Callout("Konter!", "", Palette.Gold, 0.7f, small: true);
+                    break;
+                case "clash":
+                    Fx.Sparks((Center(0) + Center(1)) / 2f, Palette.Hold, 14);
+                    Sfx.Play("break", 0.6f, 1.4f);
+                    break;
+                case "shot": Sfx.Play("whoosh", mine ? 0.8f : 0.45f, 1.5f); break;
+                case "throw":
+                    if (a < 0) break;
+                    Fx.Dust(Feet(a), Palette.StoneShadow, 18);
+                    Sfx.Play("thud", 1f, 0.7f); Sfx.Play("whoosh", 0.6f, 0.8f);
+                    Shake(0.5f);
+                    break;
+                case "down":
+                    if (a < 0) break;
+                    Fx.Dust(Feet(a), Palette.StoneShadow, 12);
+                    Sfx.Play("land", 0.8f, 0.8f);
+                    break;
+                case "teleport":
+                    if (a < 0) break;
+                    Fx.Dust(Center(a), Palette.DoorSolid, 16);
+                    Sfx.Play("whoosh", mine ? 0.8f : 0.5f, 0.7f);
+                    break;
+                case "super":
+                    if (a < 0) break;
+                    Fx.Glow(Center(a), FactionGlow(a), 24);
+                    Sfx.Play("sting", 0.7f, 1.3f);
+                    break;
+                case "breaker":
+                    if (a < 0) break;
+                    Fx.Glow(Center(a), Palette.Paper, 20);
+                    Sfx.Play("break", 0.8f, 1.1f);
+                    Callout("Ausgebrochen!", "", Palette.Paper, 0.7f, small: true);
+                    break;
+                case "combo":
+                    if (!string.IsNullOrEmpty(text) && a >= 0) Callout(text, "", mine ? Palette.Gold : Palette.Paper, 0.8f, small: true);
+                    if (mine) Sfx.Play("chime", 0.6f, 1.5f);
+                    break;
+                case "pick": Sfx.Play("tick", 0.7f, mine ? 1.2f : 0.9f); break;
+                case "vs": Sfx.Play("whoosh", 0.8f, 0.6f); break;
+                case "round": Sfx.Play("tick", 0.8f, 1f); break;
+                case "fight": Sfx.Play("sting", 0.9f, 1f); break;
+                case "ko":
+                case "time":
+                    Sfx.Play("rumble", 0.8f, 1.1f);
+                    Sfx.Play(kind == "ko" ? "break" : "warn", 0.8f, 0.8f);
+                    Shake(0.6f);
+                    break;
+                case "finish": Sfx.Play("warn", 0.9f, 0.7f); break;
+                case "finished":
+                    if (who.Length > 1) Fx.Sparks(HitPoint(who[1]), Palette.Warn, 26);
+                    Sfx.Play("thud", 1f, 0.6f);
+                    Shake(0.7f);
+                    break;
+                case "fatality":
+                    Sfx.Play("rumble", 1f, 0.7f);
+                    Sfx.Play("sting", 0.9f, 0.7f);
+                    break;
+                case "win":
+                    Sfx.Play(a == me || me < 0 ? "fanfare" : "lose", 0.8f);
+                    if (a >= 0 && !(sim.finisher == "fatality" && a != me)) Fx.Confetti(Center(a) + Vector3.up, 40);
+                    break;
+            }
+        }
+
+        Color FactionGlow(int seat) => sim.players[seat].Faction == "schatten" ? Palette.Hold : Palette.Gold;
+
+        // ---- result ----------------------------------------------------------------------------
+
+        protected override List<(Seat seat, string value)> Ranking() =>
+            sim.Standings().Select(b => (seats[b.slot], RankText(b))).ToList();
+
+        string RankText(Kombatant b)
+        {
+            string faction = b.faction == "" ? "" : KombatSim.FactionNames[b.faction] + " · ";
+            string rounds = b.rounds == 1 ? "1 Runde" : $"{b.rounds} Runden";
+            return sim.gone[b.slot] ? "aufgegeben" : $"{faction}{rounds}" + (b.id == sim.winner && sim.finisher == "fatality" ? " · Fatality" : "");
+        }
+
+        protected override bool SamePlace(Seat a, Seat b)
+        {
+            if (sim.winner != null) return false;
+            var x = sim.players[a.index]; var y = sim.players[b.index];
+            return x.rounds == y.rounds && x.hp == y.hp && x.dealt == y.dealt && sim.gone[a.index] == sim.gone[b.index];
+        }
+    }
+}

@@ -33,7 +33,7 @@ namespace GSG
         public bool InputEnabled = true;
 
         public enum Tone { Gold, Pink, Cyan, Stone }
-        public enum Icon { Jump, Dive, Duck, Grab, Shove, Pause, Play, Left, Right, Turn, Aim }
+        public enum Icon { Jump, Dive, Duck, Grab, Shove, Pause, Play, Left, Right, Turn, Aim, Fist, Kick, Shield, Spark, Flame }
 
         class Finger
         {
@@ -559,6 +559,28 @@ namespace GSG
                 }
                 case Icon.Play:
                     p.BeginPath(); p.MoveTo(P(0.25f, 0.1f)); p.LineTo(P(0.85f, 0.5f)); p.LineTo(P(0.25f, 0.9f)); p.ClosePath(); p.Fill(); break;
+                case Icon.Fist:
+                    // Knuckles over a closed hand, thumb across.
+                    p.BeginPath(); p.MoveTo(P(0.22f, 0.42f)); p.LineTo(P(0.22f, 0.78f)); p.LineTo(P(0.72f, 0.78f)); p.LineTo(P(0.82f, 0.6f)); p.LineTo(P(0.82f, 0.3f)); p.Stroke();
+                    for (int k = 0; k < 3; k++) { p.BeginPath(); p.Arc(P(0.32f + k * 0.2f, 0.32f), w * 0.1f, 180f, 360f); p.Stroke(); }
+                    p.BeginPath(); p.MoveTo(P(0.22f, 0.5f)); p.LineTo(P(0.55f, 0.5f)); p.Stroke(); break;
+                case Icon.Kick:
+                    // A leg kicking forward with the foot raised.
+                    p.BeginPath(); p.MoveTo(P(0.3f, 0.08f)); p.LineTo(P(0.3f, 0.52f)); p.LineTo(P(0.82f, 0.36f)); p.Stroke();
+                    p.BeginPath(); p.MoveTo(P(0.82f, 0.36f)); p.LineTo(P(0.9f, 0.2f)); p.Stroke();
+                    p.BeginPath(); p.MoveTo(P(0.3f, 0.52f)); p.LineTo(P(0.2f, 0.92f)); p.Stroke(); break;
+                case Icon.Shield:
+                    p.BeginPath(); p.MoveTo(P(0.5f, 0.06f)); p.LineTo(P(0.86f, 0.2f)); p.LineTo(P(0.86f, 0.5f));
+                    p.BezierCurveTo(P(0.86f, 0.74f), P(0.68f, 0.86f), P(0.5f, 0.96f)); p.BezierCurveTo(P(0.32f, 0.86f), P(0.14f, 0.74f), P(0.14f, 0.5f));
+                    p.LineTo(P(0.14f, 0.2f)); p.ClosePath(); p.Fill(); break;
+                case Icon.Spark:
+                    p.BeginPath(); p.MoveTo(P(0.5f, 0.04f)); p.LineTo(P(0.6f, 0.4f)); p.LineTo(P(0.96f, 0.5f)); p.LineTo(P(0.6f, 0.6f));
+                    p.LineTo(P(0.5f, 0.96f)); p.LineTo(P(0.4f, 0.6f)); p.LineTo(P(0.04f, 0.5f)); p.LineTo(P(0.4f, 0.4f)); p.ClosePath(); p.Fill(); break;
+                case Icon.Flame:
+                    p.BeginPath(); p.MoveTo(P(0.5f, 0.04f)); p.BezierCurveTo(P(0.6f, 0.3f), P(0.86f, 0.42f), P(0.86f, 0.64f));
+                    p.BezierCurveTo(P(0.86f, 0.86f), P(0.7f, 0.96f), P(0.5f, 0.96f)); p.BezierCurveTo(P(0.3f, 0.96f), P(0.14f, 0.86f), P(0.14f, 0.64f));
+                    p.BezierCurveTo(P(0.14f, 0.48f), P(0.26f, 0.38f), P(0.34f, 0.3f)); p.BezierCurveTo(P(0.36f, 0.44f), P(0.42f, 0.5f), P(0.48f, 0.52f));
+                    p.BezierCurveTo(P(0.44f, 0.34f), P(0.46f, 0.18f), P(0.5f, 0.04f)); p.ClosePath(); p.Fill(); break;
             }
         }
     }

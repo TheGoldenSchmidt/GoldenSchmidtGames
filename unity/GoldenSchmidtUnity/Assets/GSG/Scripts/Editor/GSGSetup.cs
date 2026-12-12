@@ -28,7 +28,7 @@ namespace GSG.EditorTools
         public const string StartScene = Root + "/Scenes/Start.unity";
         static string GameScene(string name) => $"{Root}/Scenes/{name}.unity";
         /// <summary>Match games built by <see cref="BuildMatchScenes"/> (scene name = GameSwitch entry).</summary>
-        static readonly string[] MatchScenes = { "SumoSmash", "BumperMayhem", "BombArena", "Schneeballschlacht", "TowerTumble", "TowerSurvival", "Tuerenlotto", "Kreiselkurs", "Standhaft", "TankTrouble", "Schulterkampf" };
+        static readonly string[] MatchScenes = { "SumoSmash", "BumperMayhem", "BombArena", "Schneeballschlacht", "TowerTumble", "TowerSurvival", "Tuerenlotto", "Kreiselkurs", "Standhaft", "TankTrouble", "Schulterkampf", "GoldenKombat" };
 
         [MenuItem("GSG/1 Alles einrichten")]
         public static void All()
@@ -670,6 +670,12 @@ namespace GSG.EditorTools
                         Frame("Sky", Palette.Sun, 1.25f, new Vector3(40f, -32f, 0f), new Color(0.56f, 0.6f, 0.92f), new Color(0.8f, 0.7f, 0.8f), new Color(0.25f, 0.22f, 0.4f),
                             new Color(0.62f, 0.6f, 0.86f), 70f, 230f, 0.45f, false, "Schulterkampf");
                         new GameObject("Spiel").AddComponent<GSG.Fight.FightGame>();
+                        break;
+                    case "GoldenKombat":
+                        // The gold forge: warm key light, ember-red ambience and fog, strong bloom for the molten gold.
+                        Frame("TempleSky", new Color(1f, 0.88f, 0.72f), 1.15f, new Vector3(38f, -28f, 0f), new Color(0.5f, 0.36f, 0.52f), new Color(0.62f, 0.4f, 0.32f), new Color(0.3f, 0.14f, 0.1f),
+                            new Color(0.2f, 0.08f, 0.1f), 30f, 90f, 0.7f, true, "GoldenKombat");
+                        new GameObject("Spiel").AddComponent<GSG.Kombat.KombatGame>();
                         break;
                 }
                 EditorSceneManager.SaveScene(scene, GameScene(name));

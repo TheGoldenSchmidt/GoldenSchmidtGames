@@ -7,6 +7,7 @@ import type { LavaGame } from "../shared/matches/floorIsLava";
 import type { LavaHostGame } from "../shared/matches/lavaHost";
 import type { ParcoursGame } from "../shared/matches/parcours";
 import type { FightGame } from "../shared/matches/schulterkampf";
+import type { KombatGame } from "../shared/matches/goldenKombat";
 import { matchModule } from "../shared/matches/framework";
 
 /**
@@ -18,10 +19,10 @@ import { matchModule } from "../shared/matches/framework";
 export const UNITY_MATCH_URL = "/unity/spiele/index.html?spiel=online";
 
 /** Match modules with a Unity rendering → game id in the Unity build (`GameSwitch`). */
-export const UNITY_MATCH_SCENES: Readonly<Record<string, string>> = { tanks: "tanks", tankview: "tanks", sumo: "sumo", bumpercars: "bumpercars", bombs: "bombs", snowball: "snowball", lava: "lava", lavahost: "lava", tuerenlotto: "tuerenlotto", kreiselkurs: "kreiselkurs", standhaft: "standhaft", schulterkampf: "schulterkampf", schulterkampfvoll: "schulterkampf" };
+export const UNITY_MATCH_SCENES: Readonly<Record<string, string>> = { tanks: "tanks", tankview: "tanks", sumo: "sumo", bumpercars: "bumpercars", bombs: "bombs", snowball: "snowball", lava: "lava", lavahost: "lava", tuerenlotto: "tuerenlotto", kreiselkurs: "kreiselkurs", standhaft: "standhaft", schulterkampf: "schulterkampf", schulterkampfvoll: "schulterkampf", goldenkombat: "goldenkombat" };
 export const hasUnityMatch = (matchId: string) => matchId in UNITY_MATCH_SCENES;
 /** Unity scenes held sideways (the app's match stage turns the same way, see matches.css). */
-export const isLandscapeUnityMatch = (matchId: string) => UNITY_MATCH_SCENES[matchId] === "schulterkampf";
+export const isLandscapeUnityMatch = (matchId: string) => UNITY_MATCH_SCENES[matchId] === "schulterkampf" || UNITY_MATCH_SCENES[matchId] === "goldenkombat";
 
 export interface UnityMessage { type: string; yaw?: number; kind?: string; value?: number; x?: number; y?: number; ax?: number; ay?: number; ha?: boolean; hb?: boolean; snap?: object }
 type Listener = (message: UnityMessage) => void;
@@ -41,7 +42,7 @@ class UnityStage {
     for (const listener of this.listeners) listener(message);
   }
   show(on: boolean) { this.frame?.parentElement?.classList.toggle("is-shown", on); if (!on) { this.interactive(false); this.landscape(false); } }
-  /** Held sideways (Super Schulterkampf): in portrait the frame turns by 90° like the app's match stage. */
+  /** Held sideways (Super Schulterkampf, Golden Kombat): in portrait the frame turns by 90° like the app's match stage. */
   landscape(on: boolean) { this.frame?.parentElement?.classList.toggle("is-landscape", on); }
   /** Unity's own HUD takes the touches (the app layer above lets them through). */
   interactive(on: boolean) { this.frame?.parentElement?.classList.toggle("is-interactive", on); }
@@ -226,7 +227,29 @@ export function unitySchulterkampfSnapshot(s: MatchState) {
   };
 }
 
+/**
+ * Golden Kombat (goldenKombat.ts): the whole rules state, fighters in seat order, so the scene can load
+ * it into its C# copy of the rules (KombatSim) and predict the own fighter ahead. Missing optional
+ * texts travel as "" (JsonUtility has no undefined); the opponent's direction history and queue are
+ * already empty in the viewer's view.
+ */
+export function unityGoldenKombatSnapshot(s: MatchState) {
+  const g = s.game as KombatGame;
+  return {
+    type: "snap", time: s.time, done: s.done, phase: g.phase, phaseAt: g.phaseAt, round: g.round, roundStart: g.roundStart,
+    roundWinner: g.roundWinner ?? "", roundEnd: g.roundEnd ?? "", flawless: !!g.flawless, nextId: g.nextId,
+    winner: g.winner ?? "", loser: g.loser ?? "", finisher: g.finisher ?? "", decided: g.decided,
+    fighters: s.players.map(p => {
+      const b = g.players[p.id];
+      return { ...b, usedA: p.usedA, usedB: p.usedB, usedN: p.usedN, gone: p.gone, hitIds: [...b.hitIds], hist: b.hist.map(h => ({ ...h })), queue: b.queue.map(q => ({ ...q })) };
+    }),
+    shots: g.shots.map(x => ({ ...x })),
+    events: unityEvents(s)
+  };
+}
+
 export const UNITY_SNAPSHOTS: Readonly<Record<string, (s: MatchState) => object | undefined>> = {
   tanks: unityTankSnapshot, sumo: unityRingSnapshot, bumpercars: unityRingSnapshot, bombs: unityBombSnapshot, snowball: unitySnowSnapshot, lava: unityLavaSnapshot,
-  tuerenlotto: unityParcoursSnapshot, kreiselkurs: unityParcoursSnapshot, standhaft: unityParcoursSnapshot, schulterkampf: unitySchulterkampfSnapshot
+  tuerenlotto: unityParcoursSnapshot, kreiselkurs: unityParcoursSnapshot, standhaft: unityParcoursSnapshot, schulterkampf: unitySchulterkampfSnapshot,
+  goldenkombat: unityGoldenKombatSnapshot
 };
