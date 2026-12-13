@@ -33,9 +33,15 @@ const FIRST_LOOK: LookChoice = {};
 function animationsOf(id: FigureId, style?: AnimationStyle) {
   const spec = FIGURE_SPECS[id];
   if (spec.kind === "own" && !style?.byState) {
-    const loops: LoopState[] = id === "rig_sonnenschmied" ? ["idle", "jog", "sprint", "air"] : OWN_SHOWN.loops;
-    const shots: OneShot[] = id === "rig_sonnenschmied" ? ["jump", "jumpStart", "land", "punch", "present"] : OWN_SHOWN.shots;
-    return { file: style?.file ?? `${spec.file}.glb`, loops: loops.map(state => ({ state, clip: ownLoopClip(id, state) })), shots: shots.map(state => ({ state, clip: ownShotClip(state)! })) };
+    let { loops, shots } = OWN_SHOWN;
+    if (id === "lab_mili_codex") {
+      loops = RIGGED_LOOPS.map(a => a.clip);
+      shots = [...RIGGED_SHOTS.map(a => a.clip), "kiss"];
+    } else if (id === "rig_sonnenschmied") {
+      loops = ["idle", "jog", "sprint", "air"];
+      shots = ["jump", "jumpStart", "land", "punch", "present"];
+    }
+    return { file: style?.file ?? `${spec.file}.glb`, loops: loops.map(state => ({ state, clip: ownLoopClip(id, state) })), shots: shots.map(state => ({ state, clip: ownShotClip(id, state)! })) };
   }
   // Named by game state like the shared kit; `jump` (a whole jump in place) only exists in own models' clips.
   return { file: style?.file ?? "anims.glb", loops: RIGGED_LOOPS.map(a => ({ state: a.clip, clip: a.clip as string })), shots: RIGGED_SHOTS.filter(a => a.clip !== "jump").map(a => ({ state: a.clip, clip: a.clip as string })) };
