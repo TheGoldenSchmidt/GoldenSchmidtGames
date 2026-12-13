@@ -5,8 +5,9 @@ const position = node => node.getWorldPosition(new T.Vector3());
 const rotation = node => node.getWorldQuaternion(new T.Quaternion());
 const radians = T.MathUtils.degToRad;
 
-/** Author the cross in model space, then bake local joint tracks for glTF and Unity. */
-export function heroicPunch(rig, idle) {
+/** Arm directions in model space, right then left, upper arm then forearm.
+ * Bake joint rotations so the two engines can use the same poses without runtime IK. */
+export function bakeMotion(rig, idle, name, poses, arms) {
   const model = rig.clone(true);
   const joint = name => model.getObjectByName(name);
   const mixer = new T.AnimationMixer(model);
@@ -53,29 +54,6 @@ export function heroicPunch(rig, idle) {
     aim(shin,foot,target.sub(position(joint(shin))));
     orient(joint(foot),orientation);
   }
-  const arms = {
-    gather: [[-.55,-.77,-.32],[.34,.66,.67],[.29,-.74,.61],[-.42,.85,.31]],
-    coil:   [[-.54,-.54,-.65],[.40,.85,.35],[.32,-.47,.85],[-.28,.78,.51]],
-    drive:  [[-.56,-.56,.60],[.21,.72,.68],[.45,-.58,.69],[-.50,.79,.34]],
-    strike: [[-.18,.35,.92],[.17,.28,.95],[.57,-.80,-.14],[-.27,.78,.56]],
-    brake:  [[-.31,.13,.94],[.18,.53,.83],[.39,-.80,.39],[-.33,.89,.28]],
-    guard:  [[-.52,-.72,.46],[.36,.88,.30],[.39,-.74,.55],[-.41,.84,.35]],
-    settle: [[-.39,-.86,.34],[.10,.29,.95],[.37,-.87,.33],[-.07,.26,.96]]
-  };
-  // Contact sits inside the arena's 260 ms presentation window. The full clip
-  // recovers by the next permitted punch (600 ms).
-  const poses = [
-    {t:0},
-    {t:.067,arm:"gather",shift:[-.042,-.054,-.018],turn:-19,lean:-3,hem:0,fist:.78,stride:.20,lift:.025},
-    {t:.126,arm:"coil",shift:[-.062,-.115,-.032],turn:-43,lean:-7,hem:5,fist:1,stride:.63,lift:.038},
-    {t:.166,arm:"drive",shift:[.008,-.110,.022],turn:-6,lean:6,hem:1,fist:1,stride:1},
-    {t:.210,arm:"strike",shift:[.074,-.068,.107],turn:46,lean:16,hem:-9,fist:1,stride:1},
-    {t:.242,arm:"strike",shift:[.081,-.070,.114],turn:48,lean:17,hem:-16,fist:1,stride:1},
-    {t:.324,arm:"brake",shift:[.057,-.083,.084],turn:26,lean:8,hem:-25,fist:1,stride:1},
-    {t:.43,arm:"guard",shift:[.017,-.052,.049],turn:-6,lean:1,hem:6,fist:.83,stride:1},
-    {t:.515,arm:"settle",shift:[-.010,-.031,.017],turn:-4,lean:1,hem:2,fist:.40,stride:.5,lift:.036},
-    {t:.60}
-  ];
   // Rotation interpolation between sparse keys would make the boots slip as
   // the hips turn. Re-solve the legs on the interpolated pelvis at 100 Hz.
   const legBones = feet.flatMap(({side}) => [joint("UpperLeg"+side), joint("LowerLeg"+side), joint("Foot"+side)]);
@@ -90,7 +68,7 @@ export function heroicPunch(rig, idle) {
       pelvis.quaternion.slerpQuaternions(startRotation,endRotation,t);
       for (const bone of legBones) bone.quaternion.copy(standing.get(bone).rotation);
       pelvis.updateMatrixWorld(true);
-      const stride = T.MathUtils.lerp(start.stride,end.stride,t);
+      const stride = T.MathUtils.lerp(start.stride??0,end.stride??0,t);
       const lift = T.MathUtils.lerp(start.lift??0,end.lift??0,t);
       for (const foot of feet) plantFoot(foot,stride,lift);
       legTimes.push(T.MathUtils.lerp(start.t,end.t,t));
@@ -105,10 +83,10 @@ export function heroicPunch(rig, idle) {
       pelvis.updateMatrixWorld(true);
       twist("Hips",0,pose.turn*.30);
       twist("Spine",pose.lean*.42,pose.turn*.23);
-      twist("Chest",pose.lean*.58,pose.turn*.30,-pose.turn*.10);
+      twist("Chest",pose.lean*.58,pose.turn*.30,-pose.turn*.10+(pose.roll??0));
       twist("UpperChest",0,pose.turn*.17);
-      twist("Head",-pose.lean*.75,-pose.turn*.76,pose.turn*.08);
-      for(const foot of feet) plantFoot(foot,pose.stride,pose.lift??0);
+      twist("Head",-pose.lean*.75+(pose.nod??0),-pose.turn*.76,pose.turn*.08);
+      for(const foot of feet) plantFoot(foot,pose.stride??0,pose.lift??0);
       for(const [i,side] of ["R","L"].entries()){
         const upper=xyz(...arms[pose.arm][2*i]), lower=xyz(...arms[pose.arm][2*i+1]);
         aim("UpperArm"+side,"LowerArm"+side,upper);
@@ -141,6 +119,39 @@ export function heroicPunch(rig, idle) {
     const keyTimes = legBones.includes(bone) ? legTimes : times;
     tracks.push(new T.QuaternionKeyframeTrack(bone.name+".quaternion",keyTimes,values.flatMap(q=>q.toArray())));
   }
-  tracks.push(new T.NumberKeyframeTrack("CastGold.morphTargetInfluences",times,poses.map(p=>p.fist??0)));
-  return new T.AnimationClip("punch",.60,tracks);
+  if (poses.some(p=>p.fist))
+    tracks.push(new T.NumberKeyframeTrack("CastGold.morphTargetInfluences",times,poses.map(p=>p.fist??0)));
+  if (poses.some(p=>p.smile)) {
+    const smiles=poses.map(p=>p.smile??0);
+    tracks.push(new T.NumberKeyframeTrack("Face.morphTargetInfluences",times,smiles.flatMap(s=>[.04*s,.04*s,s,.96*s,.68*s])));
+    tracks.push(new T.NumberKeyframeTrack("Teeth.morphTargetInfluences",times,smiles));
+  }
+  return new T.AnimationClip(name,times.at(-1),tracks);
+}
+
+export function heroicPunch(rig, idle) {
+  const arms = {
+    gather: [[-.55,-.77,-.32],[.34,.66,.67],[.29,-.74,.61],[-.42,.85,.31]],
+    coil:   [[-.54,-.54,-.65],[.40,.85,.35],[.32,-.47,.85],[-.28,.78,.51]],
+    drive:  [[-.56,-.56,.60],[.21,.72,.68],[.45,-.58,.69],[-.50,.79,.34]],
+    strike: [[-.18,.35,.92],[.17,.28,.95],[.57,-.80,-.14],[-.27,.78,.56]],
+    brake:  [[-.31,.13,.94],[.18,.53,.83],[.39,-.80,.39],[-.33,.89,.28]],
+    guard:  [[-.52,-.72,.46],[.36,.88,.30],[.39,-.74,.55],[-.41,.84,.35]],
+    settle: [[-.39,-.86,.34],[.10,.29,.95],[.37,-.87,.33],[-.07,.26,.96]]
+  };
+  // Contact sits inside the arena's 260 ms presentation window. The full clip
+  // recovers by the next permitted punch (600 ms).
+  const poses = [
+    {t:0},
+    {t:.067,arm:"gather",shift:[-.042,-.054,-.018],turn:-19,lean:-3,hem:0,fist:.78,stride:.20,lift:.025},
+    {t:.126,arm:"coil",shift:[-.062,-.115,-.032],turn:-43,lean:-7,hem:5,fist:1,stride:.63,lift:.038},
+    {t:.166,arm:"drive",shift:[.008,-.110,.022],turn:-6,lean:6,hem:1,fist:1,stride:1},
+    {t:.210,arm:"strike",shift:[.074,-.068,.107],turn:46,lean:16,hem:-9,fist:1,stride:1},
+    {t:.242,arm:"strike",shift:[.081,-.070,.114],turn:48,lean:17,hem:-16,fist:1,stride:1},
+    {t:.324,arm:"brake",shift:[.057,-.083,.084],turn:26,lean:8,hem:-25,fist:1,stride:1},
+    {t:.43,arm:"guard",shift:[.017,-.052,.049],turn:-6,lean:1,hem:6,fist:.83,stride:1},
+    {t:.515,arm:"settle",shift:[-.010,-.031,.017],turn:-4,lean:1,hem:2,fist:.40,stride:.5,lift:.036},
+    {t:.60}
+  ];
+  return bakeMotion(rig, idle, "punch", poses, arms);
 }

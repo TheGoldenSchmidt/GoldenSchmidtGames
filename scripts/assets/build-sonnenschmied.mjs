@@ -8,7 +8,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { heroicPunch } from "./sonnenschmied-punch.mjs";
+import { heroicPunch } from "./sonnenschmied-motion.mjs";
+import { forgeActions } from "./sonnenschmied-actions.mjs";
 import { quaterniusHead } from "./max-quaternius-head.mjs";
 
 globalThis.FileReader = class {
@@ -477,7 +478,7 @@ for(let axis=0;axis<3;axis++)for(const a of [-1,1])for(const b of [-1,1]){
 }
 const clips=source.animations.filter(c=>c.name!=="punch").map(c=>c.clone());
 const idle=clips.find(c=>c.name==="idle");
-clips.push(heroicPunch(rig,idle));
+clips.push(heroicPunch(rig,idle), ...forgeActions(rig,idle));
 const time=[0,.50,1,1.95,2.55];
 // Aim from the standing pose using the exported joint axes, including the rotated FBX parent.
 const idleMixer=new T.AnimationMixer(scene);idleMixer.clipAction(idle).play();idleMixer.update(0);scene.updateMatrixWorld(true);
@@ -516,7 +517,7 @@ for(const track of walk.tracks){for(let i=0;i<track.times.length;i++)track.times
     const stand=new T.Quaternion().fromArray(base.values);for(let i=0;i<track.values.length;i+=4)stand.clone().slerp(new T.Quaternion().fromArray(track.values,i),.63).toArray(track.values,i);}
 }walk.resetDuration();clips.push(walk);
 for(const clip of clips){
-  if(clip.name==="punch")continue; // Baked follow-through in the strike.
+  if(clip.tracks.some(track=>track.name==="DrapeHem.quaternion"))continue;
   const t=Array.from({length:9},(_,i)=>clip.duration*i/8),amount=clip.name==="run"?.12:clip.name==="jump"?.15:.033;
   const vals=t.flatMap((_,i)=>new T.Quaternion().setFromEuler(new T.Euler(amount*Math.sin(Math.PI*i/4),0,amount*.4*Math.sin(Math.PI*i/4))).toArray());
   clip.tracks.push(new T.QuaternionKeyframeTrack("DrapeHem.quaternion",t,vals));

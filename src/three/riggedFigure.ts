@@ -132,10 +132,21 @@ export const OWN_LOOPS: Record<LoopState, { clip: string; rate?: number }> = {
 export const OWN_SHOTS: Partial<Record<OneShot, string>> = { jump: "jump", jumpStart: "jumpStart", land: "land", punch: "punch", taunt: "taunt" };
 /** Standing as a one-shot (seconds of the idle clip) for actions an own model has no clip for. */
 const STAND = { clip: "stand", seconds: .6 };
-/** The Sonnenschmied has separate walking and running cycles. */
-export const ownLoopClip = (id: FigureId, state: LoopState) => id === "rig_sonnenschmied" && state === "jog" ? "walk" : OWN_LOOPS[state].clip;
-export const ownShotClip = (state: OneShot) => state === "present" ? "present" : OWN_SHOTS[state];
 export const OWN_SHOWN: { loops: LoopState[]; shots: OneShot[] } = { loops: ["idle", "jog", "air"], shots: ["jump", "jumpStart", "land", "punch", "taunt"] };
+const SUN_SHOWN: typeof OWN_SHOWN = {
+  loops: ["idle", "jog", "sprint", "air", "push", "dance"],
+  shots: ["jump", "jumpStart", "land", "punch", "dash", "hit", "cheer", "present"]
+};
+export const ownShown = (id: FigureId) => id === "rig_sonnenschmied" ? SUN_SHOWN : OWN_SHOWN;
+export function ownLoopClip(id: FigureId, state: LoopState) {
+  if (id === "rig_sonnenschmied") {
+    if (state === "jog") return "walk";
+    if (state === "dance" || state === "push") return state;
+  }
+  return OWN_LOOPS[state].clip;
+}
+export const ownShotClip = (id: FigureId, state: OneShot) =>
+  id === "rig_sonnenschmied" && SUN_SHOWN.shots.includes(state) ? state : OWN_SHOTS[state];
 /** Players without a rigged choice get one of the six base humans by colour slot. */
 export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe"];
 /** The rigged character a player shows: the chosen one, or a base human by slot. */
@@ -895,7 +906,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   }
   // Game state → action: by name, for own models via their nearest clip; what is missing stands.
   const loopAction = (state: LoopState) => actions.get(mapped ? ownLoopClip(id, state) : state) ?? actions.get("idle")!;
-  const shotAction = (name: OneShot) => actions.get(mapped ? ownShotClip(name) ?? STAND.clip : name) ?? (own ? actions.get(STAND.clip) : undefined);
+  const shotAction = (name: OneShot) => actions.get(mapped ? ownShotClip(id, name) ?? STAND.clip : name) ?? (own ? actions.get(STAND.clip) : undefined);
   let loop: LoopState = "idle", shot: T.AnimationAction | undefined;
   // The running state (one-shot before loop), for tests and data attributes.
   const mark = (name?: OneShot) => { group.userData.animation = name ?? loop; };

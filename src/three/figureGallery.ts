@@ -119,7 +119,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     if (view.loop !== loop) { fig.setLoop(view.loop); loop = view.loop; host.dataset.loop = view.loop; }
     if (view.shotSeq !== seq) {
       seq = view.shotSeq;
-      if (view.shot) { fig.play(view.shot); shotLeft = durations[(mapped ? ownShotClip(view.shot) : view.shot) ?? ""] ?? 0; host.dataset.shot = view.shot; }
+      if (view.shot) { fig.play(view.shot); shotLeft = durations[(mapped ? ownShotClip(view.id, view.shot) : view.shot) ?? ""] ?? 0; host.dataset.shot = view.shot; }
       if (!shotLeft) { host.dataset.shot = ""; events.onShotEnd(seq); }
     }
     if (shotLeft > 0 && (shotLeft -= step) <= 0) { host.dataset.shot = ""; events.onShotEnd(seq); }

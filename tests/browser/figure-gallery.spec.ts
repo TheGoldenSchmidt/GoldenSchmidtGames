@@ -40,6 +40,15 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", {name: "TheGoldenSchmidt", exact: true}).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_sonnenschmied");
+  await expect(page.locator(".figure-clip")).toHaveCount(14);
+  for (const [label, loop] of [["Schieben", "push"], ["Tanzen", "dance"]]) {
+    await page.getByRole("button", { name: new RegExp("^" + label) }).tap();
+    await expect(stage).toHaveAttribute("data-loop", loop);
+  }
+  for (const [label, shot] of [["Hechten", "dash"], ["Treffer", "hit"], ["Jubeln", "cheer"]]) {
+    await page.getByRole("button", { name: new RegExp("^" + label) }).tap();
+    await expect(stage).toHaveAttribute("data-shot", shot);
+  }
   await page.getByRole("button", {name: /^Sonnenwürfel zeigen/}).tap();
   await expect(stage).toHaveAttribute("data-shot", "present");
   await page.getByRole("button", {name: "MC Goldie",exact:true}).tap();
