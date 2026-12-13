@@ -149,7 +149,7 @@ Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben 
 
 **TheGoldenSchmidt** ist mit `rig_sonnenschmied` eigenständig wählbar. Galerie und Spiel laden dieselbe portable GLB mit eingebetteten Gesichts- und Stofftexturen. Joggen verwendet `walk`, Sprinten `run`. Im Spiel verwenden `jumpStart`, `air` und `land` die bestehende Sprungphysik. Neben dem Heldenschlag (`punch`) hat er eigene Clips für Schieben (`push`), Hechten (`dash`), Treffer (`hit`), Jubeln (`cheer`) und Tanzen (`dance`). Die Galerie bietet zusätzlich den ganzen Sprung und die Würfelpose mit Lächeln. Alle anderen Spielaktionen folgen den Fallbacks der Eigenfiguren.
 
-[Blender-Quelle, Export und Herkunft](../../src/3DModels/Sonnenschmied/README.md). Für die Unity-Spiele stehen der [WebGL-Neubau samt Prefab und Animator](../../UnityGames.md#sonnenschmied-in-den-gemeinsamen-build-aufnehmen) und der Gerätetest mit einer und sechs Figuren aus.
+[Blender-Quelle, Export und Herkunft](../../src/3DModels/Sonnenschmied/README.md). Der [gemeinsame WebGL-Build](../../UnityGames.md#sonnenschmied-in-den-gemeinsamen-build-aufnehmen) enthält das Prefab und den Animator des Sonnenschmieds. Sumo Smash nutzt `dash` für den Vorstoß und `hit` für Treffer. Auf dem Unity-Brett von Roll It Up! jubelt er beim Münzgewinn und tanzt beim Sieg. Der Gerätetest mit einer und sechs Figuren steht noch aus.
 
 ## Figurengalerie
 
