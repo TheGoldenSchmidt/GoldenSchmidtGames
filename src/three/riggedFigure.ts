@@ -112,10 +112,10 @@ export const FIGURE_SPECS: Record<FigureId, Spec> = {
   lab_mili: { kind: "own", file: "lab/mili", source: "scripts/assets/build-mili.mjs", by: "Claude", textured: true,
     rig: "Prototyp-Skelett von Wikinger Max plus zwei Brustknochen, die beim Bewegen nachfedern; Stehen von Codex, die übrigen Animationen von Claude",
     parts: "Körper, Gesicht, Kleid und Schmuck aus Codex’ Fassung (MakeHuman, CC0), umgeformt; Haar aus Codex’ Fassung nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), angepasst" },
-  // The mobile v4 model with its new portrait and hair: MakeHuman body and face, own rig with fingers, jaw and
-  // breast motion in the five baked clips. The expression uses two smile targets (RIG.md).
+  // The mobile v4 model with its new portrait and hair: MakeHuman body and face, own rig with fingers,
+  // jaw and the same spring-driven breast bones as the Claude model. The expression uses two smile targets (RIG.md).
   lab_mili_codex: { kind: "own", file: "lab/mili_codex", source: "src/3DModels/Mili Codex", by: "Codex", delivered: true, face: { Smile_L: .325, Smile_R: .43 },
-    rig: "eigenes Skelett mit Fingern, Kiefer, Augen, Haar- und Brustknochen, 26 Gesichtsformen; die Brustbewegung steckt in den Clips",
+    rig: "eigenes Skelett mit Fingern, Kiefer, Augen, Haarknochen, 26 Gesichtsformen und zwei Brustknochen, die beim Bewegen nachfedern",
     parts: "Körper, Gesicht, Augen und Zähne aus MakeHuman (CC0). Offenes Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), blonder Pferdeschwanz aus eigener Modellierung" }
 };
 /**
@@ -396,7 +396,9 @@ export function breastSprings(model: T.Object3D): ((dt: number) => void) | undef
   const w = 2 * Math.PI * BREAST_SPRING.hz, k = w * w, c = 2 * BREAST_SPRING.damping * w;
   const state = bones.map(bone => {
     const tip = bone.userData.spring?.tip as number[] | undefined;
-    return { bone, rest: bone.quaternion.clone(), tip: tip ? new T.Vector3().fromArray(tip) : new T.Vector3(0, 0, .1), pos: new T.Vector3(), vel: new T.Vector3(), last: new T.Vector3(), ready: false };
+    // A gentler run clip can use a stronger response to the same lag, within the same angular limit.
+    const gain: number = bone.userData.spring?.gain ?? 1;
+    return { bone, gain, rest: bone.quaternion.clone(), tip: tip ? new T.Vector3().fromArray(tip) : new T.Vector3(0, 0, .1), pos: new T.Vector3(), vel: new T.Vector3(), last: new T.Vector3(), ready: false };
   });
   const target = new T.Vector3(), origin = new T.Vector3(), from = new T.Vector3(), to = new T.Vector3(), now = new T.Vector3(), vt = new T.Vector3(), acc = new T.Vector3();
   const swing = new T.Quaternion(), parent = new T.Quaternion(), still = new T.Quaternion();
@@ -428,7 +430,7 @@ export function breastSprings(model: T.Object3D): ((dt: number) => void) | undef
         swing.slerp(still, 1 - 2.5 * most / angle); angle = 2.5 * most;
         s.pos.copy(target).sub(origin).applyQuaternion(swing).add(origin); s.vel.multiplyScalar(.5);
       }
-      if (angle > 1e-6) swing.slerp(still, 1 - most * Math.tanh(angle / most) / angle);
+      if (angle > 1e-6) swing.slerp(still, 1 - most * Math.tanh(s.gain * angle / most) / angle);
       // The swing in world space, as the bone's rotation in its parent's frame.
       s.bone.parent!.getWorldQuaternion(parent);
       s.bone.quaternion.copy(parent).invert().multiply(swing).multiply(parent).multiply(s.rest);

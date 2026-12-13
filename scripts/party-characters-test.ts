@@ -91,8 +91,11 @@ async function checkDelivered(id:string,spec:{file:string;source:string;face?:Re
   for(const clip of ["idle","walk","run","jump","punch","stand"])assert.ok(clips.has(clip),`${id}: Clip ${clip}`);
   const names=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)names.add((o.material as T.Material).name);});
   assert.ok(names.size>5&&![...names].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
-  // Brustbewegung steckt in den Clips (keine Feder zur Laufzeit), Gesicht lächelt über die Gesichtsformen.
-  const fig=riggedFigure({own:{[spec.file]:own}} as unknown as CharacterKit,id,0,0xff0000,1.65);
+  // Die Brust reagiert auf die Bewegung des Brustkorbs. Kein Clip darf die Feder mit eigenen Keys überschreiben.
+  for(const clip of gltf.animations)assert.ok(!clip.tracks.some(t=>/^(Bust|Breast)[LR]\./.test(t.name)),`${id}: freie Brustknochen in ${clip.name}`);
+  const kit={own:{[spec.file]:own}} as unknown as CharacterKit;
+  checkMiliSprings(id,kit,gltf.scene);
+  const fig=riggedFigure(kit,id,0,0xff0000,1.65);
   // Codex' hoher Zopf sitzt über der normalen Standhöhe. Jeweils nur die sichtbare Frisur zählt.
   const box=()=>{
     fig.group.updateMatrixWorld(true);
@@ -127,9 +130,16 @@ async function checkDelivered(id:string,spec:{file:string;source:string;face?:Re
   }
   fig.setLook({});assert.equal(pony.visible,false);
   const at=(name:string)=>fig.group.getObjectByName(name)!.getWorldPosition(new T.Vector3());
-  assert.ok(at("ToesL").z>at("Hips").z,`${id}: Blick nach +Z`);assert.equal(breastSprings(fig.group),undefined);
+  assert.ok(at("ToesL").z>at("Hips").z,`${id}: Blick nach +Z`);
+  for(const name of ["Hoop_L","Hoop_R"]){
+    const geometry=(fig.group.getObjectByName(name) as T.Mesh).geometry;
+    geometry.computeBoundingBox();
+    assert.ok(Math.abs(geometry.boundingBox!.getSize(new T.Vector3()).y-.0646)<.0005,`${id}: Größe von ${name}`);
+  }
+  const ring=(fig.group.getObjectByName("NosePiercing_L") as T.Mesh).geometry;
+  ring.computeBoundingBox();
+  assert.ok(ring.boundingBox!.getCenter(new T.Vector3()).distanceTo(new T.Vector3(.01353,1.60934,.10414))<.0002,`${id}: Sitz des Nasenrings`);
   for(const [key,value] of Object.entries(spec.face??{})){let set=false;fig.group.traverse(o=>{const m=o as T.Mesh,i=m.morphTargetDictionary?.[key];if(i!==undefined){assert.equal(m.morphTargetInfluences![i],value);set=true;}});assert.ok(set,`${id}: Gesichtsform ${key}`);}
-  const bust=fig.group.getObjectByName("BustL")!,rest=bust.quaternion.clone();fig.setLoop("jog");fig.update(.3);assert.ok(bust.quaternion.angleTo(rest)>.01,`${id}: Brust bewegt sich beim Laufen`);
   // Was fehlt (Luft, Absprung, Landung, Klettern …), steht.
   const standHip=(fig.setLoop("idle"),fig.update(1),at("Hips").y);
   for(const state of ["air","climb","hang"] as const){fig.setLoop(state);fig.update(.5);assert.ok(Math.abs(at("Hips").y-standHip)<.03&&Math.abs(box().min.y)<.03,`${id}: ${state} steht`);}
@@ -298,35 +308,7 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   // An Mili: Joggen bewegt die Brüste sichtbar, Stehen kaum; mit reduzierter Bewegung bleiben sie fest, der Körper spielt gleich.
   const gltf=await new GLTFLoader().parseAsync(withoutTextures(await readFile(new URL(`../public/models/lab/mili.glb`,import.meta.url))),"");
   const kit={own:{"lab/mili":texturedModel(gltf.scene,gltf.animations)}} as unknown as CharacterKit;
-  // Haut, Kleid und Bikini hängen gleich an den Brustknochen (sonst wackelt nur der Stoff): jeder stark mitschwingende
-  // Punkt des Stoffs wie die Haut darunter. Die Brust schwingt als Ganzes, statt sich zu verbiegen: im Umkreis von 4 cm
-  // um die Brustspitze hängt die Haut fast ganz am Brustknochen. Die Haut liegt in mehreren Netzen (unter dem Kleid nur beim Bikini).
-  const pointsOf=(material:string,bone:string)=>{
-    const points:{x:number;y:number;z:number;w:number}[]=[];
-    gltf.scene.traverse(o=>{
-      const mesh=o as T.SkinnedMesh;
-      if(!mesh.isSkinnedMesh||(mesh.material as T.Material).name!==material)return;
-      const joint=mesh.skeleton.bones.findIndex(b=>b.name===bone),p=mesh.geometry.attributes.position,si=mesh.geometry.attributes.skinIndex,sw=mesh.geometry.attributes.skinWeight;
-      for(let i=0;i<p.count;i++){let w=0;for(let k=0;k<4;k++)if(si.getComponent(i,k)===joint)w+=sw.getComponent(i,k);points.push({x:p.getX(i),y:p.getY(i),z:p.getZ(i),w});}
-    });
-    assert.ok(points.length,`Mili: ${material}`);return points;
-  };
-  for(const [side,sign] of [["L",1],["R",-1]] as const){
-    const skin=pointsOf("Satin and skin","Breast"+side),apex=skin.filter(q=>sign*q.x>.03&&sign*q.x<.17&&q.y>1.15&&q.y<1.42).reduce((a,q)=>q.z>a.z?q:a);
-    const mound=skin.filter(q=>Math.hypot(q.x-apex.x,q.y-apex.y,q.z-apex.z)<.04),loosest=Math.min(...mound.map(q=>q.w));
-    assert.ok(mound.length>20&&loosest>=.9,`Mili: Brust ${side} schwingt als Ganzes (${mound.length} Punkte, mindestens ${loosest.toFixed(2)})`);
-    for(const cloth of ["Tangerine jersey","Bikini"]){
-      let compared=0;
-      for(const q of pointsOf(cloth,"Breast"+side)){
-        if(q.w<=.5)continue;
-        let near:typeof q|undefined,best=.025**2;
-        for(const s of skin){const d=(s.x-q.x)**2+(s.y-q.y)**2+(s.z-q.z)**2;if(d<best){best=d;near=s;}}
-        if(!near)continue;compared++;
-        assert.ok(Math.abs(q.w-near.w)<.25,`Mili: ${cloth} und Haut ${side} gleich am Brustknochen (${q.w.toFixed(2)} / ${near.w.toFixed(2)})`);
-      }
-      assert.ok(compared>50,`Mili: ${cloth} über der Brust ${side} verglichen (${compared} Punkte)`);
-    }
-  }
+  checkMiliSprings("lab_mili",kit,gltf.scene);
   // Aussehen (Galerie): Kleid oder Bikini, die Farben für beide, braune oder blonde Haare. Die Kleidung blendet Netze ein und
   // aus (der Schlitz des Kleids gehört zum Kleid); Farbe und Haar verschieben Texturen und färben Kopien der Materialien.
   {
@@ -350,20 +332,68 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
     assert.ok(!shared&&file===brown,"Mili: Aussehen ändert nur die Figur, nicht die geladene Datei");
     fig.dispose();
   }
+}
+
+function checkMiliSprings(id:string,kit:CharacterKit,scene:T.Object3D){
+  const swing=(bone:T.Bone,rest:T.Quaternion)=>bone.quaternion.angleTo(rest);
+  // Haut, Kleid und Bikini hängen gleich an den Brustknochen (sonst wackelt nur der Stoff): jeder stark mitschwingende
+  // Punkt des Stoffs wie die Haut darunter. Die Brust schwingt als Ganzes, statt sich zu verbiegen: im Umkreis von 4 cm
+  // um die Brustspitze hängt die Haut fast ganz am Brustknochen. Die Haut liegt in mehreren Netzen (unter dem Kleid nur beim Bikini).
+  const pointsOf=(material:string,bone:string)=>{
+    const points:{x:number;y:number;z:number;w:number}[]=[];
+    scene.traverse(o=>{
+      const mesh=o as T.SkinnedMesh;
+      if(!mesh.isSkinnedMesh||(mesh.material as T.Material).name!==material)return;
+      const joint=mesh.skeleton.bones.findIndex(b=>b.name===bone),p=mesh.geometry.attributes.position,si=mesh.geometry.attributes.skinIndex,sw=mesh.geometry.attributes.skinWeight;
+      for(let i=0;i<p.count;i++){let w=0;for(let k=0;k<4;k++)if(si.getComponent(i,k)===joint)w+=sw.getComponent(i,k);points.push({x:p.getX(i),y:p.getY(i),z:p.getZ(i),w});}
+    });
+    assert.ok(points.length,`${id}: ${material}`);return points;
+  };
+  for(const [side,sign] of [["L",1],["R",-1]] as const){
+    const skin=pointsOf("Satin and skin","Breast"+side),apex=skin.filter(q=>sign*q.x>.03&&sign*q.x<.17&&q.y>1.15&&q.y<1.42).reduce((a,q)=>q.z>a.z?q:a);
+    const mound=skin.filter(q=>Math.hypot(q.x-apex.x,q.y-apex.y,q.z-apex.z)<.04),loosest=Math.min(...mound.map(q=>q.w));
+    assert.ok(mound.length>20&&loosest>=.9,`${id}: Brust ${side} schwingt als Ganzes (${mound.length} Punkte, mindestens ${loosest.toFixed(2)})`);
+    for(const cloth of id==="lab_mili"?["Tangerine jersey","Bikini"]:["Tangerine jersey"]){
+      let compared=0;
+      for(const q of pointsOf(cloth,"Breast"+side)){
+        if(q.w<=.5)continue;
+        let near:typeof q|undefined,best=.025**2;
+        for(const s of skin){const d=(s.x-q.x)**2+(s.y-q.y)**2+(s.z-q.z)**2;if(d<best){best=d;near=s;}}
+        if(!near)continue;compared++;
+        assert.ok(Math.abs(q.w-near.w)<.25,`${id}: ${cloth} und Haut ${side} gleich am Brustknochen (${q.w.toFixed(2)} / ${near.w.toFixed(2)})`);
+      }
+      assert.ok(compared>50,`${id}: ${cloth} über der Brust ${side} verglichen (${compared} Punkte)`);
+    }
+  }
+  const dress=pointsOf("Tangerine jersey","Hips");
+  const rear=Math.min(...dress.filter(p=>p.y>.8&&p.y<1).map(p=>p.z));
+  assert.ok(Math.abs(rear+.236)<.003,`${id}: Kontur des Kleids über der Hüfte`);
   const range=(reduce:boolean)=>{
     const media=(globalThis as {matchMedia?:unknown}).matchMedia;
     if(reduce)(globalThis as {matchMedia?:unknown}).matchMedia=(query:string)=>({matches:query.includes("reduce")});
-    const fig=riggedFigure(kit,"lab_mili",0,0xff0000,1.65);(globalThis as {matchMedia?:unknown}).matchMedia=media;
+    const fig=riggedFigure(kit,id,0,0xff0000,1.65);(globalThis as {matchMedia?:unknown}).matchMedia=media;
     const bones=["BreastL","BreastR"].map(name=>fig.group.getObjectByName(name) as T.Bone),rests=bones.map(b=>b.quaternion.clone());
-    const out={idle:0,jog:0,hips:[] as number[]};
-    for(const state of ["idle","jog"] as const){fig.setLoop(state);for(let i=0;i<150;i++){fig.update(1/60);if(i>=60)out[state]=Math.max(out[state],...bones.map((b,k)=>swing(b,rests[k])));if(state==="jog")out.hips.push(fig.group.getObjectByName("Hips")!.position.y);}}
+    const out={idle:0,jog:[0,0],hips:[] as number[]};
+    for(const state of ["idle","jog"] as const){
+      fig.setLoop(state);
+      for(let i=0;i<150;i++){
+        fig.update(1/60);
+        if(state==="jog")out.hips.push(fig.group.getObjectByName("Hips")!.position.y);
+        if(i<60)continue;
+        bones.forEach((b,k)=>{
+          if(state==="jog")out.jog[k]=Math.max(out.jog[k],swing(b,rests[k]));
+          else out.idle=Math.max(out.idle,swing(b,rests[k]));
+        });
+      }
+    }
     fig.dispose();return out;
   };
   const live=range(false),still=range(true);
   // Beim Joggen schwingen die Brüste deutlich (vorn rund 2,5 cm und mehr), aber nie über den größten Ausschlag.
-  assert.ok(live.jog>.25&&live.jog<=BREAST_SPRING.maxAngle+1e-6,`Mili: Joggen bewegt die Brüste (${live.jog.toFixed(3)} rad)`);
-  assert.ok(live.idle<.03,`Mili: im Stehen kaum Bewegung (${live.idle.toFixed(3)} rad)`);
-  assert.equal(still.jog,0,"Mili: reduzierte Bewegung ohne Feder");assert.deepEqual(still.hips,live.hips,"Mili: Körperanimation unabhängig von der Feder");
+  for(const angle of live.jog)assert.ok(angle>.25&&angle<=BREAST_SPRING.maxAngle+1e-6,`${id}: Joggen bewegt die Brüste (${angle.toFixed(3)} rad)`);
+  assert.ok(live.idle<.03,`${id}: im Stehen kaum Bewegung (${live.idle.toFixed(3)} rad)`);
+  assert.deepEqual(still.jog,[0,0],`${id}: reduzierte Bewegung ohne Feder`);
+  assert.deepEqual(still.hips,live.hips,`${id}: Körperanimation unabhängig von der Feder`);
 }
 for(const entry of CHARACTERS){
   const data=getFigure(entry.id),snapshot=JSON.stringify(data),built=buildFigure({...data.visual,height:.8},{useGeometryCache:false});

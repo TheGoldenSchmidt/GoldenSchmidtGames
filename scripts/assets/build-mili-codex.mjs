@@ -1,5 +1,5 @@
 /**
- * Rebuild the v4 mobile asset with the portrait sculpt, keeping the original clips, rig and
+ * Rebuild the v4 mobile asset with the portrait sculpt, retaining the body clips, facial rig and
  * sparse facial targets. Run from the repository root with node scripts/assets/build-mili-codex.mjs.
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -8,6 +8,7 @@ import * as T from "three";
 import { PNG } from "pngjs";
 import { readGlb, writeGlb } from "./glb-embed.mjs";
 import { sculptPortrait, eyes, lashes, makeup } from "./mili-portrait.mjs";
+import { fitBody } from "./mili-codex-body.mjs";
 import { ponytail, strandMap } from "./mili-ponytail.mjs";
 
 const source = readFileSync("src/3DModels/Mili Codex/Game/Mili_Character_Mobile.glb");
@@ -67,6 +68,8 @@ function reshape(name, deform) {
   }
   return geometry;
 }
+
+await fitBody({ json, mesh, typed, bounds });
 
 // Fit the bottom of the head to the existing collar. The two meshes in v4 touch at
 // the seam, but their normals diverge sharply and the upper ring flares out above it.
