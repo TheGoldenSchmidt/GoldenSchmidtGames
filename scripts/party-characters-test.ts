@@ -4,7 +4,7 @@ import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { ADMIN_CHARACTERS, CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterEntry, characterId, characterName, characterPortrait, isAdminCharacter, isCharacterId, isRiggedCharacter, isSelectableCharacter, randomCharacter, selectableCharacters } from "../shared/characters";
-import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
+import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, ownLoopClip, ownShotClip, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
 import { ANIMATION_STYLES } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -141,10 +141,49 @@ async function checkDelivered(id:string,spec:{file:string;source:string;face?:Re
   ring.computeBoundingBox();
   assert.ok(ring.boundingBox!.getCenter(new T.Vector3()).distanceTo(new T.Vector3(.01353,1.60934,.10414))<.0002,`${id}: Sitz des Nasenrings`);
   for(const [key,value] of Object.entries(spec.face??{})){let set=false;fig.group.traverse(o=>{const m=o as T.Mesh,i=m.morphTargetDictionary?.[key];if(i!==undefined){assert.equal(m.morphTargetInfluences![i],value);set=true;}});assert.ok(set,`${id}: Gesichtsform ${key}`);}
-  // Was fehlt (Luft, Absprung, Landung, Klettern …), steht.
   const standHip=(fig.setLoop("idle"),fig.update(1),at("Hips").y);
-  for(const state of ["air","climb","hang"] as const){fig.setLoop(state);fig.update(.5);assert.ok(Math.abs(at("Hips").y-standHip)<.03&&Math.abs(box().min.y)<.03,`${id}: ${state} steht`);}
-  for(const shot of ["jumpStart","land","taunt","cheer"] as const){fig.play(shot);fig.update(.3);assert.ok(Math.abs(at("Hips").y-standHip)<.03,`${id}: ${shot} steht`);fig.update(.5);}
+  const pose=()=>["Head","HandL","HandR","FootL","FootR"].map(at);
+  const idle=pose();
+  const moved=()=>pose().some((v,i)=>v.distanceTo(idle[i])>.06);
+  for(const {clip:state} of RIGGED_LOOPS){
+    const name=ownLoopClip("lab_mili_codex",state);
+    assert.ok(clips.has(name),`Mili: ${state} hat einen Clip`);
+    if(state==="idle")continue;
+    assert.notEqual(name,"idle");
+    fig.setLoop(state);fig.update(.24);
+    assert.ok(moved(),`Mili: ${state} unterscheidet sich vom Stand`);
+    if(state==="hang")for(const side of ["L","R"]){
+      const hand=at("Hand"+side).multiplyScalar(1.6/1.65);
+      assert.ok(Math.abs(hand.y-1.55)<.05&&Math.abs(hand.z-.35)<.045,`Mili: Hand ${side} an der Parcours-Kante`);
+    }
+    if(state==="air")assert.ok(Math.abs(at("Hips").y-standHip)<.04&&box().min.y>.06,"Luftpose zieht die Beine ohne zusätzlichen Hub an");
+    fig.setLoop("idle");fig.update(.3);
+  }
+  for(const state of [...RIGGED_SHOTS.map(a=>a.clip),"kiss"] as OneShot[]){
+    const clip=own.clips.find(c=>c.name===ownShotClip("lab_mili_codex",state));
+    assert.ok(clip&&clip.name!=="stand"&&clip.duration>.15,`Mili: Clip für ${state}`);
+    fig.play(state);
+    let distinct=false;
+    for(let i=1;i<=Math.ceil((clip.duration+.3)*60);i++){
+      fig.update(1/60);
+      if(i/60<clip.duration&&moved())distinct=true;
+      if(["jumpStart","land"].includes(state))assert.ok(at("Hips").y<standHip+.04,"Höhengewinn bleibt bei der Spielphysik");
+      if(state==="taunt"&&i===72){
+        assert.ok(at("UpperLegL").x<at("UpperLegR").x,"Mili dreht sich für den Hüftschwung um");
+        assert.ok(Math.abs(box().min.y)<.025,"Bodenkontakt beim Hüftschwung");
+        assert.ok(fig.group.getObjectByName("Head")!.getWorldDirection(new T.Vector3()).z>.5,"Blick über die Schulter");
+      }
+      if(state==="kiss"&&i===54){
+        assert.ok(head.morphTargetInfluences![head.morphTargetDictionary!.MouthPucker]>.7,"Handkuss spitzt die Lippen");
+        assert.ok(at("Middle3R").distanceTo(at("Head"))<.17,"Handkuss am Gesicht");
+      }
+      if(state==="kiss"&&i===80)for(const m of [head,lashes])assert.ok(m.morphTargetInfluences![m.morphTargetDictionary!.Blink_L]>.9,"Lid und Wimpern zwinkern zusammen");
+    }
+    assert.ok(distinct,`Mili: sichtbare Bewegung bei ${state}`);
+    assert.equal(fig.group.userData.animation,"idle",`Mili: ${state} endet`);
+  }
+  assert.equal(head.morphTargetInfluences![head.morphTargetDictionary!.Blink_L],0);
+  assert.equal(head.morphTargetInfluences![head.morphTargetDictionary!.MouthPucker],0);
   let top=0;fig.setLoop("idle");fig.update(1);fig.play("jump");for(let i=0;i<40;i++){fig.update(1/30);top=Math.max(top,at("Hips").y);}
   assert.ok(top>standHip+.1,`${id}: Sprung hebt die Hüfte`);
   fig.dispose();

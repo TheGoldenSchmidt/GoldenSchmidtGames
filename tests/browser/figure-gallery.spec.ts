@@ -269,7 +269,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
   await page.getByRole("button", { name: /^Hintern zeigen/ }).tap();
   await expect(stage).toHaveAttribute("data-shot", "taunt");
-  // hot Mili von Codex: delivered file with its own textures and rig, five clips; what it lacks is greyed out.
+  // Codex Mili has her own file, all game states, the full jump and two gestures.
   await page.getByRole("button", { name: "hot Mili (Codex)" }).tap();
   await expect(stage).toHaveAttribute("data-character", "lab_mili_codex", { timeout: 30000 });
   await expect(styles).toHaveCount(0);
@@ -287,7 +287,19 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-look", "haar=braun");
   await expect(page.locator(".figure-facts")).toContainText("Hazel Hair");
   await expect(page.locator(".figure-facts")).toContainText("Nur für Admins: in dieser Galerie und in der Figurenwahl der Spiele");
-  await expect(page.locator(".figure-clip:disabled strong")).toHaveText(["In der Luft", "Absprung", "Landung", "Hintern zeigen"]);
+  await expect(page.locator(".figure-clip")).toHaveCount(25);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Hängen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "hang");
+  await page.getByRole("button", { name: /^Hochziehen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "climb");
+  await page.getByRole("button", { name: /^Stehen/ }).tap();
+  await page.getByRole("button", { name: /^Hintern zeigen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "taunt");
+  await page.getByRole("button", { name: /^Handkuss/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "kiss");
+  await expect(stage).toHaveAttribute("data-shot", "", { timeout: 10000 });
+  await expect(stage).toHaveAttribute("data-loop", "idle");
   await page.getByRole("button", { name: /^Laufen/ }).tap();
   await expect(stage).toHaveAttribute("data-loop", "jog");
   await page.waitForTimeout(400);
