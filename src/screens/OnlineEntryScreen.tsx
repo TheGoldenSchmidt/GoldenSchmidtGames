@@ -55,6 +55,10 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", onBack, onJ
   const admin = useContext(AdminFigures);
   const characterId = isSelectableCharacter(profile.characterId, admin) ? profile.characterId : undefined;
   const title = mode === "host" ? "Raum erstellen" : mode === "join" ? "Raum beitreten" : getGame(gameId).name;
+  const soloFight = mode === "test" && gameId === "schulterkampf";
+  const submitLabel = soloFight ? "Kampf vorbereiten"
+    : mode === "test" ? "Testpartie mit Bots erstellen"
+    : mode === "host" ? "Neuen Raum erstellen" : title;
   const validSeed = seed !== "" && Number.isInteger(Number(seed)) && Number(seed) >= 0 && Number(seed) <= 0xffffffff;
 
   useEffect(() => {
@@ -146,12 +150,14 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", onBack, onJ
         {qr && !characterId && <p>Wähle deine Figur, um die Einladung zu scannen.</p>}
       </>}
       {mode === "test" && <>
-        <p>Du spielst allein gegen Bots. Alles läuft auf diesem Handy, auch ohne Internet, und der Spielstand bleibt hier.</p>
+        {soloFight
+          ? <p>Du gegen bis zu fünf Bots. Jede Figur hat drei Leben. Halte das Handy quer. Die Webansicht läuft auch ohne Internet.</p>
+          : <p>Du spielst allein gegen Bots. Alles läuft auf diesem Handy, auch ohne Internet, und der Spielstand bleibt hier.</p>}
         <label className="field"><span>Bot-Mitspieler</span><select value={bots} onChange={e => setBots(Number(e.target.value))}>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n} {n === 1 ? "Bot" : "Bots"}</option>)}</select></label>
         <details><summary>Startwert anpassen</summary><label className="field"><span>Startwert für wiederholbare Partien</span><input type="number" min="0" max="4294967295" value={seed} onChange={e => setSeed(e.target.value)} /></label></details>
       </>}
       {!qr && <button className="button button--primary button--wide" disabled={!characterId || loading || (mode === "join" && code.length !== 5) || (mode === "test" && !validSeed)}>
-        {loading ? "Verbindung wird hergestellt …" : mode === "host" ? "Neuen Raum erstellen" : mode === "test" ? "Testpartie mit Bots erstellen" : title}
+        {loading ? (soloFight ? "Kampf wird vorbereitet …" : "Verbindung wird hergestellt …") : submitLabel}
       </button>}
       {error && <p className="error-message" role="alert">{error}</p>}
     </form>

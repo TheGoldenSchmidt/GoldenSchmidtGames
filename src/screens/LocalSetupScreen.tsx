@@ -13,6 +13,10 @@ import { useBackStep } from "../lib/backNavigation";
 /** `games`: the main list; `unity`: Unity minigames and developer tools. */
 export type LocalSection = "games" | "unity";
 
+// Keep the standalone fight in the first row without reordering the online catalogue.
+const soloGames = GAMES.filter(entry => entry.status === "ready" && isPartyMode(entry.id))
+  .sort((a, b) => Number(b.id === "schulterkampf") - Number(a.id === "schulterkampf"));
+
 export function LocalSetupScreen({
   section = "games",
   onSection,
@@ -113,8 +117,8 @@ export function LocalSetupScreen({
       </nav> : <nav className="page__content game-shelf" aria-label="Spiel auswählen">
         <h2 className="iw-plank game-shelf__group">Allein mit Bots</h2>
         <p className="iw-note game-shelf__note">Läuft nur auf diesem Handy, auch ohne Internet.</p>
-        {GAMES.filter(entry => entry.status === "ready" && isPartyMode(entry.id)).map(entry =>
-          <GameTile key={entry.id} game={entry} players="1–5 Bots" onSelect={() => onTest(entry.id)}/>
+        {soloGames.map(entry =>
+          <GameTile key={entry.id} game={entry} players={entry.id === "schulterkampf" ? "1–5 Bots · Offline" : "1–5 Bots"} onSelect={() => onTest(entry.id)}/>
         )}
         <h2 className="iw-plank game-shelf__group">Ein Handy für alle</h2>
         {GAMES.filter(entry => entry.status === "ready" && !entry.onlineOnly && !isPartyMode(entry.id)).map(entry =>

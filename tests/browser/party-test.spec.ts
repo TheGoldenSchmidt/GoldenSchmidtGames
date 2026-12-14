@@ -62,7 +62,7 @@ test("Lokal spielen: Partymodi allein mit Bots, auch ohne Internet",async({page,
   await context.setOffline(true);
   await page.getByRole("button",{name:/Lokal spielen/}).click();
   await expect(page.getByRole("heading",{name:"Allein mit Bots"})).toBeVisible();
-  for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt"]){
+  for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt","Super Schulterkampf"]){
     await page.getByRole("button",{name:new RegExp(`^${name.replace("!","\\!")} 1–5 Bots`)}).click();
     await expect(page.getByRole("heading",{name,exact:true})).toBeVisible();
     await expect(page.getByText("auch ohne Internet")).toBeVisible();
@@ -92,3 +92,42 @@ test("Lokal spielen: Partymodi allein mit Bots, auch ohne Internet",async({page,
   expect(errors).toEqual([]);
 });
 
+
+test("Super Schulterkampf startet nach Offline-Neuladen mit Bots und animierten Figuren", async ({ page, context }, info) => {
+  test.setTimeout(150000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const errors: string[] = [], unity: string[] = [], sockets: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("request", r => { if (new URL(r.url()).pathname.startsWith("/unity/")) unity.push(r.url()); });
+  page.on("websocket", ws => sockets.push(ws.url()));
+  await page.goto("/");
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30000 }).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+  await page.getByRole("button", { name: /Lokal spielen/ }).tap();
+  const tile = page.getByRole("button", { name: /^Super Schulterkampf 1–5 Bots · Offline/ });
+  await expect(tile).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("lokale-spiele.png") });
+  await tile.tap();
+  await page.getByLabel("Deine Spielfigur").selectOption("rig_sonnenschmied");
+  await page.getByLabel("Bot-Mitspieler").selectOption("3");
+  await page.getByRole("button", { name: "Kampf vorbereiten" }).tap();
+  await expect(page.getByText("Dein Bot-Kampf", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+  const intro = page.locator(".party-mini-intro");
+  await expect(intro.getByRole("button", { name: "Web", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20000 });
+  await intro.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+  const fight = page.locator(".match-game--schulterkampfvoll");
+  await expect(fight.locator(".match-standings li")).toHaveCount(4, { timeout: 15000 });
+  await expect(fight.locator(".match-standings li").filter({ hasText: "Inselbot" })).toHaveCount(3);
+  await expect(fight.locator(".match-world")).toHaveAttribute("data-fight-clip", /.+/, { timeout: 20000 });
+  await expect(fight.locator(".match-countdown")).toHaveCount(0, { timeout: 15000 });
+  await expect(fight.locator(".match-hud__info p")).toContainText("3 Leben");
+  await fight.getByRole("button", { name: "Angriff", exact: true }).tap();
+  await expect(fight.locator(".match-hud__info p")).toHaveText(/(?:[1-3] Leben · [1-9]\d* %|K\.o\.!)/, { timeout: 30000 });
+  await page.screenshot({ path: info.outputPath("offline-kampf.png") });
+  expect(unity).toEqual([]);
+  expect(sockets).toEqual([]);
+  expect(errors).toEqual([]);
+});

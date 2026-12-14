@@ -82,7 +82,7 @@ Nur Abweichungen von der [Spezifikation](spezifikation.md); Werte stehen als Kon
 
 `shared/proberaum.ts` + `proberaumCourse.ts`: lokale Übungsinsel mit demselben Parcours-Kern, nicht in `MATCH_IDS`, `COURSE_IDS` oder im Pool; `practice` unterdrückt Rennende und Ausscheiden. Einstieg `PracticeWorldScreen` (nur Entwicklung/Admin).
 
-**Darstellung und Ansicht:** Der Host wählt in der Intro-Tafel (und im Spielmenü) vor „Ich bin bereit“ für alle die Variante (Unity/Web) und Ansicht (Draufsicht, 3rd, 1st Person) des nächsten Minispiels (`shared/minigameLooks.ts`, Aktion `look`; Übungsrunden verwenden dieselbe Wahl). Mit Unity rechnet weiter die Raumautorität, Unity zeichnet nur; Ausnahme ist der Pilot „Unity · Host rechnet“ für Floor is Lava (Relais-Modul `lavahost`, Socket-Nachricht `party:unity`, [Unity-Minispiele](../../UnityGames.md#unity-als-darstellung-im-raum)). Die Einträge im Unity-Untermenü laufen dagegen lokal ohne `roomCore`. Beides: [Unity-Minispiele](../../UnityGames.md).
+**Darstellung und Ansicht:** Der Host wählt in der Intro-Tafel (und im Spielmenü) vor „Ich bin bereit“ für alle die Variante (Unity/Web) und Ansicht (Draufsicht, 3rd, 1st Person) des nächsten Minispiels (`shared/minigameLooks.ts`, Aktion `look`; Übungsrunden verwenden dieselbe Wahl). Für [Super Schulterkampf gegen Bots](kampfanimationen.md#offline-gegen-bots) ist Web voreingestellt. Mit Unity rechnet weiter die Raumautorität, Unity zeichnet nur; Ausnahme ist der Pilot „Unity · Host rechnet“ für Floor is Lava (Relais-Modul `lavahost`, Socket-Nachricht `party:unity`, [Unity-Minispiele](../../UnityGames.md#unity-als-darstellung-im-raum)). Die Einträge im Unity-Untermenü laufen dagegen lokal ohne `roomCore`. Beides: [Unity-Minispiele](../../UnityGames.md).
 
 ## Leistung
 

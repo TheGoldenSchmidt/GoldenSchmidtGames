@@ -11,7 +11,7 @@ Installierbare Smartphone-PWA für eine Freundesrunde: lokale Tischspiele, Brett
 | Inselparty, Roll It Up! | Brettspiele auf getrennten Handys; allein mit 1–5 Bots |
 | Freies Minispiel | Passendes Minispiel direkt wählen |
 | Schlag den GoldenSchmidt | Wettbewerb mit einmaligen verdeckten Einsätzen |
-| Super Schulterkampf | Plattformkampf mit drei Leben auf getrennten Handys (quer gehalten); allein mit 1–5 Bots, als kurze Fassung auch im Minispiel-Pool |
+| Super Schulterkampf | Plattformkampf mit drei Leben auf getrennten Handys (quer gehalten); [offline gegen 1–5 Bots](docs/minigames/kampfanimationen.md#offline-gegen-bots) unter **Lokal spielen**, als kurze Fassung auch im Minispiel-Pool |
 | Unity-Minispiele | Unity-Fassungen gegen Bots unter **Lokal spielen → Unity-Minispiele**; Tank Trouble und Super Schulterkampf laufen zusätzlich mit Unity-Darstellung und Ansichtswahl als normales Minispiel in Räumen; Internet beim ersten Start ([Liste und Stand](UnityGames.md)) |
 | Proberaum | Lokale Übungsinsel für Entwickler und Admins im selben Untermenü; Verbindung zum Öffnen erforderlich |
 | Figurengalerie | Für Entwickler und Admins: Tipp auf die Schatztruhe im Startbild zeigt alle animierten Figuren mit ihren Animationen ([Details](docs/minigames/figuren-rigged.md#figurengalerie)) |

@@ -55,6 +55,6 @@ export function loadClips(file: string, style?: AnimationStyle): Promise<ClipSet
 
 /** Only rigs for which we have a combat pack. Never bind Max tracks to an A-pose draft. */
 export function combatFile(id: FigureId) {
-  if (FIGURE_SPECS[id].kind !== "own") return "lab/combat.kit.glb";
-  if (id === "rig_max" || id === "rig_sonnenschmied" || id === "lab_max_claude" || id === "lab_max_q") return "lab/combat.max.glb";
+  if (FIGURE_SPECS[id].kind !== "own") return "combat.kit.glb";
+  if (id === "rig_max" || id === "rig_sonnenschmied" || id === "lab_max_claude" || id === "lab_max_q") return "combat.max.glb";
 }
