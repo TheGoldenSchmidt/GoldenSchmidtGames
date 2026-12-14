@@ -2,7 +2,7 @@
 
 **42 Clips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
 
-Die Galerie wiederholt auch Einzelaktionen und Teilstücke. Im Spiel werden etwa Absprung, Flug und Landung vom Spielzustand getrennt angesteuert. Die Galerie ändert weder die aktuellen Kämpfe noch die Figurenfreigabe. Die Webfassung von Super Schulterkampf zeichnet vereinfachte 2D-Figuren. Die Unity-Fassung verwendet weiterhin die bestehenden Zustände aus [FightGame.Views.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightGame.Views.cs).
+Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben, Trefferfenster und Kontaktposen. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
 
 ## Bewegungsbedarf und Bestand
 
@@ -25,15 +25,36 @@ Die Galerie wiederholt auch Einzelaktionen und Teilstücke. Im Spiel werden etwa
 
 ## Super Schulterkampf
 
-Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/matches/schulterkampf.ts). Die rechte Spalte schlägt die visuelle Zuordnung vor. Beim Einbau Ausholen, Kontakt und Erholung auf die vorhandenen Phasen legen. Die Quelllänge eines Clips bestimmt weder Schaden noch Trefferfenster.
+### Steuerung ohne Gegenstand
 
-| Aktion | Dauer | Trefferfenster | Passende Darstellung |
+| Stick | Angriff | Block | Spezial |
+| --- | --- | --- | --- |
+| Neutral | Bis zu drei Faustschläge hintereinander | Hohe Deckung | Superschlag, Sonnenpuls oder Sonnenbeben |
+| ↑ | Hoher Kinnhaken | Parade | Schulterrakete |
+| ↓ | Tiefer Kick | Tiefe Deckung | Stampfer |
+| ← oder → | Frontkick | Rolle | Rempler |
+| ↖ oder ↗ | Hoher Kick | Je nach Hauptrichtung | Je nach Hauptrichtung |
+| In der Luft | Sprungkick, mit ↑ Kinnhaken, mit ↓ Luftschlag | Ausweichen | Rempler, mit ↑ Rakete, mit ↓ Stampfer |
+
+**Deckung.** Beide Höhen schützen 450 ms und lassen sich mit einem Sprung verlassen. Der tiefe Kick, der Aufprall des Stampfers und das Sonnenbeben gehen unter der hohen Deckung durch. Kinnhaken, hoher Kick, Luftangriffe und Schulterrakete überwinden die tiefe Deckung. Die übrigen Treffer fangen beide ab. Die Parade schützt in den ersten 160 von 520 ms auf beiden Höhen ohne Schildverlust. Auf dünnen Plattformen lässt ↓ nach 180 ms durchfallen. Die Zeit davor reicht für ↓ und eine Aktion zusammen.
+
+**Spezial.** Die Richtung beim Loslassen zählt. Am Boden mit neutralem Stick ergibt kurzes Tippen den Superschlag, Loslassen ab 400 ms den Sonnenpuls nach vorne. Nach 800 ms löst das Sonnenbeben automatisch aus und trifft auf beiden Seiten. Ein Treffer kann das Aufladen unterbrechen.
+
+### Treffer und Darstellung
+
+Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/matches/schulterkampf.ts) und [FightSim.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs). [FightMotion.json](../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json) legt für [Web](../../src/matches/games/fightMotion.ts) und [Unity](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightGame.Views.cs) fest, welche Pose in der Mitte des Trefferfensters liegen soll. Beim Stampfer wird die Kontaktpose ab Beginn des Fensters gehalten.
+
+| Aktion | Dauer | Trefferfenster | Darstellung |
 | --- | ---: | --- | --- |
 | `jab1`, `jab2` | je 300 | 100–175 | `punch`, `cross`, ab 125 ms verkettbar |
 | `jab3` | 450 | 125–225 | `hook` |
-| `side` | 450 | 150–250 | Gerade oder `kickFront` |
+| `side` | 450 | 150–250 | `kickFront` |
 | `up` | 450 | 125–250 | `uppercut` |
-| `down` | 550 | 50–300 | Rutschen oder `kickLow` |
+| `down` | 550 | 180–300 | `kickLow` |
+| `kickHigh` | 580 | 230–340 | `kickHigh` |
+| `superPunch` | 620 | 270–370 | `superPunch` |
+| `sunPulse` | 840 | 420–550 | `sunPulse` |
+| `sunQuake` | 1.280 | 650–800 | `sunQuake` |
 | `air`, `airUp` | je 400 | 100–250 | Flugphase von `jumpKick` bzw. Aufwärtsbewegung von `uppercut` |
 | `airDown` | 500 | 150–300 | `airSlam` |
 | `rempler` | 550 | 50–300 | `shoulder` |
@@ -41,7 +62,7 @@ Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/ma
 | `stampfer` | bis 1.500 | 100–1.500 | `stomp` abstrecken und bis zum Bodenkontakt halten |
 | `stampfLand` | 350 | 0–100 | `stompLand` direkt ab Kontakt |
 
-Weitere Übergänge sind Aufladen bis 800 ms, Block 450 ms, Blockbruch 1.400 ms, Rolle 400 ms, Ausweichen in der Luft 350 ms, Hochziehen 400 ms, Landeverzögerung 120 ms und Aufstehen 500 ms. Der aktuelle Block kennt eine Höhe. Zwei Blockhöhen, Parade, Superschlag und Ultimate sind Optionen für neue Regeln.
+Weitere Übergänge sind Aufladen bis 800 ms, Block 450 ms, Blockbruch 1.400 ms, Rolle 400 ms, Ausweichen in der Luft 350 ms, Hochziehen 400 ms, Landeverzögerung 120 ms und Aufstehen 500 ms.
 
 ## Zeitmarken für die neuen Bewegungen
 
@@ -71,11 +92,12 @@ Die Spezialbewegungen sind eigenständige Körperanimationen. Licht, Druckwelle,
 | [combat.kit.glb](../../public/models/lab/combat.kit.glb) | Sechs Basismenschen, MC Goldie, Lil Schmidt, Kiki Komet, Bolt und Glubschi |
 | [combat.max.glb](../../public/models/lab/combat.max.glb) | Wikinger Max, TheGoldenSchmidt und die beiden Max-Entwürfe |
 
-Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die Galerie lädt die passende Datei erst bei Auswahl von **Kampf**. Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Die beiden Mili-Entwürfe haben abweichende Ruheposen und benötigen eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
+Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die Galerie lädt die passende Datei bei Auswahl von **Kampf**, die Webansicht bei Spielbeginn. Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Die beiden Mili-Entwürfe haben abweichende Ruheposen und benötigen eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
 
-Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihenfolge fest. Die [Posen](../../scripts/assets/combat-poses.mjs) werden mit etwa 30 Bildern pro Sekunde für beide Skelette einzeln gelöst. Der Generator übernimmt die vorhandenen CC0-Clips aus `anims.glb` und `fight_anims.glb` und überträgt sie auf Max. Die Knotenhierarchien folgen den bisherigen Unity-Dateien. Der Import in die Unity-Animatoren und ein neuer WebGL-Build sind separate Schritte gemäß [UnityGames.md](../../UnityGames.md).
+Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihenfolge fest. Die [Posen](../../scripts/assets/combat-poses.mjs) werden mit etwa 30 Bildern pro Sekunde für beide Skelette einzeln gelöst. Der Generator übernimmt die vorhandenen CC0-Clips aus `anims.glb` und `fight_anims.glb` und überträgt sie auf Max. Die Knotenhierarchien folgen den bisherigen Unity-Dateien. Bei Änderungen der Posen zuerst beide Unity-Bibliotheken und danach die beiden Webdateien erzeugen. Der [Unity-Build](../../UnityGames.md#sonnenschmied-in-den-gemeinsamen-build-aufnehmen) aktualisiert die drei Animator-Controller. Bei reinen Änderungen an den Zeitmarken genügen der Unity- und der Web-Build.
 
 ```sh
+node scripts/assets/build-fight-anims.mjs
 node scripts/assets/build-combat-library.mjs
 npm run test:rules
 npm run build

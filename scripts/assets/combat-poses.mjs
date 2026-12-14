@@ -136,3 +136,14 @@ export const combatPoses = {
   sunQuake: [[0, ready], [.3, gather], [.66, flare], [1.02, crown], [1.24, { ...crown, "Spine.r": [-13, 4, 0] }],
     [1.38, burst], [1.51, quake], [1.69, { ...quake, "Head.r": [-26, 0, 0] }], [2, gather], [2.26, flare], [2.64, ready]]
 };
+
+/** The mobile kit skips distal finger tracks. Complete the fists from the full CC0 clip. */
+export function closeFists(clips, fist) {
+  for (const clip of clips) {
+    for (const track of fist.tracks.filter(t => /^(thumb|index|middle|ring|pinky)_0[123]_[lr]\.quaternion$/.test(t.name))) {
+      if (clip.tracks.some(t => t.name === track.name)) continue;
+      const value = track.values.slice(0, 4);
+      clip.tracks.push(new track.constructor(track.name, [0, clip.duration], [...value, ...value]));
+    }
+  }
+}

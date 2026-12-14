@@ -299,7 +299,8 @@ export interface RiggedFigure {
   play(action: OneShot, speed?: number, from?: number): void;
   /** Ends a running one-shot early and fades back to the loop (e.g. on landing). */
   stopShot(): void;
-  update(dt: number): void;
+  /** Optionally sample the active external clip at a normalized phase of the game action. */
+  update(dt: number, phase?: number): void;
   /** Shows the chosen looks of an own model that brings some (`looksOf`); others ignore it. */
   setLook(choice: LookChoice): void;
   dispose(): void;
@@ -939,7 +940,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   });
   return {
     group, height,
-    // Gallery-only playback. A fresh figure restores the game state on leaving preview.
+    // The gallery and platform fighter drive the same external clips.
     preview(clip) {
       mixer.stopAllAction();
       if (previewClip) mixer.uncacheAction(previewClip);
@@ -975,7 +976,13 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
       fadeTo(loopAction(loop), ended); mark();
     },
     // Body animations explain actions (running, being hit), so they also run with reduced motion.
-    update(dt) { mixer.update(dt); follow?.(); springs?.(dt); },
+    update(dt, phase) {
+      if (previewClip && phase !== undefined) {
+        mixer.clipAction(previewClip).time = phase * previewClip.duration;
+        mixer.update(0);
+      } else mixer.update(dt);
+      follow?.(); springs?.(dt);
+    },
     setLook(choice) { look?.(choice); },
     dispose() { mixer.stopAllAction(); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); }
   };

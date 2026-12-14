@@ -54,9 +54,9 @@ try {
     assert.ok(workerSource.includes(`models/${file}`),`Figurendatei ${file} muss im PWA-Cache liegen`);
     const response=await fetch(`${origin}/models/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>500);
   }
-  // Animation styles and design variants of the prototype figure: developer gallery only, delivered on demand and never precached.
+  // Gallery packs and the combat clips shared with the web game load on demand, outside the precache.
   for(const folder of ["models/lab/","models/tex/lab/","characters/lab/"])assert.ok(!workerSource.includes(folder),`${folder} gehört nicht in den PWA-Cache`);
-  for(const file of ["models/lab/max_hornhelm.claude.glb","models/lab/max_hornhelm.quaternius.glb","models/lab/max_claude.glb","models/tex/lab/max_claude.png","characters/lab/lab_max_claude.png","models/lab/max_claude_q.glb","models/tex/lab/max_claude_q.png","characters/lab/lab_max_q.png","models/lab/mili.glb","models/lab/mili.quaternius.glb","characters/lab/lab_mili.png","models/lab/mili_codex.glb","characters/lab/lab_mili_codex.png"]){const response=await fetch(`${origin}/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>100);}
+  for(const file of ["models/lab/combat.kit.glb","models/lab/combat.max.glb","models/lab/max_hornhelm.claude.glb","models/lab/max_hornhelm.quaternius.glb","models/lab/max_claude.glb","models/tex/lab/max_claude.png","characters/lab/lab_max_claude.png","models/lab/max_claude_q.glb","models/tex/lab/max_claude_q.png","characters/lab/lab_max_q.png","models/lab/mili.glb","models/lab/mili.quaternius.glb","characters/lab/lab_mili.png","models/lab/mili_codex.glb","characters/lab/lab_mili_codex.png"]){const response=await fetch(`${origin}/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>100);}
   for(const response of await Promise.all(worldModules.map(module=>fetch(`${origin}/${module}`)))){
     assert.equal(response.status,200);assert.match(response.headers.get("content-type")??"",/javascript/);assert.ok((await response.text()).length>1000);
   }

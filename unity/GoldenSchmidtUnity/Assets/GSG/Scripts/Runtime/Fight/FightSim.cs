@@ -36,7 +36,7 @@ namespace GSG.Fight
         public int ground;
         public int airJumps; public bool upUsed, sideUsed, airDodged, helpless;
         public string act = ""; public double actAt, power;
-        public double hitUntil; public bool tumble; public double invUntil, dodgeAt, dropUntil;
+        public double hitUntil; public bool tumble; public double invUntil, dodgeAt, dropUntil, downAt;
         public int ledge; public double ledgeAt, ledgeBlock; public bool ledgeInv;
         public double shield;
         public string weapon = ""; public int ammo, mags;
@@ -102,7 +102,7 @@ namespace GSG.Fight
                 ["jab3"] = M(450, H(125, 225, .8, 1.2, .55, 6, 5.5, .09, 40)),
                 ["side"] = M(450, H(150, 250, .9, 1.1, .55, 8, 5, .12, 38)),
                 ["up"] = M(450, H(125, 250, .3, 1.9, .65, 7, 6.5, .13, 88)),
-                ["down"] = M(550, H(50, 300, .6, .35, .55, 7, 5, .08, 75)),
+                ["down"] = M(550, H(180, 300, .85, .35, .55, 7, 5, .08, 75)),
                 ["air"] = M(400, H(100, 250, .7, 1, .6, 7, 4.5, .1, 42)),
                 ["airUp"] = M(400, H(100, 250, .2, 2, .65, 7, 5, .1, 85)),
                 ["airDown"] = M(500, H(150, 300, .2, -.05, .6, 9, 4, .09, -75)),
@@ -115,6 +115,12 @@ namespace GSG.Fight
                 ["stampfLand"] = M(350, H(0, 100, 0, .4, 2, 6, 6, .1, 70, true)),
                 ["roll"] = M(400),
                 ["airDodge"] = M(350),
+                ["kickHigh"] = M(580, H(230, 340, 0.95, 1.58, 0.5, 9, 6, 0.12, 54)),
+                ["superPunch"] = M(620, H(270, 370, 1, 1.22, 0.6, 11, 7, 0.13, 32)),
+                ["sunPulse"] = M(840, H(420, 550, 1.5, 1.1, 1, 13, 7.5, 0.14, 40)),
+                ["sunQuake"] = M(1280, H(650, 800, 0, 0.4, 2.7, 16, 8, 0.16, 68, true)),
+                ["blockLow"] = M(450),
+                ["parry"] = M(520),
                 ["block"] = M(450),
                 ["broken"] = M(1400),
                 ["climb"] = M(400),
@@ -137,7 +143,7 @@ namespace GSG.Fight
             m["sword1"].chain = "sword2"; m["sword1"].chainFrom = 150;
             m["sword2"].chain = "sword3"; m["sword2"].chainFrom = 150;
             m["side"].step = new double[] { 0, 200, 3 };
-            m["down"].step = new double[] { 0, 350, 7.5 };
+            m["down"].step = new double[] { 60, 190, 2 };
             m["swordDash"].step = new double[] { 0, 300, 10 };
             foreach (var air in new[] { "air", "airUp", "airDown", "swordAir", "swordAirDown" }) m[air].air = true;
             foreach (var charged in new[] { "rempler", "rakete", "stampfer", "stampfLand" }) m[charged].charged = true;
@@ -285,7 +291,7 @@ namespace GSG.Fight
                 {
                     if (dir == 0 || (dir == 1 && me.weapon == "sword")) { me.queue.RemoveAt(0); StartAct(me, Moves[me.act].chain, now); continue; }
                 }
-                if (q.k == "j" && me.act == "block") EndAct(me);
+                if (q.k == "j" && IsGuard(me.act)) EndAct(me);
                 if (me.act != "") return;
                 me.queue.RemoveAt(0);
                 if (q.k == "j")
@@ -295,8 +301,9 @@ namespace GSG.Fight
                 }
                 else if (q.k == "a")
                 {
-                    if (dir == 1) me.face = Sign(q.x);
-                    var act = AttackFor(me, dir);
+                    bool highKick = me.weapon == "" && me.ground >= 0 && q.y < -.5 && Math.Abs(q.x) > .5;
+                    if (dir == 1 || highKick) me.face = Sign(q.x);
+                    var act = highKick ? "kickHigh" : AttackFor(me, dir);
                     if (act == "reload" && me.mags <= 0) { me.weapon = ""; me.ammo = 0; Emit("empty", "Blaster leer", me.id); continue; }
                     StartAct(me, act, now);
                 }
@@ -307,7 +314,8 @@ namespace GSG.Fight
                     if (me.ground >= 0)
                     {
                         if (dir == 1) { me.face = Sign(q.x); me.dodgeAt = now; StartAct(me, "roll", now); }
-                        else if (me.shield > 0) StartAct(me, "block", now);
+                        else if (dir == 2) { me.dodgeAt = now; StartAct(me, "parry", now); }
+                        else if (me.shield > 0) StartAct(me, dir == 3 ? "blockLow" : "block", now);
                     }
                     else if (!me.airDodged)
                     {
@@ -353,7 +361,8 @@ namespace GSG.Fight
             int dir = StickDir(x, y);
             double power = Math.Min(1, (now - me.actAt) / ChargeMax);
             if (dir == 1) me.face = Sign(x);
-            if (dir == 2 && !me.upUsed) { me.upUsed = true; StartAct(me, "rakete", now); me.ground = -1; }
+            if (dir == 0 && me.ground >= 0 && me.weapon == "") StartAct(me, power >= 1 ? "sunQuake" : power >= .5 ? "sunPulse" : "superPunch", now);
+            else if (dir == 2 && !me.upUsed) { me.upUsed = true; StartAct(me, "rakete", now); me.ground = -1; }
             else if (dir == 3)
             {
                 if (me.ground >= 0) { me.ground = -1; me.vy = 7; }
@@ -382,7 +391,7 @@ namespace GSG.Fight
                 }
                 else if (me.act != "stampfer" && at >= Moves[me.act].ms) EndAct(me);
             }
-            if (me.act != "block" && me.shield < ShieldMax) me.shield = Math.Min(ShieldMax, me.shield + ShieldRegen * h);
+            if (!IsGuard(me.act) && me.shield < ShieldMax) me.shield = Math.Min(ShieldMax, me.shield + ShieldRegen * h);
             HandleQueue(me, now);
             if (me.act == "shoot" || me.act == "spell" || me.act == "throw" || me.act == "drink" || me.act == "reload") ActionEffect(me, input.x, input.y, now);
 
@@ -400,6 +409,7 @@ namespace GSG.Fight
             string act = me.act;
             double t = now - me.actAt;
             var def = act != "" ? Moves[act] : null;
+            if (me.ground < 0) me.downAt = 0;
             if (me.ground >= 0)
             {
                 if (!stunned && act == "" && sx != 0) me.face = Sign(sx);
@@ -412,7 +422,8 @@ namespace GSG.Fight
                     double vsign = me.vx != 0 ? Math.Sign(me.vx) : Math.Sign(target);
                     me.vx = Approach(me.vx, target, (target != 0 && Math.Sign(target) == vsign ? GroundAccel : Friction) * h);
                 }
-                if (me.ground > 0 && down && !stunned && act == "") { me.ground = -1; me.dropUntil = now + 250; me.y -= .05; }
+                me.downAt = me.ground > 0 && down && !stunned && act == "" ? (me.downAt > 0 ? me.downAt : now) : 0;
+                if (me.downAt > 0 && now - me.downAt >= 180) { me.ground = -1; me.dropUntil = now + 250; me.y -= .05; }
             }
             else if (stunned) me.vx *= Math.Exp(-TumbleDrag * h);
             else if (act == "rempler" && t < 300) { me.vx = me.face * (13 + 6 * me.power); me.vy = 0; }
@@ -525,9 +536,14 @@ namespace GSG.Fight
             return (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny) <= r * r;
         }
 
-        bool Strike(Brawler attacker, Brawler o, HitBox hit, int dirX, double scale, double now)
+        public static bool IsGuard(string act) => act == "block" || act == "blockLow";
+        static bool LowAttack(string act) => act is "down" or "stampfLand" or "sunQuake";
+        static bool HighAttack(string act) => act is "up" or "kickHigh" or "air" or "airUp" or "airDown" or "rakete";
+
+        bool Strike(Brawler attacker, Brawler o, HitBox hit, int dirX, double scale, double now, string attack = "")
         {
-            if (o.act == "block")
+            if (o.act == "parry" && now - o.actAt < 160) { Emit("block", "", o.id); return false; }
+            if ((o.act == "block" && !LowAttack(attack)) || (o.act == "blockLow" && !HighAttack(attack)))
             {
                 o.shield -= hit.dmg * scale * ShieldCost; o.vx = dirX * 3;
                 if (o.shield <= 0) { o.shield = 0; StartAct(o, "broken", now); Emit("break", "Schild gebrochen!", o.id); }
@@ -568,10 +584,10 @@ namespace GSG.Fight
                     double cx = me.x + me.face * box.x, cy = me.y + box.y;
                     foreach (var o in list)
                     {
-                        if (o == me || me.hitIds.Contains(o.id) || Invulnerable(o, now) || !Touches(o, cx, cy, box.r * (box.radial ? 1 + .25 * me.power : 1))) continue;
+                        if (o == me || me.hitIds.Contains(o.id) || Invulnerable(o, now) || !Touches(o, cx, cy, box.r * (box.radial && def.charged ? 1 + .25 * me.power : 1))) continue;
                         me.hitIds.Add(o.id);
                         int dirX = box.radial ? Sign(o.x - me.x) : me.face;
-                        bool landed = Strike(me, o, box, dirX, scale, now);
+                        bool landed = Strike(me, o, box, dirX, scale, now, me.act);
                         if (landed && me.act == "rempler") me.vx *= .3;
                         if (landed && me.act == "stampfer") { me.vy = 6; EndAct(me); }
                     }
@@ -843,7 +859,13 @@ namespace GSG.Fight
             if (dy < -1.5 && me.ground > 0 && adx < 3) return new FightIntent { y = 1 };
             if (adx < 1.4 && Math.Abs(dy) < 1.2)
             {
-                if (target.act != "" && target.act != "charge" && roll > .8 && me.ground >= 0) return new FightIntent { command = 2 };
+                if (target.act != "" && target.act != "charge" && roll > .8 && me.ground >= 0) return new FightIntent { command = 2, y = LowAttack(target.act) ? 1 : 0 };
+                if (facing && me.weapon == "" && me.ground >= 0)
+                {
+                    if (roll < .08) return new FightIntent { pressA = true, y = 1 };
+                    if (roll < .14) return new FightIntent { pressA = true, x = Sign(dx) * .7, y = -.7 };
+                    if (roll < .19) return new FightIntent { pressB = true };
+                }
                 if (target.dmg > 80 && roll < .25 && me.ground >= 0) return new FightIntent { x = Sign(dx), pressB = true, hb = true };
                 if (roll < .55) return new FightIntent { x = facing ? 0 : Sign(dx), pressA = true };
                 if (roll < .7) return new FightIntent { x = Sign(dx), pressA = true };

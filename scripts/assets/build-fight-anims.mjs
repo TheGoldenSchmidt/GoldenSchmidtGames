@@ -16,7 +16,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
-import { chainOf, quaterniusClips } from "./max-animation-styles.mjs";
+import { closeFists, combatPoses } from "./combat-poses.mjs";
+import { chainOf, poseLibrary, quaterniusClips } from "./max-animation-styles.mjs";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
 globalThis.FileReader = class { readAsArrayBuffer(blob) { blob.arrayBuffer().then(b => { this.result = b; this.onloadend?.(); this.onload?.({ target: this }); }); } readAsDataURL(blob) { blob.arrayBuffer().then(b => { this.result = `data:application/octet-stream;base64,${Buffer.from(b).toString("base64")}`; this.onloadend?.(); }); } };
@@ -73,7 +74,11 @@ const fight = Object.entries(FIGHT_CLIPS).map(([source, name]) => {
 // The same bare skeleton as anims.glb: an unnamed group (Unity: "Node-0") holding the root bone.
 const bones = new T.Group();
 libraries[0].scene.traverse(o => { if (o.isBone && !o.parent?.isBone) bones.add(o.clone(true)); });
-await write("fight_anims.glb", bones, fight);
+// Bake directly for each skeleton. The in-game files keep their Unity paths and
+// existing clip order. The gallery can then use these files for the CC0 extras.
+const poses = poseLibrary(bones, combatPoses, true);
+closeFists(poses, libraries[0].animations.find(c => c.name === "Punch_Cross"));
+await write("fight_anims.glb", bones, [...fight, ...poses]);
 
 // ---- Wikinger Max ---------------------------------------------------------------------------
 const max = await load("public/models/max_hornhelm.glb"), anims = await load("public/models/anims.glb");
@@ -87,4 +92,4 @@ const chain = chainOf(max.scene);
 let path = [], node = chain.getObjectByName("Hips");
 while (node && !node.isScene) { path.unshift(node.name); node = node.parent; }
 if (path.join("/") !== "max_hornhelm/Node-1/Max_Rig/Root/Hips") throw new Error(`Unerwarteter Hüftpfad: ${path.join("/")}`);
-await write("max_fight.glb", chain, transferred);
+await write("max_fight.glb", chain, [...transferred, ...poseLibrary(max.scene, combatPoses)]);

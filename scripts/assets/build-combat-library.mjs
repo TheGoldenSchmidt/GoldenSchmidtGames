@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { chainOf, poseLibrary, quaterniusClips } from "./max-animation-styles.mjs";
-import { combatPoses } from "./combat-poses.mjs";
+import { closeFists, combatPoses } from "./combat-poses.mjs";
 
 globalThis.self = globalThis;
 globalThis.FileReader = class {
@@ -34,13 +34,7 @@ async function write(id, scene, clips) {
 
 const transferred = quaterniusClips(max.scene, kit.scene, [idle, ...cc0]);
 const original = poseLibrary(kit.scene, combatPoses, true);
-for (const clip of [...original, ...cc0.filter(c => ["punch", "cross", "hook"].includes(c.name))]) {
-  for (const track of fist.tracks.filter(t => /^(thumb|index|middle|ring|pinky)_0[123]_[lr]\.quaternion$/.test(t.name))) {
-    if (clip.tracks.some(t => t.name === track.name)) continue;
-    const value = track.values.slice(0, 4);
-    clip.tracks.push(new track.constructor(track.name, [0, clip.duration], [...value, ...value]));
-  }
-}
+closeFists([...original, ...cc0.filter(c => ["punch", "cross", "hook"].includes(c.name))], fist);
 // Drop GLTFLoader's scene wrapper so Unity sees the same bone paths as fight_anims.glb.
 await write("kit", kit.scene.children[0], [...original, ...cc0]);
 await write("max", chainOf(max.scene), [...poseLibrary(max.scene, combatPoses), ...transferred]);
