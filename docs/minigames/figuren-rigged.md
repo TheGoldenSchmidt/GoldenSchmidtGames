@@ -2,6 +2,8 @@
 
 Skelettfiguren in der vorhandenen Three.js-Architektur. Register/Freigabe: [Figuren](../approved-character-design.md). Gerätetest offen.
 
+Die [Kampfanimationen](kampfanimationen.md) umfassen 42 Bewegungen je Skelett. Super Schulterkampf nutzt die Kampfposen in Web und Unity.
+
 ## Quellen (Quaternius, CC0)
 
 Die Originale liegen in `src/3DModels/` (≈ 257 MB, nur Quelle, wird nicht
@@ -101,11 +103,11 @@ npm run build && node scripts/assets/render-rigged-portraits.mjs rig_max
 - Clips: `idle`, `run` (auf der Stelle), `jump` (ganzer Sprung mit ≈ 0,2 m Hüfthub), `punch` und für die Spiele die Sprungteile `jumpStart`, `air` (gehaltene Gipfelpose) und `land`. In den Sprungteilen ist die Hüfte auf Standhöhe begrenzt, weil die Spielphysik die ganze Figur hebt; sonst wäre der Sprung doppelt so hoch.
 - Laufzeit: `RIGGED_SPECS` mit `kind: "own"`. `OWN_LOOPS`/`OWN_SHOTS` legen die Spielzustände auf die eigenen Clips: Stehen → `idle`, Joggen und Sprinten → `run` (Sprinten schneller), Luft → `air`, Absprung, Landung und Schlag auf ihre Clips, „Hintern zeigen“ auf `taunt` (nur im Stil Claude; das Modell selbst hat keinen, dort steht Max). Alles, wofür das Modell keine Animation hat, steht: Dauerzustände (Klettern, Hängen, Rutschen, Schieben, Hocken, Tanzen, Fahren) nutzen `idle`, Einmal-Aktionen (Treffer, Hechten, Rolle, Jubeln, Ausscheiden) eine kurze Stehpose (0,6 s), danach läuft der Dauerzustand weiter. Materialien `fabric` (matt) und `hardware` (leicht glänzend) teilen sich die Palette; keine Spielerfarbe.
 - Laden: nur wenn die Figur gewählt ist (`loadCharacterKit(ids)` über `loadFigure`/`preloadFigures`). Fehlt das Modell trotzdem, erscheint ein Basismensch nach Farbplatz.
-- Unity: Das Skript legt dieselbe Figur zusätzlich nach `unity/GoldenSchmidtUnity/Assets/GSG/Models/` (ein Material `palette` für die Kontur als zweites Material, V-Koordinate auf glTF-Ursprung gespiegelt). `GSGSetup.OwnFigures` (Menü GSG → 4b) baut daraus `Resources/GSG/Figures/rig_max.prefab` mit eigenem Animator: dieselben Zustandsnamen wie bei den Basismenschen, Laufen/Sprint, Sprungteile und Schlag auf Max' Clips, alles andere auf `idle`. `Figure.OwnIds` lässt die Wahl aus der App (`?figur=`, online `figure`) zu; Bots bleiben Basismenschen. Für den Super Schulterkampf kommen die Kampfzustände `k_*` (`GSGSetup.FightStates`) dazu: Basismenschen aus `fight_anims.glb` (weitere Clips der Universal Animation Library, z. B. Schwertschläge, Pistole schießen/nachladen, Zauber, Schild, Wurf, Trank), Max aus `max_fight.glb` mit denselben Clips, nach dem Quaternius-Stil (unten) auf sein Skelett übertragen; das Modell bleibt unverändert. Erzeugung: `node scripts/assets/build-fight-anims.mjs`. Nach Modelländerungen Skript, GSG → 4b und einen neuen WebGL-Build ausführen ([UnityGames](../../UnityGames.md)).
+- Unity: Das Skript legt dieselbe Figur zusätzlich nach `unity/GoldenSchmidtUnity/Assets/GSG/Models/` (ein Material `palette` für die Kontur als zweites Material, V-Koordinate auf glTF-Ursprung gespiegelt). `GSGSetup.OwnFigures` (Menü GSG → 4b) baut daraus `Resources/GSG/Figures/rig_max.prefab` mit eigenem Animator: dieselben Zustandsnamen wie bei den Basismenschen, Laufen/Sprint, Sprungteile und Schlag auf Max' Clips, alles andere auf `idle`. `Figure.OwnIds` lässt die Wahl aus der App (`?figur=`, online `figure`) zu; Bots bleiben Basismenschen. Für den Super Schulterkampf kommen die Kampfzustände `k_*` (`GSGSetup.FightStates`) dazu: Basismenschen aus `fight_anims.glb` (weitere Clips der Universal Animation Library, z. B. Schwertschläge, Pistole schießen/nachladen, Zauber, Schild, Wurf, Trank), Max und TheGoldenSchmidt aus `max_fight.glb` mit denselben Clips, nach dem Quaternius-Stil (unten) auf sein Skelett übertragen; das Modell bleibt unverändert. Erzeugung: `node scripts/assets/build-fight-anims.mjs`. Nach Modelländerungen Skript, GSG → 4b und einen neuen WebGL-Build ausführen ([UnityGames](../../UnityGames.md)).
 
 ### Animationsstile (Prototyp Max)
 
-Max ist der Prototyp für weitere Menschen auf einem eigenen Skelett. Die Galerie vergleicht dafür drei Stile (`src/three/animationStyles.ts`); die Spiele nutzen weiter nur die Clips des Modells (Ausnahme: die Kampfzustände im Unity-Schulterkampf, siehe oben).
+Max ist der Prototyp für weitere Menschen auf einem eigenen Skelett. Die Galerie vergleicht dafür drei Stile (`src/three/animationStyles.ts`); die Spiele nutzen weiter nur die Clips des Modells (Ausnahme: die Kampfzustände in Super Schulterkampf, siehe oben).
 
 | Stil | Herkunft | Clips |
 | --- | --- | --- |
@@ -148,9 +150,9 @@ Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben 
 
 ## Sonnenschmied
 
-**TheGoldenSchmidt** ist mit `rig_sonnenschmied` eigenständig wählbar. Galerie und Spiel laden dieselbe portable GLB mit eingebetteten Gesichts- und Stofftexturen. Joggen verwendet `walk`, Sprinten `run`. Im Spiel verwenden `jumpStart`, `air` und `land` die bestehende Sprungphysik. Beim Schlag spielt die Figur ihren eigenen Clip `punch` ab. Die Galerie bietet zusätzlich den ganzen Sprung und die Würfelpose mit Lächeln. Alle anderen Spielaktionen folgen den Fallbacks der Eigenfiguren.
+**TheGoldenSchmidt** ist mit `rig_sonnenschmied` eigenständig wählbar. Galerie und Spiel laden dieselbe portable GLB mit eingebetteten Gesichts- und Stofftexturen. Joggen verwendet `walk`, Sprinten `run`. Im Spiel verwenden `jumpStart`, `air` und `land` die bestehende Sprungphysik. Neben dem Heldenschlag (`punch`) hat er eigene Clips für Schieben (`push`), Hechten (`dash`), Treffer (`hit`), Jubeln (`cheer`) und Tanzen (`dance`). Die Galerie bietet zusätzlich den ganzen Sprung und die Würfelpose mit Lächeln. Alle anderen Spielaktionen folgen den Fallbacks der Eigenfiguren.
 
-[Blender-Quelle, Export, Unity-Setup und Herkunft](../../src/3DModels/Sonnenschmied/README.md). Der gemeinsame ausgelieferte Unity-Build enthält die Figur erst nach dem Erzeugen von Prefab und Animator und einem WebGL-Neubau. Der Gerätetest mit einer und sechs Figuren steht aus.
+[Blender-Quelle, Export und Herkunft](../../src/3DModels/Sonnenschmied/README.md). Der [gemeinsame WebGL-Build](../../UnityGames.md#sonnenschmied-in-den-gemeinsamen-build-aufnehmen) enthält das Prefab und den Animator des Sonnenschmieds. Sumo Smash nutzt `dash` für den Vorstoß und `hit` für Treffer. Auf dem Unity-Brett von Roll It Up! jubelt er beim Münzgewinn und tanzt beim Sieg. Der Gerätetest mit einer und sechs Figuren steht noch aus.
 
 ## Figurengalerie
 

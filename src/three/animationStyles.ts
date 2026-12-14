@@ -1,5 +1,5 @@
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { withStand, type ClipSet, type FigureId } from "./riggedFigure";
+import { FIGURE_SPECS, withStand, type ClipSet, type FigureId } from "./riggedFigure";
 
 /**
  * Animation styles of a prototype figure, compared in the developer gallery. The first one is
@@ -40,11 +40,21 @@ export const stylesOf = (id: FigureId): readonly AnimationStyle[] => ANIMATION_S
 const loaded = new Map<string, Promise<ClipSet>>();
 /** The clips of a style that comes from a file (with the standing one-shot added); cached. */
 export function loadAnimationStyle(style: AnimationStyle & { file: string }): Promise<ClipSet> {
-  let request = loaded.get(style.file);
+  return loadClips(style.file, style);
+}
+
+export function loadClips(file: string, style?: AnimationStyle): Promise<ClipSet> {
+  let request = loaded.get(file);
   if (!request) {
-    request = new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${style.file}`).then(gltf => ({ clips: withStand(gltf.animations), byState: style.byState }));
-    loaded.set(style.file, request);
-    request.catch(() => loaded.delete(style.file));
+    request = new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${file}`).then(gltf => ({ clips: style ? withStand(gltf.animations) : gltf.animations, byState: style?.byState ?? false }));
+    loaded.set(file, request);
+    request.catch(() => loaded.delete(file));
   }
   return request;
+}
+
+/** Only rigs for which we have a combat pack. Never bind Max tracks to an A-pose draft. */
+export function combatFile(id: FigureId) {
+  if (FIGURE_SPECS[id].kind !== "own") return "lab/combat.kit.glb";
+  if (id === "rig_max" || id === "rig_sonnenschmied" || id === "lab_max_claude" || id === "lab_max_q") return "lab/combat.max.glb";
 }

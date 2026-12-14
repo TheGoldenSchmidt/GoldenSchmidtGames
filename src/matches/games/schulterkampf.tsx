@@ -1,4 +1,4 @@
-import { ITEM_NAMES, MOVES, schulterkampf, schulterkampfVoll, SHOTS, SK, type Brawler, type FightGame, type ItemKind } from "../../../shared/matches/schulterkampf";
+import { isGuard, stickDir, ITEM_NAMES, MOVES, schulterkampf, schulterkampfVoll, SHOTS, SK, type Brawler, type FightGame, type ItemKind } from "../../../shared/matches/schulterkampf";
 import type { MatchState } from "../../../shared/matches/types";
 import { ActionButton, Stick } from "../controls";
 import { lerp, playerColor, type MatchClient, type MatchControlsProps, type MatchFrame } from "../client";
@@ -18,7 +18,7 @@ export function damageColor(dmg: number) {
   return `rgb(${r},${gch},${b})`;
 }
 
-function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
+function render(ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale: number, center: number, floor: number) => void) {
   const s = f.cur, g = s.game as FightGame, prev = f.prev.game as FightGame, { w, h } = f, top = f.top;
   const scale = Math.min(w / (VIEW.x1 - VIEW.x0), (h - top) / (VIEW.y1 - VIEW.y0));
   const midY = (VIEW.y0 + VIEW.y1) / 2, cx = w / 2, cy = top + (h - top) / 2;
@@ -59,6 +59,7 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     else { ctx.font = `${Math.round(scale * .6)}px system-ui`; ctx.fillText(shot.kind === "bomb" ? "💣" : ITEM_ICON[shot.item || "sword"], X(x), Y(y)); }
   }
   // Fighters.
+  fighters?.(scale, X(0), Y(0));
   const players = s.players.filter(p => g.players[p.id]);
   for (const p of players) {
     const me = g.players[p.id], before = prev.players?.[p.id];
@@ -67,11 +68,17 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     const x = jump ? me.x : lerp(before.x, me.x, f.alpha), y = jump ? me.y : lerp(before.y, me.y, f.alpha);
     const color = playerColor(p.style), blink = f.simTime < me.invUntil && Math.floor(f.t / 90) % 2 === 0;
     ctx.globalAlpha = blink ? .45 : 1;
-    const bw = SK.halfW * 2 * scale, bh = SK.height * scale * (me.act === "roll" || me.act === "down" || me.act === "getup" ? .6 : 1);
-    ctx.fillStyle = color; ctx.strokeStyle = p.id === f.viewer ? "#ffe44e" : "#24133f"; ctx.lineWidth = p.id === f.viewer ? 3 : 2;
-    ctx.beginPath(); ctx.roundRect(X(x) - bw / 2, Y(y) - bh, bw, bh * .72, bw / 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#f2c9a0"; ctx.beginPath(); ctx.arc(X(x), Y(y) - bh * .82, bw * .48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#24133f"; ctx.beginPath(); ctx.arc(X(x + me.face * .14), Y(y) - bh * .84, Math.max(2, bw * .09), 0, Math.PI * 2); ctx.fill();
+    if (!fighters) {
+      const bw = SK.halfW * 2 * scale, bh = SK.height * scale * (me.act === "roll" || me.act === "down" || me.act === "blockLow" || me.act === "getup" ? .6 : 1);
+      ctx.fillStyle = color; ctx.strokeStyle = p.id === f.viewer ? "#ffe44e" : "#24133f"; ctx.lineWidth = p.id === f.viewer ? 3 : 2;
+      ctx.beginPath(); ctx.roundRect(X(x) - bw / 2, Y(y) - bh, bw, bh * .72, bw / 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f2c9a0"; ctx.beginPath(); ctx.arc(X(x), Y(y) - bh * .82, bw * .48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#24133f"; ctx.beginPath(); ctx.arc(X(x + me.face * .14), Y(y) - bh * .84, Math.max(2, bw * .09), 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = p.id === f.viewer ? "#ffe44e" : color;
+      ctx.strokeStyle = "#24133f"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(X(x), Y(y), scale * .39, scale * .09, 0, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    }
     if (me.weapon) { ctx.font = `${Math.round(scale * .5)}px system-ui`; ctx.fillText(ITEM_ICON[me.weapon], X(x + me.face * .55), Y(y + 1)); }
     // Active hit: a swoosh where the move strikes; charge and block glow.
     const def = me.act ? MOVES[me.act] : undefined, t = f.simTime - me.actAt;
@@ -79,7 +86,7 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
       ctx.strokeStyle = "#fff9edcc"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(x + me.face * box.x), Y(y + box.y), box.r * scale, 0, Math.PI * 2); ctx.stroke();
     }
     if (me.act === "charge") { const k = Math.min(1, t / SK.chargeMax); ctx.strokeStyle = "#ff86c8"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(X(x), Y(y + .9), scale * (.6 + k * .5), 0, Math.PI * 2 * Math.max(.05, k)); ctx.stroke(); }
-    if (me.act === "block") { ctx.fillStyle = `rgba(87,228,203,${.2 + .3 * me.shield / SK.shieldMax})`; ctx.beginPath(); ctx.arc(X(x), Y(y + .9), scale * 1.05, 0, Math.PI * 2); ctx.fill(); }
+    if (isGuard(me.act) || (me.act === "parry" && t < 160)) { ctx.fillStyle = `rgba(87,228,203,${.2 + .3 * me.shield / SK.shieldMax})`; ctx.beginPath(); ctx.arc(X(x), Y(y + (me.act === "blockLow" ? .54 : 1.22)), scale * .73, 0, Math.PI * 2); ctx.fill(); }
     if (me.act === "broken") { ctx.font = `${Math.round(scale * .5)}px system-ui`; ctx.fillText("💫", X(x), Y(y + 2.1)); }
     ctx.globalAlpha = 1;
     // Damage above the head.
@@ -120,7 +127,7 @@ function FightControls({ io, view, viewer, active }: MatchControlsProps) {
     <div className="fight-pad">
       <div className="fight-pad__small">
         <ActionButton icon={me?.weapon ? "↗" : "✋"} label={me?.weapon ? "Werfen" : "Aufheben"} tone="cyan" disabled={off || (!me?.weapon && !nearItem)} onPress={() => io.command(3)} />
-        <ActionButton icon="🛡" label="Ausweichen" tone="cyan" disabled={off} onPress={() => io.command(2)} />
+        <ActionButton icon="🛡" label="Block" tone="cyan" disabled={off} onPress={() => io.command(2)} />
       </div>
       <ActionButton icon="💥" label="Spezial" tone="pink" disabled={off}
         charge={me?.act === "charge" ? Math.min(1, (view.time - me.actAt) / SK.chargeMax) : 1}
@@ -138,11 +145,17 @@ function status(view: MatchState, viewer: string) {
   if (!me) return `Zuschauen · ${clock}`;
   if (me.outAt >= 0) return "Ausgeschieden – schau den anderen zu";
   if (me.respawnAt >= 0) return `K.o.! Gleich geht's weiter · noch ${me.lives} Leben`;
+  if (me.act === "charge" && !me.weapon && me.ground >= 0) {
+    const input = view.players.find(p => p.id === viewer)?.input;
+    const dir = input ? stickDir(input.x, input.y) : 0;
+    return dir ? ["", "Rempler", "Rakete", "Stampfer"][dir] : `${view.time - me.actAt >= SK.chargeMax / 2 ? "Sonnenpuls" : "Superschlag"} · voll für Sonnenbeben`;
+  }
   return `${me.lives} Leben · ${Math.round(me.dmg)} %${me.weapon ? ` · ${ITEM_NAMES[me.weapon]}${me.weapon === "blaster" ? ` ${me.ammo}/${me.mags}` : ""}` : ""} · ${clock}`;
 }
 
 export const schulterkampfClient: MatchClient = {
   render,
+  world: () => import("./fightWorld").then(m => m.fightWorld(render)),
   fullBleed: true,
   backdrop: "#5fb7e8",
   unit: "K.o.",

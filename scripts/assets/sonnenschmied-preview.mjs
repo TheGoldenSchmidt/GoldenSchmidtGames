@@ -30,9 +30,10 @@ function play(name) {
 function pose(name,t=0){play(name);mixer.update(t);model.updateMatrixWorld(true);}
 function aim(isFace=false,angle=.18){
   focus=isFace;head.getWorldPosition(headPosition);
-  const jumping=select.value==="jump";
-  controls.target.copy(isFace?headPosition.clone().add(new T.Vector3(0,.138,.027)):new T.Vector3(0,jumping?1.13:.90,0));
-  const dist=isFace?.84:jumping?5.15:4.15;
+  const high=select.value==="jump" || select.value==="cheer";
+  const forward=["push","dash","punch"].includes(select.value);
+  controls.target.copy(isFace?headPosition.clone().add(new T.Vector3(0,.138,.027)):new T.Vector3(0,high?1.13:.90,forward?.13:0));
+  const dist=isFace?.84:high?5.15:forward?Math.max(4.65,4.0*canvas.clientHeight/canvas.clientWidth):4.15;
   camera.position.copy(controls.target).add(new T.Vector3(Math.sin(angle)*dist,isFace?.04:.14,Math.cos(angle)*dist));controls.update();
   lastHead.copy(headPosition);zoom.textContent=isFace?"Ganzfigur":"Gesicht";
 }
@@ -46,7 +47,8 @@ select.onchange=()=>{pose(select.value);if(!focus)aim(false,controls.getAzimutha
 pause.onclick=()=>{paused=!paused;pause.textContent=paused?"Abspielen":"Pause";};
 zoom.onclick=()=>aim(!focus);
 glasses.onclick=()=>eyewear(glasses.getAttribute("aria-pressed")!=="true");
-const labels={idle:"Stehen",walk:"Gehen",run:"Laufen",jump:"Springen",jumpStart:"Absprung",air:"In der Luft",land:"Landung",punch:"Schlagen",present:"Sonnenwürfel zeigen"};
+const labels={idle:"Stehen",walk:"Gehen",run:"Laufen",jump:"Springen",jumpStart:"Absprung",air:"In der Luft",land:"Landung",punch:"Schlagen",
+  cheer:"Sonnenjubel",dance:"Schmiedetanz",push:"Stemmen",hit:"Abfangen",dash:"Vorstoß",present:"Sonnenwürfel zeigen"};
 for(const [key,name] of Object.entries(labels)){const opt=new Option(name,key);select.add(opt);}
 pose("idle");aim();pause.textContent=paused?"Abspielen":"Pause";
 function frame(now){

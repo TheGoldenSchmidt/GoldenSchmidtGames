@@ -79,6 +79,15 @@ namespace GSG
             animator.CrossFadeInFixedTime(state, fade, 0, offset);
         }
 
+        /// <summary>Pose at the authoritative move time, including a late first network snapshot.</summary>
+        public void Sample(string state, float phase)
+        {
+            if (!animator) return;
+            shotUntil = 0f; shot = ""; loop = "";
+            animator.speed = 0f;
+            animator.Play(state, 0, Mathf.Clamp(phase, 0f, .999f));
+        }
+
         public void EndShot()
         {
             if (shot == "") return;

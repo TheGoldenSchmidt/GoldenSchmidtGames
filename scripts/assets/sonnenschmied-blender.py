@@ -15,14 +15,15 @@ keys=face.data.shape_keys.key_blocks
 assert all(k in keys for k in ['Blink_L','Blink_R','Smile_L','Smile_R','JawOpen'])
 fist = next(obj.data.shape_keys for obj in bpy.context.scene.objects
             if obj.type == 'MESH' and obj.data.shape_keys and 'Fist_R' in obj.data.shape_keys.key_blocks)
-assert 'punch' in fist.animation_data.nla_tracks
+assert all(name in fist.animation_data.nla_tracks for name in ('punch','cheer','dance','hit','dash'))
+assert all(name in face.data.shape_keys.animation_data.nla_tracks for name in ('present','cheer','dance'))
 for mesh in (o for o in bpy.context.scene.objects if o.type=='MESH'):
     for v in mesh.data.vertices:
         assert all(math.isfinite(c) for c in v.co)
         if mesh.find_armature(): assert abs(sum(g.weight for g in v.groups)-1)<1e-4
 for action in bpy.data.actions: action.use_fake_user=True
 clips={tr.name for o in bpy.context.scene.objects if o.animation_data for tr in o.animation_data.nla_tracks}
-assert {'idle','walk','run','jump','punch','present','jumpStart','air','land'} <= clips,clips
+assert {'idle','walk','run','jump','punch','present','jumpStart','air','land','cheer','dance','push','hit','dash'} <= clips,clips
 bpy.ops.file.pack_all()
 bpy.context.scene.unit_settings.system='METRIC'
 for area in bpy.context.screen.areas:

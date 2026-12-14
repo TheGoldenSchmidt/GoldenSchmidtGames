@@ -1,6 +1,6 @@
 # TheGoldenSchmidt · Der Sonnenschmied
 
-Die bearbeitbare `TheGoldenSchmidt_Sonnenschmied.blend` enthält das gebundene Modell, gepackte Bilder, Shape Keys und die neun importierten Aktionen auf NLA-Spuren. Die portable Spieldatei liegt unter `public/models/TheGoldenSchmidt_Sonnenschmied_Mobile.glb`. Blickrichtung in glTF ist +Z, die Einheit ist Meter.
+Die bearbeitbare `TheGoldenSchmidt_Sonnenschmied.blend` enthält das gebundene Modell, gepackte Bilder, Shape Keys und die 14 importierten Aktionen auf NLA-Spuren. Die portable Spieldatei liegt unter `public/models/TheGoldenSchmidt_Sonnenschmied_Mobile.glb`. Blickrichtung in glTF ist +Z, die Einheit ist Meter.
 
 ## Export aus der Modellbeschreibung
 
@@ -24,11 +24,13 @@ Die Armatur enthält Max’ 27 Grundknochen sowie zwei Gelenke für das Tuch und
 
 Der wadenlange Umhang trägt ein Sonnenmotiv und folgt mit `DrapeUpper` und `DrapeHem` der Körperdrehung. `CastGold` umfasst die Arme bis zu den Fingerspitzen.
 
-Das Skript `scripts/assets/sonnenschmied-punch.mjs` erzeugt den eigenen Schlag `punch` mit Ausfallschritt, Hüftdrehung und Faustschluss über `Fist_R`. `shared/partyArena.ts` wertet Treffer im ersten Simulationsschritt des Schlags. Durch das Ausholen erreicht die Faust nach 0,21 Sekunden den sichtbaren Streckpunkt. Nach 0,60 Sekunden endet der Clip.
+Das Skript `scripts/assets/sonnenschmied-motion.mjs` erzeugt den eigenen Schlag `punch` mit Ausfallschritt, Hüftdrehung und Faustschluss über `Fist_R`. `shared/partyArena.ts` wertet Treffer im ersten Simulationsschritt des Schlags. Durch das Ausholen erreicht die Faust nach 0,21 Sekunden den sichtbaren Streckpunkt. Nach 0,60 Sekunden endet der Clip.
+
+`scripts/assets/sonnenschmied-actions.mjs` beschreibt Sonnenjubel, Schmiedetanz, Stemmen, Abfangen und Vorstoß. Die Posen enthalten die Tuchbewegung, beim Jubel und Tanz auch das Lächeln. Die Beinstellung wird beim Export berechnet. Tanz und Stemmen laufen als Schleifen. [Zuordnung im Spiel](../../../docs/minigames/figuren-rigged.md#sonnenschmied).
 
 ## Unity
 
-Projektversion 6000.6.10f1 mit glTFast 6.21.0 und URP 17.6.0. Die GLB nach dem Kopieren importieren und **GSG → 4b Eigene Figuren** ausführen. Dieser Schritt erzeugt Prefab und Animator. Die opaken Skinned Meshes bekommen den Konturpass. Die Sonderzustände des Schulterkampfs beziehen ihre Clips aus `max_fight.glb`. Anschließend gemäß `UnityGames.md` den gemeinsamen WebGL-Build erzeugen und mit `?figur=rig_sonnenschmied` prüfen.
+Projektversion 6000.6.10f1 mit glTFast 6.21.0 und URP 17.6.0. Der [gemeinsame WebGL-Build](../../../UnityGames.md#sonnenschmied-in-den-gemeinsamen-build-aufnehmen) erzeugt Prefab und Animator für diese Figur. Im geöffneten Editor baut **GSG → 4b Eigene Figuren** beide Eigenfiguren neu. Die opaken Skinned Meshes bekommen den Konturpass. Im Schulterkampf kommen nur Jubel und Tanz aus der eigenen Datei, die übrigen Sonderzustände aus `max_fight.glb`.
 
 ## Herkunft
 
