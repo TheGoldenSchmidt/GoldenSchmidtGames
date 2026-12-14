@@ -2,6 +2,8 @@
 
 Skelettfiguren in der vorhandenen Three.js-Architektur. Register/Freigabe: [Figuren](../approved-character-design.md). Gerätetest offen.
 
+Die [Kampfanimationen](kampfanimationen.md) ergänzen die Galerie um 42 Bewegungen je Skelett.
+
 ## Quellen (Quaternius, CC0)
 
 Die Originale liegen in `src/3DModels/` (≈ 257 MB, nur Quelle, wird nicht

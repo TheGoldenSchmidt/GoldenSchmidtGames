@@ -864,6 +864,12 @@ function mergeStatic(model: T.Object3D) {
   }
 }
 
+function scaleHips(source: T.AnimationClip, pelvis: number) {
+  const clip = source.clone();
+  for (const t of clip.tracks) if (t.name === "pelvis.position") t.values = t.values.map(v => v * pelvis);
+  return clip;
+}
+
 const scaledClips = new Map<string, T.AnimationClip[]>();
 /** Clips with the hip height adapted to shorter legs (cached per factor). */
 function clipsFor(kit: CharacterKit, pelvis: number) {
@@ -871,7 +877,7 @@ function clipsFor(kit: CharacterKit, pelvis: number) {
   const key = pelvis.toFixed(3);
   let clips = scaledClips.get(key);
   if (!clips) {
-    clips = kit.clips.map(c => { const clip = c.clone(); for (const t of clip.tracks) if (t.name === "pelvis.position") t.values = t.values.map(v => v * pelvis); return clip; });
+    clips = kit.clips.map(c => scaleHips(c, pelvis));
     scaledClips.set(key, clips);
   }
   return clips;
@@ -884,7 +890,7 @@ function clipsFor(kit: CharacterKit, pelvis: number) {
  * `color` is the player colour for clothing and accents. `style` replaces an own model's clips
  * (with `withStand` added); its size still follows the model's own standing pose.
  */
-export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number, style?: ClipSet): RiggedFigure {
+export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number, style?: ClipSet): RiggedFigure & { preview(clip: T.AnimationClip): void } {
   let id: FigureId = isLabFigure(chosen) ? chosen : riggedIdFor(chosen, slot), spec = FIGURE_SPECS[id];
   // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
   if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = FIGURE_SPECS[id]; }
@@ -907,6 +913,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   // Game state → action: by name, for own models via their nearest clip; what is missing stands.
   const loopAction = (state: LoopState) => actions.get(mapped ? ownLoopClip(id, state) : state) ?? actions.get("idle")!;
   const shotAction = (name: OneShot) => actions.get(mapped ? ownShotClip(id, name) ?? STAND.clip : name) ?? (own ? actions.get(STAND.clip) : undefined);
+  let previewClip: T.AnimationClip | undefined;
   let loop: LoopState = "idle", shot: T.AnimationAction | undefined;
   // The running state (one-shot before loop), for tests and data attributes.
   const mark = (name?: OneShot) => { group.userData.animation = name ?? loop; };
@@ -932,6 +939,19 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   });
   return {
     group, height,
+    // Gallery-only playback. A fresh figure restores the game state on leaving preview.
+    preview(clip) {
+      mixer.stopAllAction();
+      if (previewClip) mixer.uncacheAction(previewClip);
+      previewClip = !own && Math.abs(pelvis - 1) >= 1e-3 ? scaleHips(clip, pelvis) : clip;
+      // The Sonnenschmied uses a mesh morph for his fist. The shared Max file is skeleton-only.
+      if (id === "rig_sonnenschmied" && ["fightIdle", "blockHigh", "blockLow", "blockHit", "punch", "cross", "hook", "uppercut", "charge", "superPunch", "shoulder"].includes(clip.name)) {
+        const fist = new T.NumberKeyframeTrack("CastGold.morphTargetInfluences", [0, clip.duration], [1, 1]);
+        previewClip = new T.AnimationClip(clip.name, clip.duration, [...clip.tracks, fist]);
+      }
+      mixer.clipAction(previewClip).reset().setLoop(T.LoopRepeat, Infinity).play();
+      group.userData.animation = clip.name;
+    },
     setLoop(state, speed = 1) {
       const current = loopAction(loop), next = loopAction(state);
       // Own models: only running follows the speed; standing stands in at normal tempo.

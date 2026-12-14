@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
-import { quaterniusClips } from "./max-animation-styles.mjs";
+import { chainOf, quaterniusClips } from "./max-animation-styles.mjs";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
 globalThis.FileReader = class { readAsArrayBuffer(blob) { blob.arrayBuffer().then(b => { this.result = b; this.onloadend?.(); this.onload?.({ target: this }); }); } readAsDataURL(blob) { blob.arrayBuffer().then(b => { this.result = `data:application/octet-stream;base64,${Buffer.from(b).toString("base64")}`; this.onloadend?.(); }); } };
@@ -83,22 +83,6 @@ const wanted = new Set([...BASE_FOR_MAX, "hang", ...Object.values(FIGHT_CLIPS)])
 const transferred = quaterniusClips(max.scene, anims.scene, sources).filter(c => wanted.has(c.name));
 for (const clip of transferred) clip.tracks = clip.tracks.map(thinKeys);
 
-/**
- * Max's node chain from the file's top node down to the bones (names and rest transforms, no
- * mesh): Unity addresses the clips of max_hornhelm.glb as "max_hornhelm/Node-1/Max_Rig/Root/Hips/…",
- * so the transferred clips must resolve to the same paths. The unnamed node gets that name here.
- */
-function chainOf(root) {
-  const copy = node => {
-    const out = new T.Object3D(); out.name = node.name || "Node-1";
-    out.position.copy(node.position); out.quaternion.copy(node.quaternion); out.scale.copy(node.scale);
-    for (const child of node.children) { let bone = false; child.traverse(o => { bone ||= o.isBone; }); if (bone) out.add(copy(child)); }
-    return out;
-  };
-  const scene = new T.Scene();
-  for (const top of root.children) scene.add(copy(top));
-  return scene;
-}
 const chain = chainOf(max.scene);
 let path = [], node = chain.getObjectByName("Hips");
 while (node && !node.isScene) { path.unshift(node.name); node = node.parent; }
