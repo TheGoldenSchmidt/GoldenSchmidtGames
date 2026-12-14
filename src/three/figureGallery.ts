@@ -1,12 +1,13 @@
 import * as T from "three";
 import { SceneKit } from "./sceneKit";
-import { FIGURE_SPECS, ownShotClip, characterKit, looksOf, riggedFigure, type ClipSet, type FigureId, type LookChoice, type LookGroup, type LoopState, type OneShot, type RiggedFigure } from "./riggedFigure";
+import { FIGURE_SPECS, ownShotClip, characterKit, looksOf, riggedFigure, type ClipSet, type FigureId, type LookChoice, type LookGroup, type LoopState, type OneShot } from "./riggedFigure";
 
 /** What the gallery shows; read every frame. A new `shotSeq` starts `shot` once. */
 export interface GalleryView {
   id: FigureId; color: number; loop: LoopState;
   /** Animation style (see animationStyles.ts) and its loaded clips; no clips: the model's own. */
   style: string; clips?: ClipSet;
+  preview?: T.AnimationClip;
   shot?: OneShot; shotSeq: number;
   /** Chosen looks of a figure that brings some (`figureLooks`); changes show without restarting the animation. */
   look: LookChoice;
@@ -50,7 +51,8 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   const base = new T.Mesh(new T.ConeGeometry(.97, 1.1, 8, 2), rock);
   base.rotation.x = Math.PI; base.position.y = -.71; base.castShadow = true; kit.scene.add(base);
 
-  let figure: RiggedFigure | undefined, shown = "", loop: LoopState | undefined, seq = 0, shotLeft = 0, turn = read().angle, last = performance.now(), frame = 0;
+  let preview: T.AnimationClip | undefined;
+  let figure: ReturnType<typeof riggedFigure> | undefined, shown = "", loop: LoopState | undefined, seq = 0, shotLeft = 0, turn = read().angle, last = performance.now(), frame = 0;
   // The camera rises with the hips (climbing gains 1 m), so the whole body stays in frame.
   let hips: T.Object3D | undefined, rest = 0, rise = 0;
   // Zoom aims at the face and follows the head bone through every animation. That bone sits at the jaw
@@ -61,7 +63,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   const headY = () => headBone ? headBone.getWorldPosition(new T.Vector3()).y + faceAbove : face;
   const hipHeight = () => hips!.getWorldPosition(new T.Vector3()).y;
   let durations: Record<string, number> = {}, mapped = false, stats: FigureStats = { triangles: 0, bones: 0, meshes: 0 }, dressed = "";
-  const key = (view: GalleryView) => `${view.id}/${view.color}/${FIGURE_SPECS[view.id].kind === "own" ? view.style : ""}`;
+  const key = (view: GalleryView) => `${view.id}/${view.color}/${view.preview ? "combat" : FIGURE_SPECS[view.id].kind === "own" ? view.style : ""}`;
 
   /** Shows the chosen looks (`data-look`: the option shown per group) and sends the draw load of what shows. */
   function dress(view: GalleryView) {
@@ -88,7 +90,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     const own = FIGURE_SPECS[view.id].kind === "own", set = own ? view.clips : undefined;
     figure = riggedFigure(characterKit(), view.id, 0, view.color, 1.65, set);
     turntable.add(figure.group);
-    shown = key(view); loop = undefined; shotLeft = 0; seq = view.shotSeq;
+    shown = key(view); preview = undefined; loop = undefined; shotLeft = 0; seq = view.shotSeq;
     durations = clipDurations(view.id, set); mapped = own && !set?.byState;
     host.dataset.character = view.id; host.dataset.shot = ""; host.dataset.style = own ? view.style : "";
     stats = { triangles: 0, bones: 0, meshes: 0 };
@@ -116,8 +118,12 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     if (key(view) !== shown) build(view);
     else if (JSON.stringify(view.look) !== dressed) dress(view);
     const fig = figure!;
-    if (view.loop !== loop) { fig.setLoop(view.loop); loop = view.loop; host.dataset.loop = view.loop; }
-    if (view.shotSeq !== seq) {
+    if (view.preview) {
+      if (preview !== view.preview) {
+        preview = view.preview; fig.preview(preview); host.dataset.loop = preview.name;
+      }
+    } else if (view.loop !== loop) { fig.setLoop(view.loop); loop = view.loop; host.dataset.loop = view.loop; }
+    if (!view.preview && view.shotSeq !== seq) {
       seq = view.shotSeq;
       if (view.shot) { fig.play(view.shot); shotLeft = durations[(mapped ? ownShotClip(view.id, view.shot) : view.shot) ?? ""] ?? 0; host.dataset.shot = view.shot; }
       if (!shotLeft) { host.dataset.shot = ""; events.onShotEnd(seq); }

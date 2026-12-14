@@ -93,4 +93,22 @@ foreach (int count in new[] { 2, 4, 6 })
     for (int i = 0; i < 80 && b.lives == 2; i++) sim.Advance();
     Check(b.lives == 1 && a.kos == 1, "Voll geladener Rempler wirft bei 120 % hinaus, K.o. zählt");
 }
+// Directional inputs as delivered by the touch HUD. Check damage, not just state names.
+foreach (var (y, guard, damage) in new[] { (1, 1, 0), (1, 0, 7), (-1, 1, 7), (-1, 0, 0) })
+{
+    var sim = new FightSim(new[] { "a", "b" }, 2, 2.5, 1);
+    sim.players[0].x = 0; sim.players[1].x = .9;
+    sim.inputs[0] = new FightInput { y = y }; sim.inputs[1] = new FightInput { y = guard };
+    sim.Press(0, "a"); sim.Press(1, "n", 2);
+    for (int i = 0; i < 6; i++) sim.Advance();
+    Check(sim.players[1].dmg == damage, $"Angriff y={y}, Block y={guard} → {damage} %");
+}
+foreach (var (steps, act) in new[] { (2, "superPunch"), (10, "sunPulse"), (17, "sunQuake") })
+{
+    var sim = new FightSim(new[] { "a", "b" }, 2, 2.5, 1);
+    sim.inputs[0] = new FightInput { hb = true }; sim.Press(0, "b");
+    for (int i = 0; i < steps; i++) sim.Advance();
+    sim.inputs[0] = default; sim.Advance();
+    Check(sim.players[0].act == act, $"Spezial nach {steps * 50} ms → {act}");
+}
 Console.WriteLine("Alle C#-Prüfungen bestanden.");

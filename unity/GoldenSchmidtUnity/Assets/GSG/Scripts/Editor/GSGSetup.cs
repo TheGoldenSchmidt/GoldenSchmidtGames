@@ -343,7 +343,7 @@ namespace GSG.EditorTools
                     state.motion = source.TryGetValue(ownClip, out var f) ? f : clips["idle"];
                     state.speed = source.ContainsKey(ownClip) ? speed : 1f;
                 }
-                EditorUtility.SetDirty(controller);
+                SetCombatStates(controller, own.fight);
 
                 // Palette: exact colours per UV island, no blending between neighbouring swatches.
                 Material look = null;
@@ -406,7 +406,26 @@ namespace GSG.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        // Batch entry point. Regenerate only this prefab so existing figures keep their asset IDs.
+        // Add the combat library in place so the existing controllers and prefabs keep their IDs.
+        static void SetCombatStates(AnimatorController controller, string file)
+        {
+            var sm = controller.layers[0].stateMachine;
+            var clips = AssetDatabase.LoadAllAssetsAtPath($"{Root}/Models/{file}.glb").OfType<AnimationClip>().ToDictionary(c => c.name);
+            var states = sm.states.ToDictionary(s => s.state.name, s => s.state);
+            var names = Fight.FightGame.MotionClips().Concat(new[] { "fightIdle", "advance", "retreat", "charge", "blockHigh", "blockLow", "blockHit" });
+            foreach (var clip in names.Distinct())
+            {
+                var key = Fight.FightGame.MotionState(clip);
+                if (!states.TryGetValue(key, out var state)) state = sm.AddState(key);
+                if (clips.TryGetValue(clip, out var motion)) state.motion = motion;
+                if (!state.motion || state.motion.name != clip || state.motion.averageDuration <= 0f)
+                    throw new System.Exception($"{controller.name}: {key} erwartet {clip}");
+                EditorUtility.SetDirty(state);
+            }
+            EditorUtility.SetDirty(controller);
+        }
+
+        // Batch entry point. Regenerate the Sonnenschmied and update combat on all rigs.
         public static void BuildWebGL()
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL || EditorApplication.isCompiling)
@@ -418,6 +437,10 @@ namespace GSG.EditorTools
 
             var sun = Owns.Single(own => own.id == SunId);
             CreateOwnFigures(new[] { sun });
+            SetCombatStates(AssetDatabase.LoadAssetAtPath<AnimatorController>($"{Root}/Figures/Figur.controller"), "fight_anims");
+            foreach (var own in Owns.Where(o => o.id != SunId))
+                SetCombatStates(AssetDatabase.LoadAssetAtPath<AnimatorController>($"{Root}/Figures/Figur_{own.id}.controller"), own.fight);
+            AssetDatabase.SaveAssets();
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Res}/Figures/{SunId}.prefab");
             var figure = prefab ? prefab.GetComponent<Figure>() : null;
             if (!figure || !figure.animator || !figure.visual || !Figure.Known(SunId)
@@ -481,7 +504,7 @@ namespace GSG.EditorTools
                 state.motion = clip;
                 state.speed = speed;
             }
-            EditorUtility.SetDirty(controller);
+            SetCombatStates(controller, "fight_anims");
             AssetDatabase.SaveAssets();
             return controller;
         }
