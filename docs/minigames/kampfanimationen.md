@@ -25,6 +25,10 @@ Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Sp
 
 ## Super Schulterkampf
 
+### Offline gegen Bots
+
+Unter **Lokal spielen → Allein mit Bots → Super Schulterkampf** eine Figur und ein bis fünf Bots auswählen. Auf **Kampf vorbereiten** tippen und in der Lobby sowie vor dem Kampf die Bereitschaft bestätigen. Das Handy rechnet den Kampf mit drei Leben. Die Webansicht ist vorausgewählt und nach dem ersten vollständigen Laden der App auch ohne Internet verfügbar. Für die kurze Variante unter **Freies Minispiel** gilt dieselbe Voreinstellung.
+
 ### Steuerung ohne Gegenstand
 
 | Stick | Angriff | Block | Spezial |
@@ -89,10 +93,10 @@ Die Spezialbewegungen sind eigenständige Körperanimationen. Licht, Druckwelle,
 
 | Datei | Figuren |
 | --- | --- |
-| [combat.kit.glb](../../public/models/lab/combat.kit.glb) | Sechs Basismenschen, MC Goldie, Lil Schmidt, Kiki Komet, Bolt und Glubschi |
-| [combat.max.glb](../../public/models/lab/combat.max.glb) | Wikinger Max, TheGoldenSchmidt und die beiden Max-Entwürfe |
+| [combat.kit.glb](../../public/models/combat.kit.glb) | Sechs Basismenschen, MC Goldie, Lil Schmidt, Kiki Komet, Bolt und Glubschi |
+| [combat.max.glb](../../public/models/combat.max.glb) | Wikinger Max, TheGoldenSchmidt und die beiden Max-Entwürfe |
 
-Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die Galerie lädt die passende Datei bei Auswahl von **Kampf**, die Webansicht bei Spielbeginn. Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Die beiden Mili-Entwürfe haben abweichende Ruheposen und benötigen eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
+Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die PWA speichert beide Pakete beim ersten vollständigen Laden für den Offline-Betrieb. Die Galerie liest das passende Paket bei Auswahl von **Kampf**, die Webansicht bei Spielbeginn. Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Die beiden Mili-Entwürfe haben abweichende Ruheposen und benötigen eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
 
 Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihenfolge fest. Die [Posen](../../scripts/assets/combat-poses.mjs) werden mit etwa 30 Bildern pro Sekunde für beide Skelette einzeln gelöst. Der Generator übernimmt die vorhandenen CC0-Clips aus `anims.glb` und `fight_anims.glb` und überträgt sie auf Max. Die Knotenhierarchien folgen den bisherigen Unity-Dateien. Bei Änderungen der Posen zuerst beide Unity-Bibliotheken und danach die beiden Webdateien erzeugen. Der [Unity-Build](../../UnityGames.md#sonnenschmied-in-den-gemeinsamen-build-aufnehmen) aktualisiert die drei Animator-Controller. Bei reinen Änderungen an den Zeitmarken genügen der Unity- und der Web-Build.
 

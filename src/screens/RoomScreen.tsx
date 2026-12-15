@@ -38,6 +38,7 @@ export function RoomScreen({
   const [error, setError] = useState("");
   const [exit, setExit] = useState<"idle" | "confirm" | "busy">("idle");
   const viewerIndex = room.players.findIndex(player => player.id === profile.id);
+  const botCount = room.players.filter(player => player.bot).length;
   const myFigure = room.players[viewerIndex]?.characterId;
   const isHost = room.hostId === profile.id;
   const connectedCount = room.players.filter((player) => player.connected).length;
@@ -95,7 +96,10 @@ export function RoomScreen({
       <ScreenHeader title="Lobby" onBack={onBack} />
       <section className="page__content room">
         {socket.tableRoute?.role==="host" && !room.partyTest && <HostInvite code={room.code}/>}
-        {room.partyTest?<div className="party-test-notice"><strong>Deine Testpartie</strong><br/>Du und {room.players.filter(p=>p.bot).length} Bots. Nur du musst dich bereit melden.</div>:socket.tableRoute?<div className="room-code"><small>Handy-Tisch · Beitritt per QR beim Host</small><strong>{room.code}</strong></div>:<button className="room-code" onClick={copyCode} aria-label="Raumcode kopieren">
+        {room.partyTest ? <div className="party-test-notice">
+          <strong>{game.id === "schulterkampf" ? "Dein Bot-Kampf" : "Deine Testpartie"}</strong><br/>
+          Du und {botCount} {botCount === 1 ? "Bot" : "Bots"}. Nur du musst dich bereit melden.
+        </div> : socket.tableRoute ? <div className="room-code"><small>Handy-Tisch · Beitritt per QR beim Host</small><strong>{room.code}</strong></div>:<button className="room-code" onClick={copyCode} aria-label="Raumcode kopieren">
           <small>{copied ? "Code kopiert" : "Raumcode antippen zum Kopieren"}</small>
           <strong>{room.code}</strong>
         </button>}
