@@ -73,6 +73,10 @@ export async function checkCombatPilot() {
     const pack = await load(rig.file);
     pack.scene.traverse(node => assert.ok(!(node as T.Mesh).isMesh, "Nur Animationen laden"));
     assert.deepEqual(pack.animations.map(c => c.name), ids);
+    // Same node path to the hips as the existing packs, so a later swap needs no new binding (Unity included).
+    const path: string[] = [];
+    for (let node = pack.scene.getObjectByName(rig.bones.hips); node && node !== pack.scene; node = node.parent ?? undefined) path.unshift(node.name);
+    assert.deepEqual(path, rig.bones.hips === "Hips" ? ["max_hornhelm", "Node-1", "Max_Rig", "Root", "Hips"] : ["", "root", "pelvis"]);
     const scene = (await load(rig.models[0])).scene, models = await Promise.all(rig.models.map(nodeNames));
     for (const clip of pack.animations) {
       const e = ENTRIES.find(x => x.id === clip.name)!;
