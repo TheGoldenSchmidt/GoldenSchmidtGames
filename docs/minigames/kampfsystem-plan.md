@@ -1,6 +1,6 @@
 # Kampfsystem-Masterplan (v0.2)
 
-**Status:** In Umsetzung, Paket K00. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Status:** In Umsetzung, Paket K00. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
 **Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
 **Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
 
@@ -90,13 +90,13 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 
 | ID | Paket | Abhängig | Status | Entscheidungen/Freigaben | Unity | PR/Nachweis |
 |---|---|---|---|---|---|---|
-| K00 | Baseline und Klärung | – | IN_PROGRESS | A1–A6 entschieden; F3 offen | – | Prüfläufe: [Ist-Analyse 9](kampfsystem-audit.md#9-tests-und-abdeckung); offen: #106, Geräte |
-| K01 | Charakterisierung und Prüfharness | K00 | TODO | A4, F2 | – | |
+| K00 | Baseline und Klärung | – | IN_PROGRESS | A1–A6 entschieden; F3 erteilt und umgesetzt | – | Prüfläufe: [Ist-Analyse 9](kampfsystem-audit.md#9-tests-und-abdeckung); offen: Merge von #106, endgültige Baseline; Geräte zurückgestellt |
+| K01 | Charakterisierung und Prüfharness | K00 | TODO | A4 entschieden, F2 erteilt | – | |
 | K02 | Fairness und Eingabetransport | K01 | TODO | A3 | U1 | |
 | K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | TODO | – | U1 | |
-| K04 | Trainings- und Debugmodus (Entwickler) | K03 | TODO | F1 | U1/U2 | |
+| K04 | Trainings- und Debugmodus (Entwickler) | K03 | TODO | F1 erteilt | U1/U2 | |
 | K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | TODO | A5, B1, B8 | U2 | |
-| K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | TODO | F1, B3, B4 | U2 | |
+| K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | TODO | F1 erteilt; B3, B4 | U2 | |
 | K07 | Super Schulterkampf vollständig | K06 | TODO | – | U3 | |
 | K08 | Steuerungsoptionen (D-Pad, Spiegelung, Größe) | K05 | TODO | B2 | U3 | |
 | K09 | Golden Kombat: Migrationsmatrix, Design Freeze | A2, K05-Spezifikation | TODO | A2, B6 | – | |
@@ -108,7 +108,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | K15 | Geräte, Leistung, Spieltest-Abnahme | K07–K14 | TODO | C-Fragen | – | |
 | K16 | Umstellung, Doku, Aufräumen | K15, Freigabe | TODO | C4 | – | |
 
-Entschieden: A1–A6 ([Abschnitt 5.1](#51-zwingend-vor-der-implementierung)). Offen: B1–B8, C1–C10, F1–F6.
+Entschieden: A1–A6 ([Abschnitt 5.1](#51-zwingend-vor-der-implementierung)). Erteilt: F1–F3 ([Abschnitt 5.5](#55-freigaben-für-geschützte-bereiche)). Offen: B1–B8, C1–C10, F4–F6. Die Geräte-Baseline (K00, Schritt 5) ist auf Wunsch zurückgestellt.
 
 Baseline-Commit: vorläufig `819cfbe` (`main` ohne #106). Dort sind alle Prüfläufe grün, nachdem der Golden-Kombat-Webfall die Web-Variante festlegt (Testfehler, kein Spielfehler); Ergebnisse in der [Ist-Analyse](kampfsystem-audit.md#9-tests-und-abdeckung). Nach dem Merge von #106 (A1) wird der Merge-Commit als endgültige Baseline eingetragen und die Prüfkette wiederholt.
 
@@ -135,7 +135,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** automatisiert s. Schritt 3; manuell Geräterunde.
 - **Nutzerentscheidungen:** A1–A6, F3.
 - **DoD:** Doku-PR gemergt; Status `VERIFIED` (ohne Geräte: `IMPLEMENTED_UNVERIFIED` mit Vermerk).
-- **Stand:** Schritt 1 erledigt bis auf F3. Schritte 3 und 4 auf der vorläufigen Baseline erledigt; dabei wurde der Golden-Kombat-Webfall korrigiert (legt jetzt die Web-Variante fest). Schritt 6 erledigt bis auf `designregeln.md` (F3). Offen: Schritt 2 (#106, Konfliktbefund in der [Ist-Analyse](kampfsystem-audit.md#10-dokumentation-offene-aufgaben-werkzeuge)), Schritt 3 auf der endgültigen Baseline, Schritt 5 (Geräte).
+- **Stand:** Schritt 1 erledigt (A1–A6 entschieden, F1–F3 erteilt). Schritte 3 und 4 auf der vorläufigen Baseline erledigt; dabei wurde der Golden-Kombat-Webfall korrigiert (legt jetzt die Web-Variante fest). Schritt 6 erledigt, einschließlich `designregeln.md` (F3). Schritt 2: Die Konflikte von #106 sind auf dem PR-Branch gelöst ([Ist-Analyse](kampfsystem-audit.md#10-dokumentation-offene-aufgaben-werkzeuge)); offen sind der Merge nach `main` und danach Schritt 3 auf der endgültigen Baseline. Schritt 5 (Geräte) ist auf Wunsch zurückgestellt; K00 schließt deshalb mit `IMPLEMENTED_UNVERIFIED`.
 
 ### K01 — Charakterisierung und Prüfharness
 
@@ -150,7 +150,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
   6. Netz-Harness (headless): Autorität + Clients mit Verzögerung/Jitter/Verlust auf Steuer- und Sichtpaketen. Dazu die Sendelogik aus `MatchStage.tsx`/`PartyGameScreen.tsx` **ohne Verhaltensänderung** in eine reine Funktion verschieben. Kennzahlen: Eingabe→Autorität (Median/P95), verlorene/verfälschte Befehle, Gleichstände je Takt.
   7. Mess-Skript für Autoritätskosten und Sichtgröße ins Repo (nicht in CI, Ergebnisse dokumentieren).
   8. Nachweis, dass der Harness Fehler findet: absichtlich geänderte Konstante lässt Digests und Parität scheitern (im PR beschrieben, nicht committet).
-  9. CI gemäß A4: Datenprüfungen in `test:rules`; `dotnet`-Job nur mit F2.
+  9. CI gemäß A4: Datenprüfungen in `test:rules`; `dotnet`-Job mit Pfadfilter (F2 erteilt).
 - **Dateien:** neu `scripts/fight-scenarios/` (Szenarien, Fixtures), `scripts/fight-golden-test.ts`, `scripts/fight-netsim-test.ts`, `scripts/fight-measure.ts`; geändert `scripts/unity-fight-trace.ts`, `scripts/unity-kombat-trace.ts`, `scripts/unity-*-sim-test/Program.cs`, `package.json` (nur Skripte), `src/matches/MatchStage.tsx`, `src/screens/PartyGameScreen.tsx` (Extraktion); `.github/workflows/ci.yml` nur mit F2.
 - **Wiederverwendung:** Trace-Infrastruktur, Helfer aus `schulterkampf-test.ts`/`golden-kombat-test.ts`, Bots als Lastszenarien.
 - **Technische Anforderungen:** deterministisch, keine Wanduhr; `test:rules` wird höchstens ≈ 20 s länger; Fixtures als Hashes klein halten.
@@ -465,14 +465,16 @@ Datei- und Modulstruktur, Szenario- und Digestformat, Generatorformat, Overlay-G
 
 ### 5.5 Freigaben für geschützte Bereiche
 
-| ID | Was | Wann |
-|---|---|---|
-| F1 | Additive, optionale Felder im Match-Zustand der Kampfspiele (Ereignisse: Angreifer, Ziel, Move, Kontaktpunkt, Stärke; Trainingsoption) – Inhalt von `party:match`, kein neuer Nachrichtentyp | vor K04/K06 |
-| F2 | `.github/workflows/ci.yml`: `dotnet`-Paritätsjob mit Pfadfilter | K01 (A4) |
-| F3 | `designregeln.md`: Golden Kombat als Querformat-Ausnahme nachtragen | K00 |
-| F4 | Protokoll/`roomCore`/Sitzung (z. B. Ereignisse sofort senden, Befehlsliste je Paket, Versionsprüfung) – nur per ADR | bei Bedarf, K14 |
-| F5 | Figurenfreigabe für figurbezogene Specials/Clips | K12 |
-| F6 | Unity-Bridge: Befehlswerte außerhalb 0–11 für Golden Kombat | K10 |
+| ID | Was | Wann | Status |
+|---|---|---|---|
+| F1 | Additive, optionale Felder im Match-Zustand der Kampfspiele (Ereignisse: Angreifer, Ziel, Move, Kontaktpunkt, Stärke; Trainingsoption) – Inhalt von `party:match`, kein neuer Nachrichtentyp | vor K04/K06 | erteilt |
+| F2 | `.github/workflows/ci.yml`: `dotnet`-Paritätsjob mit Pfadfilter | K01 (A4) | erteilt |
+| F3 | `designregeln.md`: Golden Kombat als Querformat-Ausnahme nachtragen | K00 | erteilt, umgesetzt |
+| F4 | Protokoll/`roomCore`/Sitzung (z. B. Ereignisse sofort senden, Befehlsliste je Paket, Versionsprüfung) – nur per ADR | bei Bedarf, K14 | offen |
+| F5 | Figurenfreigabe für figurbezogene Specials/Clips | K12 | offen |
+| F6 | Unity-Bridge: Befehlswerte außerhalb 0–11 für Golden Kombat | K10 | offen |
+
+Eine erteilte Freigabe deckt genau den beschriebenen Umfang; was darüber hinausgeht, braucht eine neue Freigabe.
 
 Keine neuen Abhängigkeiten geplant (D12).
 
@@ -496,7 +498,7 @@ Ausführliche Browser-CI nur auf ausdrücklichen Wunsch; sonst betroffene Fälle
 | Kennzahl | Ziel | Baseline/Quelle |
 |---|---|---|
 | Bildrate, Frame-Zeit, Rundlauf | gemäß [Gerätetest](geraetetest.md) (≥ 50 FPS, P95 ≤ 25 ms, RTT ≤ 150 ms) | Protokoll leer |
-| Eingabe → sichtbarer Schwung | Median ≤ 50 ms, P95 ≤ 100 ms | in K00 messen |
+| Eingabe → sichtbarer Schwung | Median ≤ 50 ms, P95 ≤ 100 ms | offen (Geräte-Baseline zurückgestellt) |
 | Autorität je 50-ms-Takt | Container P95 ≤ 2 ms bei 6 Spielern; Host-Handy P95 ≤ 10 ms | P95 0,97–1,43 ms Container (3 Läufe) |
 | Sicht je Gerät und Takt | Schulterkampf 6 Spieler ≤ 5 KiB, Golden Kombat ≤ 2 KiB | 4,2 / 1,5 KiB |
 | Unity-Build | + ≤ 0,5 MiB je Bündel ohne Freigabe | ≈ 15,2 MiB |
@@ -515,7 +517,7 @@ Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Metho
 | 2 | Golden-Kombat-Umstellung verliert Funktionen/Identität; ältere Clients senden alte Belegung | mittel–hoch | hoch | Matrix-Lücken, Bot-Fehlverhalten | Matrix mit Freigabe, disjunkte Werte, Legacy-Option, Tests je Eintrag | K09, K10 |
 | 3 | Unity-Engpass: Sitzungen mit Anmeldung, 15-MiB-Builds, veraltete Builds | hoch | mittel–hoch | Regel-PRs warten, Repo-Größe | Bündel U1–U4, Web-first-Iteration | A6, D18 |
 | 4 | Online-Timing (50-ms-Takt, Zusammenlegen, Verwerfen < 25 ms, unzuverlässiger Kanal, späte Rückmeldung) begrenzt „präzises Timing“ | hoch | mittel–hoch | Spieler melden „verschluckte“ Eingaben | K02, Harness, Messung; Grenzen ohne Rollback dokumentieren | K02, K14 |
-| 5 | Keine Gerätedaten → Layout/Feel nach Emulator entschieden | hoch | mittel | leeres Protokoll | Geräte-Baseline in K00, Spieltests je Meilenstein | K00, K15 |
+| 5 | Keine Gerätedaten → Layout/Feel nach Emulator entschieden | hoch | mittel | leeres Protokoll | Geräte-Baseline aus K00 nachholen, spätestens vor Spieltest 1 (M2); Spieltests je Meilenstein | K06, K15 |
 | 6 | Fairness-Korrektur ändert Spielgefühl/Balance | mittel | mittel | mehr Doppeltreffer | Charakterisierung, Regel im Konzept, Spieltest | K02 |
 | 7 | Gemeinsamer Kern wird überkomplex | mittel | mittel | Bausteine mit Sonderfällen je Modul | nur Bestandsverhalten, keine Engine, YAGNI | K03 |
 | 8 | Datenmenge: Handy-Host mit 6 Spielern ≈ 425 KiB/s Upload, neue Felder kommen hinzu | mittel | mittel | Sicht > 5 KiB, Ruckler am Host | Budget je PR messen, Kompression/Delta nur per F4 | K06, K14 |
