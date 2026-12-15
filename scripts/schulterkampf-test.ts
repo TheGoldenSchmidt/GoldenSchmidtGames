@@ -40,6 +40,15 @@ const far = (s: FS) => put(s, "p1", { x: 7, y: 0, ground: 0 });
   assert.equal(party.competition?.rounds, 1);
   assert.equal(party.mini?.look?.renderer, "unity");
   assert.equal(party.mini?.look?.view, "side");
+  for (const bots of [1, 3, 5]) {
+    const players = [{ id: "p", name: "Gast" }, ...Array.from({ length: bots }, (_, i) => ({ id: "b" + i, name: "Bot " + i, bot: true }))];
+    for (const mode of ["schulterkampf", "free-minigame"] as const) {
+      const solo = createPartyGame(players, undefined, true, 1, 0, mode, { miniId: "schulterkampf" });
+      assert.equal(solo.mini?.id, mode === "schulterkampf" ? "schulterkampfvoll" : "schulterkampf");
+      assert.deepEqual(solo.mini?.look, { renderer: "web", view: "side" }, "Bot-Kampf startet ohne Unity-Download");
+      assert.equal(solo.players.filter(p => p.bot).length, bots);
+    }
+  }
   assert.throws(() => createPartyGame([{ id: "a", name: "A" }], undefined, true, 1, 0, "schulterkampf"));
   assert.equal(schulterkampf.meta.seconds, 152); assert.equal(schulterkampfVoll.meta.seconds, 422);
 }

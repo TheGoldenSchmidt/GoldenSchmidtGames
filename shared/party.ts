@@ -263,7 +263,10 @@ function prepareMini(g:PartyGame,id:MiniId,now:number){
   const watching=(p:PartyPlayer)=>Boolean(g.duel&&p.id!==g.duel.challenger&&p.id!==g.duel.opponent);
   g.mini={id,startAt:0,runs:Object.fromEntries(g.players.map(p=>[p.id,{ready:watching(p),done:p.passive||watching(p),score:0,feedback:"",lastInput:0}]))};
   g.mini.arenaSeed=g.rng;
-  const look=defaultLook(id);if(look)g.mini.look=look;
+  // Solo fights start with the offline packs. Multiplayer keeps its usual Unity default.
+  const soloFight = (id === "schulterkampf" || id === "schulterkampfvoll") && g.players.filter(p => !p.bot).length === 1;
+  const look = soloFight ? { renderer: "web", view: "side" } as const : defaultLook(id);
+  if (look) g.mini.look = look;
   g.localMiniIndex=0;phase(g,"mini-intro",now);if(g.online)g.deadline=now+90000;
 }
 /** Starts the duel: both pay the stake, a game from the duel pool is drawn (not the previous one). */
