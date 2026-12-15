@@ -8,16 +8,18 @@ const tau = 2 * PI;
 const ease = (lo, hi, x) => T.MathUtils.smoothstep(x, lo, hi);
 const curve = points => new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)));
 const honey = new T.Color(0xffce96), root = new T.Color(0x512d1b);
-const shade = (t, value) => root.clone().lerp(honey, t).multiplyScalar(value);
+/** Vertex colour from root to tip; `tone` and `value` keep the two parts apart for hair coloured by texture. */
+const shade = (t, value) => Object.assign(root.clone().lerp(honey, t).multiplyScalar(value), { tone: t, value });
 
-export function ponytail() {
-  const pos = [], col = [], uv = [], index = [];
+/** `rows`, `sides`: how finely the twelve big locks of the tail are cut. */
+export function ponytail({ rows: tailRows = 34, sides: tailSides = 6 } = {}) {
+  const pos = [], col = [], uv = [], index = [], tones = [], values = [];
   function strip(rows, sides, point) {
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= sides; i++) {
       const [p, color, u, v] = point(j / rows, i / sides);
       const n = pos.length / 3;
       pos.push(p.x / 1000, 1.6 + p.y / 1000, p.z / 1000);
-      col.push(color.r, color.g, color.b);
+      col.push(color.r, color.g, color.b); tones.push(color.tone); values.push(color.value);
       uv.push(u, v);
       if (i && j) index.push(n - sides - 2, n - 1, n, n - sides - 2, n, n - sides - 1);
     }
@@ -72,7 +74,7 @@ export function ponytail() {
     });
     path[0] = tie;
     const radius = core ? 32 : k < 7 ? 23 : 10;
-    lock(path, 34, 6, t => radius * (.52 + .48 * ease(0, .13, t)) * (1 - .99 * ease(.61, 1, t)),
+    lock(path, tailRows, tailSides, t => radius * (.52 + .48 * ease(0, .13, t)) * (1 - .99 * ease(.61, 1, t)),
       core ? .9 : .61, (t, u) => shade(.46 + .53 * ease(0, .47, t), (.72 + .26 * cos(angle)) * (.9 + .1 * cos(tau * u))), 3 * sin(angle), .31 * k);
   }
 
@@ -105,7 +107,7 @@ export function ponytail() {
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   geo.setIndex(index);
   geo.computeVertexNormals();
-  return { pos, normal: geo.attributes.normal.array, uv, col, index };
+  return { pos, normal: geo.attributes.normal.array, uv, col, index, tones, values };
 }
 
 /** A repeating grain running along the locks. The vertex tint supplies dark roots and highlights. */

@@ -237,20 +237,22 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await page.screenshot({ path: info.outputPath("galerie-mili-gesicht.png") });
   for (let tap = 0; tap < 3; tap++) await zoomOut.tap();
   await expect(stage).toHaveAttribute("data-zoom", "1.00");
-  // Her looks: dress or bikini, the colours for both, brown or blond hair; the animation keeps running. Each outfit
+  // Her looks: dress or bikini, the colours for both; face, hairstyle and hair colour apart; the animation keeps running. Each outfit
   // stays within the phone budget (the stats count only what shows).
   const looks = page.locator(".figure-card").filter({ has: page.getByRole("heading", { name: "Aussehen" }) });
   const triangles = async () => Number(((await page.locator(".figure-facts").textContent()) ?? "").match(/([\d.]+) Dreiecke/)?.[1].replace(/\./g, ""));
   await expect(looks.getByRole("group", { name: "Kleidung" }).getByRole("button")).toHaveText(["Kleid", "Bikini"]);
-  await expect(looks.getByRole("group", { name: "Haarfarbe" }).getByRole("button")).toHaveText(["Braun", "Blond"]);
+  await expect(looks.getByRole("group", { name: "Haarfarbe" }).getByRole("button")).toHaveText(["Braun", "Blond", "Honigblond"]);
+  await expect(looks.getByRole("group", { name: "Gesicht" }).getByRole("button")).toHaveText(["Foto", "Claude", "Codex"]);
+  await expect(looks.getByRole("group", { name: "Frisur" }).getByRole("button")).toHaveText(["Bob", "Offen", "Zopf"]);
   await expect(looks.getByRole("group", { name: "Farbe", exact: true }).getByRole("button")).toHaveCount(7);
-  await expect(stage).toHaveAttribute("data-look", "kleidung=kleid farbe=mandarine haar=braun");
+  await expect(stage).toHaveAttribute("data-look", "kleidung=kleid farbe=mandarine gesicht=foto frisur=bob haar=braun");
   const inDress = await triangles();
   expect(inDress).toBeLessThanOrEqual(45000);
   await looks.getByRole("button", { name: "Bikini" }).tap();
   await looks.getByRole("button", { name: "Pink" }).tap();
-  await looks.getByRole("button", { name: "Blond" }).tap();
-  await expect(stage).toHaveAttribute("data-look", "kleidung=bikini farbe=pink haar=blond");
+  await looks.getByRole("button", { name: "Blond", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-look", "kleidung=bikini farbe=pink gesicht=foto frisur=bob haar=blond");
   await expect(looks.getByRole("button", { name: "Pink" })).toHaveAttribute("aria-pressed", "true");
   await expect(looks.getByRole("heading", { name: /^Farbe/ })).toContainText("Pink");
   await expect(stage).toHaveAttribute("data-loop", "jog");
@@ -261,8 +263,32 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await looks.screenshot({ path: info.outputPath("galerie-mili-aussehen.png") });
   await looks.getByRole("button", { name: "Kleid" }).tap();
   await looks.getByRole("button", { name: "Blau" }).tap();
-  await expect(stage).toHaveAttribute("data-look", "kleidung=kleid farbe=blau haar=blond");
+  await expect(stage).toHaveAttribute("data-look", "kleidung=kleid farbe=blau gesicht=foto frisur=bob haar=blond");
   await expect.poll(triangles).toBe(inDress);
+  // Codex' face and ponytail, each chosen on its own, in his honey blond.
+  await looks.getByRole("button", { name: "Codex" }).tap();
+  await expect(stage).toHaveAttribute("data-look", "kleidung=kleid farbe=blau gesicht=codex frisur=bob haar=blond");
+  await looks.getByRole("button", { name: "Zopf" }).tap();
+  await looks.getByRole("button", { name: "Honigblond" }).tap();
+  await expect(stage).toHaveAttribute("data-look", "kleidung=kleid farbe=blau gesicht=codex frisur=zopf haar=honig");
+  await expect.poll(triangles).not.toBe(inDress);
+  expect(await triangles()).toBeLessThanOrEqual(45000);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath("galerie-mili-codex-gesicht.png") });
+  // Claude's face with the loose hair, then back to the face and bob after the photo, in brown.
+  await looks.getByRole("button", { name: "Claude" }).tap();
+  await looks.getByRole("button", { name: "Offen" }).tap();
+  await expect(stage).toHaveAttribute("data-look", "kleidung=kleid farbe=blau gesicht=claude frisur=offen haar=honig");
+  expect(await triangles()).toBeLessThanOrEqual(45000);
+  await looks.getByRole("button", { name: "Foto" }).tap();
+  await looks.getByRole("button", { name: "Bob" }).tap();
+  await looks.getByRole("button", { name: "Braun", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-look", "kleidung=kleid farbe=blau gesicht=foto frisur=bob haar=braun");
+  expect(await triangles()).toBeLessThanOrEqual(45000);
+  for (let tap = 0; tap < 4; tap++) await zoomIn.tap();
+  await page.waitForTimeout(400);
+  await stage.screenshot({ path: info.outputPath("galerie-mili-bob.png") });
+  for (let tap = 0; tap < 3; tap++) await zoomOut.tap();
   await styles.getByRole("button", { name: "Quaternius" }).tap();
   await expect(stage).toHaveAttribute("data-style", "quaternius");
   await expect(page.locator(".figure-clip")).toHaveCount(23);

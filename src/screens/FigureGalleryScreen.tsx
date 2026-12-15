@@ -81,7 +81,7 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   const [failedFile, setFailedFile] = useState<string>();
   const [styleLoad, setStyleLoad] = useState<{ id: string; failed: boolean }>();
   const [shot, setShot] = useState<{ clip: OneShot; seq: number }>();
-  // Looks per figure (Mili: clothes, colour, hair colour); they stay when another figure is picked and back.
+  // Looks per figure (Mili: clothes, colour, face, hairstyle, hair colour); they stay when another figure is picked and back.
   const [looks, setLooks] = useState<Partial<Record<FigureId, LookChoice>>>({});
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState(1);
