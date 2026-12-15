@@ -26,7 +26,7 @@ namespace GSG.Fight
         string[] ids;
 
         protected override string GameName => "Super Schulterkampf";
-        protected override string Intro => "Hau die anderen von der Insel! Je mehr Schaden (Prozent) jemand hat, desto weiter fliegt er. Angriff schlägt in Stickrichtung, Spezial halten lädt den Schulterrempler, Spezial mit Stick nach oben rettet zur Kante zurück. Waffen fallen vom Himmel.";
+        protected override string Intro => "Oben + Angriff für den Kinnhaken. Schräg oben, seitlich oder unten trittst du. Block schützt oben, unten + Block schützt tief, oben + Block pariert. Spezial im Stand für Superschlag, ab halber Ladung für Sonnenpuls, bei voller Ladung für Sonnenbeben.";
         protected override string ResultText => "Wer alle Leben verliert, scheidet aus. Nach der Zeit zählen Leben, dann weniger Schaden.";
         protected override bool ControlsVisible => sim != null && me >= 0 && sim.players[me].outAt < 0 && (!Online || built);
         Brawler Own => me >= 0 && sim != null ? sim.players[me] : null;
@@ -55,8 +55,8 @@ namespace GSG.Fight
         void BuildHud()
         {
             hud.AddChip("time", "4:00");
-            // Right thumb: bottom row Ausweichen · Sprung · Angriff, above Aufheben · Spezial (held to charge).
-            hud.AddAction("d", Hud.Icon.Duck, "Ausweichen", Hud.Tone.Stone);
+            // Right thumb: bottom row Block · Sprung · Angriff, above Aufheben · Spezial (held to charge).
+            hud.AddAction("d", Hud.Icon.Duck, "Block", Hud.Tone.Stone);
             hud.AddAction("j", Hud.Icon.Jump, "Sprung", Hud.Tone.Cyan);
             hud.AddAction("a", Hud.Icon.Shove, "Angriff", Hud.Tone.Gold);
             hud.AddAction("t", Hud.Icon.Grab, "Aufheben", Hud.Tone.Stone);
@@ -165,7 +165,7 @@ namespace GSG.Fight
                     Shake(mine ? 0.5f : 0.3f);
                     if (!Online) Fx.HitStop(0.07f);
                     break;
-                case "block": Fx.Sparks(at, Palette.Seesaw, 8); Sfx.Play("click", 0.8f, 0.7f); break;
+                case "block": if (a >= 0) views[a].blockedAt = sim.time; Fx.Sparks(at, Palette.Seesaw, 8); Sfx.Play("click", 0.8f, 0.7f); break;
                 case "break":
                     Fx.Shards(at, Palette.Seesaw, 18); Sfx.Play("break", 0.9f);
                     if (mine) hud.Toast("Schild gebrochen!", Palette.Warn, 1f);
@@ -224,6 +224,9 @@ namespace GSG.Fight
             var own = Own;
             if (own != null)
             {
+                var special = hud.Root.Q("btn-b")?.Q<Label>();
+                if (special != null) special.text = own.act == "charge" && own.ground >= 0 && own.weapon == "" && FightSim.StickDir(hud.Stick.x, -hud.Stick.y) == 0
+                    ? (sim.time - own.actAt >= FightSim.ChargeMax / 2 ? "Puls" : "Schlag") : own.act == "sunQuake" ? "Beben" : "Spezial";
                 var label = hud.Root.Q("btn-t")?.Q<Label>();
                 if (label != null) label.text = own.weapon != "" ? "Werfen" : "Aufheben";
                 hud.SetActionEnabled("t", own.weapon != "" || sim.NearestItem(own) != null);

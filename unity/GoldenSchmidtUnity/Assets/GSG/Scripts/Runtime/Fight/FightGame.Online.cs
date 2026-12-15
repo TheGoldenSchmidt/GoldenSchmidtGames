@@ -19,7 +19,7 @@ namespace GSG.Fight
         [Serializable] class SnapFighter
         {
             public string id, act, weapon, lastHitBy;
-            public double x, y, vx, vy, dmg, actAt, power, hitUntil, invUntil, dodgeAt, dropUntil, ledgeAt, ledgeBlock, shield, lastHitAt, respawnAt, outAt;
+            public double x, y, vx, vy, dmg, actAt, power, hitUntil, invUntil, dodgeAt, dropUntil, downAt, ledgeAt, ledgeBlock, shield, lastHitAt, respawnAt, outAt;
             public int face, lives, kos, falls, dealt, ground, airJumps, ledge, ammo, mags, usedA, usedB, usedN;
             public bool upUsed, sideUsed, airDodged, helpless, tumble, ledgeInv, fired, gone;
             public string[] hitIds; public SnapQueued[] queue;
@@ -140,7 +140,7 @@ namespace GSG.Fight
                 b.lives = f.lives; b.kos = f.kos; b.falls = f.falls; b.dealt = f.dealt; b.ground = f.ground;
                 b.airJumps = f.airJumps; b.upUsed = f.upUsed; b.sideUsed = f.sideUsed; b.airDodged = f.airDodged; b.helpless = f.helpless;
                 b.act = f.act ?? ""; b.actAt = f.actAt; b.power = f.power; b.hitUntil = f.hitUntil; b.tumble = f.tumble;
-                b.invUntil = f.invUntil; b.dodgeAt = f.dodgeAt; b.dropUntil = f.dropUntil;
+                b.invUntil = f.invUntil; b.dodgeAt = f.dodgeAt; b.dropUntil = f.dropUntil; b.downAt = f.downAt;
                 b.ledge = f.ledge; b.ledgeAt = f.ledgeAt; b.ledgeBlock = f.ledgeBlock; b.ledgeInv = f.ledgeInv; b.shield = f.shield;
                 b.weapon = f.weapon ?? ""; b.ammo = f.ammo; b.mags = f.mags; b.lastHitBy = f.lastHitBy ?? ""; b.lastHitAt = f.lastHitAt;
                 b.respawnAt = f.respawnAt; b.outAt = f.outAt; b.fired = f.fired;

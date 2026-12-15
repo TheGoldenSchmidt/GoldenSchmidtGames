@@ -1,0 +1,23 @@
+{
+  "moves": [
+    { "act": "jab1", "clip": "punch", "peak": 0.30 },
+    { "act": "jab2", "clip": "cross", "peak": 0.35 },
+    { "act": "jab3", "clip": "hook", "peak": 0.45 },
+    { "act": "side", "clip": "kickFront", "peak": 0.56 },
+    { "act": "up", "clip": "uppercut", "peak": 0.46 },
+    { "act": "down", "clip": "kickLow", "peak": 0.56 },
+    { "act": "kickHigh", "clip": "kickHigh", "peak": 0.56 },
+    { "act": "air", "clip": "jumpKick", "start": 0.31, "peak": 0.44, "end": 0.63 },
+    { "act": "airUp", "clip": "uppercut", "start": 0.28, "peak": 0.46 },
+    { "act": "airDown", "clip": "airSlam", "peak": 0.46 },
+    { "act": "rempler", "clip": "shoulder", "peak": 0.36 },
+    { "act": "rakete", "clip": "rocket", "peak": 0.38 },
+    { "act": "stampfer", "clip": "stomp", "peak": 0.26, "hold": true },
+    { "act": "stampfLand", "clip": "stompLand", "peak": 0.23 },
+    { "act": "superPunch", "clip": "superPunch", "start": 0.30, "peak": 0.56 },
+    { "act": "sunPulse", "clip": "sunPulse", "peak": 0.62 },
+    { "act": "sunQuake", "clip": "sunQuake", "peak": 0.57 },
+    { "act": "parry", "clip": "parry", "start": 0.12 },
+    { "act": "airDodge", "clip": "evade" }
+  ]
+}

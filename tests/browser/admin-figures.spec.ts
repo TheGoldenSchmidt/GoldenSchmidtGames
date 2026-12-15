@@ -20,7 +20,16 @@ test("Admins wählen hot Mili: Proberaum, Figurenwahl, Vorschau mit Haar-Credit 
   await page.getByRole("button", { name: "Proberaum-Werkzeuge" }).tap();
   const choice = page.getByRole("combobox", { name: "Deine Figur" });
   await expect(choice.locator("option", { hasText: "hot Mili" })).toHaveCount(2);
+  await choice.selectOption("lab_mili_codex");
+  const tools=page.getByRole("dialog");
+  await expect(tools.getByRole("button", { name: "Hintern zeigen" })).toBeVisible();
+  await tools.getByRole("button", { name: "Handkuss" }).tap();
+  await expect(world).toHaveAttribute("data-figures", /"lab_mili_codex"/, { timeout: 30000 });
+  await expect(page.locator(".practice-status")).toContainText("Handkuss");
+  await page.getByRole("button", { name: "Proberaum-Werkzeuge" }).tap();
   await choice.selectOption("lab_mili");
+  await expect(tools.getByRole("button", { name: "Handkuss" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Animation beenden" })).toHaveCount(0);
   await page.getByRole("dialog").getByRole("button", { name: "Schlagen", exact: true }).tap();
   await expect(world).toHaveAttribute("data-figures", /"lab_mili"/, { timeout: 30000 });
   await page.waitForTimeout(400);

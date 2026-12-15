@@ -27,11 +27,17 @@ export const isLandscapeUnityMatch = (matchId: string) => UNITY_MATCH_SCENES[mat
 export interface UnityMessage { type: string; yaw?: number; kind?: string; value?: number; x?: number; y?: number; ax?: number; ay?: number; ha?: boolean; hb?: boolean; snap?: object }
 type Listener = (message: UnityMessage) => void;
 
+/** Fresh frames after a lost WebGL context per page; beyond that this phone stays with the web view. */
+const MAX_CONTEXT_RELOADS = 2;
+
 /** The persistent Unity frame of the current page (mounted by `UnityMatchHost`). */
 class UnityStage {
   private frame?: HTMLIFrameElement;
   private listeners = new Set<Listener>();
+  private reloads = 0;
   ready = false;
+  /** The WebGL context got lost too often on this page: matches use the web view. */
+  broken = false;
 
   attach(frame: HTMLIFrameElement | undefined) { this.frame = frame; if (!frame) { this.ready = false; this.show(false); } }
   isFrame(source: MessageEventSource | null) { return !!this.frame && source === this.frame.contentWindow; }
@@ -39,7 +45,19 @@ class UnityStage {
   listen(listener: Listener) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   receive(message: UnityMessage) {
     if (message.type === "ready") this.ready = true;
+    const lost = message.type === "error" && message.kind === "context";
+    if (lost) this.ready = false;
+    // Listeners first: a running match falls back to its web view at once.
     for (const listener of this.listeners) listener(message);
+    if (lost) this.reload();
+  }
+  /**
+   * A lost WebGL context leaves the build black for good (Unity cannot restore it). The frame loads
+   * again from the browser cache in the background and is ready for the next match.
+   */
+  private reload() {
+    if (++this.reloads > MAX_CONTEXT_RELOADS) { this.broken = true; return; }
+    try { this.frame?.contentWindow?.location.reload(); } catch { if (this.frame) this.frame.src = this.frame.src; }
   }
   show(on: boolean) { this.frame?.parentElement?.classList.toggle("is-shown", on); if (!on) { this.interactive(false); this.landscape(false); } }
   /** Held sideways (Super Schulterkampf, Golden Kombat): in portrait the frame turns by 90° like the app's match stage. */

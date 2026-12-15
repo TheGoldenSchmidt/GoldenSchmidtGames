@@ -952,6 +952,23 @@ test("Super Schulterkampf – Web: im Hochformat quer gedreht, Stick nach rechts
     const own = async () => (await match()).players.find(p => p.id === session.ids[0])!;
     // Right in the turned game is down on the screen.
     const stick = (await page.getByRole("group", { name: "Bewegungsstick" }).boundingBox())!;
+    const world = game.locator(".match-world");
+    await expect(world).toHaveAttribute("data-fight-clip", "fightIdle", { timeout: 15000 });
+    // The rotated stick points down on a swipe to the left of the phone screen.
+    const cdp = await page.context().newCDPSession(page);
+    for (const [direction, button, clip] of [[1, "Block", "blockLow"], [-1, "Angriff", "uppercut"]] as const) {
+      const area = (await game.getByRole("button", { name: button, exact: true }).boundingBox())!;
+      const origin = { id: 1, x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 };
+      const held = { ...origin, x: origin.x - direction * 38 };
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [origin] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [held] });
+      await expect.poll(async () => (await own()).input.y * direction, { timeout: 3000 }).toBeGreaterThan(.6);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [held, { id: 2, x: area.x + area.width / 2, y: area.y + area.height / 2 }] });
+      await expect(world).toHaveAttribute("data-fight-clip", clip);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.screenshot({ path: testInfo.outputPath(`schulterkampf-${clip}.png`) });
+      await expect(world).toHaveAttribute("data-fight-clip", "fightIdle");
+    }
     await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2); await page.mouse.down();
     await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2 + 45, { steps: 3 });
     await expect.poll(async () => (await own()).input.x, { timeout: 3000 }).toBeGreaterThan(.7);

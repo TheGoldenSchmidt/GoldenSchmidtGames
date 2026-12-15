@@ -15,7 +15,11 @@ let gaveUpOnce = false;
 export function useUnityLoading(needed: boolean, key: unknown) {
   const [ready, setReady] = useState(unityStage.ready), [gaveUp, setGaveUp] = useState(gaveUpOnce);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
-  useEffect(() => unityStage.listen(message => { if (message.type === "ready") setReady(true); }), []);
+  // A lost WebGL context reloads the frame: the device loads again (or stays with the web view when broken).
+  useEffect(() => unityStage.listen(message => {
+    if (message.type === "ready") setReady(true);
+    else if (message.type === "error" && message.kind === "context") setReady(false);
+  }), []);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine !== false);
     window.addEventListener("online", update); window.addEventListener("offline", update);
@@ -25,6 +29,6 @@ export function useUnityLoading(needed: boolean, key: unknown) {
     if (!needed || unityStage.ready || gaveUpOnce) return;
     const timer = window.setTimeout(() => { gaveUpOnce = true; setGaveUp(true); }, UNITY_LOAD_LIMIT);
     return () => window.clearTimeout(timer);
-  }, [needed, key]);
-  return needed && online && !ready && !unityStage.ready && !gaveUp;
+  }, [needed, key, ready]);
+  return needed && online && !ready && !unityStage.ready && !gaveUp && !unityStage.broken;
 }

@@ -4,7 +4,7 @@ import { AdminFigures } from "../components/RoomGalleries";
 import { createProberaum, PRACTICE_STATIONS, stepProberaum, visitStation } from "../../shared/proberaum";
 import { NEUTRAL_MATCH_INPUT } from "../../shared/matches/types";
 import { parcoursClient } from "../matches/games/parcours";
-import { PRACTICE_LOOPS, PRACTICE_SHOTS } from "../matches/practiceAnimations";
+import { PRACTICE_LOOPS, practiceShotsFor } from "../matches/practiceAnimations";
 import type { MatchIO, MatchWorld, MatchWorldFrame } from "../matches/client";
 import { preloadFigures } from "../figures/catalog";
 import { PartyPanel } from "../components/PartyPanel";
@@ -65,9 +65,14 @@ export function PracticeWorldScreen({characterId,onExit}:{characterId?:Character
     {mode==="loading"&&<div className="practice-loading" role="status">Deine Übungsinsel wird aufgebaut …</div>}
     {panel&&<PartyPanel title={panel==="stations"?"Stationen":"Proberaum-Werkzeuge"} onClose={()=>setPanel(undefined)}>
       {panel==="stations"?<div className="practice-stations">{PRACTICE_STATIONS.map((s,i)=><button key={s.name} onClick={()=>travel(i)}><strong>{s.name}</strong><small>{s.hint}</small></button>)}</div>:<>
-        <label className="practice-character">Deine Figur<select value={character} onChange={e=>setCharacter(e.target.value as CharacterId)}>{choices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="practice-character">Deine Figur<select value={character} onChange={e=>{
+          delete local.current.practiceLoop;
+          delete local.current.practiceShotSeq;
+          setPreview("");
+          setCharacter(e.target.value as CharacterId);
+        }}>{choices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <h3>Animationen ansehen</h3><p>Vorschau ohne Bewegung. Zum Testen der Physik die Aktionstasten benutzen.</p>
-        {mode==="flat"?<p>Die Animationsvorschau benötigt 3D.</p>:<div className="practice-animation-list">{PRACTICE_LOOPS.map((a,i)=><button key={a.clip} onClick={()=>{local.current.practiceLoop=i;setPreview(a.name);setPanel(undefined);}}>{a.name}</button>)}{PRACTICE_SHOTS.map((a,i)=><button key={a.clip} onClick={()=>{local.current.practiceLoop=0;local.current.practiceShot=i;local.current.practiceShotSeq=(local.current.practiceShotSeq??0)+1;setPreview(a.name);setPanel(undefined);}}>{a.name}</button>)}</div>}
+        {mode==="flat"?<p>Die Animationsvorschau benötigt 3D.</p>:<div className="practice-animation-list">{PRACTICE_LOOPS.map((a,i)=><button key={a.clip} onClick={()=>{local.current.practiceLoop=i;setPreview(a.name);setPanel(undefined);}}>{a.name}</button>)}{practiceShotsFor(character).map((a,i)=><button key={a.clip} onClick={()=>{local.current.practiceLoop=0;local.current.practiceShot=i;local.current.practiceShotSeq=(local.current.practiceShotSeq??0)+1;setPreview(a.name);setPanel(undefined);}}>{a.name}</button>)}</div>}
         <details><summary>Messwerte</summary><p>{Math.hypot(racer.vx,racer.vz).toFixed(1)} m/s · Höhe {racer.y.toFixed(2)} m · {racer.falls} Stürze</p><p>Stick: laufen · freie Fläche ziehen: Kamera drehen. Ducken gedrückt halten; Festhalten an Kanten genau beim Vorbeifallen drücken.</p></details>
         <button className="button button--secondary" onClick={reset}>Raum zurücksetzen</button>
       </>}

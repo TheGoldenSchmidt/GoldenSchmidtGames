@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { matchStarted, onlineSession } from "./party-session";
 import type { MatchState } from "../../shared/matches/types";
+import type { FightGame } from "../../shared/matches/schulterkampf";
 import type { TankGame } from "../../shared/matches/tankTrouble";
 
 /** Like people in the intro: wait until the Unity frame (loading since the intro) is up before "Ich bin bereit". */
@@ -204,12 +205,23 @@ test("Super Schulterkampf mit Unity-Darstellung: quer gedreht, Unity-HUD steuert
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })) });
     const screen = (x: number, y: number): [number, number] => [390 - y, x];
     await page.waitForTimeout(800);
+    // Two thumbs in the rotated Unity frame. Check the move the room actually executed.
+    const action = async () => ((await session.state()).partyGame!.mini!.match!.game as FightGame).players[session.ids[0]].act;
+    for (const [direction, button, move] of [[1, screen(680, 238), "blockLow"], [-1, screen(792, 339), "up"]] as const) {
+      await touch("touchStart", [screen(150, 260)]);
+      for (const step of [20, 40, 60]) await touch("touchMove", [screen(150, 260 + direction * step)]);
+      await expect.poll(async () => (await own()).input.y * direction, { timeout: 5000 }).toBeGreaterThan(.6);
+      await touch("touchStart", [screen(150, 260 + direction * 60), button]);
+      await expect.poll(action, { timeout: 5000, intervals: [40, 60, 90] }).toBe(move);
+      await touch("touchEnd", []);
+      await expect.poll(action).toBe("");
+    }
     // Stick to the right (landscape): the room gets x > 0.
     await touch("touchStart", [screen(150, 300)]);
     for (const dx of [15, 30, 45, 60]) await touch("touchMove", [screen(150 + dx, 300)]);
     await expect.poll(async () => (await own()).input.x, { timeout: 5000 }).toBeGreaterThan(.7);
-    await page.screenshot({ path: info.outputPath("unity-schulterkampf.png") });
     await touch("touchEnd", []);
+    await page.screenshot({ path: info.outputPath("unity-schulterkampf.png") });
     // Attack (big button in the corner) and jump (left of it) are counted by the room.
     const before = await own();
     await touch("touchStart", [screen(792, 339)]); await page.waitForTimeout(120); await touch("touchEnd", []);
@@ -387,6 +399,34 @@ test("Unity-Darstellung: Der Start wartet, bis Unity auf jedem Handy geladen ist
     await unityLoaded(page);
     await expect.poll(async () => (await session.state()).partyGame!.phase, { timeout: 30000 }).toBe("mini-play");
     expect((await session.state()).partyGame!.mini!.loading).toBeUndefined();
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
+// Phones drop the WebGL context under memory pressure or after the background; Unity stays black then.
+// The match continues at once in the web view, the frame loads again for the next match.
+test("Unity-Darstellung: Verlorener WebGL-Kontext wechselt sofort zur Web-Darstellung und lädt Unity neu", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(240000);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "sumo" });
+  try {
+    await unityLoaded(page);
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
+    await expect(page.locator(".match-game")).toHaveClass(/is-unity-hud/, { timeout: 150000 });
+    const frame = page.frames().find(f => f.url().includes("spiel=online"))!;
+    await frame.evaluate(() => (document.getElementById("unity-canvas") as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+    // Web view right away, the app's controls are back.
+    await expect(page.locator(".match-game")).not.toHaveClass(/is-unity/, { timeout: 5000 });
+    await expect(page.locator(".match-controls")).toBeVisible();
+    await expect(page.locator(".unity-match")).not.toHaveClass(/is-shown/);
+    // The hidden frame starts again and is ready for the next Unity match.
+    await expect.poll(() => page.frames().find(f => f.url().includes("spiel=online"))?.evaluate(() => !!(window as unknown as { gsgUnity?: unknown }).gsgUnity).catch(() => false), { timeout: 150000 }).toBe(true);
+    expect((await session.state()).partyGame!.phase).toBe("mini-play");
+    await page.screenshot({ path: info.outputPath("unity-context-lost.png") });
     expect(errors).toEqual([]);
   } finally { session.close(); }
 });

@@ -14,7 +14,7 @@ namespace GSG
     {
         public static readonly string[] BaseIds = { "rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe" };
         /// <summary>Own figures with a prefab of their own (GSGSetup.OwnFigures).</summary>
-        public static readonly string[] OwnIds = { "rig_max" };
+        public static readonly string[] OwnIds = { "rig_max", "rig_sonnenschmied" };
 
         /// <summary>Whether a figure id has a prefab here (base human or own figure).</summary>
         public static bool Known(string id) => System.Array.IndexOf(BaseIds, id) >= 0 || System.Array.IndexOf(OwnIds, id) >= 0;
@@ -77,6 +77,15 @@ namespace GSG
             animator.speed = speed;
             shot = state; shotUntil = Time.time + seconds;
             animator.CrossFadeInFixedTime(state, fade, 0, offset);
+        }
+
+        /// <summary>Pose at the authoritative move time, including a late first network snapshot.</summary>
+        public void Sample(string state, float phase)
+        {
+            if (!animator) return;
+            shotUntil = 0f; shot = ""; loop = "";
+            animator.speed = 0f;
+            animator.Play(state, 0, Mathf.Clamp(phase, 0f, .999f));
         }
 
         public void EndShot()

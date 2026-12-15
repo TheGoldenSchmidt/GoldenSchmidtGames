@@ -32,12 +32,27 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
   const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
   // The test owner is an admin: the drafts include hot Mili (developers do not see her, see below).
-  await expect(picks).toHaveCount(16);
+  await expect(picks).toHaveCount(17);
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
   await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)", "hot Mili (Claude)", "hot Mili (Codex)"]);
   await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", {name: "TheGoldenSchmidt", exact: true}).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_sonnenschmied");
+  await expect(page.locator(".figure-clip")).toHaveCount(14);
+  for (const [label, loop] of [["Schieben", "push"], ["Tanzen", "dance"]]) {
+    await page.getByRole("button", { name: new RegExp("^" + label) }).tap();
+    await expect(stage).toHaveAttribute("data-loop", loop);
+  }
+  for (const [label, shot] of [["Hechten", "dash"], ["Treffer", "hit"], ["Jubeln", "cheer"]]) {
+    await page.getByRole("button", { name: new RegExp("^" + label) }).tap();
+    await expect(stage).toHaveAttribute("data-shot", shot);
+  }
+  await page.getByRole("button", {name: /^Sonnenwürfel zeigen/}).tap();
+  await expect(stage).toHaveAttribute("data-shot", "present");
+  await page.getByRole("button", {name: "MC Goldie",exact:true}).tap();
+  await expect(stage).toHaveAttribute("data-character","rig_mc_goldie");
   // Zoom: buttons step towards the face, two fingers pinch.
   const zoomIn = page.getByRole("button", { name: "Heranzoomen" }), zoomOut = page.getByRole("button", { name: "Herauszoomen" });
   await expect(stage).toHaveAttribute("data-zoom", "1.00");
@@ -254,16 +269,37 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
   await page.getByRole("button", { name: /^Hintern zeigen/ }).tap();
   await expect(stage).toHaveAttribute("data-shot", "taunt");
-  // hot Mili von Codex: delivered file with its own textures and rig, five clips; what it lacks is greyed out.
+  // Codex Mili has her own file, all game states, the full jump and two gestures.
   await page.getByRole("button", { name: "hot Mili (Codex)" }).tap();
   await expect(stage).toHaveAttribute("data-character", "lab_mili_codex", { timeout: 30000 });
   await expect(styles).toHaveCount(0);
   await expect(page.locator(".figure-facts")).toContainText("61 Knochen");
-  await expect(page.getByRole("heading", { name: "Aussehen" })).toHaveCount(0);
-  await expect(stage).toHaveAttribute("data-look", "");
+  await expect(looks.getByRole("group", { name: "Frisur" }).getByRole("button")).toHaveText(["Braun offen", "Blonder Zopf"]);
+  await expect(stage).toHaveAttribute("data-look", "haar=braun");
+  await looks.getByRole("button", { name: "Blonder Zopf" }).tap();
+  await expect(stage).toHaveAttribute("data-look", "haar=zopf");
+  await expect(looks.getByRole("button", { name: "Blonder Zopf" })).toHaveAttribute("aria-pressed", "true");
+  for (let tap = 0; tap < 4; tap++) await zoomIn.tap();
+  await expect(stage).toHaveAttribute("data-zoom", "6.00");
+  await stage.screenshot({ path: info.outputPath("galerie-mili-zopf.png") });
+  for (let tap = 0; tap < 3; tap++) await zoomOut.tap();
+  await looks.getByRole("button", { name: "Braun offen" }).tap();
+  await expect(stage).toHaveAttribute("data-look", "haar=braun");
   await expect(page.locator(".figure-facts")).toContainText("Hazel Hair");
   await expect(page.locator(".figure-facts")).toContainText("Nur für Admins: in dieser Galerie und in der Figurenwahl der Spiele");
-  await expect(page.locator(".figure-clip:disabled strong")).toHaveText(["In der Luft", "Absprung", "Landung", "Hintern zeigen"]);
+  await expect(page.locator(".figure-clip")).toHaveCount(25);
+  await expect(page.locator(".figure-clip:disabled")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Hängen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "hang");
+  await page.getByRole("button", { name: /^Hochziehen/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "climb");
+  await page.getByRole("button", { name: /^Stehen/ }).tap();
+  await page.getByRole("button", { name: /^Hintern zeigen/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "taunt");
+  await page.getByRole("button", { name: /^Handkuss/ }).tap();
+  await expect(stage).toHaveAttribute("data-shot", "kiss");
+  await expect(stage).toHaveAttribute("data-shot", "", { timeout: 10000 });
+  await expect(stage).toHaveAttribute("data-loop", "idle");
   await page.getByRole("button", { name: /^Laufen/ }).tap();
   await expect(stage).toHaveAttribute("data-loop", "jog");
   await page.waitForTimeout(400);
@@ -310,8 +346,53 @@ test("Figurengalerie: Entwickler sehen keine Admin-Entwürfe", async ({ page }, 
   await page.goto("/");
   await page.getByRole("button", { name: "Figurengalerie öffnen" }).tap();
   await expect(page.getByRole("heading", { name: "Figurengalerie", exact: true })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Figur wählen" }).getByRole("button")).toHaveCount(14);
+  await expect(page.getByRole("group", { name: "Figur wählen" }).getByRole("button")).toHaveCount(15);
+  await expect(page.getByRole("button", { name: "TheGoldenSchmidt", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
   await expect(page.getByRole("button", { name: "hot Mili (Claude)" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "hot Mili (Codex)" })).toHaveCount(0);
+});
+
+test("Kampfanimationen laden erst bei Auswahl und bleiben beim Wechsel des Skeletts aktiv", async ({ page }, info) => {
+  const requests: string[] = [], errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
+  page.on("request", r => { if (r.url().includes("/lab/combat.")) requests.push(r.url().split("/").pop()!); });
+  await loginTestOwner(page.request);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Figurengalerie öffnen" }).tap();
+  const stage = page.getByRole("img", { name: /^3D-Ansicht/ });
+  await expect(stage).toHaveAttribute("data-webgl", "ready");
+  expect(requests).toEqual([]);
+
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Kampf").tap();
+  await expect(stage).toHaveAttribute("data-loop", "fightIdle");
+  await expect(page.locator(".figure-clip")).toHaveCount(42);
+  await expect(page.locator(".figure-combat .figure-clip:disabled")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("galerie-kampf.png") });
+  await page.getByRole("button", { name: /^Hoher Kick/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "kickHigh");
+  await button("TheGoldenSchmidt").tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_sonnenschmied");
+  await expect(stage).toHaveAttribute("data-loop", "kickHigh");
+  await button("Viertel Tempo").tap();
+  await page.screenshot({ path: info.outputPath("galerie-kick.png") });
+  await page.getByRole("button", { name: /^Sonnenbeben/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "sunQuake");
+  await button("Wikinger Max").tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_max");
+  await expect(stage).toHaveAttribute("data-loop", "sunQuake");
+  await page.getByRole("button", { name: /^Block unten/ }).tap();
+  await expect(stage).toHaveAttribute("data-loop", "blockLow");
+  await button("Spiel").tap();
+  await expect(stage).toHaveAttribute("data-loop", "idle");
+  await button("Kampf").tap();
+  await expect(stage).toHaveAttribute("data-loop", "blockLow");
+  await button("hot Mili (Claude)").tap();
+  await expect(stage).toHaveAttribute("data-character", "lab_mili");
+  await expect(stage).toHaveAttribute("data-loop", "idle");
+  await expect(button("Kampf")).toHaveCount(0);
+  expect(requests).toEqual(["combat.kit.glb", "combat.max.glb"]);
+  expect(errors).toEqual([]);
 });

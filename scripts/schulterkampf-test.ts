@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { fightPose } from "../src/matches/games/fightMotion";
+import { moves } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
+import combat from "../src/figures/combatAnimations.json";
 import { advanceMatch, botMatchInput, createMatch, matchStandings, publicMatch, removeMatchPlayer, setMatchControl } from "../shared/matches/framework";
 import { MOVES, SK, schulterkampf, schulterkampfVoll, type Brawler, type FightGame } from "../shared/matches/schulterkampf";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
@@ -69,7 +72,7 @@ const far = (s: FS) => put(s, "p1", { x: 7, y: 0, ground: 0 });
   run(u, 1200, () => send(u, "p0"));
   assert.equal(me(u).ground, 1, "steht auf der linken Plattform");
   // Stick nach unten: durch die Plattform fallen.
-  run(u, 400, () => send(u, "p0", { y: 1 }));
+  run(u, 700, () => send(u, "p0", { y: 1 }));
   assert.equal(me(u).ground, 0, "durchgefallen auf die Bühne");
   // Schnelles Fallen.
   const v = make(); far(v); put(v, "p0", { y: 6, ground: -1, vy: 0 });
@@ -142,11 +145,81 @@ const far = (s: FS) => put(s, "p1", { x: 7, y: 0, ground: 0 });
   assert.equal(me(t).lives, 3, "ohne Treffer kein K.o. nach oben");
 }
 
+// Game poses are driven by the same contact markers in the web view and Unity.
+{
+  const catalog = Object.values(combat).flatMap(Object.keys);
+  const b = me(make());
+  for (const move of moves) {
+    const key = move.act as keyof typeof MOVES;
+    assert.ok(catalog.includes(move.clip) && MOVES[key], move.act);
+    b.act = key;
+    const hit = MOVES[key].hits?.[0];
+    if (!hit) continue;
+    const contact = move.hold ? hit.from : (hit.from + hit.to) / 2;
+    const pose = fightPose(b, b.actAt + contact, -1, false);
+    assert.equal(pose.clip, move.clip);
+    assert.ok(Math.abs(pose.phase! - move.peak!) < 1e-6, move.act);
+  }
+  b.act = "stampfer";
+  assert.equal(fightPose(b, 600, -1, false).phase, fightPose(b, 1400, -1, false).phase);
+}
+
+// Eingaberichtung beim Tipp, echte Deckungshöhen, Parade und Durchfallen.
+{
+  const duel = (direction: Partial<MatchInput>, guard: number) => {
+    const s = make();
+    put(s, "p0", { x: 0 }); put(s, "p1", { x: .9, face: -1 });
+    send(s, "p0", direction, { a: true });
+    send(s, "p1", { y: guard }, { cmd: 2 });
+    tick(s);
+    const attack = me(s).act, block = me(s, "p1").act;
+    run(s, 280, () => { send(s, "p0"); send(s, "p1"); });
+    return { attack, block, target: me(s, "p1") };
+  };
+  const low = duel({ y: 1 }, 1);
+  assert.equal(low.attack, "down"); assert.equal(low.block, "blockLow");
+  assert.equal(low.target.dmg, 0); assert.equal(low.target.shield, 65);
+  assert.equal(duel({ y: 1 }, 0).target.dmg, 7, "Tiefer Kick trifft unter hoher Deckung");
+  const high = duel({ y: -1 }, 1);
+  assert.equal(high.attack, "up"); assert.equal(high.target.dmg, 7, "Kinnhaken trifft über tiefer Deckung");
+  assert.equal(duel({ y: -1 }, 0).target.dmg, 0);
+  assert.equal(duel({ x: .7, y: -.7 }, 1).attack, "kickHigh");
+  assert.equal(duel({ x: 1 }, 1).target.dmg, 0, "Mittlere Treffer auf beiden Höhen blockbar");
+  const early = duel({}, -1);
+  assert.equal(early.block, "parry"); assert.equal(early.target.dmg, 0); assert.equal(early.target.shield, SK.shieldMax);
+  assert.equal(duel({ y: 1 }, -1).target.dmg, 7, "Parade zu früh");
+  const s = make(); put(s, "p0", { ground: 1, x: -4, y: SK.platforms[0].y });
+  run(s, 150, () => send(s, "p0", { y: 1 }));
+  send(s, "p0", { y: 1 }, { cmd: 2 }); tick(s);
+  assert.equal(me(s).ground, 1); assert.equal(me(s).act, "blockLow");
+  send(s, "p0", {}, { cmd: 1 }); tick(s);
+  assert.equal(me(s).ground, -1, "Sprung löst auch den tiefen Block");
+}
+
+// Neutrale Spezialtaste. Die Welle trifft je Ziel nur einmal und kann unterbrochen werden.
+{
+  for (const [ms, act, damage] of [[100, "superPunch", 11], [500, "sunPulse", 13], [850, "sunQuake", 16]] as const) {
+    const s = make(3);
+    put(s, "p0", { x: 0 }); put(s, "p1", { x: 1 }); put(s, "p2", { x: -1.7 });
+    send(s, "p0", { hb: true }, { b: true });
+    run(s, ms, () => send(s, "p0", { hb: true }));
+    send(s, "p0"); tick(s); assert.equal(me(s).act, act);
+    run(s, 900);
+    assert.equal(me(s, "p1").dmg, damage, act);
+    assert.equal(me(s, "p2").dmg, act === "sunQuake" ? damage : 0, "Nur das Beben wirkt nach hinten");
+  }
+  const s = make(); put(s, "p0", { x: 0 }); put(s, "p1", { x: .9 });
+  send(s, "p0", { hb: true }, { b: true });
+  run(s, 850, () => send(s, "p0", { hb: true }));
+  send(s, "p1", {}, { a: true }); run(s, 950);
+  assert.equal(me(s, "p1").dmg, 0, "Treffer beim Ausholen unterbricht das Beben");
+}
+
 // Spezial: aufladen macht stärker, Rakete einmal pro Flug und danach hilflos, Stampfer.
 {
   const charge = (ms: number) => {
     const t = make(); put(t, "p0", { x: 0 }); put(t, "p1", { x: 2.5 });
-    send(t, "p0", { hb: true }, { b: true }); run(t, ms, () => send(t, "p0", { hb: true }));
+    send(t, "p0", { x: 1, hb: true }, { b: true }); run(t, ms, () => send(t, "p0", { x: 1, hb: true }));
     run(t, 400, () => send(t, "p0", { x: 1 }));
     return me(t, "p1").dmg;
   };
