@@ -3,8 +3,9 @@ import { RIGGED_CHARACTERS, characterPortrait } from "../../shared/characters";
 import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { RIGGED_LOOPS, RIGGED_SHOTS, animationName } from "../figures/riggedAnimations";
-import { ADMIN_ONLY, BASE_HUMANS, FIGURE_SPECS, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LookChoice, type LoopState, type OneShot } from "../three/riggedFigure";
-import { loadAnimationStyle, stylesOf, type AnimationStyle } from "../three/animationStyles";
+import { ADMIN_ONLY, BASE_HUMANS, FIGURE_SPECS, LAB_FIGURES, ownLoopClip, ownShotClip, ownShown, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LookChoice, type LoopState, type OneShot } from "../three/riggedFigure";
+import combatGroups from "../figures/combatAnimations.json";
+import { combatFile, loadClips, loadAnimationStyle, stylesOf, type AnimationStyle } from "../three/animationStyles";
 import { PLAYER_COLORS } from "../three/sceneKit";
 import { ZOOM_MAX, clipDurations, createFigureGallery, figureLooks, type FigureStats, type GalleryView } from "../three/figureGallery";
 import "../styles/figureGallery.css";
@@ -26,13 +27,17 @@ const portraitOf = (id: FigureId) => isLabFigure(id) ? `/characters/lab/${id}.pn
 const ZOOM_STEP = 1.8;
 const clampZoom = (value: number) => { const zoom = Math.min(ZOOM_MAX, Math.max(1, value)); return zoom < 1.03 ? 1 : zoom; };
 const seconds = (value: number) => value < .1 ? "Pose" : `${value.toFixed(1).replace(".", ",")} s`;
+const combatNames: Record<string, string> = Object.assign({}, ...Object.values(combatGroups));
 /** Every look group at its first option (the file's own look). */
 const FIRST_LOOK: LookChoice = {};
 
 /** The animations a figure brings in a style: game state, clip name in its file and the file. */
 function animationsOf(id: FigureId, style?: AnimationStyle) {
   const spec = FIGURE_SPECS[id];
-  if (spec.kind === "own" && !style?.byState) return { file: style?.file ?? `${spec.file}.glb`, loops: OWN_SHOWN.loops.map(state => ({ state, clip: OWN_LOOPS[state].clip })), shots: OWN_SHOWN.shots.map(state => ({ state, clip: OWN_SHOTS[state]! })) };
+  if (spec.kind === "own" && !style?.byState) {
+    const { loops, shots } = ownShown(id);
+    return { file: style?.file ?? `${spec.file}.glb`, loops: loops.map(state => ({ state, clip: ownLoopClip(id, state) })), shots: shots.map(state => ({ state, clip: ownShotClip(id, state)! })) };
+  }
   // Named by game state like the shared kit; `jump` (a whole jump in place) only exists in own models' clips.
   return { file: style?.file ?? "anims.glb", loops: RIGGED_LOOPS.map(a => ({ state: a.clip, clip: a.clip as string })), shots: RIGGED_SHOTS.filter(a => a.clip !== "jump").map(a => ({ state: a.clip, clip: a.clip as string })) };
 }
@@ -71,6 +76,9 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   const [styleId, setStyleId] = useState("codex");
   // Loaded style clips by file (Max and Mili both have a Quaternius style, each in a file of its own).
   const [sets, setSets] = useState<Record<string, ClipSet>>({});
+  const [combat, setCombat] = useState(false);
+  const [move, setMove] = useState("fightIdle");
+  const [failedFile, setFailedFile] = useState<string>();
   const [styleLoad, setStyleLoad] = useState<{ id: string; failed: boolean }>();
   const [shot, setShot] = useState<{ clip: OneShot; seq: number }>();
   // Looks per figure (Mili: clothes, colour, hair colour); they stay when another figure is picked and back.
@@ -93,7 +101,17 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   const styles = stylesOf(id), chosen = styles.find(s => s.id === styleId);
   const style = chosen && (!chosen.file || sets[chosen.file]) ? chosen : styles[0], clips = style?.file ? sets[style.file] : undefined;
   const look = looks[id] ?? FIRST_LOOK;
-  view.current = { id, color: PLAYER_COLORS[color], loop, style: style?.id ?? "", clips, shot: shot?.clip, shotSeq: shots.current, look, angle, dragging: Boolean(drag.current || pinch.current), reduce, zoom, lift, paused, speed };
+  const file = combatFile(id), pack = combat && file ? sets[file] : undefined;
+  const preview = pack?.clips.find(c => c.name === move);
+  useEffect(() => {
+    if (!combat || !file || pack || failedFile === file) return;
+    let cancelled = false;
+    loadClips(file).then(set => {
+      if (!cancelled) setSets(all => ({ ...all, [file]: set }));
+    }, () => { if (!cancelled) setFailedFile(file); });
+    return () => { cancelled = true; };
+  }, [combat, file, pack, failedFile]);
+  view.current = { preview, id, color: PLAYER_COLORS[color], loop, style: style?.id ?? "", clips, shot: shot?.clip, shotSeq: shots.current, look, angle, dragging: Boolean(drag.current || pinch.current), reduce, zoom, lift, paused, speed };
 
   useEffect(() => { if (zoom === 1) setLift(0); }, [zoom]);
   useEffect(() => {
@@ -124,6 +142,7 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   // The chosen style goes along to the next figure; its file for that figure loads now (the button says "lädt …").
   const show = (figure: FigureId) => {
     const next = stylesOf(figure).find(s => s.id === styleId), waits = Boolean(next?.file && !sets[next.file]);
+    if (!combatFile(figure)) setCombat(false);
     setId(figure); setFigureLoad(undefined); keepLoop(figure, next && !waits ? next : stylesOf(figure)[0]);
     if (next && waits) chooseStyle(next);
   };
@@ -185,7 +204,7 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
         {mode === "flat" && <img className="figure-stage__portrait" src={portraitOf(id)} alt={name}/>}
         <p className="figure-stage__now" role="status"><strong>{name}</strong><span>{mode === "loading" ? "Figuren werden geladen …" : mode === "flat" ? "3D-Ansicht auf diesem Gerät nicht verfügbar"
           : figureLoad ? figureLoad.failed ? `${nameOf(figureLoad.id)} ließ sich nicht laden. Verbindung prüfen und erneut tippen.` : `${nameOf(figureLoad.id)} wird geladen …`
-          : style ? `${playing}, Stil ${style.name}` : playing}</span></p>
+          : preview ? combatNames[move] : style ? `${playing}, Stil ${style.name}` : playing}</span></p>
         <div className="figure-stage__tools">
           <button className="figure-tool" disabled={!live} aria-pressed={paused} onClick={() => setPaused(p => !p)}>{paused ? "Weiter" : "Pause"}</button>
           <div className="figure-tempo" role="group" aria-label="Tempo">
@@ -211,30 +230,53 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
 
         <section className="iw-card figure-card">
           <h2 className="iw-plank iw-card__title">Animationen</h2>
-          {styles.length > 1 && style && <>
-            <h3 id="figure-style-title">Animationsstil</h3>
-            <div className="figure-styles" role="group" aria-labelledby="figure-style-title">
-              {styles.map(s => <button key={s.id} className="figure-style" disabled={!live} aria-pressed={s.id === style.id} aria-busy={styleLoad?.id === s.id && !styleLoad.failed} onClick={() => chooseStyle(s)}>
-                {s.name}{styleLoad?.id === s.id && !styleLoad.failed && <small>lädt …</small>}
-              </button>)}
-            </div>
-            <p className="figure-style__note" role={styleLoad?.failed ? "alert" : undefined}>
-              {styleLoad?.failed ? `${styles.find(s => s.id === styleLoad.id)?.name} ließ sich nicht laden. Verbindung prüfen und erneut tippen.` : style.note}
-            </p>
+          {file && <div className="figure-styles figure-styles--mode" role="group" aria-label="Animationsauswahl">
+            <button className="figure-style" disabled={!live} aria-pressed={!combat} onClick={() => setCombat(false)}>Spiel</button>
+            <button className="figure-style" disabled={!live} aria-pressed={combat} onClick={() => { setFailedFile(undefined); setCombat(true); }}>Kampf</button>
+          </div>}
+          {combat ? <>
+            {failedFile === file ? <p className="figure-style__note" role="alert">Laden fehlgeschlagen. Tippe erneut auf Kampf.</p>
+              : !pack ? <p className="figure-style__note" role="status">Kampfanimationen laden …</p>
+              : <>
+                <p className="iw-card__lead">Vorschau in Dauerschleife. Mit ¼× siehst du jede Bewegung in Zeitlupe.</p>
+                {Object.entries(combatGroups).map(([title, moves]) => <div className="figure-combat" key={title}>
+                  <h3>{title}</h3>
+                  <ul className="figure-clips">
+                    {Object.entries(moves).map(([key, label]) => {
+                      const clip = pack.clips.find(c => c.name === key);
+                      return <li key={key}><button className="figure-clip" disabled={!live || !clip} aria-pressed={move === key} onClick={() => setMove(key)}>
+                        <strong>{label}</strong><code>{key}</code><small>{clip && seconds(clip.duration)}</small>
+                      </button></li>;
+                    })}
+                  </ul>
+                </div>)}
+              </>}
+          </> : <>
+            {styles.length > 1 && style && <>
+              <h3 id="figure-style-title">Animationsstil</h3>
+              <div className="figure-styles" role="group" aria-labelledby="figure-style-title">
+                {styles.map(s => <button key={s.id} className="figure-style" disabled={!live} aria-pressed={s.id === style.id} aria-busy={styleLoad?.id === s.id && !styleLoad.failed} onClick={() => chooseStyle(s)}>
+                  {s.name}{styleLoad?.id === s.id && !styleLoad.failed && <small>lädt …</small>}
+                </button>)}
+              </div>
+              <p className="figure-style__note" role={styleLoad?.failed ? "alert" : undefined}>
+                {styleLoad?.failed ? `${styles.find(s => s.id === styleLoad.id)?.name} ließ sich nicht laden. Verbindung prüfen und erneut tippen.` : style.note}
+              </p>
+            </>}
+            <p className="iw-card__lead">Dauerzustände laufen weiter. Einmal-Aktionen laufen einmal und kehren dann zum Dauerzustand zurück. Kennungen wie in <code>{animations.file}</code>.</p>
+            <h3>Dauerzustände</h3>
+            <ul className="figure-clips">
+              {animations.loops.map(a => <li key={a.state}><button className="figure-clip" disabled={!available(a.clip)} aria-pressed={loop === a.state} onClick={() => setLoop(a.state)}>
+                <strong>{animationName(a.state, a.clip)}</strong><code>{a.clip}</code><small>{durations[a.clip] !== undefined ? seconds(durations[a.clip]) : ""}</small>
+              </button></li>)}
+            </ul>
+            <h3>Einmal-Aktionen</h3>
+            <ul className="figure-clips">
+              {animations.shots.map(a => <li key={a.state}><button className="figure-clip" disabled={!available(a.clip)} aria-pressed={shot?.clip === a.state} onClick={() => setShot({ clip: a.state, seq: ++shots.current })}>
+                <strong>{animationName(a.state, a.clip)}</strong><code>{a.clip}</code><small>{durations[a.clip] !== undefined ? seconds(durations[a.clip]) : ""}</small>
+              </button></li>)}
+            </ul>
           </>}
-          <p className="iw-card__lead">Dauerzustände laufen weiter. Einmal-Aktionen laufen einmal und kehren dann zum Dauerzustand zurück. Kennungen wie in <code>{animations.file}</code>.</p>
-          <h3>Dauerzustände</h3>
-          <ul className="figure-clips">
-            {animations.loops.map(a => <li key={a.state}><button className="figure-clip" disabled={!available(a.clip)} aria-pressed={loop === a.state} onClick={() => setLoop(a.state)}>
-              <strong>{animationName(a.state, a.clip)}</strong><code>{a.clip}</code><small>{durations[a.clip] !== undefined ? seconds(durations[a.clip]) : ""}</small>
-            </button></li>)}
-          </ul>
-          <h3>Einmal-Aktionen</h3>
-          <ul className="figure-clips">
-            {animations.shots.map(a => <li key={a.state}><button className="figure-clip" disabled={!available(a.clip)} aria-pressed={shot?.clip === a.state} onClick={() => setShot({ clip: a.state, seq: ++shots.current })}>
-              <strong>{animationName(a.state, a.clip)}</strong><code>{a.clip}</code><small>{durations[a.clip] !== undefined ? seconds(durations[a.clip]) : ""}</small>
-            </button></li>)}
-          </ul>
         </section>
 
         {lookGroups.length > 0 && <section className="iw-card figure-card">

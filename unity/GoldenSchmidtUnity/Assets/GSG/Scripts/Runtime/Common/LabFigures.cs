@@ -33,7 +33,7 @@ namespace GSG
         public static readonly Spec[] Specs =
         {
             new Spec { id = "lab_mili", file = "lab/mili" },
-            new Spec { id = "lab_mili_codex", file = "lab/mili_codex", face = new[] { ("Smile_L", 0.5f), ("Smile_R", 0.66f) } }
+            new Spec { id = "lab_mili_codex", file = "lab/mili_codex", face = new[] { ("Smile_L", 0.325f), ("Smile_R", 0.43f) } }
         };
 
         public static bool Known(string id) => Array.Exists(Specs, s => s.id == id);
@@ -192,7 +192,7 @@ namespace GSG
         [Serializable] public class Doc { public DocNode[] nodes = { }; }
         [Serializable] public class DocNode { public string name; public DocExtras extras; }
         [Serializable] public class DocExtras { public DocSpring spring; public DocFollow follow; public DocLook[] looks; }
-        [Serializable] public class DocSpring { public float[] tip; }
+        [Serializable] public class DocSpring { public float[] tip; public float gain; }
         [Serializable] public class DocFollow { public string bone; public float share = 0.5f; }
         [Serializable] public class DocLook { public string id; public DocOption[] options; }
         [Serializable] public class DocOption { public string id; public string[] show, hide; }
@@ -268,6 +268,8 @@ namespace GSG
         [SerializeField] Quaternion[] springRest = { };
         [SerializeField] Transform[] followBones = { }, followTargets = { };
         [SerializeField] float[] shares = { };
+        /// <summary>Response of a spring to the same lag (extras spring.gain, default 1), within the same angular limit.</summary>
+        [SerializeField] float[] gains = { };
         [SerializeField] Quaternion[] followRest = { }, targetRestInverse = { };
 
         Vector3[] pos, vel, last;
@@ -275,7 +277,7 @@ namespace GSG
 
         public void Setup(LabFigures.Doc doc, Dictionary<string, Transform> nodes)
         {
-            var s = new List<(Transform, Vector3)>();
+            var s = new List<(Transform, Vector3, float)>();
             var f = new List<(Transform, Transform, float)>();
             foreach (var n in doc.nodes)
             {
@@ -283,13 +285,15 @@ namespace GSG
                 var tip = n.extras?.spring?.tip;
                 // glTF's right-handed frame → Unity's (x mirrored, as glTFast does for nodes).
                 if (n.name == "BreastL" || n.name == "BreastR")
-                    s.Add((bone, tip != null && tip.Length == 3 ? new Vector3(-tip[0], tip[1], tip[2]) : new Vector3(0f, 0f, 0.1f)));
+                    s.Add((bone, tip != null && tip.Length == 3 ? new Vector3(-tip[0], tip[1], tip[2]) : new Vector3(0f, 0f, 0.1f),
+                        n.extras?.spring != null && n.extras.spring.gain > 0f ? n.extras.spring.gain : 1f));
                 var follow = n.extras?.follow;
                 if (follow != null && !string.IsNullOrEmpty(follow.bone) && nodes.TryGetValue(follow.bone, out var target))
                     f.Add((bone, target, follow.share));
             }
             springs = s.Select(x => x.Item1).ToArray();
             tips = s.Select(x => x.Item2).ToArray();
+            gains = s.Select(x => x.Item3).ToArray();
             springRest = springs.Select(b => b.localRotation).ToArray();
             followBones = f.Select(x => x.Item1).ToArray();
             followTargets = f.Select(x => x.Item2).ToArray();
@@ -338,12 +342,13 @@ namespace GSG
                 last[i] = target;
                 var swing = Quaternion.FromToRotation((target - origin).normalized, (pos[i] - origin).normalized);
                 float angle = 2f * Mathf.Acos(Mathf.Min(1f, Mathf.Abs(swing.w)));
+                float gain = i < gains.Length ? gains[i] : 1f;
                 if (angle > 2.5f * MaxAngle)
                 {
                     swing = Quaternion.Slerp(swing, Quaternion.identity, 1f - 2.5f * MaxAngle / angle); angle = 2.5f * MaxAngle;
                     pos[i] = swing * (target - origin) + origin; vel[i] *= 0.5f;
                 }
-                if (angle > 1e-6f) swing = Quaternion.Slerp(swing, Quaternion.identity, 1f - MaxAngle * (float)Math.Tanh(angle / MaxAngle) / angle);
+                if (angle > 1e-6f) swing = Quaternion.Slerp(swing, Quaternion.identity, 1f - MaxAngle * (float)Math.Tanh(gain * angle / MaxAngle) / angle);
                 var parent = bone.parent ? bone.parent.rotation : Quaternion.identity;
                 bone.localRotation = Quaternion.Inverse(parent) * swing * parent * springRest[i];
             }

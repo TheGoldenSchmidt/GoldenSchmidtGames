@@ -1,0 +1,58 @@
+{
+  "Haltung und Abwehr": {
+    "fightIdle": "Kampfhaltung",
+    "blockHigh": "Block oben",
+    "blockLow": "Block unten",
+    "blockHit": "Abfedern",
+    "parry": "Parade",
+    "evade": "Zurückweichen"
+  },
+  "Faust und Schulter": {
+    "punch": "Faustschlag",
+    "cross": "Gerade",
+    "hook": "Haken",
+    "uppercut": "Aufwärtshaken",
+    "charge": "Aufladen",
+    "superPunch": "Superschlag",
+    "shoulder": "Rempler"
+  },
+  "Kicks": {
+    "kickLow": "Tiefer Kick",
+    "kickFront": "Frontkick",
+    "kickHigh": "Hoher Kick",
+    "jumpKick": "Sprungkick"
+  },
+  "Spezial und Ultimate": {
+    "sunPulse": "Sonnenpuls",
+    "sunQuake": "Sonnenbeben"
+  },
+  "Plattformkampf": {
+    "rocket": "Rakete",
+    "airSlam": "Luftschlag",
+    "stomp": "Stampfer",
+    "stompLand": "Aufprall"
+  },
+  "Bewegung": {
+    "advance": "Vorrücken",
+    "retreat": "Rückzug",
+    "jog": "Laufen",
+    "dash": "Spurt",
+    "crouch": "Ducken",
+    "crouchWalk": "Schleichen",
+    "roll": "Rolle",
+    "jumpStart": "Absprung",
+    "air": "Flugphase",
+    "land": "Landung",
+    "climb": "Hochziehen"
+  },
+  "Treffer und Rundenende": {
+    "hitLight": "Leichter Treffer",
+    "hit": "Starker Treffer",
+    "hitHead": "Kopftreffer",
+    "shieldBreak": "Blockbruch",
+    "dizzy": "Benommen",
+    "death": "K. o.",
+    "getUp": "Aufstehen",
+    "cheer": "Jubel"
+  }
+}

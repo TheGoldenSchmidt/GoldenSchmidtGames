@@ -78,11 +78,15 @@
 .figure-clip[aria-pressed="true"] strong::before {
   content:"✓" / ""; flex:none; display:grid; place-items:center; width:17px; height:17px; border-radius:50%; background:#55422b; color:#ffe397; font-size:.62rem;
 }
+.figure-combat + .figure-combat { margin-top:14px; }
+.figure-combat .figure-clip { grid-template-areas:"name name" "code time"; }
+.figure-combat .figure-clip strong { overflow-wrap:anywhere; }
 .figure-clip:disabled { opacity:.55; cursor:default; }
 .figure-clip:active:not(:disabled) { transform:translateY(1px); }
 
 /* Animation styles of a prototype figure: three equal paper tabs, the chosen one framed like a clip. */
 .figure-styles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.figure-styles--mode { grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:12px; }
 .figure-style {
   min-height:44px; display:grid; place-content:center; justify-items:center; gap:1px; padding:5px 6px;
   border:1px solid #c6b29a; border-radius:9px; background:#fff9ec; box-shadow:0 2px 0 #bb9e7c36;

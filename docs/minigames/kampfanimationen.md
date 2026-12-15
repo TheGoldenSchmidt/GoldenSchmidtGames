@@ -1,0 +1,106 @@
+# Bewegungen für Kampfspiele
+
+**42 Clips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
+
+Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben, Trefferfenster und Kontaktposen. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
+
+## Bewegungsbedarf und Bestand
+
+| Situation | Vorhandene CC0-Clips im Set | Neue Clips im Set |
+| --- | --- | --- |
+| Kampfhaltung, Abstand halten und aufschließen | — | `fightIdle`, `advance`, `retreat` |
+| Laufen, Antritt und tiefe Bewegung | `jog`, `dash`, `crouch`, `crouchWalk` | — |
+| Sprung, Flug, Landung und Kante | `jumpStart`, `air`, `land`, `climb` | — |
+| Ausweichen, Parade und Block | `roll` | `evade`, `parry`, `blockHigh`, `blockLow`, `blockHit` |
+| Schlagfolge, Aufwärtshaken, Aufladen und Superschlag | `punch`, `cross`, `hook` | `uppercut`, `charge`, `superPunch` |
+| Tritte nach Höhe und aus dem Sprung | — | `kickLow`, `kickFront`, `kickHigh`, `jumpKick` |
+| Rempler, vertikale Rettung, Luftschlag und Stampfer | — | `shoulder`, `rocket`, `airSlam`, `stomp`, `stompLand` |
+| Spezialattacke und Ultimate | — | `sunPulse` (Sonnenpuls), `sunQuake` (Sonnenbeben) |
+| Reaktion, Blockbruch, Benommenheit | `hitLight`, `hit`, `hitHead`, `shieldBreak`, `dizzy` | — |
+| K. o., Aufstehen und Sieg | `death`, `getUp`, `cheer` | — |
+
+**Schon außerhalb des Pakets vorhanden.** Sprint, Rutschen, Doppelsprung, Kantenhang, Aufheben, Werfen, Trinken und Gegenstandsaktionen kommen aus dem bisherigen Spielbestand. Die Spiele steuern Flugbahn, Sturzrotation, Durchfallen durch Plattformen, Rückstoß, Wiedererscheinen und Unverwundbarkeit. Bei Sumo sind vor allem Spurt, Rempler, Rückstoß und Ausscheiden relevant. Für kurze Partyaktionen genügen häufig Schubsen, Faustschlag, Treffer und Jubel.
+
+**Für einen späteren Zweikampf.** Als Grundumfang bieten sich Vor- und Rückschritt mit Blick zum Gegner, Ducken, hohe und tiefe Deckung, Abfedern, Parade, Ausweichen, Schlagfolge, Kickhöhen, Sprungangriff, Aufladen, Spezial, Ultimate, Blockbruch, Aufstehen und Rundenende an. Gegenangriffe lassen sich aus Parade und Einzelaktion zusammensetzen. Falls das Spiel später Griffe und Würfe erhält, braucht es synchronisierte Clips beider Figuren samt Befreiung. Weitere mögliche Lücken sind Wandkontakt, Rückwärtsrolle beim Aufstehen, eine eigene Taumelpose in der Luft und individuelle Einläufe. Diese hängen von Arena und Regeln ab.
+
+## Super Schulterkampf
+
+### Steuerung ohne Gegenstand
+
+| Stick | Angriff | Block | Spezial |
+| --- | --- | --- | --- |
+| Neutral | Bis zu drei Faustschläge hintereinander | Hohe Deckung | Superschlag, Sonnenpuls oder Sonnenbeben |
+| ↑ | Hoher Kinnhaken | Parade | Schulterrakete |
+| ↓ | Tiefer Kick | Tiefe Deckung | Stampfer |
+| ← oder → | Frontkick | Rolle | Rempler |
+| ↖ oder ↗ | Hoher Kick | Je nach Hauptrichtung | Je nach Hauptrichtung |
+| In der Luft | Sprungkick, mit ↑ Kinnhaken, mit ↓ Luftschlag | Ausweichen | Rempler, mit ↑ Rakete, mit ↓ Stampfer |
+
+**Deckung.** Beide Höhen schützen 450 ms und lassen sich mit einem Sprung verlassen. Der tiefe Kick, der Aufprall des Stampfers und das Sonnenbeben gehen unter der hohen Deckung durch. Kinnhaken, hoher Kick, Luftangriffe und Schulterrakete überwinden die tiefe Deckung. Die übrigen Treffer fangen beide ab. Die Parade schützt in den ersten 160 von 520 ms auf beiden Höhen ohne Schildverlust. Auf dünnen Plattformen lässt ↓ nach 180 ms durchfallen. Die Zeit davor reicht für ↓ und eine Aktion zusammen.
+
+**Spezial.** Die Richtung beim Loslassen zählt. Am Boden mit neutralem Stick ergibt kurzes Tippen den Superschlag, Loslassen ab 400 ms den Sonnenpuls nach vorne. Nach 800 ms löst das Sonnenbeben automatisch aus und trifft auf beiden Seiten. Ein Treffer kann das Aufladen unterbrechen.
+
+### Treffer und Darstellung
+
+Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/matches/schulterkampf.ts) und [FightSim.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs). [FightMotion.json](../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json) legt für [Web](../../src/matches/games/fightMotion.ts) und [Unity](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightGame.Views.cs) fest, welche Pose in der Mitte des Trefferfensters liegen soll. Beim Stampfer wird die Kontaktpose ab Beginn des Fensters gehalten.
+
+| Aktion | Dauer | Trefferfenster | Darstellung |
+| --- | ---: | --- | --- |
+| `jab1`, `jab2` | je 300 | 100–175 | `punch`, `cross`, ab 125 ms verkettbar |
+| `jab3` | 450 | 125–225 | `hook` |
+| `side` | 450 | 150–250 | `kickFront` |
+| `up` | 450 | 125–250 | `uppercut` |
+| `down` | 550 | 180–300 | `kickLow` |
+| `kickHigh` | 580 | 230–340 | `kickHigh` |
+| `superPunch` | 620 | 270–370 | `superPunch` |
+| `sunPulse` | 840 | 420–550 | `sunPulse` |
+| `sunQuake` | 1.280 | 650–800 | `sunQuake` |
+| `air`, `airUp` | je 400 | 100–250 | Flugphase von `jumpKick` bzw. Aufwärtsbewegung von `uppercut` |
+| `airDown` | 500 | 150–300 | `airSlam` |
+| `rempler` | 550 | 50–300 | `shoulder` |
+| `rakete` | 600 | 50–350 | `rocket` |
+| `stampfer` | bis 1.500 | 100–1.500 | `stomp` abstrecken und bis zum Bodenkontakt halten |
+| `stampfLand` | 350 | 0–100 | `stompLand` direkt ab Kontakt |
+
+Weitere Übergänge sind Aufladen bis 800 ms, Block 450 ms, Blockbruch 1.400 ms, Rolle 400 ms, Ausweichen in der Luft 350 ms, Hochziehen 400 ms, Landeverzögerung 120 ms und Aufstehen 500 ms.
+
+## Zeitmarken für die neuen Bewegungen
+
+| Clip | Länge | Sichtbarer Akzent im Rohclip |
+| --- | ---: | --- |
+| `kickLow`, `kickFront`, `kickHigh` | 580 / 700 / 870 ms | Bein bei 56 % gestreckt, danach zurück in die Haltung |
+| `jumpKick` | 1.090 ms | 470–560 ms in der Luft, bei 820 ms abfedern |
+| `uppercut`, `shoulder` | 780 / 650 ms | 360 / 230 ms |
+| `charge`, `superPunch` | 800 / 1.100 ms | Aufladen als Schleife, beim Superschlag 410 ms Spannung und 620 ms Streckung |
+| `parry`, `blockHit` | 520 / 360 ms | 200 ms zur Seite führen bzw. bei 80 ms zurückfedern |
+| `rocket`, `airSlam`, `stomp`, `stompLand` | 600 / 500 / 500 / 350 ms | Aufsteigen bei 230 ms, Luftschlag bei 230 ms, Stampfer bei 130 ms, Aufprall bei 80 ms |
+| `sunPulse` | 1.440 ms | Energie sammeln, bei 890 ms beide Arme vorstrecken |
+| `sunQuake` | 2.640 ms | Hände über den Kopf, bei 1.510 ms in die Hocke, bei 2.260 ms aufrichten |
+
+Die Spezialbewegungen sind eigenständige Körperanimationen. Licht, Druckwelle, Kamera, Kosten und Wirkung gehören zur jeweiligen Spielumsetzung. Die Schritte und die übrigen eigenen Clips bewegen die Hüfte relativ zur Wurzel. Beim Sprungkick für ein Spiel mit eigener Sprungphysik nur die Flugpose verwenden oder den Höhenversatz ausgleichen.
+
+## Quellen und Nutzung
+
+- [Quaternius Animation Viewer](https://quaternius.com/animviewer.html) und die beiden im Projekt vorliegenden Standardpakete der Universal Animation Library. Die [Lizenz für UAL 1](../../src/3DModels/Universal%20Animation%20Library%5BStandard%5D/License.txt) und [Lizenz für UAL 2](../../src/3DModels/Universal%20Animation%20Library%202%5BStandard%5D/License.txt) weisen [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) aus. Die Dateien ohne Root Motion passen zum gemeinsamen Skelett. Die Quellen der 20 übernommenen Bewegungen sind in [CLIPS](../../scripts/assets/build-characters.mjs) und [FIGHT_CLIPS](../../scripts/assets/build-fight-anims.mjs) zugeordnet.
+- Das geprüfte [KinemIQ-Paket mit 35 freien Bewegungen](https://github.com/Kinemiq/free-game-animations) basiert ebenfalls auf Quaternius. Es bietet unter anderem die gleichen Faustschläge. Der größere Onlinekatalog nennt auch Tritte und Blocks unter unterschiedlichen Lizenzen. Aus diesem Katalog wurde nichts übernommen.
+- In den beiden lokalen Standardpaketen fehlen passende Tritte und eine hohe und tiefe Deckung ohne Requisit. Die 22 neuen Bewegungsabläufe sind im Projekt gesetzt, mit Bein-IK und der geschlossenen Fingerhaltung aus `Punch_Cross` für das Basisskelett. Die CC0-Angabe zu den Quellbibliotheken ist keine gesonderte Freigabe der eigenen Figuren oder Choreografien.
+
+## Dateien und Reproduktion
+
+| Datei | Figuren |
+| --- | --- |
+| [combat.kit.glb](../../public/models/lab/combat.kit.glb) | Sechs Basismenschen, MC Goldie, Lil Schmidt, Kiki Komet, Bolt und Glubschi |
+| [combat.max.glb](../../public/models/lab/combat.max.glb) | Wikinger Max, TheGoldenSchmidt und die beiden Max-Entwürfe |
+
+Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die Galerie lädt die passende Datei bei Auswahl von **Kampf**, die Webansicht bei Spielbeginn. Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Die beiden Mili-Entwürfe haben abweichende Ruheposen und benötigen eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
+
+Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihenfolge fest. Die [Posen](../../scripts/assets/combat-poses.mjs) werden mit etwa 30 Bildern pro Sekunde für beide Skelette einzeln gelöst. Der Generator übernimmt die vorhandenen CC0-Clips aus `anims.glb` und `fight_anims.glb` und überträgt sie auf Max. Die Knotenhierarchien folgen den bisherigen Unity-Dateien. Bei Änderungen der Posen zuerst beide Unity-Bibliotheken und danach die beiden Webdateien erzeugen. Der [Unity-Build](../../UnityGames.md#sonnenschmied-in-den-gemeinsamen-build-aufnehmen) aktualisiert die drei Animator-Controller. Bei reinen Änderungen an den Zeitmarken genügen der Unity- und der Web-Build.
+
+```sh
+node scripts/assets/build-fight-anims.mjs
+node scripts/assets/build-combat-library.mjs
+npm run test:rules
+npm run build
+npm run test:screens
+npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
+```

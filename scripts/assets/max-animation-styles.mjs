@@ -450,3 +450,29 @@ export function kitTaunt(animsRoot, clips) {
   }
   return clip;
 }
+
+/** Bake a sequence of character-space poses on either production skeleton. */
+export function poseLibrary(root, sequences, kit = false) {
+  const rig = rigOf(root, kit ? KIT_BODY : SAME);
+  return Object.entries(sequences).map(([name, keys]) => {
+    const duration = keys.at(-1)[0], loop = keys[0][1] === keys.at(-1)[1];
+    return keyed(rig, name, duration, keys.map(([t, p]) => ({ t, pose: pose(p) })), loop);
+  });
+}
+
+/**
+ * Max's node chain from the file's top node down to the bones (names and rest transforms, no
+ * mesh): Unity addresses the clips of max_hornhelm.glb as "max_hornhelm/Node-1/Max_Rig/Root/Hips/…",
+ * so the transferred clips must resolve to the same paths. The unnamed node gets that name here.
+ */
+export function chainOf(root) {
+  const copy = node => {
+    const out = new T.Object3D(); out.name = node.name || "Node-1";
+    out.position.copy(node.position); out.quaternion.copy(node.quaternion); out.scale.copy(node.scale);
+    for (const child of node.children) { let bone = false; child.traverse(o => { bone ||= o.isBone; }); if (bone) out.add(copy(child)); }
+    return out;
+  };
+  const scene = new T.Scene();
+  for (const top of root.children) scene.add(copy(top));
+  return scene;
+}

@@ -16,13 +16,14 @@ namespace GSG
     {
         public static readonly string[] BaseIds = { "rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe" };
         /// <summary>Own figures with a prefab of their own (GSGSetup.OwnFigures).</summary>
-        public static readonly string[] OwnIds = { "rig_max" };
+        public static readonly string[] OwnIds = { "rig_max", "rig_sonnenschmied" };
 
         /// <summary>Whether a figure id can be shown here (base human, own figure, or admin figure loaded at runtime).</summary>
         public static bool Known(string id) => System.Array.IndexOf(BaseIds, id) >= 0 || System.Array.IndexOf(OwnIds, id) >= 0 || LabFigures.Known(id);
 
         /// <summary>
-        /// Game state → clip of an admin figure (lower case, as in the app's OWN_LOOPS/OWN_SHOTS) and its speed;
+        /// Game state → clip of an admin figure (lower case, as in the app's OWN_LOOPS/OWN_SHOTS) and its speed, for
+        /// states the file has no clip of the same name for (Codex' Mili names hers after the states, as in the app);
         /// every other state, and a clip the file lacks, stands (idle).
         /// </summary>
         static readonly System.Collections.Generic.Dictionary<string, (string clip, float speed)> LabStates = new System.Collections.Generic.Dictionary<string, (string, float)>
@@ -99,13 +100,16 @@ namespace GSG
         void PlayLegacy(string state, float fade, float speed, bool once, float offset = 0f)
         {
             var (name, rate) = LabStates.TryGetValue(state, out var m) ? m : ("idle", 1f);
-            AnimationState clip = null, idle = null;
+            string own = state.ToLowerInvariant();
+            AnimationState clip = null, same = null, idle = null;
             foreach (AnimationState s in legacy)
             {
                 var lower = s.name.ToLowerInvariant();
+                if (lower == own) same = s;
                 if (lower == name) clip = s;
                 if (lower == "idle") idle = s;
             }
+            if (same != null) { clip = same; rate = 1f; }
             if (clip == null) { clip = idle; rate = 1f; once = false; }
             if (clip == null) return;
             if (clip == idle) once = false;
@@ -160,6 +164,15 @@ namespace GSG
             animator.speed = speed;
             shot = state; shotUntil = Time.time + seconds;
             animator.CrossFadeInFixedTime(state, fade, 0, offset);
+        }
+
+        /// <summary>Pose at the authoritative move time, including a late first network snapshot.</summary>
+        public void Sample(string state, float phase)
+        {
+            if (!animator) return;
+            shotUntil = 0f; shot = ""; loop = "";
+            animator.speed = 0f;
+            animator.Play(state, 0, Mathf.Clamp(phase, 0f, .999f));
         }
 
         public void EndShot()
