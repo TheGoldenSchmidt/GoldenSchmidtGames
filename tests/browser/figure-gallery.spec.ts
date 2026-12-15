@@ -383,7 +383,7 @@ test("Kampfanimationen laden erst bei Auswahl und bleiben beim Wechsel des Skele
   const requests: string[] = [], errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
-  page.on("request", r => { if (r.url().includes("/lab/combat.")) requests.push(r.url().split("/").pop()!); });
+  page.on("request", r => { if (r.url().includes("/models/combat.")) requests.push(r.url().split("/").pop()!); });
   await loginTestOwner(page.request);
   await page.goto("/");
   await page.getByRole("button", { name: "Figurengalerie öffnen" }).tap();
