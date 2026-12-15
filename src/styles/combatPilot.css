@@ -51,10 +51,10 @@
 .combat-pilot__ticks li[data-kind="recovery"] { background:#7c7092; }
 .combat-pilot__hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .combat-pilot__clock { display:flex; justify-content:space-between; gap:8px; margin:0; font:500 .72rem/1.2 var(--iw-font-ui); font-variant-numeric:tabular-nums; color:#fff2cf; }
-.combat-pilot__buttons { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; }
-.combat-pilot__buttons .figure-tool { display:grid; place-items:center; padding:0 10px; }
-.combat-pilot__buttons .figure-tempo { gap:5px; }
-.combat-pilot__play { min-width:60px; }
+.combat-pilot__buttons { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
+.combat-pilot__buttons .figure-tool { display:grid; place-items:center; width:44px; padding:0; }
+.combat-pilot__buttons .figure-tempo { gap:4px; }
+.combat-pilot .combat-pilot__play { width:54px; }
 
 .combat-pilot .combat-pilot__cameras { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .combat-pilot .figure-styles + h3 { margin-top:12px; }
