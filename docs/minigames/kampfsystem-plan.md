@@ -1,0 +1,603 @@
+# Kampfsystem-Masterplan (v0.2)
+
+**Status:** Entwurf zur Freigabe. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Baseline `d665997`). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
+**Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
+
+Lesereihenfolge für jede Sitzung: `AGENTS.md` → `UnityGames.md` (bei Unity-Arbeit) → `designregeln.md` (bei UI) → dieser Plan (Statustabelle, aktuelles Paket) → Ist-Analyse → betroffene Quelldateien.
+
+## 0. Leitplanken
+
+- Projektregeln gehen vor; der Plan ersetzt sie nicht. Geschützte Bereiche nur mit Freigabe ([Abschnitt 5.5](#55-freigaben-für-geschützte-bereiche)).
+- **Weiterentwickeln, nicht neu schreiben.** Beide Module bleiben eigene `MatchModule` (= Regelprofil). Gemeinsam werden Eingabesemantik, kleine Bausteine, Daten und Darstellungsmuster – keine gemeinsame Zustandsmaschine, keine Basisklasse.
+- **Zuerst festschreiben, dann ändern:** Verhaltensänderungen nur nach Charakterisierung (Szenario-Digests) und als ausdrückliche Regeländerung im PR.
+- **TS ist Autorität und Datenquelle.** C# folgt im selben PR (Parität exakt, Toleranzen nicht lockern).
+- **Kopplungsregel Unity:** Änderungen an Spielverhalten oder Daten werden erst zusammen mit dem passenden Unity-Build gemergt (sonst sagt Unity online falsch voraus und die Unity-Testansicht spielt alte Regeln). Verhaltensneutrale C#-Umbauten dürfen vorher gemergt werden, wenn die `dotnet`-Parität grün ist; Unity-Kompilierung und `.meta`-Dateien folgen im nächsten Bündel.
+- **Nicht-Ziele:** Rollback-Netcode, eigene Kampf-Engine oder Basisklasse, öffentliche Trainingskachel, neue Figuren ohne Freigabe, Änderungen an Wertung, Pool- oder Inselparty-Regeln (D10).
+- Kein neues Haptik-Feedback, keine Zeitlupe im Spiel, keine PC-/Tastaturbedienung, keine neuen Pakete oder Dienste (D06, D12).
+- Status je Paket: `TODO / IN_PROGRESS / IMPLEMENTED_UNVERIFIED / VERIFIED / BLOCKED / DEFERRED`. „Code geschrieben“ ist kein Abschluss; manuelle und Geräteprüfungen getrennt ausweisen.
+
+## 1. Entscheidungen
+
+| ID | Entscheidung | Status |
+|---|---|---|
+| D01 | Gemeinsames Kampfsystem für beide Spiele, getrennte Regelprofile | bestätigt; umgesetzt als gemeinsame Bausteine + zwei Module |
+| D02 | Richtungsbasierte Steuerung: Angriff, Spezial, Sprung, Verteidigung | bestätigt |
+| D03 | Optionales Touch-Steuerkreuz neben dem Stick | Prototyp und A/B-Test in K08, Entscheidung B2/C4 |
+| D04 | Grundmoves, Kombos, datengesteuerte Attacken gemeinsam | bestätigt |
+| D05 | Prioritäten: Trefferstopp, Hitstun, Puffer, Animation, Rückstoß, VFX/SFX, Kamera, Kombofenster | bestätigt |
+| D06 | Kein neues haptisches Feedback, keine Zeitlupe; vorhandene globale Vibration bleibt | bestätigt |
+| D07 | Gemeinsames Grundmoveset, wiederverwendbare Clips, ausgewählte Figuren mit eigenen Specials | bestätigt; Auswahl C3 |
+| D08 | Casual-Einstieg, tieferes System erlernbar, dynamisches Tempo | Default |
+| D09 | Gemeinsames Basis-Layout, kontextbezogene Zusatzaktion, keine Gestenpflicht | Default |
+| D10 | Fraktionen, Fatalities, Waffen, Wertung, Pool-Regeln bleiben zunächst | Default |
+| D11 | Autorität im TS-Raumkern; Unity zeigt und sagt voraus; C#-Port kompatibel | bestehend |
+| D12 | Keine neuen Pakete/Dienste/Bezahl-Assets, keine PC-Bedienung | Projektregel |
+| D13 | Vier Haupttasten; Wurf/Super nicht als feste Haupttasten | Grundsatz A2 |
+| D14 | Gleiche Eingabeabsicht in beiden Spielen, Werte je Modus verschieden | Default |
+| **D15** | Transport bleibt `MatchInput`; die Zielsteuerung wird auf `ca/cb/ha/hb/cn/n` abgebildet; Protokollerweiterung nur per ADR + Freigabe | neu, Vorschlag |
+| **D16** | Gleichzeitige Treffer werden unabhängig von der Spielerreihenfolge aufgelöst | neu; Regelvariante A3 |
+| **D17** | Move- und Konstantentabellen nur in TS; C#-Daten werden erzeugt und in `test:rules` auf Aktualität geprüft | neu, Vorschlag |
+| **D18** | Unity-Arbeit in Bündeln (U1–U4); Kopplungsregel s. o. | neu; A6 |
+| **D19** | Super Schulterkampf ist Referenz der Zielsteuerung, Golden Kombat migriert danach | aus v0.1 übernommen |
+| **D20** | Trainings-/Debugmodus nur für Entwicklerrollen (`canDevelop`), keine öffentliche Kachel | aus v0.1; öffentliches Üben C8 |
+
+## 2. Zielbild
+
+### 2.1 Zwei Identitäten
+
+| | Golden Kombat | Super Schulterkampf |
+|---|---|---|
+| Ziel | taktisches 1 gegen 1, Runden | 2–6 Kämpfer, Ring-outs |
+| Treffer | HP, Hit-/Blockstun, Skalierung, Jonglieren | Prozent, wachsender Rückstoß, Taumeln |
+| Abwehr | Block halten hoch/tief, Wurf schlägt Block, Ausbrecher | Schild-Block, Parade, Rolle, Luftausweichen |
+| Ressourcen | Super-Leiste, Ausbrecher | Laden, Schild, Gegenstände, Leben |
+| Kontext X | Wurf (in Reichweite) | Aufheben/Werfen |
+| Eigenes | Fraktionen, FINISH IT/Fatality | Waffen, Kanten, Plattformen |
+
+### 2.2 Architektur
+
+```text
+Eingabeadapter: Web-Stick │ D-Pad │ Unity-Hud │ Bot │ Szenario
+  └─ MatchInput (unverändert) ← Client-Sendelogik als reine, getestete Funktion
+Raumautorität: roomCore → party.ts → framework (unverändert)
+  ├─ Modul Schulterkampf │ Modul Golden Kombat (Regelprofile, eigene Physik)
+  │    └─ shared/matches/combat/: Puffer, Richtungsauflöser, Fenster [from,to),
+  │       Kontakte sammeln → gleichzeitig anwenden, Trefferbuch, Datenprüfung
+  ├─ Tabellen (TS) ──Generator──▶ C#-Daten (Unity, Testprojekte)
+  └─ publicMatch → Snapshot + Ereignisse (additiv angereichert, F1)
+Darstellung: Web (Canvas/three.js) │ Unity (C#-Port, Vorhersage, Views, Fx, Sfx, Hud)
+  └─ gemeinsame Präsentationsdaten: Kontaktmarker (FightMotion.json + GK), Stärkeklassen
+```
+
+### 2.3 Zielsteuerung (Querformat)
+
+Links Stick (schwebend, Totzone) oder optional D-Pad; rechts Daumenbogen mit A (Gold, größte Taste), S, J, D; X und (nur Golden Kombat) Super als zustandsabhängige Plätze an **fester** Position.
+
+| Taste | Super Schulterkampf (Transport wie heute) | Golden Kombat (Entwurf V2, Freigabe A2/K09) |
+|---|---|---|
+| Stick/D-Pad (`x,y`) | Laufen, Richtung; ↓ Durchfallen/schnell fallen | Gehen, ↓ Ducken; ↑ allein ohne Aktion |
+| A | `ca`: Angriff je Richtung | `ca` (heute „Schlag“): Schlag/Tritt je Richtung, Anhang B |
+| S | `cb` + `hb`: Spezial laden, Richtung beim Loslassen | **neuer Befehlswert**: Spezial je Richtung, sofort |
+| J | Befehl 1: Sprung/Doppelsprung | **neuer Befehlswert**: Sprung neutral/vor/zurück |
+| D | Befehl 2: Block/Parade/Rolle/Luftausweichen je Richtung | `ha` + Befehl 4 (wie heute): Block halten hoch/tief; in Trefferstarre Ausbrecher |
+| X | Befehl 3: Aufheben/Werfen | Befehl 3 (wie heute): Wurf, nur in Reichweite |
+| Super | – | Befehl 2 (wie heute): nur bei voller Leiste aktiv |
+
+Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen im Raum sein. Deshalb bekommen neue Bedeutungen **neue** Werte, und die alten Golden-Kombat-Felder (`cb` = Tritt, Befehl 1 = Spezial) bleiben gültig, solange ältere Stände oder das Legacy-Layout möglich sind (F6 für Unity-Werte > 11).
+
+## 3. Status
+
+| ID | Paket | Abhängig | Status | Entscheidungen/Freigaben | Unity | PR/Nachweis |
+|---|---|---|---|---|---|---|
+| K00 | Baseline und Klärung | – | TODO | A1–A6, F3 | – | |
+| K01 | Charakterisierung und Prüfharness | K00 | TODO | A4, F2 | – | |
+| K02 | Fairness und Eingabetransport | K01 | TODO | A3 | U1 | |
+| K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | TODO | – | U1 | |
+| K04 | Trainings- und Debugmodus (Entwickler) | K03 | TODO | F1 | U1/U2 | |
+| K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | TODO | A5, B1, B8 | U2 | |
+| K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | TODO | F1, B3, B4 | U2 | |
+| K07 | Super Schulterkampf vollständig | K06 | TODO | – | U3 | |
+| K08 | Steuerungsoptionen (D-Pad, Spiegelung, Größe) | K05 | TODO | B2 | U3 | |
+| K09 | Golden Kombat: Migrationsmatrix, Design Freeze | A2, K05-Spezifikation | TODO | A2, B6 | – | |
+| K10 | Golden Kombat: Steuerung und Move-Daten | K09, K03, K05 | TODO | F6 | U4 | |
+| K11 | Golden Kombat: Darstellung, Trefferqualität | K06, K10 | TODO | B7 | U4 | |
+| K12 | Figuren, Animationen, Charakterprofile | Inventar früh; Integration nach K07/K11 | TODO | C2, C3, F5 | U4+ | |
+| K13 | Bots und Balance-Grundlage | K07, K10 | TODO | C1, C5, C7 | U4+ | |
+| K14 | Netz- und Fehlerrobustheit | K01; K07/K10 | TODO | F4 bei Bedarf | – | |
+| K15 | Geräte, Leistung, Spieltest-Abnahme | K07–K14 | TODO | C-Fragen | – | |
+| K16 | Umstellung, Doku, Aufräumen | K15, Freigabe | TODO | C4 | – | |
+
+Baseline-Commit: _wird in K00 eingetragen_.
+
+## 4. Arbeitspakete
+
+Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `origin/main`, ein oder wenige kleine PRs, Übergabe nach [Abschnitt 9](#9-arbeitsprotokoll-für-agenten). Dateipfade für neue Dateien sind Vorschläge.
+
+### K00 — Baseline und Klärung
+
+- **Ziel/Motivation:** Messbare, reproduzierbare Ausgangslage; Grundsatzentscheidungen und offener PR #106 geklärt, bevor Code geändert wird.
+- **Abhängigkeiten:** keine.
+- **Schritte:**
+  1. Entscheidungen A1–A6 und Freigabe F3 einholen (F1/F2 möglichst gleich mit); Ergebnis in Abschnitt 1/5 eintragen.
+  2. PR #106 gemäß A1 abschließen (Besitzer des Branches löst Konflikte); danach Baseline-Commit in Abschnitt 3 eintragen.
+  3. Auf dem Baseline-Commit: `npm ci`, `npm run build`, `npm run test:rules`, `npm run test:online`, `npm run test:screens`; Spuren + `dotnet` für beide Spiele ([UnityGames.md](../../UnityGames.md#prüfungen)); Playwright nur Kampffälle: `npm run test:browser -- tests/browser/match-games.spec.ts tests/browser/unity-match.spec.ts -g "Schulterkampf|Golden Kombat"`.
+  4. Messwerte der Ist-Analyse wiederholen (Autoritätskosten, Sichtgröße, Build-/GLB-Größen) und eintragen.
+  5. Geräte-Baseline: je Spiel eine Runde Web und Unity auf mindestens einem Android- und einem iPhone-Gerät mit `?messung`; Zeile im Gerätetest-Protokoll; Eingabe→Bild per Hochgeschwindigkeitsvideo (Kamera des Handys) für Angriff und Sprung.
+  6. Belegte Doku-Korrekturen: UnityGames.md (Trittclips vorhanden, von Golden Kombat noch nicht genutzt), Backlog (BF1–BF3 als bekannte Fehler, Verweis auf diesen Plan), `designregeln.md` Golden Kombat als Querformat-Ausnahme (nur mit F3).
+- **Dateien:** `docs/minigames/kampfsystem-plan.md`, `kampfsystem-audit.md`, `backlog.md`, `geraetetest.md`, `UnityGames.md`, ggf. `designregeln.md`.
+- **Wiederverwendung:** vorhandene Testbefehle, `?messung`-Panel, Messungen der Ist-Analyse.
+- **Technische Anforderungen:** Baseline nennt Commit, Befehle, Umgebung, Seeds; keine Verhaltensänderung.
+- **Risiken:** #106 verzögert sich; keine Testgeräte → Gerätezeilen als offen kennzeichnen, nicht schätzen.
+- **Abnahme:** Baseline-Commit eingetragen; jeder Befehl mit Ergebnis; Gerätezeilen vorhanden oder ausdrücklich offen; Widersprüche korrigiert oder als Freigabe offen.
+- **Prüfungen:** automatisiert s. Schritt 3; manuell Geräterunde.
+- **Nutzerentscheidungen:** A1–A6, F3.
+- **DoD:** Doku-PR gemergt; Status `VERIFIED` (ohne Geräte: `IMPLEMENTED_UNVERIFIED` mit Vermerk).
+
+### K01 — Charakterisierung und Prüfharness
+
+- **Ziel/Motivation:** Jede spätere Änderung gegen festgeschriebenes Verhalten prüfen; Parität über gezielte Eingaben statt nur Bot-Partien; Netzwirkungen (Zusammenlegen, Verwerfen, Verlust, Takt) messbar machen.
+- **Abhängigkeiten:** K00; A4 für die CI-Einbindung.
+- **Schritte:**
+  1. Szenarioformat: Startaufstellung + Eingabeskript `{t, spieler, eingabe}` für beide Module; Helfer zum Senden/Takten (Muster der Ist-Analyse).
+  2. Szenarien je Familie: Boden-/Luftangriffe, Ketten, Ladestufen, alle Abwehrarten, Waffen/Projektile/Bombe, Kanten, Durchfallen, K.o./Rückkehr, Pool-Fassung; Golden Kombat: Fraktionen, Strings, Blockhöhen, Wurf gegen Block, Super, Ausbrecher, Jonglieren, Runden/Zeit/Unentschieden, FINISH IT/Fatality (richtig, falscher Abstand, falsche Folge). BF1/BF2 als „bekannter Fehler“ markiert.
+  3. Golden-Digests: Hash des gerundeten Zustands (wie `publicMatch`) alle n Schritte plus Ereignisfolge, als kleine Fixture committet; Aktualisierung nur mit `--update` und Hinweis „Regeländerung“ im PR.
+  4. Spur-Erzeuger (`unity-fight-trace.ts`, `unity-kombat-trace.ts`) um die Szenarien erweitern; C#-Programme prüfen dieselben Fälle.
+  5. Datenprüfungen: Fenster innerhalb der Dauer, endliche Werte, Folge-IDs vorhanden; Kontaktposen-Test für Golden Kombat vorbereiten (fehlende Marker als Lücke für K11 festhalten).
+  6. Netz-Harness (headless): Autorität + Clients mit Verzögerung/Jitter/Verlust auf Steuer- und Sichtpaketen. Dazu die Sendelogik aus `MatchStage.tsx`/`PartyGameScreen.tsx` **ohne Verhaltensänderung** in eine reine Funktion verschieben. Kennzahlen: Eingabe→Autorität (Median/P95), verlorene/verfälschte Befehle, Gleichstände je Takt.
+  7. Mess-Skript für Autoritätskosten und Sichtgröße ins Repo (nicht in CI, Ergebnisse dokumentieren).
+  8. Nachweis, dass der Harness Fehler findet: absichtlich geänderte Konstante lässt Digests und Parität scheitern (im PR beschrieben, nicht committet).
+  9. CI gemäß A4: Datenprüfungen in `test:rules`; `dotnet`-Job nur mit F2.
+- **Dateien:** neu `scripts/fight-scenarios/` (Szenarien, Fixtures), `scripts/fight-golden-test.ts`, `scripts/fight-netsim-test.ts`, `scripts/fight-measure.ts`; geändert `scripts/unity-fight-trace.ts`, `scripts/unity-kombat-trace.ts`, `scripts/unity-*-sim-test/Program.cs`, `package.json` (nur Skripte), `src/matches/MatchStage.tsx`, `src/screens/PartyGameScreen.tsx` (Extraktion); `.github/workflows/ci.yml` nur mit F2.
+- **Wiederverwendung:** Trace-Infrastruktur, Helfer aus `schulterkampf-test.ts`/`golden-kombat-test.ts`, Bots als Lastszenarien.
+- **Technische Anforderungen:** deterministisch, keine Wanduhr; `test:rules` wird höchstens ≈ 20 s länger; Fixtures als Hashes klein halten.
+- **Risiken:** zu empfindliche Digests (Rundung) → über gerundeten Zustand bilden; Pflegeaufwand → Familien statt Einzelfälle; Extraktion verändert Senden → Vorher/Nachher-Test im Harness.
+- **Abnahme:** Familienliste abgedeckt; TS = C# für alle Szenarien; BF1/BF2 reproduziert; Mutationsnachweis; Laufzeitbudget eingehalten.
+- **Prüfungen:** `npm run test:rules`; Spuren + `dotnet` beider Spiele; wegen Client-Extraktion `npm run build`, `npm run test:screens`, `npm run test:online`, Playwright-Kampffälle.
+- **Nutzerentscheidungen:** A4 (F2).
+- **DoD:** gemergt; Status `VERIFIED` mit Befehlsnachweisen; UnityGames.md „Prüfungen“ um die neuen Befehle ergänzt.
+
+### K02 — Fairness und Eingabetransport
+
+- **Ziel/Motivation:** Belegte Fehler BF1–BF3 (Ist-Analyse) vor jedem Umbau beheben; erster spürbarer Gewinn in Online-Duellen.
+- **Abhängigkeiten:** K01; A3; Auslieferung mit U1 (Kopplungsregel).
+- **Schritte:**
+  1. Trefferauflösung zweiphasig: alle Kontakte eines Teilschritts gegen den Zustand **vor** der Anwendung sammeln (Nahkampf, Projektile, Gegenstände, Würfe), dann gleichzeitig anwenden; nicht vertauschbare Größen (Schild, Leiste, K.o.-Gutschrift) nach dokumentierter, reihenfolgefreier Regel; Doppel-K.o. gemäß A3.
+  2. Beide TS-Module und beide C#-Ports im selben PR; Digests bewusst aktualisieren.
+  3. Neue Tests: jedes Szenario mit permutierter Spielerliste liefert das gespiegelte/gleiche Ergebnis; Dreifach-Gleichzeitigkeit im Schulterkampf; Doppel-K.o. in beiden Spielen.
+  4. Client: verschiedene Befehle nie in einem Paket (höchstens ein Befehlswert je Paket, nächster im Folgepaket); im Handy-Hosting einen Befehl erst ersetzen, wenn `usedN` im eigenen Snapshot ihn bestätigt (unzuverlässiger Kanal). Unity läuft über denselben Weg – prüfen.
+  5. Optional nach Messung (Agent, Abschnitt 5.4): Drücke im Modul auf den Ankunfts-Teilschritt legen (`at` statt `s.time`, auf 10 ms, nie rückwirkend); C#-Vorhersage gleich behandeln.
+  6. Konzept (Gleichzeitigkeitsregel) und Backlog nachführen.
+- **Dateien:** `shared/matches/schulterkampf.ts`, `goldenKombat.ts`, `src/matches/MatchStage.tsx`, `src/screens/PartyGameScreen.tsx`, `unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs`, `Kombat/KombatSim.cs`, Tests/Fixtures, `docs/minigames/konzept.md`, `backlog.md`.
+- **Wiederverwendung:** `hitIds`, Projektil-Zusammenstoß, K01-Harness, `usedN`-Bestätigung (wie Unity-Vorhersage).
+- **Technische Anforderungen:** Ergebnis unabhängig von der Spielerreihenfolge; deterministisch; JSON-Neustart unverändert; keine Protokoll- oder `roomCore`-Änderung.
+- **Risiken:** mehr Trades verschieben Balance; Sonderfälle bei letzten Leben/Rundenende; zweiter Befehl +30 ms; bis U1 abweichende Unity-Vorhersage → nur mit U1 mergen.
+- **Abnahme:** Permutationstests grün; Sprung + Block in < 30 ms ergibt Sprung, Block; Netz-Harness: kein verfälschter Befehlswert bei 0–250 ms, Jitter 50 ms, Verlust 0–3 % (Verlust nur verzögert); TS = C#.
+- **Prüfungen:** `test:rules`, `test:online`, Spuren + `dotnet`, `npm run build` + Playwright-Kampffälle, U1 + `unity-match.spec.ts`-Kampffälle; manuell zwei Handys mit gleichzeitigen Angriffen.
+- **Nutzerentscheidungen:** A3.
+- **DoD:** mit U1 gemergt; Konzept nachgeführt; `VERIFIED` inkl. Handyvermerk.
+
+### K03 — Eine Datenquelle und gemeinsame Bausteine
+
+- **Ziel/Motivation:** Drift zwischen TS und C# verhindern; doppelte Hilfslogik zusammenführen; Grundlage für Richtungsauflöser und datengetriebene Moves – ohne Verhaltensänderung.
+- **Abhängigkeiten:** K01; Kontaktsammler aus K02.
+- **Schritte:**
+  1. Generator `scripts/gen-fight-data.ts`: liest `SK`, `MOVES`, Waffen-/Projektiltabellen, `GK`, `MOVES`, `SHOTS`, `ACT`, `FATALITIES`; schreibt `Fight/FightData.g.cs`, `Kombat/KombatData.g.cs` mit rundlauf-exakten Zahlen und sortierten Schlüsseln; Ports nutzen sie statt eigener Wörterbücher; `--check` in `test:rules`.
+  2. Datenprüfung als Funktion (Fenster, Folgen, Winkel, Radien, Kontaktmarker).
+  3. `shared/matches/combat/`: Eingabepuffer (200 ms, max. 3), Richtungsauflöser (Totzone, Sektoren; Profil „Plattform“ = heutige Schulterkampf-Sektoren, Profil „Duell“ = relativ zur Blickrichtung), Fenster `[from,to)`, Trefferbuch, Kontaktsammler. C#-Gegenstücke klein und handportiert unter `Common/`.
+  4. Kanonisches Move-Schema = Obermenge der Bestandsfelder; stabile `MoveId`; keine spekulativen Felder (Kapseln, Rüstung, Mehrfach-Hitgruppen erst bei Bedarf).
+  5. Übergangszulässigkeit je Modul als Tabelle dokumentieren und testen; Code-Vereinheitlichung nur bei nachgewiesenem Nutzen.
+- **Dateien:** neu `shared/matches/combat/*.ts`, `scripts/gen-fight-data.ts`, `*.g.cs` (+ von Unity erzeugte `.meta` im nächsten Bündel); geändert beide Module, beide `*Sim.cs`, C#-Testprojekte, `package.json` (Skript).
+- **Wiederverwendung:** TS-Tabellen als Quelle; Muster „Web importiert `FightMotion.json` aus Unity-Resources“.
+- **Technische Anforderungen:** Digests und Parität unverändert; Generat deterministisch; keine Unity-Paketänderung; Unity-Kompilierung spätestens in U1 bestätigt.
+- **Risiken:** Zahlformat double/float → rundlauf-exakt erzeugen, Parität prüft; fehlende `.meta`-Dateien ohne Unity → in U1 erzeugen und committen; Bausteine werden zu allgemein → nur Bestandsverhalten.
+- **Abnahme:** keine handgepflegten Move-Werte in C#; `--check` schlägt bei manueller C#-Änderung an; Hilfslogik je Sprache einmal; Digests/Parität unverändert.
+- **Prüfungen:** `test:rules`, Spuren + `dotnet`, `npm run build`, Playwright-Kampffälle; Unity-Kompilierung in U1.
+- **Nutzerentscheidungen:** keine.
+- **DoD:** gemergt (verhaltensneutral, daher vor U1 zulässig; Unity-Kompilierung und `.meta` in U1); UnityGames.md beschreibt Generator und Prüfbefehl; `VERIFIED`.
+
+### K04 — Trainings- und Debugmodus (nur Entwickler)
+
+- **Ziel/Motivation:** Treffer, Timing und Steuerung am Handy schnell und reproduzierbar prüfen – im bestehenden Spiel statt in einer dritten Simulation.
+- **Abhängigkeiten:** K03 (Daten fürs Overlay); F1 (Trainingsoption im Match-Zustand).
+- **Schritte:**
+  1. Trainingspartner als Bot-Verhalten im jeweiligen Modul: stehen, blocken (hoch/tief), springen, angreifen, zufällig; deterministisch.
+  2. Start nur über Entwicklerwege: Unity-Testansicht (`view "unity"`, lokale C#-Fassung) und Web-Solo für `canDevelop`.
+  3. Web-Overlay: Körperboxen, aktive Trefferkreise, Fenster/Phase, Warteschlange, letzter Kontakt, Richtungssektor, Takt. Unity mit `?debug=1` in U1/U2.
+  4. Nur im Training: Zurücksetzen, Prozent/HP setzen, Einzelschritt als Entwicklerwerkzeug (keine Zeitlupe im Spiel).
+- **Dateien:** beide Module + Ports, `src/matches/games/schulterkampf.tsx`, `goldenKombat.tsx`, Solo-Start (nach #106, z. B. `shared/party.ts`, Startoberfläche), Unity `FightGame*.cs`, `KombatGame*.cs`.
+- **Wiederverwendung:** `botIntent`, `BOT_STRINGS`, URL-Parametermuster (`?messung`, `?ruhig=1`), `canDevelop`, Figurengalerie für Clipvorschau.
+- **Technische Anforderungen:** keine Wirkung auf normale Partien und öffentliche Kataloge; Overlay nur bei Aktivierung; Sicht ohne fremde Geheimnisse.
+- **Risiken:** Option gelangt in normale Partien → Tests auf öffentlichen Wegen; Overlay kostet Bildrate → nur aktiv zeichnen.
+- **Abnahme:** Entwickler spielt gegen stehenden/blockenden Partner in Web (Unity nach Bündel); Overlay-Daten = Regeldaten (Test); öffentliche Wege unverändert.
+- **Prüfungen:** `test:rules`, `test:screens`, Build + Playwright-Kampffälle; Unity-Bündel; manuell am Handy.
+- **Nutzerentscheidungen:** F1; öffentliches Üben später (C8).
+- **DoD:** gemergt; Kurzanleitung in UnityGames.md bzw. Gerätetest; `VERIFIED`.
+
+### K05 — Touch-Eingabeschicht (Super Schulterkampf zuerst)
+
+- **Ziel/Motivation:** Eine Eingabesemantik und ein Bediengefühl für Web und Unity; heute fester Web-Stick ohne Totzone gegen schwebenden Unity-Stick.
+- **Abhängigkeiten:** K03 (Richtungsauflöser), K04; A5, B1.
+- **Schritte:**
+  1. Spezifikation (ins Konzept): Taste → Transport (Abschnitt 2.3), Sektoren/Totzone (Start 0,18) und Hysterese (0,12, nur Anzeige/Client), Halten/Loslassen, **Reihenfolge gleichzeitiger Drücke mit gleichem Zeitstempel** (heute fest a → b → n aus dem Rahmenwerk; Vorschlag J vor A, damit Sprung + Angriff Luftangriff ergibt; Umsetzung in der Modul-Warteschlange, nicht im Rahmenwerk), Neutralisieren.
+  2. Web `controls.tsx`: Stick schwebend (B1), Totzone sichtbar, Daumenbogen A/S/J/D, X zustandsabhängig an fester Position; Mehrfinger; `pointercancel`, `blur`, Drehung, Menü, Darstellungswechsel neutralisieren.
+  3. Unity `Hud.cs`/`FightGame.cs`: gleiche Anordnung und Beschriftung; Mindestgröße 44 CSS-px äquivalent nachweisen.
+  4. Regeln: Richtungsauflöser im Schulterkampf aktiv; Abweichungen vom Bestand nur bewusst (Digest-Update).
+  5. Einstellungsgerüst: Web `localStorage`, Unity per URL-Parameter beim Laden (kein neuer Bridge-Typ); Inhalte in K08.
+  6. UI mit `game-ui-frontend` und `frontend-design:frontend-design`; Screenshots in mehreren Handyproportionen, Hochformat gedreht.
+- **Dateien:** `src/matches/controls.tsx`, `src/matches/games/schulterkampf.tsx`, `src/matches/MatchStage.tsx`, zugehöriges CSS, `shared/matches/schulterkampf.ts`, `FightSim.cs`, Unity `Common/Hud.cs`, `Fight/FightGame.cs`, `tests/browser/match-games.spec.ts`, `unity-match.spec.ts`.
+- **Wiederverwendung:** Unity-Stick-Logik als Vorbild, `ActionButton`, Designtokens.
+- **Technische Anforderungen:** ≥ 44 CSS-px, keine Überdeckung von Figuren/Kanten/Status, Farbe nie einzige Information, Reduced Motion, keine Tastatur.
+- **Risiken:** Gewohnheitsbruch; Hysterese verschluckt schnelle Wechsel → nur Anzeige; Abweichung Web/Unity → gemeinsame Szenarien.
+- **Abnahme:** gleiche logische Eingabe → gleiche Move-IDs in Web, Unity und Bots (Szenario); keine Doppel-/Phantomdrücke (Tests für cancel/blur/Mehrfinger); Handyprotokoll: je Richtung 10 Versuche, Fehlwahlquote nicht schlechter als mit der alten Steuerung.
+- **Prüfungen:** `test:rules`, `test:screens`, Build + Playwright (neue Fälle Mehrfinger/cancel), U2 + Unity-Fall; manuell alt/neu am Handy.
+- **Nutzerentscheidungen:** A5, B1, B8.
+- **DoD:** reine Web-HUD-Änderungen vorab mergebar, Regeländerungen (Richtungsauflöser) erst mit U2; Konzept nachgeführt; `VERIFIED` mit Handyprotokoll.
+
+### K06 — Vertical Slice Trefferqualität (Super Schulterkampf)
+
+- **Ziel/Motivation:** Ein überzeugender Ausschnitt (Jab-Kette, Seitentritt, Aufwärtshaken, Block, Trefferreaktion, Sprung) als Muster für alle Moves; heute Trefferstopp nur offline und Rückmeldung nur aus autoritativen Ereignissen.
+- **Abhängigkeiten:** K04, K05; F1.
+- **Schritte:**
+  1. Ereignisse additiv anreichern: Angreifer, Ziel (einheitliche Reihenfolge), Move-ID, Kontaktpunkt, Stärkeklasse (leicht/mittel/schwer/Block/Parade/K.o.).
+  2. Stärkeklasse als Move-Datum (über Generator nach C#).
+  3. Unity: Darstellungs-Trefferstopp je Figur (Pose 40–90 ms je Klasse einfrieren, Simulation läuft weiter, danach aufholen) statt `Time.timeScale`; Funken/Spuren mit Pooling; Kamera-Impuls nur bei schweren Treffern; offline und online gleich.
+  4. Web: Posen-Stopp in `fightWorld.ts`, Funken im Canvas, Ton je Klasse; Vibration unverändert.
+  5. B3 vergleichen: nur autoritativ vs. vorhergesagter Kontaktfunke für eigene Angriffe (Schaden, Treffergeräusch, K.o. bleiben autoritativ, keine Doppeltöne); Messung mit Harness-Latenzen und Handy.
+  6. B4 optional: mechanischer Trefferstopp als Regel-Experiment (TS + C#, Schalter im Training).
+  7. Kontaktposen (vorhandener Test), Überblendung 30–80 ms, kein Fußgleiten.
+  8. Reduced Motion: ohne Wackeln/Stauchen, Spielzustand identisch (Test mit/ohne).
+  9. Aufnahmen alt/neu für den Spieltest.
+- **Dateien:** `shared/matches/types.ts` (optionale Ereignisfelder), beide Module (Ereignisse, Daten), `src/matches/games/schulterkampf.tsx`, `fightWorld.ts`, `fightMotion.ts`, Unity `Common/Fx.cs`, `Sfx.cs`, `CameraRig.cs`, `Fight/FightGame*.cs`.
+- **Wiederverwendung:** `Fx`, `Sfx`, `CameraRig`, `Palette`, `FightMotion.json`, vorhandene Klänge.
+- **Technische Anforderungen:** Rückmeldung rein darstellend (außer bewusstem B4); Ereignis-Dedupe über `seq`; Ereignispuffer (12, je Sicht 6) bei 6 Spielern prüfen; Pooling.
+- **Risiken:** online „nachgezogener“ Trefferstopp; Fehlrückmeldung bei Vorhersage; Überladung bei 6 Spielern.
+- **Abnahme:** in einem Spieltest erkennen mindestens 4 von 5 Personen getroffen/geblockt/verfehlt ohne Erklärung; Eingabe→sichtbarer Schwung lokal Median ≤ 50 ms (gemessen); Treffer→Effekt online gemessen und dokumentiert; Reduced Motion identisch; Digests unverändert außer bewusstem B4.
+- **Prüfungen:** `test:rules`, Spuren + `dotnet`, Build + Playwright, U2 + Unity-Fall; manuell Spieltest 1, Geräte.
+- **Nutzerentscheidungen:** F1, B3, B4.
+- **DoD:** mit U2 gemergt; Muster in Kampfanimationen (Klassen) und UnityGames.md (Trefferstopp) beschrieben; `VERIFIED` inkl. Spieltestnotiz.
+
+### K07 — Super Schulterkampf vollständig
+
+- **Ziel/Motivation:** Zielsteuerung und Trefferqualität auf alle Moves, Waffen, Specials, Kanten und beide Fassungen.
+- **Abhängigkeiten:** K06.
+- **Schritte:** Klassen/Effekte für alle Moves, Waffen, Projektile, Bombe; Ladeanzeige und Release-Richtung sichtbar (B5); ↓ + A/D auf Plattformen ohne ungewolltes Durchfallen; Kamera bei 2/4/6 mit Hinweisen außerhalb des Bilds; Ereignisbudget; Kombozähler aus Ereignissen; Hilfe/Komboliste aus Daten; Bots nur bei geänderter Semantik; Pool-Fassung in der Inselparty.
+- **Dateien:** wie K06, zusätzlich `src/matches/games/schulterkampf.tsx` (Hilfe), Unity `FightGame.Arena.cs`, `CameraRig.cs`, Tests `tests/browser/party-session.ts`-Helfer (`toArenaMini`, `participate`).
+- **Wiederverwendung:** K06-Muster, vorhandene Waffen-/Projektilmodelle.
+- **Technische Anforderungen:** Voll/Pool, 2–6 Spieler, Leistung bei 6 Spielern, Sichtgröße ≤ 5 KiB.
+- **Risiken:** Effekt-Überladung bei 6 Spielern; Inselparty-Regressionen.
+- **Abnahme:** Voll/Pool, 2/4/6, Gegenstände, Ring-outs, Gleichstände, Wiederbeitritt, Wechsel Unity→Web; keine Block-/Angriffskonflikte bei ↓ auf Plattformen.
+- **Prüfungen:** `test:rules`, `test:online`, Spuren, Build + Playwright (`match-games`, `unity-match`, `room-session`, Inselparty-Kampffall), U3; manuell 2 Handys + Bots, möglichst 6 Geräte.
+- **Nutzerentscheidungen:** keine neuen.
+- **DoD:** mit U3 gemergt; Konzept, Backlog, Kampfanimationen nachgeführt; `VERIFIED`.
+
+### K08 — Steuerungsoptionen (D-Pad, Spiegelung, Größe)
+
+- **Ziel/Motivation:** D03 belegen statt annehmen; Händigkeit und Daumengröße berücksichtigen.
+- **Abhängigkeiten:** K05; parallel zu K06/K07 möglich.
+- **Schritte:** D-Pad mit 8 Richtungen, Gleiten ohne Loslassen, Konfliktregel (Gegenrichtungen neutral), exakte Einheitsvektoren → gleicher Auflöser wie Stick; zuerst Web-Prototyp, A/B-Test (je Person 10 Wiederholungen: Richtung korrekt, Diagonal-Fehlwahl, ungewollte Sprünge, Angriff aus Bewegung, Wechsel Abwehr/Angriff); bei positivem Ergebnis Unity in U3; Spiegelung links/rechts, Größe/Transparenz mit Kontrastgrenze; lokal gespeichert; Umschalten nur in Pause/Intro mit Neutralisierung.
+- **Dateien:** `src/matches/controls.tsx`, Einstellungen (Web), Unity `Hud.cs`, Tests.
+- **Wiederverwendung:** K05-Gerüst, Richtungsauflöser.
+- **Technische Anforderungen:** keine exklusiven Moves je Eingabeart; Einstellung wirkt nur lokal.
+- **Risiken:** Aufwand ohne Nutzen → Abbruchkriterium nach A/B.
+- **Abnahme:** Stick und D-Pad → gleiche Move-IDs (Szenario); A/B-Protokoll; Einstellung bleibt beim Wiedereintritt.
+- **Prüfungen:** `test:screens`, Build + Playwright, U3; manuell A/B-Test.
+- **Nutzerentscheidungen:** B2, später C4.
+- **DoD:** Ergebnis A/B dokumentiert; D-Pad behalten oder `DEFERRED`.
+
+### K09 — Golden Kombat: Migrationsmatrix und Design Freeze
+
+- **Ziel/Motivation:** Jede Golden-Kombat-Aktion vollständig und freigegeben auf die Zielsteuerung abbilden, bevor Code geändert wird (Schlag/Tritt-Trennung, Strings, Fatalities, Super/Wurf/Ausbrecher).
+- **Abhängigkeiten:** A2; Spezifikation aus K05. Kann parallel zu K06–K08 entstehen.
+- **Schritte:** Inventar aus `ACT`, `MOVE_LIST`, `FATALITIES`, `GK_CMD`, `BOT_STRINGS`, Web-HUD/Move-Panel, `KombatGame.Hud.cs`; Zielabbildung je Fraktion (Entwurf Anhang B); Einstufung erhalten/umgehängt/entfällt mit Begründung; Strings als A-Folgen mit Richtungswechsel; Fatality-Eingaben; Sprung/Ducken; Wurf- und Super-Platz; Ausbrecher; Versionsmischung (alte Werte bleiben gültig oder neue Werte disjunkt); Testliste je Eintrag; Darstellungslücken (Trittclips, Kontaktmarker).
+- **Dateien:** Anhang B dieses Plans (Arbeitsstand); nach Freigabe gültige Regeln ins Konzept.
+- **Wiederverwendung:** Konfliktprüfung über den Richtungsauflöser (zwei Moves für dieselbe Situation = Fehler).
+- **Technische Anforderungen:** keine stille Funktionsstreichung.
+- **Risiken:** Identitätsverlust des Duells → Spieltest mit Legacy-Option.
+- **Abnahme:** jede alte Aktion erreichbar oder ausdrücklich als entfallen freigegeben; automatische Konfliktprüfung ohne Treffer; Nutzerfreigabe.
+- **Prüfungen:** Konfliktprüfung als Skript; Review.
+- **Nutzerentscheidungen:** A2, B6.
+- **DoD:** Freigabe dokumentiert; Status `VERIFIED`.
+
+### K10 — Golden Kombat: Steuerung und Move-Daten
+
+- **Ziel/Motivation:** Golden Kombat auf die Zielsteuerung nach K09 umstellen, ohne Regelverlust.
+- **Abhängigkeiten:** K09, K03, K05; Ereignisse aus K06.
+- **Schritte:** Eingabeauflösung über gemeinsamen Auflöser (Profil Duell); J-Sprung; Strings und Fatalities nach Matrix; Ausbrecher über D; Wurf- und Super-Platz; C#-Port und Generat; Bots (`BOT_STRINGS` → neue Folgen, Fatality, Ausbrecher); Web-HUD und Move-Panel aus Daten; Unity `KombatGame.Hud.cs`; Legacy-Belegung als Option bis C4; Bridge-Wertebereich (`unityWorld.ts`, heute 0–11) nur mit F6 erweitern.
+- **Dateien:** `shared/matches/goldenKombat.ts`, `src/matches/games/goldenKombat.tsx`, `src/matches/unityWorld.ts` (F6), `src/unityMatch.ts`, `KombatSim.cs`, `KombatGame*.cs`, Tests, Fixtures, Konzept.
+- **Wiederverwendung:** Regeln für HP, Runden, Skalierung, Block/Wurf, Super, Ausbrecher, Fatality bleiben (D10).
+- **Technische Anforderungen:** Versionsmischung sicher; JSON-Neustart alter Zustände; Parität.
+- **Risiken:** Bot-Qualität sinkt; Fatality unter Latenz schwerer; Spieler verwechseln alte Belegung.
+- **Abnahme:** jeder K09-Eintrag per Szenario; beide Fraktionen, Runden-/Gleichstandsfälle, Wurf/Ausbrecher/Super, beide Fatalities; Bots kämpfen, blocken, setzen Fatality; TS = C#; Playwright-Fälle angepasst, nicht gelockert.
+- **Prüfungen:** `test:rules`, Spuren + `dotnet`, Build + Playwright (`match-games`, `unity-match`), U4; manuell Spieltest 3 (zwei Handys).
+- **Nutzerentscheidungen:** F6; Freigabe der Matrix aus K09.
+- **DoD:** gemergt mit U4; Konzept, Backlog nachgeführt; `VERIFIED`.
+
+### K11 — Golden Kombat: Darstellung und Trefferqualität
+
+- **Ziel/Motivation:** Golden Kombat erhält das K06-Muster; Unity nutzt die vorhandenen Trittclips statt der Oberschenkel-Prozedur; Kontaktmarker auch für Golden Kombat.
+- **Abhängigkeiten:** K06, K10.
+- **Schritte:** `KombatGame.Views.cs`: `k_kickFront/High/Low` statt `KickAngle`; Kontaktmarker für Golden-Kombat-Moves (eigene Datei im `FightMotion.json`-Muster) und Test wie im Schulterkampf; Stärkeklassen, Trefferstopp, Funken; Ansagen (Los, Runde, K.o., FINISH IT) knapp und außerhalb der Trefferzone; Fatality-Szenen und Reduced-Motion-Endbild unverändert; Web gemäß B7 (2D anpassen oder 3D über `fightWorld.ts`).
+- **Dateien:** Unity `Kombat/KombatGame.Views.cs`, Ressourcen-JSON, `src/matches/games/goldenKombat.tsx` bzw. `fightWorld.ts`, Tests.
+- **Wiederverwendung:** Controller-Zustände `k_kick*`, K06-Klassen, Web-3D des Schulterkampfs.
+- **Technische Anforderungen:** keine prozeduralen Ersatzposen für zentrale Angriffe; gleiche Ereignisse in Web und Unity.
+- **Risiken:** Kontaktpose passt nicht zum Fenster → Marker/Frame-Daten anpassen, nicht Hitbox an Animation koppeln.
+- **Abnahme:** Kontaktpose im aktiven Fenster (Test); Reduced Motion identisch; UnityGames.md ohne Widerspruch.
+- **Prüfungen:** `test:rules`, Build + Playwright, U4; manuell Duell am Handy.
+- **Nutzerentscheidungen:** B7.
+- **DoD:** gemergt mit U4; Doku; `VERIFIED`.
+
+### K12 — Figuren, Animationen, Charakterprofile
+
+- **Ziel/Motivation:** Vollständige Clip-Matrix je freigegebenem Rig; Charaktereigenschaften (D07) erst nach Spieltest-Entscheidung.
+- **Abhängigkeiten:** Inventar jederzeit; Integration nach K07/K11; C2, C3, F5.
+- **Schritte:** Inventar (Clip, Rig, Pfad, Länge, Kontaktmarker, Root Motion, Lizenz) aus `src/figures/combatAnimations.json` und Controllern; Lücken je Rig (Max-Rig 27 Knochen, Mili-Entwürfe nur Admin); fehlende Clips nur bei belegter Lücke über `build-fight-anims.mjs`/`build-combat-library.mjs`; Charakterprofil-Schema (Gewicht, Specials) erst nach C3; Größenbudget.
+- **Dateien:** `docs/minigames/kampfanimationen.md`, Generatoren, GLBs (Web/Unity), Controller.
+- **Wiederverwendung:** 42 Clips je Skelett, Figurengalerie.
+- **Technische Anforderungen:** nur freigegebene Figuren; keine doppelten großen GLBs; Hitboxen nie aus Körpergröße.
+- **Risiken:** Asset-Größe, Retargeting-Aufwand.
+- **Abnahme:** Matrix ohne stille Idle-Ersatzposen für zentrale Angriffe; Budget eingehalten.
+- **Prüfungen:** `figure-gallery.spec.ts`, Kontaktposen-Tests, Unity-Bündel.
+- **Nutzerentscheidungen:** C2, C3, F5.
+- **DoD:** Kampfanimationen aktualisiert; `VERIFIED`.
+
+### K13 — Bots und Balance-Grundlage
+
+- **Ziel/Motivation:** Bots als faire, einstellbare Gegner; reproduzierbare Balance-Kennzahlen statt Gefühl.
+- **Abhängigkeiten:** K07, K10.
+- **Schritte:** Schwierigkeitsparameter (Reaktionszeit, Fehlerrate, Abwehrquote, Kombolänge, Rückkehrqualität), weiterhin nur öffentliche Sicht; Kennzahlen-Skript über gesäte Bot-Partien (Move-Verteilung, Zeit bis K.o., Kombolängen, Kantentode, Fraktionsquoten, Suche nach Endlosketten); Spieltest-Protokoll; Änderungen klein und einzeln.
+- **Dateien:** beide Module + Ports, `scripts/fight-balance.ts` (neu).
+- **Wiederverwendung:** `botMatchInput`, Szenario-Harness.
+- **Technische Anforderungen:** Bots ignorieren nie Stun/Abklingzeiten; keine privaten Eingaben.
+- **Risiken:** Balance nur nach Bot-Quoten → immer mit Menschen gegenprüfen.
+- **Abnahme:** Bots kämpfen, verteidigen, kehren zurück; kein Dauerblock/Spam; Kennzahlen reproduzierbar.
+- **Prüfungen:** `test:rules`, Spuren, Spieltests.
+- **Nutzerentscheidungen:** C1, C5, C7.
+- **DoD:** Konzept (Bots) aktualisiert; `VERIFIED`.
+
+### K14 — Netz- und Fehlerrobustheit
+
+- **Ziel/Motivation:** Online-Qualität belegen: Latenz, Verlust, Wiederbeitritt, Darstellungswechsel, Versionsmischung, Datenmenge.
+- **Abhängigkeiten:** K01; K07/K10 für den Endstand.
+- **Schritte:** Harness-Matrix (0/50/100/150/250 ms, Jitter 0–50 ms, Verlust 0/1/3 % auf dem unzuverlässigen Kanal); Wiederbeitritt (`room-session.spec.ts`), Handy-Hosting (`nearby.spec.ts`), Unity→Web während der Partie, gemischte Darstellungen; älterer Client im Raum; Sichtgröße und Ereignisverlust bei 6 Spielern; optional Web-Vorhersage mit demselben TS-Modul (eigenes Teilpaket nach Messung); Protokoll-/`roomCore`-Änderungen (Ereignisse sofort senden, Kompression, Befehlsliste, Versionsprüfung) nur per ADR mit F4.
+- **Dateien:** Harness, Playwright-Specs, ggf. `src/matches/*`; geschützte Dateien nur mit F4.
+- **Wiederverwendung:** Unity-Vorhersage als Vorbild, `usedA/B/N`-Bestätigung.
+- **Technische Anforderungen:** gleiches Ergebnis auf allen Geräten; Sicherheitsprüfungen nicht lockern.
+- **Risiken:** Grenzen ohne Rollback-Netcode → Erwartungen dokumentieren.
+- **Abnahme:** keine Geister-/Doppelaktionen; kein hängendes Laden/Blocken; Wiederbeitritt und Wechsel behalten den Zustand; Budgets eingehalten.
+- **Prüfungen:** `test:online`, Harness, Playwright `room-session`, `nearby`, `unity-match`; Geräte.
+- **Nutzerentscheidungen:** F4 nur bei Bedarf; C10.
+- **DoD:** Ergebnisse im Gerätetest/UnityGames.md; `VERIFIED`.
+
+### K15 — Geräte, Leistung, Spieltest-Abnahme
+
+- **Ziel/Motivation:** Belege auf echten Handys; Balance-Iteration mit Freunden.
+- **Abhängigkeiten:** K07–K14 (teilweise parallel).
+- **Schritte:** Gerätematrix (Android/iPhone, klein/groß), 2 und 6 Kämpfer, Web und Unity, Bildrate/Frame-Zeit, Eingabe→Bild (Video), Autoritätstakt auf dem Host-Handy, Laden und Buildgröße, 10–15-min-Dauertest; Spieltest (Aufgaben ohne Anleitung, Kombo-Aufgabe); kleine Balance-Schritte.
+- **Dateien:** `docs/minigames/geraetetest.md`, Konzept.
+- **Wiederverwendung:** `?messung`, Gerätetest-Protokoll.
+- **Technische Anforderungen:** Ziele aus Abschnitt 6.2.
+- **Risiken:** Geräte fehlen → offen ausweisen.
+- **Abnahme:** Ziele belegt oder als Blocker dokumentiert.
+- **Prüfungen:** manuell; Protokoll.
+- **Nutzerentscheidungen:** C-Fragen nach Ergebnis.
+- **DoD:** Protokoll vollständig; `VERIFIED`.
+
+### K16 — Umstellung, Doku, Aufräumen
+
+- **Ziel/Motivation:** Kontrollierter Wechsel der Standards; Altpfade erst nach Freigabe entfernen.
+- **Abhängigkeiten:** K15, C4, Nutzerfreigabe.
+- **Schritte:** Standardsteuerung setzen; Legacy-Layout entfernen; Rückweg = Revert-PR; Skill `documentation-audit`; Konzept, UnityGames.md, Kampfanimationen, Backlog, ggf. `designregeln.md` (Freigabe); Plan-Status abschließen; kein Merge während eines Spielabends.
+- **Dateien:** Doku, Altpfade.
+- **Wiederverwendung:** –
+- **Technische Anforderungen:** CI grün, Parität grün.
+- **Risiken:** Verlust alter Funktionen → nur freigegeben.
+- **Abnahme:** keine kritischen Regressionen; Geräte-/Spieltests ehrlich ausgewiesen; Freigabe.
+- **Prüfungen:** volle schnelle CI, Kampf-Playwright, Parität, Gerätetest.
+- **Nutzerentscheidungen:** C4, Merge-Freigabe.
+- **DoD:** Plan auf `VERIFIED`, Doku-Audit ohne offene Widersprüche.
+
+## 5. Entscheidungen und Rückfragen
+
+### 5.1 Zwingend vor der Implementierung
+
+**A1 – Offener PR #106 (Solo offline, Web-Standard, GLB-Pfade)**
+- *V1 zuerst fertigstellen und mergen:* + keine Dauerkonflikte in `shared/party.ts`, GLB-Pfaden und Doku; Offline-Solo verfügbar. − Wartezeit, der Branch-Besitzer muss Konflikte lösen.
+- *V2 schließen/zurückstellen:* + Kampfplan startet sofort. − Offline-Solo fehlt; späterer Rebase größer.
+- *V3 parallel weiterführen:* − Konflikte in fast jedem Paket, unklare Baseline.
+- **Empfehlung V1.**
+
+**A2 – Grundsatz Golden-Kombat-Steuerung**
+- *V1 Duell-Layout bleibt (Schlag, Tritt, Block, Spezial, Super, Wurf), nur gemeinsame Eingabeschicht:* + kaum Risiko, Strings/Fatalities unverändert. − zwei Bedienkonzepte, D02/D13 für Golden Kombat verfehlt, Einstieg bleibt schwer.
+- *V2 Vier Haupttasten + zwei zustandsabhängige Plätze (Wurf, Super):* Tritte über Richtungen, Ausbrecher über D in Trefferstarre, Strings als A-Folgen, Sprung über J. + eine Steuerung für beide Spiele, Kontext eindeutig, weniger Tasten. − Strings, Move-Liste, Bots und Tests neu; Schlag/Tritt als getrennte Tasten entfällt.
+- *V3 Vier Haupttasten + eine X-Taste für Wurf/Super/Ausbrecher:* + am einfachsten. − mehrdeutig (Wurf oder Super bei voller Leiste in Reichweite), Taste wechselt Bedeutung.
+- **Empfehlung V2**, Legacy-Layout als Option bis zum Spieltest (C4); Details in K09 (Entwurf Anhang B). Unterfrage: Sprung nur über J (empfohlen, damit ↑ + A zuverlässig Aufwärtshaken ist) oder zusätzlich Stick hoch (genretypisch, aber Konflikt).
+
+**A3 – Regel für gleichzeitige Treffer**
+- *V1 echter Trade:* beide Treffer gelten gleichzeitig. + einfach, symmetrisch, genretypisch. − Doppel-K.o. braucht Regel.
+- *V2 stärkerer Treffer gewinnt, gleich stark = Trade:* + belohnt schwere Angriffe. − weniger durchschaubar.
+- *V3 Klirren (beide prallen ab, kein Schaden) bei Nahkampf-Gleichstand:* + lesbar, wie Projektil-Zusammenstoß. − neue Effekte, kann Spam belohnen.
+- **Empfehlung V1** in beiden Spielen; Doppel-K.o.: Schulterkampf beide verlieren ein Leben (gleichzeitiges Ausscheiden über die vorhandene Gleichstandsregel), Golden Kombat Runde ohne Sieger nach vorhandener Unentschieden-Logik. Ohne Rückmeldung gilt V1.
+
+**A4 – Parität in der CI**
+- *V1 `dotnet`-Job in `ci.yml`, nur bei Änderungen an Kampfregeln/C# (Pfadfilter):* + Drift fällt sofort auf. − Workflow-Freigabe (F2), zusätzliche Actions-Minuten je betroffenem PR (geschätzt ≈ 1–2 min, nicht gemessen).
+- *V2 Pflicht lokal, Nachweis im PR:* + keine CI-Änderung. − hängt an Disziplin und `dotnet` in der Sitzung.
+- *V3 Generator-/Datenprüfung in `test:rules` (ohne `dotnet`) + V2:* + fängt Datendrift ohne Workflow-Änderung. − Logikdrift bleibt lokal.
+- **Empfehlung V3 sofort, V1 nach Freigabe.**
+
+**A5 – Rollen von Unity und Web**
+- *V1 Unity führt beim Spielgefühl, Web funktionsgleich mit einfacher Umsetzung:* + Aufwand gebündelt, Unity hat Vorhersage und 3D. − Web (mit #106 Standard für Solo offline) wirkt schwächer; jede Iteration braucht eine Unity-Sitzung.
+- *V2 gleichwertig:* + überall gleiches Erlebnis. − doppelter Aufwand für jedes Detail.
+- *V3 Hybrid:* Regeln, Ereignisse und Feel-Daten gemeinsam; Eingabe/HUD zuerst im Web iterieren (schnell, testbar ohne Unity-Sitzung), 3D-Trefferqualität in Unity in Bündeln; Web erhält dieselben Ereignisse mit einfacher Umsetzung; Web-Vorhersage optional nach Messung (K14).
+- **Empfehlung V3.**
+
+**A6 – Unity-Arbeitsweise**
+- *V1 Bündel U1–U4 an Meilensteinen, Regeländerungen erst mit passendem Build mergen:* + wenige Sitzungen/Anmeldungen, wenige 15-MiB-Builds im Repo. − Regeländerungen warten.
+- *V2 Unity nach jedem Paket:* + sofort konsistent. − viele Sitzungen, Repo wächst schnell.
+- *V3 Regeln ohne Unity-Build mergen:* − falsche Unity-Vorhersage online, Unity-Test mit alten Regeln.
+- **Empfehlung V1**; je Bündel ist die Person für den Unity-Anmeldelink (≈ 10 min gültig) erreichbar.
+
+### 5.2 Während der Prototypentwicklung
+
+| ID | Frage | Varianten | Empfehlung |
+|---|---|---|---|
+| B1 | Stickart (K05) | schwebend wie Unity / fest wie Web | schwebend in der linken Hälfte, Ruheposition sichtbar |
+| B2 | D-Pad weiterführen (K08) | behalten als Option / verwerfen | nach A/B-Test; Stick bleibt Standard |
+| B3 | Online-Trefferrückmeldung (K06) | nur autoritativ / vorhergesagter Kontaktfunke für eigene Angriffe | Funke + Schwung vorhergesagt, Schaden/Ton/K.o. autoritativ – nach Messung |
+| B4 | Trefferstopp (K06) | nur Darstellung / mechanisch in den Regeln (synchron, verlängert Kombofenster) | zuerst Darstellung; mechanisch nur, wenn Treffer-Bestätigung zu schwer ist |
+| B5 | Laderichtung Spezial (K07) | beim Loslassen (heute) / beim Drücken | heute beibehalten, Richtung anzeigen |
+| B6 | Golden-Kombat-Matrix (K09) | Entwurf Anhang B / Änderungen | Entwurf prüfen und freigeben |
+| B7 | Golden-Kombat-Web (K11) | 2D behalten / 3D über `fightWorld.ts` | 3D, wenn Web-Leistung auf Handys reicht; sonst 2D |
+| B8 | Lage der Plätze X/Super (K05/K10) | Daumenbogen-Varianten | nach Handytest |
+
+### 5.3 Später anhand von Spieltests
+
+C1 Balance (Schaden, Rückstoß, Frame-Daten, Schild/Ausweichen) · C2 Fraktionen vs. Figuren mit Profil („Figuren statt Fraktionskostümen“) · C3 Charakter-Archetypen und welche Figuren eigene Specials erhalten · C4 Standardsteuerung und Abschaltung des Legacy-Layouts · C5 Bot-Schwierigkeit und Standard · C6 Kamera/HUD-Dichte bei 6 Spielern · C7 Kombo-Skalierung, Jonglier-Grenzen, Ausbrecher-Kosten · C8 öffentlicher Übungsmodus · C9 Puffer- und Cancel-Fenster · C10 Ausgleich des Host-Vorteils im Handy-Hosting (z. B. Eingabeverzögerung für den Host), nur bei Bedarf.
+
+### 5.4 Durch den Agenten entscheidbar (im PR begründen)
+
+Datei- und Modulstruktur, Szenario- und Digestformat, Generatorformat, Overlay-Gestaltung, Startwerte Totzone/Hysterese/Überblendung innerhalb der genannten Bereiche, Reihenfolge gleichzeitiger Drücke (mit Test), Ankunftszeit-Platzierung (K02, nach Messung), Ereignisform innerhalb von F1, Pooling, Testaufteilung, Doku-Ort gemäß Zuständigkeit, Entfernen toten Codes nach bestandener Parität.
+
+### 5.5 Freigaben für geschützte Bereiche
+
+| ID | Was | Wann |
+|---|---|---|
+| F1 | Additive, optionale Felder im Match-Zustand der Kampfspiele (Ereignisse: Angreifer, Ziel, Move, Kontaktpunkt, Stärke; Trainingsoption) – Inhalt von `party:match`, kein neuer Nachrichtentyp | vor K04/K06 |
+| F2 | `.github/workflows/ci.yml`: `dotnet`-Paritätsjob mit Pfadfilter | K01 (A4) |
+| F3 | `designregeln.md`: Golden Kombat als Querformat-Ausnahme nachtragen | K00 |
+| F4 | Protokoll/`roomCore`/Sitzung (z. B. Ereignisse sofort senden, Befehlsliste je Paket, Versionsprüfung) – nur per ADR | bei Bedarf, K14 |
+| F5 | Figurenfreigabe für figurbezogene Specials/Clips | K12 |
+| F6 | Unity-Bridge: Befehlswerte außerhalb 0–11 für Golden Kombat | K10 |
+
+Keine neuen Abhängigkeiten geplant (D12).
+
+## 6. Prüf- und Abnahmesystem
+
+### 6.1 Prüfungen je Änderungsart
+
+| Änderung | Pflicht |
+|---|---|
+| Regeln, Daten, Bots | `npm run test:rules` (inkl. Digests, Datenprüfung, Generator `--check`); Spuren + `dotnet` beider Spiele |
+| Client-Senden, Raum | `npm run test:online`; Netz-Harness; bei Sitzung `room-session.spec.ts`, Handy-Host `nearby.spec.ts` |
+| Web-Ansicht/Bedienung | `npm run build`, `npm run test:screens`, `npm run test:browser -- tests/browser/match-games.spec.ts -g "<Spiel>"` |
+| Unity | Bündel: Kompilierung, Build gemäß UnityGames.md, `unity-match.spec.ts`-Kampffälle, Testansicht am Handy |
+| Inselparty-Pool | Inselparty-Kampffall über `toArenaMini`/`participate` |
+| Darstellung | Reduced Motion mit identischem Zustand, Ton aus, Querformat-Drehung, Safe Areas |
+
+Ausführliche Browser-CI nur auf ausdrücklichen Wunsch; sonst betroffene Fälle lokal.
+
+### 6.2 Zielwerte (Arbeitshypothesen, in K00/K15 kalibrieren)
+
+| Kennzahl | Ziel | Baseline/Quelle |
+|---|---|---|
+| Bildrate, Frame-Zeit, Rundlauf | gemäß [Gerätetest](geraetetest.md) (≥ 50 FPS, P95 ≤ 25 ms, RTT ≤ 150 ms) | Protokoll leer |
+| Eingabe → sichtbarer Schwung | Median ≤ 50 ms, P95 ≤ 100 ms | in K00 messen |
+| Autorität je 50-ms-Takt | Container P95 ≤ 2 ms bei 6 Spielern; Host-Handy P95 ≤ 10 ms | 0,97 ms Container |
+| Sicht je Gerät und Takt | Schulterkampf 6 Spieler ≤ 5 KiB, Golden Kombat ≤ 2 KiB | 4,2 / 1,5 KiB |
+| Unity-Build | + ≤ 0,5 MiB je Bündel ohne Freigabe | ≈ 15,2 MiB |
+| Parität | 100 % diskret, Toleranzen unverändert | bestanden (Bot-Spuren) |
+| Fairness | Ergebnis unabhängig von der Spielerreihenfolge in allen Szenarien | BF1 offen |
+| Befehle | kein verfälschter Wert; Verlust nur verzögert | BF2 offen |
+| Eingabequalität | ≥ 95 % gewollte Richtungsaktionen in der Übungsfolge, Stick und D-Pad getrennt | – |
+
+Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Methode. Fehlender Zugang wird als offen ausgewiesen, nie als bestanden.
+
+## 7. Risiken (priorisiert)
+
+| Rang | Risiko | W | A | Frühindikator | Gegenmaßnahme | Paket |
+|---|---|---|---|---|---|---|
+| 1 | TS/C# driften (Tabellen doppelt, Parität nicht in CI, nur Bot-Spuren) | hoch | hoch | Korrekturen der Unity-Vorhersage, Spuren-Fehler | Szenario-Parität, Generator, CI-Job, Kopplungsregel | K01, K03, A4 |
+| 2 | Golden-Kombat-Umstellung verliert Funktionen/Identität; ältere Clients senden alte Belegung | mittel–hoch | hoch | Matrix-Lücken, Bot-Fehlverhalten | Matrix mit Freigabe, disjunkte Werte, Legacy-Option, Tests je Eintrag | K09, K10 |
+| 3 | Unity-Engpass: Sitzungen mit Anmeldung, 15-MiB-Builds, veraltete Builds | hoch | mittel–hoch | Regel-PRs warten, Repo-Größe | Bündel U1–U4, Web-first-Iteration | A6, D18 |
+| 4 | Online-Timing (50-ms-Takt, Zusammenlegen, Verwerfen < 25 ms, unzuverlässiger Kanal, späte Rückmeldung) begrenzt „präzises Timing“ | hoch | mittel–hoch | Spieler melden „verschluckte“ Eingaben | K02, Harness, Messung; Grenzen ohne Rollback dokumentieren | K02, K14 |
+| 5 | Keine Gerätedaten → Layout/Feel nach Emulator entschieden | hoch | mittel | leeres Protokoll | Geräte-Baseline in K00, Spieltests je Meilenstein | K00, K15 |
+| 6 | Fairness-Korrektur ändert Spielgefühl/Balance | mittel | mittel | mehr Doppeltreffer | Charakterisierung, Regel im Konzept, Spieltest | K02 |
+| 7 | Gemeinsamer Kern wird überkomplex | mittel | mittel | Bausteine mit Sonderfällen je Modul | nur Bestandsverhalten, keine Engine, YAGNI | K03 |
+| 8 | Datenmenge: Handy-Host mit 6 Spielern ≈ 425 KiB/s Upload, neue Felder kommen hinzu | mittel | mittel | Sicht > 5 KiB, Ruckler am Host | Budget je PR messen, Kompression/Delta nur per F4 | K06, K14 |
+| 9 | Parallelarbeit kollidiert (#106, gemeinsame Einstiegsdateien) | mittel | mittel | Merge-Konflikte | A1, kleine PRs, `origin/main` einmischen | alle |
+| 10 | Neue Zustandsfelder brechen Prüfpunkt/Neustart laufender Partien | niedrig–mittel | mittel | JSON-Neustart-Test rot | Standardwerte für fehlende Felder, Neustart-Tests | K02–K10 |
+| 11 | Clip-/Rig-Lücken, Kontaktpose passt nicht | mittel | niedrig–mittel | Idle-Ersatzposen | Clip-Matrix, Kontakt-Tests | K11, K12 |
+| 12 | Ereignisse gehen bei 6 Spielern verloren (Puffer 12, Sicht 6) | niedrig–mittel | niedrig–mittel | fehlende Töne/Effekte | Messung, Puffer im Rahmenwerk anpassen | K07 |
+| 13 | Effekte stören Reduced Motion oder Leistung | niedrig | mittel | Frame-Spitzen | Pooling, Reduced-Motion-Tests | K06 |
+| 14 | Mehr CI-Minuten | niedrig | niedrig | Laufzeit | Pfadfilter | A4 |
+| 15 | Host-Vorteil im Handy-Hosting | hoch (strukturell) | niedrig–mittel | Duell-Ergebnisse | dokumentieren, ggf. C10 | K14 |
+
+## 8. Empfohlene Reihenfolge
+
+| Meilenstein | Pakete | Unity | Ergebnis | Richtwert |
+|---|---|---|---|---|
+| M0 Klärung | K00 | – | Entscheidungen, Baseline, Geräte-Baseline | 1 Sitzung + Gerätetermin |
+| M1 Fundament | K01 → K02, K03 | U1 | faire Trades, sichere Befehle, eine Datenquelle | 4–6 Sitzungen |
+| M2 Gefühl Schulterkampf | K04 → K05 → K06 | U2 | Training, neue Eingabeschicht, Vertical Slice; **Spieltest 1** | 4–6 Sitzungen |
+| M3 Schulterkampf fertig | K07, K08 (parallel) | U3 | vollständiges Spiel, D-Pad-Ergebnis; **Spieltest 2** | 3–5 Sitzungen |
+| M4 Golden Kombat | K09 (ab M2 parallel) → K10 → K11 | U4 | neue Duellsteuerung, echte Tritte; **Spieltest 3** | 5–7 Sitzungen |
+| M5 Breite und Abnahme | K12, K13, K14, K15 → K16 | bei Bedarf | Figuren, Bots, Netz, Geräte, Umstellung | 6–9 Sitzungen |
+
+- Parallel möglich: K09 (reine Doku) ab M2; Clip-Inventar aus K12 jederzeit; Harness-Messungen aus K14 ab K01.
+- Kritischer Pfad: K00 → K01 → K02 → K03 → K05 → K06 → K07; Golden Kombat hängt zusätzlich an A2/K09.
+- Unity-Bündel: **U1** = K02 + K03 (+ Trainingspartner/`?debug=1` aus K04), **U2** = K05 + K06 (HUD, Trefferstopp, Effekte), **U3** = K07 + K08 (D-Pad nur bei positivem A/B), **U4** = K10 + K11 (+ Clips aus K12). U2 und U3 lassen sich zusammenlegen, wenn Eingabe und HUD vorher im Web ausreichend erprobt sind.
+- Kein Merge während eines Spielabends; nach jedem Meilenstein Kurzbericht und Statusupdate.
+
+## 9. Arbeitsprotokoll für Agenten
+
+1. **Start:** `origin/main` holen, Statustabelle lesen, nächstes freies Paket mit erfüllten Abhängigkeiten und Freigaben wählen; geänderte Nutzerentscheidungen oder Repo-Stände gegen den Plan prüfen, Konflikte melden.
+2. **Branch:** `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `origin/main`; getrennte Worktrees bei parallelen Sitzungen; nie fremde Branches umschreiben.
+3. **Ablauf:** betroffene Dateien lesen → Charakterisierung/Digests → Änderung TS + C# → Generator/Tests → Diff prüfen → Doku im zuständigen Dokument → Statuszeile hier.
+4. **Unity:** C#-Quellen dürfen ohne Unity geändert und per `dotnet` geprüft werden; Merge von Regeländerungen erst im Bündel mit Build (Kopplungsregel).
+5. **Stopp:** vor geschützten Änderungen ohne Freigabe, vor Nutzerentscheidungen; dann unabhängige freigegebene Arbeit fortsetzen.
+6. **Übergabe:** Ziel/Ergebnis, Branch/Commit/PR, geänderte Dateien, Prüfungen mit Ergebnis (ausgeführt/nicht ausgeführt), Messwerte, offene Punkte, nötige Entscheidung, nächstes Paket. Keine erfundenen Tests, keine angeblich laufende Hintergrundarbeit.
+
+**Startauftrag für die nächste Sitzung (nach Freigabe):**
+
+```text
+Lies AGENTS.md, UnityGames.md, docs/minigames/kampfsystem-plan.md und
+docs/minigames/kampfsystem-audit.md vollständig. Arbeite das nächste freie Paket der
+Statustabelle ab (zuerst K00), beachte die dort eingetragenen Entscheidungen und
+Freigaben, ändere TS und C# gemeinsam, halte die Kopplungsregel für Unity ein und
+aktualisiere am Ende die Statuszeile mit Nachweisen. Geschützte Bereiche nur mit
+eingetragener Freigabe; bei offenen Entscheidungen stoppen und berichten.
+```
+
+## Anhang A – Änderungen gegenüber v0.1
+
+| Bereich | v0.1 | v0.2 | Grund |
+|---|---|---|---|
+| Ausgangslage | Teilinspektion | vollständige Ist-Analyse mit Messungen und Testläufen | Auftrag P00 vorgezogen |
+| Neue Pakete | – | K02 Fairness/Transport | belegte Fehler BF1–BF3 betreffen beide Spiele sofort |
+| Paketschnitt | P01 Design Freeze für alles | Schulterkampf-Spezifikation in K05; Golden-Kombat-Matrix als eigenes K09 | Schulterkampf ist schon fast Zielsteuerung |
+| Combat Core (P03) | gemeinsame Funktionen, Schema, Contracts, Profile | Generator TS→C# + kleine Bausteine, keine Engine | größter Hebel ist Datendrift; Überkomplexität vermeiden |
+| Playground (P04) | eigene Dev-Arena | Trainingsmodus im bestehenden Spiel über Entwicklerwege | keine dritte Simulation |
+| Vertical Slice (P05) | beide Regelprofile im Playground | im echten Schulterkampf, Web + Unity | weniger Doppelarbeit |
+| P06 Movefamilien | eigenes Paket | in K07 (Schulterkampf) und K10 (Golden Kombat) | Familien hängen am Spiel |
+| Bots (P11) | spät | Bots wandern mit jeder Belegungsänderung; K13 nur Schwierigkeit/Balance | Pool-Spiele brauchen jederzeit Bots |
+| Netz (P12) | spät | Harness in K01, Korrekturen in K02, Abnahme K14 | Fehler früh belegt |
+| Geräte (P13) | spät | Baseline in K00, Spieltests je Meilenstein | Entscheidungen brauchen Daten |
+| Eingabevertrag | neues semantisches Frame-/Eventmodell | `MatchInput` bleibt (D15), Sendelogik korrigiert | keine Protokolländerung nötig; Versionsmischung |
+| Parität | Traces erweitern | Szenario-Parität, Generator-Check in `test:rules`, CI-Job zur Freigabe | Parität lief nur lokal und nur mit Bots |
+| Unity | nicht berücksichtigt | Bündel U1–U4, Kopplungsregel | Unity braucht Sitzung mit Anmeldung, Build ≈ 15 MiB |
+| Zielwerte | 60 FPS, P95 ≤ 33 ms, Host-Takt ≤ 15 ms | Zielwerte des Gerätetests; Host-Takt nach Messung enger; Datenbudget neu | eine Quelle; Autorität gemessen unkritisch, Datenmenge relevanter |
+| Neue Anforderungen | – | Versionsmischung, Prüfpunkt/Neustart, Ereignisanreicherung, Host-Vorteil, Golden Kombat quer in Designregeln | im Audit gefunden |
+| Entscheidungen | E1–E4 | A1–A6, B1–B8, C1–C10, Agent-Liste, Freigaben F1–F6 | Vorgabe des Auftrags |
+| Beibehalten | Leitplanken, Statuswerte, Charakterisierung zuerst, SK vor GK, kein Big Bang, keine Haptik/Zeitlupe | unverändert | bewährt |
+
+## Anhang B – Entwurf Golden-Kombat-Zielbelegung (zur Prüfung in K09)
+
+| Eingabe | Garde | Schatten | heute |
+|---|---|---|---|
+| A | Kettenstart (S1) | Kettenstart (S1) | Schlag |
+| A, A, A | Goldkette (Abschluss mit Tritt T1, stößt weg) | Rauchstoß | Schlag · Schlag · Tritt bzw. Schlag · Schlag · Schlag |
+| → A (→ A, A) | Vorwärtsschlag FS (Hammerfaust: Überkopf, dann Stoß) | Vorwärtsschlag FS | → Schlag |
+| ↗ A | Vorwärtstritt FT | Vorwärtstritt FT | → Tritt |
+| ← A (← A, A) | Rückwärtsschlag BS | Nachtsichel (BT, zweiter Tritt Überkopf) | ← Schlag / ← Tritt |
+| ↑ A | Aufwärtshaken (DS) | Aufwärtshaken (DS) | ↓ Schlag |
+| ↓ A | Fußfeger (DT, tief) | Schienbeintritt (DT, tief) | ↓ Tritt |
+| Luft A / Luft ↓ A | JS / JT | JS / JT | Sprung + Schlag / Tritt |
+| S / ↓ S / ← S | Goldtaler / Kronensturz / Goldschild | Schattenklinge / Schattenschritt / Sichelrutsch | Spezial / ↓ / ← Spezial |
+| → S, ↑ S | frei (spätere Figuren-Specials, C3) | frei | – |
+| J | Sprung (neutral/vor/zurück) | Sprung | Stick hoch |
+| D halten / in Trefferstarre | Block hoch, mit ↓ tief / Ausbrecher (≥ 50) | gleich | Block halten / Block tippen |
+| X (in Reichweite) | Wurf | Wurf | Wurf-Taste |
+| Super (volle Leiste) | Goldene Faust | Tausend Schatten | Super-Taste |
+| FINISH IT | vor, vor, runter + A (≤ 1,9 m) | zurück, runter, zurück + S (≥ 3 m) | … + Schlag / … + Tritt |
+
+Offene Punkte für K09: weitere Ketten je Fraktion (Kronenbrecher, Schattenwirbel) als Richtungswechsel am Cancel-Fenster, je Fraktion entfällt ein Rückwärtsangriff (BT bzw. BS), Bot-Folgen, Move-Panel-Texte, Legacy-Belegung parallel.
