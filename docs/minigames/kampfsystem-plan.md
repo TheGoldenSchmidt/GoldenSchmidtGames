@@ -1,6 +1,6 @@
 # Kampfsystem-Masterplan (v0.2)
 
-**Status:** In Umsetzung, Paket K00. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), nächstes Paket K01. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
 **Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
 **Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
 
@@ -90,7 +90,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 
 | ID | Paket | Abhängig | Status | Entscheidungen/Freigaben | Unity | PR/Nachweis |
 |---|---|---|---|---|---|---|
-| K00 | Baseline und Klärung | – | IN_PROGRESS | A1–A6 entschieden; F3 erteilt und umgesetzt | – | Prüfläufe: [Ist-Analyse 9](kampfsystem-audit.md#9-tests-und-abdeckung); offen: Merge von #106, endgültige Baseline; Geräte zurückgestellt |
+| K00 | Baseline und Klärung | – | IMPLEMENTED_UNVERIFIED | A1–A6 entschieden; F1–F3 erteilt, F3 umgesetzt | – | Baseline `43a8424`, Prüfläufe: [Ist-Analyse 9](kampfsystem-audit.md#9-tests-und-abdeckung); Geräte zurückgestellt |
 | K01 | Charakterisierung und Prüfharness | K00 | TODO | A4 entschieden, F2 erteilt | – | |
 | K02 | Fairness und Eingabetransport | K01 | TODO | A3 | U1 | |
 | K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | TODO | – | U1 | |
@@ -110,7 +110,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 
 Entschieden: A1–A6 ([Abschnitt 5.1](#51-zwingend-vor-der-implementierung)). Erteilt: F1–F3 ([Abschnitt 5.5](#55-freigaben-für-geschützte-bereiche)). Offen: B1–B8, C1–C10, F4–F6. Die Geräte-Baseline (K00, Schritt 5) ist auf Wunsch zurückgestellt.
 
-Baseline-Commit: vorläufig `819cfbe` (`main` ohne #106). Dort sind alle Prüfläufe grün, nachdem der Golden-Kombat-Webfall die Web-Variante festlegt (Testfehler, kein Spielfehler); Ergebnisse in der [Ist-Analyse](kampfsystem-audit.md#9-tests-und-abdeckung). Nach dem Merge von #106 (A1) wird der Merge-Commit als endgültige Baseline eingetragen und die Prüfkette wiederholt.
+Baseline-Commit: `43a8424` (`main` mit #106), geprüft zusammen mit der Testkorrektur aus K00: Der Golden-Kombat-Webfall legt jetzt die Web-Variante fest (Testfehler, kein Spielfehler). Ergebnisse, Umgebung und die eine bekannte Zeitüberschreitung im Container stehen in der [Ist-Analyse](kampfsystem-audit.md#9-tests-und-abdeckung).
 
 ## 4. Arbeitspakete
 
@@ -122,7 +122,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Abhängigkeiten:** keine.
 - **Schritte:**
   1. Entscheidungen A1–A6 und Freigabe F3 einholen (F1/F2 möglichst gleich mit); Ergebnis in Abschnitt 1/5 eintragen.
-  2. PR #106 gemäß A1 abschließen (Besitzer des Branches löst Konflikte); danach Baseline-Commit in Abschnitt 3 eintragen.
+  2. PR #106 gemäß A1 abschließen (Konflikte mit `main` lösen, mergen); danach Baseline-Commit in Abschnitt 3 eintragen.
   3. Auf dem Baseline-Commit: `npm ci`, `npm run build`, `npm run test:rules`, `npm run test:online`, `npm run test:screens`; Spuren + `dotnet` für beide Spiele ([UnityGames.md](../../UnityGames.md#prüfungen)); Playwright nur Kampffälle: `npm run test:browser -- tests/browser/match-games.spec.ts tests/browser/unity-match.spec.ts -g "Schulterkampf|Golden Kombat"`.
   4. Messwerte der Ist-Analyse wiederholen (Autoritätskosten, Sichtgröße, Build-/GLB-Größen) und eintragen.
   5. Geräte-Baseline: je Spiel eine Runde Web und Unity auf mindestens einem Android- und einem iPhone-Gerät mit `?messung`; Zeile im Gerätetest-Protokoll; Eingabe→Bild per Hochgeschwindigkeitsvideo (Kamera des Handys) für Angriff und Sprung.
@@ -135,7 +135,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** automatisiert s. Schritt 3; manuell Geräterunde.
 - **Nutzerentscheidungen:** A1–A6, F3.
 - **DoD:** Doku-PR gemergt; Status `VERIFIED` (ohne Geräte: `IMPLEMENTED_UNVERIFIED` mit Vermerk).
-- **Stand:** Schritt 1 erledigt (A1–A6 entschieden, F1–F3 erteilt). Schritte 3 und 4 auf der vorläufigen Baseline erledigt; dabei wurde der Golden-Kombat-Webfall korrigiert (legt jetzt die Web-Variante fest). Schritt 6 erledigt, einschließlich `designregeln.md` (F3). Schritt 2: Die Konflikte von #106 sind auf dem PR-Branch gelöst ([Ist-Analyse](kampfsystem-audit.md#10-dokumentation-offene-aufgaben-werkzeuge)); offen sind der Merge nach `main` und danach Schritt 3 auf der endgültigen Baseline. Schritt 5 (Geräte) ist auf Wunsch zurückgestellt; K00 schließt deshalb mit `IMPLEMENTED_UNVERIFIED`.
+- **Stand:** `IMPLEMENTED_UNVERIFIED`. Schritte 1–4 und 6 sind erledigt: A1–A6 entschieden, F1–F3 erteilt; #106 ist mit gelösten Konflikten in `main` (`43a8424`); Prüfkette und Messwerte liegen für diese Baseline vor; der Golden-Kombat-Webfall ist korrigiert; die Doku-Korrekturen sind eingetragen, einschließlich `designregeln.md` (F3). Schritt 5 (Geräte) ist auf Wunsch zurückgestellt und wird spätestens vor Spieltest 1 nachgeholt (Risiko 5).
 
 ### K01 — Charakterisierung und Prüfharness
 
@@ -208,7 +208,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
   2. Start nur über Entwicklerwege: Unity-Testansicht (`view "unity"`, lokale C#-Fassung) und Web-Solo für `canDevelop`.
   3. Web-Overlay: Körperboxen, aktive Trefferkreise, Fenster/Phase, Warteschlange, letzter Kontakt, Richtungssektor, Takt. Unity mit `?debug=1` in U1/U2.
   4. Nur im Training: Zurücksetzen, Prozent/HP setzen, Einzelschritt als Entwicklerwerkzeug (keine Zeitlupe im Spiel).
-- **Dateien:** beide Module + Ports, `src/matches/games/schulterkampf.tsx`, `goldenKombat.tsx`, Solo-Start (nach #106, z. B. `shared/party.ts`, Startoberfläche), Unity `FightGame*.cs`, `KombatGame*.cs`.
+- **Dateien:** beide Module + Ports, `src/matches/games/schulterkampf.tsx`, `goldenKombat.tsx`, Solo-Start (`shared/party.ts`, Startoberfläche), Unity `FightGame*.cs`, `KombatGame*.cs`.
 - **Wiederverwendung:** `botIntent`, `BOT_STRINGS`, URL-Parametermuster (`?messung`, `?ruhig=1`), `canDevelop`, Figurengalerie für Clipvorschau.
 - **Technische Anforderungen:** keine Wirkung auf normale Partien und öffentliche Kataloge; Overlay nur bei Aktivierung; Sicht ohne fremde Geheimnisse.
 - **Risiken:** Option gelangt in normale Partien → Tests auf öffentlichen Wegen; Overlay kostet Bildrate → nur aktiv zeichnen.
@@ -406,11 +406,11 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 
 Alle sechs Punkte sind entschieden; jeweils wurde die Empfehlung übernommen.
 
-**A1 – Offener PR #106 (Solo offline, Web-Standard, GLB-Pfade)**
+**A1 – PR #106 (Solo offline, Web-Standard, GLB-Pfade)**
 - *V1 zuerst fertigstellen und mergen:* + keine Dauerkonflikte in `shared/party.ts`, GLB-Pfaden und Doku; Offline-Solo verfügbar. − Wartezeit, der Branch-Besitzer muss Konflikte lösen.
 - *V2 schließen/zurückstellen:* + Kampfplan startet sofort. − Offline-Solo fehlt; späterer Rebase größer.
 - *V3 parallel weiterführen:* − Konflikte in fast jedem Paket, unklare Baseline.
-- **Entschieden: V1.** Konfliktbefund und Lösungsweg: [Ist-Analyse](kampfsystem-audit.md#10-dokumentation-offene-aufgaben-werkzeuge).
+- **Entschieden: V1, umgesetzt:** #106 ist mit gelösten Konflikten in `main` (`43a8424`).
 
 **A2 – Grundsatz Golden-Kombat-Steuerung**
 - *V1 Duell-Layout bleibt (Schlag, Tritt, Block, Spezial, Super, Wurf), nur gemeinsame Eingabeschicht:* + kaum Risiko, Strings/Fatalities unverändert. − zwei Bedienkonzepte, D02/D13 für Golden Kombat verfehlt, Einstieg bleibt schwer.
@@ -431,7 +431,7 @@ Alle sechs Punkte sind entschieden; jeweils wurde die Empfehlung übernommen.
 - **Entschieden: V3 sofort, V1 erst nach Freigabe F2.**
 
 **A5 – Rollen von Unity und Web**
-- *V1 Unity führt beim Spielgefühl, Web funktionsgleich mit einfacher Umsetzung:* + Aufwand gebündelt, Unity hat Vorhersage und 3D. − Web (mit #106 Standard für Solo offline) wirkt schwächer; jede Iteration braucht eine Unity-Sitzung.
+- *V1 Unity führt beim Spielgefühl, Web funktionsgleich mit einfacher Umsetzung:* + Aufwand gebündelt, Unity hat Vorhersage und 3D. − Web (Standard für Solo offline) wirkt schwächer; jede Iteration braucht eine Unity-Sitzung.
 - *V2 gleichwertig:* + überall gleiches Erlebnis. − doppelter Aufwand für jedes Detail.
 - *V3 Hybrid:* Regeln, Ereignisse und Feel-Daten gemeinsam; Eingabe/HUD zuerst im Web iterieren (schnell, testbar ohne Unity-Sitzung), 3D-Trefferqualität in Unity in Bündeln; Web erhält dieselben Ereignisse mit einfacher Umsetzung; Web-Vorhersage optional nach Messung (K14).
 - **Entschieden: V3.**
@@ -499,7 +499,7 @@ Ausführliche Browser-CI nur auf ausdrücklichen Wunsch; sonst betroffene Fälle
 |---|---|---|
 | Bildrate, Frame-Zeit, Rundlauf | gemäß [Gerätetest](geraetetest.md) (≥ 50 FPS, P95 ≤ 25 ms, RTT ≤ 150 ms) | Protokoll leer |
 | Eingabe → sichtbarer Schwung | Median ≤ 50 ms, P95 ≤ 100 ms | offen (Geräte-Baseline zurückgestellt) |
-| Autorität je 50-ms-Takt | Container P95 ≤ 2 ms bei 6 Spielern; Host-Handy P95 ≤ 10 ms | P95 0,97–1,43 ms Container (3 Läufe) |
+| Autorität je 50-ms-Takt | Container P95 ≤ 2 ms bei 6 Spielern; Host-Handy P95 ≤ 10 ms | P95 0,97–1,43 ms Container (4 Läufe) |
 | Sicht je Gerät und Takt | Schulterkampf 6 Spieler ≤ 5 KiB, Golden Kombat ≤ 2 KiB | 4,2 / 1,5 KiB |
 | Unity-Build | + ≤ 0,5 MiB je Bündel ohne Freigabe | ≈ 15,2 MiB |
 | Parität | 100 % diskret, Toleranzen unverändert | bestanden (Bot-Spuren) |
@@ -521,14 +521,14 @@ Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Metho
 | 6 | Fairness-Korrektur ändert Spielgefühl/Balance | mittel | mittel | mehr Doppeltreffer | Charakterisierung, Regel im Konzept, Spieltest | K02 |
 | 7 | Gemeinsamer Kern wird überkomplex | mittel | mittel | Bausteine mit Sonderfällen je Modul | nur Bestandsverhalten, keine Engine, YAGNI | K03 |
 | 8 | Datenmenge: Handy-Host mit 6 Spielern ≈ 425 KiB/s Upload, neue Felder kommen hinzu | mittel | mittel | Sicht > 5 KiB, Ruckler am Host | Budget je PR messen, Kompression/Delta nur per F4 | K06, K14 |
-| 9 | Parallelarbeit kollidiert (#106, gemeinsame Einstiegsdateien) | mittel | mittel | Merge-Konflikte | A1, kleine PRs, `origin/main` einmischen | alle |
+| 9 | Parallelarbeit kollidiert (parallele PRs, gemeinsame Einstiegsdateien) | mittel | mittel | Merge-Konflikte | kleine PRs, `origin/main` früh einmischen | alle |
 | 10 | Neue Zustandsfelder brechen Prüfpunkt/Neustart laufender Partien | niedrig–mittel | mittel | JSON-Neustart-Test rot | Standardwerte für fehlende Felder, Neustart-Tests | K02–K10 |
 | 11 | Clip-/Rig-Lücken, Kontaktpose passt nicht | mittel | niedrig–mittel | Idle-Ersatzposen | Clip-Matrix, Kontakt-Tests | K11, K12 |
 | 12 | Ereignisse gehen bei 6 Spielern verloren (Puffer 12, Sicht 6) | niedrig–mittel | niedrig–mittel | fehlende Töne/Effekte | Messung, Puffer im Rahmenwerk anpassen | K07 |
 | 13 | Effekte stören Reduced Motion oder Leistung | niedrig | mittel | Frame-Spitzen | Pooling, Reduced-Motion-Tests | K06 |
 | 14 | Mehr CI-Minuten | niedrig | niedrig | Laufzeit | Pfadfilter | A4 |
 | 15 | Host-Vorteil im Handy-Hosting | hoch (strukturell) | niedrig–mittel | Duell-Ergebnisse | dokumentieren, ggf. C10 | K14 |
-| 16 | Mit #106 liegen die Kampf-Animationspakete im PWA-Vorabspeicher (15,2 → 17,8 MiB); jede Clip-Änderung lädt beim App-Update 1,2–1,5 MB je Paket neu | hoch | niedrig | lange App-Updates | Clip-Änderungen je Bündel sammeln, Paketgröße je PR messen | K06, K11, K12 |
+| 16 | Die Kampf-Animationspakete liegen im PWA-Vorabspeicher (17,8 MiB gesamt, davon 2,6 MiB Kampfpakete); jede Clip-Änderung lädt beim App-Update 1,2–1,5 MB je Paket neu | hoch | niedrig | lange App-Updates | Clip-Änderungen je Bündel sammeln, Paketgröße je PR messen | K06, K11, K12 |
 
 ## 8. Empfohlene Reihenfolge
 
