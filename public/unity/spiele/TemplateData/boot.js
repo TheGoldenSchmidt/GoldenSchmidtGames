@@ -1,7 +1,8 @@
 // Starts the Unity build without inline scripts (the app's Content-Security-Policy allows only
 // same-origin script files). Phones render at most at twice the CSS resolution; the render
 // resolution then follows the measured frame rate (dynamic resolution), and a build hidden by the
-// app is parked (its main loop paused) until it is needed again.
+// app is parked (its main loop paused) until it is needed again. A lost WebGL context is reported
+// to the app (which falls back to its web view) and offers a reload instead of a black frame.
 (function () {
   "use strict";
   var boot = document.getElementById("gsg-boot");
@@ -10,11 +11,27 @@
   var fill = document.getElementById("gsg-loading-fill");
   var overlay = document.getElementById("gsg-loading");
   var hint = document.getElementById("gsg-loading-hint");
+  var title = overlay.querySelector(".gsg-loading__title");
   var debug = /[?&]debug=1(&|$)/.test(window.location.search);
+  var embedded = window.parent && window.parent !== window;
 
-  function fail(message) {
+  // Error tafel with a gold reload button (≥ 44 px), so nobody has to find the browser's reload.
+  function showError(heading, message) {
+    overlay.hidden = false;
+    overlay.classList.remove("is-done");
     overlay.classList.add("is-error");
-    hint.textContent = "Unity konnte nicht starten: " + message + " – bitte die Seite neu laden.";
+    title.textContent = heading;
+    hint.textContent = message;
+    if (overlay.querySelector(".gsg-loading__retry")) return;
+    var retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "gsg-loading__retry";
+    retry.textContent = "Neu laden";
+    retry.addEventListener("click", function () { window.location.reload(); });
+    overlay.appendChild(retry);
+  }
+  function fail(message) {
+    showError("Unity konnte nicht starten", message);
   }
 
   if (!window.WebGL2RenderingContext) {
@@ -26,6 +43,14 @@
   var cap = Math.min(window.devicePixelRatio || 1, 2);
   var levels = [cap];
   [1.75, 1.5, 1.25, 1].forEach(function (v) { if (v < cap - 0.05) levels.push(v); });
+  // The last settled step of this device (shared with the app's origin): the next start begins
+  // there instead of stuttering through every higher step again. Probing upwards stays possible.
+  var STORE = "gsg-unity-resolution";
+  var level = 0;
+  try {
+    var stored = parseFloat(window.localStorage.getItem(STORE));
+    if (stored > 0) while (level < levels.length - 1 && levels[level] > stored + 0.01) level++;
+  } catch (e) { /* storage blocked: start at the top */ }
   var config = {
     dataUrl: d.data,
     frameworkUrl: d.framework,
@@ -34,7 +59,7 @@
     companyName: d.company,
     productName: d.product,
     productVersion: d.version,
-    devicePixelRatio: cap,
+    devicePixelRatio: levels[level],
     showBanner: function (message, type) { if (type === "error") fail(message); }
   };
 
@@ -47,7 +72,7 @@
     }).then(function (instance) {
       window.gsgUnity = instance;
       overlay.classList.add("is-done");
-      setTimeout(function () { overlay.hidden = true; }, 400);
+      setTimeout(function () { if (!overlay.classList.contains("is-error")) overlay.hidden = true; }, 400);
       startResolution(instance);
     }).catch(function (message) { fail(String(message)); });
   };
@@ -85,21 +110,23 @@
   });
 
   // Dynamic resolution: the frame interval of the page (requestAnimationFrame) shows whether the
-  // phone keeps up. Median over 2 s above 24 ms (below ~42 fps) → one step lower; three good windows
-  // in a row (median below 18 ms) → one step higher, unless that step already failed twice.
+  // phone keeps up. Median over 2 s above 24 ms (below ~42 fps) → one step lower, above 40 ms
+  // (below 25 fps) two steps; three good windows in a row (median below 18 ms) → one step higher,
+  // unless that step already failed twice. The settled step is remembered for the next start.
   // Only while visible and running; hitches over 250 ms (scene loads, tab switches) are skipped.
-  var level = 0, samples = [], windowStart = 0, last = 0, quietUntil = 0, good = 0, failures = {};
+  var samples = [], windowStart = 0, last = 0, quietUntil = 0, good = 0, failures = {};
   function resetSamples(quiet) { samples = []; windowStart = 0; last = 0; good = 0; quietUntil = performance.now() + quiet; }
   function setLevel(instance, next) {
     level = next;
     config.devicePixelRatio = levels[level];
     if (instance.Module) instance.Module.devicePixelRatio = levels[level];
     window.gsgResolution = { ratio: levels[level], level: level, levels: levels.slice() };
+    try { window.localStorage.setItem(STORE, String(levels[level])); } catch (e) { /* not remembered */ }
     resetSamples(1000);
     if (debug) console.log("[GSG] Renderauflösung ×" + levels[level]);
   }
   function startResolution(instance) {
-    window.gsgResolution = { ratio: levels[0], level: 0, levels: levels.slice() };
+    window.gsgResolution = { ratio: levels[level], level: level, levels: levels.slice() };
     resetSamples(3000);
     if (levels.length < 2) return;
     function frame(now) {
@@ -117,7 +144,7 @@
       samples = []; windowStart = now;
       if (median > 24 && level < levels.length - 1) {
         failures[level] = (failures[level] || 0) + 1;
-        setLevel(instance, level + 1);
+        setLevel(instance, Math.min(levels.length - 1, level + (median > 40 ? 2 : 1)));
       } else if (median < 18 && level > 0) {
         good += 1;
         if (good >= 3 && (failures[level - 1] || 0) < 2) setLevel(instance, level - 1);
@@ -125,6 +152,16 @@
     }
     requestAnimationFrame(frame);
   }
+
+  // Lost WebGL context: phones drop it under memory pressure or after the browser was in the
+  // background (iOS Safari in particular). Unity cannot restore it and would stay black for the
+  // rest of the visit. The app's match frame hears it at once (web view for this match, fresh frame
+  // for the next one); on its own (test area, Roll It Up! board) the tafel offers a reload.
+  canvas.addEventListener("webglcontextlost", function () {
+    if (debug) console.log("[GSG] WebGL-Kontext verloren");
+    if (embedded) window.parent.postMessage({ source: "gsg-unity", payload: { type: "error", kind: "context", text: "WebGL-Kontext verloren" } }, window.location.origin);
+    showError("Grafik unterbrochen", "Der Browser hat die 3D-Grafik zurückgesetzt.");
+  });
 
   // Keep the page from scrolling or zooming under the fingers.
   document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
