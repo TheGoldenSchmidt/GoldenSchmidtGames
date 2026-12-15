@@ -253,6 +253,7 @@
 .gsg-row__dot {
     width: 16px;
     height: 16px;
+    flex-shrink: 0;
     border-radius: 8px;
     border-width: 2px;
     border-color: rgb(36, 19, 63);

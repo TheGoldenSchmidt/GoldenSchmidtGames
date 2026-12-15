@@ -26,6 +26,7 @@ Android und iPhone, möglichst älteres Gerät; sechs für Volllast. Je relevant
 | Neon Pong | Schräge/schnelle Bälle treffbar, kein Flackern; knapp verpasste Bälle noch rettbar, weit verfehlte gehen durch |
 | Bumper Mayhem | Item-Kisten erkennbar, Ölfleck/Schockwelle verständlich, Riesenauto-Größe |
 | Neon Racer | Lenkrad und Pedale mit zwei Daumen, Item-Knopf, Lesbarkeit bei voller Fahrt; Kippen: gedrehtes Querformat in der installierten App, Safe Areas, Freigabe (iOS), Lenkrichtung, „Lenkrad ausrichten“, Pfeil-Rückfall |
+| Golden Kombat | Gedrehtes Querformat, Safe Areas, Daumenbogen (Schlag/Tritt/Block/Spezial/Super/Wurf) ohne Verdecken der Kämpfer, Kombos im Takt, Block halten, Fatality-Eingabe, Fraktionswahl |
 | Vollbild | HUD lesbar und nicht über wichtigen Spielteilen, Menü „⋯“ (Aufgeben/Übung), Notch/Home-Leiste, Verbindungshinweis |
 | Tower Survival / Schneeballschlacht | Survival-Tempo gegen Ende; Schneeball: Startkamera Richtung Mitte, Zielring, Antippen-Wurf, Antippen-Formen, 3D-Leistung mit sechs Figuren |
 | Fallklappen / Windkanal / Glibberflut | Dauer und Schwierigkeit der verlängerten Läufe, Glibber gegen Ende; Serpentinen: Kamera an den Ecken, Kanten mit getimtem Festhalten; Wind: Streifen und Vorwarnung erkennbar |

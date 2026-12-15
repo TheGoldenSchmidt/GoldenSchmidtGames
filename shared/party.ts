@@ -440,7 +440,8 @@ function rewardMini(g:PartyGame,now:number){
     c.history.push({ miniId: m.id as PlayableMiniId, winnerIds, bets: { ...c.bets }, points });
     if (g.round === c.rounds) {
       const best = Math.max(...Object.values(c.scores));
-      g.winners = g.mode === "free-minigame" || g.mode === "schulterkampf" ? winnerIds : g.players.filter(p => c.scores[p.id] === best).map(p => p.id);
+      // Only the bet competition adds up points; single-match modes take the match winners.
+      g.winners = g.mode !== "goldenschmidt" ? winnerIds : g.players.filter(p => c.scores[p.id] === best).map(p => p.id);
       phase(g, "finished", now);
     } else phase(g, "mini-result", now);
     return;
