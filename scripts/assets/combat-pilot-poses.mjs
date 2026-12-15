@@ -111,9 +111,9 @@ const ldRise = { ...GUARD, "Hips.p": [0, -.13, .01], "Spine.r": [10, -5, 0], "He
 // line. The rear fist stays at the chin, the follow-through carries past the centre.
 const hookLoad = { ...GUARD, "Hips.p": [.03, -.13, .01], "Hips.r": [0, 2, -4], "Spine.r": [9, 4, -4], "Head.r": [5, -6, 3],
   ...L(48, 104, 66, 4), ...R(54, 118, 80, 34) };
-const hookHit = { ...GUARD, ...leadPivot(-46, .025, -32), "Hips.p": [.01, -.125, .035], "Hips.r": [0, -32, 0], "Spine.r": [8, -23, 1], "Chest.r": [2, -10, 0],
-  "Head.r": [6, 60, -2], "ShoulderL.r": [0, -12, 12], ...L(10, 120, 4, -30), ...R(64, 122, 80, 44), ...rearBall(.02, -10) };
-const hookThrough = { ...hookHit, ...leadPivot(-52, .025, -38), "Hips.r": [0, -38, 1], "Spine.r": [9, -26, 2], "Chest.r": [2, -11, 0], "Head.r": [6, 68, -2], ...L(8, 114, 6, -26) };
+const hookHit = { ...GUARD, ...leadPivot(-46, .025, -32), "Hips.p": [.02, -.14, .1], "Hips.r": [0, -27, 0], "Spine.r": [14, -19, 1], "Chest.r": [3, -8, 0],
+  "Head.r": [-2, 52, -2], "ShoulderL.r": [0, -14, 12], ...L(12, 116, 0, -24), ...R(64, 122, 80, 44), ...rearBall(.045, -14), kneeOut: 12 };
+const hookThrough = { ...hookHit, ...leadPivot(-52, .025, -38), "Hips.p": [.022, -.142, .105], "Hips.r": [0, -38, 1], "Spine.r": [15, -26, 2], "Chest.r": [3, -11, 0], "Head.r": [-2, 68, -2], ...L(10, 112, 2, -20) };
 const hookBack = { ...GUARD, ...leadPivot(-12, 0, -14), "Hips.p": [.012, -.11, .015], "Hips.r": [0, -14, 0], "Spine.r": [7, -8, 0], "Head.r": [3, 22, 0],
   ...L(42, 100, 62, 10) };
 
