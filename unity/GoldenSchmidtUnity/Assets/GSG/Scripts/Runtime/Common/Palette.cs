@@ -90,6 +90,17 @@ namespace GSG
         public static readonly Color Gold = Hex("#ffd777");
         public static readonly Color GoldDeep = Hex("#f1aa4c");
         public static readonly Color Stone2 = Hex("#7c7092");
+
+        // Golden Kombat: the Garde in crimson cloth under gold and bronze, the Schattenklan in night violet.
+        public static readonly Color KombatCrimson = Hex("#8c1f33");
+        public static readonly Color KombatBronze = Hex("#b16e28");
+        public static readonly Color KombatBronzeDeep = Hex("#7a4a12");
+        public static readonly Color KombatShadow = Hex("#3a2458");
+        public static readonly Color KombatShadowMid = Hex("#2b1c45");
+        public static readonly Color KombatShadowDeep = Hex("#241638");
+        public static readonly Color KombatVoid = Hex("#0b0614");
+        public static readonly Color KombatPlum = Hex("#110b1d");
+        public static readonly Color KombatEmber = Hex("#ff8a4c");
         public static readonly Color Glass = new Color(0.12f, 0.11f, 0.33f, 0.74f);
 
         /// <summary>Player colours of the app (src/matches/client.ts PLAYER_HEX).</summary>

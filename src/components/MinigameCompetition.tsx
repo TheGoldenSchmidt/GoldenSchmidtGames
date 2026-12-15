@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react";
-import { availableBets } from "../../shared/minigameModes";
+import { availableBets, isSingleMatchMode } from "../../shared/minigameModes";
+import { getGame } from "../../shared/games";
 import { MINIS, partyMiniResults, type PartyAction, type PartyGame, type PartyPlayer } from "../../shared/party";
 import { CharacterAvatar } from "./CharacterAvatar";
 import { MINI_LOOK } from "./PartyArt";
@@ -90,11 +91,12 @@ export function MinigameResults({ game, viewer, host, busy, send, onExit, exitLa
   /** Online rooms return to their lobby after the game; local play goes back to GSG. */
   exitLabel?: string;
 }) {
-  const c = game.competition!, finished = game.phase === "finished", free = game.mode === "free-minigame";
+  // Free minigame and the fight tiles play one match without bets: no podium, no points.
+  const c = game.competition!, finished = game.phase === "finished", mode = game.mode ?? "party", free = isSingleMatchMode(mode), tile = free && mode !== "free-minigame";
   const result = c.history.at(-1)!, places = podium(game);
   return <section className="gs-results" aria-labelledby="minigame-result-title">
     <RoundTrack game={game} />
-    <p className="gs-kicker">{free ? "Freies Minispiel" : `Spiel ${game.round} von ${c.rounds}`}</p>
+    <p className="gs-kicker">{tile ? getGame(mode).name : free ? "Freies Minispiel" : `Spiel ${game.round} von ${c.rounds}`}</p>
     <h1 id="minigame-result-title">{finished ? free ? "Euer Ergebnis" : "Der Wettbewerb ist entschieden!" : "Die Punkte stehen fest!"}</h1>
     {finished && !free && <div className="gs-podium" aria-label="Siegerpodest">
       {[2, 1, 3].map(place => places.filter(e => e.place === place)).filter(group => group.length).map(group =>
@@ -106,7 +108,7 @@ export function MinigameResults({ game, viewer, host, busy, send, onExit, exitLa
         </div>)}
     </div>}
     {finished && <h2 className="gs-winner">{game.winners.length ? game.winners.map(id => game.players.find(p => p.id === id)!.name).join(" & ") : "Niemand hat teilgenommen"}</h2>}
-    {finished && game.winners.length > 0 && <p className="gs-note">{game.winners.length > 1 ? "Ihr teilt euch den Gesamtsieg." : free ? "Minispiel gewonnen!" : "Die höchste Gesamtpunktzahl gewinnt."}</p>}
+    {finished && game.winners.length > 0 && <p className="gs-note">{game.winners.length > 1 ? "Ihr teilt euch den Gesamtsieg." : tile ? "Kampf gewonnen!" : free ? "Minispiel gewonnen!" : "Die höchste Gesamtpunktzahl gewinnt."}</p>}
     <h2>{MINIS[result.miniId].name}</h2>
     <ol className="gs-reveal" aria-label="Minispielergebnis">
       {partyMiniResults(game).map((r, i) => {

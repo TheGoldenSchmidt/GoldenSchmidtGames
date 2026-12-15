@@ -1,0 +1,105 @@
+/* Golden Kombat: quer gespielt wie Super Schulterkampf. Im Hochformat dreht sich das ganze Spiel um 90°.
+   Stick links; Schlag, Tritt, Block, Spezial, Super und Wurf im Bogen unter dem rechten Daumen. */
+.match-game.match-game--goldenkombat { --gk-l:max(12px, env(safe-area-inset-left)); --gk-r:max(12px, env(safe-area-inset-right)); --gk-b:max(10px, env(safe-area-inset-bottom)); }
+@media (orientation:portrait) {
+  .match-game.match-game--goldenkombat { inset:auto; top:0; left:100vw; width:100vh; width:100dvh; height:100vw; transform-origin:top left; transform:rotate(90deg);
+    --gk-l:max(12px, env(safe-area-inset-top)); --gk-r:max(12px, env(safe-area-inset-bottom)); --gk-b:10px; }
+  .match-game.match-game--goldenkombat .match-hud { padding:8px max(8px, env(safe-area-inset-bottom)) 0 max(8px, env(safe-area-inset-top)); }
+  .match-game.match-game--goldenkombat .match-controls { padding:12px max(12px, env(safe-area-inset-bottom)) 12px max(12px, env(safe-area-inset-top)); }
+}
+/* Namen, Runden und Energie zeichnet die Arena selbst; der Glas-HUD zeigt nur Titel und Status. */
+.match-game--goldenkombat .match-standings { display:none; }
+.match-game--goldenkombat .match-hud__info { max-width:min(34%, 260px); }
+
+/* Tastenbogen: Mittelpunkte um die untere rechte Ecke, Schlag als größte Taste in der Ecke. */
+.gk-pad { position:absolute; right:var(--gk-r); bottom:var(--gk-b); width:256px; height:258px; pointer-events:none; transform-origin:bottom right; }
+.gk-btn { position:absolute; display:grid; place-items:center; align-content:center; gap:1px; padding:0; border-radius:50%; border:2px solid #1a1030; color:#1a1030;
+  font-family:var(--iw-font-ui); font-weight:600; box-shadow:inset 0 2px 0 #ffffff80, 0 4px 0 #1a1030; touch-action:none; pointer-events:auto;
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.gk-btn svg { width:44%; height:44%; }
+.gk-btn span { font-size:.62rem; line-height:1; }
+.gk-btn--gold { background:linear-gradient(#ffd777, #f1aa4c); }
+.gk-btn--amethyst { background:linear-gradient(#dcaefc, #c18ef2); }
+.gk-btn--stone { background:linear-gradient(#7c7092, #605575); color:#fff8ea; }
+.gk-btn--glass { background:#1f1c54d9; color:#ffd777; border-color:#ffd777aa; }
+.gk-btn:active:not(:disabled) { transform:translateY(3px); box-shadow:inset 0 2px 0 #ffffff80, 0 1px 0 #1a1030; }
+.gk-btn:disabled { filter:saturate(.3); opacity:.55; }
+.gk-btn:focus-visible { outline:3px solid #fff8ea; outline-offset:3px; }
+.gk-btn--schlag { right:8px; bottom:8px; width:92px; height:92px; }
+.gk-btn--schlag span { font-size:.7rem; }
+.gk-btn--tritt { right:123px; bottom:11px; width:78px; height:78px; }
+.gk-btn--block { right:15px; bottom:123px; width:74px; height:74px; }
+.gk-btn--spezial { right:102px; bottom:100px; width:68px; height:68px; }
+.gk-btn--super { right:197px; bottom:89px; width:58px; height:58px; }
+.gk-btn--wurf { right:89px; bottom:199px; width:58px; height:58px; }
+.gk-btn--super span,.gk-btn--wurf span { font-size:.56rem; }
+/* Super: der Ring füllt sich mit der Leiste; voll leuchtet er. */
+.gk-btn--super::before { content:""; position:absolute; inset:-6px; border-radius:50%; background:conic-gradient(#ffd777 var(--charge, 0deg), #fff8ea33 var(--charge, 0deg));
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px)); mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px)); }
+.gk-btn--super.is-ready { animation:gk-ready 1.2s ease-in-out infinite; }
+@keyframes gk-ready { 0%,100% { box-shadow:inset 0 2px 0 #ffffff80, 0 4px 0 #1a1030, 0 0 0 0 #ffd77700; } 50% { box-shadow:inset 0 2px 0 #ffffff80, 0 4px 0 #1a1030, 0 0 0 8px #ffd77766; } }
+
+/* Kombo-Liste: Stein-Taste über dem Stick, Papier-Tafel mit Innenscroll. */
+.gk-moves-toggle { position:absolute; left:var(--gk-l); bottom:calc(var(--gk-b) + 128px); min-height:44px; padding:0 16px; border-radius:999px; border:2px solid #1a1030;
+  background:linear-gradient(#7c7092, #605575); color:#fff8ea; font:600 .8rem var(--iw-font-ui); box-shadow:inset 0 2px 0 #ffffff55, 0 3px 0 #1a1030; touch-action:manipulation; }
+.gk-moves-toggle[aria-expanded="true"] { background:#fff8ea; color:#1a1030; }
+.gk-moves-toggle:focus-visible,.gk-moves header button:focus-visible { outline:3px solid #ffd777; outline-offset:2px; }
+.gk-moves { position:absolute; z-index:3; left:var(--gk-l); top:calc(var(--match-top) + 8px); bottom:var(--gk-b); width:min(360px, 48%);
+  display:grid; grid-template-rows:auto 1fr; border-radius:16px; background:#fff8ea; color:#1a1030; box-shadow:0 10px 26px #0009; overflow:hidden; }
+.gk-moves header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 8px 6px 14px; border-bottom:2px solid #e3d7c3; }
+.gk-moves h3 { margin:0; font:1rem var(--iw-font-display); }
+.gk-moves header button { min-height:44px; padding:0 14px; border-radius:999px; border:2px solid #1a1030; background:linear-gradient(#7c7092, #605575); color:#fff8ea; font:600 .75rem var(--iw-font-ui); }
+.gk-moves__scroll { overflow-y:auto; padding:6px 14px 12px; overscroll-behavior:contain; touch-action:pan-y; }
+.gk-moves p { margin:4px 0 6px; font:400 .72rem/1.35 var(--iw-font-ui); }
+.gk-moves h4 { margin:10px 0 4px; font:1rem var(--iw-font-display); color:#605575; }
+.gk-moves ul { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.gk-moves li { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; font:400 .72rem/1.3 var(--iw-font-ui); }
+.gk-moves li b { font-weight:600; }
+.gk-moves kbd { justify-self:end; padding:1px 8px; border-radius:999px; background:#1f1c54; color:#ffd777; font:600 .68rem var(--iw-font-ui); white-space:nowrap; }
+.gk-moves li span { grid-column:1 / -1; color:#4a3f63; }
+
+/* FINISH IT!: Eingabe der Fatality mit Fortschritt und Abstand. */
+.gk-finish { position:absolute; left:50%; top:calc(var(--match-top) + 112px); transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:6px 12px;
+  border-radius:999px; background:#1f1c54e6; border:2px solid #ffd777; color:#fff8ea; font:600 .78rem var(--iw-font-ui); white-space:nowrap; pointer-events:none; }
+.gk-finish b { font:400 .95rem var(--iw-font-display); color:#ffd777; }
+.gk-finish ol { display:flex; gap:4px; margin:0; padding:0; list-style:none; }
+.gk-finish li { display:grid; place-items:center; min-width:28px; height:28px; padding:0 6px; border-radius:999px; background:#fff8ea; color:#1a1030; font-weight:700; font-size:.95rem; }
+.gk-finish li.is-done { background:#ffd777; box-shadow:0 0 0 2px #fff8ea; }
+.gk-finish li.gk-finish__key { font-size:.72rem; background:#dcaefc; }
+.gk-finish .is-ok { color:#ffd777; }
+
+/* Fraktionswahl: zwei gleichrangige Tafeln, Gold und Amethyst. */
+.gk-pick { position:absolute; z-index:3; top:calc(var(--match-top) + 6px); left:var(--gk-l); right:var(--gk-r); bottom:var(--gk-b); display:grid; grid-template-rows:auto minmax(0, 1fr) auto; gap:8px;
+  padding:10px 12px; border-radius:20px; background:#1f1c54d9; pointer-events:auto; }
+.gk-pick h3 { margin:0; text-align:center; font:1.3rem var(--iw-font-display); color:#ffd777; }
+.gk-pick__cards { display:grid; grid-template-columns:1fr 1fr; gap:12px; min-height:0; }
+.gk-card { position:relative; display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto auto 1fr; align-content:start; gap:4px 10px; min-height:70px; padding:12px 14px;
+  border-radius:18px; border:2px solid #1a1030; color:#1a1030; text-align:left; box-shadow:inset 0 2px 0 #ffffff80, 0 4px 0 #1a1030; overflow:hidden; touch-action:manipulation; }
+.gk-card--garde { background:linear-gradient(#ffd777, #f1aa4c); }
+.gk-card--schatten { background:linear-gradient(#dcaefc, #c18ef2); }
+.gk-card .gk-emblem { grid-row:1 / span 2; width:42px; height:42px; color:#1a1030; }
+.gk-card strong { font:400 1.15rem var(--iw-font-display); line-height:1.1; }
+.gk-card span { font:400 .74rem/1.3 var(--iw-font-ui); }
+.gk-card ul { grid-column:1 / -1; display:grid; gap:2px; margin:4px 0 0; padding:6px 0 0; border-top:1.5px solid #1a103033; list-style:none; font:400 .7rem/1.3 var(--iw-font-ui); }
+.gk-card ul b { font-weight:600; }
+.gk-card small { grid-column:1 / -1; align-self:end; font:600 .7rem/1.3 var(--iw-font-ui); }
+.gk-card em { position:absolute; top:8px; right:8px; padding:2px 10px; border-radius:999px; background:#1a1030; color:#fff8ea; font:600 .72rem var(--iw-font-ui); font-style:normal; }
+.gk-card.is-picked { box-shadow:inset 0 2px 0 #ffffff80, 0 4px 0 #1a1030, 0 0 0 4px #fff8ea; }
+.gk-card:active:not(:disabled) { transform:translateY(3px); }
+.gk-card:disabled:not(.is-picked) { filter:saturate(.3); opacity:.55; }
+.gk-card:focus-visible { outline:3px solid #fff8ea; outline-offset:3px; }
+.gk-pick p { margin:0; text-align:center; font:600 .76rem var(--iw-font-ui); color:#fff8ea; }
+
+/* Niedrige Querformate (z. B. 360 px): Bogen etwas kleiner, Tasten bleiben ≥ 44 px. */
+@media (orientation:landscape) and (max-height:380px), (orientation:portrait) and (max-width:380px) {
+  .gk-pad { transform:scale(.86); }
+  .gk-moves-toggle { bottom:calc(var(--gk-b) + 120px); }
+  .gk-card span { font-size:.7rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gk-btn--super.is-ready { animation:none; box-shadow:inset 0 2px 0 #ffffff80, 0 4px 0 #1a1030, 0 0 0 4px #ffd77799; }
+  .gk-btn:active:not(:disabled),.gk-card:active:not(:disabled) { transform:none; }
+}
+
+/* Vorschaukachel im Minispiel-Intro. */
+.match-preview--goldenkombat { background:radial-gradient(circle at 50% 70%, #ff7a3c 0, #f1aa4c33 30%, transparent 55%), linear-gradient(#110b1d, #30254a 70%, #4a3f63 70%); color:#ffd777; }

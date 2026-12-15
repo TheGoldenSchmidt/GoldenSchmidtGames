@@ -66,9 +66,9 @@ namespace GSG
         // Playout buffer: snapshots arrive unevenly over Wi-Fi; drawing them at the room's own pace keeps
         // the interpolation smooth. Each snapshot is held until local time reaches its room time plus the
         // fastest arrival seen lately plus a delay that covers the recent arrival spread (at most MaxDelay).
-        // Not for scenes that predict the own figure (Floor is Lava, Super Schulterkampf): they need every snapshot at once.
+        // Not for scenes that predict the own figure (Floor is Lava, Super Schulterkampf, Golden Kombat): they need every snapshot at once.
         const double MaxDelay = 90.0, Window = 2500.0;
-        static readonly System.Collections.Generic.HashSet<string> Unbuffered = new() { "lava", "schulterkampf" };
+        static readonly System.Collections.Generic.HashSet<string> Unbuffered = new() { "lava", "schulterkampf", "goldenkombat" };
         readonly System.Collections.Generic.Queue<(double due, string json)> queue = new();
         readonly System.Collections.Generic.List<(double at, double offset)> arrivals = new();
         double lastSnapTime = double.NegativeInfinity, delay;

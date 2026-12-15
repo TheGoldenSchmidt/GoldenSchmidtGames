@@ -93,7 +93,7 @@ namespace GSG.Fight
                 v.fist = v.figure.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                     .FirstOrDefault(r => r.sharedMesh && r.sharedMesh.GetBlendShapeIndex("Fist_R") >= 0);
                 if (v.fist) v.fistIndex = v.fist.sharedMesh.GetBlendShapeIndex("Fist_R");
-                v.hand = v.figure.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "hand_r" || t.name == "HandR");
+                v.hand = v.figure.Hand;
                 var color = Palette.Player(seat.slot);
                 v.shieldRing = Part(v.root, "Schild", ring, Toon(Palette.Seesaw, 0f, 0f, Palette.Seesaw * 1.3f), Vector3.zero, Vector3.one, false).transform;
                 v.chargeRing = Part(v.root, "Aufladen", ring, Toon(Palette.Door, 0f, 0f, Palette.Door * 1.6f), Vector3.zero, Vector3.one, false).transform;
@@ -141,9 +141,11 @@ namespace GSG.Fight
 
         void SetProp(View v, string kind)
         {
-            if (v.propKind == kind) return;
+            // An admin figure swapped in after loading takes its stand-in's prop with it: hand it out again.
+            if (v.propKind == kind && (v.prop || kind == "")) return;
             if (v.prop) Destroy(v.prop.gameObject);
             v.prop = null; v.propKind = kind;
+            v.hand = v.figure.Hand;
             if (kind == "" || !v.hand) return;
             v.prop = MakeItem(kind, v.hand);
             float s = 1f / Mathf.Max(0.01f, v.hand.lossyScale.x);

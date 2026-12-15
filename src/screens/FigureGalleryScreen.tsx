@@ -49,7 +49,7 @@ function construction(id: FigureId): [string, string][] {
     ["Grundlage", spec.skeleton ? `Eigenes Modell auf dem Skelett von ${spec.skeleton}, dieselben Animationen` : spec.rig ? `Eigenes Modell: ${spec.rig}` : "Eigenes Modell mit eigenem Skelett und eigenen Animationen"],
     ["Farben", spec.textured || spec.delivered ? "Eigene Materialien und Texturen aus der Datei, keine Spielerfarbe" : "Feste Farbpalette, keine Spielerfarbe"],
     ["Herkunft", `${spec.delivered ? "Fertige Datei" : "Eigener Entwurf"}${spec.by ? ` von ${spec.by}` : ""}${spec.parts ? `; ${spec.parts}` : ""}. Quelle ${spec.source}`],
-    ...(isLabFigure(id) ? [["Verwendung", ADMIN_ONLY.includes(id) ? "Nur für Admins: in dieser Galerie und in der Figurenwahl der Spiele (in Unity ein Basismensch)" : "Nur in dieser Galerie, im Spiel nicht wählbar"] as [string, string]] : [])
+    ...(isLabFigure(id) ? [["Verwendung", ADMIN_ONLY.includes(id) ? "Nur für Admins: in dieser Galerie und in der Figurenwahl der Spiele, auch in Unity" : "Nur in dieser Galerie, im Spiel nicht wählbar"] as [string, string]] : [])
   ];
   if (spec.kind !== "human") return [["Grundlage", `${spec.kind === "robot" ? "Roboter" : "Monster"} aus Grundformen, jedes Teil folgt einem Knochen`], ["Herkunft", "Eigener Entwurf"]];
   const clothes = [spec.wear?.hoodie !== undefined && "Oversize-Hoodie", spec.wear?.pants !== undefined && "weite Hose", spec.wear ? "" : spec.outfit ? "aufgemalte Kleidung" : "Unterwäsche in Spielerfarbe"].filter(Boolean);
@@ -81,7 +81,7 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
   const [failedFile, setFailedFile] = useState<string>();
   const [styleLoad, setStyleLoad] = useState<{ id: string; failed: boolean }>();
   const [shot, setShot] = useState<{ clip: OneShot; seq: number }>();
-  // Looks per figure (Mili: clothes, colour, hair colour); they stay when another figure is picked and back.
+  // Looks per figure (Mili: clothes, colour, face, hairstyle, hair colour); they stay when another figure is picked and back.
   const [looks, setLooks] = useState<Partial<Record<FigureId, LookChoice>>>({});
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState(1);

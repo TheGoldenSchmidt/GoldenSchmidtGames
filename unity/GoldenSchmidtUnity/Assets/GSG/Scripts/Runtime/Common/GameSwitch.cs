@@ -18,7 +18,7 @@ namespace GSG
             { "snowball", "Schneeballschlacht" }, { "tower", "TowerTumble" }, { "towersurvival", "TowerSurvival" },
             { "tuerenlotto", "Tuerenlotto" }, { "kreiselkurs", "Kreiselkurs" },
             { "standhaft", "Standhaft" }, { "tanks", "TankTrouble" },
-            { "schulterkampf", "Schulterkampf" }
+            { "schulterkampf", "Schulterkampf" }, { "goldenkombat", "GoldenKombat" }
         };
 
         void Start()

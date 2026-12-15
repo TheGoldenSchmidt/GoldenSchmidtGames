@@ -50,5 +50,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/GSG/Scenes/Schulterkampf.unity
     guid: 962057726ee97e427897f46dd3cad453
+  - enabled: 1
+    path: Assets/GSG/Scenes/GoldenKombat.unity
+    guid: efbe5f9fb8be6ce37a52108e01de7862
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

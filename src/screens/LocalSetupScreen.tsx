@@ -16,6 +16,8 @@ export type LocalSection = "games" | "unity";
 // Keep the standalone fight in the first row without reordering the online catalogue.
 const soloGames = GAMES.filter(entry => entry.status === "ready" && isPartyMode(entry.id))
   .sort((a, b) => Number(b.id === "schulterkampf") - Number(a.id === "schulterkampf"));
+/** Bot seats a game against bots offers: up to five, one for a duel. */
+const botRange = (maxPlayers: number) => { const most = Math.min(5, maxPlayers - 1); return most === 1 ? "1 Bot" : `1–${most} Bots`; };
 
 export function LocalSetupScreen({
   section = "games",
@@ -118,7 +120,7 @@ export function LocalSetupScreen({
         <h2 className="iw-plank game-shelf__group">Allein mit Bots</h2>
         <p className="iw-note game-shelf__note">Läuft nur auf diesem Handy, auch ohne Internet.</p>
         {soloGames.map(entry =>
-          <GameTile key={entry.id} game={entry} players={entry.id === "schulterkampf" ? "1–5 Bots · Offline" : "1–5 Bots"} onSelect={() => onTest(entry.id)}/>
+          <GameTile key={entry.id} game={entry} players={entry.id === "schulterkampf" ? `${botRange(entry.maxPlayers)} · Offline` : botRange(entry.maxPlayers)} onSelect={() => onTest(entry.id)}/>
         )}
         <h2 className="iw-plank game-shelf__group">Ein Handy für alle</h2>
         {GAMES.filter(entry => entry.status === "ready" && !entry.onlineOnly && !isPartyMode(entry.id)).map(entry =>
