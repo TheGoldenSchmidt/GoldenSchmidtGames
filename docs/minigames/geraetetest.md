@@ -27,6 +27,8 @@ Android und iPhone, möglichst älteres Gerät; sechs für Volllast. Je relevant
 | Bumper Mayhem | Item-Kisten erkennbar, Ölfleck/Schockwelle verständlich, Riesenauto-Größe |
 | Neon Racer | Lenkrad und Pedale mit zwei Daumen, Item-Knopf, Lesbarkeit bei voller Fahrt; Kippen: gedrehtes Querformat in der installierten App, Safe Areas, Freigabe (iOS), Lenkrichtung, „Lenkrad ausrichten“, Pfeil-Rückfall |
 | Golden Kombat | Gedrehtes Querformat, Safe Areas, Daumenbogen (Schlag/Tritt/Block/Spezial/Super/Wurf) ohne Verdecken der Kämpfer, Kombos im Takt, Block halten, Fatality-Eingabe, Fraktionswahl |
+| Super Schulterkampf | Gedrehtes Querformat, Safe Areas, Daumenbogen (Angriff/Spezial/Sprung/Abwehr/Aufheben) ohne Verdecken, Kamera mit sechs Kämpfern, Vorhersage der eigenen Figur in Unity bei Funklatenz |
+| Kampfspiele (Ausgangswerte) | Je Spiel eine Runde Web und Unity mit `?messung`. Eingabe bis Bild: Zeitlupenvideo der Handykamera (z. B. 240 Bilder/s) von der Berührung bis zur ersten sichtbaren Bewegung, für Angriff und Sprung je zehnmal; Median und Höchstwert in die Beobachtung. Zielwerte: [Kampfsystem-Plan](kampfsystem-plan.md#62-zielwerte-arbeitshypothesen-in-k00k15-kalibrieren) |
 | Vollbild | HUD lesbar und nicht über wichtigen Spielteilen, Menü „⋯“ (Aufgeben/Übung), Notch/Home-Leiste, Verbindungshinweis |
 | Tower Survival / Schneeballschlacht | Survival-Tempo gegen Ende; Schneeball: Startkamera Richtung Mitte, Zielring, Antippen-Wurf, Antippen-Formen, 3D-Leistung mit sechs Figuren |
 | Fallklappen / Windkanal / Glibberflut | Dauer und Schwierigkeit der verlängerten Läufe, Glibber gegen Ende; Serpentinen: Kamera an den Ecken, Kanten mit getimtem Festhalten; Wind: Streifen und Vorwarnung erkennbar |

@@ -1,6 +1,6 @@
 # Kampfsystem-Masterplan (v0.2)
 
-**Status:** Entwurf zur Freigabe. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Baseline `d665997`). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Status:** In Umsetzung, Paket K00. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
 **Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
 **Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
 
@@ -33,12 +33,12 @@ Lesereihenfolge für jede Sitzung: `AGENTS.md` → `UnityGames.md` (bei Unity-Ar
 | D10 | Fraktionen, Fatalities, Waffen, Wertung, Pool-Regeln bleiben zunächst | Default |
 | D11 | Autorität im TS-Raumkern; Unity zeigt und sagt voraus; C#-Port kompatibel | bestehend |
 | D12 | Keine neuen Pakete/Dienste/Bezahl-Assets, keine PC-Bedienung | Projektregel |
-| D13 | Vier Haupttasten; Wurf/Super nicht als feste Haupttasten | Grundsatz A2 |
+| D13 | Vier Haupttasten; Wurf/Super nicht als feste Haupttasten | entschieden (A2 V2) |
 | D14 | Gleiche Eingabeabsicht in beiden Spielen, Werte je Modus verschieden | Default |
-| **D15** | Transport bleibt `MatchInput`; die Zielsteuerung wird auf `ca/cb/ha/hb/cn/n` abgebildet; Protokollerweiterung nur per ADR + Freigabe | neu, Vorschlag |
-| **D16** | Gleichzeitige Treffer werden unabhängig von der Spielerreihenfolge aufgelöst | neu; Regelvariante A3 |
-| **D17** | Move- und Konstantentabellen nur in TS; C#-Daten werden erzeugt und in `test:rules` auf Aktualität geprüft | neu, Vorschlag |
-| **D18** | Unity-Arbeit in Bündeln (U1–U4); Kopplungsregel s. o. | neu; A6 |
+| **D15** | Transport bleibt `MatchInput`; die Zielsteuerung wird auf `ca/cb/ha/hb/cn/n` abgebildet; Protokollerweiterung nur per ADR + Freigabe | gilt; Protokolländerung nur mit F4 |
+| **D16** | Gleichzeitige Treffer werden unabhängig von der Spielerreihenfolge aufgelöst | entschieden (A3 V1: echter Trade) |
+| **D17** | Move- und Konstantentabellen nur in TS; C#-Daten werden erzeugt und in `test:rules` auf Aktualität geprüft | entschieden (folgt aus A4 V3) |
+| **D18** | Unity-Arbeit in Bündeln (U1–U4); Kopplungsregel s. o. | entschieden (A6 V1) |
 | **D19** | Super Schulterkampf ist Referenz der Zielsteuerung, Golden Kombat migriert danach | aus v0.1 übernommen |
 | **D20** | Trainings-/Debugmodus nur für Entwicklerrollen (`canDevelop`), keine öffentliche Kachel | aus v0.1; öffentliches Üben C8 |
 
@@ -74,7 +74,7 @@ Darstellung: Web (Canvas/three.js) │ Unity (C#-Port, Vorhersage, Views, Fx, Sf
 
 Links Stick (schwebend, Totzone) oder optional D-Pad; rechts Daumenbogen mit A (Gold, größte Taste), S, J, D; X und (nur Golden Kombat) Super als zustandsabhängige Plätze an **fester** Position.
 
-| Taste | Super Schulterkampf (Transport wie heute) | Golden Kombat (Entwurf V2, Freigabe A2/K09) |
+| Taste | Super Schulterkampf (Transport wie heute) | Golden Kombat (A2 V2; Belegung bis K09 Entwurf) |
 |---|---|---|
 | Stick/D-Pad (`x,y`) | Laufen, Richtung; ↓ Durchfallen/schnell fallen | Gehen, ↓ Ducken; ↑ allein ohne Aktion |
 | A | `ca`: Angriff je Richtung | `ca` (heute „Schlag“): Schlag/Tritt je Richtung, Anhang B |
@@ -90,7 +90,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 
 | ID | Paket | Abhängig | Status | Entscheidungen/Freigaben | Unity | PR/Nachweis |
 |---|---|---|---|---|---|---|
-| K00 | Baseline und Klärung | – | TODO | A1–A6, F3 | – | |
+| K00 | Baseline und Klärung | – | IN_PROGRESS | A1–A6 entschieden; F3 offen | – | Prüfläufe: [Ist-Analyse 9](kampfsystem-audit.md#9-tests-und-abdeckung); offen: #106, Geräte |
 | K01 | Charakterisierung und Prüfharness | K00 | TODO | A4, F2 | – | |
 | K02 | Fairness und Eingabetransport | K01 | TODO | A3 | U1 | |
 | K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | TODO | – | U1 | |
@@ -108,7 +108,9 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | K15 | Geräte, Leistung, Spieltest-Abnahme | K07–K14 | TODO | C-Fragen | – | |
 | K16 | Umstellung, Doku, Aufräumen | K15, Freigabe | TODO | C4 | – | |
 
-Baseline-Commit: _wird in K00 eingetragen_.
+Entschieden: A1–A6 ([Abschnitt 5.1](#51-zwingend-vor-der-implementierung)). Offen: B1–B8, C1–C10, F1–F6.
+
+Baseline-Commit: vorläufig `819cfbe` (`main` ohne #106). Dort sind alle Prüfläufe grün, nachdem der Golden-Kombat-Webfall die Web-Variante festlegt (Testfehler, kein Spielfehler); Ergebnisse in der [Ist-Analyse](kampfsystem-audit.md#9-tests-und-abdeckung). Nach dem Merge von #106 (A1) wird der Merge-Commit als endgültige Baseline eingetragen und die Prüfkette wiederholt.
 
 ## 4. Arbeitspakete
 
@@ -133,6 +135,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** automatisiert s. Schritt 3; manuell Geräterunde.
 - **Nutzerentscheidungen:** A1–A6, F3.
 - **DoD:** Doku-PR gemergt; Status `VERIFIED` (ohne Geräte: `IMPLEMENTED_UNVERIFIED` mit Vermerk).
+- **Stand:** Schritt 1 erledigt bis auf F3. Schritte 3 und 4 auf der vorläufigen Baseline erledigt; dabei wurde der Golden-Kombat-Webfall korrigiert (legt jetzt die Web-Variante fest). Schritt 6 erledigt bis auf `designregeln.md` (F3). Offen: Schritt 2 (#106, Konfliktbefund in der [Ist-Analyse](kampfsystem-audit.md#10-dokumentation-offene-aufgaben-werkzeuge)), Schritt 3 auf der endgültigen Baseline, Schritt 5 (Geräte).
 
 ### K01 — Charakterisierung und Prüfharness
 
@@ -401,41 +404,43 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 
 ### 5.1 Zwingend vor der Implementierung
 
+Alle sechs Punkte sind entschieden; jeweils wurde die Empfehlung übernommen.
+
 **A1 – Offener PR #106 (Solo offline, Web-Standard, GLB-Pfade)**
 - *V1 zuerst fertigstellen und mergen:* + keine Dauerkonflikte in `shared/party.ts`, GLB-Pfaden und Doku; Offline-Solo verfügbar. − Wartezeit, der Branch-Besitzer muss Konflikte lösen.
 - *V2 schließen/zurückstellen:* + Kampfplan startet sofort. − Offline-Solo fehlt; späterer Rebase größer.
 - *V3 parallel weiterführen:* − Konflikte in fast jedem Paket, unklare Baseline.
-- **Empfehlung V1.**
+- **Entschieden: V1.** Konfliktbefund und Lösungsweg: [Ist-Analyse](kampfsystem-audit.md#10-dokumentation-offene-aufgaben-werkzeuge).
 
 **A2 – Grundsatz Golden-Kombat-Steuerung**
 - *V1 Duell-Layout bleibt (Schlag, Tritt, Block, Spezial, Super, Wurf), nur gemeinsame Eingabeschicht:* + kaum Risiko, Strings/Fatalities unverändert. − zwei Bedienkonzepte, D02/D13 für Golden Kombat verfehlt, Einstieg bleibt schwer.
 - *V2 Vier Haupttasten + zwei zustandsabhängige Plätze (Wurf, Super):* Tritte über Richtungen, Ausbrecher über D in Trefferstarre, Strings als A-Folgen, Sprung über J. + eine Steuerung für beide Spiele, Kontext eindeutig, weniger Tasten. − Strings, Move-Liste, Bots und Tests neu; Schlag/Tritt als getrennte Tasten entfällt.
 - *V3 Vier Haupttasten + eine X-Taste für Wurf/Super/Ausbrecher:* + am einfachsten. − mehrdeutig (Wurf oder Super bei voller Leiste in Reichweite), Taste wechselt Bedeutung.
-- **Empfehlung V2**, Legacy-Layout als Option bis zum Spieltest (C4); Details in K09 (Entwurf Anhang B). Unterfrage: Sprung nur über J (empfohlen, damit ↑ + A zuverlässig Aufwärtshaken ist) oder zusätzlich Stick hoch (genretypisch, aber Konflikt).
+- **Entschieden: V2**, Legacy-Layout als Option bis zum Spieltest (C4); Sprung nur über J, damit ↑ + A zuverlässig der Aufwärtshaken bleibt (Stick hoch allein ohne Aktion). Details in K09 (Entwurf Anhang B).
 
 **A3 – Regel für gleichzeitige Treffer**
 - *V1 echter Trade:* beide Treffer gelten gleichzeitig. + einfach, symmetrisch, genretypisch. − Doppel-K.o. braucht Regel.
 - *V2 stärkerer Treffer gewinnt, gleich stark = Trade:* + belohnt schwere Angriffe. − weniger durchschaubar.
 - *V3 Klirren (beide prallen ab, kein Schaden) bei Nahkampf-Gleichstand:* + lesbar, wie Projektil-Zusammenstoß. − neue Effekte, kann Spam belohnen.
-- **Empfehlung V1** in beiden Spielen; Doppel-K.o.: Schulterkampf beide verlieren ein Leben (gleichzeitiges Ausscheiden über die vorhandene Gleichstandsregel), Golden Kombat Runde ohne Sieger nach vorhandener Unentschieden-Logik. Ohne Rückmeldung gilt V1.
+- **Entschieden: V1** in beiden Spielen; Doppel-K.o.: Schulterkampf beide verlieren ein Leben (gleichzeitiges Ausscheiden über die vorhandene Gleichstandsregel), Golden Kombat Runde ohne Sieger nach vorhandener Unentschieden-Logik. Der Projektil-Zusammenstoß bleibt.
 
 **A4 – Parität in der CI**
 - *V1 `dotnet`-Job in `ci.yml`, nur bei Änderungen an Kampfregeln/C# (Pfadfilter):* + Drift fällt sofort auf. − Workflow-Freigabe (F2), zusätzliche Actions-Minuten je betroffenem PR (geschätzt ≈ 1–2 min, nicht gemessen).
 - *V2 Pflicht lokal, Nachweis im PR:* + keine CI-Änderung. − hängt an Disziplin und `dotnet` in der Sitzung.
 - *V3 Generator-/Datenprüfung in `test:rules` (ohne `dotnet`) + V2:* + fängt Datendrift ohne Workflow-Änderung. − Logikdrift bleibt lokal.
-- **Empfehlung V3 sofort, V1 nach Freigabe.**
+- **Entschieden: V3 sofort, V1 erst nach Freigabe F2.**
 
 **A5 – Rollen von Unity und Web**
 - *V1 Unity führt beim Spielgefühl, Web funktionsgleich mit einfacher Umsetzung:* + Aufwand gebündelt, Unity hat Vorhersage und 3D. − Web (mit #106 Standard für Solo offline) wirkt schwächer; jede Iteration braucht eine Unity-Sitzung.
 - *V2 gleichwertig:* + überall gleiches Erlebnis. − doppelter Aufwand für jedes Detail.
 - *V3 Hybrid:* Regeln, Ereignisse und Feel-Daten gemeinsam; Eingabe/HUD zuerst im Web iterieren (schnell, testbar ohne Unity-Sitzung), 3D-Trefferqualität in Unity in Bündeln; Web erhält dieselben Ereignisse mit einfacher Umsetzung; Web-Vorhersage optional nach Messung (K14).
-- **Empfehlung V3.**
+- **Entschieden: V3.**
 
 **A6 – Unity-Arbeitsweise**
 - *V1 Bündel U1–U4 an Meilensteinen, Regeländerungen erst mit passendem Build mergen:* + wenige Sitzungen/Anmeldungen, wenige 15-MiB-Builds im Repo. − Regeländerungen warten.
 - *V2 Unity nach jedem Paket:* + sofort konsistent. − viele Sitzungen, Repo wächst schnell.
 - *V3 Regeln ohne Unity-Build mergen:* − falsche Unity-Vorhersage online, Unity-Test mit alten Regeln.
-- **Empfehlung V1**; je Bündel ist die Person für den Unity-Anmeldelink (≈ 10 min gültig) erreichbar.
+- **Entschieden: V1**; je Bündel ist die Person für den Unity-Anmeldelink (≈ 10 min gültig) erreichbar.
 
 ### 5.2 Während der Prototypentwicklung
 
@@ -492,7 +497,7 @@ Ausführliche Browser-CI nur auf ausdrücklichen Wunsch; sonst betroffene Fälle
 |---|---|---|
 | Bildrate, Frame-Zeit, Rundlauf | gemäß [Gerätetest](geraetetest.md) (≥ 50 FPS, P95 ≤ 25 ms, RTT ≤ 150 ms) | Protokoll leer |
 | Eingabe → sichtbarer Schwung | Median ≤ 50 ms, P95 ≤ 100 ms | in K00 messen |
-| Autorität je 50-ms-Takt | Container P95 ≤ 2 ms bei 6 Spielern; Host-Handy P95 ≤ 10 ms | 0,97 ms Container |
+| Autorität je 50-ms-Takt | Container P95 ≤ 2 ms bei 6 Spielern; Host-Handy P95 ≤ 10 ms | P95 0,97–1,43 ms Container (3 Läufe) |
 | Sicht je Gerät und Takt | Schulterkampf 6 Spieler ≤ 5 KiB, Golden Kombat ≤ 2 KiB | 4,2 / 1,5 KiB |
 | Unity-Build | + ≤ 0,5 MiB je Bündel ohne Freigabe | ≈ 15,2 MiB |
 | Parität | 100 % diskret, Toleranzen unverändert | bestanden (Bot-Spuren) |
@@ -521,6 +526,7 @@ Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Metho
 | 13 | Effekte stören Reduced Motion oder Leistung | niedrig | mittel | Frame-Spitzen | Pooling, Reduced-Motion-Tests | K06 |
 | 14 | Mehr CI-Minuten | niedrig | niedrig | Laufzeit | Pfadfilter | A4 |
 | 15 | Host-Vorteil im Handy-Hosting | hoch (strukturell) | niedrig–mittel | Duell-Ergebnisse | dokumentieren, ggf. C10 | K14 |
+| 16 | Mit #106 liegen die Kampf-Animationspakete im PWA-Vorabspeicher (15,2 → 17,8 MiB); jede Clip-Änderung lädt beim App-Update 1,2–1,5 MB je Paket neu | hoch | niedrig | lange App-Updates | Clip-Änderungen je Bündel sammeln, Paketgröße je PR messen | K06, K11, K12 |
 
 ## 8. Empfohlene Reihenfolge
 

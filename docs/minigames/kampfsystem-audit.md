@@ -2,7 +2,7 @@
 
 Gilt für Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung). Grundlage für den [Kampfsystem-Masterplan](kampfsystem-plan.md). Gültige Regeln stehen weiterhin im [Konzept](konzept.md), Unity-Details in [UnityGames.md](../../UnityGames.md), Clips und Bilddaten in [Kampfanimationen](kampfanimationen.md).
 
-**Stand:** Commit `d665997` (`main`); der Folgecommit `819cfbe` ändert nur Mili-Figurdaten und lässt die Befunde unberührt. Nur gelesen und gemessen, kein Produktivcode geändert. Kennzeichnung: **belegt** = im Code gelesen oder ausgeführt; **gemessen** = Zahl aus einem Lauf im Cloud-Container (kein Handy); **nicht geprüft** = offen.
+**Stand:** Analyse auf Commit `d665997` (`main`); der Folgecommit `819cfbe` ändert nur Mili-Figurdaten und lässt die Befunde unberührt. Die Prüfläufe der vorläufigen Baseline (Paket K00) liefen auf `819cfbe` ([Abschnitt 9](#9-tests-und-abdeckung)). Kein Produktivcode geändert. Kennzeichnung: **belegt** = im Code gelesen oder ausgeführt; **gemessen** = Zahl aus einem Lauf im Cloud-Container (kein Handy); **nicht geprüft** = offen.
 
 ## 1. Kurzfazit
 
@@ -11,8 +11,8 @@ Gilt für Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung). Grundl
 3. Belegte Fehler unabhängig vom neuen Design: **gleichzeitige Treffer gewinnt immer, wer in der Spielerliste vorn steht** (beide Spiele), **zwei Befehle in einem Paket werden als zweimal der letzte Befehl ausgeführt**, Tastendrücke werden online auf den **50-ms-Raumtakt** gelegt.
 4. Größtes Wartungsrisiko: **Move-Tabellen und Regeln liegen doppelt von Hand vor (TS und C#)**; die Paritätstests sind gut, laufen aber **nicht in der CI** und decken nur Bot-Partien ab.
 5. Spielgefühl online: Trefferrückmeldung in Unity kommt erst mit dem autoritativen Ereignis, Trefferstopp gibt es nur offline (über `Time.timeScale`), im Web gar nicht. Trefferereignisse tragen weder Angreifer noch Move noch Kontaktpunkt einheitlich.
-6. Leistung der Autorität ist unkritisch (gemessen P95 < 1 ms je 50-ms-Takt bei sechs Kämpfern im Container); relevanter sind **Snapshot-Datenmenge** (≈ 4,2 KiB je Gerät und Takt bei 6 Spielern) und die **fehlenden Messungen auf echten Handys**.
-7. Ein offener PR (`codex/schulterkampf-offline`, #106) verschiebt Kampf-GLBs und macht Web zur Standarddarstellung für Solo offline; er kollidiert mit `main` und muss vor der Baseline geklärt werden.
+6. Leistung der Autorität ist unkritisch (gemessen P95 ≤ 1,5 ms je 50-ms-Takt bei sechs Kämpfern im Container, drei Läufe); relevanter sind **Snapshot-Datenmenge** (≈ 4,2 KiB je Gerät und Takt bei 6 Spielern) und die **fehlenden Messungen auf echten Handys**.
+7. Ein offener PR (`codex/schulterkampf-offline`, #106) verschiebt Kampf-GLBs und macht Web zur Standarddarstellung für Solo offline. Er kollidiert mit `main` (fünf Textkonflikte, [Abschnitt 10](#10-dokumentation-offene-aufgaben-werkzeuge)) und wird gemäß A1 vor der endgültigen Baseline abgeschlossen.
 
 ## 2. Architektur und Datenfluss (belegt)
 
@@ -128,7 +128,7 @@ Je Teilschritt: Warteschlange abarbeiten (Zulässigkeit je Modul verstreut in `i
 
 - 42 Clips je Skelett (20 CC0, 22 eigene), Generatoren `scripts/assets/build-fight-anims.mjs`, `build-combat-library.mjs`; Web-GLBs `combat.kit.glb` 1,54 MB, `combat.max.glb` 1,21 MB; Unity `fight_anims.glb` 1,67 MB, `max_fight.glb` 1,38 MB.
 - `FightMotion.json` (19 Aktionen) wird von Web (`fightMotion.ts`) und Unity gelesen; `schulterkampf-test.ts` prüft Kontaktposen gegen die Trefferfenster. Für Golden Kombat gibt es diese Prüfung nicht.
-- Alle drei Animator-Controller (`Figur`, `Figur_rig_max`, `Figur_rig_sonnenschmied`) enthalten 59 `k_*`-Zustände **einschließlich `k_kickFront`, `k_kickHigh`, `k_kickLow`** mit gebundenen Clips. UnityGames.md begründet die prozeduralen Tritte mit fehlenden Trittclips – **veraltet**.
+- Alle drei Animator-Controller (`Figur`, `Figur_rig_max`, `Figur_rig_sonnenschmied`) enthalten 59 `k_*`-Zustände **einschließlich `k_kickFront`, `k_kickHigh`, `k_kickLow`** mit gebundenen Clips. Golden Kombat nutzt sie noch nicht und biegt die Tritte prozedural (Umstellung in K11).
 - Zwei Rig-Familien: Quaternius (65 Knochen: Basisfiguren, MC Goldie, Lil Schmidt, Kiki, Bolt, Glubschi) und Max-Prototyp (27 Knochen: Wikinger Max, Sonnenschmied, Max-Entwürfe). Mili-Entwürfe (nur Admin) brauchen eigenes Retargeting (im Schulterkampf nur Schlag) und sind mit ≈ 5–7 MB je Figur groß.
 
 ## 7. Multiplayer und Vorhersage (belegt)
@@ -142,32 +142,41 @@ Je Teilschritt: Warteschlange abarbeiten (Zulässigkeit je Modul verstreut in `i
 
 | Messung | Wert | Art |
 |---|---|---|
-| Autorität je 50-ms-Takt (Bots, `setMatchControl`, `advanceMatch`, `publicMatch` für alle) | Schulterkampf 6 Spieler: Median 0,63 ms, P95 0,97 ms, Spitze 15 ms; 2 Spieler: 0,11 / 0,17 ms; Golden Kombat: 0,13 / 0,28 ms | gemessen, Container-CPU (Xeon 2,1 GHz), kein Handy |
-| Sicht je Gerät und Takt | Schulterkampf 6 Spieler ≈ 4,2 KiB (≈ 85 KiB/s je Gerät), 2 Spieler ≈ 1,8 KiB; Golden Kombat ≈ 1,5 KiB (≈ 30 KiB/s) | gemessen (JSON-Länge) |
+| Autorität je 50-ms-Takt (Bots, `setMatchControl`, `advanceMatch`, `publicMatch` für alle) | Schulterkampf 6 Spieler (2400 Takte): Median 0,63–0,89 ms, P95 0,97–1,43 ms, Spitzen 7–15 ms; 2 Spieler: Median 0,11–0,20 ms, P95 0,17–0,30 ms; Golden Kombat: Median 0,13–0,15 ms, P95 0,28–0,33 ms | gemessen, drei Läufe, Container-CPU (Xeon 2,1 GHz, 4 Kerne), kein Handy |
+| Sicht je Gerät und Takt | Schulterkampf 6 Spieler ≈ 4,2 KiB (≈ 85 KiB/s je Gerät), 2 Spieler ≈ 1,8 KiB; Golden Kombat ≈ 1,5 KiB (≈ 30 KiB/s) | gemessen (JSON-Länge), in allen Läufen gleich |
 | Handy-Host, 6 Spieler | ≈ 5 × 85 KiB/s ≈ 425 KiB/s Upload | abgeleitet |
 | Unity-WebGL-Build | ≈ 15,2 MiB (Daten 8,08 MB, WASM 7,70 MB) | gemessen |
+| PWA-Vorabspeicher (`dist/sw.js`) | 152 Einträge, 15,2 MiB: Code, Stile, Bilder und Töne 6,9 MiB (die Zahl, die der Build meldet), Modelle 7,0 MiB, Figurenbilder und Übriges 1,4 MiB. Die Kampf-Animationspakete liegen in `models/lab/` und sind nicht enthalten; mit #106 kommen sie hinzu: + 2,6 MiB (`combat.kit.glb` 1,54 MB, `combat.max.glb` 1,21 MB) | gemessen bzw. abgeleitet |
+| Skripte | `index-*.js` 0,95 MB, `riggedFigure-*.js` 0,73 MB, `host.worker-*.js` 0,33 MB; die Kampfregeln liegen im Haupt-Bundle und im Host-Worker (Handy-Hosting), die 3D-Kampfszene in `fightWorld-*.js` (4,5 kB) | gemessen |
 | Gerätewerte (FPS, Frame-Zeit, Eingabe bis Bild) | Protokoll in [Gerätetest](geraetetest.md) leer | nicht geprüft |
 
 ## 9. Tests und Abdeckung
 
-| Prüfung | Inhalt | In CI |
-|---|---|---|
-| `schulterkampf-test.ts` | Katalog, Bewegung, Plattformen, Kanten, Treffer/Kombo/Rückstoß, K.o./Gutschrift/Rückkehr, Laden, Rakete, Stampfer, Block/Schildbruch, Rolle, Waffen, Zeit, Aufgeben, öffentliche Sicht, Bots 2/4/6, Determinismus, JSON-Neustart, Kontaktposen | ja (`test:rules`) – lokal bestanden |
-| `golden-kombat-test.ts` | Fraktionswahl, Bewegung, Kombos/Skalierung, Blockhöhen, Jonglieren, Projektile/Zusammenstoß, Specials, Konter, Wurf, Super, Ausbrecher, Runden/Zeit/Unentschieden, FINISH IT/Fatality, Sicht, Bots, Determinismus, JSON-Neustart | ja – lokal bestanden |
-| `match-framework-test.ts` | Rahmenwerk allgemein | ja – lokal bestanden |
-| TS→C#-Spuren + `dotnet` | Schulterkampf 3 Bot-Partien (2/4/6), Golden Kombat 8 Partien; Gleitkomma 1e-6, Zustände exakt | **nein** – lokal bestanden (.NET 8 nachinstalliert) |
-| Playwright `match-games.spec.ts` (Web), `unity-match.spec.ts` (Unity) | je Spiel ein Bedienfall | nur manuell – **nicht ausgeführt** |
-| `test:online`, `test:screens`, Build | allgemein, ohne kampfspezifische Fälle | ja – **nicht ausgeführt** |
+Baseline-Lauf (K00) auf `819cfbe` im Cloud-Container: Node 22.23, .NET 8.0 (nachinstalliert), Playwright 1.64.1. Das Projekt erwartet Chromium-Revision 1248, vorinstalliert ist 1243; deshalb läuft Playwright mit `PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium`.
+
+| Prüfung | Inhalt | In CI | Ergebnis |
+|---|---|---|---|
+| `npm run build` | Typprüfung und Vite-Build | ja | bestanden (23 s) |
+| `npm run test:rules` | alle Regelskripte, darunter die drei folgenden | ja | bestanden (77 s) |
+| ↳ `schulterkampf-test.ts` | Katalog, Bewegung, Plattformen, Kanten, Treffer/Kombo/Rückstoß, K.o./Gutschrift/Rückkehr, Laden, Rakete, Stampfer, Block/Schildbruch, Rolle, Waffen, Zeit, Aufgeben, öffentliche Sicht, Bots 2/4/6, Determinismus, JSON-Neustart, Kontaktposen | ja | bestanden |
+| ↳ `golden-kombat-test.ts` | Fraktionswahl, Bewegung, Kombos/Skalierung, Blockhöhen, Jonglieren, Projektile/Zusammenstoß, Specials, Konter, Wurf, Super, Ausbrecher, Runden/Zeit/Unentschieden, FINISH IT/Fatality, Sicht, Bots, Determinismus, JSON-Neustart | ja | bestanden |
+| ↳ `match-framework-test.ts` | Rahmenwerk allgemein | ja | bestanden |
+| `npm run test:screens`, `test:pwa`, `test:production` | Spielansichten, PWA-Update, Auslieferung samt PWA-Cache und Unity-Dateien; ohne kampfspezifische Fälle | ja | bestanden |
+| `npm run test:online` | Raum, Sitzung, Match-Spiele online allgemein; ohne kampfspezifische Fälle | ja | bestanden (80 s) |
+| TS→C#-Spuren + `dotnet` | Schulterkampf 3 Bot-Partien (2/4/6), Golden Kombat 8 Partien; Gleitkomma 1e-6, Zustände exakt | **nein** | bestanden |
+| Playwright `match-games.spec.ts`, `unity-match.spec.ts` mit `-g "Schulterkampf\|Golden Kombat"` | je Spiel ein Bedienfall Web und Unity | nur manuell | 4 von 4 bestanden (1,2 min) nach der Testkorrektur unten |
+
+**Testkorrektur:** Der Golden-Kombat-Webfall legte die Variante nicht fest, obwohl Unity für Golden Kombat Standard ist. In diesem Container ist Unity ≈ 2 s nach dem Beitritt bereit; dann übernimmt Unitys HUD die Fraktionswahl, und die Web-Tasten fehlen. Der Fall scheiterte daher reproduzierbar und bestand nur in langsameren Umgebungen. Er spielt jetzt wie die übrigen Webfälle die Web-Ansicht (`onlineSession(…, web = true)`). Unity meldet beim Szenenstart zweimal `Can't add component because class 'SphereCollider' doesn't exist!`: Grundkörper erhalten einen Collider, den der Build entfernt hat. Das ist nur Konsolenrauschen ohne Spielwirkung.
 
 **Lücken:** gleichzeitige Treffer, mehrere Befehle je Paket, Eingabezeitpunkt/Latenz, Kontaktposen Golden Kombat, Spuren mit gezielten Eingaben statt nur Bots, Parität in CI, kampfspezifische Online-/Sitzungsfälle, HUD-Layout im Hochformat/Querformat, Editor-Playtest `GSGPlaytest` ohne Kampfszenen, echte Geräte.
 
 ## 10. Dokumentation, offene Aufgaben, Werkzeuge
 
-- **Widersprüche:** UnityGames.md (Trittclips, s. o.); `designregeln.md` nennt als Querformat-Ausnahmen nur Neon Racer Kippen und Super Schulterkampf, Golden Kombat läuft laut Katalogtext und Tests ebenfalls quer; Fairness-Grundsatz im Konzept vs. BF1.
+- **Widersprüche:** `designregeln.md` nennt als Querformat-Ausnahmen nur Neon Racer Kippen und Super Schulterkampf, Golden Kombat läuft laut Katalogtext und Tests ebenfalls quer (Nachtrag mit Freigabe F3); Fairness-Grundsatz im Konzept vs. BF1 (Behebung K02).
 - **Backlog** (beide Spiele): Gerätetests (Daumenbogen, Kamera bei 6, Vorhersage unter Latenz, tiefer Block auf Plattformen, Balance), Golden Kombat: sechs Tasten, Kombo-Timing und Fatality unter Latenz, Fraktionsbalance, „Figuren statt Fraktionskostümen“.
 - **Unity-Arbeitsumgebung:** eigene Cloud-Umgebung, Einrichtung ≈ 20 min, Anmeldelink der Person (≈ 10 min gültig), EULA-Zustimmung; jeder Build ersetzt ≈ 15 MiB Binärdateien im Repo. CI baut Unity nicht.
 - **Skills:** `.agents/skills/game-ui-frontend`, `documentation-audit`; dazu Plugin-Skills für Frontend-Design, UI-Review und Unity. Graphify optional.
-- **Offener PR #106** (`codex/schulterkampf-offline`, Konflikte mit `main`): Kampf-GLBs von `public/models/lab/` nach `public/models/` (Offline-PWA), Solo gegen 1–5 Bots offline mit Web als Standard, Schulterkampf-Kachel zuerst in „Allein mit Bots“, Doku.
+- **Offener PR #106** (`codex/schulterkampf-offline`): Kampf-GLBs von `public/models/lab/` nach `public/models/` (damit im PWA-Vorabspeicher, [Abschnitt 8](#8-leistung-und-ressourcen)), Solo gegen 1–5 Bots offline mit Web als Standard, Schulterkampf-Kachel zuerst in „Allein mit Bots“, Doku. Ein lokaler Probe-Merge mit `main` (`819cfbe`) ergibt fünf Textkonflikte: `README.md`, `UnityGames.md`, `src/components/GameTile.tsx`, `src/screens/LocalSetupScreen.tsx` und `src/screens/OnlineEntryScreen.tsx`. Alle stammen von #108 (Golden-Kombat-Einträge, Bot-Anzahl je Spiel über `botRange`/`maxBots`). `shared/party.ts`, Tests und Modellpfade mischen sich ohne Konflikt; danach verweist nichts mehr auf `models/lab/combat.*`. Lösung: beide Seiten zusammenführen, aus `main` die Golden-Kombat-Teile und die Bot-Anzahl je Spiel, aus #106 die Solo-Kampf-Teile (Sortierung, Offline-Hinweis, neuer Schulterkampf-Kacheltext). Danach `npm run build`, `test:rules`, `test:screens`, `test:production` und die Playwright-Fälle für Kampf, „Allein mit Bots“ und Figurengalerie.
 
 ## 11. Wiederverwendung
 
