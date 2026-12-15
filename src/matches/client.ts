@@ -27,7 +27,11 @@ export interface MatchWorldFrame extends Omit<MatchFrame, "w" | "h" | "top"> {
   /** Figure per player id (as chosen in the lobby). */
   characters: Record<string, string | undefined>;
 }
-export interface MatchWorld { dispose(): void }
+export interface MatchWorld {
+  dispose(): void;
+  /** A new snapshot was committed (called right after React's commit, before the next frame). */
+  push?(): void;
+}
 /** Builds a WebGL scene in `host`; `read` returns the current frame, `onError` falls back to the canvas. */
 export type MatchWorldFactory = (host: HTMLElement, read: () => MatchWorldFrame, onError: () => void) => MatchWorld;
 

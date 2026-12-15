@@ -56,6 +56,25 @@ html, body {
 .gsg-loading__hint { margin: 0; max-width: 320px; font-size: 14px; line-height: 1.4; opacity: 0.85; }
 
 #gsg-loading.is-error .gsg-loading__hint { color: #ffd0a6; opacity: 1; }
+#gsg-loading.is-error { opacity: 1; transition: none; }
+#gsg-loading.is-error .gsg-loading__bar { display: none; }
+
+/* Main action (gold): reload after an error or a lost graphics context. */
+.gsg-loading__retry {
+  min-width: 160px;
+  min-height: 48px;
+  padding: 10px 24px;
+  border: 3px solid #5a3510;
+  border-radius: 14px;
+  background: linear-gradient(#ffd777, #f1aa4c);
+  color: #3b2208;
+  font: 800 18px "Trebuchet MS", system-ui, sans-serif;
+  box-shadow: 0 4px 0 #5a3510;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.gsg-loading__retry:active { transform: translateY(3px); box-shadow: 0 1px 0 #5a3510; }
+.gsg-loading__retry:focus-visible { outline: 3px solid #fff9ed; outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
   #gsg-loading, #gsg-loading-fill { transition: none; }

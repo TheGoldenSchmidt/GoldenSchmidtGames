@@ -74,6 +74,15 @@ export function createUnityWorld(view: MiniView, host: HTMLElement, read: () => 
     host.dataset.ready = "true";
     started = true;
   };
+  // Each new snapshot once: right after it arrives (`push`), otherwise on the next frame.
+  const forward = (f: MatchWorldFrame) => {
+    const snapshot = UNITY_SNAPSHOTS[UNITY_MATCH_SCENES[f.cur.id]];
+    if (f.cur === lastCur || !snapshot) return;
+    lastCur = f.cur;
+    const snap = snapshot(f.cur);
+    if (snap) unityStage.post(snap);
+    if (hostRole) unityStage.post({ type: "inputs", time: f.cur.time, players: (f.cur.game as LavaHostGame).inputs ?? [] });
+  };
   const tick = () => {
     if (disposed) return;
     const f = read();
@@ -82,13 +91,7 @@ export function createUnityWorld(view: MiniView, host: HTMLElement, read: () => 
       else if (performance.now() - since > READY_TIMEOUT) { fail(); return; }
     }
     if (started) {
-      const snapshot = UNITY_SNAPSHOTS[UNITY_MATCH_SCENES[f.cur.id]];
-      if (f.cur !== lastCur && snapshot) {
-        lastCur = f.cur;
-        const snap = snapshot(f.cur);
-        if (snap) unityStage.post(snap);
-        if (hostRole) unityStage.post({ type: "inputs", time: f.cur.time, players: (f.cur.game as LavaHostGame).inputs ?? [] });
-      }
+      forward(f);
       if (hooks.sound() !== sound) { sound = hooks.sound(); unityStage.post({ type: "sound", on: sound }); }
       if (host.dataset.controls !== "unity") {
         const local = f.local as ChaseLocal;
@@ -116,5 +119,5 @@ export function createUnityWorld(view: MiniView, host: HTMLElement, read: () => 
     delete host.dataset.renderer;
     delete host.dataset.controls;
   }
-  return { dispose };
+  return { dispose, push: () => { if (!disposed && started) forward(read()); } };
 }
