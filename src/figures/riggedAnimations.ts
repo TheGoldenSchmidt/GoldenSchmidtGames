@@ -16,10 +16,10 @@ const LOOPS: Record<LoopState, string> = {
 const SHOTS: Record<OneShot, string> = {
   dash: "Hechten", hit: "Treffer", hitLight: "Leichter Treffer", jumpStart: "Absprung", land: "Landung",
   slideStart: "Rutschbeginn", cheer: "Jubeln", roll: "Rollen", punch: "Schlagen", death: "Ausscheiden", jump: "Springen",
-  taunt: "Hintern zeigen", present: "Sonnenwürfel zeigen"
+  taunt: "Hintern zeigen", present: "Sonnenwürfel zeigen", kiss: "Handkuss"
 };
 const OWN_CLIPS: Record<string, string> = { run: "Laufen", walk: "Gehen" };
 export const RIGGED_LOOPS = Object.entries(LOOPS).map(([clip, name]) => ({ clip: clip as LoopState, name }));
-export const RIGGED_SHOTS = Object.entries(SHOTS).filter(([clip]) => clip !== "present").map(([clip, name]) => ({ clip: clip as OneShot, name }));
+export const RIGGED_SHOTS = Object.entries(SHOTS).filter(([clip]) => clip !== "present" && clip !== "kiss").map(([clip, name]) => ({ clip: clip as OneShot, name }));
 /** German name of a game state, by the clip that plays it (own models run on `run`). */
 export const animationName = (state: LoopState | OneShot, clip: string = state) => OWN_CLIPS[clip] ?? (LOOPS as Record<string, string>)[state] ?? (SHOTS as Record<string, string>)[state];

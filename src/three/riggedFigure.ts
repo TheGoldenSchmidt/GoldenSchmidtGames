@@ -1,3 +1,4 @@
+import { RIGGED_LOOPS, RIGGED_SHOTS } from "../figures/riggedAnimations";
 import * as T from "three";
 import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -16,9 +17,9 @@ import { clothing, clothSurface, type Garment } from "./garments";
  */
 export type LoopState = "idle" | "jog" | "sprint" | "push" | "air" | "slide" | "dance" | "climb" | "hang" | "crouch" | "crouchWalk" | "drive";
 /** `jump` is a whole jump in place (own models only; the games use jumpStart, air and land). */
-export type OneShot = "dash" | "hit" | "hitLight" | "jumpStart" | "land" | "slideStart" | "cheer" | "roll" | "punch" | "death" | "jump" | "taunt" | "present";
+export type OneShot = "dash" | "hit" | "hitLight" | "jumpStart" | "land" | "slideStart" | "cheer" | "roll" | "punch" | "death" | "jump" | "taunt" | "present" | "kiss";
 // Every one-shot plays once and holds its last frame; a record, so a new OneShot fails to compile until listed.
-const ONE_SHOT: Record<OneShot, true> = { dash: true, hit: true, hitLight: true, jumpStart: true, land: true, slideStart: true, cheer: true, roll: true, punch: true, death: true, jump: true, taunt: true, present: true };
+const ONE_SHOT: Record<OneShot, true> = { dash: true, hit: true, hitLight: true, jumpStart: true, land: true, slideStart: true, cheer: true, roll: true, punch: true, death: true, jump: true, taunt: true, present: true, kiss: true };
 const ONE_SHOTS: readonly string[] = Object.keys(ONE_SHOT);
 
 type Body = "m" | "f";
@@ -119,7 +120,7 @@ export const FIGURE_SPECS: Record<FigureId, Spec> = {
     parts: "Körper, Gesicht, Augen und Zähne aus MakeHuman (CC0). Offenes Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), blonder Pferdeschwanz aus eigener Modellierung" }
 };
 /**
- * Own models bring idle, run, jump and punch plus pieces of the jump (jumpStart,
+ * Default for own models with idle, run, jump and punch plus pieces of the jump (jumpStart,
  * air, land: without the hip rise, the games' physics lifts the figure). Jogging
  * and sprinting use `run` (`rate` scales the tempo). Every other state stands:
  * loops use `idle`, one-shots a short standing pose (`STAND`), then the loop resumes.
@@ -128,7 +129,7 @@ export const OWN_LOOPS: Record<LoopState, { clip: string; rate?: number }> = {
   idle: { clip: "idle" }, jog: { clip: "run" }, sprint: { clip: "run", rate: 1.3 }, air: { clip: "air" },
   push: { clip: "idle" }, crouchWalk: { clip: "idle" }, climb: { clip: "idle" }, slide: { clip: "idle" }, hang: { clip: "idle" }, dance: { clip: "idle" }, crouch: { clip: "idle" }, drive: { clip: "idle" }
 };
-/** The taunt comes only with Claude's style (Max); the model's own clips (Codex) have none, so Max stands. */
+/** A missing clip (e.g. Max's taunt in the Codex style) falls back to standing. */
 export const OWN_SHOTS: Partial<Record<OneShot, string>> = { jump: "jump", jumpStart: "jumpStart", land: "land", punch: "punch", taunt: "taunt" };
 /** Standing as a one-shot (seconds of the idle clip) for actions an own model has no clip for. */
 const STAND = { clip: "stand", seconds: .6 };
@@ -137,8 +138,13 @@ const SUN_SHOWN: typeof OWN_SHOWN = {
   loops: ["idle", "jog", "sprint", "air", "push", "dance"],
   shots: ["jump", "jumpStart", "land", "punch", "dash", "hit", "cheer", "present"]
 };
-export const ownShown = (id: FigureId) => id === "rig_sonnenschmied" ? SUN_SHOWN : OWN_SHOWN;
+const MILI_SHOWN: typeof OWN_SHOWN = {
+  loops: RIGGED_LOOPS.map(a => a.clip),
+  shots: [...RIGGED_SHOTS.map(a => a.clip), "kiss"]
+};
+export const ownShown = (id: FigureId) => id === "lab_mili_codex" ? MILI_SHOWN : id === "rig_sonnenschmied" ? SUN_SHOWN : OWN_SHOWN;
 export function ownLoopClip(id: FigureId, state: LoopState) {
+  if (id === "lab_mili_codex") return state === "jog" ? "run" : state;
   if (id === "rig_sonnenschmied") {
     if (state === "jog") return "walk";
     if (state === "dance" || state === "push") return state;
@@ -146,7 +152,7 @@ export function ownLoopClip(id: FigureId, state: LoopState) {
   return OWN_LOOPS[state].clip;
 }
 export const ownShotClip = (id: FigureId, state: OneShot) =>
-  id === "rig_sonnenschmied" && SUN_SHOWN.shots.includes(state) ? state : OWN_SHOTS[state];
+  ownShown(id).shots.includes(state) ? state : OWN_SHOTS[state];
 /** Players without a rigged choice get one of the six base humans by colour slot. */
 export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe"];
 /** The rigged character a player shows: the chosen one, or a base human by slot. */
@@ -955,8 +961,11 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
     },
     setLoop(state, speed = 1) {
       const current = loopAction(loop), next = loopAction(state);
-      // Own models: only running follows the speed; standing stands in at normal tempo.
-      next.timeScale = mapped && OWN_LOOPS[state].clip !== "run" ? 1 : (state === "jog" || state === "sprint" || state === "crouchWalk" ? Math.max(.6, Math.min(1.8, speed)) : state === "climb" ? Math.max(.4, Math.min(2.5, speed)) : 1) * (mapped ? OWN_LOOPS[state].rate ?? 1 : 1);
+      // Only the smaller clip sets reuse a faster run for sprint and stand in for climb/crouch.
+      const fallback = mapped && id !== "lab_mili_codex";
+      const rate = state === "jog" || state === "sprint" || state === "crouchWalk" ? Math.max(.6, Math.min(1.8, speed))
+        : state === "climb" ? Math.max(.4, Math.min(2.5, speed)) : 1;
+      next.timeScale = fallback && OWN_LOOPS[state].clip !== "run" ? 1 : rate * (fallback ? OWN_LOOPS[state].rate ?? 1 : 1);
       if (state === loop) return;
       loop = state; if (!shot) mark();
       // Two states on the same clip (own models: jog and sprint) keep running without a restart.

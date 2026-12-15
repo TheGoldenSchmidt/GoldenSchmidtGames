@@ -8,6 +8,7 @@ import * as T from "three";
 import { PNG } from "pngjs";
 import { readGlb, writeGlb } from "./glb-embed.mjs";
 import { sculptPortrait, eyes, lashes, makeup } from "./mili-portrait.mjs";
+import { addMiliAnimations } from "./mili-codex-animations.mjs";
 import { fitBody } from "./mili-codex-body.mjs";
 import { ponytail, strandMap } from "./mili-ponytail.mjs";
 
@@ -70,6 +71,8 @@ function reshape(name, deform) {
 }
 
 await fitBody({ json, mesh, typed, bounds });
+// Skin and inverse binds are now fitted. Bake before adding any new buffer views.
+await addMiliAnimations({ source: writeGlb(json, bin), json, attribute });
 
 // Fit the bottom of the head to the existing collar. The two meshes in v4 touch at
 // the seam, but their normals diverge sharply and the upper ring flares out above it.

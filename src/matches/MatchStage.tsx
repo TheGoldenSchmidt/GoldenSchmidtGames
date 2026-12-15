@@ -7,7 +7,7 @@ import { playerColor, type MatchIO, type MatchWorld } from "./client";
 import { preloadFigures } from "../figures/catalog";
 import { playSfx, setSoundEnabled, soundEnabled, unlockSound, vibrate } from "./sfx";
 import { measureEnabled, MeasurePanel } from "./MeasurePanel";
-import { hasUnityMatch, isUnityHost } from "../unityMatch";
+import { hasUnityMatch, isUnityHost, unityStage } from "../unityMatch";
 import { webglAvailable } from "../lib/webgl";
 
 /**
@@ -125,7 +125,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
 
   // Unity rendering (chosen by the host): the persistent Unity frame draws the snapshots; if it fails, the web view takes over.
   const look = game.mini!.look, [unityFailed, setUnityFailed] = useState(false), [unityUi, setUnityUi] = useState(false);
-  const unity = (look?.renderer === "unity" || look?.renderer === "unity-host") && hasUnityMatch(matchId) && !unityFailed && webglAvailable();
+  const unity = (look?.renderer === "unity" || look?.renderer === "unity-host") && hasUnityMatch(matchId) && !unityFailed && !unityStage.broken && webglAvailable();
   const reportRef = useRef(unityReport); reportRef.current = unityReport;
   // "Unity · Host rechnet" needs Unity on the host: without it the room computes with the web rules at once.
   const hostWithoutUnity = isUnityHost(match, id) && !unity && game.phase === "mini-play";
@@ -140,7 +140,10 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     : client.world;
   // 2.5D/3D world: loaded on demand; without WebGL or on any error the canvas takes over.
   const [world, setWorld] = useState<"loading" | "ready" | "off">(() => loadWorld && webglAvailable() ? "loading" : "off");
-  const worldHost = useRef<HTMLDivElement>(null);
+  const worldHost = useRef<HTMLDivElement>(null), worldScene = useRef<MatchWorld | undefined>(undefined);
+  // Hand a new snapshot over at once instead of on the world's next animation frame (Unity: less delay and less
+  // arrival jitter for its playback buffer).
+  useLayoutEffect(() => { worldScene.current?.push?.(); }, [match]);
   useEffect(() => {
     if (world === "off" || !loadWorld || !worldHost.current) return;
     let cancelled = false, scene: MatchWorld | undefined;
@@ -152,10 +155,10 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     };
     void Promise.all([loadWorld(), unity ? Promise.resolve() : preloadFigures(match.players.map(p => characters[p.id]))]).then(([factory]) => {
       if (cancelled || !worldHost.current) return;
-      try { scene = factory(worldHost.current, () => ({ ...frameRef.current(performance.now()), names, characters }), fail); setWorld("ready"); }
+      try { scene = worldScene.current = factory(worldHost.current, () => ({ ...frameRef.current(performance.now()), names, characters }), fail); setWorld("ready"); }
       catch { fail(); }
     }).catch(fail);
-    return () => { cancelled = true; scene?.dispose(); };
+    return () => { cancelled = true; if (worldScene.current === scene) worldScene.current = undefined; scene?.dispose(); };
   }, [matchId, id, startAt, world === "off", unity]);
 
   // Canvas loop: draws continuously, independent of the 10/20 Hz snapshots.

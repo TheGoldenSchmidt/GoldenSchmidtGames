@@ -356,6 +356,34 @@ test("Unity-Darstellung: Der Start wartet, bis Unity auf jedem Handy geladen ist
   } finally { session.close(); }
 });
 
+// Phones drop the WebGL context under memory pressure or after the background; Unity stays black then.
+// The match continues at once in the web view, the frame loads again for the next match.
+test("Unity-Darstellung: Verlorener WebGL-Kontext wechselt sofort zur Web-Darstellung und lädt Unity neu", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(240000);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "sumo" });
+  try {
+    await unityLoaded(page);
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
+    await expect(page.locator(".match-game")).toHaveClass(/is-unity-hud/, { timeout: 150000 });
+    const frame = page.frames().find(f => f.url().includes("spiel=online"))!;
+    await frame.evaluate(() => (document.getElementById("unity-canvas") as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+    // Web view right away, the app's controls are back.
+    await expect(page.locator(".match-game")).not.toHaveClass(/is-unity/, { timeout: 5000 });
+    await expect(page.locator(".match-controls")).toBeVisible();
+    await expect(page.locator(".unity-match")).not.toHaveClass(/is-shown/);
+    // The hidden frame starts again and is ready for the next Unity match.
+    await expect.poll(() => page.frames().find(f => f.url().includes("spiel=online"))?.evaluate(() => !!(window as unknown as { gsgUnity?: unknown }).gsgUnity).catch(() => false), { timeout: 150000 }).toBe(true);
+    expect((await session.state()).partyGame!.phase).toBe("mini-play");
+    await page.screenshot({ path: info.outputPath("unity-context-lost.png") });
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
 // On the board the build already lands in the browser cache, so the first Unity minigame does not wait for the download.
 test("Unity-Darstellung: Brettphase lädt den Unity-Build vorab in den Browser-Cache", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");

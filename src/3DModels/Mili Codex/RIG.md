@@ -12,6 +12,14 @@ Der Bildursprung für die Landmarken liegt oben links im gespiegelten 691 × 153
 
 `mili-ponytail.mjs` erzeugt einen eigenen hohen Pferdeschwanz mit zwei losen Strähnen. Die Galerie liest die Gruppe `haar` aus `Mili_Rig.extras.looks`. Beim Import der Spielfassung in andere Werkzeuge genau eine der beiden Frisuren einblenden, da beide Netze in derselben Datei liegen.
 
+## Spielbewegungen
+
+`node scripts/assets/build-mili-codex.mjs` im Projektstamm baut die Spielfassung. Zusätzlich zur v4-Quelle benötigt der Build `public/models/lab/mili.glb` und `public/models/lab/mili.quaternius.glb`. Beide sind eingecheckt. Bei einer Neuerstellung zuerst `node scripts/assets/build-mili.mjs` ausführen.
+
+`mili-codex-animations.mjs` überträgt die benötigten Quaternius-Bewegungen (CC0) in die lokalen Knochenachsen von v4. `Chest` übernimmt auch die Drehung von `UpperChest`. Stand, Gehen, Laufen, ganzer Sprung und Schlag stammen aus v4. Der Build korrigiert den Bodenkontakt der Schuhe und trennt Absprung, Luftpose und Landung vom Höhengewinn der Spielphysik. Beim Hängen greifen beide Hände an die Parcours-Kante. Hochziehen beginnt in derselben Pose.
+
+Für `taunt` bleiben die beiden Drehungen aus der gemeinsamen Geste erhalten. Dazwischen schwingt Mili die Hüfte und blickt über die Schulter. Für `kiss` führt der rechte Arm die Fingerspitzen zu den Lippen. Lippen, Brauen, linkes Lid und Wimpern sind über die Gesichtsformen animiert. Die Armbewegungen werden beim Modellbau berechnet. Zur Laufzeit spielt der normale Animationsmischer die fertigen Clips ab.
+
 ## Bindungen
 
 | Geometrie | Steuerung |
