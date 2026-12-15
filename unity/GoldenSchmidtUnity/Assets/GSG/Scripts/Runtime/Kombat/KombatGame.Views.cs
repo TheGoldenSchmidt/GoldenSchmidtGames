@@ -21,6 +21,7 @@ namespace GSG.Kombat
             public Transform root, body, ring, marker, guard, parry, stars;
             public Figure figure;
             public Transform thigh, spine, handR, head;
+            public bool bound;
             public readonly List<GameObject> armour = new();
             public string faction = "-", lastAct = "", lastStun = "";
             public double lastActAt = -1, lastHurt = -1e9, prevX, prevY, curX, curY;
@@ -77,12 +78,7 @@ namespace GSG.Kombat
                 v.body.SetParent(v.root, false);
                 v.body.localPosition = Vector3.down * Half;
                 v.figure = SpawnFigure(seat, v.body, FigureScale);
-                var bones = v.figure.GetComponentsInChildren<Transform>(true);
-                Transform Bone(params string[] names) => bones.FirstOrDefault(t => names.Contains(t.name));
-                v.thigh = Bone("thigh_r", "UpperLegR");
-                v.spine = Bone("spine_03", "Spine");
-                v.handR = Bone("hand_r", "HandR");
-                v.head = Bone("Head", "head");
+                Bind(v);
                 // Player colour on the floor; the own fighter gets the gold arrow above the head.
                 var color = seat.Color;
                 v.ring = Part(v.root, "Spielerring", ring, Toon(color, 0f, 0f, color * 0.6f), Vector3.zero, Vector3.one, false).transform;
@@ -148,6 +144,38 @@ namespace GSG.Kombat
 
         // ---- faction armour ---------------------------------------------------------------------
 
+        // Bone names of the base humans, the own figures and the admin figures loaded at runtime.
+        static readonly string[] ThighNames = { "thigh_r", "UpperLegR", "Thigh.R", "UpperLeg.R", "thigh.R" };
+        static readonly string[] SpineNames = { "spine_03", "Spine", "Chest", "spine.003" };
+        static readonly string[] HandNames = { "hand_r", "HandR", "Hand.R", "hand.R" };
+        static readonly string[] HeadNames = { "Head", "head" };
+        static readonly string[] ArmLNames = { "upperarm_l", "UpperArmL", "UpperArm.L", "upper_arm.L" };
+        static readonly string[] ArmRNames = { "upperarm_r", "UpperArmR", "UpperArm.R", "upper_arm.R" };
+
+        static Transform FindBone(Transform[] bones, string[] names) => bones.FirstOrDefault(t => names.Contains(t.name));
+
+        /// <summary>Bones the kick, the stars and the armour hang on.</summary>
+        static void Bind(View v)
+        {
+            var bones = v.figure.GetComponentsInChildren<Transform>(true);
+            v.thigh = FindBone(bones, ThighNames);
+            v.spine = FindBone(bones, SpineNames);
+            v.handR = FindBone(bones, HandNames);
+            v.head = FindBone(bones, HeadNames);
+            v.bound = v.head;
+        }
+
+        /// <summary>An admin figure swaps its model in after loading (Figure.Become): bind its bones and dress it again.</summary>
+        void Rebind(View v)
+        {
+            if (!v.bound || v.head) return;
+            Bind(v);
+            v.armour.Clear();
+            var faction = v.faction;
+            v.faction = "-";
+            Dress(v, faction);
+        }
+
         /// <summary>Outfit colour and armour of the faction (before the pick: the player colour, no armour).</summary>
         void Dress(View v, string faction)
         {
@@ -161,8 +189,7 @@ namespace GSG.Kombat
                     if (m.HasProperty("_OutfitOn") && m.GetFloat("_OutfitOn") > 0.5f) m.SetColor("_OutfitColor", outfit);
             if (faction == "") return;
             var bones = v.figure.GetComponentsInChildren<Transform>(true);
-            Transform Bone(params string[] names) => bones.FirstOrDefault(t => names.Contains(t.name));
-            var head = Bone("Head", "head"); var armL = Bone("upperarm_l", "UpperArmL"); var armR = Bone("upperarm_r", "UpperArmR"); var chest = v.spine;
+            var head = v.head; var armL = FindBone(bones, ArmLNames); var armR = FindBone(bones, ArmRNames); var chest = v.spine;
             bool garde = faction == "garde";
             var metal = garde ? Toon(Palette.Gold, 1f, 0.45f, Palette.GoldDeep * 0.15f) : Toon(Palette.KombatShadowDeep, 1f, 0.3f);
             var trim = garde ? Toon(Palette.GoldDeep, 0.8f, 0.3f) : Toon(Palette.Hold, 0f, 0.2f, Palette.Hold * 0.9f);
@@ -217,6 +244,7 @@ namespace GSG.Kombat
             {
                 var v = views[i]; var b = sim.players[i];
                 v.curX = b.x; v.curY = b.y;
+                Rebind(v);
                 Dress(v, b.faction);
                 if (sim.gone[i]) { v.root.gameObject.SetActive(false); v.ring.gameObject.SetActive(false); continue; }
                 // Between two rules steps; online plus the fading correction of the last snapshot.

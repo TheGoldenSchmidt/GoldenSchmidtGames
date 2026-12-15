@@ -42,6 +42,8 @@ namespace GSG
             Fx.Reduced = ReducedMotion;
             Hud.DebugInput = Param("debug") == "1";
             Application.targetFrameRate = 60;
+            // An admin figure is loaded from the app's file: start now, the game's figures swap in when it is there.
+            LabFigures.Preload(Figure);
         }
     }
 }
