@@ -244,10 +244,10 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
   if(spec.textured)assert.ok(materials.size>5&&![...materials].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
   else assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
-  // Handytauglich: höchstens 45 000 sichtbare Dreiecke, bei wählbarer Kleidung (hot Mili: Kleid oder Bikini) je Kleidung.
+  // Handytauglich: höchstens 45 000 sichtbare Dreiecke, bei wählbarem Aussehen (hot Mili: Kleidung, Gesicht, Frisur) in jeder Zusammenstellung.
   // Gemalte Texturen (Gesichter der Entwürfe) weich gefiltert, Farbpaletten scharf.
-  const outfits=looksOf(gltf.scene).filter(g=>g.options.some(o=>o.hide)).flatMap(g=>g.options.map(o=>({name:` (${o.name})`,hidden:new Set(o.hide)})));
-  for(const {name,hidden} of outfits.length?outfits:[{name:"",hidden:new Set<string>()}]){
+  const outfits=looksOf(gltf.scene).filter(g=>g.options.some(o=>o.hide)).reduce((sets,g)=>sets.flatMap(s=>g.options.map(o=>({name:`${s.name} (${o.name})`,hidden:new Set([...s.hidden,...o.hide??[]])}))),[{name:"",hidden:new Set<string>()}]);
+  for(const {name,hidden} of outfits){
     let triangles=0;gltf.scene.traverse(o=>{if(o instanceof T.Mesh&&!hidden.has(o.name))triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
     assert.ok(triangles<=45000,`${id}${name}: ${triangles} Dreiecke (höchstens 45 000)`);
   }
@@ -358,12 +358,20 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   const gltf=await new GLTFLoader().parseAsync(withoutTextures(await readFile(new URL(`../public/models/lab/mili.glb`,import.meta.url))),"");
   const kit={own:{"lab/mili":texturedModel(gltf.scene,gltf.animations)}} as unknown as CharacterKit;
   checkMiliSprings("lab_mili",kit,gltf.scene);
-  // Aussehen (Galerie): Kleid oder Bikini, die Farben für beide, braune oder blonde Haare. Die Kleidung blendet Netze ein und
+  // Aussehen (Galerie): Kleid oder Bikini, die Farben für beide, Gesicht, Frisur und Haarfarbe getrennt. Kleidung, Gesicht und Frisur blenden Netze ein und
   // aus (der Schlitz des Kleids gehört zum Kleid); Farbe und Haar verschieben Texturen und färben Kopien der Materialien.
   {
     const looks=looksOf(gltf.scene),group=(id:string)=>looks.find(g=>g.id===id)!;
-    assert.deepEqual(looks.map(g=>g.id),["kleidung","farbe","haar"],"Mili: Aussehen");
-    assert.deepEqual(group("kleidung").options.map(o=>o.id),["kleid","bikini"]);assert.deepEqual(group("haar").options.map(o=>o.id),["braun","blond"]);
+    assert.deepEqual(looks.map(g=>g.id),["kleidung","farbe","gesicht","frisur","haar"],"Mili: Aussehen");
+    assert.deepEqual(group("kleidung").options.map(o=>o.id),["kleid","bikini"]);assert.deepEqual(group("haar").options.map(o=>o.id),["braun","blond","honig"]);
+    assert.deepEqual(group("gesicht").options.map(o=>o.id),["foto","claude","codex"]);assert.deepEqual(group("frisur").options.map(o=>o.id),["bob","offen","zopf"]);
+    // Frei kombinierbar: kein Netz und kein Material gehört zu zwei Gruppen; jede Haarfarbe färbt jede Frisur an eigener Stelle.
+    const owners=new Map<string,string>();
+    for(const g of looks)for(const name of new Set(g.options.flatMap(o=>[...o.show??[],...o.hide??[],...Object.keys(o.maps??{}).map(m=>`Material ${m}`)]))){
+      assert.ok(!owners.has(name),`Mili: ${name} in ${owners.get(name)} und ${g.id}`);owners.set(name,g.id);
+      if(!name.startsWith("Material "))assert.ok(gltf.scene.getObjectByName(name),`Mili: Netz ${name}`);
+    }
+    for(const part of ["Waves","Fine hair","Ponytail","Bob"])assert.equal(new Set(group("haar").options.map(o=>String(o.maps?.[part]))).size,3,`Mili: ${part} in jeder Haarfarbe`);
     const colours=group("farbe").options;
     assert.ok(colours.length>=6&&colours.every(o=>/^#[0-9a-f]{6}$/.test(o.swatch??"")),"Mili: Farben mit Farbfeld");
     assert.equal(new Set(colours.map(o=>String(o.maps?.["Tangerine jersey"]))).size,colours.length,"Mili: jede Farbe an eigener Stelle der Textur");
@@ -372,11 +380,18 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
     const [dress,bikini]=group("kleidung").options;
     assert.ok(dress.show!.includes("Slit")&&bikini.hide!.includes("Slit"),"Mili: Schlitz nur mit dem Kleid");
     const wears=(option:typeof dress)=>option.show!.every(visible)&&!option.hide!.some(visible);
-    assert.ok(wears(dress),"Mili: anfangs im Kleid");fig.setLook({kleidung:"bikini"});assert.ok(wears(bikini),"Mili: im Bikini");
+    const [photoFace,claudeFace,codexFace]=group("gesicht").options,[bob,loose,pony]=group("frisur").options;
+    // Ohne Auswahl, also in jedem Spiel: Kleid, Gesicht und Bob nach dem Foto, braun.
+    assert.ok(wears(dress)&&wears(photoFace)&&wears(bob),"Mili: anfangs im Kleid, Gesicht und Bob nach dem Foto");
+    fig.setLook({kleidung:"bikini"});assert.ok(wears(bikini),"Mili: im Bikini");
     const roots=()=>{let colour="";fig.group.traverse(o=>{const m=(o as T.Mesh).material as T.MeshStandardMaterial|undefined;if(m?.name==="Roots")colour=m.color.getHexString();});return colour;};
     const brown=roots(),file=(()=>{let colour="";gltf.scene.traverse(o=>{const m=(o as T.Mesh).material as T.MeshStandardMaterial|undefined;if(m?.name==="Roots")colour=m.color.getHexString();});return colour;})();
     fig.setLook({kleidung:"bikini",haar:"blond"});assert.notEqual(roots(),brown,"Mili: blonder Haaransatz");
-    fig.setLook({});assert.ok(wears(dress)&&roots()===brown,"Mili: zurück zum ersten Aussehen");
+    assert.ok(bob.hide!.includes("Gold")&&[loose,pony].every(o=>o.show!.includes("Gold")),"Mili: Kreolen nur ohne Bob");
+    fig.setLook({gesicht:"codex"});assert.ok(wears(codexFace)&&wears(bob)&&wears(dress)&&roots()===brown,"Mili: nur das Gesicht gewechselt");
+    fig.setLook({gesicht:"claude",frisur:"zopf",haar:"honig"});assert.ok(wears(claudeFace)&&wears(pony),"Mili: Zopf zum Gesicht von Claude");
+    fig.setLook({frisur:"offen"});assert.ok(wears(photoFace)&&wears(loose),"Mili: offenes Haar zum Gesicht nach dem Foto");
+    fig.setLook({});assert.ok(wears(dress)&&wears(photoFace)&&wears(bob)&&roots()===brown,"Mili: zurück zum ersten Aussehen");
     let shared=false;fig.group.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;gltf.scene.traverse(g=>{shared||=Boolean(m&&m.name==="Roots"&&(g as T.Mesh).material===m);});});
     assert.ok(!shared&&file===brown,"Mili: Aussehen ändert nur die Figur, nicht die geladene Datei");
     fig.dispose();

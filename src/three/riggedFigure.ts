@@ -112,7 +112,7 @@ export const FIGURE_SPECS: Record<FigureId, Spec> = {
   // two breast bones that swing along (`breastSprings`); Codex' standing, Claude's other clips.
   lab_mili: { kind: "own", file: "lab/mili", source: "scripts/assets/build-mili.mjs", by: "Claude", textured: true,
     rig: "Prototyp-Skelett von Wikinger Max plus zwei Brustknochen, die beim Bewegen nachfedern; Stehen von Codex, die übrigen Animationen von Claude",
-    parts: "Körper, Gesicht, Kleid und Schmuck aus Codex’ Fassung (MakeHuman, CC0), umgeformt; Haar aus Codex’ Fassung nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), angepasst" },
+    parts: "Körper, Gesicht, Kleid und Schmuck aus Codex’ Fassung (MakeHuman, CC0), umgeformt; wählbar dazu Gesicht und Zopf der Codex-Figur sowie Gesicht und Bob nach einem Foto; offenes Haar aus Codex’ Fassung nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0), angepasst" },
   // The mobile v4 model with its new portrait and hair: MakeHuman body and face, own rig with fingers,
   // jaw and the same spring-driven breast bones as the Claude model. The expression uses two smile targets (RIG.md).
   lab_mili_codex: { kind: "own", file: "lab/mili_codex", source: "src/3DModels/Mili Codex", by: "Codex", delivered: true, face: { Smile_L: .325, Smile_R: .43 },
