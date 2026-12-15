@@ -15,7 +15,7 @@ namespace GSG.Kombat
     public partial class KombatGame
     {
         Transform world;
-        static readonly Color Shadow = Palette.Hex("#241638"), ShadowDeep = Palette.Hex("#0b0614");
+        static readonly Color Shadow = Palette.KombatShadowDeep, ShadowDeep = Palette.KombatVoid;
 
         void BuildArena()
         {
@@ -144,7 +144,7 @@ namespace GSG.Kombat
             {
                 // Crescent: a bright disc cut by one in the banner's colour.
                 Cyl(t, Palette.Hold, new Vector3(0f, 0.2f, -0.05f), 0.48f, 0.02f, 0f).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                var cut = Cyl(t, Palette.Hex("#241638"), new Vector3(0.2f, 0.28f, -0.07f), 0.42f, 0.02f, 0f);
+                var cut = Cyl(t, Palette.KombatShadowDeep, new Vector3(0.2f, 0.28f, -0.07f), 0.42f, 0.02f, 0f);
                 cut.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 cut.GetComponent<Renderer>().sharedMaterial = Toon(Shadow, 0f);
             }
@@ -225,10 +225,11 @@ namespace GSG.Kombat
 
         void Statue(View loser, float x, float age)
         {
-            // A beam of light, a gold ring rising over the body, then gold from head to toe.
-            float light = Smooth(age / 400f) * (1f - Smooth((age - 2500f) / 500f));
+            // A narrow beam of light behind the body (the loser stays in view), a gold ring rising over it,
+            // then gold from head to toe.
+            float light = Smooth(age / 300f) * (1f - Smooth((age - 1200f) / 500f));
             beam.gameObject.SetActive(light > 0.01f);
-            if (light > 0.01f) { beam.position = new Vector3(x, 6f, 0f); beam.localScale = new Vector3(0.7f * light, 6f, 0.7f * light); }
+            if (light > 0.01f) { beam.position = new Vector3(x, 6f, 0.55f); beam.localScale = new Vector3(0.34f * light, 6f, 0.34f * light); }
             float rise = Smooth((age - 500f) / 1600f);
             statueRing.gameObject.SetActive(rise > 0f && rise < 1f);
             if (rise > 0f && rise < 1f) { statueRing.position = new Vector3(x, 0.05f + rise * 1.9f, 0f); statueRing.rotation = Quaternion.identity; }
@@ -282,7 +283,7 @@ namespace GSG.Kombat
             pool.gameObject.SetActive(r > 0.01f); poolRim.gameObject.SetActive(r > 0.01f);
             if (r > 0.01f)
             {
-                pool.position = new Vector3(x, 0.012f, 0f); pool.localScale = new Vector3(r, 1f, r * 0.6f);
+                pool.position = new Vector3(x, 0.012f, 0f); pool.localScale = new Vector3(2f * r, 0.01f, 1.2f * r); // unit cylinder: diameter 1, height 2
                 poolRim.position = new Vector3(x, 0.02f, 0f); poolRim.localScale = new Vector3(r, 1f, r * 0.6f); poolRim.rotation = Quaternion.identity;
             }
             float height = Smooth((age - 400f) / 800f) * (1f - Smooth((age - 2600f) / 400f)) * 2.2f;

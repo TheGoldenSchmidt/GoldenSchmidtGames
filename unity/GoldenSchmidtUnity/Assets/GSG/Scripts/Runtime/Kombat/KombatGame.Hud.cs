@@ -33,7 +33,7 @@ namespace GSG.Kombat
         float noteUntil, superCharge;
         int lastFace;
 
-        static readonly Color Plum = Palette.Hex("#110b1d"), Amethyst = Palette.Hold, Ember = Palette.Hex("#ff8a4c");
+        static readonly Color Plum = Palette.KombatPlum, Amethyst = Palette.Hold, Ember = Palette.KombatEmber;
 
         static readonly Dictionary<string, (string input, string name, string note)[]> Strings = new()
         {
@@ -172,7 +172,8 @@ namespace GSG.Kombat
         {
             top = Div(null, "kombat-top");
             top.style.position = Position.Absolute;
-            top.style.left = 64; top.style.right = 68; top.style.top = 6;
+            // Both sides clear: the pause button on the left, the app's sound and menu buttons on the right.
+            top.style.left = 100; top.style.right = 100; top.style.top = 6;
             top.style.flexDirection = FlexDirection.Row; top.style.alignItems = Align.FlexStart;
             AddLayer(top);
             for (int i = 0; i < 2; i++)
@@ -195,7 +196,7 @@ namespace GSG.Kombat
                 plate.name.style.unityTextOutlineWidth = 1f; plate.name.style.unityTextOutlineColor = Plum;
                 plate.dots = Div(row);
                 plate.dots.style.flexDirection = FlexDirection.Row;
-                // Health: a stone frame, the gold fill and an ember trail that catches up.
+                // Health: a stone frame, the gold fill (ember when low) and a light trail of the damage that catches up.
                 var bar = Div(plate.root);
                 bar.style.height = 16; bar.style.width = Length.Percent(100); bar.style.marginTop = 2;
                 bar.style.backgroundColor = Plum; Round(bar, 4); Border(bar, 2, i < seats.Count && seats[i].isPlayer ? Palette.Own : Palette.Stone2);
@@ -207,7 +208,7 @@ namespace GSG.Kombat
                     e.style.position = Position.Absolute; e.style.top = 0; e.style.bottom = 0; e.style.width = Length.Percent(100);
                     if (right) e.style.right = 0; else e.style.left = 0;
                 }
-                plate.trail.style.backgroundColor = Ember;
+                plate.trail.style.backgroundColor = Palette.WithAlpha(Palette.Paper, 0.85f);
                 plate.fill.style.backgroundColor = Palette.Gold;
                 // Super meter under it.
                 var meter = Div(plate.root);
@@ -474,13 +475,13 @@ namespace GSG.Kombat
                 var card = new VisualElement { name = "kombat-card-" + faction };
                 card.style.width = 270; card.style.marginLeft = card.style.marginRight = 8;
                 card.style.paddingLeft = card.style.paddingRight = 12; card.style.paddingTop = 8; card.style.paddingBottom = 10;
-                card.style.backgroundColor = garde ? Palette.Gold : Palette.Hex("#2b1c45");
-                Round(card, 16); Border(card, 3, garde ? Palette.Hex("#b16e28") : Amethyst); card.style.borderBottomWidth = 6;
+                card.style.backgroundColor = garde ? Palette.Gold : Palette.KombatShadowMid;
+                Round(card, 16); Border(card, 3, garde ? Palette.KombatBronze : Amethyst); card.style.borderBottomWidth = 6;
                 card.style.alignItems = Align.Center;
                 var ink = garde ? Palette.Ink : Palette.Paper;
                 var emblem = Div(card);
                 emblem.style.width = 40; emblem.style.height = 40;
-                emblem.generateVisualContent += ctx => DrawEmblem(ctx, faction, emblem.contentRect, garde ? Palette.Hex("#b16e28") : Amethyst);
+                emblem.generateVisualContent += ctx => DrawEmblem(ctx, faction, emblem.contentRect, garde ? Palette.KombatBronze : Amethyst);
                 var name = Text(card, KombatSim.FactionNames[faction], 22, ink, true);
                 name.style.unityTextAlign = TextAnchor.MiddleCenter;
                 var text = Text(card, FactionTexts[faction], 12, ink);
@@ -492,7 +493,7 @@ namespace GSG.Kombat
                     var l = Text(list, $"<b>{e.name}</b>  {e.input}", 11, ink);
                     l.enableRichText = true;
                 }
-                var fat = Text(card, $"Fatality „{KombatSim.Fatalities[faction].name}“", 11, garde ? Palette.Hex("#7a4a12") : Amethyst);
+                var fat = Text(card, $"Fatality „{KombatSim.Fatalities[faction].name}“", 11, garde ? Palette.KombatBronzeDeep : Amethyst);
                 fat.style.marginTop = 6;
                 pickTags[i] = Text(card, "Gewählt ✓", 13, ink, true);
                 pickTags[i].style.display = DisplayStyle.None;
@@ -527,14 +528,14 @@ namespace GSG.Kombat
                 bool garde = b.Faction == "garde";
                 var half = Div(vs);
                 half.style.flexGrow = 1; half.style.flexBasis = 0;
-                half.style.backgroundColor = garde ? Palette.Gold : Palette.Hex("#2b1c45");
+                half.style.backgroundColor = garde ? Palette.Gold : Palette.KombatShadowMid;
                 half.style.alignItems = Align.Center; half.style.justifyContent = Justify.Center;
                 Border(half, 0, Palette.Ink);
                 if (i == 0) { half.style.borderRightWidth = 4; half.style.borderRightColor = Palette.Ink; }
                 var emblem = Div(half);
                 emblem.style.width = 64; emblem.style.height = 64;
                 string faction = b.Faction;
-                emblem.generateVisualContent += ctx => DrawEmblem(ctx, faction, emblem.contentRect, garde ? Palette.Hex("#b16e28") : Amethyst);
+                emblem.generateVisualContent += ctx => DrawEmblem(ctx, faction, emblem.contentRect, garde ? Palette.KombatBronze : Amethyst);
                 Text(half, KombatSim.FactionNames[b.Faction], 30, garde ? Palette.Ink : Palette.Paper, true);
                 Text(half, i < seats.Count ? (seats[i].isPlayer ? "Du" : seats[i].name) : "", 15, garde ? Palette.Ink : Palette.Paper);
                 if (!Fx.Reduced)
@@ -555,16 +556,19 @@ namespace GSG.Kombat
         void BuildFinishHint()
         {
             finishHint = Div(null, "kombat-finish");
-            finishHint.style.position = Position.Absolute; finishHint.style.left = 0; finishHint.style.right = 0; finishHint.style.top = 100;
+            finishHint.style.position = Position.Absolute; finishHint.style.left = 8; finishHint.style.right = 236; finishHint.style.top = 100; // clear of the thumb arc
             finishHint.style.alignItems = Align.Center;
             var card = Div(finishHint);
             card.style.backgroundColor = Palette.Glass; Round(card, 14); Border(card, 2, Palette.Gold);
-            card.style.paddingLeft = card.style.paddingRight = 14; card.style.paddingTop = 6; card.style.paddingBottom = 6;
-            card.style.alignItems = Align.Center;
+            card.style.paddingLeft = card.style.paddingRight = 14; card.style.paddingTop = 5; card.style.paddingBottom = 5;
+            // One row (input, then the distance check), so the card stays above both fighters' heads;
+            // narrow screens wrap the distance check under the input.
+            card.style.flexDirection = FlexDirection.Row; card.style.alignItems = Align.Center;
+            card.style.flexWrap = Wrap.Wrap; card.style.justifyContent = Justify.Center; card.style.maxWidth = Length.Percent(100);
             finishArrows = Div(card);
             finishArrows.style.flexDirection = FlexDirection.Row; finishArrows.style.alignItems = Align.Center;
             finishRange = Text(card, "", 12, Palette.Paper);
-            finishRange.style.marginTop = 4;
+            finishRange.style.marginLeft = 12;
             finishHint.style.display = DisplayStyle.None;
             AddLayer(finishHint);
         }
@@ -667,6 +671,8 @@ namespace GSG.Kombat
             if (showVs && vsShown < 0f) { FillVs(); vsShown = Time.unscaledTime; }
             if (!showVs) vsShown = -1f;
             vs.style.display = showVs && !hud.HasOverlay ? DisplayStyle.Flex : DisplayStyle.None;
+            // The pick cards and the VS board take the whole frame; the plates come back with the first round.
+            top.style.display = (picking || showVs) && !hud.HasOverlay ? DisplayStyle.None : DisplayStyle.Flex;
 
             // Controls: shown from the first round, usable while the own fighter takes input.
             if (phase == Phase.Play || Online) hud.SetControlsVisible(ControlsVisible && phase == Phase.Play);
@@ -681,8 +687,9 @@ namespace GSG.Kombat
                 if (super != null) { super.EnableInClassList("gsg-action--gold", ready); super.EnableInClassList("gsg-action--stone", !ready); }
                 if (Mathf.Abs(charge - superCharge) > 0.004f) { superCharge = charge; superRing?.MarkDirtyRepaint(); }
             }
-            movesButton.style.display = ControlsVisible && phase == Phase.Play && own != null && own.faction != "" && !hud.HasOverlay ? DisplayStyle.Flex : DisplayStyle.None;
-            if (moves != null && (own == null || movesFaction != own.Faction || hud.HasOverlay || sim.phase == "fatality" || sim.phase == "end")) ShowMoves(false);
+            // In the finish the hint shows the Fatality input; the list stays closed.
+            movesButton.style.display = ControlsVisible && phase == Phase.Play && own != null && own.faction != "" && sim.phase != "finish" && !hud.HasOverlay ? DisplayStyle.Flex : DisplayStyle.None;
+            if (moves != null && (own == null || movesFaction != own.Faction || hud.HasOverlay || sim.phase == "finish" || sim.phase == "fatality" || sim.phase == "end")) ShowMoves(false);
         }
     }
 }

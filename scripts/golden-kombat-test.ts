@@ -4,6 +4,7 @@ import { FATALITIES, fatalityArrows, GK, GK_CMD, goldenKombat, MOVES, type Facti
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 import { isPlayableMini, miniPool, NEW_MATCH_IDS, PLAYABLE_MINI_IDS } from "../shared/minigameCatalog";
 import { fixedMini, isTileMode, MINIGAME_DEFAULTS } from "../shared/minigameModes";
+import { isMiniLook, matchIdForLook } from "../shared/minigameLooks";
 import { createPartyGame } from "../shared/party";
 import { GAMES } from "../shared/games";
 
@@ -47,7 +48,9 @@ function place(s: KS, x0: number, x1: number) {
   const party = createPartyGame([{ id: "a", name: "A" }, { id: "b", name: "B" }], undefined, true, 1, 0, "golden-kombat");
   assert.equal(party.mini?.id, "goldenkombat");
   assert.equal(party.competition?.rounds, 1);
-  assert.equal(party.mini?.look, undefined, "nur Web-Darstellung");
+  assert.deepEqual(party.mini?.look, { renderer: "unity", view: "side" }, "Standard ist die Unity-Seitenansicht");
+  assert.ok(isMiniLook("goldenkombat", { renderer: "web", view: "side" }) && !isMiniLook("goldenkombat", { renderer: "unity", view: "top" }));
+  assert.equal(matchIdForLook("goldenkombat", { renderer: "unity", view: "side" }), "goldenkombat");
   assert.throws(() => createPartyGame([{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }], undefined, true, 1, 0, "golden-kombat"), /Golden Kombat braucht 2 Spieler/);
   assert.throws(() => createMatch("goldenkombat", [{ id: "a", style: 0 }, { id: "b", style: 1 }, { id: "c", style: 2 }], 1));
   assert.equal(goldenKombat.meta.players.join(), "2");

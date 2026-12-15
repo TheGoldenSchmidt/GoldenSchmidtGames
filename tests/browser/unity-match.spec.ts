@@ -227,7 +227,7 @@ test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert d
   test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "goldenkombat" });
+  const session = await onlineSession(page, false, undefined, false, "golden-kombat");
   try {
     await expect(page.getByRole("group", { name: "Variante" }).getByRole("button", { name: "Unity", exact: true })).toHaveAttribute("aria-pressed", "true");
     await unityLoaded(page);
@@ -261,7 +261,7 @@ test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert d
     const before = await own();
     await tap(791, 338);
     await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before.usedA);
-    await tap(793, 252);
+    await tap(777, 212);
     await expect.poll(async () => (await own()).usedN, { timeout: 5000 }).toBeGreaterThan(before.usedN);
     expect(errors).toEqual([]);
   } finally { session.close(); }

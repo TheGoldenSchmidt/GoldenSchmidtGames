@@ -20,7 +20,7 @@ namespace GSG.Kombat
             public Seat seat;
             public Transform root, body, ring, marker, guard, parry, stars;
             public Figure figure;
-            public Transform thigh, spine, handR;
+            public Transform thigh, spine, handR, head;
             public readonly List<GameObject> armour = new();
             public string faction = "-", lastAct = "", lastStun = "";
             public double lastActAt = -1, lastHurt = -1e9, prevX, prevY, curX, curY;
@@ -82,6 +82,7 @@ namespace GSG.Kombat
                 v.thigh = Bone("thigh_r", "UpperLegR");
                 v.spine = Bone("spine_03", "Spine");
                 v.handR = Bone("hand_r", "HandR");
+                v.head = Bone("Head", "head");
                 // Player colour on the floor; the own fighter gets the gold arrow above the head.
                 var color = seat.Color;
                 v.ring = Part(v.root, "Spielerring", ring, Toon(color, 0f, 0f, color * 0.6f), Vector3.zero, Vector3.one, false).transform;
@@ -154,7 +155,7 @@ namespace GSG.Kombat
             v.faction = faction;
             foreach (var g in v.armour) Destroy(g);
             v.armour.Clear();
-            var outfit = faction == "garde" ? Palette.GoldDeep : faction == "schatten" ? Palette.Hex("#3a2458") : v.seat.Color;
+            var outfit = faction == "garde" ? Palette.KombatCrimson : faction == "schatten" ? Palette.KombatShadow : v.seat.Color;
             foreach (var r in v.figure.GetComponentsInChildren<Renderer>())
                 foreach (var m in r.materials)
                     if (m.HasProperty("_OutfitOn") && m.GetFloat("_OutfitOn") > 0.5f) m.SetColor("_OutfitColor", outfit);
@@ -163,7 +164,7 @@ namespace GSG.Kombat
             Transform Bone(params string[] names) => bones.FirstOrDefault(t => names.Contains(t.name));
             var head = Bone("Head", "head"); var armL = Bone("upperarm_l", "UpperArmL"); var armR = Bone("upperarm_r", "UpperArmR"); var chest = v.spine;
             bool garde = faction == "garde";
-            var metal = garde ? Toon(Palette.Gold, 1f, 0.45f, Palette.GoldDeep * 0.15f) : Toon(Palette.Hex("#241638"), 1f, 0.3f);
+            var metal = garde ? Toon(Palette.Gold, 1f, 0.45f, Palette.GoldDeep * 0.15f) : Toon(Palette.KombatShadowDeep, 1f, 0.3f);
             var trim = garde ? Toon(Palette.GoldDeep, 0.8f, 0.3f) : Toon(Palette.Hold, 0f, 0.2f, Palette.Hold * 0.9f);
             GameObject On(Transform bone, string name, Mesh mesh, Material mat, Vector3 pos, Vector3 scale, Vector3 euler)
             {
@@ -177,28 +178,30 @@ namespace GSG.Kombat
                 v.armour.Add(go);
                 return go;
             }
-            var sphere = Ico();
+            // Smooth round pieces only; spheres need no bone axes (the head bone is y up, z forward).
+            var round = new Vector2[9];
+            for (int k = 0; k < 9; k++) { float a = -Mathf.PI / 2f + k * Mathf.PI / 8f; round[k] = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); }
+            round[0].x = round[8].x = 0f;
+            var sphere = Lathe(round, 16);
             if (garde)
             {
-                // Crown helm and gold pauldrons.
+                // Crown helm and gold pauldrons over the crimson cloth.
                 On(head, "Kronhelm", Lathe(new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0.55f), new Vector2(0.92f, 0.6f), new Vector2(0f, 0.62f) }, 14), metal, new Vector3(0f, 0.12f, 0f), new Vector3(0.13f, 0.2f, 0.13f), Vector3.zero);
                 for (int k = 0; k < 5; k++)
                 {
                     float a = k * Mathf.PI * 2f / 5f;
                     On(head, "Zacke", Cone(4), trim, new Vector3(Mathf.Sin(a) * 0.12f, 0.24f, Mathf.Cos(a) * 0.12f), new Vector3(0.035f, 0.09f, 0.035f), Vector3.zero);
                 }
-                On(armL, "Schulter", sphere, metal, new Vector3(0f, 0.04f, 0f), new Vector3(0.16f, 0.11f, 0.16f), Vector3.zero);
-                On(armR, "Schulter", sphere, metal, new Vector3(0f, 0.04f, 0f), new Vector3(0.16f, 0.11f, 0.16f), Vector3.zero);
-                On(chest, "Brustplatte", sphere, trim, new Vector3(0f, 0.05f, 0.1f), new Vector3(0.28f, 0.22f, 0.12f), Vector3.zero);
+                On(armL, "Schulter", sphere, metal, new Vector3(0f, 0.03f, 0f), new Vector3(0.11f, 0.075f, 0.11f), Vector3.zero);
+                On(armR, "Schulter", sphere, metal, new Vector3(0f, 0.03f, 0f), new Vector3(0.11f, 0.075f, 0.11f), Vector3.zero);
             }
             else
             {
-                // Hood with a glowing mask band and dark shoulder wraps.
-                On(head, "Kapuze", sphere, metal, new Vector3(0f, 0.1f, -0.02f), new Vector3(0.25f, 0.27f, 0.27f), Vector3.zero);
-                On(head, "Maske", Torus(1f, 0.16f, 24, 5), trim, new Vector3(0f, 0.06f, 0.02f), new Vector3(0.12f, 0.12f, 0.12f), new Vector3(90f, 0f, 0f));
-                On(armL, "Schulter", sphere, metal, new Vector3(0f, 0.03f, 0f), new Vector3(0.13f, 0.09f, 0.13f), Vector3.zero);
-                On(armR, "Schulter", sphere, metal, new Vector3(0f, 0.03f, 0f), new Vector3(0.13f, 0.09f, 0.13f), Vector3.zero);
-                On(chest, "Schärpe", Torus(1f, 0.12f, 24, 5), trim, new Vector3(0f, 0f, 0f), new Vector3(0.17f, 0.17f, 0.12f), new Vector3(0f, 0f, 35f));
+                // A cowl sitting back on the head (the face stays readable), a glowing mask band, dark shoulder wraps.
+                On(head, "Kapuze", sphere, metal, new Vector3(0f, 0.1f, -0.028f), new Vector3(0.118f, 0.125f, 0.125f), Vector3.zero);
+                On(head, "Maske", Torus(1f, 0.3f, 24, 6), trim, new Vector3(0f, 0.045f, 0.012f), new Vector3(0.095f, 0.095f, 0.085f), Vector3.zero);
+                On(armL, "Schulter", sphere, metal, new Vector3(0f, 0.025f, 0f), new Vector3(0.09f, 0.065f, 0.09f), Vector3.zero);
+                On(armR, "Schulter", sphere, metal, new Vector3(0f, 0.025f, 0f), new Vector3(0.09f, 0.065f, 0.09f), Vector3.zero);
             }
             // The guard ring takes the faction's colour.
             v.guard.GetComponent<Renderer>().sharedMaterial = Toon(garde ? Palette.Gold : Palette.Hold, 0f, 0f, (garde ? Palette.Gold : Palette.Hold) * 1.4f);
@@ -328,6 +331,8 @@ namespace GSG.Kombat
             v.stars.gameObject.SetActive(b.stun == "dizzy" && !v.hidden);
             if (b.stun == "dizzy")
             {
+                // The stars circle just over the head, whatever pose the dizzy clip holds.
+                if (v.head) v.stars.position = v.head.position + Vector3.up * 0.3f;
                 float a0 = Fx.Reduced ? 0f : Time.time * 3.4f;
                 for (int s = 0; s < v.stars.childCount; s++)
                 {
@@ -406,7 +411,7 @@ namespace GSG.Kombat
                     {
                         // A dark crescent with a violet edge.
                         Part(root, "Klinge", Torus(0.24f, 0.06f, 20, 5), Toon(Palette.Hold, 0f, 0f, Palette.Hold * 1.6f), Vector3.zero, Vector3.one, false).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                        Part(root, "Kern", Ico(), Toon(Palette.Hex("#241638"), 0.8f), Vector3.zero, new Vector3(0.18f, 0.18f, 0.06f), false);
+                        Part(root, "Kern", Ico(), Toon(Palette.KombatShadowDeep, 0.8f), Vector3.zero, new Vector3(0.18f, 0.18f, 0.06f), false);
                     }
                     s = shotViews[shot.id] = new ShotView { t = root, kind = shot.kind };
                     root.position = W(shot.x, shot.y);
@@ -453,11 +458,14 @@ namespace GSG.Kombat
                 minX = Mathf.Min(minX, (float)b.x); maxX = Mathf.Max(maxX, (float)b.x); maxY = Mathf.Max(maxY, (float)b.y);
             }
             if (minX > maxX) { minX = -2f; maxX = 2f; }
-            float aspect = Mathf.Max(1f, cam.aspect), width = Mathf.Clamp((maxX - minX + 3.4f) / 0.66f, 8.5f, 19f);
-            height = Mathf.Max(width / aspect, (maxY + 2.3f) / (1f - CamTop - CamFloor), 3.9f);
+            // The Fatality runs without controls: closer and centred on both fighters.
+            bool close = sim.phase == "fatality" || sim.phase == "end";
+            float aspect = Mathf.Max(1f, cam.aspect);
+            float width = close ? Mathf.Clamp(maxX - minX + 4.4f, 6.4f, 19f) : Mathf.Clamp((maxX - minX + 3.4f) / 0.66f, 8.5f, 19f);
+            height = Mathf.Max(width / aspect, (maxY + 2.3f) / (1f - CamTop - CamFloor), close ? 3.2f : 3.9f);
             float centerY = height * (0.5f - CamFloor);
             // Both fighters sit a little left of the middle (the right thumb arc is the bigger one).
-            float centerX = (minX + maxX) / 2f + width * 0.04f;
+            float centerX = (minX + maxX) / 2f + (close ? 0f : width * 0.04f);
             float edge = 10.5f - height * aspect / 2f;
             centerX = edge > 0f ? Mathf.Clamp(centerX, -edge, edge) : 0f;
             return new Vector3(centerX, centerY, 0f);

@@ -29,7 +29,7 @@ namespace GSG.Kombat
         protected override string Intro => "Eins gegen eins in der Goldschmiede. Wähle Goldene Garde oder Schattenklan, gewinne zwei Runden und beende den Kampf mit der Fatality. Stick: laufen, springen, ducken. Rechts Schlag, Tritt, Block, Spezial, Super und Wurf.";
         protected override string ResultText => "Zwei gewonnene Runden entscheiden. Nach fünf Runden zählen Runden, dann Gesundheit, dann Schaden.";
         /// <summary>Stick and buttons show from the first round on (the faction pick has its own cards).</summary>
-        protected override bool ControlsVisible => sim != null && me >= 0 && (!Online || built) && sim.phase != "select" && sim.phase != "vs" && !sim.gone[me];
+        protected override bool ControlsVisible => sim != null && me >= 0 && (!Online || built) && sim.phase != "select" && sim.phase != "vs" && sim.phase != "fatality" && sim.phase != "end" && !sim.gone[me];
         Kombatant Own => me >= 0 && sim != null ? sim.players[me] : null;
         /// <summary>Whether the own fighter takes input now (as the rules' <c>controlled</c>).</summary>
         bool Controlled => Own != null && (sim.phase == "fight" || (sim.phase == "finish" && sim.winner == Own.id && sim.phaseAt >= 0));
@@ -232,9 +232,10 @@ namespace GSG.Kombat
 
         string RankText(Kombatant b)
         {
-            string faction = b.faction == "" ? "" : KombatSim.FactionNames[b.faction] + " · ";
+            // Short, as the result table shows two columns: "2 Runden · Garde · Fatality".
+            string faction = b.faction == "garde" ? " · Garde" : b.faction == "schatten" ? " · Schatten" : "";
             string rounds = b.rounds == 1 ? "1 Runde" : $"{b.rounds} Runden";
-            return sim.gone[b.slot] ? "aufgegeben" : $"{faction}{rounds}" + (b.id == sim.winner && sim.finisher == "fatality" ? " · Fatality" : "");
+            return sim.gone[b.slot] ? "aufgegeben" : rounds + faction + (b.id == sim.winner && sim.finisher == "fatality" ? " · Fatality" : "");
         }
 
         protected override bool SamePlace(Seat a, Seat b)
