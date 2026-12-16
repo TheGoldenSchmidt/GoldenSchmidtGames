@@ -10,8 +10,10 @@ import { comboSpacing, type Hit, type Limb, type Spacing } from "./bodyContact";
  * figure gallery; the clips are not used by any game.
  */
 
-/** The pilot pack of a figure's skeleton (next to the existing combat pack, outside the PWA cache). */
-export const pilotFile = (id: FigureId) => combatFile(id)?.replace("combat.", "lab/combat-pilot.");
+/** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end. */
+export type PilotTier = 1 | 2;
+/** The pilot pack of a figure's skeleton and stage (next to the existing combat pack, outside the PWA cache). */
+export const pilotFile = (id: FigureId, tier: PilotTier = 1) => combatFile(id)?.replace("combat.", `lab/combat-pilot${tier === 2 ? "2" : ""}.`);
 
 /** One figure on the stage. Its clip runs at `rate` seconds per second of the timeline; `loop` repeats it on its own length. */
 export interface PilotFigure {
@@ -84,14 +86,29 @@ export function bakeSequence(name: string, segments: Segment[], length: number, 
 /** What the combo timing needs of a catalogue entry (src/figures/combatPilot.json). */
 interface Mark { ms: number }
 export interface ComboStep { ms: number; markers: Record<string, Mark | Mark[]>; chain?: { in: Mark; out: Mark }; limb?: Limb }
-export interface ComboSpec { steps: string[]; reactions: string[]; blend: number }
+export interface ComboSpec {
+  steps: string[]; reactions: string[]; blend: number;
+  /** The target's clip before the first hit (default fightIdle). */
+  idle?: string;
+  /** The clip the target returns to between two reactions (default: it holds the end of the reaction). */
+  between?: string;
+  /** Clips the target plays after the last reaction, one after another; the last one repeats. */
+  after?: string[];
+  /** Seconds the attacker waits in its guard between two steps. */
+  pause?: number;
+}
 /** How far the target slides back after each reaction (m): a light hit nudges it, the finisher drives it away. */
-export const PUSH: Record<string, number> = { hitLight: .04, hit: .28 };
+export const PUSH: Record<string, number> = { hitLight: .04, hit: .28, blockLowHit: .05, knockdown: .3, shieldBreak: .12 };
+/** Crossfade of the target into a reaction, back to `between`, and through its `after` clips (s). */
+const REACT_BLEND = .04, BETWEEN_BLEND = .2, AFTER_BLEND = .06;
+/** The last `after` clip is shown at most this long before the sequence ends (s). */
+const AFTER_SHOW = 1.2;
 
 /**
- * Timeline of a combo: each step starts at the previous step's chain.out and enters at its own
- * chain.in; the target idles, reacts at each contact and idles again; `hold` pauses at the end.
- * `hits` (when every step names its striking limb) feed the target spacing of the stage.
+ * Timeline of a combo: each step starts at the previous step's chain.out (plus `pause`) and enters
+ * at its own chain.in; the target idles, reacts at each contact (returning to `between` in the
+ * gaps), then plays its `after` clips or idles again; `hold` pauses at the end. `hits` (when every
+ * step names its striking limb) feed the target spacing of the stage.
  */
 export function comboSequence(combo: ComboSpec, entry: (id: string) => ComboStep, attacker: T.AnimationClip[], target: T.AnimationClip[] | undefined, hold: number) {
   const clipOf = (clips: T.AnimationClip[], id: string) => clips.find(c => c.name === id)!;
@@ -103,18 +120,33 @@ export function comboSequence(combo: ComboSpec, entry: (id: string) => ComboStep
     const e = entry(id), from = i ? e.chain?.in.ms ?? 0 : 0;
     for (const c of marks(e.markers.contact)) contacts.push({ t: start + (c.ms - from) / 1000, step: i, limb: e.limb });
     const segment = { clip: clipOf(attacker, id), start, from: from / 1000, blend: i ? combo.blend : 0 };
-    if (i < combo.steps.length - 1) start += ((e.chain?.out.ms ?? e.ms) - from) / 1000;
+    if (i < combo.steps.length - 1) start += ((e.chain?.out.ms ?? e.ms) - from) / 1000 + (combo.pause ?? 0);
     return segment;
   });
-  const lastStep = steps.at(-1)!, length = lastStep.start + lastStep.clip.duration - lastStep.from + hold;
+  const lastStep = steps.at(-1)!;
+  let length = lastStep.start + lastStep.clip.duration - lastStep.from + hold;
   let reactions: Segment[] | undefined;
   if (target) {
-    const idle = clipOf(target, "fightIdle");
-    reactions = [{ clip: idle, start: 0, from: 0, loop: true, blend: 0 }, ...contacts.map((c, i) => ({ clip: clipOf(target, reaction(i)), start: c.t, from: 0, blend: .04 }))];
-    const lastHit = reactions.at(-1)!;
-    if (lastHit.start + lastHit.clip.duration < length) reactions.push({ clip: idle, start: lastHit.start + lastHit.clip.duration, from: 0, loop: true, blend: .15 });
+    const idle = clipOf(target, combo.idle ?? "fightIdle");
+    reactions = [{ clip: idle, start: 0, from: 0, loop: true, blend: 0 }];
+    contacts.forEach((c, i) => {
+      const clip = clipOf(target, reaction(i)), end = c.t + clip.duration, next = contacts[i + 1]?.t;
+      reactions!.push({ clip, start: c.t, from: 0, blend: REACT_BLEND });
+      if (combo.between && next !== undefined && end < next) reactions!.push({ clip: clipOf(target, combo.between), start: end, from: 0, loop: true, blend: BETWEEN_BLEND });
+    });
+    let at = contacts.length ? contacts.at(-1)!.t + clipOf(target, reaction(contacts.length - 1)).duration : 0;
+    const after = combo.after ?? [];
+    after.forEach((id, i) => {
+      const clip = clipOf(target, id), last = i === after.length - 1;
+      reactions!.push({ clip, start: at, from: 0, loop: last, blend: AFTER_BLEND });
+      at += last ? Math.min(clip.duration, AFTER_SHOW) : clip.duration;
+    });
+    if (after.length) length = Math.max(length, at + hold * .5);
+    else if (at < length) reactions.push({ clip: idle, start: at, from: 0, loop: true, blend: .15 });
   }
-  const hits: Hit[] | undefined = contacts.every(c => c.limb) ? contacts.map((c, i) => ({ t: c.t, limb: c.limb!, push: PUSH[reaction(i)] ?? .04 })) : undefined;
+  // With a `between` clip the target recovers after each reaction and may step back in for the next hit.
+  const recovered = (i: number) => combo.between && target && i < contacts.length - 1 ? { ready: contacts[i].t + clipOf(target, reaction(i)).duration } : {};
+  const hits: Hit[] | undefined = contacts.every(c => c.limb) ? contacts.map((c, i) => ({ t: c.t, limb: c.limb!, push: PUSH[reaction(i)] ?? .04, ...recovered(i) })) : undefined;
   return { steps, reactions, length, contacts, hits };
 }
 

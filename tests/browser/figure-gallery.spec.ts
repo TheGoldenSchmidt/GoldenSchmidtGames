@@ -489,3 +489,72 @@ test("Kampf-Pilot: neue Clips laden erst beim Öffnen, vergleichen Alt und Neu a
   expect(requests.length).toBe(4);
   expect(errors).toEqual([]);
 });
+
+test("Kampf-Pilot Stufe 2: eigenes Paket erst bei Bedarf, Vergleich, Folgen mit reagierendem Ziel und getrennte Bewertung", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const requests: string[] = [], errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
+  page.on("request", r => { if (/\/models\/(lab\/)?combat/.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
+  await loginTestOwner(page.request);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Figurengalerie öffnen" }).tap();
+  await page.getByRole("button", { name: /^Kampf-Pilot öffnen/ }).tap();
+  const stage = page.getByRole("img", { name: /^3D-Ansicht/ }), tile = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
+  expect(requests).not.toContain("lab/combat-pilot2.kit.glb");
+
+  await page.getByRole("button", { name: /^Stufe 2/ }).tap();
+  await expect(page.locator(".combat-pilot")).toHaveAttribute("data-tier", "2");
+  await expect(page.locator(".combat-pilot__clip")).toHaveCount(23);
+  await expect(page.getByRole("heading", { name: "Folgen", exact: true })).toBeVisible();
+  // The first clip of the stage, kept from the existing pack, against itself.
+  await expect(stage).toHaveAttribute("data-figures", /^(\S+):retreat \1:neu:retreat$/);
+  await tile("Niederschlag").tap();
+  await expect(stage).toHaveAttribute("data-figures", /^(\S+):hit \1:neu:knockdown$/);
+  await page.getByRole("button", { name: "Neu", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:knockdown$/);
+  await page.getByRole("button", { name: "Pause" }).tap();
+  await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("13");
+  await expect(page.locator(".combat-pilot__phase")).toHaveText("Bodenkontakt");
+  await expect(page.getByText("Kampfhaltung → Am Boden")).toBeVisible();
+
+  // Low, then high: the target blocks low, stands up, is knocked down and gets up again.
+  await page.getByRole("button", { name: /Tief, dann hoch/ }).tap();
+  await expect(stage).toHaveAttribute("data-clip", "kombo:lowHigh");
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:lowHigh \S+:ziel:lowHigh$/);
+  await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(2);
+  await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3} \d\.\d{3}$/);
+  await expect(page.getByText("Tiefe Deckung, zwischen den Treffern Kampfhaltung")).toBeVisible();
+  await page.getByRole("button", { name: "Pause" }).tap();
+  for (const [frame, name] of [["7", "tief"], ["28", "hoch"], ["60", "aufstehen"]] as const) {
+    await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill(frame);
+    await page.screenshot({ path: info.outputPath(`pilot2-folge-${name}.png`) });
+  }
+
+  // Charge against the guard: one hit breaks the high block, the target stays dizzy.
+  await page.getByRole("button", { name: /Aufladen gegen Deckung/ }).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:chargeBreak \S+:ziel:chargeBreak$/);
+  await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(1);
+  await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3}$/);
+  await page.getByRole("button", { name: "Pause" }).tap();
+  await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("28");
+  await page.screenshot({ path: info.outputPath("pilot2-blockbruch.png") });
+
+  await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^rig_max:kombo:chargeBreak \S+:ziel:chargeBreak$/);
+  await tile("Superschlag").tap();
+  await page.getByRole("button", { name: "Beide", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:superPunch rig_max:neu:superPunch");
+
+  // Ratings of each stage are kept apart.
+  await page.getByRole("button", { name: "Note 5 von 5" }).tap();
+  await expect(page.getByText(/^1 von 23 bewertet/)).toBeVisible();
+  await page.getByRole("button", { name: /^Stufe 1/ }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:punch rig_max:neu:punch");
+  await expect(page.getByText(/^0 von 23 bewertet/)).toBeVisible();
+
+  expect(new Set(requests)).toEqual(new Set(["lab/combat-pilot.kit.glb", "combat.kit.glb", "lab/combat-pilot2.kit.glb", "lab/combat-pilot2.max.glb", "combat.max.glb", "lab/combat-pilot.max.glb"]));
+  expect(requests.length).toBe(6);
+  expect(errors).toEqual([]);
+});

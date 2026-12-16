@@ -2,7 +2,7 @@
 
 **42 Clips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
 
-Überarbeitete Fassungen von 21 Clips mit Kontaktmarken und zwei Kombos liegen als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) zur Abnahme bereit. Sie sind noch nicht im Spiel und lassen sich in der Galerie über **Kampf-Pilot öffnen** mit diesem Bestand vergleichen.
+Überarbeitete Fassungen von 42 Clips in zwei Stufen mit Kontaktmarken, zwei Kombos und zwei Folgen liegen als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) zur Abnahme bereit. Sie sind noch nicht im Spiel und lassen sich in der Galerie über **Kampf-Pilot öffnen** mit diesem Bestand vergleichen.
 
 Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben, Trefferfenster und Kontaktposen. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
 
