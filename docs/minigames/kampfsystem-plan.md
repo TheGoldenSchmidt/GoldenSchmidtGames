@@ -95,7 +95,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | K02 | Fairness und Eingabetransport | K01 | IMPLEMENTED_UNVERIFIED | A3 | U1 | [#113](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/113), [Paketstand](#k02--fairness-und-eingabetransport); U1 gebaut, zwei Handys offen |
 | K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | VERIFIED | – | U1 | [#113](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/113), [Paketstand](#k03--eine-datenquelle-und-gemeinsame-bausteine); Unity-Kompilierung mit U1 bestätigt |
 | K04 | Trainings- und Debugmodus (Entwickler) | K03 | IMPLEMENTED_UNVERIFIED | F1 erteilt | U2b | [#115](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/115), [Paketstand](#k04--trainings--und-debugmodus-nur-entwickler); Web und Unity-Darstellung umgesetzt, Trefferbild in Unity mit U2b, Handy offen |
-| K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | IMPLEMENTED_UNVERIFIED | A5, B1/B2 entschieden, B8 | U2a | [Paketstand](#k05--touch-eingabeschicht-super-schulterkampf-zuerst); Steuerung in Web und Unity, Richtungsauflöser mit U2b, Handy offen |
+| K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | IMPLEMENTED_UNVERIFIED | A5, B1/B2 entschieden, B8 | U2a | [#118](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/118), [Paketstand](#k05--touch-eingabeschicht-super-schulterkampf-zuerst); Steuerung in Web und Unity, U2a gebaut, Richtungsauflöser mit U2b, Handy offen |
 | K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | TODO | F1 erteilt; B3, B4 | U2b | |
 | K07 | Super Schulterkampf vollständig | K06 | TODO | – | U3 | |
 | K08 | Steuerungsoptionen (D-Pad, Spiegelung, Größe) | K05 | TODO | B2 | U3 | |
