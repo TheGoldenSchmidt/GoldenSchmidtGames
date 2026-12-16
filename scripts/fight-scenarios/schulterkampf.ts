@@ -1,8 +1,8 @@
-/** Super Schulterkampf scenarios: one family per rule area, the known defects marked with `known`. */
+/** Super Schulterkampf scenarios: one family per rule area. */
 import assert from "node:assert/strict";
 import { matchStandings } from "../../shared/matches/framework";
-import { SK } from "../../shared/matches/schulterkampf";
-import { DOWN, LEFT, RIGHT, UP, UP_RIGHT, actsOf, command, eventsOf, final, hold, least, most, series, tapA } from "./helpers";
+import { MOVES, SK } from "../../shared/matches/schulterkampf";
+import { DOWN, LEFT, RIGHT, UP, UP_RIGHT, actsOf, command, eventsOf, final, hold, least, most, series, tapA, tapB } from "./helpers";
 import type { PutValue, Scenario } from "./runner";
 
 const JUMP = 1, DODGE = 2, ITEM = 3;
@@ -136,9 +136,55 @@ export const SCHULTERKAMPF_SCENARIOS: Scenario[] = [
     put: { 0: { lives: 2, dmg: 80 }, 1: { lives: 2, dmg: 20 }, 2: { lives: 1 } }, cues: [], ms: 153000,
     check: r => { assert.equal(r.s.game.lives, 2); assert.ok(r.s.done); assert.equal(r.s.time, 152000); assert.deepEqual(matchStandings(r.s).map(row => row.id), ["p1", "p0", "p2"]); } }),
 
-  // ---- Bekannte Fehler (K02 behebt sie; bis dahin halten die Szenarien das heutige Verhalten fest)
-  sk({ id: "sk-bf1-spiegel", family: "bekannt", title: "BF1: gespiegelte gleichzeitige Schläge treffen nur einseitig", known: "BF1", put: at(-.45, .45), cues: [tapA(0, 0), tapA(0, 1)], ms: 400,
-    check: r => { assert.equal(final(r, 1).dmg, 3); assert.equal(final(r, 0).dmg, 0, "BF1: der zweite Schlag fällt weg"); } }),
-  sk({ id: "sk-bf2-zwei-befehle", family: "bekannt", title: "BF2: Sprung und Ausweichen im selben Paket werden zweimal Ausweichen", known: "BF2", put: alone({}), cues: [command(0, 0, [JUMP, DODGE])], ms: 300,
-    check: r => { assert.ok(series(r, 0).every(me => me.ground === 0), "BF2: kein Sprung"); assert.deepEqual(actsOf(r, 0), ["block"]); } })
+  // ---- Eingaben: wann eine Eingabe greift, wartet oder verfällt (Tabelle in docs/minigames/kampfanimationen.md)
+  sk({ id: "sk-kette-ins-leere", family: "eingabe", title: "Die Kette läuft auch ins Leere weiter", put: alone({}), cues: [tapA(0, 0), tapA(150, 0), tapA(300, 0)], ms: 900,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["jab1", "jab2", "jab3"]); assert.equal(eventsOf(r, "hit").length, 0); } }),
+  sk({ id: "sk-kette-richtung", family: "eingabe", title: "Ein Angriff mit Richtung setzt die Kette nicht fort, er folgt nach dem Schlag", put: alone({}), cues: [tapA(0, 0), tapA(150, 0, UP)], ms: 900,
+    check: r => {
+      assert.deepEqual(actsOf(r, 0), ["jab1", "up"]);
+      const jab = series(r, 0).find(me => me.act === "jab1"), up = series(r, 0).find(me => me.act === "up");
+      assert.equal(up.actAt - jab.actAt, MOVES.jab1.ms, "erst nach dem Schlag");
+    } }),
+  sk({ id: "sk-puffer-verfaellt", family: "eingabe", title: "Eine Eingabe wartet höchstens 200 ms, dann verfällt sie", put: alone({}), cues: [tapA(0, 0), tapA(50, 0, UP)], ms: 900,
+    check: r => assert.deepEqual(actsOf(r, 0), ["jab1"]) }),
+  sk({ id: "sk-trefferstarre", family: "eingabe", title: "In der Trefferstarre wartet ein Angriff und folgt danach", put: at(0, .9), cues: [tapA(0, 0), tapA(250, 1)], ms: 800,
+    check: r => {
+      const jab = series(r, 1).find(me => me.act === "jab1");
+      assert.ok(jab, "Angriff nach der Starre"); assert.ok(jab.actAt >= jab.hitUntil && jab.actAt - r.start > 250, "wartet auf das Ende der Starre");
+    } }),
+  sk({ id: "sk-sprung-aus-deckung", family: "eingabe", title: "Sprung beendet die Deckung sofort", put: alone({}), cues: [command(0, 0, DODGE), command(150, 0, JUMP)], ms: 500,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["block"]); assert.equal(series(r, 0)[3].act, "", "Deckung endet"); assert.equal(series(r, 0)[3].ground, -1, "im selben Schritt in der Luft"); } }),
+  sk({ id: "sk-kante-spezial", family: "eingabe", title: "An der Kante verfällt Spezial, ein Angriff klettert hoch", put: alone({ x: SK.stage.x0 - .6, y: -1.2, ground: -1, vy: -2 }),
+    cues: [tapB(200, 0), tapA(350, 0)], ms: 900,
+    check: r => {
+      assert.deepEqual(actsOf(r, 0), ["climb"]); assert.equal(final(r, 0).ledge, 0); assert.equal(final(r, 0).ground, 0);
+      assert.ok(series(r, 0).find(me => me.act === "climb").actAt - r.start >= 350, "erst der Angriff klettert");
+    } }),
+  sk({ id: "sk-luftsprung", family: "eingabe", title: "Ein Luftsprung je Flug", put: alone({}), cues: [command(0, 0, JUMP), command(250, 0, JUMP), command(450, 0, JUMP)], ms: 900,
+    check: r => { assert.equal(eventsOf(r, "airjump", 0).length, 1); assert.equal(series(r, 0)[9].airJumps, 0); } }),
+
+  // ---- Gleichzeitigkeit: alle Kontakte eines Teilschritts gegen den Zustand davor, dann zusammen
+  sk({ id: "sk-trade-spiegel", family: "gleichzeitig", title: "Gespiegelte gleichzeitige Schläge treffen beide", put: at(-.45, .45), cues: [tapA(0, 0), tapA(0, 1)], ms: 400,
+    check: r => {
+      assert.equal(final(r, 0).dmg, 3); assert.equal(final(r, 1).dmg, 3);
+      assert.equal(eventsOf(r, "hit", 0).length, 1); assert.equal(eventsOf(r, "hit", 1).length, 1);
+      assert.equal(final(r, 0).lastHitBy, "p1"); assert.equal(final(r, 1).lastHitBy, "p0");
+    } }),
+  sk({ id: "sk-dreifach", family: "gleichzeitig", title: "Drei Schläge zugleich: die Mitte nimmt beide, trifft selbst; Gutschrift bei Gleichstand nach ID", players: 3,
+    put: { 0: { x: -.9, face: 1 }, 1: { x: 0, face: 1 }, 2: { x: .9, face: -1 } }, cues: [tapA(0, 0), tapA(0, 1), tapA(0, 2)], ms: 400,
+    check: r => {
+      assert.equal(final(r, 0).dmg, 0); assert.equal(final(r, 1).dmg, 6); assert.equal(final(r, 2).dmg, 3);
+      assert.equal(eventsOf(r, "hit", 1).length, 2, "zwei Treffer, ein Rückstoß");
+      assert.equal(final(r, 1).lastHitBy, "p0"); assert.equal(final(r, 2).lastHitBy, "p1");
+      assert.equal(final(r, 0).dealt + final(r, 2).dealt, 6);
+    } }),
+  sk({ id: "sk-doppel-aus", family: "gleichzeitig", title: "Beide fliegen zugleich mit dem letzten Leben hinaus: kein Sieger", game: "schulterkampf",
+    put: at(-.6, .6, { dmg: 150, lives: 1 }, { dmg: 150, lives: 1 }), cues: [tapA(0, 0, RIGHT), tapA(0, 1, LEFT)], ms: 4000,
+    check: r => {
+      assert.ok(final(r, 0).outAt >= 0 && final(r, 0).outAt === final(r, 1).outAt, "im selben Schritt ausgeschieden");
+      assert.equal(r.s.game.winner, undefined); assert.ok(r.s.done); assert.equal(eventsOf(r, "win").length, 0);
+      assert.equal(final(r, 0).kos, 1); assert.equal(final(r, 1).kos, 1);
+    } }),
+  sk({ id: "sk-befehle-nacheinander", family: "gleichzeitig", title: "Sprung und Ausweichen im selben Moment: Sprung, dann Ausweichen in der Luft", put: alone({}), cues: [command(0, 0, [JUMP, DODGE])], ms: 400,
+    check: r => { assert.ok(series(r, 0).some(me => me.ground === -1), "gesprungen"); assert.deepEqual(actsOf(r, 0), ["airDodge"]); } })
 ];

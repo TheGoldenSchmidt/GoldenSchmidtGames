@@ -8,5 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs" />
+    <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightData.g.cs" />
+    <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/CombatKit.cs" />
   </ItemGroup>
 </Project>

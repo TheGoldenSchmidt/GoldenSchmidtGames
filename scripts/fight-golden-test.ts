@@ -1,7 +1,8 @@
 /**
- * Fight scenarios of both fighting games: every scenario's semantic check, then the golden digest of its
- * whole run against scripts/fight-scenarios/digests.json. A changed digest means changed rules or data:
- * renew the fixture only on purpose and mark the pull request as „Regeländerung“.
+ * Fight scenarios of both fighting games: every scenario's semantic check, the same end state with the
+ * player list in another order (the rules process fighters by id, never by join order), then the golden
+ * digest of its whole run against scripts/fight-scenarios/digests.json. A changed digest means changed
+ * rules or data: renew the fixture only on purpose and mark the pull request as „Regeländerung“.
  *
  * Run: npx tsx scripts/fight-golden-test.ts            (check)
  *      npx tsx scripts/fight-golden-test.ts --update   (rewrite the fixture after an intended rule change)
@@ -9,7 +10,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { GOLDEN_KOMBAT_SCENARIOS } from "./fight-scenarios/goldenKombat";
-import { digestOf, type Digest, type Scenario } from "./fight-scenarios/runner";
+import { digestOf, fingerprint, runScenario, type Digest, type Scenario } from "./fight-scenarios/runner";
 import { SCHULTERKAMPF_SCENARIOS } from "./fight-scenarios/schulterkampf";
 
 const FIXTURE = new URL("./fight-scenarios/digests.json", import.meta.url);
@@ -34,6 +35,9 @@ for (const sc of FIGHT_SCENARIOS) {
   fresh[sc.id] = digest;
   try { sc.check(run); }
   catch (e) { failures.push(`${sc.id} (${sc.title}): ${(e as Error).message.split("\n")[0]}`); }
+  // Permutation: reversed, and with three or more players also rotated.
+  const orders: ((ids: string[]) => string[])[] = [ids => [...ids].reverse(), ...run.ids.length > 2 ? [(ids: string[]) => [...ids.slice(1), ids[0]]] : []];
+  for (const order of orders) if (fingerprint(runScenario(sc, undefined, order)) !== fingerprint(run)) failures.push(`${sc.id} (${sc.title}): anderes Ergebnis mit ${order(run.ids).join(", ")}`);
   const before = stored.scenarios[sc.id];
   if (!before) { changed.push(`${sc.id}: neu`); continue; }
   if (JSON.stringify(before) === JSON.stringify(digest)) continue;
@@ -56,7 +60,6 @@ if (update) {
     "Nur bei beabsichtigter Regeländerung: npx tsx scripts/fight-golden-test.ts --update, im PR als „Regeländerung“ kennzeichnen und den passenden Unity-Build mitliefern.");
   process.exit(1);
 } else {
-  const known = FIGHT_SCENARIOS.filter(sc => sc.known && (!only || sc.id === only)).map(sc => `${sc.known} ${sc.id}`);
   const count = (game: string) => FIGHT_SCENARIOS.filter(sc => (game === "gk" ? sc.game === "goldenkombat" : sc.game !== "goldenkombat") && (!only || sc.id === only)).length;
-  console.log(`Kampfszenarien erfolgreich: ${count("sk")} Super Schulterkampf, ${count("gk")} Golden Kombat, Prüfungen und Digests unverändert; bekannte Fehler festgehalten: ${known.join(", ") || "keine"}.`);
+  console.log(`Kampfszenarien erfolgreich: ${count("sk")} Super Schulterkampf, ${count("gk")} Golden Kombat, Prüfungen und Digests unverändert.`);
 }

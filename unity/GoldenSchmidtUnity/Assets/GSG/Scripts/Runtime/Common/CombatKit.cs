@@ -1,0 +1,41 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace GSG
+{
+    /// <summary>
+    /// Building blocks of both fighting games, ported by hand from shared/matches/combat (input.ts,
+    /// contact.ts): press buffer size, stick directions of the profiles „Plattform“ and „Duell“, half-open
+    /// frame windows and the order by id. FightSim and KombatSim use them; the parity programs in
+    /// scripts/unity-fight-sim-test and scripts/unity-kombat-sim-test compile this file with them.
+    /// </summary>
+    public static class CombatKit
+    {
+        /// <summary>At most this many presses wait per fighter (PRESS_MAX).</summary>
+        public const int PressMax = 3;
+
+        /// <summary>Profile „Plattform“ (platformDir): 0 neutral, 1 side, 2 up, 3 down; stick y points down as on the devices.</summary>
+        public static int PlatformDir(double x, double y)
+        {
+            double up = -y;
+            if (Math.Abs(x) < .35 && Math.Abs(up) < .35) return 0;
+            if (up > .5 && up >= Math.Abs(x)) return 2;
+            if (-up > .5 && -up >= Math.Abs(x)) return 3;
+            return 1;
+        }
+
+        /// <summary>Profile „Duell“ (duelDir): relative to the facing, 1 forward, 2 back, 3 down, 4 up; a light touch is neutral.</summary>
+        public static int DuelDir(double x, double y, int face)
+        {
+            if (Math.Abs(y) >= Math.Abs(x)) return y > .5 ? 3 : y < -.5 ? 4 : 0;
+            return x * face > .5 ? 1 : x * face < -.5 ? 2 : 0;
+        }
+
+        /// <summary>Frame windows are half open: active from <paramref name="from"/> up to, not including, <paramref name="to"/> (inWindow).</summary>
+        public static bool InWindow(double t, double from, double to) => t >= from && t < to;
+
+        /// <summary>Indices in the order of everything within a sub-step: by id, compared ordinally like JavaScript strings (byId).</summary>
+        public static int[] IdOrder(IReadOnlyList<string> ids) => Enumerable.Range(0, ids.Count).OrderBy(i => ids[i], StringComparer.Ordinal).ToArray();
+    }
+}

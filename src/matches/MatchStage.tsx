@@ -4,7 +4,7 @@ import { MATCH_MODULES, matchStandings, type MatchId } from "../../shared/matche
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../../shared/matches/types";
 import { MATCH_CLIENTS } from "./registry";
 import { playerColor, type MatchIO, type MatchWorld } from "./client";
-import { browserTimers, createPacer, type Pacer } from "./controlSend";
+import { browserTimers, createPacer, keepReliable, releaseCommands, type Pacer } from "./controlSend";
 import { preloadFigures } from "../figures/catalog";
 import { playSfx, setSoundEnabled, soundEnabled, unlockSound, vibrate } from "./sfx";
 import { measureEnabled, MeasurePanel } from "./MeasurePanel";
@@ -37,6 +37,8 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   const canvas = useRef<HTMLCanvasElement>(null);
   const snapshots = useRef<{ prev: MatchState; cur: MatchState; at: number; echo: number }>({ prev: match, cur: match, at: performance.now(), echo: game.serverTime ?? Date.now() });
   const input = useRef<MatchInput>({ ...NEUTRAL_MATCH_INPUT, ca: own?.usedA ?? 0, cb: own?.usedB ?? 0, cn: own?.usedN ?? 0 });
+  // Commands that wait until the room has confirmed the earlier ones (a packet carries only one command value).
+  const held = useRef<number[]>([]), confirmed = useRef(own?.usedN ?? 0);
   const local = useRef<Record<string, number>>({});
   const activeRef = useRef(active), controlRef = useRef(control);
   const lastEvent = useRef(match.eventSeq);
@@ -54,14 +56,14 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     if (measuring) { arrivals.current.push(snapshots.current.at); if (arrivals.current.length > 200) arrivals.current.shift(); }
   }
   // A reloaded device continues its tap counters from the authority's state.
-  if (own) { input.current.ca = Math.max(input.current.ca, own.usedA); input.current.cb = Math.max(input.current.cb, own.usedB); input.current.cn = Math.max(input.current.cn, own.usedN); }
+  if (own) { input.current.ca = Math.max(input.current.ca, own.usedA); input.current.cb = Math.max(input.current.cb, own.usedB); input.current.cn = Math.max(input.current.cn, own.usedN); confirmed.current = own.usedN; }
 
   // One pacer per mounted stage, so taps and the periodic packet share the 30-ms gap.
   const pacer = useRef<Pacer<[boolean]>>(undefined);
   pacer.current ??= createPacer<[boolean]>(browserTimers, () => activeRef.current, reliable => {
     const snap = snapshots.current;
     controlRef.current({ ...input.current, echo: snap.echo, held: Math.min(60000, Math.round(performance.now() - snap.at)) }, reliable);
-  }, false);
+  }, false, keepReliable);
   const io = useMemo<MatchIO>(() => {
     const send = pacer.current!.send;
     return {
@@ -69,7 +71,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
       local: local.current,
       set(values, now = false) { Object.assign(input.current, values); if (now) send(false); },
       press(kind) { unlockSound(); if (!activeRef.current) return; if (kind === "a") input.current.ca++; else input.current.cb++; send(true); },
-      command(value) { unlockSound(); if (!activeRef.current) return; input.current.cn++; input.current.n = value; send(true); }
+      command(value) { unlockSound(); if (!activeRef.current) return; held.current.push(value); if (releaseCommands(input.current, held.current, confirmed.current)) send(true); }
     };
   }, []);
 
@@ -78,6 +80,8 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     const timer = window.setInterval(() => pacer.current!.send(false), 100);
     return () => { window.clearInterval(timer); pacer.current!.cancel(); };
   }, [io]);
+  // The room confirmed commands: a held one of another value may follow now.
+  useEffect(() => { if (releaseCommands(input.current, held.current, confirmed.current)) pacer.current!.send(true); }, [own?.usedN]);
   useEffect(() => { if (!active) { input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } }, [active]);
   useEffect(() => {
     const hidden = () => { if (document.hidden) { input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } };
