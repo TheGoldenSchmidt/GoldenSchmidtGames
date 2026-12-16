@@ -88,7 +88,7 @@ namespace GSG.Fight
                     acc -= StepTime;
                     for (int i = 0; i < sim.players.Count; i++) if (i != me) sim.ApplyBot(i, sim.Bot(i));
                     Advance();
-                    foreach (var e in sim.events) OnEvent(e.kind, e.text, e.ids.Select(Seat).ToArray());
+                    foreach (var e in sim.events) OnEvent(e.kind, e.text, e.ids.Select(Seat).ToArray(), HitInfo.Of(e));
                     sim.events.Clear();
                 }
                 if (sim.done) Finish();
@@ -120,8 +120,48 @@ namespace GSG.Fight
 
         // ---- events: sounds, toasts, effects -------------------------------------------------
 
+        /// <summary>Contact details of an event (MatchHit in the rules); <c>cls</c> is empty when the event has none.</summary>
+        struct HitInfo
+        {
+            public string by, move, cls; public float x, y;
+            public bool Has => !string.IsNullOrEmpty(cls);
+            public static HitInfo Of(FightEvent e) => e.hasHit ? new HitInfo { by = e.by, move = e.move, cls = e.cls, x = (float)e.x, y = (float)e.y } : default;
+            public static HitInfo Of(OnlineHit h) => h != null && !string.IsNullOrEmpty(h.cls) ? new HitInfo { by = h.by, move = h.move, cls = h.cls, x = h.x, y = h.y } : default;
+        }
+
+        /// <summary>
+        /// A contact (K06): sparks at the contact point, sound by class, a camera impulse only for heavy hits, and
+        /// the hit stop of target and attacker (offline and online alike; the rules run on). Events without
+        /// details (older rooms) fall back to the target's centre and the class of their kind.
+        /// </summary>
+        void Contact(string kind, int target, bool mine, Vector3 at, HitInfo hit)
+        {
+            string cls = hit.Has ? hit.cls : kind == "bighit" ? "heavy" : kind == "hit" ? "medium" : kind;
+            if (!FightSim.HitFeel.TryGetValue(cls, out var feel)) return;
+            var point = hit.Has ? W(hit.x, hit.y) : at;
+            int by = hit.Has && hit.by != "" ? Seat(hit.by) : -1;
+            bool near = mine || (by >= 0 && by == me);
+            switch (cls)
+            {
+                case "light": Fx.Sparks(point, Palette.Paper, feel.sparks); Sfx.Play("hit", near ? 0.8f : 0.45f, Random.Range(1.3f, 1.45f)); break;
+                case "medium": Fx.Sparks(point, Palette.Accent, feel.sparks); Sfx.Play("hit", near ? 0.95f : 0.55f, Random.Range(1.05f, 1.2f)); break;
+                case "heavy":
+                    Fx.Sparks(point, Palette.Door, feel.sparks);
+                    Fx.Shards(point, Palette.Player(views[target].seat.slot), 10);
+                    Sfx.Play("thud", 1f, 0.9f); Sfx.Play("hit", near ? 1f : 0.7f, 0.8f);
+                    break;
+                case "block": Fx.Sparks(point, Palette.Seesaw, feel.sparks); Sfx.Play("click", 0.8f, 0.7f); break;
+                case "parry": Fx.Sparks(point, Palette.Seesaw, feel.sparks); Fx.Glow(point, Palette.Paper, 6); Sfx.Play("click", 0.9f, 1.3f); Sfx.Play("chime", near ? 0.5f : 0.25f, 1.8f); break;
+                case "break": Fx.Shards(point, Palette.Seesaw, feel.sparks); Sfx.Play("break", 0.9f); break;
+            }
+            if (kind == "hit" || kind == "bighit") HitPose(target, kind == "bighit");
+            if (feel.shake > 0) Shake((float)feel.shake * (near ? 1.4f : 1f));
+            HoldPose(target, cls);
+            HoldPose(by, cls);
+        }
+
         /// <summary>One event of the rules (local) or of the room (online); seats as indices (−1 unknown).</summary>
-        void OnEvent(string kind, string text, int[] who)
+        void OnEvent(string kind, string text, int[] who, HitInfo hit = default)
         {
             int a = who.Length > 0 ? who[0] : -1;
             bool mine = a >= 0 && a == me;
@@ -129,25 +169,13 @@ namespace GSG.Fight
             switch (kind)
             {
                 case "hit":
-                    Fx.Sparks(at, Palette.Paper, 10);
-                    Sfx.Play("hit", mine ? 0.9f : 0.5f, Random.Range(1.1f, 1.3f));
-                    HitPose(a, false);
-                    if (mine) Shake(0.12f);
-                    break;
                 case "bighit":
-                    if (a < 0) break;
-                    Fx.Sparks(at, Palette.Accent, 22);
-                    Fx.Shards(at, Palette.Player(views[a].seat.slot), 10);
-                    Sfx.Play("thud", 1f, 0.9f);
-                    Sfx.Play("hit", mine ? 1f : 0.7f, 0.8f);
-                    HitPose(a, true);
-                    Shake(mine ? 0.5f : 0.3f);
-                    if (!Online) Fx.HitStop(0.07f);
-                    break;
-                case "block": if (a >= 0) views[a].blockedAt = sim.time; Fx.Sparks(at, Palette.Seesaw, 8); Sfx.Play("click", 0.8f, 0.7f); break;
+                case "block":
                 case "break":
-                    Fx.Shards(at, Palette.Seesaw, 18); Sfx.Play("break", 0.9f);
-                    if (mine) hud.Toast("Schild gebrochen!", Palette.Warn, 1f);
+                    if (a < 0) break;
+                    if (kind == "block") views[a].blockedAt = sim.time;
+                    Contact(kind, a, mine, at, hit);
+                    if (kind == "break" && mine) hud.Toast("Schild gebrochen!", Palette.Warn, 1f);
                     break;
                 case "out":
                 case "lost":

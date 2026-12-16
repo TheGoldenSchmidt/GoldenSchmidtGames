@@ -197,7 +197,7 @@ namespace GSG.Fight
             {
                 if (e.seq <= lastEvent) continue;
                 lastEvent = e.seq;
-                OnEvent(e.kind, e.text, (e.ids ?? new string[0]).Select(Seat).ToArray());
+                OnEvent(e.kind, e.text, (e.ids ?? new string[0]).Select(Seat).ToArray(), HitInfo.Of(e.hit));
             }
         }
 
