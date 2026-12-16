@@ -61,9 +61,11 @@ test("Einladung, Login, Einstellungen auf zwei Handys und Rechteentzug", async (
     await secondPhone.reload();
     await expect(secondPhone.getByRole("button", { name: /^Konto:/ })).toBeVisible();
     await secondPhone.getByRole("button", { name: /Lokal spielen/ }).tap();
-    await secondPhone.getByRole("button", { name: /^Unity-Minispiele/ }).tap();
+    await expect(secondPhone.getByRole("button", { name: /^Qwixx / })).toBeVisible();
+    // Unity-Minispiele, Proberaum and Kampftraining are developer tools; a player sees none of them.
+    await expect(secondPhone.getByRole("button", { name: /^Unity-Minispiele/ })).toHaveCount(0);
     await expect(secondPhone.getByRole("button", { name: /Proberaum Eine Insel/ })).toHaveCount(0);
-    await secondPhone.getByRole("button", { name: "Zurück", exact: true }).tap();
+    await expect(secondPhone.getByRole("button", { name: /Kampftraining/ })).toHaveCount(0);
     await secondPhone.getByRole("button", { name: "Zurück", exact: true }).tap();
     await secondPhone.getByRole("button", { name: /^Konto:/ }).tap();
     await secondPhone.getByRole("button", { name: "Abmelden" }).tap();
@@ -78,6 +80,7 @@ test("Gast bleibt offline spielbar und sieht keinen Proberaum", async ({ page })
   await page.goto("/");
   await page.getByRole("button", { name: /Lokal spielen/ }).tap();
   await expect(page.getByRole("button", { name: /Proberaum Eine Insel/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Kampftraining/ })).toHaveCount(0);
   await page.context().setOffline(true);
   await expect(page.getByRole("button", { name: /^Qwixx / })).toBeEnabled();
   await page.getByRole("button", { name: /^Qwixx / }).tap();

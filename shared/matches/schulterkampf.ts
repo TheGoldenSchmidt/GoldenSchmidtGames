@@ -1,5 +1,6 @@
 import { byId, inWindow } from "./combat/contact";
 import { freshPresses, platformDir, queuePress } from "./combat/input";
+import { circleTouchesBox, movePhase, trainingModeAt, type Box, type Circle, type CombatDebug, type CombatTraining, type TrainingMode } from "./combat/training";
 import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
 
 /**
@@ -157,6 +158,8 @@ export interface FightShot { id: number; kind: ShotKind; item: ItemKind | ""; ow
 export interface FightGame {
   lives: number; players: Record<string, Brawler>; items: FightItem[]; shots: FightShot[];
   nextId: number; nextItem: number; winner?: string; endAt: number; decided: boolean;
+  /** Developer training only (never in rooms): partner behaviour, no lost lives, no items. */
+  training?: CombatTraining;
 }
 export type FightState = MatchState<FightGame>;
 
@@ -436,10 +439,18 @@ function actionEffect(s: FightState, me: Brawler, x: number, y: number, now: num
   emit(s, kind === "bullet" ? "shot" : kind === "fireball" ? "spell" : "throw", "", [me.id]);
 }
 
+/** A fighter's body box: what hit circles must touch. */
+export const bodyBox = (o: Brawler): Box => ({ x0: o.x - SK.halfW, x1: o.x + SK.halfW, y0: o.y, y1: o.y + SK.height });
 /** Overlap of a hit circle with a fighter's body box. */
-function touches(o: Brawler, cx: number, cy: number, r: number) {
-  const nx = Math.max(o.x - SK.halfW, Math.min(cx, o.x + SK.halfW)), ny = Math.max(o.y, Math.min(cy, o.y + SK.height));
-  return (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny) <= r * r;
+const touches = (o: Brawler, cx: number, cy: number, r: number) => circleTouchesBox({ x: cx, y: cy, r }, bodyBox(o));
+/** The hit circles of a fighter's move active at `now` (charged radial hits grow with the charge). */
+export function activeHits(me: Brawler, now: number): { box: HitBox; c: Circle }[] {
+  const def = me.act ? MOVES[me.act] : undefined, t = now - me.actAt, out: { box: HitBox; c: Circle }[] = [];
+  for (const box of def?.hits ?? []) {
+    if (!inWindow(t, box.from, box.to)) continue;
+    out.push({ box, c: { x: me.x + me.face * box.x, y: me.y + box.y, r: box.r * (box.radial && def!.charged ? 1 + .25 * me.power : 1) } });
+  }
+  return out;
 }
 
 export const isGuard = (act: Act) => act === "block" || act === "blockLow";
@@ -448,7 +459,7 @@ const highAttack = (act: Act) => act === "up" || act === "kickHigh" || act === "
 
 type Hit = { dmg: number; base: number; grow: number; angle: number };
 /** A hit circle, projectile or blast touching a fighter in this sub-step (`by` is credited for it). */
-interface Contact { o: Brawler; by: Brawler | undefined; hit: Hit; dirX: number; scale: number; attack: Act }
+interface Contact { o: Brawler; by: Brawler | undefined; hit: Hit; dirX: number; scale: number; attack: Act; at: Circle }
 /** Contacts of a sub-step in canonical order: attackers by id, then projectiles by id; "boom" ends a blast. */
 type Touch = Contact | "boom";
 
@@ -456,16 +467,14 @@ type Touch = Contact | "boom";
 function collectMelee(list: Brawler[], now: number, out: Touch[]) {
   for (const me of list) {
     if (!me.act || now < me.hitUntil) continue;
-    const def = MOVES[me.act], t = now - me.actAt;
+    const def = MOVES[me.act];
     if (!def.hits) continue;
     const scale = def.charged ? 1 + .45 * me.power : 1;
-    for (const box of def.hits) {
-      if (!inWindow(t, box.from, box.to)) continue;
-      const cx = me.x + me.face * box.x, cy = me.y + box.y;
+    for (const { box, c } of activeHits(me, now)) {
       for (const o of list) {
-        if (o === me || me.hitIds.includes(o.id) || invulnerable(o, now) || !touches(o, cx, cy, box.r * (box.radial && def.charged ? 1 + .25 * me.power : 1))) continue;
+        if (o === me || me.hitIds.includes(o.id) || invulnerable(o, now) || !touches(o, c.x, c.y, c.r)) continue;
         me.hitIds.push(o.id);
-        out.push({ o, by: me, hit: box, dirX: box.radial ? sign(o.x - me.x) : me.face, scale, attack: me.act });
+        out.push({ o, by: me, hit: box, dirX: box.radial ? sign(o.x - me.x) : me.face, scale, attack: me.act, at: c });
       }
     }
   }
@@ -484,6 +493,15 @@ function resolveContacts(s: FightState, list: Touch[], now: number) {
   const outcome = list.map(c => c === "boom" ? "" : c.o.act === "parry" && now - c.o.actAt < 160 ? "parry"
     : (c.o.act === "block" && !lowAttack(c.attack)) || (c.o.act === "blockLow" && !highAttack(c.attack)) ? "block" : "land");
   const dmgOf = (c: Contact) => Math.round(c.hit.dmg * c.scale);
+  // Training: the last contact of the sub-step for the overlay, judged like all others.
+  const training = s.game.training;
+  let lastAt = list.length - 1;
+  while (lastAt >= 0 && list[lastAt] === "boom") lastAt--;
+  if (training && lastAt >= 0) {
+    const c = list[lastAt] as Contact, o = outcome[lastAt];
+    training.last = { at: now, by: c.by?.id ?? "", o: c.o.id, act: c.attack, hit: { ...c.at }, body: bodyBox(c.o),
+      outcome: o === "parry" ? "Parade" : o === "block" ? "Block" : "Treffer", dmg: o === "land" ? dmgOf(c) : 0 };
+  }
   const total = new Map<Brawler, number>();
   list.forEach((c, i) => { if (c !== "boom" && outcome[i] === "land") total.set(c.o, (total.get(c.o) ?? 0) + dmgOf(c)); });
   const kb = list.map((c, i) => c === "boom" || outcome[i] !== "land" ? 0
@@ -561,7 +579,7 @@ function moveShots(s: FightState, list: Brawler[], now: number, h: number, out: 
       for (const o of list) {
         if ((o.id === shot.owner && now - shot.born < 400) || invulnerable(o, now) || !touches(o, shot.x, shot.y, def.r)) continue;
         if (shot.kind === "bomb") { explode(s, shot, list, now, out); gone = true; break; }
-        out.push({ o, by: g.players[shot.owner], hit: def.hit, dirX: sign(shot.vx || o.x - shot.x), scale: 1, attack: "" });
+        out.push({ o, by: g.players[shot.owner], hit: def.hit, dirX: sign(shot.vx || o.x - shot.x), scale: 1, attack: "", at: { x: shot.x, y: shot.y, r: def.r } });
         if (shot.kind === "thrown") dropItem(g, { ...shot, vx: 0 }, now);
         gone = true; break;
       }
@@ -576,7 +594,7 @@ function explode(s: FightState, shot: FightShot, list: Brawler[], now: number, o
   const owner = s.game.players[shot.owner];
   for (const o of list) {
     if (invulnerable(o, now) || !touches(o, shot.x, shot.y, SHOTS.bomb.radius)) continue;
-    out.push({ o, by: o.id === shot.owner ? undefined : owner, hit: SHOTS.bomb.hit, dirX: sign(o.x - shot.x || 1), scale: 1, attack: "" });
+    out.push({ o, by: o.id === shot.owner ? undefined : owner, hit: SHOTS.bomb.hit, dirX: sign(o.x - shot.x || 1), scale: 1, attack: "", at: { x: shot.x, y: shot.y, r: SHOTS.bomb.radius } });
   }
   out.push("boom");
 }
@@ -625,7 +643,9 @@ function checkBlast(s: FightState, me: Brawler, now: number) {
   const b = SK.blast;
   if (me.y > b.top && now >= me.hitUntil) { me.y = b.top; me.vy = Math.min(0, me.vy); }
   if (Math.abs(me.x) <= b.x && me.y >= b.bottom && me.y <= b.top) return;
-  me.lives--; me.falls++;
+  // Training keeps every life: the partner and the developer come back endlessly.
+  if (!s.game.training) me.lives--;
+  me.falls++;
   const by = now - me.lastHitAt <= SK.koCredit ? s.game.players[me.lastHitBy] : undefined;
   if (by && by !== me) by.kos++;
   me.weapon = ""; me.ammo = 0; me.mags = 0; me.ledge = 0; me.queue = []; endAct(me); me.vx = 0; me.vy = 0;
@@ -669,7 +689,7 @@ function step(s: FightState, dt: number) {
     moveShots(s, inPlay, now, h, contacts);
     resolveContacts(s, contacts, now);
     moveItems(s, now, h);
-    if (now >= g.nextItem) spawnItem(s, now);
+    if (now >= g.nextItem && !g.training) spawnItem(s, now);
   }
   const standing = s.players.filter(p => !p.gone && g.players[p.id].outAt < 0);
   if (g.endAt < 0 && standing.length <= 1) {
@@ -713,10 +733,33 @@ function botIntent(s: FightState, id: string): BotIntent {
     if (me.vy < 0 && !me.sideUsed && me.y > st.top - 1.5 && Math.abs(me.x) - st.x1 > 2.5) return { x, pressB: true, hb: false };
     return { x };
   }
+  if (g.training) return trainingIntent(s, me, g.training);
   if (me.act || s.time < me.hitUntil) return {};
   // Presses only on the bot's own beat (every 200 ms), moving in between.
   const intent = botOnStage(s, me, roll), beat = (Math.floor(s.time / 50) + hash(id)) % 4 === 0;
   return beat || intent.hb ? intent : { x: intent.x, y: intent.y };
+}
+
+/**
+ * The training partner on the stage (recovery and ledge as above): stands, blocks high or low without a
+ * gap (the next block waits in the buffer while the current one ends), jumps every 1.2 s or attacks
+ * with the jab chain from close range. Deterministic: time and id only.
+ */
+function trainingIntent(s: FightState, me: Brawler, training: CombatTraining): BotIntent {
+  const g = s.game, mode = trainingModeAt(training, me.id, s.time, hash), stunned = s.time < me.hitUntil;
+  const target = Object.values(g.players).filter(o => o.id !== me.id && alive(o))
+    .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+  if (mode === "blocken" || mode === "blocken-tief") {
+    const y = mode === "blocken" ? 0 : 1;
+    if (isGuard(me.act)) return s.time - me.actAt >= MOVES.block.ms - 50 ? { command: 2, y } : { y };
+    return me.act || stunned || me.ground < 0 ? { y } : { command: 2, y };
+  }
+  if (me.act || stunned) return {};
+  if (mode === "springen") return me.ground >= 0 && Math.floor(s.time / 50) % 24 === 0 ? { command: 1 } : {};
+  if (mode !== "angreifen" || !target) return {};
+  const dx = target.x - me.x, beat = (Math.floor(s.time / 50) + hash(me.id)) % 4 === 0;
+  if (Math.abs(dx) > 1.1 || Math.abs(target.y - me.y) > 1) return { x: sign(dx) };
+  return sign(dx) !== me.face ? { x: sign(dx) * .5 } : beat ? { pressA: true } : {};
 }
 
 function botOnStage(s: FightState, me: Brawler, roll: number): BotIntent {
@@ -763,6 +806,31 @@ function botOnStage(s: FightState, me: Brawler, roll: number): BotIntent {
   if (adx < 4 && Math.abs(dy) < 1 && roll < .08 && me.ground >= 0) return { x: sign(dx), pressB: true, hb: false };
   if (nearEdge && (target.x - me.x) * sign(me.x) > 0) return { x: -sign(me.x) };
   return { x: sign(dx) * (adx > 2 ? 1 : .6), command: dy > 1.5 && me.ground >= 0 && roll < .3 ? 1 : undefined };
+}
+
+// ---- training (developers) ---------------------------------------------------------------------
+
+/** Turns a fresh match into a training match (developer view only): partner behaviour, endless lives, no items. */
+export function startFightTraining(s: FightState, mode: TrainingMode) {
+  s.game.training = { ...s.game.training, mode };
+}
+/** Training tool: sets a fighter's damage in percent. */
+export function setFightDamage(s: FightState, id: string, dmg: number) {
+  const me = s.game.players[id];
+  if (!s.game.training || !me) throw new Error("Nur im Training.");
+  me.dmg = Math.max(0, Math.min(999, Math.round(dmg)));
+}
+const GUARD_NAMES: Partial<Record<Act, string>> = { block: "hoch", blockLow: "tief", parry: "Parade" };
+/** Overlay data at the view's time from the rules' own functions (body box, active hit circles). */
+export function fightDebug(s: FightState, viewer: string): CombatDebug {
+  const g = s.game, now = s.time;
+  const fighters = byId(Object.values(g.players)).filter(alive).map(me => {
+    const def = me.act ? MOVES[me.act] : undefined, t = now - me.actAt, { phase, window } = movePhase(def?.hits, t);
+    return { id: me.id, body: bodyBox(me), hits: now < me.hitUntil ? [] : activeHits(me, now).map(h => h.c), act: me.act, t: me.act ? t : 0, phase, window,
+      inv: invulnerable(me, now), guard: me.act === "parry" && t >= 160 ? "" : GUARD_NAMES[me.act] ?? "" };
+  });
+  const queue = (g.players[viewer]?.queue ?? []).map(q => ({ a: "Angriff", b: "Spezial", j: "Sprung", d: "Block", t: "Aufheben" })[q.k]);
+  return { time: now, fighters, queue, last: g.training?.last };
 }
 
 // ---- module ----------------------------------------------------------------------------------

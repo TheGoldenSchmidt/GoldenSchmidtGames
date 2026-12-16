@@ -3,7 +3,7 @@ import { isMinigameMode } from "../shared/minigameModes";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { GameId, GuestProfile, RoomState } from "../shared/types";
 import { AccountDialog } from "./components/AccountDialog";
-import { loadGuestProfile, loadProfile, saveProfile } from "./lib/profile";
+import { displayName, loadGuestProfile, loadProfile, saveProfile } from "./lib/profile";
 import { accountProfile, accountRequest } from "./lib/account";
 import { canDevelop, type Account } from "../shared/accounts";
 import { GuestPair, HostInvite } from "./nearby/Pairing";
@@ -29,6 +29,7 @@ import { LeaveGameDialog } from "./components/LeaveGameDialog";
 import { AdminFigures } from "./components/RoomGalleries";
 
 const PracticeWorldScreen=lazy(()=>import("./screens/PracticeWorldScreen").then(m=>({default:m.PracticeWorldScreen})));
+const FightTrainingScreen=lazy(()=>import("./screens/FightTrainingScreen").then(m=>({default:m.FightTrainingScreen})));
 const UnityGameScreen=lazy(()=>import("./screens/UnityGameScreen").then(m=>({default:m.UnityGameScreen})));
 const FigureGalleryScreen=lazy(()=>import("./screens/FigureGalleryScreen").then(m=>({default:m.FigureGalleryScreen})));
 // Das Reihen Spiel uses the Burgfeld and styles of its Rich’s Universe experiment; both load only with the game.
@@ -38,7 +39,7 @@ const ReihenSpielGameScreen=lazy(()=>Promise.all([import("./screens/ReihenSpielG
 const FuenfWegeGameScreen=lazy(()=>Promise.all([import("./screens/FuenfWegeGameScreen"),
   import("./richs-universe/experiments/die-fuenf-wege/feldkarte.css"),import("./styles/fuenfWegeOnline.css")]).then(([m])=>({default:m.FuenfWegeGameScreen})));
 
-type View = "practice-world" | "unity" | "figure-gallery" | "home" | "local-setup" | "online-entry" | "host" | "join" | "test" | "room" | "game-local" | "game-online" | "richs-universe";
+type View = "practice-world" | "fight-training" | "unity" | "figure-gallery" | "home" | "local-setup" | "online-entry" | "host" | "join" | "test" | "room" | "game-local" | "game-online" | "richs-universe";
 
 export default function App() {
   const [profile, setProfile] = useState<GuestProfile>(() => loadProfile());
@@ -83,7 +84,7 @@ export default function App() {
     setAccount(next); setAccountError("");
     if (next) setSoundEnabled(next.settings.sound, false);
     if (nextProfile.id !== current.id) { socket.disconnect(); setSession(loadActiveSession(nextProfile.id)); }
-    if (!canDevelop(next?.role) && viewRef.current === "practice-world") setView("local-setup");
+    if (!canDevelop(next?.role) && (viewRef.current === "practice-world" || viewRef.current === "fight-training")) setView("local-setup");
     if (!canDevelop(next?.role) && viewRef.current === "figure-gallery") setView("home");
   }
   useEffect(() => {
@@ -321,14 +322,14 @@ export default function App() {
 
   const inGame = view === "game-local" || view === "game-online";
   // Keep the screen on in lobbies and games (other players' turns, hosting phone).
-  useWakeLock(inGame || view === "room" || view === "practice-world" || view === "unity" || view === "figure-gallery");
+  useWakeLock(inGame || view === "room" || view === "practice-world" || view === "fight-training" || view === "unity" || view === "figure-gallery");
   useEffect(() => { if (!inGame) setLeaveAsk(false); }, [inGame]);
   // Android back gesture: the same step as the visible back button; in a game first ask.
   useBackStep(() => {
     if (showProfile) return setShowProfile(false);
     switch (view) {
       case "local-setup": case "online-entry": case "richs-universe": case "figure-gallery": return setView("home");
-      case "unity": case "practice-world": return setView("local-setup");
+      case "unity": case "practice-world": case "fight-training": return setView("local-setup");
       case "host": case "join": case "test": socket.disconnect(); return setView(view === "test" ? "local-setup" : "online-entry");
       case "room": return leaveOnline();
       case "game-local": case "game-online": return setLeaveAsk(true);
@@ -372,6 +373,7 @@ export default function App() {
         />
       )}
       {view === "practice-world" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Proberaum wird geladen …</p>}><PracticeWorldScreen characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
+      {view === "fight-training" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Kampftraining wird geladen …</p>}><FightTrainingScreen playerId={profile.id} name={displayName(profile)} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "figure-gallery" && canDevelop(account?.role) && <Suspense fallback={<p className="iw-note" role="status">Figurengalerie wird geladen …</p>}><FigureGalleryScreen admin={account?.role==="admin"} onBack={()=>setView("home")}/></Suspense>}
       {view === "unity" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Unity-Test wird geladen …</p>}><UnityGameScreen game={unityGame} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "local-setup" && (
@@ -379,6 +381,7 @@ export default function App() {
           section={localSection}
           onSection={setLocalSection}
           onPractice={canDevelop(account?.role) ? openPractice : undefined}
+          onFightTraining={canDevelop(account?.role) ? () => setView("fight-training") : undefined}
           onUnity={canDevelop(account?.role) ? id => { setUnityGame(id); setView("unity"); } : undefined}
           onUnityRollItUp={canDevelop(account?.role) ? () => { setUnityBoard(true); setTestGameId("roll-it-up"); setView("test"); } : undefined}
           onTest={gameId => { setUnityBoard(false); setTestGameId(gameId); setView("test"); }}

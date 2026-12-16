@@ -23,6 +23,7 @@ export function LocalSetupScreen({
   section = "games",
   onSection,
   onPractice,
+  onFightTraining,
   onUnity,
   onUnityRollItUp,
   onBack,
@@ -32,6 +33,8 @@ export function LocalSetupScreen({
   section?: LocalSection;
   onSection?: (section: LocalSection) => void;
   onPractice?: () => void;
+  /** Developer tool: fight training against a partner with the hit overlay (admins and developers only). */
+  onFightTraining?: () => void;
   /** Unity test games (separate WebGL builds), open to everyone. */
   onUnity?: (id: UnityGameId) => void;
   /** Developer test: Roll It Up! against bots with the Unity board (admins and developers only). */
@@ -60,7 +63,7 @@ export function LocalSetupScreen({
   const unity = section === "unity" && !settingUp;
   // Back gesture: leave the player setup or the Unity list first.
   useBackStep(() => settingUp ? setSettingUp(false) : onSection?.("games"), settingUp || unity);
-  const hasLab = Boolean(onPractice || onUnity || onUnityRollItUp);
+  const hasLab = Boolean(onPractice || onFightTraining || onUnity || onUnityRollItUp);
 
   return (
     <main className="page iw-menu local-setup screen-enter">
@@ -113,8 +116,9 @@ export function LocalSetupScreen({
       </> : unity ? <nav className="page__content game-shelf" aria-label="Unity-Minispiel auswählen">
         <p className="iw-note game-shelf__note">{UNITY_LOAD_NOTE}</p>
         {onUnity&&UNITY_GAMES.map(entry=><button key={entry.id} className="practice-entry iw-card" onClick={()=>onUnity(entry.id)}><strong>{entry.name}</strong><span>{entry.text}</span><small>{entry.note}</small></button>)}
-        {(onPractice||onUnityRollItUp)&&<h2 className="iw-plank game-shelf__group">Entwicklung</h2>}
+        {(onPractice||onFightTraining||onUnityRollItUp)&&<h2 className="iw-plank game-shelf__group">Entwicklung</h2>}
         {onUnityRollItUp&&<button className="practice-entry iw-card" onClick={onUnityRollItUp}><strong>Roll It Up! (Unity)</strong><span>Bauschale oder Grinder als Unity-Brett gegen Bots; Regeln und Minispiele wie im Original.</span><small>Nur Admin/Entwicklung</small></button>}
+        {onFightTraining&&<button className="practice-entry iw-card" onClick={onFightTraining}><strong>Kampftraining</strong><span>Super Schulterkampf oder Golden Kombat gegen einen Trainingspartner, mit Trefferbild.</span><small>Nur Admin/Entwicklung · auch offline</small></button>}
         {onPractice&&<button className="practice-entry iw-card" onClick={onPractice}><strong>Proberaum</strong><span>Eine Insel für Bewegung, Hindernisse und Animationen.</span><small>Ohne Zeitlimit · auch offline</small></button>}
       </nav> : <nav className="page__content game-shelf" aria-label="Spiel auswählen">
         <h2 className="iw-plank game-shelf__group">Allein mit Bots</h2>

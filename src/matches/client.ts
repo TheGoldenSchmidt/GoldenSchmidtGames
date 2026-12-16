@@ -20,6 +20,8 @@ export interface MatchFrame {
   simTime: number;
   /** Height covered by the floating HUD at the top (only for `fullBleed` games; others start below it). */
   top: number;
+  /** Developer overlay (fight training): hit boxes and move data drawn over the field. */
+  debug?: boolean;
 }
 
 /** Frame for a 3D world: the same snapshot data as the canvas, plus the chosen figures. */

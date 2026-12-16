@@ -1,4 +1,5 @@
-import { isGuard, stickDir, ITEM_NAMES, MOVES, schulterkampf, schulterkampfVoll, SHOTS, SK, type Brawler, type FightGame, type ItemKind } from "../../../shared/matches/schulterkampf";
+import { fightDebug, isGuard, stickDir, ITEM_NAMES, MOVES, schulterkampf, schulterkampfVoll, SHOTS, SK, type Brawler, type FightGame, type FightState, type ItemKind } from "../../../shared/matches/schulterkampf";
+import { drawCombatDebug } from "./combatDebug";
 import type { MatchState } from "../../../shared/matches/types";
 import { ActionButton, Stick } from "../controls";
 import { lerp, playerColor, type MatchClient, type MatchControlsProps, type MatchFrame } from "../client";
@@ -111,6 +112,8 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale:
     ctx.font = "700 10px system-ui"; ctx.fillStyle = "#fff9ed"; ctx.fillText(`${(f.names[p.id] ?? "").slice(0, 9)} ${"●".repeat(Math.max(0, me.lives))}`, x0 + 18, y0 + 31);
     ctx.textAlign = "center";
   });
+  if (f.debug) drawCombatDebug(ctx, fightDebug(s as FightState, f.viewer), { X, Y, s: scale },
+    { x: 8, y: top + 52, names: f.names, dir: ["neutral", "seitlich", "oben", "unten"][stickDir(f.input.x, f.input.y)] });
   if (g.endAt >= 0) {
     ctx.font = `400 ${Math.round(scale * 1.6)}px "Lilita One", system-ui`; ctx.lineWidth = 6; ctx.strokeStyle = "#24133f"; ctx.fillStyle = "#ffe44e";
     ctx.strokeText("Spiel!", w / 2, cy); ctx.fillText("Spiel!", w / 2, cy);

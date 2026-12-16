@@ -289,3 +289,9 @@ body:has(.match-game) { overflow:hidden; }
 .fight-pad > .match-action--cyan { grid-column:2; grid-row:2; width:70px; height:70px; }
 .fight-pad > .match-action--gold { grid-column:1 / span 2; grid-row:3; width:96px; height:96px; justify-self:end; }
 @media (max-height:360px) { .fight-pad { gap:6px 8px; } .fight-pad > .match-action--gold { width:82px; height:82px; } .fight-pad > .match-action--pink { width:66px; height:66px; } .fight-pad > .match-action--cyan { width:62px; height:62px; } .fight-pad__small .match-action { width:56px; height:56px; } .fight-pad__small .match-action span { font-size:.45rem; } }
+/* Fight training (developers): the HUD menu scrolls on short landscape screens. */
+.fight-training-menu { display:grid; gap:8px; max-height:min(320px, calc(100vmin - 90px)); overflow-y:auto; overscroll-behavior:contain; }
+.fight-training-menu__grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; }
+.fight-training-menu__grid--four { grid-template-columns:repeat(4, minmax(0, 1fr)); }
+.match-menu__panel .fight-training-menu button { min-width:44px; padding:0 8px; font-size:.8rem; }
+.match-menu__panel .fight-training-menu button[aria-pressed="true"] { outline:2px solid #fff9ed; outline-offset:1px; }
