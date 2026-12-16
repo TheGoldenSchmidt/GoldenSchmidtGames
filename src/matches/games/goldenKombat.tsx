@@ -5,7 +5,7 @@ import {
 } from "../../../shared/matches/goldenKombat";
 import { drawCombatDebug } from "./combatDebug";
 import type { MatchState } from "../../../shared/matches/types";
-import { Stick } from "../controls";
+import { FightControlSettings, FightControlsFrame } from "../fightPad";
 import { lerp, playerColor, type MatchClient, type MatchControlsProps, type MatchFrame } from "../client";
 
 /**
@@ -871,7 +871,7 @@ const ICON = {
 
 type Tone = "gold" | "amethyst" | "stone" | "glass";
 function PadButton({ label, glyph, tone, slot, disabled, charge, ready, onDown, onUp }: { label: string; glyph: ReactNode; tone: Tone; slot: string; disabled?: boolean; charge?: number; ready?: boolean; onDown: () => void; onUp?: () => void }) {
-  return <button type="button" className={`gk-btn gk-btn--${tone} gk-btn--${slot}${ready ? " is-ready" : ""}`} aria-label={label} disabled={disabled}
+  return <button type="button" className={`gk-btn gk-btn--${tone} fight-slot--${slot}${ready ? " is-ready" : ""}`} aria-label={label} disabled={disabled}
     style={charge === undefined ? undefined : { ["--charge" as string]: `${Math.round(clamp01(charge) * 360)}deg` }}
     onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); onDown(); }}
     onPointerUp={() => onUp?.()} onPointerCancel={() => onUp?.()} onLostPointerCapture={() => onUp?.()}
@@ -957,20 +957,19 @@ function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
   const faction = factionOf(me), superReady = me.meter >= GK.meterMax, opp = opponentOf(g, viewer);
   const finishing = g.phase === "finish" && g.winner === viewer && g.phaseAt >= 0;
   return <>
-    <Stick disabled={!active} onMove={(x, y) => io.set({ x, y }, true)} />
-    <button type="button" className="gk-moves-toggle" aria-expanded={moves} onClick={() => setMoves(!moves)}>Kombos</button>
     {moves && <MovePanel faction={faction} onClose={() => setMoves(false)} />}
     {finishing && opp && <FinishHint me={me} opp={opp} now={view.time} />}
-    <div className="gk-pad" role="group" aria-label="Angriffe">
-      <PadButton slot="schlag" tone="gold" label="Schlag" glyph={ICON.fist} disabled={!controlled} onDown={() => io.press("a")} />
-      <PadButton slot="tritt" tone="amethyst" label="Tritt" glyph={ICON.kick} disabled={!controlled} onDown={() => io.press("b")} />
-      <PadButton slot="block" tone="stone" label="Block" glyph={ICON.shield} disabled={!controlled}
+    <FightControlsFrame disabled={!active} onMove={(x, y) => io.set({ x, y }, true)}
+      aside={<button type="button" className="gk-moves-toggle" aria-expanded={moves} onClick={() => setMoves(!moves)}>Kombos</button>}>
+      <PadButton slot="main" tone="gold" label="Schlag" glyph={ICON.fist} disabled={!controlled} onDown={() => io.press("a")} />
+      <PadButton slot="left" tone="amethyst" label="Tritt" glyph={ICON.kick} disabled={!controlled} onDown={() => io.press("b")} />
+      <PadButton slot="diag" tone="glass" label="Spezial" glyph={ICON.spark} disabled={!controlled} onDown={() => io.command(GK_CMD.special)} />
+      <PadButton slot="up" tone="stone" label="Block" glyph={ICON.shield} disabled={!controlled}
         onDown={() => { io.set({ ha: true }); io.command(GK_CMD.block); }} onUp={() => io.set({ ha: false }, true)} />
-      <PadButton slot="spezial" tone="glass" label="Spezial" glyph={ICON.spark} disabled={!controlled} onDown={() => io.command(GK_CMD.special)} />
-      <PadButton slot="super" tone={superReady ? "gold" : "glass"} label="Super" glyph={ICON.flame} disabled={!controlled || !superReady} ready={superReady}
+      <PadButton slot="edge-up" tone="stone" label="Wurf" glyph={ICON.grab} disabled={!controlled} onDown={() => io.command(GK_CMD.throw)} />
+      <PadButton slot="edge-left" tone={superReady ? "gold" : "glass"} label="Super" glyph={ICON.flame} disabled={!controlled || !superReady} ready={superReady}
         charge={me.meter / GK.meterMax} onDown={() => io.command(GK_CMD.super)} />
-      <PadButton slot="wurf" tone="stone" label="Wurf" glyph={ICON.grab} disabled={!controlled} onDown={() => io.command(GK_CMD.throw)} />
-    </div>
+    </FightControlsFrame>
   </>;
 }
 
@@ -1000,6 +999,7 @@ export const goldenKombatClient: MatchClient = {
   unit: "Runden",
   quiet: ["combo"],
   Controls: KombatControls,
+  Settings: () => <FightControlSettings compact />,
   status,
   sound(event, viewer) {
     switch (event.kind) {

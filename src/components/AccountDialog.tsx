@@ -4,7 +4,14 @@ import { ROLE_NAMES, type Account, type AccountRole, type GameStatistic } from "
 import { accountRequest } from "../lib/account";
 import type { GuestProfile } from "../../shared/types";
 import { soundEnabled } from "../matches/sfx";
+import { FightControlSettings } from "../matches/fightPad";
 import "../styles/account.css";
+
+/** Fighting game controls: stored on this phone and applied at once, also without an account. */
+const fightControls = <details className="account-dialog__section"><summary>Steuerung in Kampfspielen</summary>
+  <p>Gilt auf diesem Handy für Super Schulterkampf und Golden Kombat, auch mitten in der Partie über das Menü ⋯.</p>
+  <FightControlSettings />
+</details>;
 
 export function AccountDialog({ account, profile, onAccount, onGuestSave, onClose }: {
   account?: Account; profile: GuestProfile; onAccount: (account?: Account) => void;
@@ -71,6 +78,7 @@ export function AccountDialog({ account, profile, onAccount, onGuestSave, onClos
           <label className="account-dialog__toggle"><span>Spieltöne</span><input type="checkbox" checked={sound} onChange={event => setSound(event.target.checked)}/></label>
           <button className="button button--primary button--wide" disabled={busy}>Einstellungen speichern</button>
         </form>
+        {fightControls}
         <details className="account-dialog__section"><summary>Deine Statistiken</summary>
           <p>Abgeschlossene Online-Partien auf dem Spielserver. Lokale Spiele und Bot-Tests zählen nicht.</p>
           {statistics === undefined ? <p>Statistiken werden geladen …</p> : !statistics.length ? <p>Noch keine Online-Partie abgeschlossen.</p> :
@@ -115,6 +123,7 @@ export function AccountDialog({ account, profile, onAccount, onGuestSave, onClos
           <label className="field"><span>Gastname</span><input value={name} maxLength={24} onChange={event => setName(event.target.value)}/></label>
           <button className="button button--secondary button--wide" disabled={busy} onClick={() => onGuestSave({ ...profile, username: name.trim() })}>Gastprofil speichern</button>
         </details>
+        {fightControls}
       </>}
     </section>
   </div>;

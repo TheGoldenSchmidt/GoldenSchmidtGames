@@ -123,10 +123,10 @@ function TrainingFight({ setup, name, renderer, onRenderer, onMode, onEnd }: { s
     <button type="button" onClick={onEnd}>Training beenden</button>
   </div>;
   const last = (view.game as { training?: { last?: { outcome: string; by: string } } }).training?.last;
-  // Simulation state for tests and screenshots: time, partner mode, pause and the last judged contact.
+  // Simulation state for tests and screenshots: time, partner mode, pause, the direction the rules read and the last judged contact.
   const names = { [me]: "Du", [PARTNER]: "Partner" };
   const panel = debug && renderer === "unity" ? <pre className="fight-training-data" aria-label="Trefferdaten">{combatDebugLines(trainingDebug(sim, me), names, trainingDirName(sim, me)).join("\n")}</pre> : undefined;
-  return <div className="fight-training-stage" data-time={view.time} data-mode={mode} data-paused={paused} data-renderer={renderer} data-last={last ? `${last.by === me ? "du" : "partner"}:${last.outcome}` : ""}>
+  return <div className="fight-training-stage" data-time={view.time} data-mode={mode} data-paused={paused} data-renderer={renderer} data-dir={trainingDirName(sim, me)} data-last={last ? `${last.by === me ? "du" : "partner"}:${last.outcome}` : ""}>
     {unityLoaded && <UnityMatchHost />}
     <MatchStage key={`${epoch}-${renderer}`} game={party} id={me} now={1} control={control} debug={debug && renderer === "web"} unityOverlay={panel}
       note={paused ? "Training · Pause" : "Training"} menu={menu} doneActions={<button type="button" onClick={reset}>Neu starten</button>} />

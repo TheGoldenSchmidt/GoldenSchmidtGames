@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginTestOwner } from "./account-session";
+import { unityFightKey } from "./fight-keys";
 
 const stage = (page: Page) => page.locator(".fight-training-stage");
 const time = async (page: Page) => Number(await stage(page).getAttribute("data-time"));
@@ -100,12 +101,29 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: "touchStart" | "touchEnd", points: [number, number][]) =>
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })) });
-  const attack: [number, number] = [390 - 339, 792];
+  // Portrait: the landscape frame is turned, a landscape point (x, y) lies at (390 − y, x) on the screen.
+  const screen = ([x, y]: [number, number]): [number, number] => [390 - y, x];
+  const attack = screen(unityFightKey("main"));
   await expect.poll(async () => {
     await touch("touchStart", [attack]); await page.waitForTimeout(80); await touch("touchEnd", []);
     return stage(page).getAttribute("data-last");
   }, { timeout: 20000, intervals: [250] }).toMatch(/^du:/);
   await page.screenshot({ path: info.outputPath("schulterkampf-unity-training.png") });
+  // Direction keys chosen in the menu ⋯ apply in Unity at once: the cross at the left edge steers.
+  await openMenu(page);
+  await page.locator(".match-menu__panel").getByRole("button", { name: "Richtungstasten", exact: true }).tap();
+  await page.locator(".match-menu summary").tap();
+  // Unity draws only about 8 frames per second in the test browser: a touch reaches the rules after up to a second.
+  const up = screen(unityFightKey("dpad-up"));
+  await expect.poll(async () => {
+    await touch("touchStart", [up]); await page.waitForTimeout(1500);
+    const read = await stage(page).getAttribute("data-dir"); await touch("touchEnd", []); return read;
+  }, { timeout: 30000, intervals: [500] }).toBe("oben");
+  await touch("touchStart", [screen(unityFightKey("dpad-right"))]);
+  await expect.poll(() => stage(page).getAttribute("data-dir"), { timeout: 10000 }).toBe("seitlich");
+  await page.screenshot({ path: info.outputPath("schulterkampf-unity-richtungstasten.png") });
+  await touch("touchEnd", []);
+  await expect.poll(() => stage(page).getAttribute("data-dir"), { timeout: 10000 }).toBe("neutral");
   // Web with the hit overlay and back to Unity: the frame stays loaded.
   await (await openMenu(page)).getByRole("button", { name: "Web + Trefferbild" }).tap();
   await expect(stage(page)).toHaveAttribute("data-renderer", "web");
@@ -120,6 +138,7 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect(page.locator(".match-game--goldenkombat")).toHaveClass(/is-unity-hud/, { timeout: 60000 });
   await expect(page.getByLabel("Trefferdaten")).toContainText("Schritt");
   await expect(stage(page)).toHaveAttribute("data-last", "partner:Treffer", { timeout: 20000 });
+  // The choice stays: Golden Kombat starts with the direction keys (setup message).
   await page.waitForTimeout(500); await page.screenshot({ path: info.outputPath("golden-kombat-unity-training.png") });
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
   expect(errors).toEqual([]);
