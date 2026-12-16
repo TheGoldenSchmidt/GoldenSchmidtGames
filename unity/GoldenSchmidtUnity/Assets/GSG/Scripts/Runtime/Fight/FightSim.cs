@@ -56,115 +56,12 @@ namespace GSG.Fight
     /// so the Unity test area, the editor checks and the prediction of the own fighter move like the
     /// room. scripts/unity-fight-sim-test compares it with the TypeScript rules.
     /// </summary>
-    public sealed class FightSim
+    public sealed partial class FightSim
     {
-        public const int StepMs = 50, Substeps = 5;
-        public const double StageX0 = -7.5, StageX1 = 7.5, StageTop = 0, StageBottom = -3;
-        public static readonly (double x0, double x1, double y)[] Platforms = { (-6.2, -2.6, 2.9), (2.6, 6.2, 2.9), (-1.9, 1.9, 5.6) };
-        public const double BlastX = 17, BlastBottom = -10, BlastTop = 15;
-        public const double HalfW = .35, Height = 1.7;
-        const double Run = 7, GroundAccel = 70, Friction = 40, Air = 6, AirAccel = 30, AirDrag = 4;
-        const double Gravity = 32, Fall = 14, FastFall = 21, Jump = 12.5, AirJump = 11.5;
-        const double TumbleGravity = 18, TumbleDrag = 1.25, TumbleFall = 24, TumbleKb = 9;
-        const double HitstunBase = 180, HitstunPerKb = 28;
-        const double DodgeGap = 900, RollSpeed = 9, AirDodgeSpeed = 8;
-        public const double ShieldMax = 100;
-        const double ShieldRegen = 12, ShieldCost = 5;
-        public const double LedgeMax = 2800;
-        const double LedgeInv = 600, LedgeBlock = 450;
-        public const double RespawnMs = 1800, RespawnInv = 2000, SpawnY = 8.5;
-        const double KoCredit = 6000;
-        public const double ChargeMax = 800;
-        const double ItemFirst = 5000, ItemGapMin = 8000, ItemGapMax = 12000, ItemLife = 20000, PickRange = 1.3, ItemGravity = 22;
-        const int ItemMax = 2;
-        public const double Heal = 30;
-        const double Buffer = 200, EndDelay = 1500;
+        // Numbers and tables (moves, shots, items, start places): FightData.g.cs, written from the TypeScript rules.
         const double Deg = Math.PI / 180;
 
-        public static readonly string[] ItemKinds = { "sword", "blaster", "wand", "bomb", "potion" };
-        public static readonly Dictionary<string, string> ItemNames = new()
-        { ["sword"] = "Schwert", ["blaster"] = "Blaster", ["wand"] = "Zauberstab", ["bomb"] = "Wurfbombe", ["potion"] = "Kräutertrank" };
-        static readonly Dictionary<string, (int ammo, int mags)> ItemAmmo = new()
-        { ["sword"] = (0, 0), ["blaster"] = (6, 2), ["wand"] = (4, 0), ["bomb"] = (1, 0), ["potion"] = (1, 0) };
-        static readonly Dictionary<string, int> ItemWeight = new() { ["sword"] = 3, ["blaster"] = 3, ["wand"] = 2, ["bomb"] = 3, ["potion"] = 1 };
-
-        static MoveDef M(double ms, params HitBox[] hits) => new MoveDef { ms = ms, hits = hits.Length > 0 ? hits : null };
-        static HitBox H(double from, double to, double x, double y, double r, double dmg, double b, double grow, double angle, bool radial = false) => new HitBox(from, to, x, y, r, dmg, b, grow, angle, radial);
-
-        /// <summary>Frame data in ms (see MOVES in the TypeScript rules).</summary>
-        public static readonly Dictionary<string, MoveDef> Moves = BuildMoves();
-        static Dictionary<string, MoveDef> BuildMoves()
-        {
-            var m = new Dictionary<string, MoveDef>
-            {
-                ["jab1"] = M(300, H(100, 175, .7, 1.2, .45, 3, 2.5, .02, 30)),
-                ["jab2"] = M(300, H(100, 175, .7, 1.2, .45, 3, 3, .03, 35)),
-                ["jab3"] = M(450, H(125, 225, .8, 1.2, .55, 6, 5.5, .09, 40)),
-                ["side"] = M(450, H(150, 250, .9, 1.1, .55, 8, 5, .12, 38)),
-                ["up"] = M(450, H(125, 250, .3, 1.9, .65, 7, 6.5, .13, 88)),
-                ["down"] = M(550, H(180, 300, .85, .35, .55, 7, 5, .08, 75)),
-                ["air"] = M(400, H(100, 250, .7, 1, .6, 7, 4.5, .1, 42)),
-                ["airUp"] = M(400, H(100, 250, .2, 2, .65, 7, 5, .1, 85)),
-                ["airDown"] = M(500, H(150, 300, .2, -.05, .6, 9, 4, .09, -75)),
-                ["landLag"] = M(120),
-                ["getup"] = M(500),
-                ["charge"] = M(ChargeMax + 1000),
-                ["rempler"] = M(550, H(50, 300, .55, 1.2, .65, 9, 7, .13, 35)),
-                ["rakete"] = M(600, H(50, 350, .2, 1.8, .7, 8, 6, .11, 82)),
-                ["stampfer"] = M(1500, H(100, 1500, 0, .2, .7, 10, 5, .1, -80)),
-                ["stampfLand"] = M(350, H(0, 100, 0, .4, 2, 6, 6, .1, 70, true)),
-                ["roll"] = M(400),
-                ["airDodge"] = M(350),
-                ["kickHigh"] = M(580, H(230, 340, 0.95, 1.58, 0.5, 9, 6, 0.12, 54)),
-                ["superPunch"] = M(620, H(270, 370, 1, 1.22, 0.6, 11, 7, 0.13, 32)),
-                ["sunPulse"] = M(840, H(420, 550, 1.5, 1.1, 1, 13, 7.5, 0.14, 40)),
-                ["sunQuake"] = M(1280, H(650, 800, 0, 0.4, 2.7, 16, 8, 0.16, 68, true)),
-                ["blockLow"] = M(450),
-                ["parry"] = M(520),
-                ["block"] = M(450),
-                ["broken"] = M(1400),
-                ["climb"] = M(400),
-                ["pickup"] = M(200),
-                ["throw"] = M(350),
-                ["sword1"] = M(400, H(125, 225, 1, 1.2, .8, 6, 4, .06, 35)),
-                ["sword2"] = M(400, H(125, 225, 1, 1.2, .8, 7, 4.5, .07, 38)),
-                ["sword3"] = M(650, H(200, 350, 1.1, 1.2, .9, 10, 7, .14, 40)),
-                ["swordUp"] = M(500, H(125, 300, .4, 2.1, .9, 9, 7, .14, 85)),
-                ["swordDash"] = M(600, H(50, 300, .9, .7, .8, 9, 6, .11, 30)),
-                ["swordAir"] = M(450, H(100, 275, .9, 1, .85, 8, 5, .1, 40)),
-                ["swordAirDown"] = M(500, H(150, 300, .3, -.1, .75, 10, 4.5, .1, -70)),
-                ["shoot"] = M(250),
-                ["reload"] = M(1200),
-                ["spell"] = M(450),
-                ["drink"] = M(1000)
-            };
-            m["jab1"].chain = "jab2"; m["jab1"].chainFrom = 125;
-            m["jab2"].chain = "jab3"; m["jab2"].chainFrom = 125;
-            m["sword1"].chain = "sword2"; m["sword1"].chainFrom = 150;
-            m["sword2"].chain = "sword3"; m["sword2"].chainFrom = 150;
-            m["side"].step = new double[] { 0, 200, 3 };
-            m["down"].step = new double[] { 60, 190, 2 };
-            m["swordDash"].step = new double[] { 0, 300, 10 };
-            foreach (var air in new[] { "air", "airUp", "airDown", "swordAir", "swordAirDown" }) m[air].air = true;
-            foreach (var charged in new[] { "rempler", "rakete", "stampfer", "stampfLand" }) m[charged].charged = true;
-            m["getup"].inv = new double[] { 0, 500 };
-            m["roll"].inv = new double[] { 50, 300 };
-            m["airDodge"].inv = new double[] { 0, 300 };
-            m["climb"].inv = new double[] { 0, 400 };
-            return m;
-        }
-
         public sealed class ShotDef { public double speed, life, r, gravity, at, radius, fuse; public HitBox hit; }
-        public static readonly Dictionary<string, ShotDef> Shots = new()
-        {
-            ["bullet"] = new ShotDef { speed = 26, life = 550, r = .2, gravity = 0, at = 75, hit = H(0, 0, 0, 0, 0, 4, 3, .04, 20) },
-            ["fireball"] = new ShotDef { speed = 11, life = 1200, r = .45, gravity = 0, at = 200, hit = H(0, 0, 0, 0, 0, 9, 6, .1, 40) },
-            ["bomb"] = new ShotDef { speed = 13, life = 2500, r = .3, gravity = 22, at = 150, hit = H(0, 0, 0, 0, 0, 13, 8, .15, 55), radius = 2.3, fuse = 1000 },
-            ["thrown"] = new ShotDef { speed = 16, life = 3000, r = .35, gravity = 22, at = 150, hit = H(0, 0, 0, 0, 0, 6, 5, .08, 45) }
-        };
-
-        static readonly double[] StartX = { -4.6, 4.6, -1.6, 1.6, -6.4, 6.4 };
-        static readonly double[] RespawnX = { -1.2, 1.2, -.4, .4, -.8, .8 };
 
         // ---- state ---------------------------------------------------------------------------
 
@@ -192,7 +89,7 @@ namespace GSG.Fight
             gone = new bool[ids.Count];
             inputs = new FightInput[ids.Count];
             for (int i = 0; i < ids.Count; i++) players.Add(NewBrawler(ids[i], i, StartX[i % StartX.Length], lives));
-            order = Enumerable.Range(0, players.Count).OrderBy(i => players[i].id, StringComparer.Ordinal).ToArray();
+            order = CombatKit.IdOrder(players.Select(p => p.id).ToList());
         }
 
         static Brawler NewBrawler(string id, int slot, double x, int lives) => new Brawler
@@ -225,15 +122,8 @@ namespace GSG.Fight
         /// <summary>JavaScript's Math.round (halves up).</summary>
         static double Round(double v) => Math.Floor(v + .5);
 
-        /// <summary>Stick direction: 0 neutral, 1 side, 2 up, 3 down (stick y points down as on the devices).</summary>
-        public static int StickDir(double x, double y)
-        {
-            double up = -y;
-            if (Math.Abs(x) < .35 && Math.Abs(up) < .35) return 0;
-            if (up > .5 && up >= Math.Abs(x)) return 2;
-            if (-up > .5 && -up >= Math.Abs(x)) return 3;
-            return 1;
-        }
+        /// <summary>Stick direction: 0 neutral, 1 side, 2 up, 3 down (profile „Plattform“, stick y points down as on the devices).</summary>
+        public static int StickDir(double x, double y) => CombatKit.PlatformDir(x, y);
 
         static void StartAct(Brawler me, string act, double now) { me.act = act; me.actAt = now; me.hitIds.Clear(); me.fired = false; }
         static void EndAct(Brawler me) { me.act = ""; me.power = 0; me.hitIds.Clear(); me.fired = false; }
@@ -253,7 +143,7 @@ namespace GSG.Fight
         {
             if (now < me.invUntil) return true;
             var inv = me.act != "" ? Moves[me.act].inv : null;
-            return inv != null && now - me.actAt >= inv[0] && now - me.actAt < inv[1];
+            return inv != null && CombatKit.InWindow(now - me.actAt, inv[0], inv[1]);
         }
 
         static string AttackFor(Brawler me, int dir)
@@ -417,7 +307,7 @@ namespace GSG.Fight
             {
                 if (!stunned && act == "" && sx != 0) me.face = Sign(sx);
                 double target = !stunned && act == "" ? sx * Run : 0;
-                if (def?.step != null && t >= def.step[0] && t < def.step[1]) me.vx = me.face * def.step[2];
+                if (def?.step != null && CombatKit.InWindow(t, def.step[0], def.step[1])) me.vx = me.face * def.step[2];
                 else if (act == "rempler" && t < 300) me.vx = me.face * (13 + 6 * me.power);
                 else if (act == "roll" && t < 300) me.vx = me.face * RollSpeed;
                 else
@@ -563,7 +453,7 @@ namespace GSG.Fight
                 double scale = def.charged ? 1 + .45 * me.power : 1;
                 foreach (var box in def.hits)
                 {
-                    if (t < box.from || t >= box.to) continue;
+                    if (!CombatKit.InWindow(t, box.from, box.to)) continue;
                     double cx = me.x + me.face * box.x, cy = me.y + box.y;
                     foreach (var o in list)
                     {
@@ -826,7 +716,7 @@ namespace GSG.Fight
             var me = players[index];
             if (gone[index] || me.outAt >= 0 || endAt >= 0) return;
             string k = kind == "a" ? "a" : kind == "b" ? "b" : value == 1 ? "j" : value == 2 ? "d" : value == 3 ? "t" : null;
-            if (k == null || me.queue.Count >= 3) return;
+            if (k == null || me.queue.Count >= CombatKit.PressMax) return;
             me.queue.Add(new Queued { k = k, x = inputs[index].x, y = inputs[index].y, at = time });
         }
 

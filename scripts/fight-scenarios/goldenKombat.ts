@@ -1,7 +1,7 @@
 /** Golden Kombat scenarios: one family per rule area. */
 import assert from "node:assert/strict";
 import { GK, GK_CMD, type Faction } from "../../shared/matches/goldenKombat";
-import { DOWN, LEFT, NEUTRAL, RIGHT, actsOf, command, eventsOf, final, hold, most, series, tapA, tapB } from "./helpers";
+import { DOWN, LEFT, NEUTRAL, RIGHT, UP, actsOf, command, eventsOf, final, hold, most, series, tapA, tapB } from "./helpers";
 import type { PutValue, Scenario } from "./runner";
 
 const { special: SPECIAL, super: SUPER, throw: THROW, block: BLOCK, garde: GARDE, schatten: SCHATTEN } = GK_CMD;
@@ -128,6 +128,21 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
     check: r => assert.deepEqual(actsOf(r, 0), ["gS1", "gTaler"]) }),
   gk({ id: "gk-kein-abbruch-ins-leere", family: "spezial", title: "Ins Leere: der Taler wartet auf das Ende des Schlags", put: at(0, 3), cues: [tapA(0, 0), command(100, 0, SPECIAL)], ms: 1000,
     check: r => assert.deepEqual(actsOf(r, 0), ["gS1"]) }),
+
+  // ---- Eingaben: wann eine Eingabe greift, wartet oder verfällt (Tabelle in docs/minigames/kampfanimationen.md)
+  gk({ id: "gk-kette-ins-leere", family: "eingabe", title: "Die Kette läuft auch ins Leere weiter", put: at(0, 3), cues: [tapA(0, 0), tapA(150, 0), tapB(300, 0)], ms: 1200,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gS1", "gS2", "gK3"]); assert.equal(hp(r, 1), GK.hp); } }),
+  gk({ id: "gk-starre-wartet", family: "eingabe", title: "In der Trefferstarre wartet ein Angriff und folgt danach", put: at(0, 1), cues: [tapA(0, 0), tapA(250, 1)], ms: 900,
+    check: r => {
+      const own = series(r, 1).find(me => me.act === "sS1");
+      assert.ok(own, "Angriff nach der Starre"); assert.ok(own.actAt >= own.stunUntil && own.actAt - r.start > 250, "wartet auf das Ende der Starre");
+    } }),
+  gk({ id: "gk-kein-abbruch-aus-spezial", family: "eingabe", title: "Eine getroffene Spezialattacke lässt sich nicht in den Super abbrechen", factions: SG, put: at(0, 1.5, { meter: GK.meterMax }),
+    cues: [command(0, 0, SPECIAL, LEFT), command(200, 0, SUPER)], ms: 1200,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["sRutsch"]); assert.ok(hp(r, 1) < GK.hp, "der Rutsch trifft"); assert.equal(eventsOf(r, "super").length, 0); assert.equal(final(r, 0).meter, GK.meterMax); } }),
+  gk({ id: "gk-sprungangriff", family: "eingabe", title: "In der Luft: ein Sprungangriff je Sprung, Spezial verfällt", put: at(0, 3),
+    cues: [hold(0, 0, UP), hold(50, 0, NEUTRAL), command(100, 0, SPECIAL), tapA(200, 0), tapA(300, 0)], ms: 1200,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gJS", "land"]); assert.equal(eventsOf(r, "shot").length, 0); } }),
 
   // ---- Gleichzeitigkeit: alle Kontakte eines Teilschritts gegen den Zustand davor, dann zusammen
   gk({ id: "gk-trade-spiegel", family: "gleichzeitig", title: "Gespiegelte gleichzeitige Schläge treffen beide", factions: GG, put: at(-.5, .5), cues: [tapA(0, 0), tapA(0, 1)], ms: 500,

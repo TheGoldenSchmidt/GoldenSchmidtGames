@@ -65,7 +65,7 @@ export function runScenario(sc: Scenario, onStep?: (step: StepRecord) => void, o
     if (c.t % 50 || c.t < 0 || c.t >= sc.ms || c.p < 0 || c.p >= n) throw new Error(`${sc.id}: ungültiger Eintrag ${JSON.stringify(c)}`);
     if (c.own && (c.dir || c.hold)) throw new Error(`${sc.id}: ein eigenes Paket trägt nur Tipps`);
   }
-  const s = createMatch(sc.game, ids.map((id, i) => ({ id, style: i })), sc.seed ?? 1);
+  const s: MatchState<any> = createMatch(sc.game, ids.map((id, i) => ({ id, style: i })), sc.seed ?? 1);
   if (order) {
     const want = order(ids), fighters = (s.game as { players: Record<string, unknown> }).players, entries = want.map(id => [id, fighters[id]] as const);
     s.players.sort((a, b) => want.indexOf(a.id) - want.indexOf(b.id));

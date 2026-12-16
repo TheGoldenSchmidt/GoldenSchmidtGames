@@ -1,0 +1,46 @@
+/**
+ * Common move schema of both fighting games: the union of the fields their move tables use today,
+ * nothing speculative. The modules keep their own tables; `catalog.ts` reads both into this form for
+ * data checks, tools and the C# generator.
+ */
+
+/**
+ * Stable name of a move: its act key in the module (`jab1`, `gS1`). Unity, `FightMotion.json`, events
+ * and the generated C# data use it, so it is never renamed. Unique within one game only (both have `getup`).
+ */
+export type MoveId = string;
+
+/** Block heights of Golden Kombat. */
+export type HitLevel = "high" | "mid" | "low" | "over";
+
+export interface CombatHit {
+  /** Active in `[from, to)` ms into the move: a circle of radius `r` at `x` along the facing and `y` above the feet. */
+  from: number; to: number; x: number; y: number; r: number;
+  /** Damage: percent (Super Schulterkampf) or hit points of 100 (Golden Kombat). */
+  dmg: number;
+  /** Super Schulterkampf: launch speed `base + grow × damage` at `angle` degrees along the facing; `radial` pushes away from the centre. */
+  base?: number; grow?: number; angle?: number; radial?: boolean;
+  /** Golden Kombat: block height, stun on hit and on block (ms), slide (m/s), launch `[vx, vy]`, chip share, link hit. */
+  level?: HitLevel; stun?: number; block?: number; push?: number; launch?: readonly [number, number]; chip?: number; link?: boolean;
+}
+
+export interface CombatMove {
+  id: MoveId;
+  /** Duration in ms. */
+  ms: number;
+  hits: readonly CombatHit[];
+  /** Follow-up by button (`a`, `b`) when pressed from `from` ms on; Super Schulterkampf chains continue on `a`. */
+  next?: { a?: MoveId; b?: MoveId; from: number };
+  /** Forward push between `from` and `to` ms at `vx` m/s. */
+  step?: { from: number; to: number; vx: number };
+  /** Invulnerable in `[from, to)` ms. */
+  inv?: readonly [number, number];
+  /** Rises from `at` ms with `vy` m/s (rising uppercut). */
+  rise?: { at: number; vy: number };
+  /** Fires a projectile of `kind` at `at` ms. */
+  shot?: { at: number; kind: string };
+  /** Air move (landing ends it), low profile, special move, charged special. */
+  air?: boolean; low?: boolean; special?: boolean; charged?: boolean;
+  /** String ender: announced after a combo of three or more hits. */
+  name?: string;
+}

@@ -1,79 +1,60 @@
 /**
- * Data checks of both fighting games: frame windows inside their move, finite values, chains and slots
- * that lead to existing moves, link hits after their openers, and the contact markers the animations use
- * (gaps listed for K11).
+ * Data checks of both fighting games (`fightDataProblems` in shared/matches/combat/catalog.ts): frame
+ * windows inside their move, finite values, radii, angles, chains and slots that lead to existing moves,
+ * link hits after their openers, items, fatalities, and the common move schema. Each check must also find
+ * a planted fault. Then the contact markers the animations use (gaps listed for K11).
  */
 import assert from "node:assert/strict";
 import { moves as fightMotion } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
-import { FACTIONS, FATALITIES, MOVE_LIST, MOVES as GK_MOVES, SHOTS as GK_SHOTS, actFor, type Move } from "../shared/matches/goldenKombat";
-import { ITEM_KINDS, ITEM_NAMES, MOVES as SK_MOVES, SHOTS as SK_SHOTS, SK, type MoveDef } from "../shared/matches/schulterkampf";
+import { FIGHT_TABLES, contactGaps, fightDataProblems, goldenKombatMoves, schulterkampfMoves, type FightTables } from "../shared/matches/combat/catalog";
+import { MOVES as GK_MOVES } from "../shared/matches/goldenKombat";
+import { MOVES as SK_MOVES } from "../shared/matches/schulterkampf";
 
-const finite = (where: string, value: unknown): void => {
-  if (typeof value === "number") assert.ok(Number.isFinite(value), `${where} ist nicht endlich`);
-  else if (Array.isArray(value)) value.forEach((v, i) => finite(`${where}[${i}]`, v));
-  else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) finite(`${where}.${k}`, v);
-};
-const inside = (where: string, from: number, to: number, ms: number) =>
-  assert.ok(from >= 0 && from < to && to <= ms, `${where}: Fenster ${from}–${to} ms liegt nicht in 0–${ms} ms`);
+assert.deepEqual(fightDataProblems(), [], "Kampfdaten fehlerhaft");
 
-// Super Schulterkampf: Fenster, Ketten, Schritte, Unverwundbarkeit, Geschosse, Gegenstände.
-{
-  finite("SK", SK); finite("SK.MOVES", SK_MOVES); finite("SK.SHOTS", SK_SHOTS);
-  for (const [act, def] of Object.entries(SK_MOVES) as [string, MoveDef][]) {
-    assert.ok(def.ms > 0, `${act}: Dauer`);
-    def.hits?.forEach((h, i) => { inside(`${act} Treffer ${i}`, h.from, h.to, def.ms); assert.ok(h.r > 0 && h.dmg >= 0, `${act} Treffer ${i}: Radius und Schaden`); });
-    if (def.chain) { assert.ok(def.chain in SK_MOVES, `${act} → ${def.chain}`); assert.ok(def.chainFrom! < def.ms, `${act}: Kettenfenster`); }
-    if (def.step) inside(`${act} Schritt`, def.step.from, def.step.to, def.ms);
-    if (def.inv) inside(`${act} Unverwundbarkeit`, def.inv[0], def.inv[1], def.ms);
-  }
-  assert.deepEqual([...ITEM_KINDS].sort(), Object.keys(ITEM_NAMES).sort(), "jeder Gegenstand hat einen Namen");
+// Each check finds its fault: one planted change per row.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = any;
+const planted: [string, (t: Loose) => void, RegExp][] = [
+  ["Fenster nach Zugende", t => { t.sk.MOVES.jab1.hits[0].to = 400; }, /Schulterkampf jab1 Treffer 0: Fenster/],
+  ["Kette ins Leere", t => { t.sk.MOVES.jab1.chain = "jab9"; }, /Schulterkampf jab1 → jab9/],
+  ["Kettenfenster", t => { t.sk.MOVES.jab2.chainFrom = 300; }, /Schulterkampf jab2: Kettenfenster/],
+  ["Winkel", t => { t.sk.MOVES.up.hits[0].angle = 270; }, /Schulterkampf up Treffer 0: Winkel/],
+  ["Unverwundbarkeit", t => { t.sk.MOVES.roll.inv = [300, 50]; }, /Schulterkampf roll Unverwundbarkeit/],
+  ["nicht endlich", t => { t.sk.SK.gravity = NaN; }, /SK\.gravity ist nicht endlich/],
+  ["Gegenstand ohne Namen", t => { delete t.sk.ITEM_NAMES.potion; }, /Gegenstände: Namen/],
+  ["neues Feld", t => { t.sk.MOVES.jab3.armor = 1; }, /jab3: Feld armor fehlt im gemeinsamen Schema/],
+  ["Radius", t => { t.gk.MOVES.gS1.hits[0].r = 0; }, /Golden Kombat gS1 Treffer 0: Radius/],
+  ["Schaden", t => { t.gk.MOVES.sT1.hits[0].dmg = 0; }, /Golden Kombat sT1 Treffer 0: Schaden/],
+  ["Folgetreffer überlappt", t => { t.gk.MOVES.gSuper.hits[1].from = 250; }, /gSuper Treffer 1: Folgetreffer beginnt/],
+  ["Folgetreffer ohne Eröffner", t => { t.gk.MOVES.sSuper.hits[0].link = true; }, /sSuper Treffer 1: Folgetreffer braucht/],
+  ["Eingabe ohne Zug", t => { t.gk.ACT.schatten.S1 = "sX"; }, /schatten S1 → sX: Zug fehlt/],
+  ["Zug nicht erreichbar", t => { t.gk.MOVES.gExtra = { ms: 100 }; }, /nicht erreichbar: gExtra/],
+  ["Kettenende mit Fortsetzung", t => { t.gk.MOVES.gK3.next = { a: "gS1", from: 100 }; }, /gK3: Kettenende ohne Fortsetzung/],
+  ["Kettenende fehlt in der Zugliste", t => { t.gk.MOVES.sS3.name = "Nebelstoß"; }, /Nebelstoß fehlt in der Zugliste/],
+  ["Geschoss", t => { t.gk.MOVES.gTaler.shot = { at: 260, kind: "stein" }; }, /gTaler: Geschoss stein fehlt/],
+  ["Fatality", t => { t.gk.FATALITIES.garde.seq = [1]; }, /garde: Fatality/]
+];
+for (const [what, plant, expected] of planted) {
+  const tables = structuredClone(FIGHT_TABLES) as FightTables;
+  plant(tables);
+  const found = fightDataProblems(tables);
+  assert.ok(found.some(p => expected.test(p)), `${what}: nicht erkannt (${found.join("; ") || "keine Meldung"})`);
 }
 
-// Golden Kombat: Fenster, Ketten, Belegung beider Fraktionen, Fatalitys, Ketten-Namen in der Zugliste.
-{
-  finite("GK.MOVES", GK_MOVES); finite("GK.SHOTS", GK_SHOTS);
-  const slots = ["S1", "T1", "FS", "FT", "BS", "BT", "DS", "DT", "JS", "JT", "Throw", "Shot", "Down", "Back", "Super"] as const;
-  const reachable = new Set<string>(["land", "getup", "breaker", "fatality", "gKonter"]);
-  for (const faction of FACTIONS) for (const slot of slots) {
-    const act = actFor(faction, slot as Parameters<typeof actFor>[1]);
-    assert.ok(act && act in GK_MOVES, `${faction} ${slot} → ${act}`);
-    reachable.add(act);
-  }
-  const names = new Set(FACTIONS.flatMap(f => MOVE_LIST[f].strings.map(e => e.name)));
-  for (const [act, def] of Object.entries(GK_MOVES) as [string, Move][]) {
-    assert.ok(def.ms > 0, `${act}: Dauer`);
-    def.hits?.forEach((h, i) => {
-      inside(`${act} Treffer ${i}`, h.from, h.to, def.ms);
-      assert.ok(h.r > 0 && h.dmg > 0, `${act} Treffer ${i}: Radius und Schaden`);
-      if (h.link) {
-        assert.ok(def.hits!.slice(0, i).some(x => !x.link), `${act} Treffer ${i}: Folgetreffer braucht einen Eröffner`);
-        // Treffer zählen erst nach dem Sammeln eines Teilschritts: ein überlappender Folgetreffer käme einen Teilschritt zu spät.
-        assert.ok(def.hits!.slice(0, i).every(x => x.to <= h.from), `${act} Treffer ${i}: Folgetreffer beginnt vor dem Ende eines früheren Fensters`);
-      }
-    });
-    for (const next of [def.next?.a, def.next?.b]) if (next) { assert.ok(next in GK_MOVES, `${act} → ${next}`); reachable.add(next); }
-    if (def.next) assert.ok(def.next.from < def.ms, `${act}: Kettenfenster`);
-    if (def.step) inside(`${act} Schritt`, def.step[0], def.step[1], def.ms);
-    if (def.inv) inside(`${act} Unverwundbarkeit`, def.inv[0], def.inv[1], def.ms);
-    if (def.shot) assert.ok(def.shot.at < def.ms && def.shot.kind in GK_SHOTS, `${act}: Geschoss`);
-    if (def.name) { assert.ok(!def.next, `${act}: Kettenende ohne Fortsetzung`); assert.ok(names.has(def.name), `${def.name} fehlt in der Zugliste`); }
-  }
-  const orphans = Object.keys(GK_MOVES).filter(act => !reachable.has(act));
-  assert.deepEqual(orphans, [], "jeder Zug ist erreichbar");
-  for (const faction of FACTIONS) {
-    const f = FATALITIES[faction];
-    assert.ok(f.seq.length >= 3 && f.min < f.max, `${faction}: Fatality`);
-  }
-}
+// The common schema keeps every move and its follow-ups.
+const sk = schulterkampfMoves(), gk = goldenKombatMoves();
+assert.deepEqual(Object.keys(sk), Object.keys(SK_MOVES));
+assert.deepEqual(Object.keys(gk), Object.keys(GK_MOVES));
+assert.deepEqual(sk.jab1.next, { a: "jab2", from: 125 });
+assert.deepEqual(gk.gS1.next, { a: "gS2", b: "gT2", from: 110 });
+assert.deepEqual(gk.gSturz.rise, { at: 110, vy: 10 });
+assert.deepEqual(gk.gK3.step, { from: 40, to: 200, vx: 2 });
 
-// Kontaktmarken: Web-Ansicht und Unity setzen die Trefferpose auf dieselbe Marke (FightMotion.json).
-const marked = new Set(fightMotion.map(m => m.act));
-const unit = (v: number | undefined) => v === undefined || (v >= 0 && v <= 1);
-for (const m of fightMotion as { act: string; peak?: number; start?: number }[]) assert.ok(m.act in SK_MOVES && unit(m.peak) && unit(m.start), `Marke ${m.act}`);
-const skGap = Object.entries(SK_MOVES).filter(([act, def]) => def.hits && !marked.has(act)).map(([act]) => act);
-// Bekannte Lücke (K11): die Schwertangriffe zeigen ihre Trefferpose ohne eigene Marke.
-assert.deepEqual(skGap, ["sword1", "sword2", "sword3", "swordUp", "swordDash", "swordAir", "swordAirDown"], "Lückenliste Schulterkampf geändert: Marken ergänzen oder Liste nachführen");
-// Golden Kombat hat noch keine Kontaktmarken: alle Angriffe sind Lücke für K11.
-const gkGap = Object.entries(GK_MOVES).filter(([, def]) => (def as Move).hits).map(([act]) => act);
+// Contact markers: web view and Unity put the hit pose on the same mark (FightMotion.json).
+const gaps = contactGaps(fightMotion);
+assert.deepEqual(gaps.problems, [], "ungültige Kontaktmarken");
+// Known gap (K11): the sword attacks show their hit pose without an own marker; Golden Kombat has none yet.
+assert.deepEqual(gaps.schulterkampf, ["sword1", "sword2", "sword3", "swordUp", "swordDash", "swordAir", "swordAirDown"], "Lückenliste Schulterkampf geändert: Marken ergänzen oder Liste nachführen");
 
-console.log(`Kampfdaten erfolgreich: ${Object.keys(SK_MOVES).length} Schulterkampf- und ${Object.keys(GK_MOVES).length} Golden-Kombat-Züge (Fenster, Ketten, Belegung, Fatalitys, Zugliste); Kontaktmarken fehlen für ${skGap.length} Schulterkampf-Angriffe (Schwert) und alle ${gkGap.length} Golden-Kombat-Angriffe (K11).`);
+console.log(`Kampfdaten erfolgreich: ${Object.keys(sk).length} Schulterkampf- und ${Object.keys(gk).length} Golden-Kombat-Züge im gemeinsamen Schema (Fenster, Ketten, Folgetreffer, Belegung, Fatalitys, Zugliste); ${planted.length} eingebaute Fehler erkannt; Kontaktmarken fehlen für ${gaps.schulterkampf.length} Schulterkampf-Angriffe (Schwert) und alle ${gaps.goldenkombat.length} Golden-Kombat-Angriffe (K11).`);

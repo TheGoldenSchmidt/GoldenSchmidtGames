@@ -1,3 +1,5 @@
+import { byId, inWindow } from "./combat/contact";
+import { duelDir, freshPresses, queuePress, type DuelDir } from "./combat/input";
 import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
 
 /**
@@ -151,14 +153,14 @@ export const SHOTS = {
 export type ShotKind = keyof typeof SHOTS;
 
 /** Inputs per faction: what the move list and the controls show. */
-type Slot = "S1" | "T1" | "FS" | "FT" | "BS" | "BT" | "DS" | "DT" | "JS" | "JT" | "Throw" | "Shot" | "Down" | "Back" | "Super";
-const ACT: Record<Faction, Record<Slot, Act>> = {
+export type Slot = "S1" | "T1" | "FS" | "FT" | "BS" | "BT" | "DS" | "DT" | "JS" | "JT" | "Throw" | "Shot" | "Down" | "Back" | "Super";
+export const ACT: Record<Faction, Record<Slot, Act>> = {
   garde: { S1: "gS1", T1: "gT1", FS: "gFS", FT: "gFT", BS: "gBS", BT: "gBT", DS: "gDS", DT: "gDT", JS: "gJS", JT: "gJT", Throw: "gThrow", Shot: "gTaler", Down: "gSturz", Back: "gSchild", Super: "gSuper" },
   schatten: { S1: "sS1", T1: "sT1", FS: "sFS", FT: "sFT", BS: "sBS", BT: "sBT", DS: "sDS", DT: "sDT", JS: "sJS", JT: "sJT", Throw: "sThrow", Shot: "sKlinge", Down: "sSchritt", Back: "sRutsch", Super: "sSuper" }
 };
 
 /** Relative directions: 1 forward (towards the opponent), 2 back, 3 down, 4 up. */
-export type Dir = 0 | 1 | 2 | 3 | 4;
+export type Dir = DuelDir;
 export const DIR_NAMES: Record<Exclude<Dir, 0>, string> = { 1: "vor", 2: "zurück", 3: "runter", 4: "hoch" };
 export interface FatalityDef { name: string; seq: readonly Exclude<Dir, 0>[]; button: "a" | "b"; range: "nah" | "weit"; min: number; max: number }
 /** Entered during „FINISH IT!“: directions one after the other, then the button, at the right distance. */
@@ -250,11 +252,8 @@ export const opponentOf = (g: KombatGame, id: string) => Object.values(g.players
 export const fatalityOf = (me: Kombatant) => FATALITIES[factionOf(me)];
 export const actFor = (faction: Faction, slot: Slot): Act => ACT[faction][slot];
 
-/** Stick to a relative direction: the dominant axis wins, a light touch is neutral. */
-export function dirOf(x: number, y: number, face: 1 | -1): Dir {
-  if (Math.abs(y) >= Math.abs(x)) return y > .5 ? 3 : y < -.5 ? 4 : 0;
-  return x * face > .5 ? 1 : x * face < -.5 ? 2 : 0;
-}
+/** Stick to a relative direction (profile „Duell“): the dominant axis wins, a light touch is neutral. */
+export const dirOf = duelDir;
 
 function newFighter(id: string, slot: number): Kombatant {
   return { id, slot, faction: "", x: slot === 0 ? -GK.startX : GK.startX, y: 0, vx: 0, vy: 0, face: slot === 0 ? 1 : -1,
@@ -268,7 +267,7 @@ function endAct(me: Kombatant) { me.act = ""; me.hitIds = []; me.landed = 0; me.
 const invulnerable = (me: Kombatant, now: number) => {
   if (now < me.invUntil || me.stun === "down" || me.stun === "ko" || me.stun === "fatal") return true;
   const inv = move(me.act)?.inv;
-  return !!inv && now - me.actAt >= inv[0] && now - me.actAt < inv[1];
+  return !!inv && inWindow(now - me.actAt, inv[0], inv[1]);
 };
 /** Crouching hurt box: ducking, crouch-blocking or a low-profile move. */
 const ducking = (me: Kombatant) => me.ground && (me.crouch || !!move(me.act)?.low);
@@ -385,7 +384,7 @@ function slotAct(me: Kombatant, slot: Slot): Act { return actFor(factionOf(me), 
 /** Runs queued presses that fit the current state; others wait up to `GK.buffer` ms. */
 function handleQueue(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
   const g = s.game;
-  me.queue = me.queue.filter(q => now - q.at <= GK.buffer);
+  me.queue = freshPresses(me.queue, now, GK.buffer);
   while (me.queue.length) {
     const q = me.queue[0], dir = dirOf(q.x, q.y, me.face);
     // Breaker: block tap while taking a combo, paid with half the meter.
@@ -490,7 +489,7 @@ function moveFighter(s: KombatState, p: MatchPlayer, me: Kombatant, opp: Kombata
     if (free(me) && controlled && !me.guard && !me.crouch && input.y >= -.55 && Math.abs(input.x) > .3) {
       const forward = sign(input.x) === me.face, faction = factionOf(me);
       me.vx = sign(input.x) * (forward ? GK.walk[faction] : GK.back[faction]);
-    } else if (d?.step && t >= d.step[0] && t < d.step[1]) me.vx = me.face * d.step[2];
+    } else if (d?.step && inWindow(t, d.step[0], d.step[1])) me.vx = me.face * d.step[2];
     else me.vx = approach(me.vx, 0, GK.friction * h);
     // Jump: stick up from a free stance.
     if (free(me) && controlled && !me.guard && input.y < -.55) {
@@ -566,9 +565,6 @@ interface Contact { by: Kombatant; o: Kombatant; h: Hit; dirX: 1 | -1; projectil
 /** Contacts of a sub-step in canonical order: attackers by id, then projectiles by id; "clash" marks two projectiles cancelling. */
 type Touch = Contact | "clash";
 
-/** Canonical order: who moves, throws and hits first follows the ids, not the join order. */
-const byId = <T extends { id: string }>(list: readonly T[]) => [...list].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-
 /**
  * Throws whose moment came, judged together against the state before any of them (a mutual throw trades;
  * a throw beats a strike of the same sub-step, which it ends before the hits). Only a free or blocking
@@ -608,7 +604,7 @@ function collectMelee(s: KombatState, a: Kombatant, b: Kombatant, now: number, o
     if (o.stun === "ko" || o.stun === "fatal") continue;
     for (let i = 0; i < def.hits.length; i++) {
       const box = def.hits[i];
-      if (t < box.from || t >= box.to || me.hitIds.includes(`${o.id}:${i}`)) continue;
+      if (!inWindow(t, box.from, box.to) || me.hitIds.includes(`${o.id}:${i}`)) continue;
       if (box.link && me.landed === 0) continue;
       if (!touches(o, me.x + me.face * box.x, me.y + box.y, box.r)) continue;
       me.hitIds.push(`${o.id}:${i}`);
@@ -772,14 +768,13 @@ function press(s: KombatState, p: MatchPlayer, kind: Press, _at: number, value: 
   }
   const k: Queued["k"] | undefined = kind === "a" ? "a" : kind === "b" ? "b"
     : value === GK_CMD.special ? "sp" : value === GK_CMD.super ? "su" : value === GK_CMD.throw ? "th" : value === GK_CMD.block ? "bl" : undefined;
-  if (!k || !fighting(g) || me.queue.length >= 3) return;
-  me.queue.push({ k, x: p.input.x, y: p.input.y, at: s.time });
+  if (k && fighting(g)) queuePress(me.queue, { k, x: p.input.x, y: p.input.y, at: s.time });
 }
 
 // ---- bots ------------------------------------------------------------------------------------
 
 /** A string per faction the bot plays: the buttons after the opener. */
-const BOT_STRINGS: Record<Faction, { open: "a" | "b"; dir?: Dir; rest: ("a" | "b")[] }[]> = {
+export const BOT_STRINGS: Record<Faction, { open: "a" | "b"; dir?: Dir; rest: ("a" | "b")[] }[]> = {
   garde: [{ open: "a", rest: ["a", "b"] }, { open: "b", rest: ["b", "a"] }, { open: "a", dir: 1, rest: ["a"] }],
   schatten: [{ open: "a", rest: ["b", "a", "b"] }, { open: "a", rest: ["a", "a"] }, { open: "b", dir: 2, rest: ["b"] }]
 };

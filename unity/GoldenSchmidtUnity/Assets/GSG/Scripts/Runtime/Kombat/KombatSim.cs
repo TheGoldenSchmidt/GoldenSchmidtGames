@@ -65,113 +65,10 @@ namespace GSG.Kombat
     /// test area and the drawing of room snapshots move like the room. scripts/unity-kombat-sim-test
     /// compares it with the TypeScript rules.
     /// </summary>
-    public sealed class KombatSim
+    public sealed partial class KombatSim
     {
-        public const int StepMs = 50, Substeps = 5;
-        public const double ArenaX0 = -7, ArenaX1 = 7, StartX = 2.3, MaxGap = 9;
-        public const double HalfW = .36, Height = 1.8, Crouch = 1.1;
-        public static double Walk(string faction) => faction == "schatten" ? 3.6 : 3;
-        public static double Back(string faction) => faction == "schatten" ? 2.8 : 2.3;
-        const double Gravity = 34, JumpVy = 12.5, JumpVx = 3.4, JuggleGravity = 28, JuggleWeight = .14, Friction = 28;
-        public const double Hp = 100; public const int Wins = 2, MaxRounds = 5;
-        public const double RoundMs = 60000, SelectMs = 15000, VsMs = 2000, IntroMs = 1800, FightCall = 1100, KoMs = 2600, FinishMs = 6500, FatalityMs = 4600, EndMs = 2200;
-        const double Buffer = 200;
-        public const double MeterMax = 100, BreakerCost = 50;
-        public const double DownMs = 650, GetupMs = 320, LandMs = 80;
-        const double ThrowRange = 1.3, ThrowAt = 110;
-        public const double ParryFrom = 70, ParryTo = 520;
-        public const double HistoryMs = 2200;
-        /// <summary>Match length of the module (meta.seconds).</summary>
-        public const double Seconds = 360;
-
-        /// <summary>Commands carried in MatchInput.n (GK_CMD).</summary>
-        public const int CmdSpecial = 1, CmdSuper = 2, CmdThrow = 3, CmdBlock = 4, CmdGarde = 10, CmdSchatten = 11;
-        public static readonly string[] Factions = { "garde", "schatten" };
-        public static readonly Dictionary<string, string> FactionNames = new Dictionary<string, string> { ["garde"] = "Goldene Garde", ["schatten"] = "Schattenklan" };
-
+        // Numbers and tables (moves, shots, factions, fatalities, input slots, bot strings): KombatData.g.cs, written from the TypeScript rules.
         public sealed class FatalityDef { public string name; public int[] seq; public string button, range; public double min, max; }
-        public static readonly Dictionary<string, FatalityDef> Fatalities = new Dictionary<string, FatalityDef>
-        {
-            ["garde"] = new FatalityDef { name = "Goldene Statue", seq = new[] { 1, 1, 3 }, button = "a", range = "nah", min = 0, max = 1.9 },
-            ["schatten"] = new FatalityDef { name = "Schattenschlund", seq = new[] { 2, 3, 2 }, button = "b", range = "weit", min = 3, max = 99 }
-        };
-
-        static KombatHit H(double from, double to, double x, double y, double r, double dmg, string level, double stun, double block, double push,
-            double[] launch = null, double chip = 0, bool link = false) =>
-            new KombatHit { from = from, to = to, x = x, y = y, r = r, dmg = dmg, level = level, stun = stun, block = block, push = push, launch = launch, chip = chip, link = link };
-        static double[] V(params double[] v) => v;
-
-        /// <summary>All moves (MOVES in the TypeScript rules), prefixed by faction: g = Goldene Garde, s = Schattenklan.</summary>
-        public static readonly Dictionary<string, KombatMove> Moves = new Dictionary<string, KombatMove>
-        {
-            ["gS1"] = new KombatMove { ms = 300, hits = new[] { H(90, 150, .72, 1.5, .36, 4, "high", 300, 200, 2.2) }, nextA = "gS2", nextB = "gT2", nextFrom = 110 },
-            ["gS2"] = new KombatMove { ms = 340, hits = new[] { H(100, 160, .75, 1.45, .38, 5, "high", 320, 210, 2.4) }, nextB = "gK3", nextFrom = 120 },
-            ["gK3"] = new KombatMove { ms = 560, step = V(40, 200, 2), hits = new[] { H(160, 240, .95, 1.05, .46, 9, "mid", 560, 260, 6.5) }, name = "Goldkette" },
-            ["gT1"] = new KombatMove { ms = 400, hits = new[] { H(130, 200, .95, .95, .42, 6, "mid", 360, 220, 2.6) }, nextB = "gT2", nextFrom = 160 },
-            ["gT2"] = new KombatMove { ms = 430, hits = new[] { H(140, 210, .95, 1.25, .42, 6, "mid", 380, 230, 2.6) }, nextA = "gS3", nextFrom = 170 },
-            ["gS3"] = new KombatMove { ms = 640, hits = new[] { H(170, 270, .7, 1.6, .52, 10, "mid", 0, 280, 0, V(2.4, 11)) }, name = "Kronenbrecher" },
-            ["gFS"] = new KombatMove { ms = 620, step = V(0, 220, 2.2), hits = new[] { H(270, 350, .85, 1.35, .5, 9, "over", 420, 260, 2.4) }, nextA = "gFS2", nextFrom = 300 },
-            ["gFS2"] = new KombatMove { ms = 480, hits = new[] { H(120, 190, .95, 1.3, .45, 8, "mid", 500, 250, 7) }, name = "Hammerfaust" },
-            ["gFT"] = new KombatMove { ms = 520, step = V(0, 200, 3), hits = new[] { H(170, 250, 1.05, .95, .45, 8, "mid", 420, 240, 5) } },
-            ["gBS"] = new KombatMove { ms = 380, hits = new[] { H(110, 170, .7, 1.25, .4, 6, "mid", 340, 210, 3) } },
-            ["gBT"] = new KombatMove { ms = 600, hits = new[] { H(220, 300, 1.05, 1.45, .45, 10, "high", 0, 260, 0, V(6, 5)) } },
-            ["gDS"] = new KombatMove { ms = 720, hits = new[] { H(190, 290, .6, 1.5, .55, 13, "mid", 0, 300, 0, V(3, 13.5)) } },
-            ["gDT"] = new KombatMove { ms = 680, low = true, hits = new[] { H(190, 290, 1.05, .22, .45, 8, "low", 0, 280, 0, V(1.5, 4.5)) } },
-            ["gJS"] = new KombatMove { ms = 900, air = true, hits = new[] { H(90, 480, .6, .95, .5, 8, "over", 420, 250, 2) } },
-            ["gJT"] = new KombatMove { ms = 900, air = true, hits = new[] { H(90, 480, .8, .55, .5, 9, "over", 440, 260, 2.4) } },
-            ["gThrow"] = new KombatMove { ms = 650 },
-            ["gTaler"] = new KombatMove { ms = 620, special = true, shotKind = "taler", shotAt = 260 },
-            ["gSturz"] = new KombatMove { ms = 860, special = true, inv = V(0, 170), step = V(0, 220, 2), rise = V(110, 10), hits = new[] { H(110, 380, .6, 1.8, .6, 12, "mid", 0, 300, 0, V(2, 14), .2) } },
-            ["gSchild"] = new KombatMove { ms = 760, special = true },
-            ["gKonter"] = new KombatMove { ms = 560, special = true, inv = V(0, 560) },
-            ["gSuper"] = new KombatMove { ms = 1150, special = true, inv = V(0, 220), step = V(0, 260, 9), hits = new[] {
-                H(150, 300, .85, 1.2, .6, 10, "mid", 1000, 420, 0, null, .25),
-                H(480, 560, .9, 1.2, .9, 8, "mid", 800, 0, 0, null, 0, true),
-                H(800, 880, .9, 1.2, .9, 12, "mid", 0, 0, 0, V(7, 9), 0, true) } },
-            ["sS1"] = new KombatMove { ms = 260, hits = new[] { H(70, 130, .7, 1.5, .34, 3, "high", 280, 180, 2) }, nextA = "sS2", nextB = "sK2", nextFrom = 100 },
-            ["sS2"] = new KombatMove { ms = 280, hits = new[] { H(80, 140, .72, 1.45, .36, 4, "high", 300, 190, 2.2) }, nextA = "sS3", nextFrom = 110 },
-            ["sS3"] = new KombatMove { ms = 520, step = V(40, 200, 3), hits = new[] { H(150, 220, .9, 1.25, .45, 8, "mid", 520, 250, 7) }, name = "Rauchstoß" },
-            ["sK2"] = new KombatMove { ms = 330, hits = new[] { H(100, 160, .9, 1.0, .4, 4, "mid", 320, 200, 2.2) }, nextA = "sS4", nextFrom = 120 },
-            ["sS4"] = new KombatMove { ms = 320, hits = new[] { H(90, 150, .75, 1.4, .38, 4, "high", 320, 200, 2.2) }, nextB = "sK5", nextFrom = 120 },
-            ["sK5"] = new KombatMove { ms = 600, hits = new[] { H(160, 260, .95, 1.2, .5, 9, "mid", 0, 280, 0, V(4.5, 8.5)) }, name = "Schattenwirbel" },
-            ["sT1"] = new KombatMove { ms = 360, hits = new[] { H(110, 170, .95, .9, .4, 5, "mid", 330, 210, 2.6) } },
-            ["sFS"] = new KombatMove { ms = 440, step = V(0, 180, 3.5), hits = new[] { H(130, 200, .9, 1.3, .42, 6, "mid", 380, 220, 3) } },
-            ["sFT"] = new KombatMove { ms = 580, step = V(0, 260, 3), hits = new[] { H(240, 320, .8, 1.2, .48, 8, "over", 420, 250, 3) } },
-            ["sBS"] = new KombatMove { ms = 340, hits = new[] { H(100, 160, .7, 1.2, .4, 5, "mid", 330, 200, 2.6) } },
-            ["sBT"] = new KombatMove { ms = 420, hits = new[] { H(130, 200, .95, 1.0, .42, 5, "mid", 360, 220, 2.4) }, nextB = "sBT2", nextFrom = 170 },
-            ["sBT2"] = new KombatMove { ms = 580, hits = new[] { H(230, 310, .85, 1.3, .5, 8, "over", 0, 260, 0, V(3, 6)) }, name = "Nachtsichel" },
-            ["sDS"] = new KombatMove { ms = 700, hits = new[] { H(180, 280, .6, 1.5, .55, 12, "mid", 0, 300, 0, V(3, 13)) } },
-            ["sDT"] = new KombatMove { ms = 360, low = true, hits = new[] { H(100, 160, .95, .2, .4, 4, "low", 300, 190, 2) } },
-            ["sJS"] = new KombatMove { ms = 900, air = true, hits = new[] { H(80, 460, .6, .95, .48, 7, "over", 400, 240, 2) } },
-            ["sJT"] = new KombatMove { ms = 900, air = true, hits = new[] { H(80, 460, .8, .55, .48, 8, "over", 420, 250, 2.4) } },
-            ["sThrow"] = new KombatMove { ms = 620 },
-            ["sKlinge"] = new KombatMove { ms = 520, special = true, shotKind = "klinge", shotAt = 180 },
-            ["sSchritt"] = new KombatMove { ms = 820, special = true, inv = V(0, 300), hits = new[] { H(380, 460, .85, 1.25, .48, 9, "mid", 520, 260, 6, null, .2) } },
-            ["sRutsch"] = new KombatMove { ms = 680, special = true, low = true, step = V(80, 430, 8), hits = new[] { H(100, 420, .7, .3, .45, 8, "low", 0, 280, 0, V(2, 5), .2) } },
-            ["sSuper"] = new KombatMove { ms = 1250, special = true, inv = V(0, 240), step = V(0, 240, 10), hits = new[] {
-                H(150, 280, .85, 1.2, .6, 8, "mid", 1100, 420, 0, null, .25),
-                H(450, 520, .9, 1.2, .9, 5, "mid", 900, 0, 0, null, 0, true),
-                H(650, 720, .9, 1.2, .9, 5, "mid", 700, 0, 0, null, 0, true),
-                H(850, 930, .9, 1.2, .9, 9, "mid", 0, 0, 0, V(6, 9), 0, true) } },
-            ["land"] = new KombatMove { ms = LandMs },
-            ["getup"] = new KombatMove { ms = GetupMs, inv = V(0, GetupMs) },
-            ["breaker"] = new KombatMove { ms = 420, inv = V(0, 420) },
-            ["fatality"] = new KombatMove { ms = FatalityMs, inv = V(0, FatalityMs) }
-        };
-
-        public static readonly Dictionary<string, KombatShotDef> Shots = new Dictionary<string, KombatShotDef>
-        {
-            ["taler"] = new KombatShotDef { speed = 9, r = .32, y = 1.3, hit = H(0, 0, 0, 0, 0, 8, "mid", 420, 250, 3, null, .25) },
-            ["klinge"] = new KombatShotDef { speed = 13, r = .26, y = 1.3, hit = H(0, 0, 0, 0, 0, 6, "mid", 360, 220, 2.6, null, .25) }
-        };
-
-        static readonly Dictionary<string, Dictionary<string, string>> ActBySlot = new Dictionary<string, Dictionary<string, string>>
-        {
-            ["garde"] = new Dictionary<string, string> { ["S1"] = "gS1", ["T1"] = "gT1", ["FS"] = "gFS", ["FT"] = "gFT", ["BS"] = "gBS", ["BT"] = "gBT", ["DS"] = "gDS", ["DT"] = "gDT",
-                ["JS"] = "gJS", ["JT"] = "gJT", ["Throw"] = "gThrow", ["Shot"] = "gTaler", ["Down"] = "gSturz", ["Back"] = "gSchild", ["Super"] = "gSuper" },
-            ["schatten"] = new Dictionary<string, string> { ["S1"] = "sS1", ["T1"] = "sT1", ["FS"] = "sFS", ["FT"] = "sFT", ["BS"] = "sBS", ["BT"] = "sBT", ["DS"] = "sDS", ["DT"] = "sDT",
-                ["JS"] = "sJS", ["JT"] = "sJT", ["Throw"] = "sThrow", ["Shot"] = "sKlinge", ["Down"] = "sSchritt", ["Back"] = "sRutsch", ["Super"] = "sSuper" }
-        };
         public static string ActFor(string faction, string slot) => ActBySlot[faction == "" ? "garde" : faction][slot];
         public static KombatMove MoveOf(string act) => act != null && act != "" && Moves.TryGetValue(act, out var m) ? m : null;
 
@@ -203,7 +100,7 @@ namespace GSG.Kombat
             gone = new bool[ids.Count];
             inputs = new KombatInput[ids.Count];
             for (int i = 0; i < ids.Count; i++) players.Add(NewFighter(ids[i], i));
-            order = Enumerable.Range(0, players.Count).OrderBy(i => players[i].id, StringComparer.Ordinal).ToArray();
+            order = CombatKit.IdOrder(players.Select(p => p.id).ToList());
         }
 
         public Kombatant ById(string id) => players.Find(p => p.id == id);
@@ -233,12 +130,8 @@ namespace GSG.Kombat
         /// <summary>JavaScript's Math.round (halves up).</summary>
         static double Round(double v) => Math.Floor(v + .5);
 
-        /// <summary>Stick to a relative direction (1 forward, 2 back, 3 down, 4 up): the dominant axis wins, a light touch is neutral.</summary>
-        public static int DirOf(double x, double y, int face)
-        {
-            if (Math.Abs(y) >= Math.Abs(x)) return y > .5 ? 3 : y < -.5 ? 4 : 0;
-            return x * face > .5 ? 1 : x * face < -.5 ? 2 : 0;
-        }
+        /// <summary>Stick to a relative direction (profile „Duell“: 1 forward, 2 back, 3 down, 4 up): the dominant axis wins, a light touch is neutral.</summary>
+        public static int DirOf(double x, double y, int face) => CombatKit.DuelDir(x, y, face);
 
         static Kombatant NewFighter(string id, int slot) => new Kombatant
         {
@@ -252,7 +145,7 @@ namespace GSG.Kombat
         {
             if (now < me.invUntil || me.stun == "down" || me.stun == "ko" || me.stun == "fatal") return true;
             var inv = MoveOf(me.act)?.inv;
-            return inv != null && now - me.actAt >= inv[0] && now - me.actAt < inv[1];
+            return inv != null && CombatKit.InWindow(now - me.actAt, inv[0], inv[1]);
         }
         public static bool Ducking(Kombatant me) => me.ground && (me.crouch || (MoveOf(me.act)?.low ?? false));
         static double HurtHeight(Kombatant me) => Ducking(me) ? Crouch : Height;
@@ -510,7 +403,7 @@ namespace GSG.Kombat
                     bool forward = Sign(input.x) == me.face;
                     me.vx = Sign(input.x) * (forward ? Walk(me.Faction) : Back(me.Faction));
                 }
-                else if (d?.step != null && t >= d.step[0] && t < d.step[1]) me.vx = me.face * d.step[2];
+                else if (d?.step != null && CombatKit.InWindow(t, d.step[0], d.step[1])) me.vx = me.face * d.step[2];
                 else me.vx = Approach(me.vx, 0, Friction * h);
                 // Jump: stick up from a free stance.
                 if (Free(me) && controlled && !me.guard && input.y < -.55)
@@ -640,7 +533,7 @@ namespace GSG.Kombat
                 for (int i = 0; i < def.hits.Length; i++)
                 {
                     var box = def.hits[i]; string key = o.id + ":" + i;
-                    if (t < box.from || t >= box.to || me.hitIds.Contains(key)) continue;
+                    if (!CombatKit.InWindow(t, box.from, box.to) || me.hitIds.Contains(key)) continue;
                     if (box.link && me.landed == 0) continue;
                     if (!Touches(o, me.x + me.face * box.x, me.y + box.y, box.r)) continue;
                     me.hitIds.Add(key);
@@ -846,7 +739,7 @@ namespace GSG.Kombat
             }
             string k = kind == "a" ? "a" : kind == "b" ? "b"
                 : value == CmdSpecial ? "sp" : value == CmdSuper ? "su" : value == CmdThrow ? "th" : value == CmdBlock ? "bl" : null;
-            if (k == null || !Fighting || me.queue.Count >= 3) return;
+            if (k == null || !Fighting || me.queue.Count >= CombatKit.PressMax) return;
             me.queue.Add(new KombatQueued { k = k, x = inputs[index].x, y = inputs[index].y, at = time });
         }
 
@@ -877,12 +770,8 @@ namespace GSG.Kombat
             if (intent.command != 0) Press(index, "n", intent.command);
         }
 
+        /// <summary>A bot string: opener with direction, then the buttons (BotStrings in KombatData.g.cs).</summary>
         struct BotString { public string open; public int dir; public string[] rest; }
-        static readonly Dictionary<string, BotString[]> BotStrings = new Dictionary<string, BotString[]>
-        {
-            ["garde"] = new[] { new BotString { open = "a", rest = new[] { "a", "b" } }, new BotString { open = "b", rest = new[] { "b", "a" } }, new BotString { open = "a", dir = 1, rest = new[] { "a" } } },
-            ["schatten"] = new[] { new BotString { open = "a", rest = new[] { "b", "a", "b" } }, new BotString { open = "a", rest = new[] { "a", "a" } }, new BotString { open = "b", dir = 2, rest = new[] { "b" } } }
-        };
 
         /// <summary>Port of botIntent (the room's bots see a public view with seed 0, so the faction pick uses ":0").</summary>
         public KombatIntent Bot(int index)

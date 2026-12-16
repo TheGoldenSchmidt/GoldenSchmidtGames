@@ -2,11 +2,14 @@
  * Writes reference traces of Super Schulterkampf for the C# port (scripts/unity-fight-sim-test):
  * whole bot matches through the real framework (createMatch, botMatchInput, setMatchControl,
  * advanceMatch) with every held input and tap per step and the resulting state after each step,
- * then every fight scenario (scripts/fight-scenarios) with its start set-up (`puts`).
+ * then every fight scenario (scripts/fight-scenarios) with its start set-up (`puts`), and last a grid of
+ * the shared building blocks (shared/matches/combat) for Runtime/Common/CombatKit.cs.
  * Run: npx tsx scripts/unity-fight-trace.ts .artifacts/fight-traces.json
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { byId, inWindow } from "../shared/matches/combat/contact";
+import { PRESS_MAX, duelDir, platformDir } from "../shared/matches/combat/input";
 import { advanceMatch, botMatchInput, createMatch, setMatchControl, type MatchId } from "../shared/matches/framework";
 import type { FightGame } from "../shared/matches/schulterkampf";
 import type { MatchState } from "../shared/matches/types";
@@ -54,7 +57,21 @@ const scenarios = SCHULTERKAMPF_SCENARIOS.map(sc => {
   const run = runScenario(sc, ({ s, inputs, presses }) => steps.push({ inputs: inputs.map(h => [h.x, h.y, h.hb ? 1 : 0]), presses, ...state(s) }));
   return { id: sc.game, scenario: sc.id, players: run.ids.length, seed: sc.seed ?? 1, lives: (run.s.game as FightGame).lives, minutes: sc.game === "schulterkampf" ? 2.5 : 7, puts: run.puts, steps };
 });
-const traces = [trace("schulterkampf", 2, 11, 3200), trace("schulterkampf", 4, 23, 3200), trace("schulterkampfvoll", 6, 37, 2400), ...scenarios];
+/** Stick directions on a grid around every threshold, half-open windows and the order by id, as TypeScript computes them. */
+function kit() {
+  const axis = [-1, -.7, -.6, -.51, -.5, -.49, -.36, -.35, -.34, 0, .34, .35, .36, .49, .5, .51, .6, .7, 1];
+  const platform: number[][] = [], duel: number[][] = [];
+  for (const x of axis) for (const y of axis) {
+    platform.push([x, y, platformDir(x, y)]);
+    for (const face of [1, -1] as const) duel.push([x, y, face, duelDir(x, y, face)]);
+  }
+  const windows = [99, 100, 101, 174, 175, 176].map(t => [t, 100, 175, inWindow(t, 100, 175) ? 1 : 0]);
+  const orders = [["p2", "p10", "p1"], ["b", "B", "a", "A", "_", "0"], ["bot-3", "bot-12", "Ä", "z", "ä"]].map(ids => [ids, byId(ids.map(id => ({ id }))).map(o => o.id)]);
+  return { kit: { pressMax: PRESS_MAX, platform, duel, windows, orders } };
+}
+
+const bots = [trace("schulterkampf", 2, 11, 3200), trace("schulterkampf", 4, 23, 3200), trace("schulterkampfvoll", 6, 37, 2400)];
+const traces = [...bots, ...scenarios, kit()];
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(traces));
-console.log(`${out}: ${traces.filter(t => !("scenario" in t)).map(t => `${t.players} Spieler, ${t.steps.length} Schritte`).join("; ")}; ${scenarios.length} Szenarien, ${scenarios.reduce((n, t) => n + t.steps.length, 0)} Schritte`);
+console.log(`${out}: ${bots.map(t => `${t.players} Spieler, ${t.steps.length} Schritte`).join("; ")}; ${scenarios.length} Szenarien, ${scenarios.reduce((n, t) => n + t.steps.length, 0)} Schritte`);

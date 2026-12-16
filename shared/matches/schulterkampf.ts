@@ -1,3 +1,5 @@
+import { byId, inWindow } from "./combat/contact";
+import { freshPresses, platformDir, queuePress } from "./combat/input";
 import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
 
 /**
@@ -43,8 +45,8 @@ export type ItemKind = "sword" | "blaster" | "wand" | "bomb" | "potion";
 export const ITEM_KINDS: readonly ItemKind[] = ["sword", "blaster", "wand", "bomb", "potion"];
 export const ITEM_NAMES: Record<ItemKind, string> = { sword: "Schwert", blaster: "Blaster", wand: "Zauberstab", bomb: "Wurfbombe", potion: "Kräutertrank" };
 /** Ammunition when an item appears: blaster = shots per magazine and spare magazines; wand = fireballs. */
-const ITEM_AMMO: Record<ItemKind, [number, number]> = { sword: [0, 0], blaster: [6, 2], wand: [4, 0], bomb: [1, 0], potion: [1, 0] };
-const ITEM_WEIGHT: Record<ItemKind, number> = { sword: 3, blaster: 3, wand: 2, bomb: 3, potion: 1 };
+export const ITEM_AMMO: Record<ItemKind, [number, number]> = { sword: [0, 0], blaster: [6, 2], wand: [4, 0], bomb: [1, 0], potion: [1, 0] };
+export const ITEM_WEIGHT: Record<ItemKind, number> = { sword: 3, blaster: 3, wand: 2, bomb: 3, potion: 1 };
 
 export type Act = "" | "jab1" | "jab2" | "jab3" | "side" | "up" | "down" | "air" | "airUp" | "airDown" | "landLag" | "getup"
   | "charge" | "rempler" | "rakete" | "stampfer" | "stampfLand"
@@ -158,22 +160,16 @@ export interface FightGame {
 }
 export type FightState = MatchState<FightGame>;
 
-const START_X = [-4.6, 4.6, -1.6, 1.6, -6.4, 6.4];
-const RESPAWN_X = [-1.2, 1.2, -.4, .4, -.8, .8];
+export const START_X = [-4.6, 4.6, -1.6, 1.6, -6.4, 6.4];
+export const RESPAWN_X = [-1.2, 1.2, -.4, .4, -.8, .8];
 const DEG = Math.PI / 180;
 const alive = (me: Brawler) => me.outAt < 0 && me.respawnAt < 0;
 const surfaceY = (ground: number) => ground === 0 ? SK.stage.top : SK.platforms[ground - 1].y;
 const onSurface = (ground: number, x: number) => ground === 0 ? x >= SK.stage.x0 - .1 && x <= SK.stage.x1 + .1 : x >= SK.platforms[ground - 1].x0 - .05 && x <= SK.platforms[ground - 1].x1 + .05;
 const sign = (v: number): 1 | -1 => v < 0 ? -1 : 1;
 
-/** Stick direction: 0 neutral, 1 side, 2 up, 3 down (stick y points down as on the devices). */
-export function stickDir(x: number, y: number) {
-  const up = -y;
-  if (Math.abs(x) < .35 && Math.abs(up) < .35) return 0;
-  if (up > .5 && up >= Math.abs(x)) return 2;
-  if (-up > .5 && -up >= Math.abs(x)) return 3;
-  return 1;
-}
+/** Stick direction: 0 neutral, 1 side, 2 up, 3 down (profile „Plattform“, stick y points down as on the devices). */
+export const stickDir = platformDir;
 
 function newBrawler(id: string, slot: number, x: number, lives: number): Brawler {
   return { id, slot, x, y: SK.stage.top, vx: 0, vy: 0, face: x > 0 ? -1 : 1, dmg: 0, lives, kos: 0, falls: 0, dealt: 0, ground: 0,
@@ -196,7 +192,7 @@ function land(me: Brawler, ground: number, now: number) {
 const invulnerable = (me: Brawler, now: number) => {
   if (now < me.invUntil) return true;
   const inv = me.act ? MOVES[me.act].inv : undefined;
-  return !!inv && now - me.actAt >= inv[0] && now - me.actAt < inv[1];
+  return !!inv && inWindow(now - me.actAt, inv[0], inv[1]);
 };
 
 /** Action for A by stick direction, weapon and ground/air. */
@@ -217,7 +213,7 @@ function attackFor(me: Brawler, dir: number): Act {
 
 /** Runs queued presses that fit the current state; others wait up to `SK.buffer` ms. */
 function handleQueue(s: FightState, me: Brawler, now: number) {
-  me.queue = me.queue.filter(q => now - q.at <= SK.buffer);
+  me.queue = freshPresses(me.queue, now, SK.buffer);
   while (me.queue.length) {
     const q = me.queue[0], dir = stickDir(q.x, q.y);
     if (me.ledge) {
@@ -330,7 +326,7 @@ function moveFighter(s: FightState, p: MatchPlayer, me: Brawler, now: number, h:
   if (me.ground >= 0) {
     if (!stunned && !act && sx) me.face = sign(sx);
     const target = !stunned && !act ? sx * SK.run : 0;
-    if (def?.step && t >= def.step.from && t < def.step.to) me.vx = me.face * def.step.vx;
+    if (def?.step && inWindow(t, def.step.from, def.step.to)) me.vx = me.face * def.step.vx;
     else if (act === "rempler" && t < 300) me.vx = me.face * (13 + 6 * me.power);
     else if (act === "roll" && t < 300) me.vx = me.face * SK.rollSpeed;
     else me.vx = approach(me.vx, target, (target && Math.sign(target) === Math.sign(me.vx || target) ? SK.groundAccel : SK.friction) * h);
@@ -456,9 +452,6 @@ interface Contact { o: Brawler; by: Brawler | undefined; hit: Hit; dirX: number;
 /** Contacts of a sub-step in canonical order: attackers by id, then projectiles by id; "boom" ends a blast. */
 type Touch = Contact | "boom";
 
-/** Canonical order: who moves, grabs and hits first follows the ids, not the join order. */
-const byId = <T extends { id: string }>(list: readonly T[]) => [...list].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-
 /** Collects the hits of active moves; each move hits a fighter once (`hitIds`). */
 function collectMelee(list: Brawler[], now: number, out: Touch[]) {
   for (const me of list) {
@@ -467,7 +460,7 @@ function collectMelee(list: Brawler[], now: number, out: Touch[]) {
     if (!def.hits) continue;
     const scale = def.charged ? 1 + .45 * me.power : 1;
     for (const box of def.hits) {
-      if (t < box.from || t >= box.to) continue;
+      if (!inWindow(t, box.from, box.to)) continue;
       const cx = me.x + me.face * box.x, cy = me.y + box.y;
       for (const o of list) {
         if (o === me || me.hitIds.includes(o.id) || invulnerable(o, now) || !touches(o, cx, cy, box.r * (box.radial && def.charged ? 1 + .25 * me.power : 1))) continue;
@@ -690,8 +683,7 @@ function press(s: FightState, p: MatchPlayer, kind: Press, _at: number, value: n
   const me = s.game.players[p.id];
   if (!me || p.gone || me.outAt >= 0 || s.game.endAt >= 0) return;
   const k = kind === "a" ? "a" : kind === "b" ? "b" : value === 1 ? "j" : value === 2 ? "d" : value === 3 ? "t" : undefined;
-  if (!k || me.queue.length >= 3) return;
-  me.queue.push({ k, x: p.input.x, y: p.input.y, at: s.time });
+  if (k) queuePress(me.queue, { k, x: p.input.x, y: p.input.y, at: s.time });
 }
 
 // ---- bots ------------------------------------------------------------------------------------

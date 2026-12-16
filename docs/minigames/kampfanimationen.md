@@ -68,6 +68,46 @@ Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/ma
 
 Weitere Übergänge sind Aufladen bis 800 ms, Block 450 ms, Blockbruch 1.400 ms, Rolle 400 ms, Ausweichen in der Luft 350 ms, Hochziehen 400 ms, Landeverzögerung 120 ms und Aufstehen 500 ms.
 
+## Wann eine Eingabe greift
+
+Beide Kampfspiele arbeiten die Tasten einer Figur in der Reihenfolge ab, in der sie gedrückt wurden, und prüfen sie in jedem Teilschritt erneut. Eine Taste, die gerade nicht passt, wartet höchstens 200 ms und verfällt dann. Je Figur warten höchstens drei Tasten; weitere werden ignoriert. Solange die vorderste Taste wartet, warten auch die dahinter. Die erste passende Zeile entscheidet. Jede Zeile belegt mindestens ein Szenario aus `scripts/fight-scenarios/`. `scripts/fight-combat-test.ts` prüft, dass diese Szenarien existieren und dass jedes Szenario der Familie „eingabe“ hier vorkommt.
+
+### Super Schulterkampf
+
+| Zustand | Taste | Ergebnis | Belege |
+| --- | --- | --- | --- |
+| An der Kante, keine Bewegung läuft | Sprung | Abspringen, danach ist ein Luftsprung frei | `sk-kante-sprung` |
+| An der Kante, keine Bewegung läuft | Spezial | Verfällt | `sk-kante-spezial` |
+| An der Kante, keine Bewegung läuft | Angriff, Ausweichen, Gegenstand | Hochklettern | `sk-kante-spezial` |
+| Trefferstarre oder hilflos nach der Rakete | jede | Wartet | `sk-trefferstarre`, `sk-rakete` |
+| Kettenschlag ab seinem Kettenfenster | Angriff ohne Richtung (mit Schwert auch seitlich) | Nächster Kettenschlag sofort, auch ins Leere | `sk-jab-kette`, `sk-kette-gepuffert`, `sk-kette-ins-leere`, `sk-schwert-kette` |
+| Hohe oder tiefe Deckung | Sprung | Deckung endet, Sprung im selben Teilschritt | `sk-sprung-aus-deckung` |
+| Jede andere laufende Bewegung | jede | Wartet auf ihr Ende | `sk-kette-gepuffert`, `sk-kette-richtung`, `sk-puffer-verfaellt` |
+| Frei | Angriff | Angriff nach Richtung, in der Luft Luftangriff, mit Gegenstand dessen Aktion; ein leerer Blaster ohne Magazin fällt weg | `sk-jab`, `sk-kinnhaken`, `sk-luft`, `sk-blaster`, `sk-blaster-leer` |
+| Frei | Spezial | Aufladen; die Richtung beim Loslassen wählt die Attacke, die Rakete einmal je Flug | `sk-superschlag`, `sk-rempler`, `sk-rakete`, `sk-stampfer` |
+| Frei | Sprung | Am Boden Sprung, in der Luft ein Luftsprung je Flug | `sk-luftsprung` |
+| Frei | Ausweichen | Bis 900 ms nach Rolle, Parade oder Luftausweichen verfällt es. Sonst am Boden seitlich Rolle, mit ↑ Parade, sonst Deckung (nur mit Schild); in der Luft einmal je Flug | `sk-rolle`, `sk-parade`, `sk-block`, `sk-rolle-abklingzeit`, `sk-luftausweichen` |
+| Frei | Gegenstand | Werfen; ohne Gegenstand in Reichweite aufheben | `sk-werfen`, `sk-aufheben` |
+
+### Golden Kombat
+
+Außerhalb der Kampfphase (Fraktionswahl, Ansage, Rundenende) verfallen Tasten sofort (`gk-wahl-fest`).
+
+| Zustand | Taste | Ergebnis | Belege |
+| --- | --- | --- | --- |
+| Treffer- oder Luftstarre in der Kampfphase, mindestens halbe Leiste | Block | Ausbrecher; in jedem anderen Zustand verfällt die Taste | `gk-ausbrecher`, `gk-ausbrecher-ohne-leiste` |
+| Starre jeder Art (Treffer, Block, Luft, am Boden) | jede andere | Wartet | `gk-starre-wartet` |
+| Kettenglied ab seinem Kettenfenster | Schlag oder Tritt, der die Kette fortsetzt | Nächstes Glied sofort, auch ins Leere oder in den Block | `gk-goldkette`, `gk-schattenwirbel`, `gk-kette-ins-leere` |
+| Normaler Angriff am Boden, der getroffen hat oder geblockt wurde | Spezial oder Super | Bricht ab und startet sofort | `gk-abbruch` |
+| Jede andere laufende Bewegung, auch Spezialattacken, Würfe und Angriffe ins Leere | jede | Wartet auf ihr Ende; Sprungangriffe enden erst bei der Landung | `gk-kein-abbruch-ins-leere`, `gk-kein-abbruch-aus-spezial`, `gk-sprungangriff` |
+| Frei in der Luft | Schlag oder Tritt | Ein Sprungangriff je Sprung | `gk-sprungangriff` |
+| Frei in der Luft | Spezial, Super, Wurf | Verfällt | `gk-sprungangriff` |
+| Finish, als Sieger | Schlag oder Tritt | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
+| Frei am Boden | Schlag oder Tritt | Angriff nach Richtung: neutral, vor, zurück oder unten | `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
+| Frei am Boden | Wurf | Wurf | `gk-wurf-gegen-block`, `gk-wurf-ausser-reichweite` |
+| Frei am Boden | Super | Nur mit voller Leiste, sonst verfällt er | `gk-super`, `gk-super-ohne-leiste` |
+| Frei am Boden | Spezial | Unten und zurück je eine Spezialattacke, sonst das Geschoss; das Geschoss nur, solange kein eigenes fliegt | `gk-taler`, `gk-sturz`, `gk-schild-konter`, `gk-rutsch`, `gk-taler-nur-einer` |
+
 ## Zeitmarken für die neuen Bewegungen
 
 | Clip | Länge | Sichtbarer Akzent im Rohclip |
