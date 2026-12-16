@@ -13,6 +13,7 @@ import { MATCH_STEP } from "../shared/matches/framework";
 import * as gk from "../shared/matches/goldenKombat";
 import * as sk from "../shared/matches/schulterkampf";
 import { fightDataProblems } from "../shared/matches/combat/catalog";
+import { HIT_CLASSES, HIT_FEEL } from "../shared/matches/combat/feedback";
 
 const RUNTIME = "unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime";
 
@@ -79,7 +80,7 @@ function fightData() {
     return `new HitBox(${nums([h.from, h.to, h.x, h.y, h.r, h.dmg, h.base, h.grow, h.angle], where)}${h.radial ? ", true" : ""})`;
   };
   const moves = Object.entries(sk.MOVES).map(([act, d]): [string, string] => {
-    only(act, d, ["ms", "hits", "air", "charged", "chain", "chainFrom", "step", "inv"]);
+    only(act, d, ["ms", "hits", "air", "charged", "chain", "chainFrom", "step", "inv", "weight"]);
     const f = [`ms = ${num(d.ms, `${act}.ms`)}`];
     if (d.hits) f.push(`hits = new[] { ${d.hits.map((h, i) => hit(h, `${act}.hits[${i}]`)).join(", ")} }`);
     if (d.air) f.push("air = true");
@@ -87,14 +88,15 @@ function fightData() {
     if (d.chain) f.push(`chain = ${str(d.chain)}`, `chainFrom = ${num(d.chainFrom!, `${act}.chainFrom`)}`);
     if (d.step) { only(`${act}.step`, d.step, ["from", "to", "vx"]); f.push(`step = new double[] { ${nums([d.step.from, d.step.to, d.step.vx], `${act}.step`)} }`); }
     if (d.inv) f.push(`inv = new double[] { ${nums(d.inv, `${act}.inv`)} }`);
+    if (d.weight) f.push(`weight = ${str(d.weight)}`);
     return [act, `new MoveDef { ${f.join(", ")} }`];
   });
   const shots = Object.entries(sk.SHOTS).map(([kind, d]): [string, string] => {
-    only(kind, d, ["speed", "life", "r", "gravity", "at", "hit", "radius", "fuse"]);
+    only(kind, d, ["weight", "speed", "life", "r", "gravity", "at", "hit", "radius", "fuse"]);
     only(`${kind}.hit`, d.hit, ["dmg", "base", "grow", "angle"]);
     const f = Object.entries(d).map(([k, v]) => k === "hit"
       ? `hit = new HitBox(0, 0, 0, 0, 0, ${nums([d.hit.dmg, d.hit.base, d.hit.grow, d.hit.angle], `${kind}.hit`)})`
-      : `${k} = ${num(v as number, `${kind}.${k}`)}`);
+      : k === "weight" ? `weight = ${str(v as string)}` : `${k} = ${num(v as number, `${kind}.${k}`)}`);
     return [kind, `new ShotDef { ${f.join(", ")} }`];
   });
   const kinds = sk.ITEM_KINDS;
@@ -112,7 +114,11 @@ function fightData() {
     "/// <summary>Frame data in ms (MOVES in the TypeScript rules).</summary>",
     `public static readonly Dictionary<string, MoveDef> Moves = ${dictionary("MoveDef", moves)};`,
     "",
-    `public static readonly Dictionary<string, ShotDef> Shots = ${dictionary("ShotDef", shots)};`
+    `public static readonly Dictionary<string, ShotDef> Shots = ${dictionary("ShotDef", shots)};`,
+    "",
+    "/// <summary>Feedback per hit class (HIT_FEEL in shared/matches/combat/feedback.ts): pose stop in ms, sparks, camera impulse.</summary>",
+    `public static readonly Dictionary<string, (double stop, int sparks, double shake)> HitFeel = ${dictionary("(double stop, int sparks, double shake)",
+      HIT_CLASSES.map(c => [c, `(${num(HIT_FEEL[c].stop, `HIT_FEEL.${c}.stop`)}, ${int(HIT_FEEL[c].sparks, `HIT_FEEL.${c}.sparks`)}, ${num(HIT_FEEL[c].shake, `HIT_FEEL.${c}.shake`)})`]))};`
   ]);
 }
 

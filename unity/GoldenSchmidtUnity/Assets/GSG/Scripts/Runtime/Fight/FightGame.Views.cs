@@ -29,6 +29,9 @@ namespace GSG.Fight
             public float yaw, spin;
             public bool wasGround = true, shown = true;
             public int airJumps = 1;
+            /// <summary>Hit stop (unscaled seconds): pose and place hold at <c>holdPos</c>, then catch up with the rules.</summary>
+            public float stopUntil = -1f;
+            public Vector3 holdPos;
             public VisualElement card, cardDots, edge;
             public Label cardPct, edgePct;
         }
@@ -131,6 +134,19 @@ namespace GSG.Fight
 
         Vector3 Center(int seat) => views[seat].root.position;
 
+        /// <summary>After a hit stop the figure reaches the rules' place within this time (CATCH_UP_MS in the web view).</summary>
+        const float CatchUp = 0.08f;
+
+        /// <summary>Starts or extends the hit stop of a seat for a contact class (HitFeel in the generated data).</summary>
+        void HoldPose(int seat, string cls)
+        {
+            if (seat < 0 || seat >= views.Count || !FightSim.HitFeel.TryGetValue(cls, out var feel)) return;
+            var v = views[seat];
+            float until = Time.unscaledTime + (float)feel.stop / 1000f;
+            if (Time.unscaledTime >= v.stopUntil) v.holdPos = v.root.position;
+            v.stopUntil = Mathf.Max(v.stopUntil, until);
+        }
+
         void HitPose(int seat, bool big)
         {
             if (seat < 0) return;
@@ -180,8 +196,16 @@ namespace GSG.Fight
                 // Between two rules steps; online plus the fading correction of the last snapshot.
                 double x = v.prevX + (v.curX - v.prevX) * alpha, y = v.prevY + (v.curY - v.prevY) * alpha;
                 v.offset *= Mathf.Exp(-14f * dt);
-                v.root.position = W(x, y + Half) + (Vector3)v.offset;
-                Animate(v, b, now, dt);
+                var pos = W(x, y + Half) + (Vector3)v.offset;
+                // Hit stop: the figure holds while the rules run on, then catches up over CatchUp seconds.
+                float since = Time.unscaledTime - v.stopUntil;
+                if (since < 0f) { v.root.position = v.holdPos; v.figure.Pause(); }
+                else
+                {
+                    v.figure.Resume();
+                    v.root.position = since < CatchUp ? Vector3.Lerp(v.holdPos, pos, since / CatchUp) : pos;
+                    Animate(v, b, now, dt);
+                }
                 SetProp(v, b.weapon);
                 // Shield ring shrinks with the shield; charge ring grows while charging.
                 bool block = FightSim.IsGuard(b.act) || (b.act == "parry" && now - b.actAt < 160);

@@ -1,5 +1,6 @@
 import { fightDebug, isGuard, stickDir, ITEM_NAMES, MOVES, schulterkampf, schulterkampfVoll, SHOTS, SK, type Brawler, type FightGame, type FightState, type ItemKind } from "../../../shared/matches/schulterkampf";
 import { drawCombatDebug } from "./combatDebug";
+import { drawHitSparks, hitSound } from "./hitFeedback";
 import type { MatchState } from "../../../shared/matches/types";
 import { ActionButton } from "../controls";
 import { FightControlSettings, FightControlsFrame } from "../fightPad";
@@ -102,6 +103,8 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale:
       ctx.fillStyle = "#24133f"; ctx.font = "900 10px system-ui"; ctx.fillText(label, ex, ey);
     }
   }
+  // Contacts: sparks at the contact point in the class colour (K06).
+  drawHitSparks(ctx, s.events, f.simTime, X, Y, scale, f.reduced);
   // Damage cards for everyone along the top.
   const cardW = Math.min(96, (w - 16) / Math.max(1, players.length));
   players.forEach((p, i) => {
@@ -166,6 +169,7 @@ export const schulterkampfClient: MatchClient = {
   Settings: () => <FightControlSettings compact />,
   status,
   sound(event, viewer) {
+    if (event.hit) return hitSound(event, viewer);
     if (event.kind === "hit" || event.kind === "bighit") return event.ids[0] === viewer ? "fail" : "hit";
     if (event.kind === "out" || event.kind === "lost") return event.ids[0] === viewer ? "fail" : "boom";
     if (event.kind === "boom") return "boom";

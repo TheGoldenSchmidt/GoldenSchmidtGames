@@ -5,6 +5,7 @@ import { combatFile, loadClips } from "../../three/animationStyles";
 import { PLAYER_COLORS } from "../../three/sceneKit";
 import type { MatchFrame, MatchWorldFactory } from "../client";
 import { fightPose } from "./fightMotion";
+import { CATCH_UP_MS, poseStop } from "./hitFeedback";
 
 type Render = (ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale: number, centerX: number, floor: number) => void) => void;
 
@@ -21,7 +22,9 @@ export function fightWorld(render: Render): MatchWorldFactory {
     camera.position.z = 10;
     const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d")!;
     host.appendChild(canvas);
-    const actors = new Map<string, { model: ReturnType<typeof riggedFigure>; clips: Map<string, T.AnimationClip>; clip?: string; at?: number }>();
+    // `hold`: where the figure stood when its pose stop began (K06); it catches up with the simulation afterwards.
+    const actors = new Map<string, { model: ReturnType<typeof riggedFigure>; clips: Map<string, T.AnimationClip>; clip?: string; at?: number;
+      stopSeq?: number; hold?: T.Vector3 }>();
     let disposed = false, frame = 0, last = performance.now(), w = 0, h = 0;
     const draw = () => {
       if (disposed) return;
@@ -46,8 +49,20 @@ export function fightWorld(render: Render): MatchWorldFactory {
             model.group.visible = !!b && b.outAt < 0 && b.respawnAt < 0;
             if (!model.group.visible) continue;
             const blend = before && Math.hypot(before.x - b.x, before.y - b.y) <= 3 ? 1 - f.alpha : 0;
-            model.group.position.set(b.x + ((before?.x ?? b.x) - b.x) * blend,
-              b.y + ((before?.y ?? b.y) - b.y) * blend - (b.act === "air" ? .26 : 0), 0);
+            const x = b.x + ((before?.x ?? b.x) - b.x) * blend, y = b.y + ((before?.y ?? b.y) - b.y) * blend - (b.act === "air" ? .26 : 0);
+            // Pose stop: attacker and target hold pose and place at the contact, then catch up (the rules run on).
+            const stop = poseStop(f.cur.events, id, f.simTime);
+            if (stop && f.simTime < stop.until) {
+              if (actor.stopSeq !== stop.seq) {
+                actor.stopSeq = stop.seq; actor.hold = model.group.position.clone();
+                host.dataset.lastStop = `${stop.cls}:${stop.seq}`;
+              }
+              model.group.position.copy(actor.hold!);
+              continue;
+            }
+            const behind = stop && actor.hold ? (f.simTime - stop.until) / CATCH_UP_MS : 1;
+            if (behind < 1) model.group.position.lerpVectors(actor.hold!, new T.Vector3(x, y, 0), Math.max(0, behind));
+            else { model.group.position.set(x, y, 0); actor.hold = undefined; }
             model.group.rotation.y = b.face * 1.24;
             const blocked = b.act === "block" ? f.cur.events.find(e => e.kind === "block" && e.ids[0] === id && f.simTime - e.at < 260) : undefined;
             const { clip, phase } = fightPose(b, f.simTime, blocked?.at ?? -1, game.winner === id);

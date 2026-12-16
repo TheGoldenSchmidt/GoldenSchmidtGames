@@ -24,6 +24,8 @@ const planted: [string, (t: Loose) => void, RegExp][] = [
   ["nicht endlich", t => { t.sk.SK.gravity = NaN; }, /SK\.gravity ist nicht endlich/],
   ["Gegenstand ohne Namen", t => { delete t.sk.ITEM_NAMES.potion; }, /Gegenstände: Namen/],
   ["neues Feld", t => { t.sk.MOVES.jab3.armor = 1; }, /jab3: Feld armor fehlt im gemeinsamen Schema/],
+  ["Zug ohne Trefferklasse", t => { delete t.sk.MOVES.jab3.weight; }, /Schulterkampf jab3: Trefferklasse/],
+  ["unbekannte Trefferklasse", t => { t.sk.SHOTS.bullet.weight = "mega"; }, /Schulterkampf Geschoss bullet: Trefferklasse/],
   ["Radius", t => { t.gk.MOVES.gS1.hits[0].r = 0; }, /Golden Kombat gS1 Treffer 0: Radius/],
   ["Schaden", t => { t.gk.MOVES.sT1.hits[0].dmg = 0; }, /Golden Kombat sT1 Treffer 0: Schaden/],
   ["Folgetreffer überlappt", t => { t.gk.MOVES.gSuper.hits[1].from = 250; }, /gSuper Treffer 1: Folgetreffer beginnt/],
