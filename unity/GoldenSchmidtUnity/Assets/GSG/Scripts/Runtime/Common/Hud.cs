@@ -646,7 +646,15 @@ namespace GSG
             float css = size / unit;
             e.style.borderBottomWidth = (css >= 60f ? 5f : 4f) * unit;
             var label = e.Q<Label>();
-            if (label != null) { label.style.fontSize = (css >= 60f ? 11f : css > FightControls.Extra + 0.5f ? 9f : 8f) * unit; label.style.marginTop = 0; }
+            if (label != null)
+            {
+                // As in the web view; the smallest keys (44 px) keep "Aufheben" whole without the label's own padding.
+                bool small = css <= FightControls.Extra + 0.5f;
+                label.style.fontSize = (css >= 60f ? 11f : small ? 7.5f : 9f) * unit;
+                label.style.marginTop = label.style.marginBottom = label.style.marginLeft = label.style.marginRight = 0;
+                label.style.paddingLeft = label.style.paddingRight = 0;
+                label.style.letterSpacing = small ? -0.2f * unit : 0f;
+            }
             var icon = e.Q(className: "gsg-action__icon");
             if (icon != null) { icon.style.width = size * 0.42f; icon.style.height = size * 0.36f; }
         }

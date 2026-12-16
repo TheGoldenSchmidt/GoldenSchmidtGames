@@ -113,16 +113,17 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await openMenu(page);
   await page.locator(".match-menu__panel").getByRole("button", { name: "Richtungstasten", exact: true }).tap();
   await page.locator(".match-menu summary").tap();
+  // Unity draws only about 8 frames per second in the test browser: a touch reaches the rules after up to a second.
   const up = screen(unityFightKey("dpad-up"));
   await expect.poll(async () => {
-    await touch("touchStart", [up]); await page.waitForTimeout(150);
+    await touch("touchStart", [up]); await page.waitForTimeout(1500);
     const read = await stage(page).getAttribute("data-dir"); await touch("touchEnd", []); return read;
-  }, { timeout: 15000, intervals: [300] }).toBe("oben");
+  }, { timeout: 30000, intervals: [500] }).toBe("oben");
   await touch("touchStart", [screen(unityFightKey("dpad-right"))]);
-  await expect.poll(() => stage(page).getAttribute("data-dir")).toBe("seitlich");
+  await expect.poll(() => stage(page).getAttribute("data-dir"), { timeout: 10000 }).toBe("seitlich");
   await page.screenshot({ path: info.outputPath("schulterkampf-unity-richtungstasten.png") });
   await touch("touchEnd", []);
-  await expect.poll(() => stage(page).getAttribute("data-dir")).toBe("neutral");
+  await expect.poll(() => stage(page).getAttribute("data-dir"), { timeout: 10000 }).toBe("neutral");
   // Web with the hit overlay and back to Unity: the frame stays loaded.
   await (await openMenu(page)).getByRole("button", { name: "Web + Trefferbild" }).tap();
   await expect(stage(page)).toHaveAttribute("data-renderer", "web");
