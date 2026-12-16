@@ -3,12 +3,16 @@
  * whole bot matches through the real framework (createMatch, botMatchInput, setMatchControl,
  * advanceMatch) with every held input and tap per step and the resulting state after each step.
  * The player ids differ per trace, so the bots pick both factions and mirror matches.
+ * Then every fight scenario (scripts/fight-scenarios) with its start set-up (`puts`).
  * Run: npx tsx scripts/unity-kombat-trace.ts .artifacts/kombat-traces.json
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { advanceMatch, botMatchInput, createMatch, setMatchControl } from "../shared/matches/framework";
 import type { KombatGame } from "../shared/matches/goldenKombat";
+import type { MatchState } from "../shared/matches/types";
+import { GOLDEN_KOMBAT_SCENARIOS } from "./fight-scenarios/goldenKombat";
+import { runScenario } from "./fight-scenarios/runner";
 
 const out = process.argv[2] ?? ".artifacts/kombat-traces.json";
 const r = (v: number) => Math.round(v * 1e9) / 1e9;
@@ -29,21 +33,30 @@ function trace(ids: [string, string], seed: number) {
       inputs.push([input.x, input.y, input.ha]);
     });
     advanceMatch(s, s.time + 50);
-    const g = s.game as KombatGame;
-    steps.push({
-      inputs, presses,
-      players: ids.map(pid => { const b = g.players[pid]; return [r(b.x), r(b.y), r(b.vx), r(b.vy), r(b.hp), r(b.meter), r(b.dealt), b.rounds, b.act, r(b.actAt), b.stun, r(b.stunUntil),
-        b.combo, b.juggle, b.face, b.ground, b.crouch, b.guard, b.faction, b.fatality, b.landed, b.blocked, b.queue.length, b.hist.length]; }),
-      game: [g.phase, r(g.phaseAt), g.round, r(g.roundStart), g.winner ?? "", g.loser ?? "", g.finisher ?? "", g.roundWinner ?? "", g.decided],
-      shots: g.shots.map(x => [x.id, x.kind, r(x.x)]),
-      done: s.done
-    });
+    steps.push({ inputs, presses, ...state(s) });
   }
   const g = s.game as KombatGame;
   return { ids, seed, finisher: g.finisher ?? "", factions: ids.map(id => g.players[id].faction), steps };
 }
 
-const traces = [trace(["a1", "b1"], 11), trace(["a2", "b2"], 23), trace(["a3", "b3"], 3), trace(["a9", "b9"], 9), trace(["kim", "lou"], 37), trace(["x7", "y7"], 71), trace(["a4", "c4"], 4), trace(["a5", "c5"], 5)];
+/** The compared state after a step. */
+function state(s: MatchState<unknown>) {
+  const g = s.game as KombatGame;
+  return {
+    players: s.players.map(p => { const b = g.players[p.id]; return [r(b.x), r(b.y), r(b.vx), r(b.vy), r(b.hp), r(b.meter), r(b.dealt), b.rounds, b.act, r(b.actAt), b.stun, r(b.stunUntil),
+      b.combo, b.juggle, b.face, b.ground, b.crouch, b.guard, b.faction, b.fatality, b.landed, b.blocked, b.queue.length, b.hist.length]; }),
+    game: [g.phase, r(g.phaseAt), g.round, r(g.roundStart), g.winner ?? "", g.loser ?? "", g.finisher ?? "", g.roundWinner ?? "", g.decided],
+    shots: g.shots.map(x => [x.id, x.kind, r(x.x)]),
+    done: s.done
+  };
+}
+
+const scenarios = GOLDEN_KOMBAT_SCENARIOS.map(sc => {
+  const steps: unknown[] = [];
+  const run = runScenario(sc, ({ s, inputs, presses }) => steps.push({ inputs: inputs.map(h => [h.x, h.y, h.ha]), presses, ...state(s) }));
+  return { ids: run.ids, seed: sc.seed ?? 1, scenario: sc.id, puts: run.puts, steps };
+});
+const traces = [trace(["a1", "b1"], 11), trace(["a2", "b2"], 23), trace(["a3", "b3"], 3), trace(["a9", "b9"], 9), trace(["kim", "lou"], 37), trace(["x7", "y7"], 71), trace(["a4", "c4"], 4), trace(["a5", "c5"], 5), ...scenarios];
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(traces));
-console.log(`${out}: ${traces.map(t => `${t.factions.join("/")} ${t.steps.length} Schritte, ${t.finisher || "ohne Finisher"}`).join("; ")}`);
+console.log(`${out}: ${traces.flatMap(t => "factions" in t ? [`${t.factions.join("/")} ${t.steps.length} Schritte, ${t.finisher || "ohne Finisher"}`] : []).join("; ")}; ${scenarios.length} Szenarien, ${scenarios.reduce((n, t) => n + t.steps.length, 0)} Schritte`);

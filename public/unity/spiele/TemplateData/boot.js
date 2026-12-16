@@ -82,7 +82,7 @@
   // minigame) means the app hides this build. Unity first handles the message (frame rate 4, sound
   // off), then its main loop pauses: no rendering, no scripts, no battery while hidden. A new
   // "setup" or "visible" on resumes it before Unity reads the message (this listener runs first).
-  // Messages in between still reach Unity (SendMessage needs no running loop).
+  // Messages in between still reach Unity (SendMessage needs no running loop). `window.gsgParked` shows the state.
   var parked = false, parkTimer = 0;
   function park(on) {
     var module = window.gsgUnity && window.gsgUnity.Module;
@@ -91,11 +91,11 @@
       parkTimer = setTimeout(function () {
         if (parked || !module || typeof module.pauseMainLoop !== "function") return;
         module.pauseMainLoop();
-        parked = true;
+        parked = window.gsgParked = true;
         if (debug) console.log("[GSG] Unity geparkt");
       }, 1500);
     } else if (parked && module && typeof module.resumeMainLoop === "function") {
-      parked = false;
+      parked = window.gsgParked = false;
       module.resumeMainLoop();
       resetSamples(1000);
       if (debug) console.log("[GSG] Unity läuft wieder");

@@ -1,0 +1,140 @@
+/**
+ * Fight scenarios: a start set-up plus a script of inputs, played through the real framework
+ * (createMatch, setMatchControl, advanceMatch) the way the room does it: every step one control
+ * packet per player with the held stick and buttons and the new taps, then one 50-ms step.
+ * The same run feeds the semantic checks and golden digests (scripts/fight-golden-test.ts) and the
+ * reference traces for the C# ports (scripts/unity-fight-trace.ts, scripts/unity-kombat-trace.ts).
+ */
+import { createHash } from "node:crypto";
+import { advanceMatch, createMatch, setMatchControl } from "../../shared/matches/framework";
+import { GK_CMD, type Faction } from "../../shared/matches/goldenKombat";
+import { SK } from "../../shared/matches/schulterkampf";
+import { NEUTRAL_MATCH_INPUT, type MatchEvent, type MatchState } from "../../shared/matches/types";
+
+export type FightId = "schulterkampf" | "schulterkampfvoll" | "goldenkombat";
+export type Value = number | string | boolean;
+/** A put value, or one computed from the simulation time at the script start (e.g. a round that ran almost 60 s). */
+export type PutValue = Value | ((start: number) => Value);
+export interface Held { x: number; y: number; ha: boolean; hb: boolean }
+export interface Taps { a?: number; b?: number; cmd?: number[] }
+/**
+ * One entry of the script at `t` ms after the start (a multiple of 50) for player `p`.
+ * `hold` changes the held stick and buttons from then on; `dir` holds only for this packet.
+ * Taps of one player at the same `t` share one packet, unless `own` sends them in a packet of their own.
+ */
+export interface Cue { t: number; p: number; hold?: Partial<Held>; dir?: Partial<Held>; tap?: Taps; own?: boolean }
+/** Field overrides when the script starts: per player index, for the game, items on the stage (Schulterkampf). */
+export interface Put { step: number; players: Record<string, Value>[]; game: Record<string, Value>; items: Record<string, Value>[] }
+
+export interface Scenario {
+  id: string; game: FightId; family: string; title: string;
+  players?: number; seed?: number;
+  /** Golden Kombat: picked at the first step; the script then starts with the first fight. Without it the script starts in the faction pick. */
+  factions?: [Faction, Faction];
+  put?: Record<number, Record<string, PutValue>>;
+  putGame?: Record<string, PutValue>;
+  items?: { kind: string; x: number; y: number; ammo: number; mags: number }[];
+  /** Super Schulterkampf: random items fall as in a match (otherwise only the listed ones exist). */
+  randomItems?: boolean;
+  cues: Cue[];
+  /** Script length in ms. */
+  ms: number;
+  /** Known defect of the Ist-Analyse: the check asserts today's wrong behaviour until the fix (K02). */
+  known?: "BF1" | "BF2";
+  check(run: Run): void;
+}
+
+export interface StepRecord { index: number; s: MatchState<any>; inputs: Held[]; presses: [number, string, number][]; events: MatchEvent[] }
+export interface Run {
+  s: MatchState<any>; ids: string[];
+  /** Simulation time of the script start; all events of the run with their absolute time. */
+  start: number; events: MatchEvent[]; puts: Put[];
+  /** Copies of the game's fighters after every script step (index 0 = after the first step). */
+  frames: Record<string, any>[];
+}
+
+const pickCmd = (f: Faction) => f === "garde" ? GK_CMD.garde : GK_CMD.schatten;
+
+export function runScenario(sc: Scenario, onStep?: (step: StepRecord) => void): Run {
+  const n = sc.players ?? 2, ids = Array.from({ length: n }, (_, i) => `p${i}`);
+  for (const c of sc.cues) {
+    if (c.t % 50 || c.t < 0 || c.t >= sc.ms || c.p < 0 || c.p >= n) throw new Error(`${sc.id}: ungültiger Eintrag ${JSON.stringify(c)}`);
+    if (c.own && (c.dir || c.hold)) throw new Error(`${sc.id}: ein eigenes Paket trägt nur Tipps`);
+  }
+  const s = createMatch(sc.game, ids.map((id, i) => ({ id, style: i })), sc.seed ?? 1);
+  const held: Held[] = ids.map(() => ({ x: 0, y: 0, ha: false, hb: false })), seq = ids.map(() => 0), last = ids.map(() => 0);
+  const events: MatchEvent[] = [], frames: Record<string, any>[] = [], puts: Put[] = [];
+  let index = 0, lastEvent = s.eventSeq, scripted = false;
+
+  // One packet as a device sends it: held values plus the counters raised by the new taps.
+  const packet = (i: number, h: Held, taps: Taps, presses: [number, string, number][]) => {
+    const p = s.players[i], cmds = taps.cmd ?? [];
+    if (cmds.length) last[i] = cmds[cmds.length - 1];
+    const input = { ...NEUTRAL_MATCH_INPUT, ...h, ca: p.usedA + (taps.a ?? 0), cb: p.usedB + (taps.b ?? 0), cn: p.usedN + cmds.length, n: last[i] };
+    if (!setMatchControl(s, ids[i], input, ++seq[i], s.time)) return;
+    // Exactly the module presses setMatchControl makes: at most three per kind, every command with the packet's latest value.
+    for (const [kind, count, value] of [["a", taps.a ?? 0, 0], ["b", taps.b ?? 0, 0], ["n", cmds.length, input.n]] as const)
+      for (let k = 0; k < Math.min(3, count); k++) presses.push([i, kind, value]);
+  };
+  const step = (cues: Cue[]) => {
+    const inputs: Held[] = [], presses: [number, string, number][] = [];
+    for (let i = 0; i < n; i++) {
+      const mine = cues.filter(c => c.p === i), shared = mine.filter(c => !c.own);
+      for (const c of mine) if (c.hold) Object.assign(held[i], c.hold);
+      const h = { ...held[i], ...Object.assign({}, ...shared.map(c => c.dir ?? {})) } as Held;
+      const taps: Taps = { a: 0, b: 0, cmd: [] };
+      for (const c of shared) { taps.a! += c.tap?.a ?? 0; taps.b! += c.tap?.b ?? 0; taps.cmd!.push(...c.tap?.cmd ?? []); }
+      packet(i, h, taps, presses);
+      for (const c of mine.filter(c => c.own)) packet(i, h, c.tap ?? {}, presses);
+      inputs.push(h);
+    }
+    advanceMatch(s, s.time + 50);
+    const fresh = s.events.filter(e => e.seq > lastEvent).map(e => ({ ...e, ids: [...e.ids] }));
+    lastEvent = s.eventSeq; events.push(...fresh);
+    index++;
+    if (scripted) frames.push(structuredClone(s.game.players));
+    onStep?.({ index, s, inputs, presses, events: fresh });
+  };
+
+  // Golden Kombat: both pick at the first step, then the script waits for the first fight.
+  if (sc.game === "goldenkombat" && sc.factions) {
+    step(sc.factions.map((f, p) => ({ t: 0, p, tap: { cmd: [pickCmd(f)] } })));
+    while (s.game.phase !== "fight" && !s.done) step([]);
+  }
+  // Overrides: Super Schulterkampf without random items unless asked for.
+  const g = s.game, resolve = (values: Record<string, PutValue> = {}) => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === "function" ? v(s.time) : v]));
+  const put: Put = { step: index, players: ids.map((_, i) => resolve(sc.put?.[i])), game: { ...(sc.game !== "goldenkombat" && !sc.randomItems ? { nextItem: 1e9 } : {}), ...resolve(sc.putGame) }, items: [] };
+  for (const item of sc.items ?? []) put.items.push({ id: g.nextId++, kind: item.kind, x: item.x, y: item.y, vy: 0, ground: true, until: s.time + SK.itemLife, ammo: item.ammo, mags: item.mags });
+  if (put.items.length) put.game.nextId = g.nextId;
+  ids.forEach((id, i) => Object.assign(g.players[id], put.players[i]));
+  Object.assign(g, put.game);
+  for (const item of put.items) g.items.push({ ...item });
+  if (put.players.some(p => Object.keys(p).length) || Object.keys(put.game).length || put.items.length) puts.push(put);
+
+  const start = s.time;
+  scripted = true;
+  while (s.time < start + sc.ms && !s.done) step(sc.cues.filter(c => c.t === s.time - start));
+  return { s, ids, start, events, puts, frames };
+}
+
+/** Rounded copy with sorted keys: insensitive to the last float bits, sensitive to every rule change. */
+function canonical(v: unknown): unknown {
+  if (typeof v === "number") return Number.isInteger(v) || !Number.isFinite(v) ? v : Math.round(v * 1e6) / 1e6 || 0;
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical((v as Record<string, unknown>)[k])]));
+  return v;
+}
+
+/** Rolling hash of the whole match state after every step; one checkpoint every `every` steps and at the end. */
+export interface Digest { steps: number; every: number; hashes: string[] }
+export function digestOf(sc: Scenario): { digest: Digest; run: Run } {
+  let rolling = "", count = 0;
+  const states: string[] = [];
+  const run = runScenario(sc, ({ s, events }) => {
+    rolling = createHash("sha256").update(rolling).update(JSON.stringify(canonical({ state: s, events }))).digest("hex");
+    count++; states.push(rolling);
+  });
+  const every = Math.max(10, Math.ceil(count / 20));
+  const hashes = states.filter((_, i) => (i + 1) % every === 0 || i === states.length - 1).map(h => h.slice(0, 12));
+  return { digest: { steps: count, every, hashes }, run };
+}

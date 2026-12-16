@@ -11,7 +11,9 @@ export const BA = {
   fuse: 2000, flameMs: 500, range: 2, moveMs: 260, minMoveMs: 160, speedStep: 30,
   lives: 2, invulnMs: 1500, roundMax: 40000, shrinkAfter: 25000, shrinkEvery: 350,
   pause: 2800, rounds: 2, knockout: 2, roundWin: 3, dropChance: .32, crateFill: .62,
-  suddenMax: 30000, suddenShrink: 8000, kickStepMs: 90
+  suddenMax: 30000, suddenShrink: 8000, kickStepMs: 90,
+  /** Corner assist: share of the stick's side component that still counts as a wish to turn. */
+  assist: .3
 } as const;
 export type BombPower = "range" | "bomb" | "speed" | "kick";
 export interface Bomber { id: string; cx: number; cy: number; tx: number; ty: number; progress: number; dir: number; lives: number; alive: boolean; invulnUntil: number; maxBombs: number; range: number; speed: number; kick: boolean; hitGroups: number[]; knockedAt?: number }
@@ -144,7 +146,11 @@ function explode(s: MatchState<BombGame>, first: Bomb) {
 
 function moveBomber(s: MatchState<BombGame>, p: MatchPlayer, b: Bomber, dt: number) {
   const g = s.game, input = inputOfPlayer(s, p), moveMs = Math.max(BA.minMoveMs, BA.moveMs - b.speed * BA.speedStep);
-  const wanted: number = Math.hypot(input.x, input.y) < .35 ? -1 : Math.abs(input.x) > Math.abs(input.y) ? (input.x > 0 ? 1 : 3) : (input.y > 0 ? 2 : 0);
+  const held = Math.hypot(input.x, input.y) >= .35, horizontal = Math.abs(input.x) > Math.abs(input.y);
+  const wanted: number = !held ? -1 : horizontal ? (input.x > 0 ? 1 : 3) : (input.y > 0 ? 2 : 0);
+  // Corner assist (as in grid arena games): a stick between two directions turns into the side
+  // corridor when the main direction is blocked, instead of running into the wall.
+  const side: number = !held ? -1 : horizontal ? (Math.abs(input.y) >= BA.assist ? (input.y > 0 ? 2 : 0) : -1) : (Math.abs(input.x) >= BA.assist ? (input.x > 0 ? 1 : 3) : -1);
   // Bombs and other players block the way (you can be boxed in); a fresh own bomb can be left.
   const occupied = (x: number, y: number) => Object.values(g.bombers).some(o => o.id !== b.id && o.alive && ((o.cx === x && o.cy === y) || (o.tx === x && o.ty === y)));
   const free = (x: number, y: number) => at(g, x, y) === "0" && !g.bombs.some(o => o.x === x && o.y === y && !o.passFor.includes(b.id)) && !occupied(x, y);
@@ -174,7 +180,8 @@ function moveBomber(s: MatchState<BombGame>, p: MatchPlayer, b: Bomber, dt: numb
     const nx = b.cx + DIR4[wanted][0], ny = b.cy + DIR4[wanted][1];
     if (free(nx, ny)) { b.tx = nx; b.ty = ny; continue; }
     const bomb = g.bombs.find(o => o.x === nx && o.y === ny);
-    if (bomb && b.kick && !bomb.slide) { bomb.slide = { dx: DIR4[wanted][0], dy: DIR4[wanted][1], next: s.time + BA.kickStepMs }; emit(s, "kick", "", [b.id]); }
+    if (bomb && b.kick && !bomb.slide) { bomb.slide = { dx: DIR4[wanted][0], dy: DIR4[wanted][1], next: s.time + BA.kickStepMs }; emit(s, "kick", "", [b.id]); break; }
+    if (side >= 0 && free(b.cx + DIR4[side][0], b.cy + DIR4[side][1])) { b.dir = side; b.tx = b.cx + DIR4[side][0]; b.ty = b.cy + DIR4[side][1]; continue; }
     break;
   }
   for (const bomb of g.bombs) if (bomb.passFor.includes(b.id)) { const [x, y] = cellOf(b); if (x !== bomb.x || y !== bomb.y) bomb.passFor = bomb.passFor.filter(id => id !== b.id); }

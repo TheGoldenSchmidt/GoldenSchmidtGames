@@ -20,7 +20,7 @@ import { PartyMini } from "../components/PartyMini";
 import { MiniLookSettings } from "../components/MiniLookSettings";
 import { UnityMatchHost } from "../components/UnityMatchHost";
 import { hasUnityMatch, unityRelay } from "../unityMatch";
-import { prefetchUnityBuild } from "../unityPrefetch";
+import { canWarmUnity, prefetchUnityBuild } from "../unityPrefetch";
 import { miniPool } from "../../shared/minigameCatalog";
 import { defaultLook } from "../../shared/minigameLooks";
 import { preloadMatchWorld } from "../matches/registry";
@@ -30,6 +30,7 @@ import { PartyPanel } from "../components/PartyPanel";
 import { PartyTestTools } from "../components/PartyTestTools";
 import { DuelChallenge, DuelResult } from "../components/PartyDuel";
 import { socket } from "../lib/socket";
+import { browserTimers, createPacer, type Pacer } from "../matches/controlSend";
 /** Developer test only: loaded on demand so the Unity bridge stays out of the main bundle. */
 const UnityRollItUpBoard=lazy(()=>import("../components/UnityRollItUpBoard").then(m=>({default:m.UnityRollItUpBoard})));
 
@@ -52,7 +53,7 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   const [replace,setReplace]=useState(0),[target,setTarget]=useState(""),[destination,setDestination]=useState(6),[selectedItem,setSelectedItem]=useState<number>();
   const [sound,setSound]=useState(false),[haptics,setHaptics]=useState(true),[rolling,setRolling]=useState(false),[travelling,setTravelling]=useState(false);
   const [panel,setPanel]=useState<"inventory"|"collection"|"menu"|"journal">();
-  const lock=useRef(false),offset=useRef((initialRoom.partyGame?.serverTime ?? Date.now()) - Date.now()),controlSeq=useRef(0),controlAt=useRef(0),controlTimer=useRef<number|undefined>(undefined),latestControl=useRef<(input:ArenaInput|MatchInput,reliable?:boolean)=>void>(()=>{}),game=room.partyGame;
+  const lock=useRef(false),offset=useRef((initialRoom.partyGame?.serverTime ?? Date.now()) - Date.now()),controlSeq=useRef(0),controlReady=useRef<()=>boolean>(()=>false),controlEmit=useRef<(input:ArenaInput|MatchInput,reliable:boolean)=>void>(()=>{}),game=room.partyGame;
   const diceKey=game?.dice.length?`${game.round}:${game.turn}:${game.dice.join()}`:"",lastDice=useRef(diceKey);
   const turnStart=useRef({key:"",coins:0,trophies:0});
 
@@ -81,7 +82,9 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   useEffect(()=>{if(!boardPhase)window.scrollTo({top:0,behavior:"instant"});},[boardPhase]);
   // A stop must not get lost: it is sent reliably and (see control) never inside the authority's 25-ms window.
   useEffect(()=>{if(panel&&game?.phase==="mini-play"&&!game.mini?.match)control(NEUTRAL_INPUT,true);},[panel]);
-  useEffect(()=>()=>window.clearTimeout(controlTimer.current),[]);
+  const controlPacer=useRef<Pacer<[ArenaInput|MatchInput,boolean]>>(undefined);
+  controlPacer.current??=createPacer<[ArenaInput|MatchInput,boolean]>(browserTimers,()=>controlReady.current(),(input,reliable)=>controlEmit.current(input,reliable),true);
+  useEffect(()=>()=>controlPacer.current!.cancel(),[]);
   // Unity look: this device tells the room while its game still loads; the start waits for every device.
   const beforeStart=game?.phase==="mini-intro"||game?.phase==="mini-bet",unityLook=Boolean(game?.mini?.look&&game.mini.look.renderer!=="web");
   const loadingHere=useUnityLoading(beforeStart&&unityLook&&webglAvailable(),game?.phaseId),reportedLoading=Boolean(game?.mini?.loading?.includes(profile.id));
@@ -107,11 +110,18 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   if(!game)return <main className="page"><p>{getGame(room.config.gameId).name} wird geladen …</p><button onClick={onExit}>Zurück</button></main>;
   const g=game,p=activePartyPlayer(g),viewer=profile.id;
   const projected=g,own=g.players.find(q=>q.id===viewer)!,canAct=p.id===profile.id,host=room.hostId===profile.id;
-  // The Unity frame starts loading with the first minigame that uses Unity and then stays for the whole match.
+  // The Unity frame starts loading with the first minigame that uses Unity (or earlier, see warm start) and then stays for the whole match.
   const [unityHost,setUnityHost]=useState(false);
   useEffect(()=>{if(g.mini?.look?.renderer==="unity"||g.mini?.look?.renderer==="unity-host")setUnityHost(true);},[g.mini?.look?.renderer]);
   // Until then, the board phase quietly warms the browser cache with the build when the draw can bring a Unity minigame.
-  useEffect(()=>{if(!unityHost&&BOARD_PHASES.includes(g.phase)&&webglAvailable()&&miniPool(g.players.length,g.options.classic??true).some(id=>hasUnityMatch(id)&&defaultLook(id)?.renderer==="unity"))prefetchUnityBuild();},[g.phase,unityHost]);
+  // Warm start: once cached, the engine starts hidden on the board and parks itself, so the intro needs no loading time
+  // (not next to the Unity test board, not on phones with little memory).
+  useEffect(()=>{
+    if(unityHost||!BOARD_PHASES.includes(g.phase)||!webglAvailable()||!miniPool(g.players.length,g.options.classic??true).some(id=>hasUnityMatch(id)&&defaultLook(id)?.renderer==="unity"))return;
+    let live=true;
+    void prefetchUnityBuild().then(()=>{if(live&&!unityBoard&&canWarmUnity())setUnityHost(true);});
+    return ()=>{live=false;};
+  },[g.phase,unityHost]);
   const m=projected.mini,standings=partyStanding(g),busy=pending;
   const competition=g.competition;
   // Practice round started by the host: same game, look and players; nothing counts.
@@ -137,12 +147,9 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   // Stick values may be dropped (volatile); taps and commands use the reliable channel.
   // The authority ignores control packets that arrive less than 25 ms after the previous one.
   // Keep 30 ms between packets and always deliver the latest one, so a stop (menu, blur) is never swallowed.
-  function control(input:ArenaInput|MatchInput,reliable=false) {if(!socket.connected||g.pausedAt||g.phase!=="mini-play")return;
-    window.clearTimeout(controlTimer.current);
-    const wait=30-(performance.now()-controlAt.current);
-    if(wait>0){controlTimer.current=window.setTimeout(()=>latestControl.current(input,reliable),wait);return;}
-    controlAt.current=performance.now();controlSeq.current=Math.max(controlSeq.current,g.mini?.arena?.actors.find(a=>a.id===viewer)?.inputSeq??g.mini?.match?.players.find(p=>p.id===viewer)?.inputSeq??0)+1;(reliable?socket:socket.volatile).emit("party:control",{phaseId:g.phaseId,token:room.partyToken,seq:controlSeq.current,input});}
-  latestControl.current=control;
+  function control(input:ArenaInput|MatchInput,reliable=false) {controlPacer.current!.send(input,reliable);}
+  controlReady.current=()=>socket.connected&&!g.pausedAt&&g.phase==="mini-play";
+  controlEmit.current=(input,reliable)=>{controlSeq.current=Math.max(controlSeq.current,g.mini?.arena?.actors.find(a=>a.id===viewer)?.inputSeq??g.mini?.match?.players.find(p=>p.id===viewer)?.inputSeq??0)+1;(reliable?socket:socket.volatile).emit("party:control",{phaseId:g.phaseId,token:room.partyToken,seq:controlSeq.current,input});};
   quietSend.current=action=>send(action,true);
   // "Unity · Host rechnet": this phone's Unity scene reports snapshots (may be dropped), the end and failures (reliable).
   function unityReport(report:PartyUnityReport){if(!socket.connected||g.phase!=="mini-play")return;(report.done||report.fail?socket:socket.volatile).emit("party:unity",{phaseId:g.phaseId,token:room.partyToken,report});}
