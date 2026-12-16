@@ -1,12 +1,14 @@
 /**
  * Fight scenarios: a start set-up plus a script of inputs, played through the real framework
  * (createMatch, setMatchControl, advanceMatch) the way the room does it: every step one control
- * packet per player with the held stick and buttons and the new taps, then one 50-ms step.
+ * packet per player with the held stick and buttons and the new taps, then one 50-ms step. Commands
+ * follow the device rule (releaseCommands): one of another value waits for the next step's snapshot.
  * The same run feeds the semantic checks and golden digests (scripts/fight-golden-test.ts) and the
  * reference traces for the C# ports (scripts/unity-fight-trace.ts, scripts/unity-kombat-trace.ts).
  */
 import { createHash } from "node:crypto";
 import { advanceMatch, createMatch, setMatchControl } from "../../shared/matches/framework";
+import { releaseCommands } from "../../src/matches/controlSend";
 import { GK_CMD, type Faction } from "../../shared/matches/goldenKombat";
 import { SK } from "../../shared/matches/schulterkampf";
 import { NEUTRAL_MATCH_INPUT, type MatchEvent, type MatchState } from "../../shared/matches/types";
@@ -39,8 +41,6 @@ export interface Scenario {
   cues: Cue[];
   /** Script length in ms. */
   ms: number;
-  /** Known defect of the Ist-Analyse: the check asserts today's wrong behaviour until the fix (K02). */
-  known?: "BF1" | "BF2";
   check(run: Run): void;
 }
 
@@ -55,29 +55,45 @@ export interface Run {
 
 const pickCmd = (f: Faction) => f === "garde" ? GK_CMD.garde : GK_CMD.schatten;
 
-export function runScenario(sc: Scenario, onStep?: (step: StepRecord) => void): Run {
+/**
+ * `order`: the player list in another order after the start (same seats, positions and ids) – the
+ * rules must give the same result, since they process fighters by id (permutation test).
+ */
+export function runScenario(sc: Scenario, onStep?: (step: StepRecord) => void, order?: (ids: string[]) => string[]): Run {
   const n = sc.players ?? 2, ids = Array.from({ length: n }, (_, i) => `p${i}`);
   for (const c of sc.cues) {
     if (c.t % 50 || c.t < 0 || c.t >= sc.ms || c.p < 0 || c.p >= n) throw new Error(`${sc.id}: ungültiger Eintrag ${JSON.stringify(c)}`);
     if (c.own && (c.dir || c.hold)) throw new Error(`${sc.id}: ein eigenes Paket trägt nur Tipps`);
   }
   const s = createMatch(sc.game, ids.map((id, i) => ({ id, style: i })), sc.seed ?? 1);
-  const held: Held[] = ids.map(() => ({ x: 0, y: 0, ha: false, hb: false })), seq = ids.map(() => 0), last = ids.map(() => 0);
+  if (order) {
+    const want = order(ids), fighters = (s.game as { players: Record<string, unknown> }).players, entries = want.map(id => [id, fighters[id]] as const);
+    s.players.sort((a, b) => want.indexOf(a.id) - want.indexOf(b.id));
+    for (const id of ids) delete fighters[id];
+    for (const [id, fighter] of entries) fighters[id] = fighter;
+  }
+  const held: Held[] = ids.map(() => ({ x: 0, y: 0, ha: false, hb: false })), seq = ids.map(() => 0);
+  // Per device: its command counter and latest value, commands held back, the count its last snapshot confirmed.
+  const device = ids.map(() => ({ cn: 0, n: 0 })), waiting: number[][] = ids.map(() => []), confirmed = ids.map(() => 0);
+  const player = (i: number) => s.players.find(p => p.id === ids[i])!;
   const events: MatchEvent[] = [], frames: Record<string, any>[] = [], puts: Put[] = [];
   let index = 0, lastEvent = s.eventSeq, scripted = false;
 
   // One packet as a device sends it: held values plus the counters raised by the new taps.
   const packet = (i: number, h: Held, taps: Taps, presses: [number, string, number][]) => {
-    const p = s.players[i], cmds = taps.cmd ?? [];
-    if (cmds.length) last[i] = cmds[cmds.length - 1];
-    const input = { ...NEUTRAL_MATCH_INPUT, ...h, ca: p.usedA + (taps.a ?? 0), cb: p.usedB + (taps.b ?? 0), cn: p.usedN + cmds.length, n: last[i] };
+    const p = player(i), from = device[i].cn;
+    waiting[i].push(...taps.cmd ?? []);
+    releaseCommands(device[i], waiting[i], confirmed[i]);
+    const input = { ...NEUTRAL_MATCH_INPUT, ...h, ca: p.usedA + (taps.a ?? 0), cb: p.usedB + (taps.b ?? 0), cn: device[i].cn, n: device[i].n };
     if (!setMatchControl(s, ids[i], input, ++seq[i], s.time)) return;
     // Exactly the module presses setMatchControl makes: at most three per kind, every command with the packet's latest value.
-    for (const [kind, count, value] of [["a", taps.a ?? 0, 0], ["b", taps.b ?? 0, 0], ["n", cmds.length, input.n]] as const)
+    for (const [kind, count, value] of [["a", taps.a ?? 0, 0], ["b", taps.b ?? 0, 0], ["n", device[i].cn - from, input.n]] as const)
       for (let k = 0; k < Math.min(3, count); k++) presses.push([i, kind, value]);
   };
   const step = (cues: Cue[]) => {
     const inputs: Held[] = [], presses: [number, string, number][] = [];
+    // The snapshot of the last step is what the devices know.
+    for (let i = 0; i < n; i++) confirmed[i] = player(i).usedN;
     for (let i = 0; i < n; i++) {
       const mine = cues.filter(c => c.p === i), shared = mine.filter(c => !c.own);
       for (const c of mine) if (c.hold) Object.assign(held[i], c.hold);
@@ -123,6 +139,12 @@ function canonical(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(canonical);
   if (v && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical((v as Record<string, unknown>)[k])]));
   return v;
+}
+
+/** End state and all events of a run, independent of the order of the player list. */
+export function fingerprint(run: Run) {
+  const { s, events } = run;
+  return JSON.stringify(canonical({ state: { ...s, players: [...s.players].sort((a, b) => a.id < b.id ? -1 : 1) }, events }));
 }
 
 /** Rolling hash of the whole match state after every step; one checkpoint every `every` steps and at the end. */

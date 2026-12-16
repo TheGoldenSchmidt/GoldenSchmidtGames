@@ -450,35 +450,17 @@ export const isGuard = (act: Act) => act === "block" || act === "blockLow";
 const lowAttack = (act: Act) => act === "down" || act === "stampfLand" || act === "sunQuake";
 const highAttack = (act: Act) => act === "up" || act === "kickHigh" || act === "air" || act === "airUp" || act === "airDown" || act === "rakete";
 
-/** Applies a hit; returns false if the target blocked it. */
-function strike(s: FightState, attacker: Brawler | undefined, o: Brawler, hit: { dmg: number; base: number; grow: number; angle: number }, dirX: number, scale: number, now: number, attack: Act = "") {
-  // A correctly timed parry protects both heights without draining the shield.
-  if (o.act === "parry" && now - o.actAt < 160) { emit(s, "block", "", [o.id]); return false; }
-  if ((o.act === "block" && !lowAttack(attack)) || (o.act === "blockLow" && !highAttack(attack))) {
-    o.shield -= hit.dmg * scale * SK.shieldCost; o.vx = dirX * 3;
-    if (o.shield <= 0) { o.shield = 0; startAct(o, "broken", now); emit(s, "break", "Schild gebrochen!", [o.id]); }
-    else emit(s, "block", "", [o.id]);
-    return false;
-  }
-  const dmg = Math.round(hit.dmg * scale);
-  o.dmg = Math.min(999, o.dmg + dmg);
-  const kb = (hit.base + hit.grow * o.dmg) * (scale > 1 ? 1 + (scale - 1) * .6 : 1);
-  let angle = hit.angle;
-  if (angle < 0 && o.ground >= 0) angle = 70;
-  o.vx = Math.cos(angle * DEG) * kb * dirX; o.vy = Math.sin(angle * DEG) * kb;
-  if (o.ground >= 0 && o.vy > 0) o.ground = -1;
-  if (o.ledge) { o.ledge = 0; o.ground = -1; o.ledgeBlock = now + 300; }
-  o.hitUntil = now + SK.hitstunBase + kb * SK.hitstunPerKb;
-  o.tumble = kb >= SK.tumbleKb;
-  endAct(o); o.helpless = false; o.upUsed = false; o.sideUsed = false; o.queue = [];
-  if (attacker) { o.lastHitBy = attacker.id; o.lastHitAt = now; attacker.dealt += dmg; }
-  // Only the hit fighter: the devices vibrate for "hit" events that name them.
-  emit(s, kb >= 15 ? "bighit" : "hit", "", [o.id]);
-  return true;
-}
+type Hit = { dmg: number; base: number; grow: number; angle: number };
+/** A hit circle, projectile or blast touching a fighter in this sub-step (`by` is credited for it). */
+interface Contact { o: Brawler; by: Brawler | undefined; hit: Hit; dirX: number; scale: number; attack: Act }
+/** Contacts of a sub-step in canonical order: attackers by id, then projectiles by id; "boom" ends a blast. */
+type Touch = Contact | "boom";
 
-function resolveHits(s: FightState, now: number) {
-  const g = s.game, list = s.players.filter(p => !p.gone).map(p => g.players[p.id]).filter(alive);
+/** Canonical order: who moves, grabs and hits first follows the ids, not the join order. */
+const byId = <T extends { id: string }>(list: readonly T[]) => [...list].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** Collects the hits of active moves; each move hits a fighter once (`hitIds`). */
+function collectMelee(list: Brawler[], now: number, out: Touch[]) {
   for (const me of list) {
     if (!me.act || now < me.hitUntil) continue;
     const def = MOVES[me.act], t = now - me.actAt;
@@ -490,18 +472,83 @@ function resolveHits(s: FightState, now: number) {
       for (const o of list) {
         if (o === me || me.hitIds.includes(o.id) || invulnerable(o, now) || !touches(o, cx, cy, box.r * (box.radial && def.charged ? 1 + .25 * me.power : 1))) continue;
         me.hitIds.push(o.id);
-        const dirX = box.radial ? sign(o.x - me.x) : me.face;
-        const landed = strike(s, me, o, box, dirX, scale, now, me.act);
-        // A shoulder charge stops on the first fighter it meets.
-        if (landed && me.act === "rempler") me.vx *= .3;
-        if (landed && me.act === "stampfer") { me.vy = 6; endAct(me); }
+        out.push({ o, by: me, hit: box, dirX: box.radial ? sign(o.x - me.x) : me.face, scale, attack: me.act });
       }
     }
   }
 }
 
-function moveShots(s: FightState, now: number, h: number) {
-  const g = s.game, list = s.players.filter(p => !p.gone).map(p => g.players[p.id]).filter(alive);
+/**
+ * Applies the contacts of a sub-step together, each judged against the state before any of them, so
+ * mirrored hits trade. A parry or a fitting block catches a contact; blocks drain the shield in contact
+ * order. Landed hits on one fighter add their damage, and each hit's knockback uses the new damage;
+ * the strongest hit sets launch, hit stun and the K.o. credit (the strongest with an attacker; on a tie
+ * the first in canonical order). A landed hit outweighs blocks of the same sub-step, and a hit attacker
+ * loses its own move effects (they are applied first and overwritten).
+ */
+function resolveContacts(s: FightState, list: Touch[], now: number) {
+  if (!list.length) return;
+  const outcome = list.map(c => c === "boom" ? "" : c.o.act === "parry" && now - c.o.actAt < 160 ? "parry"
+    : (c.o.act === "block" && !lowAttack(c.attack)) || (c.o.act === "blockLow" && !highAttack(c.attack)) ? "block" : "land");
+  const dmgOf = (c: Contact) => Math.round(c.hit.dmg * c.scale);
+  const total = new Map<Brawler, number>();
+  list.forEach((c, i) => { if (c !== "boom" && outcome[i] === "land") total.set(c.o, (total.get(c.o) ?? 0) + dmgOf(c)); });
+  const kb = list.map((c, i) => c === "boom" || outcome[i] !== "land" ? 0
+    : (c.hit.base + c.hit.grow * Math.min(999, c.o.dmg + total.get(c.o)!)) * (c.scale > 1 ? 1 + (c.scale - 1) * .6 : 1));
+  const best = new Map<Brawler, number>(), credit = new Map<Brawler, number>(), guard = new Map<Brawler, number>();
+  list.forEach((c, i) => {
+    if (c === "boom") return;
+    if (outcome[i] === "block") { const g = guard.get(c.o); if (g === undefined || c.hit.dmg * c.scale > (list[g] as Contact).hit.dmg * (list[g] as Contact).scale) guard.set(c.o, i); }
+    if (outcome[i] !== "land") return;
+    const b = best.get(c.o), cr = credit.get(c.o);
+    if (b === undefined || kb[i] > kb[b]) best.set(c.o, i);
+    if (c.by && (cr === undefined || kb[i] > kb[cr])) credit.set(c.o, i);
+  });
+  // The attackers first: a shoulder charge stops on the fighters it meets, a stomp bounces off.
+  list.forEach((c, i) => {
+    if (c === "boom" || outcome[i] !== "land" || !c.by) return;
+    if (c.attack === "rempler") c.by.vx *= .3;
+    if (c.attack === "stampfer") { c.by.vy = 6; endAct(c.by); }
+  });
+  // Events in contact order; blocks and parries.
+  const broke = new Set<Brawler>();
+  list.forEach((c, i) => {
+    if (c === "boom") { emit(s, "boom", "", []); return; }
+    const o = c.o;
+    if (outcome[i] === "parry") { emit(s, "block", "", [o.id]); return; }
+    if (outcome[i] === "block") {
+      o.shield -= c.hit.dmg * c.scale * SK.shieldCost;
+      if (!best.has(o) && guard.get(o) === i) o.vx = c.dirX * 3;
+      if (o.shield > 0) { emit(s, "block", "", [o.id]); return; }
+      o.shield = 0;
+      if (broke.has(o)) return;
+      broke.add(o);
+      if (!best.has(o)) startAct(o, "broken", now);
+      emit(s, "break", "Schild gebrochen!", [o.id]);
+      return;
+    }
+    if (c.by) c.by.dealt += dmgOf(c);
+    // Only the hit fighter: the devices vibrate for "hit" events that name them.
+    emit(s, kb[i] >= 15 ? "bighit" : "hit", "", [o.id]);
+  });
+  for (const [o, i] of best) {
+    const c = list[i] as Contact, k = kb[i], cr = credit.get(o);
+    let angle = c.hit.angle;
+    if (angle < 0 && o.ground >= 0) angle = 70;
+    o.dmg = Math.min(999, o.dmg + total.get(o)!);
+    o.vx = Math.cos(angle * DEG) * k * c.dirX; o.vy = Math.sin(angle * DEG) * k;
+    if (o.ground >= 0 && o.vy > 0) o.ground = -1;
+    if (o.ledge) { o.ledge = 0; o.ground = -1; o.ledgeBlock = now + 300; }
+    o.hitUntil = now + SK.hitstunBase + k * SK.hitstunPerKb;
+    o.tumble = k >= SK.tumbleKb;
+    endAct(o); o.helpless = false; o.upUsed = false; o.sideUsed = false; o.queue = [];
+    if (cr !== undefined) { o.lastHitBy = (list[cr] as Contact).by!.id; o.lastHitAt = now; }
+  }
+}
+
+/** Moves projectiles; their contacts join the sub-step's list (a thrown item drops where it hits). */
+function moveShots(s: FightState, list: Brawler[], now: number, h: number, out: Touch[]) {
+  const g = s.game;
   const keep: FightShot[] = [];
   for (const shot of g.shots) {
     const def = SHOTS[shot.kind];
@@ -516,30 +563,29 @@ function moveShots(s: FightState, now: number, h: number) {
       else if (shot.kind === "thrown") { dropItem(g, shot, now); gone = true; }
       else if (inStage) gone = true;
     }
-    if (shot.kind === "bomb" && shot.landed >= 0 && now - shot.landed >= SHOTS.bomb.fuse) { explode(s, shot, list, now); gone = true; }
+    if (shot.kind === "bomb" && shot.landed >= 0 && now - shot.landed >= SHOTS.bomb.fuse) { explode(s, shot, list, now, out); gone = true; }
     if (!gone) {
       for (const o of list) {
         if ((o.id === shot.owner && now - shot.born < 400) || invulnerable(o, now) || !touches(o, shot.x, shot.y, def.r)) continue;
-        if (shot.kind === "bomb") { explode(s, shot, list, now); gone = true; break; }
-        const owner = g.players[shot.owner];
-        strike(s, owner, o, def.hit, sign(shot.vx || o.x - shot.x), 1, now);
+        if (shot.kind === "bomb") { explode(s, shot, list, now, out); gone = true; break; }
+        out.push({ o, by: g.players[shot.owner], hit: def.hit, dirX: sign(shot.vx || o.x - shot.x), scale: 1, attack: "" });
         if (shot.kind === "thrown") dropItem(g, { ...shot, vx: 0 }, now);
         gone = true; break;
       }
     }
-    if (gone && shot.kind === "bomb" && shot.landed < 0 && now - shot.born > def.life) explode(s, shot, list, now);
+    if (gone && shot.kind === "bomb" && shot.landed < 0 && now - shot.born > def.life) explode(s, shot, list, now, out);
     if (!gone) keep.push(shot);
   }
   g.shots = keep;
 }
 
-function explode(s: FightState, shot: FightShot, list: Brawler[], now: number) {
+function explode(s: FightState, shot: FightShot, list: Brawler[], now: number, out: Touch[]) {
   const owner = s.game.players[shot.owner];
   for (const o of list) {
     if (invulnerable(o, now) || !touches(o, shot.x, shot.y, SHOTS.bomb.radius)) continue;
-    strike(s, o.id === shot.owner ? undefined : owner, o, SHOTS.bomb.hit, sign(o.x - shot.x || 1), 1, now);
+    out.push({ o, by: o.id === shot.owner ? undefined : owner, hit: SHOTS.bomb.hit, dirX: sign(o.x - shot.x || 1), scale: 1, attack: "" });
   }
-  emit(s, "boom", "", []);
+  out.push("boom");
 }
 
 /** A surface crossed from above between two heights at x (y of its top), else undefined. */
@@ -611,21 +657,24 @@ function separate(list: Brawler[], h: number) {
 }
 
 function step(s: FightState, dt: number) {
-  const g = s.game, h = dt / SK.substeps;
+  const g = s.game, h = dt / SK.substeps, order = byId(s.players);
   for (let k = 0; k < SK.substeps; k++) {
     const now = s.time - dt * 1000 + (k + 1) * h * 1000;
     if (g.endAt >= 0) continue;
-    for (const p of s.players) {
+    for (const p of order) {
       const me = g.players[p.id];
       if (p.gone || me.outAt >= 0) continue;
       if (me.respawnAt >= 0) { if (now >= me.respawnAt) respawn(me, now); else continue; }
       moveFighter(s, p, me, now, h);
       checkBlast(s, me, now);
     }
-    const inPlay = s.players.filter(p => !p.gone).map(p => g.players[p.id]).filter(alive);
+    const inPlay = order.filter(p => !p.gone).map(p => g.players[p.id]).filter(alive);
     separate(inPlay.filter(me => me.ground >= 0), h);
-    resolveHits(s, now);
-    moveShots(s, now, h);
+    // Hits of this sub-step: first all contacts, then all at once.
+    const contacts: Touch[] = [];
+    collectMelee(inPlay, now, contacts);
+    moveShots(s, inPlay, now, h, contacts);
+    resolveContacts(s, contacts, now);
     moveItems(s, now, h);
     if (now >= g.nextItem) spawnItem(s, now);
   }

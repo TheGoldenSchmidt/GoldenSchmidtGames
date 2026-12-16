@@ -1,6 +1,7 @@
 /**
  * Data checks of both fighting games: frame windows inside their move, finite values, chains and slots
- * that lead to existing moves, and the contact markers the animations use (gaps listed for K11).
+ * that lead to existing moves, link hits after their openers, and the contact markers the animations use
+ * (gaps listed for K11).
  */
 import assert from "node:assert/strict";
 import { moves as fightMotion } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
@@ -44,7 +45,11 @@ const inside = (where: string, from: number, to: number, ms: number) =>
     def.hits?.forEach((h, i) => {
       inside(`${act} Treffer ${i}`, h.from, h.to, def.ms);
       assert.ok(h.r > 0 && h.dmg > 0, `${act} Treffer ${i}: Radius und Schaden`);
-      if (h.link) assert.ok(def.hits!.slice(0, i).some(x => !x.link), `${act} Treffer ${i}: Folgetreffer braucht einen Eröffner`);
+      if (h.link) {
+        assert.ok(def.hits!.slice(0, i).some(x => !x.link), `${act} Treffer ${i}: Folgetreffer braucht einen Eröffner`);
+        // Treffer zählen erst nach dem Sammeln eines Teilschritts: ein überlappender Folgetreffer käme einen Teilschritt zu spät.
+        assert.ok(def.hits!.slice(0, i).every(x => x.to <= h.from), `${act} Treffer ${i}: Folgetreffer beginnt vor dem Ende eines früheren Fensters`);
+      }
     });
     for (const next of [def.next?.a, def.next?.b]) if (next) { assert.ok(next in GK_MOVES, `${act} → ${next}`); reachable.add(next); }
     if (def.next) assert.ok(def.next.from < def.ms, `${act}: Kettenfenster`);

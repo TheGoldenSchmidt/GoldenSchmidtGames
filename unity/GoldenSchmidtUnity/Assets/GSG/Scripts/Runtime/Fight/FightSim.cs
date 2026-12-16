@@ -171,6 +171,8 @@ namespace GSG.Fight
         public readonly List<Brawler> players = new();
         public readonly bool[] gone;
         public readonly FightInput[] inputs;
+        /// <summary>Player indices by id (ordinal, as JavaScript compares strings): the canonical processing order.</summary>
+        readonly int[] order;
         public List<FightItem> items = new();
         public List<FightShot> shots = new();
         public int nextId = 1, lives;
@@ -190,6 +192,7 @@ namespace GSG.Fight
             gone = new bool[ids.Count];
             inputs = new FightInput[ids.Count];
             for (int i = 0; i < ids.Count; i++) players.Add(NewBrawler(ids[i], i, StartX[i % StartX.Length], lives));
+            order = Enumerable.Range(0, players.Count).OrderBy(i => players[i].id, StringComparer.Ordinal).ToArray();
         }
 
         static Brawler NewBrawler(string id, int slot, double x, int lives) => new Brawler
@@ -540,37 +543,17 @@ namespace GSG.Fight
         static bool LowAttack(string act) => act is "down" or "stampfLand" or "sunQuake";
         static bool HighAttack(string act) => act is "up" or "kickHigh" or "air" or "airUp" or "airDown" or "rakete";
 
-        bool Strike(Brawler attacker, Brawler o, HitBox hit, int dirX, double scale, double now, string attack = "")
-        {
-            if (o.act == "parry" && now - o.actAt < 160) { Emit("block", "", o.id); return false; }
-            if ((o.act == "block" && !LowAttack(attack)) || (o.act == "blockLow" && !HighAttack(attack)))
-            {
-                o.shield -= hit.dmg * scale * ShieldCost; o.vx = dirX * 3;
-                if (o.shield <= 0) { o.shield = 0; StartAct(o, "broken", now); Emit("break", "Schild gebrochen!", o.id); }
-                else Emit("block", "", o.id);
-                return false;
-            }
-            double dmg = Round(hit.dmg * scale);
-            o.dmg = Math.Min(999, o.dmg + dmg);
-            double kb = (hit.@base + hit.grow * o.dmg) * (scale > 1 ? 1 + (scale - 1) * .6 : 1);
-            double angle = hit.angle;
-            if (angle < 0 && o.ground >= 0) angle = 70;
-            o.vx = Math.Cos(angle * Deg) * kb * dirX; o.vy = Math.Sin(angle * Deg) * kb;
-            if (o.ground >= 0 && o.vy > 0) o.ground = -1;
-            if (o.ledge != 0) { o.ledge = 0; o.ground = -1; o.ledgeBlock = now + 300; }
-            o.hitUntil = now + HitstunBase + kb * HitstunPerKb;
-            o.tumble = kb >= TumbleKb;
-            EndAct(o); o.helpless = false; o.upUsed = false; o.sideUsed = false; o.queue.Clear();
-            if (attacker != null) { o.lastHitBy = attacker.id; o.lastHitAt = now; attacker.dealt += (int)dmg; }
-            Emit(kb >= 15 ? "bighit" : "hit", "", o.id);
-            return true;
-        }
+        /// <summary>A hit circle, projectile or blast touching a fighter in this sub-step (<c>by</c> is credited); without a target it ends a blast.</summary>
+        sealed class Contact { public Brawler o, by; public HitBox hit; public int dirX; public double scale; public string attack = ""; }
 
-        List<Brawler> InPlay() => players.Where((p, i) => !gone[i] && p.Alive).ToList();
+        /// <summary>Contacts of the current sub-step in canonical order: attackers by id, then projectiles by id.</summary>
+        readonly List<Contact> contacts = new();
 
-        void ResolveHits(double now)
+        List<Brawler> InPlay() => order.Where(i => !gone[i] && players[i].Alive).Select(i => players[i]).ToList();
+
+        /// <summary>Collects the hits of active moves; each move hits a fighter once (<c>hitIds</c>).</summary>
+        void CollectMelee(List<Brawler> list, double now)
         {
-            var list = InPlay();
             foreach (var me in list)
             {
                 if (me.act == "" || now < me.hitUntil) continue;
@@ -586,18 +569,94 @@ namespace GSG.Fight
                     {
                         if (o == me || me.hitIds.Contains(o.id) || Invulnerable(o, now) || !Touches(o, cx, cy, box.r * (box.radial && def.charged ? 1 + .25 * me.power : 1))) continue;
                         me.hitIds.Add(o.id);
-                        int dirX = box.radial ? Sign(o.x - me.x) : me.face;
-                        bool landed = Strike(me, o, box, dirX, scale, now, me.act);
-                        if (landed && me.act == "rempler") me.vx *= .3;
-                        if (landed && me.act == "stampfer") { me.vy = 6; EndAct(me); }
+                        contacts.Add(new Contact { o = o, by = me, hit = box, dirX = box.radial ? Sign(o.x - me.x) : me.face, scale = scale, attack = me.act });
                     }
                 }
             }
         }
 
-        void MoveShots(double now, double h)
+        /// <summary>
+        /// Applies the contacts of a sub-step together, each judged against the state before any of them, so
+        /// mirrored hits trade (resolveContacts in the rules: summed damage, strongest hit sets knockback, hit
+        /// stun and credit, a landed hit outweighs blocks, a hit attacker loses its own move effects).
+        /// </summary>
+        void ResolveContacts(double now)
         {
-            var list = InPlay();
+            var list = contacts; int n = list.Count;
+            if (n == 0) return;
+            var outcome = new string[n];
+            var total = new Dictionary<Brawler, double>();
+            for (int i = 0; i < n; i++)
+            {
+                var c = list[i];
+                if (c.o == null) { outcome[i] = ""; continue; }
+                outcome[i] = c.o.act == "parry" && now - c.o.actAt < 160 ? "parry"
+                    : (c.o.act == "block" && !LowAttack(c.attack)) || (c.o.act == "blockLow" && !HighAttack(c.attack)) ? "block" : "land";
+                if (outcome[i] == "land") total[c.o] = (total.TryGetValue(c.o, out double sum) ? sum : 0) + Round(c.hit.dmg * c.scale);
+            }
+            var kb = new double[n];
+            var best = new Dictionary<Brawler, int>(); var credit = new Dictionary<Brawler, int>(); var guard = new Dictionary<Brawler, int>();
+            var struck = new List<Brawler>();
+            for (int i = 0; i < n; i++)
+            {
+                var c = list[i];
+                if (c.o == null) continue;
+                if (outcome[i] == "block" && (!guard.TryGetValue(c.o, out int g) || c.hit.dmg * c.scale > list[g].hit.dmg * list[g].scale)) guard[c.o] = i;
+                if (outcome[i] != "land") continue;
+                kb[i] = (c.hit.@base + c.hit.grow * Math.Min(999, c.o.dmg + total[c.o])) * (c.scale > 1 ? 1 + (c.scale - 1) * .6 : 1);
+                if (!best.TryGetValue(c.o, out int b)) { best[c.o] = i; struck.Add(c.o); }
+                else if (kb[i] > kb[b]) best[c.o] = i;
+                if (c.by != null && (!credit.TryGetValue(c.o, out int cr) || kb[i] > kb[cr])) credit[c.o] = i;
+            }
+            // The attackers first: a shoulder charge stops on the fighters it meets, a stomp bounces off.
+            for (int i = 0; i < n; i++)
+            {
+                var c = list[i];
+                if (c.o == null || outcome[i] != "land" || c.by == null) continue;
+                if (c.attack == "rempler") c.by.vx *= .3;
+                if (c.attack == "stampfer") { c.by.vy = 6; EndAct(c.by); }
+            }
+            // Events in contact order; blocks and parries.
+            var broke = new HashSet<Brawler>();
+            for (int i = 0; i < n; i++)
+            {
+                var c = list[i];
+                if (c.o == null) { Emit("boom", ""); continue; }
+                var o = c.o;
+                if (outcome[i] == "parry") { Emit("block", "", o.id); continue; }
+                if (outcome[i] == "block")
+                {
+                    o.shield -= c.hit.dmg * c.scale * ShieldCost;
+                    if (!best.ContainsKey(o) && guard[o] == i) o.vx = c.dirX * 3;
+                    if (o.shield > 0) { Emit("block", "", o.id); continue; }
+                    o.shield = 0;
+                    if (!broke.Add(o)) continue;
+                    if (!best.ContainsKey(o)) StartAct(o, "broken", now);
+                    Emit("break", "Schild gebrochen!", o.id);
+                    continue;
+                }
+                if (c.by != null) c.by.dealt += (int)Round(c.hit.dmg * c.scale);
+                Emit(kb[i] >= 15 ? "bighit" : "hit", "", o.id);
+            }
+            foreach (var o in struck)
+            {
+                int i = best[o]; var c = list[i]; double k = kb[i];
+                double angle = c.hit.angle;
+                if (angle < 0 && o.ground >= 0) angle = 70;
+                o.dmg = Math.Min(999, o.dmg + total[o]);
+                o.vx = Math.Cos(angle * Deg) * k * c.dirX; o.vy = Math.Sin(angle * Deg) * k;
+                if (o.ground >= 0 && o.vy > 0) o.ground = -1;
+                if (o.ledge != 0) { o.ledge = 0; o.ground = -1; o.ledgeBlock = now + 300; }
+                o.hitUntil = now + HitstunBase + k * HitstunPerKb;
+                o.tumble = k >= TumbleKb;
+                EndAct(o); o.helpless = false; o.upUsed = false; o.sideUsed = false; o.queue.Clear();
+                if (credit.TryGetValue(o, out int cr)) { o.lastHitBy = list[cr].by.id; o.lastHitAt = now; }
+            }
+        }
+
+        /// <summary>Moves projectiles; their contacts join the sub-step's list (a thrown item drops where it hits).</summary>
+        void MoveShots(List<Brawler> list, double now, double h)
+        {
             var keep = new List<FightShot>();
             foreach (var shot in shots)
             {
@@ -620,9 +679,8 @@ namespace GSG.Fight
                     {
                         if ((o.id == shot.owner && now - shot.born < 400) || Invulnerable(o, now) || !Touches(o, shot.x, shot.y, def.r)) continue;
                         if (shot.kind == "bomb") { Explode(shot, list, now); isGone = true; break; }
-                        var owner = ById(shot.owner);
                         double dir = shot.vx != 0 ? shot.vx : o.x - shot.x;
-                        Strike(owner, o, def.hit, Sign(dir), 1, now);
+                        contacts.Add(new Contact { o = o, by = ById(shot.owner), hit = def.hit, dirX = Sign(dir), scale = 1 });
                         if (shot.kind == "thrown") DropItem(shot, shot.x, now);
                         isGone = true; break;
                     }
@@ -640,9 +698,9 @@ namespace GSG.Fight
             {
                 if (Invulnerable(o, now) || !Touches(o, shot.x, shot.y, Shots["bomb"].radius)) continue;
                 double d = o.x - shot.x;
-                Strike(o.id == shot.owner ? null : owner, o, Shots["bomb"].hit, Sign(d != 0 ? d : 1), 1, now);
+                contacts.Add(new Contact { o = o, by = o.id == shot.owner ? null : owner, hit = Shots["bomb"].hit, dirX = Sign(d != 0 ? d : 1), scale = 1 });
             }
-            Emit("boom", "");
+            contacts.Add(new Contact());
         }
 
         static double? LandingSurface(double x, double py, double y)
@@ -735,7 +793,7 @@ namespace GSG.Fight
             {
                 double now = time - dt * 1000 + (k + 1) * h * 1000;
                 if (endAt >= 0) continue;
-                for (int i = 0; i < players.Count; i++)
+                foreach (int i in order)
                 {
                     var me = players[i];
                     if (gone[i] || me.outAt >= 0) continue;
@@ -743,9 +801,13 @@ namespace GSG.Fight
                     MoveFighter(i, me, now, h);
                     CheckBlast(me, now);
                 }
-                Separate(InPlay().Where(me => me.ground >= 0).ToList(), h);
-                ResolveHits(now);
-                MoveShots(now, h);
+                var inPlay = InPlay();
+                Separate(inPlay.Where(me => me.ground >= 0).ToList(), h);
+                // Hits of this sub-step: first all contacts, then all at once.
+                contacts.Clear();
+                CollectMelee(inPlay, now);
+                MoveShots(inPlay, now, h);
+                ResolveContacts(now);
                 MoveItems(now, h);
                 if (now >= nextItem) SpawnItem(now);
             }

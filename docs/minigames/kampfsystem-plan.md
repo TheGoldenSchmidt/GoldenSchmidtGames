@@ -91,8 +91,8 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | ID | Paket | Abhängig | Status | Entscheidungen/Freigaben | Unity | PR/Nachweis |
 |---|---|---|---|---|---|---|
 | K00 | Baseline und Klärung | – | IMPLEMENTED_UNVERIFIED | A1–A6 entschieden; F1–F3 erteilt, F3 umgesetzt | – | Baseline `43a8424`, Prüfläufe: [Ist-Analyse 9](kampfsystem-audit.md#9-tests-und-abdeckung); Geräte zurückgestellt |
-| K01 | Charakterisierung und Prüfharness | K00 | VERIFIED | A4 entschieden, F2 erteilt und umgesetzt | – | Prüfungen in `test:rules`, C#-Abgleich in CI; Befunde für K02 im [Paketstand](#k01--charakterisierung-und-prüfharness) |
-| K02 | Fairness und Eingabetransport | K01 | TODO | A3 | U1 | |
+| K01 | Charakterisierung und Prüfharness | K00 | VERIFIED | A4 entschieden, F2 erteilt und umgesetzt | – | [#110](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/110); Prüfungen in `test:rules`, C#-Abgleich in CI; Befunde für K02 im [Paketstand](#k01--charakterisierung-und-prüfharness) |
+| K02 | Fairness und Eingabetransport | K01 | IMPLEMENTED_UNVERIFIED | A3 | U1 | [Paketstand](#k02--fairness-und-eingabetransport); zwei Handys offen |
 | K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | TODO | – | U1 | |
 | K04 | Trainings- und Debugmodus (Entwickler) | K03 | TODO | F1 erteilt | U1/U2 | |
 | K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | TODO | A5, B1, B8 | U2 | |
@@ -194,11 +194,29 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Dateien:** `shared/matches/schulterkampf.ts`, `goldenKombat.ts`, `src/matches/MatchStage.tsx`, `src/screens/PartyGameScreen.tsx`, `unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs`, `Kombat/KombatSim.cs`, Tests/Fixtures, `docs/minigames/konzept.md`, `backlog.md`.
 - **Wiederverwendung:** `hitIds`, Projektil-Zusammenstoß, K01-Harness, `usedN`-Bestätigung (wie Unity-Vorhersage).
 - **Technische Anforderungen:** Ergebnis unabhängig von der Spielerreihenfolge; deterministisch; JSON-Neustart unverändert; keine Protokoll- oder `roomCore`-Änderung.
-- **Risiken:** mehr Trades verschieben Balance; Sonderfälle bei letzten Leben/Rundenende; zweiter Befehl +30 ms; bis U1 abweichende Unity-Vorhersage → nur mit U1 mergen.
+- **Risiken:** mehr Trades verschieben Balance; Sonderfälle bei letzten Leben/Rundenende; ein anderer zweiter Befehl wartet eine Bestätigungsrunde; bis U1 abweichende Unity-Vorhersage → nur mit U1 mergen.
 - **Abnahme:** Permutationstests grün; Sprung + Block in < 30 ms ergibt Sprung, Block; Netz-Harness: kein verfälschter Befehlswert bei 0–250 ms, Jitter 50 ms, Verlust 0–3 % (Verlust nur verzögert); TS = C#.
 - **Prüfungen:** `test:rules`, `test:online`, Spuren + `dotnet`, `npm run build` + Playwright-Kampffälle, U1 + `unity-match.spec.ts`-Kampffälle; manuell zwei Handys mit gleichzeitigen Angriffen.
 - **Nutzerentscheidungen:** A3.
 - **DoD:** mit U1 gemergt; Konzept nachgeführt; `VERIFIED` inkl. Handyvermerk.
+- **Stand:** `IMPLEMENTED_UNVERIFIED`; offen ist die Prüfung mit zwei Handys und gleichzeitigen Angriffen.
+  - **Trefferauflösung:** Beide Module und beide C#-Ports gehen die Spieler je Teilschritt nach ID durch (Ordinalvergleich, in C# `StringComparer.Ordinal`). Nahkampf, Geschosse und Explosionen werden erst gesammelt, dann gegen den Stand davor gewertet (Parade, Block, Treffer) und gemeinsam angewendet.
+    - Schulterkampf: Der Schaden je Ziel wird summiert. Der stärkste Rückstoß bestimmt Flug, Winkel, Trefferstarre und K.o.-Gutschrift. Das Schild verliert in Kontaktreihenfolge; Rückstoß aus Block und Schildbruch gibt es nur ohne gleichzeitigen Treffer.
+    - Golden Kombat: Würfe kommen vor den Schlägen desselben Teilschritts; gegenseitige Würfe treffen beide, ein Wurf geht einem gleichzeitigen Schlag vor. Das K.o. wird einmal am Ende geprüft, ein Doppel-K.o. ist eine Runde ohne Sieger (A3). Folgetreffer (`link`) beginnen erst nach den früheren Fenstern ihres Zugs (Datenprüfung); sonst kämen sie einen Teilschritt später.
+  - **Befehle:** `releaseCommands` in `src/matches/controlSend.ts` hält einen anderen Befehlswert zurück, bis die eigene Sicht die vorigen bestätigt (`usedN`). Verwerfen scheidet aus, weil die Unity-Vorhersage Tipps über `usedN` abzählt. „Nächster Befehl im Folgepaket“ reicht nicht: Der Raum weist Pakete unter 25 ms ab, dann kämen wieder zwei Befehle mit einem Wert an. Ein wartendes zuverlässiges Paket bleibt zuverlässig, auch wenn ein volatiles es ersetzt (`keepReliable`, Kampf- und Raumansicht). Unity-HUD-Befehle nehmen denselben Weg.
+  - **Tests:** Familie „gleichzeitig“ mit Trade, Dreifachtreffer, gleichzeitigem Ausscheiden, Doppel-K.o., gegenseitigem Wurf, Wurf vor Schlag und zwei Befehlen nacheinander. Jedes Szenario läuft zusätzlich mit umgekehrter und, ab drei Spielern, rotierter Spielerliste und muss dasselbe Ergebnis liefern. Mutationsnachweis (nicht committet): Verarbeitung in Beitrittsreihenfolge lässt diese Prüfung in sieben Szenarien scheitern. TS = C# (4078 und 5426 Schritte).
+  - **Netz-Harness** (je 4 Geräte, Schulterkampf voll):
+
+    | Netz | Ankunft Median / P95 | Abgewiesen unter 25 ms | Zurückgehaltene Befehle (Median / max) | Verfälscht / ungesichert |
+    |---|---|---|---|---|
+    | WLAN | 27 / 98 ms | 30 von 1214 Paketen | 16 (53 / 101 ms) | 0 / 0 |
+    | Mobilfunk | 106 / 320 ms | 140 von 1218 Paketen | 49 (171 / 615 ms) | 0 / 0 |
+    | Handy-Host + 3 Mobilfunk | 101 / 289 ms | 105 von 1195 Paketen | 34 (189 / 398 ms) | 0 / 0 |
+
+    - Der P95 im Mobilfunk steigt gegenüber K01 (182 ms), weil zurückgehaltene Befehle mitzählen.
+    - Abnahmebereich 0–250 ms, Jitter 50 ms, Verlust 0 und 3 %: 1417 Tipps, keiner verloren, keiner verfälscht. Die Wartezeit wächst mit der Laufzeit: bei 0 ms Median 53 ms, bei 100 ms 258 ms, bei 250 ms 572 ms (max 2,1 s bei mehreren verschiedenen Befehlen in Folge).
+  - **Schritt 5 nicht umgesetzt:** Drücke zählen weiter ab dem Takt nach ihrer Ankunft. Eine Platzierung auf den Ankunfts-Teilschritt brächte 0–50 ms mehr Verzögerung und ließe den Handy-Host mit 0 ms Weg gleichzeitige Drücke häufiger gewinnen. Seit BF1 behoben ist, ergeben Drücke im selben Takt Trades statt eines Reihenfolgevorteils.
+  - **Folge für K14:** Eine Befehlsliste je Paket (F4) würde die Wartezeit aufheben.
 
 ### K03 — Eine Datenquelle und gemeinsame Bausteine
 

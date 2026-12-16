@@ -47,8 +47,10 @@
  "sk-ko-ohne-gutschrift": {"steps":2,"every":10,"hashes":["9eeefe9d17a0"]},
  "sk-ausgeschieden-sieger": {"steps":31,"every":10,"hashes":["799e026be3f4","1b0185d859bd","d1d074a6610b","5ad4df4304a9"]},
  "sk-pool-zeitlimit": {"steps":3040,"every":152,"hashes":["dbfb942f5e17","09f985b329c7","07d2337b0297","1084a76ca928","824618b20f19","9c8a7fb75902","b2d6d38d19aa","28c9b342bace","d69af6ffbe45","bcf400048f05","dcb878c90885","1ca96f0680c9","b20b2caccdba","217bc56a9c36","d86659f86ad9","384be92b29b8","d56f63d1824b","4bd454e3d452","dc84ee32e371","76bdec98a520"]},
- "sk-bf1-spiegel": {"steps":8,"every":10,"hashes":["b1422785ea25"]},
- "sk-bf2-zwei-befehle": {"steps":6,"every":10,"hashes":["62eacb770a19"]},
+ "sk-trade-spiegel": {"steps":8,"every":10,"hashes":["1693796ed01b"]},
+ "sk-dreifach": {"steps":8,"every":10,"hashes":["406d0e53cbd3"]},
+ "sk-doppel-aus": {"steps":77,"every":10,"hashes":["7f15ae3f7184","b2ab7ce10e4c","2d40ca778f4b","b088c13c71fb","eaa6c822c1dc","6cd5b088eead","9435910118fa","41c70888d5f1"]},
+ "sk-befehle-nacheinander": {"steps":8,"every":10,"hashes":["4b598a8b1991"]},
  "gk-wahl-zufall": {"steps":350,"every":18,"hashes":["680c23461f6b","62c9d827a465","eb8a8a85e183","e206ba42e03f","7c97c1c161e1","0ffccbd975f8","1c6650f584c4","3a0c099cd465","27b3cc5b89b7","e9bd56b9bc21","78cecc9520ec","94ab520c3b63","2f66b900668d","359a12eb8882","c97a56fc7a24","24e0b732817f","35dbfcfd4dd0","2dac2755e065","961e7488199c","bf128372fd16"]},
  "gk-wahl-fest": {"steps":12,"every":10,"hashes":["49dbba0d0ac7","a8584d95da97"]},
  "gk-goldkette": {"steps":101,"every":10,"hashes":["a6f247718871","18f5da1584fc","ce929d4880ea","78220766146b","33f943c668e9","84d7da82ff8e","3a440461b01b","140356eedc2f","aadd12754ad8","6a266896e59b","3c758ab48a90"]},
@@ -93,6 +95,9 @@
  "gk-rutsch": {"steps":101,"every":10,"hashes":["ee28ce43c336","382d64e18bdb","e6bb0813b72c","13af3f89bd9c","c16626146ce2","887344aee052","3a9bb0248ea2","29e936233b45","9fd3f8842f28","a52f45c71d10","38eeabb43f8e"]},
  "gk-abbruch": {"steps":97,"every":10,"hashes":["a6f247718871","18f5da1584fc","ce929d4880ea","78220766146b","33f943c668e9","84d7da82ff8e","3a440461b01b","2b0986544075","fe59b54316e0","e0a5456b2721"]},
  "gk-kein-abbruch-ins-leere": {"steps":97,"every":10,"hashes":["a6f247718871","18f5da1584fc","ce929d4880ea","78220766146b","33f943c668e9","84d7da82ff8e","3a440461b01b","5daaa694c01d","6a2b906d253d","a27a3236c161"]},
- "gk-bf1-spiegel": {"steps":87,"every":10,"hashes":["cfeb6b17c367","dad558a76299","4a7b3bd1d8a1","efd259fd6c97","4bdace444094","d70866e53d26","3ccc81c0b2cd","da68f9148d3d","493e4227c548"]},
- "gk-bf2-zwei-befehle": {"steps":93,"every":10,"hashes":["a6f247718871","18f5da1584fc","ce929d4880ea","78220766146b","33f943c668e9","84d7da82ff8e","3a440461b01b","f8ba4745f66b","c193fbd3d608","61dd24355d13"]}
+ "gk-trade-spiegel": {"steps":87,"every":10,"hashes":["cfeb6b17c367","dad558a76299","4a7b3bd1d8a1","efd259fd6c97","4bdace444094","d70866e53d26","3ccc81c0b2cd","270f5127e89a","74d7cfd45239"]},
+ "gk-doppel-ko": {"steps":89,"every":10,"hashes":["cfeb6b17c367","dad558a76299","4a7b3bd1d8a1","efd259fd6c97","4bdace444094","d70866e53d26","3ccc81c0b2cd","c8f7715bb53b","6b003eb2d040"]},
+ "gk-wurf-gegenseitig": {"steps":95,"every":10,"hashes":["cfeb6b17c367","dad558a76299","4a7b3bd1d8a1","efd259fd6c97","4bdace444094","d70866e53d26","3ccc81c0b2cd","89c884616954","3c8162a85570","dba48ee441b3"]},
+ "gk-wurf-vor-schlag": {"steps":95,"every":10,"hashes":["cfeb6b17c367","dad558a76299","4a7b3bd1d8a1","efd259fd6c97","4bdace444094","d70866e53d26","3ccc81c0b2cd","6efea1509fd8","ebc7ca7aed2a","e26e0301b269"]},
+ "gk-befehle-nacheinander": {"steps":93,"every":10,"hashes":["a6f247718871","18f5da1584fc","ce929d4880ea","78220766146b","33f943c668e9","84d7da82ff8e","3a440461b01b","c64f74e7eef0","8e275086e8ac","e3e47d3196c9"]}
 }}
