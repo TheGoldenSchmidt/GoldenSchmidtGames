@@ -20,7 +20,7 @@ import { PartyMini } from "../components/PartyMini";
 import { MiniLookSettings } from "../components/MiniLookSettings";
 import { UnityMatchHost } from "../components/UnityMatchHost";
 import { hasUnityMatch, unityRelay } from "../unityMatch";
-import { prefetchUnityBuild } from "../unityPrefetch";
+import { canWarmUnity, prefetchUnityBuild } from "../unityPrefetch";
 import { miniPool } from "../../shared/minigameCatalog";
 import { defaultLook } from "../../shared/minigameLooks";
 import { preloadMatchWorld } from "../matches/registry";
@@ -110,11 +110,18 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   if(!game)return <main className="page"><p>{getGame(room.config.gameId).name} wird geladen …</p><button onClick={onExit}>Zurück</button></main>;
   const g=game,p=activePartyPlayer(g),viewer=profile.id;
   const projected=g,own=g.players.find(q=>q.id===viewer)!,canAct=p.id===profile.id,host=room.hostId===profile.id;
-  // The Unity frame starts loading with the first minigame that uses Unity and then stays for the whole match.
+  // The Unity frame starts loading with the first minigame that uses Unity (or earlier, see warm start) and then stays for the whole match.
   const [unityHost,setUnityHost]=useState(false);
   useEffect(()=>{if(g.mini?.look?.renderer==="unity"||g.mini?.look?.renderer==="unity-host")setUnityHost(true);},[g.mini?.look?.renderer]);
   // Until then, the board phase quietly warms the browser cache with the build when the draw can bring a Unity minigame.
-  useEffect(()=>{if(!unityHost&&BOARD_PHASES.includes(g.phase)&&webglAvailable()&&miniPool(g.players.length,g.options.classic??true).some(id=>hasUnityMatch(id)&&defaultLook(id)?.renderer==="unity"))prefetchUnityBuild();},[g.phase,unityHost]);
+  // Warm start: once cached, the engine starts hidden on the board and parks itself, so the intro needs no loading time
+  // (not next to the Unity test board, not on phones with little memory).
+  useEffect(()=>{
+    if(unityHost||!BOARD_PHASES.includes(g.phase)||!webglAvailable()||!miniPool(g.players.length,g.options.classic??true).some(id=>hasUnityMatch(id)&&defaultLook(id)?.renderer==="unity"))return;
+    let live=true;
+    void prefetchUnityBuild().then(()=>{if(live&&!unityBoard&&canWarmUnity())setUnityHost(true);});
+    return ()=>{live=false;};
+  },[g.phase,unityHost]);
   const m=projected.mini,standings=partyStanding(g),busy=pending;
   const competition=g.competition;
   // Practice round started by the host: same game, look and players; nothing counts.

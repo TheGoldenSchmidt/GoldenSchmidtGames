@@ -44,7 +44,12 @@ class UnityStage {
   post(payload: object) { this.frame?.contentWindow?.postMessage({ source: "gsg-app", payload }, window.location.origin); }
   listen(listener: Listener) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   receive(message: UnityMessage) {
-    if (message.type === "ready") this.ready = true;
+    if (message.type === "ready") {
+      this.ready = true;
+      // Ready while hidden (warm start on the board, intro, fresh frame after a lost context): park it
+      // (frame rate 4, then the boot script pauses the main loop) until a match sends "setup".
+      if (!this.shown) this.post({ type: "idle" });
+    }
     const lost = message.type === "error" && message.kind === "context";
     if (lost) this.ready = false;
     // Listeners first: a running match falls back to its web view at once.
@@ -59,7 +64,8 @@ class UnityStage {
     if (++this.reloads > MAX_CONTEXT_RELOADS) { this.broken = true; return; }
     try { this.frame?.contentWindow?.location.reload(); } catch { if (this.frame) this.frame.src = this.frame.src; }
   }
-  show(on: boolean) { this.frame?.parentElement?.classList.toggle("is-shown", on); if (!on) { this.interactive(false); this.landscape(false); } }
+  private shown = false;
+  show(on: boolean) { this.shown = on; this.frame?.parentElement?.classList.toggle("is-shown", on); if (!on) { this.interactive(false); this.landscape(false); } }
   /** Held sideways (Super Schulterkampf, Golden Kombat): in portrait the frame turns by 90° like the app's match stage. */
   landscape(on: boolean) { this.frame?.parentElement?.classList.toggle("is-landscape", on); }
   /** Unity's own HUD takes the touches (the app layer above lets them through). */

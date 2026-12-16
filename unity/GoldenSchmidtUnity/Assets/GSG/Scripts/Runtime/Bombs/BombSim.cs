@@ -28,7 +28,7 @@ namespace GSG.Bombs
     {
         public const int Cols = 11, Rows = 15;
         public const float Fuse = 2000f, FlameMs = 500f, MoveMs = 260f, MinMoveMs = 160f, SpeedStep = 30f, InvulnMs = 1500f, RoundMax = 40000f, ShrinkAfter = 25000f,
-            ShrinkEvery = 350f, Pause = 2800f, Knockout = 2f, RoundWin = 3f, DropChance = 0.32f, CrateFill = 0.62f, SuddenMax = 30000f, SuddenShrink = 8000f, KickStepMs = 90f;
+            ShrinkEvery = 350f, Pause = 2800f, Knockout = 2f, RoundWin = 3f, DropChance = 0.32f, CrateFill = 0.62f, SuddenMax = 30000f, SuddenShrink = 8000f, KickStepMs = 90f, Assist = 0.3f;
         public const int Lives = 2, Range = 2, RoundsTotal = 2;
         public static readonly (int dx, int dy)[] Dir4 = { (0, -1), (1, 0), (0, 1), (-1, 0) };
         static readonly (int x, int y)[] Spawns = { (1, 1), (9, 13), (9, 1), (1, 13), (1, 7), (9, 7) };
@@ -175,7 +175,10 @@ namespace GSG.Bombs
         void Move(Bomber b, Vector2 input, float dt)
         {
             float moveMs = Mathf.Max(MinMoveMs, MoveMs - b.speed * SpeedStep);
-            int wanted = input.magnitude < 0.35f ? -1 : Mathf.Abs(input.x) > Mathf.Abs(input.y) ? (input.x > 0f ? 1 : 3) : (input.y > 0f ? 2 : 0);
+            bool held = input.magnitude >= 0.35f, horizontal = Mathf.Abs(input.x) > Mathf.Abs(input.y);
+            int wanted = !held ? -1 : horizontal ? (input.x > 0f ? 1 : 3) : (input.y > 0f ? 2 : 0);
+            // Corner assist (bombArena.ts): a blocked main direction falls back to the side direction of the stick.
+            int side = !held ? -1 : horizontal ? (Mathf.Abs(input.y) >= Assist ? (input.y > 0f ? 2 : 0) : -1) : (Mathf.Abs(input.x) >= Assist ? (input.x > 0f ? 1 : 3) : -1);
             bool Free(int x, int y) => At(x, y) == '0' && !bombs.Any(o => o.x == x && o.y == y && !o.passFor.Contains(b.seat)) && !Occupied(x, y, b);
             float budget = dt * 1000f / moveMs;
             for (int guard = 0; guard < 3 && budget > 1e-6f; guard++)
@@ -207,7 +210,8 @@ namespace GSG.Bombs
                 int nx = b.cx + Dir4[wanted].dx, ny = b.cy + Dir4[wanted].dy;
                 if (Free(nx, ny)) { b.tx = nx; b.ty = ny; continue; }
                 var bomb = bombs.FirstOrDefault(o => o.x == nx && o.y == ny);
-                if (bomb != null && b.kick && !bomb.sliding) { bomb.sliding = true; bomb.sdx = Dir4[wanted].dx; bomb.sdy = Dir4[wanted].dy; bomb.next = time + KickStepMs; Emit("kick", b.seat); }
+                if (bomb != null && b.kick && !bomb.sliding) { bomb.sliding = true; bomb.sdx = Dir4[wanted].dx; bomb.sdy = Dir4[wanted].dy; bomb.next = time + KickStepMs; Emit("kick", b.seat); break; }
+                if (side >= 0 && Free(b.cx + Dir4[side].dx, b.cy + Dir4[side].dy)) { b.dir = side; b.tx = b.cx + Dir4[side].dx; b.ty = b.cy + Dir4[side].dy; continue; }
                 break;
             }
             foreach (var bomb in bombs)
