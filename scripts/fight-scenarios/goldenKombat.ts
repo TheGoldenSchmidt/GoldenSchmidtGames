@@ -1,0 +1,137 @@
+/** Golden Kombat scenarios: one family per rule area, the known defects marked with `known`. */
+import assert from "node:assert/strict";
+import { GK, GK_CMD, type Faction } from "../../shared/matches/goldenKombat";
+import { DOWN, LEFT, NEUTRAL, RIGHT, actsOf, command, eventsOf, final, hold, most, series, tapA, tapB } from "./helpers";
+import type { PutValue, Scenario } from "./runner";
+
+const { special: SPECIAL, super: SUPER, throw: THROW, block: BLOCK, garde: GARDE, schatten: SCHATTEN } = GK_CMD;
+/** Both on the floor: p0 at x0 looking right, p1 at x1 looking left. */
+const at = (x0: number, x1: number, a: Record<string, PutValue> = {}, b: Record<string, PutValue> = {}) => ({ 0: { x: x0, face: 1, ...a }, 1: { x: x1, face: -1, ...b } });
+const GG: [Faction, Faction] = ["garde", "garde"], GS: [Faction, Faction] = ["garde", "schatten"], SG: [Faction, Faction] = ["schatten", "garde"];
+const gk = (sc: Omit<Scenario, "game" | "factions"> & { factions?: [Faction, Faction] | null }): Scenario =>
+  ({ game: "goldenkombat", ...sc, factions: sc.factions === null ? undefined : sc.factions ?? GS });
+const hp = (r: Parameters<Scenario["check"]>[0], i: number) => final(r, i).hp as number;
+/** The deciding round is won: p0 needs one more round, p1 falls to the next hit. */
+const decider = (x1 = 1, a: Record<string, PutValue> = {}) => at(0, x1, { rounds: 1, ...a }, { hp: 3 });
+
+export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
+  // ---- Fraktionswahl
+  gk({ id: "gk-wahl-zufall", family: "wahl", title: "Ohne Wahl entscheidet nach 15 s der Zufall", factions: null, cues: [], ms: GK.selectMs + GK.vsMs + 500,
+    check: r => { assert.ok(final(r, 0).faction && final(r, 1).faction); assert.equal(r.s.game.phase, "intro"); assert.equal(eventsOf(r, "vs").length, 1); } }),
+  gk({ id: "gk-wahl-fest", family: "wahl", title: "Die erste Wahl gilt; Angriffe in der Wahl verpuffen", factions: null,
+    cues: [command(0, 0, SCHATTEN), command(100, 0, GARDE), tapA(200, 0), command(300, 1, GARDE)], ms: 600,
+    check: r => { assert.equal(final(r, 0).faction, "schatten"); assert.equal(final(r, 1).faction, "garde"); assert.equal(r.s.game.phase, "vs"); assert.deepEqual(actsOf(r, 0), []); } }),
+
+  // ---- Ketten beider Fraktionen
+  gk({ id: "gk-goldkette", family: "kette", title: "Garde: Schlag, Schlag, Tritt (Goldkette)", put: at(0, 1), cues: [tapA(0, 0), tapA(150, 0), tapB(300, 0)], ms: 1200,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gS1", "gS2", "gK3"]); assert.equal(hp(r, 1), 83); assert.deepEqual(eventsOf(r, "combo", 0).map(e => e.text), ["Goldkette"]); } }),
+  gk({ id: "gk-kronenbrecher", family: "kette", title: "Garde: Tritt, Tritt, Schlag (Kronenbrecher) schleudert hoch", put: at(0, 1), cues: [tapB(0, 0), tapB(150, 0), tapA(350, 0)], ms: 1500,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gT1", "gT2", "gS3"]); assert.ok(series(r, 1).some(me => me.stun === "air")); assert.equal(eventsOf(r, "combo", 0)[0]?.text, "Kronenbrecher"); } }),
+  gk({ id: "gk-hammerfaust", family: "kette", title: "Garde: vor + Schlag, Schlag (Hammerfaust)", put: at(0, 1.2), cues: [tapA(0, 0, RIGHT), tapA(350, 0)], ms: 1200,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gFS", "gFS2"]); assert.equal(hp(r, 1), 83); } }),
+  gk({ id: "gk-schattenwirbel", family: "kette", title: "Schatten: Schlag, Tritt, Schlag, Tritt (Schattenwirbel)", factions: SG, put: at(0, 1),
+    cues: [tapA(0, 0), tapB(100, 0), tapA(250, 0), tapB(400, 0)], ms: 1400,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["sS1", "sK2", "sS4", "sK5"]); assert.equal(eventsOf(r, "combo", 0)[0]?.text, "Schattenwirbel"); } }),
+  gk({ id: "gk-rauchstoss", family: "kette", title: "Schatten: Schlag, Schlag, Schlag (Rauchstoß)", factions: SG, put: at(0, 1), cues: [tapA(0, 0), tapA(100, 0), tapA(250, 0)], ms: 1000,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["sS1", "sS2", "sS3"]); assert.equal(eventsOf(r, "combo", 0)[0]?.text, "Rauchstoß"); } }),
+  gk({ id: "gk-nachtsichel", family: "kette", title: "Schatten: zurück + Tritt, Tritt (Nachtsichel)", factions: SG, put: at(0, 1.1), cues: [tapB(0, 0, LEFT), tapB(200, 0)], ms: 1200,
+    check: r => assert.deepEqual(actsOf(r, 0), ["sBT", "sBT2"]) }),
+  gk({ id: "gk-aufwaertshaken", family: "kette", title: "Runter + Schlag: Aufwärtshaken schleudert hoch", put: at(0, 1), cues: [tapA(0, 0, DOWN)], ms: 1500,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gDS"]); assert.equal(hp(r, 1), 87); assert.ok(most(r, 1, "y") > 2); } }),
+  gk({ id: "gk-fussfeger", family: "kette", title: "Runter + Tritt: Fußfeger wirft um", put: at(0, 1), cues: [tapB(0, 0, DOWN)], ms: 1200,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gDT"]); assert.equal(hp(r, 1), 92); assert.equal(eventsOf(r, "down", 1).length, 1); } }),
+
+  // ---- Deckungshöhen
+  gk({ id: "gk-block-hoch", family: "deckung", title: "Stehender Block hält hohe Schläge", put: at(0, 1), cues: [hold(0, 1, { ha: true }), tapA(0, 0)], ms: 500,
+    check: r => { assert.equal(hp(r, 1), 100); assert.equal(eventsOf(r, "block", 1).length, 1); } }),
+  gk({ id: "gk-tief-gegen-stehend", family: "deckung", title: "Tiefer Tritt trifft den stehenden Block", put: at(0, 1), cues: [hold(0, 1, { ha: true }), tapB(0, 0, DOWN)], ms: 900,
+    check: r => assert.equal(hp(r, 1), 92) }),
+  gk({ id: "gk-tief-gegen-geduckt", family: "deckung", title: "Geduckter Block hält tiefe Tritte", put: at(0, 1), cues: [hold(0, 1, { ha: true, y: 1 }), tapB(0, 0, DOWN)], ms: 900,
+    check: r => { assert.equal(hp(r, 1), 100); assert.equal(eventsOf(r, "block", 1).length, 1); } }),
+  gk({ id: "gk-ueberkopf-gegen-geduckt", family: "deckung", title: "Überkopf trifft den geduckten Block", put: at(0, 1.2), cues: [hold(0, 1, { ha: true, y: 1 }), tapA(0, 0, RIGHT)], ms: 800,
+    check: r => assert.equal(hp(r, 1), 91) }),
+  gk({ id: "gk-ueberkopf-gegen-stehend", family: "deckung", title: "Stehender Block hält Überkopf", put: at(0, 1.2), cues: [hold(0, 1, { ha: true }), tapA(0, 0, RIGHT)], ms: 800,
+    check: r => assert.equal(hp(r, 1), 100) }),
+  gk({ id: "gk-hoch-ueber-geduckt", family: "deckung", title: "Hoher Schlag geht über den Geduckten", put: at(0, 1), cues: [hold(0, 1, { y: 1 }), tapA(0, 0)], ms: 500,
+    check: r => { assert.equal(hp(r, 1), 100); assert.equal(eventsOf(r, "hit").length, 0); } }),
+  gk({ id: "gk-chip", family: "deckung", title: "Geblockter Kronensturz kostet etwas Energie", put: at(0, 1), cues: [hold(0, 1, { ha: true }), command(0, 0, SPECIAL, DOWN)], ms: 1200,
+    check: r => { assert.equal(hp(r, 1), 98); assert.equal(eventsOf(r, "block", 1).length, 1); } }),
+
+  // ---- Würfe
+  gk({ id: "gk-wurf-gegen-block", family: "wurf", title: "Wurf packt den Blockenden", put: at(0, 1), cues: [hold(0, 1, { ha: true }), command(0, 0, THROW)], ms: 1500,
+    check: r => { assert.equal(hp(r, 1), 88); assert.equal(eventsOf(r, "throw", 1).length, 1); } }),
+  gk({ id: "gk-wurf-ausser-reichweite", family: "wurf", title: "Wurf aus 2 m geht ins Leere", put: at(0, 2), cues: [command(0, 0, THROW)], ms: 800,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gThrow"]); assert.equal(hp(r, 1), 100); } }),
+  gk({ id: "gk-wurf-gegen-schild", family: "wurf", title: "Wurf schlägt den Goldschild", factions: GG, put: at(0, 1), cues: [command(0, 1, SPECIAL, RIGHT), command(50, 0, THROW)], ms: 1500,
+    check: r => { assert.equal(actsOf(r, 1)[0], "gSchild"); assert.equal(hp(r, 1), 88); assert.equal(eventsOf(r, "parry").length, 0); } }),
+
+  // ---- Super, Ausbrecher, Jonglage
+  gk({ id: "gk-super", family: "super", title: "Super bei voller Leiste: drei Treffer", put: at(0, 1, { meter: 100 }), cues: [command(0, 0, SUPER)], ms: 1600,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gSuper"]); assert.equal(eventsOf(r, "super", 0).length, 1); assert.equal(final(r, 0).meter, 0); assert.equal(hp(r, 1), 71); } }),
+  gk({ id: "gk-super-ohne-leiste", family: "super", title: "Ohne volle Leiste kein Super", put: at(0, 1, { meter: 99 }), cues: [command(0, 0, SUPER)], ms: 400,
+    check: r => { assert.deepEqual(actsOf(r, 0), []); assert.equal(final(r, 0).meter, 99); } }),
+  gk({ id: "gk-ausbrecher", family: "super", title: "Block-Tipp in der Kombo bricht aus und kostet die halbe Leiste", put: at(0, 1, {}, { meter: 60 }),
+    cues: [tapA(0, 0), tapA(150, 0), command(200, 1, BLOCK), tapB(300, 0)], ms: 1200,
+    check: r => { assert.equal(eventsOf(r, "breaker", 1).length, 1); assert.ok(!actsOf(r, 0).includes("gK3"), "Kette abgebrochen"); assert.ok(final(r, 1).meter < 60 - GK.breakerCost + 10); } }),
+  gk({ id: "gk-ausbrecher-ohne-leiste", family: "super", title: "Ohne halbe Leiste kein Ausbrecher", put: at(0, 1, {}, { meter: 40 }),
+    cues: [tapA(0, 0), tapA(150, 0), command(200, 1, BLOCK), tapB(300, 0)], ms: 1200,
+    check: r => { assert.equal(eventsOf(r, "breaker").length, 0); assert.deepEqual(actsOf(r, 0), ["gS1", "gS2", "gK3"]); } }),
+  gk({ id: "gk-jonglage", family: "super", title: "Jonglage: jeder Treffer in der Luft hebt weniger, Kombos skalieren", put: at(0, 1, {}, { stun: "air", ground: false, y: .8, vy: 4, juggle: 1, combo: 1 }),
+    cues: [tapA(0, 0), tapA(150, 0)], ms: 1200,
+    check: r => { assert.equal(most(r, 1, "juggle"), 3); assert.equal(hp(r, 1), 91); } }),
+
+  // ---- Runden und Zeit
+  gk({ id: "gk-runde-ko", family: "runde", title: "K.o. beendet die Runde, danach Runde 2", put: at(0, 1, {}, { hp: 4 }), cues: [tapA(0, 0)], ms: 3500,
+    check: r => { assert.equal(final(r, 0).rounds, 1); assert.equal(r.s.game.round, 2); assert.equal(r.s.game.phase, "intro"); assert.equal(hp(r, 1), 100); assert.equal(eventsOf(r, "ko", 1).length, 1); } }),
+  gk({ id: "gk-zeit", family: "runde", title: "Zeitablauf: mehr Energie gewinnt die Runde", put: at(-2, 2, { hp: 80 }, { hp: 90 }), putGame: { roundStart: start => start - GK.roundMs + 1000 }, cues: [], ms: 1500,
+    check: r => { assert.equal(r.s.game.roundWinner, "p1"); assert.equal(r.s.game.roundEnd, "time"); assert.equal(final(r, 1).rounds, 1); } }),
+  gk({ id: "gk-zeit-unentschieden", family: "runde", title: "Zeitablauf bei Gleichstand: Runde ohne Sieger", put: at(-2, 2, { hp: 70 }, { hp: 70 }), putGame: { roundStart: start => start - GK.roundMs + 1000 }, cues: [], ms: 1500,
+    check: r => { assert.equal(r.s.game.roundWinner, ""); assert.equal(final(r, 0).rounds + final(r, 1).rounds, 0); } }),
+  gk({ id: "gk-punkte-nach-runde-5", family: "runde", title: "Nach Runde 5 ohne Sieger entscheiden Runden, Energie, Schaden", put: at(-2, 2, { rounds: 1, hp: 60, dealt: 30 }, { rounds: 1, hp: 60, dealt: 20 }),
+    putGame: { round: 5, roundStart: start => start - GK.roundMs + 500 }, cues: [], ms: 6000,
+    check: r => { assert.equal(r.s.game.winner, "p0"); assert.equal(r.s.game.finisher, ""); assert.ok(r.s.done); } }),
+
+  // ---- FINISH IT und Fatality
+  gk({ id: "gk-fatality-garde", family: "finish", title: "Garde: vor, vor, runter + Schlag aus der Nähe", put: decider(),
+    cues: [tapA(0, 0), hold(600, 0, RIGHT), hold(650, 0, NEUTRAL), hold(700, 0, RIGHT), hold(750, 0, DOWN), tapA(800, 0)], ms: 8000,
+    check: r => { assert.equal(eventsOf(r, "finish", 0).length, 1); assert.ok(final(r, 0).fatality); assert.equal(r.s.game.finisher, "fatality"); assert.ok(r.s.done); } }),
+  gk({ id: "gk-fatality-falsche-folge", family: "finish", title: "Falsche Folge: normaler Schlag beendet den Kampf", put: decider(),
+    cues: [tapA(0, 0), hold(600, 0, RIGHT), hold(650, 0, DOWN), hold(700, 0, RIGHT), hold(750, 0, NEUTRAL), tapA(800, 0)], ms: 2000,
+    check: r => { assert.ok(!final(r, 0).fatality); assert.equal(r.s.game.finisher, "hit"); assert.equal(eventsOf(r, "finished").length, 1); } }),
+  gk({ id: "gk-fatality-falscher-abstand", family: "finish", title: "Richtige Folge im falschen Abstand: keine Fatality, die Zeit läuft ab", put: decider(),
+    cues: [tapA(0, 0), hold(500, 0, LEFT), hold(1500, 0, RIGHT), hold(1550, 0, NEUTRAL), hold(1600, 0, RIGHT), hold(1650, 0, DOWN), tapA(1700, 0)], ms: GK.finishMs + 1000,
+    check: r => { assert.ok(!final(r, 0).fatality); assert.equal(r.s.game.finisher, ""); assert.equal(r.s.game.phase, "end"); } }),
+  gk({ id: "gk-fatality-schatten", family: "finish", title: "Schatten: zurück, runter, zurück + Tritt aus der Ferne", factions: SG, put: decider(),
+    cues: [tapA(0, 0), hold(500, 0, LEFT), hold(1600, 0, DOWN), hold(1700, 0, LEFT), tapB(1800, 0)], ms: 2500,
+    check: r => { assert.ok(final(r, 0).fatality); assert.equal(r.s.game.phase, "fatality"); } }),
+
+  // ---- Spezialangriffe
+  gk({ id: "gk-taler", family: "spezial", title: "Goldtaler trifft auf Distanz", put: at(-2, 2), cues: [command(0, 0, SPECIAL)], ms: 1000,
+    check: r => { assert.equal(eventsOf(r, "shot", 0).length, 1); assert.equal(hp(r, 1), 92); assert.equal(r.s.game.shots.length, 0); } }),
+  gk({ id: "gk-taler-nur-einer", family: "spezial", title: "Nur ein eigenes Geschoss gleichzeitig", put: at(-2, 6), cues: [command(0, 0, SPECIAL), command(700, 0, SPECIAL)], ms: 1000,
+    check: r => assert.equal(actsOf(r, 0).filter(a => a === "gTaler").length, 1) }),
+  gk({ id: "gk-klinge", family: "spezial", title: "Schattenklinge trifft auf Distanz", factions: SG, put: at(-2, 2), cues: [command(0, 0, SPECIAL)], ms: 900,
+    check: r => assert.equal(hp(r, 1), 94) }),
+  gk({ id: "gk-clash", family: "spezial", title: "Zwei Geschosse heben sich auf", put: at(-3, 3), cues: [command(0, 0, SPECIAL), command(0, 1, SPECIAL)], ms: 1200,
+    check: r => { assert.equal(eventsOf(r, "clash").length, 1); assert.equal(hp(r, 0), 100); assert.equal(hp(r, 1), 100); } }),
+  gk({ id: "gk-sturz", family: "spezial", title: "Kronensturz steigt und schleudert hoch", put: at(0, 1), cues: [command(0, 0, SPECIAL, DOWN)], ms: 1400,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gSturz", "land"]); assert.equal(hp(r, 1), 88); } }),
+  gk({ id: "gk-schild-konter", family: "spezial", title: "Goldschild fängt den Schlag und kontert", put: at(0, 1), cues: [command(0, 0, SPECIAL, LEFT), tapA(100, 1)], ms: 1200,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gSchild", "gKonter"]); assert.equal(eventsOf(r, "parry", 0).length, 1); assert.equal(hp(r, 1), 88); assert.equal(hp(r, 0), 100); } }),
+  gk({ id: "gk-schild-gegen-klinge", family: "spezial", title: "Goldschild fängt ein Geschoss ohne Konter", put: at(0, 2.5), cues: [command(0, 0, SPECIAL, LEFT), command(0, 1, SPECIAL)], ms: 1000,
+    check: r => { assert.equal(eventsOf(r, "parry", 0).length, 1); assert.equal(hp(r, 0), 100); assert.equal(hp(r, 1), 100); } }),
+  gk({ id: "gk-schritt", family: "spezial", title: "Schattenschritt: Teleport hinter den Gegner, dann Treffer", factions: SG, put: at(0, 2), cues: [command(0, 0, SPECIAL, DOWN)], ms: 1000,
+    check: r => { assert.equal(eventsOf(r, "teleport", 0).length, 1); assert.ok(series(r, 0).some((me, i) => me.x > series(r, 1)[i].x)); assert.equal(hp(r, 1), 91); } }),
+  gk({ id: "gk-rutsch", family: "spezial", title: "Sichelrutsch: tiefer Rutschtritt", factions: SG, put: at(0, 2.5), cues: [command(0, 0, SPECIAL, LEFT)], ms: 1200,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["sRutsch"]); assert.equal(hp(r, 1), 92); } }),
+  gk({ id: "gk-abbruch", family: "spezial", title: "Getroffener Schlag lässt sich in den Taler abbrechen", put: at(0, 1), cues: [tapA(0, 0), command(100, 0, SPECIAL)], ms: 1000,
+    check: r => assert.deepEqual(actsOf(r, 0), ["gS1", "gTaler"]) }),
+  gk({ id: "gk-kein-abbruch-ins-leere", family: "spezial", title: "Ins Leere: der Taler wartet auf das Ende des Schlags", put: at(0, 3), cues: [tapA(0, 0), command(100, 0, SPECIAL)], ms: 1000,
+    check: r => assert.deepEqual(actsOf(r, 0), ["gS1"]) }),
+
+  // ---- Bekannte Fehler (K02 behebt sie; bis dahin halten die Szenarien das heutige Verhalten fest)
+  gk({ id: "gk-bf1-spiegel", family: "bekannt", title: "BF1: gespiegelte gleichzeitige Schläge treffen nur einseitig", known: "BF1", factions: GG, put: at(-.5, .5), cues: [tapA(0, 0), tapA(0, 1)], ms: 500,
+    check: r => { assert.equal(hp(r, 1), 96); assert.equal(hp(r, 0), 100, "BF1: der zweite Schlag fällt weg"); } }),
+  gk({ id: "gk-bf2-zwei-befehle", family: "bekannt", title: "BF2: Spezial und Wurf im selben Paket werden zwei Würfe", known: "BF2", put: at(0, 1), cues: [command(0, 0, [SPECIAL, THROW])], ms: 800,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gThrow"]); assert.equal(eventsOf(r, "shot").length, 0, "BF2: kein Taler"); } })
+];

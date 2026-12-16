@@ -31,7 +31,7 @@ Touch (Web: Stick + Tasten in src/matches/controls.tsx │ Unity: Hud.cs)
 - **Katalog**: `shared/games.ts` (Kacheln `schulterkampf` 2–6, `golden-kombat` genau 2), `shared/minigameModes.ts` (`TILE_MINIS`: Kachel → `schulterkampfvoll`/`goldenkombat`), `shared/minigameCatalog.ts`, `shared/minigameLooks.ts` (beide nur Ansicht „side“, Unity und Web).
 - **Web**: `src/matches/MatchStage.tsx`, `controls.tsx`, `client.ts`, `games/schulterkampf.tsx` (175), `games/goldenKombat.tsx` (1013, reines 2D-Canvas), `games/fightWorld.ts` (87, three.js), `games/fightMotion.ts` (40), `unityWorld.ts`, `src/unityMatch.ts` (Snapshots an Unity).
 - **Unity** `unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/`: `Fight/FightSim.cs` (879) + `FightGame*.cs` (1156), `Kombat/KombatSim.cs` (921) + `KombatGame*.cs` (1988), `Common/Hud.cs` (587), `Fx.cs`, `Sfx.cs`, `CameraRig.cs`, `MatchBridge.cs`, `Figure.cs`.
-- **Prüfwerkzeuge**: `scripts/schulterkampf-test.ts`, `golden-kombat-test.ts`, `match-framework-test.ts` (alle in `test:rules`), Spur-Erzeuger `scripts/unity-fight-trace.ts`, `unity-kombat-trace.ts`, C#-Projekte `scripts/unity-fight-sim-test/`, `unity-kombat-sim-test/`.
+- **Prüfwerkzeuge**: `scripts/schulterkampf-test.ts`, `golden-kombat-test.ts`, `match-framework-test.ts` (alle in `test:rules`), Spur-Erzeuger `scripts/unity-fight-trace.ts`, `unity-kombat-trace.ts`, C#-Projekte `scripts/unity-fight-sim-test/`, `unity-kombat-sim-test/`. Seit K01 dazu `fight-data-test.ts`, `fight-golden-test.ts` mit `scripts/fight-scenarios/` und `fight-netsim-test.ts` (alle in `test:rules`) sowie das Mess-Skript `fight-measure.ts`.
 
 ## 3. Kampfmechanik im Vergleich (belegt)
 
@@ -163,14 +163,17 @@ Baseline-Lauf (K00) auf `43a8424` (`main` mit #106) zusammen mit der Testkorrekt
 | ↳ `match-framework-test.ts` | Rahmenwerk allgemein | ja | bestanden |
 | `npm run test:screens`, `test:pwa`, `test:production` | Spielansichten, PWA-Update, Auslieferung samt PWA-Cache und Unity-Dateien; ohne kampfspezifische Fälle | ja | bestanden |
 | `npm run test:online` | Raum, Sitzung, Match-Spiele online allgemein; ohne kampfspezifische Fälle | ja | bestanden (74 s) |
-| TS→C#-Spuren + `dotnet` | Schulterkampf 3 Bot-Partien (2/4/6), Golden Kombat 8 Partien; Gleitkomma 1e-6, Zustände exakt | **nein** | bestanden |
+| TS→C#-Spuren + `dotnet` | Schulterkampf 3 Bot-Partien (2/4/6), Golden Kombat 8 Partien; Gleitkomma 1e-6, Zustände exakt. Seit K01 zusätzlich alle Kampfszenarien | seit K01 bei Änderungen an Kampfregeln oder Ports | bestanden |
 | Playwright `match-games.spec.ts`, `unity-match.spec.ts` mit `-g "Schulterkampf\|Golden Kombat"` | je Spiel ein Bedienfall Web und Unity | nur manuell | 4 von 4 bestanden (1,2 min) nach der Testkorrektur unten |
 | Playwright `party-test.spec.ts` | Solo-Test mit eigener Figur, „Lokal spielen“ allein mit Bots auch ohne Internet, Super Schulterkampf nach Offline-Neuladen mit Bots und animierten Figuren | nur manuell | 3 von 3 bestanden |
+| Playwright `party.spec.ts` (nach K01) | Inselparty, Arena-Übungsrunden, Neigung, Online-Arena | nur manuell | 11 von 27 bestanden, darunter „Online: beide Figuren bewegen sich in derselben Arena“ (Steuerpfad der Raumansicht). Die 14 Arena-Übungsfälle und beide Sensorfälle scheitern ebenso auf `43a8424`: Die Übungsarena liegt nicht mehr im erwarteten Dialog, und der Pausenhinweis „Wir warten auf die Verbindung“ erscheint |
 | Playwright `figure-gallery.spec.ts` | Galerie-Rundgang, Admin-Entwürfe, Kampfanimationen erst bei Auswahl | nur manuell | 2 von 3 bestanden. Der Rundgang „nur über die Schatztruhe …“ überschreitet in diesem Container die 60-s-Grenze je Fall (er braucht ≈ 1,2 min) und besteht mit `--timeout 180000`; auf `819cfbe` (vor #106) ebenso |
 
 **Testkorrektur:** Der Golden-Kombat-Webfall legte die Variante nicht fest, obwohl Unity für Golden Kombat Standard ist. In diesem Container ist Unity ≈ 2 s nach dem Beitritt bereit; dann übernimmt Unitys HUD die Fraktionswahl, und die Web-Tasten fehlen. Der Fall scheiterte daher reproduzierbar und bestand nur in langsameren Umgebungen. Er spielt jetzt wie die übrigen Webfälle die Web-Ansicht (`onlineSession(…, web = true)`). Unity meldet beim Szenenstart zweimal `Can't add component because class 'SphereCollider' doesn't exist!`: Grundkörper erhalten einen Collider, den der Build entfernt hat. Das ist nur Konsolenrauschen ohne Spielwirkung.
 
-**Lücken:** gleichzeitige Treffer, mehrere Befehle je Paket, Eingabezeitpunkt/Latenz, Kontaktposen Golden Kombat, Spuren mit gezielten Eingaben statt nur Bots, Parität in CI, kampfspezifische Online-/Sitzungsfälle, HUD-Layout im Hochformat/Querformat, Editor-Playtest `GSGPlaytest` ohne Kampfszenen, echte Geräte.
+**Seit K01 abgedeckt:** gleichzeitige Treffer und mehrere Befehle je Paket (als bekannte Fehler BF1/BF2), Eingabezeitpunkt und Latenz im Netz-Harness, gezielte Szenarien mit Digests und C#-Abgleich, Parität in CI (bedingt), Datenprüfung beider Zugtabellen. Prüfungen und Befunde: [Plan, K01](kampfsystem-plan.md#k01--charakterisierung-und-prüfharness).
+
+**Lücken:** Kontaktmarken für Golden Kombat und Schwertangriffe (K11), kampfspezifische Online-/Sitzungsfälle, HUD-Layout im Hochformat/Querformat, Editor-Playtest `GSGPlaytest` ohne Kampfszenen, echte Geräte.
 
 ## 10. Dokumentation, offene Aufgaben, Werkzeuge
 

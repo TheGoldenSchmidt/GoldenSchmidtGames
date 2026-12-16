@@ -1,6 +1,6 @@
 # Kampfsystem-Masterplan (v0.2)
 
-**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), nächstes Paket K01. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, nächstes Paket K02. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
 **Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
 **Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
 
@@ -91,7 +91,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | ID | Paket | Abhängig | Status | Entscheidungen/Freigaben | Unity | PR/Nachweis |
 |---|---|---|---|---|---|---|
 | K00 | Baseline und Klärung | – | IMPLEMENTED_UNVERIFIED | A1–A6 entschieden; F1–F3 erteilt, F3 umgesetzt | – | Baseline `43a8424`, Prüfläufe: [Ist-Analyse 9](kampfsystem-audit.md#9-tests-und-abdeckung); Geräte zurückgestellt |
-| K01 | Charakterisierung und Prüfharness | K00 | TODO | A4 entschieden, F2 erteilt | – | |
+| K01 | Charakterisierung und Prüfharness | K00 | VERIFIED | A4 entschieden, F2 erteilt und umgesetzt | – | Prüfungen in `test:rules`, C#-Abgleich in CI; Befunde für K02 im [Paketstand](#k01--charakterisierung-und-prüfharness) |
 | K02 | Fairness und Eingabetransport | K01 | TODO | A3 | U1 | |
 | K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | TODO | – | U1 | |
 | K04 | Trainings- und Debugmodus (Entwickler) | K03 | TODO | F1 erteilt | U1/U2 | |
@@ -159,6 +159,26 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** `npm run test:rules`; Spuren + `dotnet` beider Spiele; wegen Client-Extraktion `npm run build`, `npm run test:screens`, `npm run test:online`, Playwright-Kampffälle.
 - **Nutzerentscheidungen:** A4 (F2).
 - **DoD:** gemergt; Status `VERIFIED` mit Befehlsnachweisen; UnityGames.md „Prüfungen“ um die neuen Befehle ergänzt.
+- **Stand:** `VERIFIED`.
+  - **Szenarien:** 50 Schulterkampf- und 46 Golden-Kombat-Szenarien in `scripts/fight-scenarios/` decken die Familienliste ab. Jedes Szenario hat eigene Prüfungen und einen Digest-Eintrag in `digests.json`. BF1 und BF2 sind je Spiel als bekannte Fehler festgehalten.
+  - **Datenprüfung:** `fight-data-test.ts` prüft beide Zugtabellen. Kontaktmarken fehlen für 7 Schulterkampf-Angriffe (Schwert) und für alle 36 Golden-Kombat-Angriffe (Lücke für K11).
+  - **TS = C#:** Beide Spur-Erzeuger nehmen alle Szenarien samt Startaufstellung auf, beide C#-Programme stimmen überein (3991 und 5147 Schritte). CI führt den Abgleich im Job `test` als bedingte Schritte aus, nur wenn Kampfregeln, Szenarien, Spur-Erzeuger, C#-Ports oder `ci.yml` geändert sind. Ein eigener Job würde bei jedem PR einen zusätzlichen Runner starten.
+  - **Sendelogik:** Die Taktung liegt verhaltensgleich in `src/matches/controlSend.ts`. Kampfansicht und Raumansicht nutzen sie mit ihrem bisherigen Unterschied: Die Kampfansicht behält ein wartendes Paket, die Raumansicht ersetzt es.
+  - **Laufzeit:** Die drei neuen Prüfungen brauchen zusammen ≈ 1,6 s.
+  - **Mutationsnachweis** (nicht committet): Eine um 2,5 % geänderte Luftbremse im Schulterkampf lässt viele Digests scheitern. Ein stärkerer erster Garde-Schlag lässt drei Golden-Kombat-Prüfungen scheitern.
+  - **Befunde des Netz-Harness für K02** (`fight-netsim-test.ts`, je 4 Geräte, Schulterkampf voll):
+
+    | Netz | Ankunft Median / P95 | Abgewiesen unter 25 ms | BF2-Fälle | Ungesicherte Tipps |
+    |---|---|---|---|---|
+    | WLAN | 27 / 100 ms | 40 von 1205 Paketen | 2 | 0 |
+    | Mobilfunk | 107 / 182 ms | 165 von 1235 Paketen | 5 | 1 |
+    | Handy-Host + 3 Mobilfunk | 92 / 168 ms | 100 von 1196 Paketen | 0 | 1 |
+
+    - Jitter drückt den Client-Abstand von 30 ms unter die 25-ms-Sperre des Raums. Abgewiesene Tipps kommen erst mit dem nächsten Paket an; daher P95 100 ms im WLAN.
+    - In der Raumansicht kann ein volatiles Paket einen wartenden zuverlässigen Tipp ersetzen.
+    - Der Handy-Host hat 0 ms Eingabeweg, die übrigen Geräte im Median 106 ms (BF5).
+    - Mehr als drei Tipps je Paket kamen nicht vor.
+  - **Autoritätskosten** (`fight-measure.ts`, je Takt): Schulterkampf mit 2 Spielern 0,10 ms, mit 6 Spielern 0,55 ms; Golden Kombat 0,11 ms (Median, Node im Container). Sichtgröße 1,8 / 4,2 / 1,5 KiB.
 
 ### K02 — Fairness und Eingabetransport
 

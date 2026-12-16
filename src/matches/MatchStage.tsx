@@ -4,6 +4,7 @@ import { MATCH_MODULES, matchStandings, type MatchId } from "../../shared/matche
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../../shared/matches/types";
 import { MATCH_CLIENTS } from "./registry";
 import { playerColor, type MatchIO, type MatchWorld } from "./client";
+import { browserTimers, createPacer, type Pacer } from "./controlSend";
 import { preloadFigures } from "../figures/catalog";
 import { playSfx, setSoundEnabled, soundEnabled, unlockSound, vibrate } from "./sfx";
 import { measureEnabled, MeasurePanel } from "./MeasurePanel";
@@ -37,7 +38,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   const snapshots = useRef<{ prev: MatchState; cur: MatchState; at: number; echo: number }>({ prev: match, cur: match, at: performance.now(), echo: game.serverTime ?? Date.now() });
   const input = useRef<MatchInput>({ ...NEUTRAL_MATCH_INPUT, ca: own?.usedA ?? 0, cb: own?.usedB ?? 0, cn: own?.usedN ?? 0 });
   const local = useRef<Record<string, number>>({});
-  const activeRef = useRef(active), controlRef = useRef(control), lastSend = useRef(0), pending = useRef<number | undefined>(undefined);
+  const activeRef = useRef(active), controlRef = useRef(control);
   const lastEvent = useRef(match.eventSeq);
   // Test mode only: arrival times of snapshots for the measurement panel.
   const [measuring] = useState(measureEnabled), arrivals = useRef<number[]>([]);
@@ -55,16 +56,14 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   // A reloaded device continues its tap counters from the authority's state.
   if (own) { input.current.ca = Math.max(input.current.ca, own.usedA); input.current.cb = Math.max(input.current.cb, own.usedB); input.current.cn = Math.max(input.current.cn, own.usedN); }
 
-  const sendRef = useRef<(reliable: boolean) => void>(() => {});
+  // One pacer per mounted stage, so taps and the periodic packet share the 30-ms gap.
+  const pacer = useRef<Pacer<[boolean]>>(undefined);
+  pacer.current ??= createPacer<[boolean]>(browserTimers, () => activeRef.current, reliable => {
+    const snap = snapshots.current;
+    controlRef.current({ ...input.current, echo: snap.echo, held: Math.min(60000, Math.round(performance.now() - snap.at)) }, reliable);
+  }, false);
   const io = useMemo<MatchIO>(() => {
-    const send = sendRef.current = (reliable: boolean) => {
-      if (!activeRef.current) return;
-      const wait = 30 - (performance.now() - lastSend.current);
-      if (wait > 0) { window.clearTimeout(pending.current); pending.current = window.setTimeout(() => send(reliable), wait); return; }
-      lastSend.current = performance.now();
-      const snap = snapshots.current;
-      controlRef.current({ ...input.current, echo: snap.echo, held: Math.min(60000, Math.round(performance.now() - snap.at)) }, reliable);
-    };
+    const send = pacer.current!.send;
     return {
       get input() { return input.current; },
       local: local.current,
@@ -76,8 +75,8 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
 
   useEffect(() => {
     // Periodic packets keep held inputs alive (they expire after 400 ms) and refresh the round-trip estimate.
-    const timer = window.setInterval(() => sendRef.current(false), 100);
-    return () => { window.clearInterval(timer); window.clearTimeout(pending.current); };
+    const timer = window.setInterval(() => pacer.current!.send(false), 100);
+    return () => { window.clearInterval(timer); pacer.current!.cancel(); };
   }, [io]);
   useEffect(() => { if (!active) { input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } }, [active]);
   useEffect(() => {

@@ -169,7 +169,7 @@ dotnet build scripts/unity-tank-sim-test --artifacts-path .artifacts/unity-tank-
 dotnet .artifacts/unity-tank-sim-test/bin/TankSim.Tests/debug/TankSim.Tests.dll
 ```
 
-Super Schulterkampf: zuerst die Spuren aus den TS-Regeln schreiben, dann den Port dagegen laufen lassen.
+Super Schulterkampf: zuerst die Spuren aus den TS-Regeln schreiben, dann den Port dagegen laufen lassen. Die Spuren enthalten Bot-Partien und alle Kampfszenarien aus `scripts/fight-scenarios/` samt Startaufstellung; CI führt beide Abgleiche aus, wenn sich Kampfregeln, Szenarien, Spurgeneratoren oder die C#-Ports ändern.
 
 ```sh
 npx tsx scripts/unity-fight-trace.ts .artifacts/fight-traces.json
