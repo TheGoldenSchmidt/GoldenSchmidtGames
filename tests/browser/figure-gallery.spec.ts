@@ -422,3 +422,65 @@ test("Kampfanimationen laden erst bei Auswahl und bleiben beim Wechsel des Skele
   expect(requests).toEqual(["combat.kit.glb", "combat.max.glb"]);
   expect(errors).toEqual([]);
 });
+
+test("Kampf-Pilot: neue Clips laden erst beim Öffnen, vergleichen Alt und Neu auf beiden Skeletten und zeigen Kombos", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const requests: string[] = [], errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
+  page.on("request", r => { if (/\/models\/(lab\/)?combat/.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
+  await loginTestOwner(page.request);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Figurengalerie öffnen" }).tap();
+  await expect(page.getByRole("img", { name: /^3D-Ansicht/ })).toHaveAttribute("data-webgl", "ready");
+  expect(requests).toEqual([]);
+
+  await page.getByRole("button", { name: /^Kampf-Pilot öffnen/ }).tap();
+  await expect(page.getByRole("heading", { name: "Kampf-Pilot", exact: true })).toBeVisible();
+  const stage = page.getByRole("img", { name: /^3D-Ansicht/ }), tile = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+  // Old and new version of the same clip on the same figure, one pane each; portrait stacks the panes.
+  await expect(stage).toHaveAttribute("data-figures", /^(\S+):punch \1:neu:punch$/);
+  await expect(stage).toHaveAttribute("data-layout", "rows");
+  await expect(page.locator(".combat-pilot__clip")).toHaveCount(23);
+  await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(1);
+
+  await tile("Haken").tap();
+  await page.getByRole("button", { name: "Bisher", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:hook$/);
+  await page.getByRole("button", { name: "Neu", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:hook$/);
+
+  // A clip without predecessor: comparison off, scrubbing to the contact frame names the phase.
+  await tile("Rundtritt").tap();
+  await expect(page.getByRole("button", { name: "Bisher", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Pause" }).tap();
+  await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("9");
+  await expect(page.locator(".combat-pilot__phase")).toHaveText("Kontakt");
+  await page.getByRole("button", { name: "Ein Bild zurück" }).tap();
+  await expect(page.locator(".combat-pilot__phase")).toHaveText("Beschleunigen");
+  await page.getByRole("button", { name: "Viertel Tempo" }).tap();
+  await page.screenshot({ path: info.outputPath("pilot-rundtritt.png") });
+
+  await page.getByRole("button", { name: /Jab → Gerade → Haken/ }).tap();
+  await expect(stage).toHaveAttribute("data-clip", "kombo:jabCrossHook");
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:jabCrossHook \S+:ziel:jabCrossHook$/);
+  await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(3);
+  await page.getByRole("button", { name: "Ziel", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:jabCrossHook$/);
+
+  await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:kombo:jabCrossHook");
+  await tile("Sonnenbeben").tap();
+  await page.getByRole("button", { name: "Beide", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:sunQuake rig_max:neu:sunQuake");
+  await page.getByRole("button", { name: "Note 4 von 5" }).tap();
+  await expect(page.getByRole("button", { name: "Note 4 von 5" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/^1 von 23 bewertet/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath("pilot-max-vergleich.png") });
+
+  await page.getByRole("button", { name: "Zurück", exact: true }).tap();
+  await expect(page.getByRole("heading", { name: "Figurengalerie", exact: true })).toBeVisible();
+  expect(new Set(requests)).toEqual(new Set(["lab/combat-pilot.kit.glb", "combat.kit.glb", "lab/combat-pilot.max.glb", "combat.max.glb"]));
+  expect(requests.length).toBe(4);
+  expect(errors).toEqual([]);
+});

@@ -9,6 +9,7 @@ import { ANIMATION_STYLES } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { checkCombatAnimations } from "./combat-animations-test";
+import { checkCombatPilot } from "./combat-pilot-test";
 import { checkSonnenschmied } from "./sonnenschmied-test";
 import { access } from "node:fs/promises";
 import { getFigure,preloadFigures } from "../src/figures/catalog";
@@ -526,6 +527,7 @@ assert.throws(()=>validateFigure({cardId:"bad",visual:{parts:[]},animations:{bad
   assert.ok(bent.torso<start.torso*.6,"taunt: vorgebeugt");assert.ok(bent.feet<.2,"taunt: Füße am Boden");
 }
 await checkCombatAnimations();
+await checkCombatPilot();
 console.log(`Figuren: ${CHARACTERS.length} Modelle, Hierarchien, Größen, Animationen und Varianten geprüft.`);
 
 // Clips whose last keyframe is non-neutral still blend back without snapping.

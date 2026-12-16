@@ -1,0 +1,902 @@
+{
+  "note": "Erzeugt von scripts/assets/build-combat-pilot.mjs aus combat-pilot-poses.mjs; nicht von Hand ändern.",
+  "fps": 30,
+  "categories": [
+    "Bodenbewegung",
+    "Sprung und Luft",
+    "Faustangriffe",
+    "Tritte",
+    "Körperangriffe",
+    "Luftangriffe",
+    "Universelle Specials",
+    "Verteidigung",
+    "Trefferreaktionen"
+  ],
+  "clips": [
+    {
+      "id": "fightIdle",
+      "name": "Kampfhaltung",
+      "category": "Bodenbewegung",
+      "status": "verbessert",
+      "old": "fightIdle",
+      "version": 2,
+      "ms": 1000,
+      "loop": true,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "beat": [
+          {
+            "ms": 267,
+            "phase": 0.267
+          },
+          {
+            "ms": 767,
+            "phase": 0.767
+          }
+        ]
+      }
+    },
+    {
+      "id": "advance",
+      "name": "Vorrücken",
+      "category": "Bodenbewegung",
+      "status": "behalten",
+      "old": "advance",
+      "version": 1,
+      "ms": 760,
+      "loop": true,
+      "start": "Schrittstellung",
+      "end": "Schrittstellung",
+      "source": "combat-poses.mjs (unverändert)",
+      "note": "Gedeckter Nachstellschritt am Platz; die Wurzel bewegt das Spiel.",
+      "markers": {
+        "footUp": [
+          {
+            "ms": 190,
+            "phase": 0.25
+          },
+          {
+            "ms": 570,
+            "phase": 0.75
+          }
+        ],
+        "footDown": [
+          {
+            "ms": 380,
+            "phase": 0.5
+          },
+          {
+            "ms": 760,
+            "phase": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "jumpStart",
+      "name": "Absprung",
+      "category": "Sprung und Luft",
+      "status": "neu",
+      "old": "jumpStart",
+      "version": 2,
+      "ms": 333,
+      "loop": false,
+      "start": "GUARD",
+      "end": "AIR",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "Das Spiel hebt die Wurzel ab pushOff an.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.4
+        },
+        "pushOff": {
+          "ms": 233,
+          "phase": 0.7
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 233,
+          "phase": 0.7
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "land",
+      "name": "Landung",
+      "category": "Sprung und Luft",
+      "status": "neu",
+      "old": "land",
+      "version": 2,
+      "ms": 433,
+      "loop": false,
+      "start": "AIR",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "Bei Bodenkontakt ab chain.in (footDown) einsteigen; davor reichen die Beine aus AIR zum Boden.",
+      "markers": {
+        "footDown": {
+          "ms": 67,
+          "phase": 0.154
+        },
+        "peak": {
+          "ms": 167,
+          "phase": 0.385
+        },
+        "stable": {
+          "ms": 433,
+          "phase": 1
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 300,
+          "phase": 0.692
+        },
+        "in": {
+          "ms": 67,
+          "phase": 0.154
+        }
+      }
+    },
+    {
+      "id": "punch",
+      "name": "Jab",
+      "category": "Faustangriffe",
+      "status": "neu",
+      "old": "punch",
+      "version": 2,
+      "ms": 400,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.167
+        },
+        "contact": [
+          {
+            "ms": 133,
+            "phase": 0.333
+          }
+        ],
+        "follow": {
+          "ms": 167,
+          "phase": 0.417
+        },
+        "recovery": {
+          "ms": 233,
+          "phase": 0.583
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 200,
+          "phase": 0.5
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "cross",
+      "name": "Gerade",
+      "category": "Faustangriffe",
+      "status": "neu",
+      "old": "cross",
+      "version": 2,
+      "ms": 533,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.188
+        },
+        "contact": [
+          {
+            "ms": 200,
+            "phase": 0.375
+          }
+        ],
+        "follow": {
+          "ms": 233,
+          "phase": 0.438
+        },
+        "recovery": {
+          "ms": 333,
+          "phase": 0.625
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 267,
+          "phase": 0.5
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.063
+        }
+      }
+    },
+    {
+      "id": "hook",
+      "name": "Haken",
+      "category": "Faustangriffe",
+      "status": "neu",
+      "old": "hook",
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.176
+        },
+        "contact": [
+          {
+            "ms": 200,
+            "phase": 0.353
+          }
+        ],
+        "follow": {
+          "ms": 233,
+          "phase": 0.412
+        },
+        "recovery": {
+          "ms": 333,
+          "phase": 0.588
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 300,
+          "phase": 0.529
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.059
+        }
+      }
+    },
+    {
+      "id": "uppercut",
+      "name": "Aufwärtshaken",
+      "category": "Faustangriffe",
+      "status": "neu",
+      "old": "uppercut",
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.2
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.4
+          }
+        ],
+        "follow": {
+          "ms": 300,
+          "phase": 0.45
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.65
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 400,
+          "phase": 0.6
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.05
+        }
+      }
+    },
+    {
+      "id": "kickFront",
+      "name": "Frontkick",
+      "category": "Tritte",
+      "status": "verbessert",
+      "old": "kickFront",
+      "version": 2,
+      "ms": 633,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.158
+        },
+        "contact": [
+          {
+            "ms": 167,
+            "phase": 0.263
+          }
+        ],
+        "follow": {
+          "ms": 200,
+          "phase": 0.316
+        },
+        "recovery": {
+          "ms": 333,
+          "phase": 0.526
+        },
+        "footDown": {
+          "ms": 467,
+          "phase": 0.737
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 467,
+          "phase": 0.737
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.053
+        }
+      }
+    },
+    {
+      "id": "roundhouseKick",
+      "name": "Rundtritt",
+      "category": "Tritte",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 833,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.16
+        },
+        "contact": [
+          {
+            "ms": 300,
+            "phase": 0.36
+          }
+        ],
+        "follow": {
+          "ms": 333,
+          "phase": 0.4
+        },
+        "recovery": {
+          "ms": 467,
+          "phase": 0.56
+        },
+        "footDown": {
+          "ms": 633,
+          "phase": 0.76
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 633,
+          "phase": 0.76
+        },
+        "in": {
+          "ms": 67,
+          "phase": 0.08
+        }
+      }
+    },
+    {
+      "id": "shoulder",
+      "name": "Rempler",
+      "category": "Körperangriffe",
+      "status": "verbessert",
+      "old": "shoulder",
+      "version": 2,
+      "ms": 600,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.222
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.389
+          }
+        ],
+        "follow": {
+          "ms": 300,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.722
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 433,
+          "phase": 0.722
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.056
+        }
+      }
+    },
+    {
+      "id": "bodyCheck",
+      "name": "Körpercheck",
+      "category": "Körperangriffe",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 633,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 167,
+          "phase": 0.263
+        },
+        "contact": [
+          {
+            "ms": 300,
+            "phase": 0.474
+          }
+        ],
+        "follow": {
+          "ms": 367,
+          "phase": 0.579
+        },
+        "recovery": {
+          "ms": 467,
+          "phase": 0.737
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 467,
+          "phase": 0.737
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.053
+        }
+      }
+    },
+    {
+      "id": "jumpKick",
+      "name": "Sprungkick",
+      "category": "Luftangriffe",
+      "status": "verbessert",
+      "old": "jumpKick",
+      "version": 2,
+      "ms": 467,
+      "loop": false,
+      "start": "AIR",
+      "end": "AIR",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "Nur die Luftphase (AIR → AIR); v1 enthält Absprung und Landung.",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.214
+        },
+        "contact": [
+          {
+            "ms": 167,
+            "phase": 0.357
+          }
+        ],
+        "follow": {
+          "ms": 233,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 333,
+          "phase": 0.714
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 333,
+          "phase": 0.714
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "airPunch",
+      "name": "Luftfaust",
+      "category": "Luftangriffe",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 400,
+      "loop": false,
+      "start": "AIR",
+      "end": "AIR",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.25
+        },
+        "contact": [
+          {
+            "ms": 167,
+            "phase": 0.417
+          }
+        ],
+        "follow": {
+          "ms": 200,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 300,
+          "phase": 0.75
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 300,
+          "phase": 0.75
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "sunPulse",
+      "name": "Sonnenpuls",
+      "category": "Universelle Specials",
+      "status": "verbessert",
+      "old": "sunPulse",
+      "version": 2,
+      "ms": 1200,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 600,
+          "phase": 0.5
+        },
+        "contact": [
+          {
+            "ms": 700,
+            "phase": 0.583
+          }
+        ],
+        "follow": {
+          "ms": 767,
+          "phase": 0.639
+        },
+        "recovery": {
+          "ms": 867,
+          "phase": 0.722
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 1000,
+          "phase": 0.833
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "sunQuake",
+      "name": "Sonnenbeben",
+      "category": "Universelle Specials",
+      "status": "verbessert",
+      "old": "sunQuake",
+      "version": 2,
+      "ms": 2067,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 933,
+          "phase": 0.452
+        },
+        "contact": [
+          {
+            "ms": 1133,
+            "phase": 0.548
+          }
+        ],
+        "follow": {
+          "ms": 1233,
+          "phase": 0.597
+        },
+        "recovery": {
+          "ms": 1533,
+          "phase": 0.742
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 1800,
+          "phase": 0.871
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "blockHigh",
+      "name": "Block oben",
+      "category": "Verteidigung",
+      "status": "behalten",
+      "old": "blockHigh",
+      "version": 1,
+      "ms": 1000,
+      "loop": true,
+      "start": "SHIELD",
+      "end": "SHIELD",
+      "source": "combat-poses.mjs (unverändert)",
+      "note": "Ruhige Deckung; Treffer darauf zeigt Block-Aufprall.",
+      "markers": {}
+    },
+    {
+      "id": "blockHit",
+      "name": "Block-Aufprall",
+      "category": "Verteidigung",
+      "status": "verbessert",
+      "old": "blockHit",
+      "version": 2,
+      "ms": 400,
+      "loop": false,
+      "start": "SHIELD",
+      "end": "SHIELD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "peak": {
+          "ms": 67,
+          "phase": 0.167
+        },
+        "stable": {
+          "ms": 333,
+          "phase": 0.833
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 267,
+          "phase": 0.667
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "parry",
+      "name": "Parade",
+      "category": "Verteidigung",
+      "status": "verbessert",
+      "old": "parry",
+      "version": 2,
+      "ms": 467,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.143
+        },
+        "contact": [
+          {
+            "ms": 133,
+            "phase": 0.286
+          }
+        ],
+        "follow": {
+          "ms": 200,
+          "phase": 0.429
+        },
+        "recovery": {
+          "ms": 300,
+          "phase": 0.643
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 300,
+          "phase": 0.643
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "hitLight",
+      "name": "Leichter Treffer",
+      "category": "Trefferreaktionen",
+      "status": "neu",
+      "old": "hitLight",
+      "version": 2,
+      "ms": 367,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "peak": {
+          "ms": 133,
+          "phase": 0.364
+        },
+        "stable": {
+          "ms": 267,
+          "phase": 0.727
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 267,
+          "phase": 0.727
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "hit",
+      "name": "Starker Treffer",
+      "category": "Trefferreaktionen",
+      "status": "neu",
+      "old": "hit",
+      "version": 2,
+      "ms": 767,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot-poses.mjs)",
+      "note": "Stehender Taumel; v1 (Niederschlag zu Boden) passt weiter zum Umfallen im Plattformkampf.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "peak": {
+          "ms": 167,
+          "phase": 0.217
+        },
+        "footDown": {
+          "ms": 267,
+          "phase": 0.348
+        },
+        "stable": {
+          "ms": 567,
+          "phase": 0.739
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 667,
+          "phase": 0.87
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ],
+  "combos": [
+    {
+      "id": "jabCrossHook",
+      "name": "Jab → Gerade → Haken",
+      "steps": [
+        "punch",
+        "cross",
+        "hook"
+      ],
+      "reactions": [
+        "hitLight",
+        "hitLight",
+        "hit"
+      ],
+      "blend": 0.07
+    },
+    {
+      "id": "jabCrossRoundhouse",
+      "name": "Jab → Gerade → Rundtritt",
+      "steps": [
+        "punch",
+        "cross",
+        "roundhouseKick"
+      ],
+      "reactions": [
+        "hitLight",
+        "hitLight",
+        "hit"
+      ],
+      "blend": 0.07
+    }
+  ]
+}

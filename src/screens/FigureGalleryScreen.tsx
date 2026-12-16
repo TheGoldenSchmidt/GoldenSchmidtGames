@@ -9,6 +9,7 @@ import { combatFile, loadClips, loadAnimationStyle, stylesOf, type AnimationStyl
 import { PLAYER_COLORS } from "../three/sceneKit";
 import { ZOOM_MAX, clipDurations, createFigureGallery, figureLooks, type FigureStats, type GalleryView } from "../three/figureGallery";
 import "../styles/figureGallery.css";
+import { CombatPilotView } from "./CombatPilotView";
 
 /** Designed figures first (MC Goldie, Lil Schmidt, …), then design variants (`ADMIN_ONLY` for admins only, who may also choose them in games), then the six base humans. */
 const GROUPS: { name: string; ids: FigureId[] }[] = [
@@ -63,8 +64,13 @@ function construction(id: FigureId): [string, string][] {
   ];
 }
 
-/** `admin` also shows the drafts only admins may see (`ADMIN_ONLY`). */
+/** `admin` also shows the drafts only admins may see (`ADMIN_ONLY`). The combat animation pilot replaces the gallery while open (one 3D stage at a time). */
 export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => void; admin?: boolean }) {
+  const [pilot, setPilot] = useState<FigureId | false>(false);
+  return pilot ? <CombatPilotView initial={pilot} onBack={() => setPilot(false)}/> : <Gallery onBack={onBack} admin={admin} onPilot={setPilot}/>;
+}
+
+function Gallery({ onBack, admin, onPilot }: { onBack: () => void; admin: boolean; onPilot: (figure: FigureId) => void }) {
   const groups = GROUPS.map(group => ({ ...group, ids: group.ids.filter(figure => admin || !(ADMIN_ONLY as readonly FigureId[]).includes(figure)) }));
   const [id, setId] = useState<FigureId>("rig_mc_goldie");
   // Design variants load on first pick (not precached); until then the previous figure stays.
@@ -234,6 +240,7 @@ export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => v
             <button className="figure-style" disabled={!live} aria-pressed={!combat} onClick={() => setCombat(false)}>Spiel</button>
             <button className="figure-style" disabled={!live} aria-pressed={combat} onClick={() => { setFailedFile(undefined); setCombat(true); }}>Kampf</button>
           </div>}
+          {file && <button className="figure-style combat-pilot-open" disabled={!live} onClick={() => onPilot(id)}>Kampf-Pilot öffnen<small>21 neue Kampfanimationen mit Vergleich</small></button>}
           {combat ? <>
             {failedFile === file ? <p className="figure-style__note" role="alert">Laden fehlgeschlagen. Tippe erneut auf Kampf.</p>
               : !pack ? <p className="figure-style__note" role="status">Kampfanimationen laden …</p>

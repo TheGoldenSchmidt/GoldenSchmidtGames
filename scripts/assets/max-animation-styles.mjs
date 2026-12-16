@@ -460,6 +460,27 @@ export function poseLibrary(root, sequences, kit = false) {
   });
 }
 
+/** The neutral pose parameters every pose starts from (see `pose`). */
+export const POSE_BASE = BASE;
+
+/**
+ * Bake poses that the caller evaluates itself at every frame (own interpolation, e.g. eased
+ * segments) on either production skeleton: `poseAt(t)` returns pose parameters over `POSE_BASE`.
+ * The same solver as `poseLibrary` (IK per frame); used by the combat animation pilot.
+ */
+export function bakePoses(root, name, duration, poseAt, { kit = false, fps = FPS } = {}) {
+  const rig = rigOf(root, kit ? KIT_BODY : SAME);
+  const n = Math.max(1, Math.round(duration * fps)), times = Array.from({ length: n + 1 }, (_, i) => i / n * duration);
+  const quats = [], hips = [];
+  for (const t of times) {
+    const p = pose(poseAt(t));
+    p.ikL = Math.min(1, Math.max(0, p.ikL)); p.ikR = Math.min(1, Math.max(0, p.ikR));
+    const s = solve(rig, p);
+    quats.push(s.local); hips.push(s.hips);
+  }
+  return clipFrom(name, times, quats, hips, rig);
+}
+
 /**
  * Max's node chain from the file's top node down to the bones (names and rest transforms, no
  * mesh): Unity addresses the clips of max_hornhelm.glb as "max_hornhelm/Node-1/Max_Rig/Root/Hips/…",

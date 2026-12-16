@@ -1,0 +1,192 @@
+# Kampfanimationen-Pilot
+
+**Prototyp zur visuellen Abnahme, noch nicht im Spiel.** 21 Clips und zwei Kombos für beide Skelettfamilien. Die bisherigen Kampfpakete ([Kampfanimationen](kampfanimationen.md)) bleiben unverändert und dienen als Vergleich. Kein Spiel, keine Kampfregel und kein Unity-Build lädt die Pilotdateien.
+
+## Vorschau öffnen
+
+Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Pilotdateien laden erst dort.
+
+- **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt).
+- **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
+- **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1× und ¼×.
+- **Kamera:** standardmäßig die Spielperspektive von der Seite, außerdem Gegenseite, schräg und vorne.
+- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos, das bei jedem Kontakt reagiert. Effekte, Kamerawackeln und Trefferstopp gibt es bewusst nicht.
+- **Bewertung:** Für jeden Clip und jede Kombo eine Note von 1 bis 5 und eine Anmerkung. Beides wird nur auf dem Gerät gespeichert. *Bewertungen kopieren* legt eine Markdown-Tabelle in die Zwischenablage.
+
+Lokal: `npm ci`, `npm run build`, dann den Server mit einem eigenen `GSG_ADMIN_INVITE` starten (siehe [Deployment](../../DEPLOYMENT.md#einrichtung-durch-den-betreiber)) und mit dem Betreiberkonto anmelden.
+
+## Übersicht
+
+Dauern in ms. Kontakt und Kette (Einstieg/Übergabe) gelten ab Clipbeginn. *Behalten* = unveränderte Quelle, *verbessert* = überarbeitete Choreografie zum selben Zweck, *neu* = neu animiert, auch wenn es einen CC0-Clip mit derselben Kennung gab.
+
+| Kategorie | Clip | Kennung | Entscheidung | Bisher | Neu | Start → Ende | Kontakt | Kette |
+| --- | --- | --- | --- | ---: | ---: | --- | ---: | --- |
+| Bodenbewegung | Kampfhaltung | `fightIdle` | verbessert | 1.600 | 1.000 | GUARD, Schleife | — | — |
+| | Vorrücken | `advance` | behalten | 760 | 760 | Schrittstellung, Schleife | — | — |
+| Sprung und Luft | Absprung | `jumpStart` | neu | 1.333 | 333 | GUARD → AIR | — | 0 / 233 |
+| | Landung | `land` | neu | 1.267 | 433 | AIR → GUARD | — | 67 / 300 |
+| Faustangriffe | Jab | `punch` | neu | 867 | 400 | GUARD → GUARD | 133 | 0 / 200 |
+| | Gerade | `cross` | neu | 1.000 | 533 | GUARD → GUARD | 200 | 33 / 267 |
+| | Haken | `hook` | neu | 467 | 567 | GUARD → GUARD | 200 | 33 / 300 |
+| | Aufwärtshaken | `uppercut` | neu | 780 | 667 | GUARD → GUARD | 267 | 33 / 400 |
+| Tritte | Frontkick | `kickFront` | verbessert | 700 | 633 | GUARD → GUARD | 167 | 33 / 467 |
+| | Rundtritt | `roundhouseKick` | neu, ohne Vorgänger | — | 833 | GUARD → GUARD | 300 | 67 / 633 |
+| Körperangriffe | Rempler | `shoulder` | verbessert | 650 | 600 | GUARD → GUARD | 233 | 33 / 433 |
+| | Körpercheck | `bodyCheck` | neu, ohne Vorgänger | — | 633 | GUARD → GUARD | 300 | 33 / 467 |
+| Luftangriffe | Sprungkick | `jumpKick` | verbessert | 1.090 | 467 | AIR → AIR | 167 | 0 / 333 |
+| | Luftfaust | `airPunch` | neu, ohne Vorgänger | — | 400 | AIR → AIR | 167 | 0 / 300 |
+| Universelle Specials | Sonnenpuls | `sunPulse` | verbessert | 1.440 | 1.200 | GUARD → GUARD | 700 | 0 / 1.000 |
+| | Sonnenbeben | `sunQuake` | verbessert | 2.640 | 2.067 | GUARD → GUARD | 1.133 | 0 / 1.800 |
+| Verteidigung | Block oben | `blockHigh` | behalten | 1.000 | 1.000 | SHIELD, Schleife | — | — |
+| | Block-Aufprall | `blockHit` | verbessert | 360 | 400 | SHIELD → SHIELD | 0 | 0 / 267 |
+| | Parade | `parry` | verbessert | 520 | 467 | GUARD → GUARD | 133 | 0 / 300 |
+| Trefferreaktionen | Leichter Treffer | `hitLight` | neu | 333 | 367 | GUARD → GUARD | 0 | 0 / 267 |
+| | Starker Treffer | `hit` | neu | 833 | 767 | GUARD → GUARD | 0 | 0 / 667 |
+
+Bisherige Dauern stammen aus `combat.kit.glb` und sind in `combat.max.glb` identisch. Die bisherigen CC0-Clips `punch`, `cross`, `hook`, `jumpStart`, `land`, `hitLight` und `hit` haben lange Ein- und Ausläufe aus einer anderen Grundhaltung. Sie wurden deshalb durch eigene Clips aus der Kampfhaltung ersetzt.
+
+## Marken und Übergangsposen
+
+Alle Marken mit ms und Phase (0–1) sowie die Kettenpunkte stehen in [combatPilot.json](../../src/figures/combatPilot.json). Sie sind Animationsdaten für Vorschau und spätere Integration, keine Trefferfenster der Kampfregeln.
+
+- **Angriffe:** `anticipation` (Ausholen endet), `contact` (ein oder mehrere), `follow` (Durchziehen endet), `recovery` (Rückkehr beginnt); bei Tritten zusätzlich `footDown`.
+- **Bewegung:** `footUp` und `footDown`; beim Absprung `pushOff`, ab dem das Spiel die Wurzel anhebt.
+- **Reaktionen:** `contact` bei 0, `peak` (größte Auslenkung), `stable` (wieder stabil).
+- **Kette:** `chain.out` gibt an, ab wann ein Folgeclip übernehmen darf. `chain.in` gibt an, an welcher Stelle ein Clip beim Verketten beginnt. Für die Landung entspricht `chain.in` dem Bodenkontakt.
+
+Gemeinsame Übergangsposen, die jeder Clip am Anfang und Ende auf wenige Millimeter genau trifft (automatisch geprüft):
+
+| Pose | Definition | Clips |
+| --- | --- | --- |
+| GUARD | Bild 0 von `fightIdle`: Linksauslage, Fäuste vor dem Kinn, Knie gebeugt | Boden- und Spezialangriffe, Parade, Reaktionen |
+| SHIELD | Bild 0 von `blockHigh` | `blockHigh`, `blockHit` |
+| AIR | Ende von `jumpStart`: Knie angezogen, Deckung | `jumpStart` (Ende), `land` (Anfang), `jumpKick`, `airPunch` |
+
+Alle Clips bleiben am Platz: Die Hüfte bewegt sich nur relativ zur Wurzel, Ortsveränderung und Sprunghöhe steuert das Spiel.
+
+## Kombos
+
+| Kombo | Schritte (Beginn im Clip) | Kontakte | Reaktion des Ziels |
+| --- | --- | --- | --- |
+| Jab → Gerade → Haken | `punch` ab 0, `cross` ab 200 (Einstieg 33), `hook` ab 434 (Einstieg 33) | 133 / 367 / 601 ms | `hitLight`, `hitLight`, `hit` |
+| Jab → Gerade → Rundtritt | `punch` ab 0, `cross` ab 200, `roundhouseKick` ab 434 (Einstieg 67) | 133 / 367 / 667 ms | `hitLight`, `hitLight`, `hit` |
+
+Jeder Schritt beginnt am `chain.out` des vorherigen und steigt bei seinem `chain.in` ein. Die Überblendung dauert 70 ms. Die Vorschau berechnet die Kombo mit 60 Bildern pro Sekunde zu einem Clip. Das Ziel, ein Basismensch, steht in 0,86 m Abstand und reagiert genau bei jedem Kontakt.
+
+## Methode
+
+Geprüft wurden vier Wege:
+
+- **CC0-Bibliotheken:** passen nur teilweise. Es fehlen Tritte, die Grundhaltung weicht ab und die Ausläufe sind lang.
+- **Motion-Capture-Daten:** aus Netz-, Lizenz- und Retargeting-Gründen nicht nutzbar.
+- **Blender:** steht in der Arbeitsumgebung nicht zur Verfügung.
+- **Eigene Posen mit verbessertem Zeitverlauf:** gewählt.
+
+Der Generator übernimmt das bewährte Posensystem aus `max-animation-styles.mjs`: Rotationen relativ zum Elternknochen, Bein-IK mit festen Füßen, Lösung pro Skelett. Neu ist der Zeitverlauf in `combat-pilot-timeline.mjs`:
+
+- **Easing je Abschnitt:** träges Ausholen, explosiver Antritt über `strike` (u^2,4) und `snap` (u³), Bremsen nach dem Kontakt, Überschwingen beim Einrasten.
+- **Verzögerung (lag):** nur für Kopf und andere nicht schlagende Glieder, damit der Kontakt nicht später kommt.
+- **Takt:** Schlüssel liegen auf Bildgrenzen bei 30 Bildern pro Sekunde.
+
+Gestaltungsregeln für alle Angriffe:
+
+- Ausholen gegen die Schlagrichtung.
+- Hüfte und Schulter drehen vor dem Arm.
+- Gewicht auf den vorderen Fuß, der hintere Fuß dreht auf dem Ballen.
+- Kontaktpose fast gestreckt.
+- Durchziehen höchstens zwei Bilder über den Kontakt hinaus.
+- Gedeckte Rückkehr in GUARD.
+
+## Qualitätsprüfung
+
+**Sichtprüfung aus der Spielperspektive.** Jeder Clip wurde von der Seite bei Bild 0, an jeder Marke und am Ende gerendert und als Kontaktbogen geprüft. Geprüfte Figuren:
+
+- Basismensch Jonas
+- Kiki Komet (größerer Kopf, größere Hände und Füße)
+- Wikinger Max
+- TheGoldenSchmidt mit Tuchknochen
+
+Zusätzlich wurden die Kombos mit Ziel bei jedem Kontaktbild sowie Hochformat (390 und 412 px) und Querformat (915 × 412) in der App geprüft. Daraus entstandene Korrekturen:
+
+- **Haken:** Die Drehrichtung war umgekehrt. Außerdem haben Ellbogen und Vortrieb gefehlt, sodass der Haken von der Seite wie eine Gerade wirkte.
+- **Aufwärtshaken:** Die Faust lag zu weit außen.
+- **Parade:** Sie wurde neu angelegt, weil die Bewegung entlang der Kameraachse von der Seite nicht lesbar war.
+- **Sonnenbeben:** Die Arme lagen waagerecht statt am Boden.
+- **Sonnenpuls, Sonnenbeben, Körpercheck:** Der Kontakt kam wegen der Armverzögerung zu spät.
+
+**Automatisch:** [combat-pilot-test.ts](../../scripts/combat-pilot-test.ts) läuft mit `npm run test:rules` und prüft:
+
+- Katalog und Kombos
+- Bindung jeder Spur an Kit-Skelett, Max und TheGoldenSchmidt
+- Dauern
+- Übergangsposen und Schleifen
+- Kontaktbild an der Stelle größter Streckung, höchstens zwei Bilder Durchziehen
+- Mindeststreckung je Angriff
+- kein Fuß unter dem Boden
+- Silhouetten von Sonnenbeben, Starker Treffer und Landung
+
+Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-gallery.spec.ts) prüft:
+
+- Laden erst beim Öffnen
+- Bisher, Neu und Beide
+- Bildschritt und Phasenanzeige
+- Kombo mit und ohne Ziel
+- Wechsel auf das Max-Skelett
+- Bewertung
+- Rückkehr
+- genau vier Paketabrufe, keine Bindungsfehler
+
+## Retargeting
+
+- Eine Choreografie wird pro Skelett getrennt gelöst: für das Kit-Skelett aus `anims.glb` und für das Max-Skelett aus `max_hornhelm.glb`. Hüfthöhe, Beinlängen und IK-Ziele stammen aus dem jeweiligen Skelett. Die Animationen binden über Knotennamen; Pfade und Wurzeln entsprechen den bisherigen Paketen.
+- Kit-Figuren mit abweichenden Proportionen (Kiki Komet, Bolt, Glubschi, Rapper) verwenden dasselbe Paket.
+- TheGoldenSchmidt verwendet das Max-Paket. Die Vorschau schließt seine Fäuste über die Modellform `Fist_R`. Tuch- und Augenknochen bleiben unanimiert.
+- Die geschlossene Faust der Kit-Figuren stammt wie bisher aus `Punch_Cross`.
+- Die Mili-Entwürfe und die klassischen Figuren erhalten kein Kampfpaket.
+
+## Dateien, Größen und Reproduktion
+
+| Datei | Inhalt | Größe |
+| --- | --- | ---: |
+| [combat-pilot.kit.glb](../../public/models/lab/combat-pilot.kit.glb) | 21 Clips, Kit-Skelett | 776.804 B |
+| [combat-pilot.max.glb](../../public/models/lab/combat-pilot.max.glb) | 21 Clips, Max-Skelett | 436.968 B |
+| [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
+
+Die Pilotdateien liegen in `models/lab/` und damit außerhalb des PWA-Vorabspeichers. Der Vorabspeicher bleibt unverändert.
+
+Die Quellen sind versioniert:
+
+- [Posen und Katalogeinträge](../../scripts/assets/combat-pilot-poses.mjs)
+- [Zeitverlauf](../../scripts/assets/combat-pilot-timeline.mjs)
+- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt beide GLBs und `combatPilot.json`
+
+Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`.
+
+```sh
+node scripts/assets/build-combat-pilot.mjs            # --probe: Gelenkpositionen an den Marken, --only=hook,uppercut
+npm run test:rules
+npm run build
+npm run test:screens
+npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
+```
+
+## Bekannte Einschränkungen
+
+- **Unity:** Unity hat noch keine Pilotclips. Die Pilotclips sind reine Web-GLBs. Für Unity muss `build-combat-library.mjs` sie aus denselben Posen erzeugen.
+- **Sonnenschmied:** Sein Tuch folgt dem Körper ohne eigene Nachbewegung.
+- **Starker Treffer:** `hit` ist ein stehender Taumel. Für Niederschlag und Umfallen im Plattformkampf passt weiterhin die bisherige Fassung.
+- **Sprungkick:** `jumpKick` enthält nur die Luftphase. Absprung und Landung kommen aus `jumpStart` und `land`.
+- **Geräte:** Bewertet wurde nur in Software-Rendering und Emulation. Flüssigkeit auf echten Handys ist nicht belegt.
+- **Gestaltungsgrenze:** Die Clips nutzen keine Finger- oder Gesichtsanimation und keine Root Motion.
+
+## Integrationshinweise für das Kampfsystem
+
+Erst nach visueller Freigabe. Bis dahin ändert der Pilot weder Kampfregeln noch Move-Tabellen noch `FightMotion.json`.
+
+- **Kennungen:** Die Kennungen entsprechen den bisherigen. Ein Austausch geschieht daher in den Generatoren und nicht im Spielcode. Neu hinzu kommen `roundhouseKick`, `bodyCheck` und `airPunch`.
+- **Übernahme:** `build-combat-library.mjs` übernimmt die freigegebenen Einträge aus `combat-pilot-poses.mjs` für Web und Unity. Danach werden die Paketgrößen gemessen, siehe Risiko 16 im Kampfsystem-Plan. Die Lab-Dateien entfallen anschließend.
+- **Unity-Ausdünnung:** Die 50-ms-Ausdünnung aus `build-fight-anims.mjs` darf nicht auf Angriffe angewendet werden. Sonst verschieben sich Kontaktbilder.
+- **Kontaktmarken:** Die Marken stellen Kontaktposen dar und legen keine Trefferfenster fest. Bei Abweichungen werden Marken oder Zeitwerte angepasst; die Hitbox wird nicht an die Animation gekoppelt.
+- **Ketten:** Folgeaktionen starten ab `chain.out` und steigen bei `chain.in` ein. Für die Überblendung eignen sich 40–80 ms.
+- **Sprung und Landung:** Die Landung beginnt beim Bodenkontakt bei `chain.in`. Der Absprung hebt die Wurzel ab `pushOff`.
+- **Treffer:** `hit` bleibt für Plattformstürze bei der bisherigen Fassung, solange es keinen eigenen Niederschlagsclip gibt.
