@@ -79,7 +79,7 @@ if (!only) {
       const markers = Object.fromEntries(Object.entries(e.markers ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v.map(at) : at(v)]));
       for (const v of Object.values(markers).flat()) if (v.ms < 0 || v.ms > Math.round(duration * 1000)) throw new Error(`Marke außerhalb: ${e.id}`);
       return { id: e.id, name: e.name, category: e.category, status: e.status, old: e.old, version: e.status === "behalten" ? 1 : 2,
-        ms: Math.round(duration * 1000), loop: Boolean(e.loop), start: e.start, end: e.end, source: e.source ?? "Eigene Posen (combat-pilot-poses.mjs)",
+        ms: Math.round(duration * 1000), loop: Boolean(e.loop), start: e.start, end: e.end, limb: e.limb, source: e.source ?? "Eigene Posen (combat-pilot-poses.mjs)",
         note: e.note ?? "", markers, chain: e.chain ? { out: at(e.chain.out), in: at(e.chain.in) } : undefined };
     }),
     combos: COMBOS
