@@ -183,6 +183,23 @@ namespace GSG
 
         public void Squash() { squashT = 0f; }
 
+        float pausedSpeed = -1f;
+
+        /// <summary>Hit stop: the pose holds where it is until <see cref="Resume"/> (rigged figures; lab figures keep moving).</summary>
+        public void Pause()
+        {
+            if (pausedSpeed >= 0f || !animator) return;
+            pausedSpeed = animator.speed;
+            animator.speed = 0f;
+        }
+
+        public void Resume()
+        {
+            if (pausedSpeed < 0f) return;
+            if (animator) animator.speed = pausedSpeed;
+            pausedSpeed = -1f;
+        }
+
         public void SetVisible(bool on) { shown = on; foreach (var r in bodies) if (r) r.enabled = on; }
 
         /// <summary>Called by the runner every frame with its world velocity for lean and squash.</summary>

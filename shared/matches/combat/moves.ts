@@ -4,6 +4,8 @@
  * data checks, tools and the C# generator.
  */
 
+import type { HitWeight } from "./feedback";
+
 /**
  * Stable name of a move: its act key in the module (`jab1`, `gS1`). Unity, `FightMotion.json`, events
  * and the generated C# data use it, so it is never renamed. Unique within one game only (both have `getup`).
@@ -43,4 +45,6 @@ export interface CombatMove {
   air?: boolean; low?: boolean; special?: boolean; charged?: boolean;
   /** String ender: announced after a combo of three or more hits. */
   name?: string;
+  /** How hard a landed hit feels (Super Schulterkampf; `feedback.ts`). */
+  weight?: HitWeight;
 }

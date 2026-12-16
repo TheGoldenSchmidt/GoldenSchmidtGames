@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { matchStarted, onlineSession } from "./party-session";
+import { unityFightKey } from "./fight-keys";
 import type { MatchState } from "../../shared/matches/types";
 import type { FightGame } from "../../shared/matches/schulterkampf";
 import type { TankGame } from "../../shared/matches/tankTrouble";
@@ -207,7 +208,7 @@ test("Super Schulterkampf mit Unity-Darstellung: quer gedreht, Unity-HUD steuert
     await page.waitForTimeout(800);
     // Two thumbs in the rotated Unity frame. Check the move the room actually executed.
     const action = async () => ((await session.state()).partyGame!.mini!.match!.game as FightGame).players[session.ids[0]].act;
-    for (const [direction, button, move] of [[1, screen(680, 238), "blockLow"], [-1, screen(792, 339), "up"]] as const) {
+    for (const [direction, button, move] of [[1, screen(...unityFightKey("up")), "blockLow"], [-1, screen(...unityFightKey("main")), "up"]] as const) {
       await touch("touchStart", [screen(150, 260)]);
       for (const step of [20, 40, 60]) await touch("touchMove", [screen(150, 260 + direction * step)]);
       await expect.poll(async () => (await own()).input.y * direction, { timeout: 5000 }).toBeGreaterThan(.6);
@@ -224,9 +225,9 @@ test("Super Schulterkampf mit Unity-Darstellung: quer gedreht, Unity-HUD steuert
     await page.screenshot({ path: info.outputPath("unity-schulterkampf.png") });
     // Attack (big button in the corner) and jump (left of it) are counted by the room.
     const before = await own();
-    await touch("touchStart", [screen(792, 339)]); await page.waitForTimeout(120); await touch("touchEnd", []);
+    await touch("touchStart", [screen(...unityFightKey("main"))]); await page.waitForTimeout(120); await touch("touchEnd", []);
     await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before.usedA);
-    await touch("touchStart", [screen(709, 349)]); await page.waitForTimeout(120); await touch("touchEnd", []);
+    await touch("touchStart", [screen(...unityFightKey("left"))]); await page.waitForTimeout(120); await touch("touchEnd", []);
     await expect.poll(async () => (await own()).usedN, { timeout: 5000 }).toBeGreaterThan(before.usedN);
     expect(errors).toEqual([]);
   } finally { session.close(); }
@@ -271,9 +272,9 @@ test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert d
     await page.screenshot({ path: info.outputPath("unity-golden-kombat.png") });
     await touch("touchEnd", []);
     const before = await own();
-    await tap(791, 338);
+    await tap(...unityFightKey("main"));
     await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before.usedA);
-    await tap(777, 212);
+    await tap(...unityFightKey("up"));
     await expect.poll(async () => (await own()).usedN, { timeout: 5000 }).toBeGreaterThan(before.usedN);
     expect(errors).toEqual([]);
   } finally { session.close(); }

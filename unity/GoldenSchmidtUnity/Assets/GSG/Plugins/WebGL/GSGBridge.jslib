@@ -14,6 +14,11 @@ mergeInto(LibraryManager.library, {
       deliver(JSON.stringify(data.payload));
     });
   },
+  // Width of the Unity canvas in CSS px (the fight controls keep their CSS sizes on every phone).
+  GSG_CssWidth: function () {
+    var canvas = Module.canvas;
+    return (canvas && canvas.clientWidth) || window.innerWidth || 0;
+  },
   GSG_Post: function (json) {
     var text = UTF8ToString(json);
     if (window.parent && window.parent !== window) window.parent.postMessage({ source: "gsg-unity", payload: JSON.parse(text) }, window.location.origin);

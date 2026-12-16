@@ -10,7 +10,12 @@ namespace GSG.Fight
     /// <summary>A bot's wish for the next step (port of BotIntent).</summary>
     public struct FightIntent { public double x, y; public bool hb, pressA, pressB; public int command; }
 
-    public sealed class FightEvent { public int seq; public double at; public string kind, text; public string[] ids; }
+    /// <summary>An event; contacts also name attacker (<c>by</c>, empty for a self-hit), move, contact point and class (MatchHit).</summary>
+    public sealed class FightEvent
+    {
+        public int seq; public double at; public string kind, text; public string[] ids;
+        public bool hasHit; public string by = "", move = "", cls = ""; public double x, y;
+    }
 
     public sealed class HitBox
     {
@@ -21,7 +26,7 @@ namespace GSG.Fight
 
     public sealed class MoveDef
     {
-        public double ms; public HitBox[] hits; public bool air, charged; public string chain; public double chainFrom;
+        public double ms; public HitBox[] hits; public bool air, charged; public string chain, weight; public double chainFrom;
         public double[] step, inv;
     }
 
@@ -61,7 +66,7 @@ namespace GSG.Fight
         // Numbers and tables (moves, shots, items, start places): FightData.g.cs, written from the TypeScript rules.
         const double Deg = Math.PI / 180;
 
-        public sealed class ShotDef { public double speed, life, r, gravity, at, radius, fuse; public HitBox hit; }
+        public sealed class ShotDef { public double speed, life, r, gravity, at, radius, fuse; public HitBox hit; public string weight; }
 
         // ---- state ---------------------------------------------------------------------------
 
@@ -102,10 +107,21 @@ namespace GSG.Fight
 
         double Random() { rng = unchecked(rng * 1664525u + 1013904223u); return rng / 4294967296.0; }
 
-        void Emit(string kind, string text, params string[] ids)
+        void Emit(string kind, string text, params string[] ids) => Add(new FightEvent { seq = ++eventSeq, at = time, kind = kind, text = text, ids = ids });
+
+        void Add(FightEvent e)
         {
-            events.Add(new FightEvent { seq = ++eventSeq, at = time, kind = kind, text = text, ids = ids });
+            events.Add(e);
             if (events.Count > 64) events.RemoveAt(0);
+        }
+
+        /// <summary>A contact for the target (contactPoint in feedback.ts: the body box's point nearest to the circle's centre, in cm).</summary>
+        void EmitContact(string kind, string text, Contact c, string cls)
+        {
+            var o = c.o;
+            // Math.round in JavaScript: halves up.
+            double x = Math.Floor(Math.Max(o.x - HalfW, Math.Min(o.x + HalfW, c.cx)) * 100 + .5) / 100, y = Math.Floor(Math.Max(o.y, Math.Min(o.y + Height, c.cy)) * 100 + .5) / 100;
+            Add(new FightEvent { seq = ++eventSeq, at = time, kind = kind, text = text, ids = new[] { o.id }, hasHit = true, by = c.by?.id ?? "", move = c.move, cls = cls, x = x, y = y });
         }
 
         public static uint Hash(string text)
@@ -434,7 +450,7 @@ namespace GSG.Fight
         static bool HighAttack(string act) => act is "up" or "kickHigh" or "air" or "airUp" or "airDown" or "rakete";
 
         /// <summary>A hit circle, projectile or blast touching a fighter in this sub-step (<c>by</c> is credited); without a target it ends a blast.</summary>
-        sealed class Contact { public Brawler o, by; public HitBox hit; public int dirX; public double scale; public string attack = ""; }
+        sealed class Contact { public Brawler o, by; public HitBox hit; public int dirX; public double scale; public string attack = "", move = "", weight = "medium"; public double cx, cy; }
 
         /// <summary>Contacts of the current sub-step in canonical order: attackers by id, then projectiles by id.</summary>
         readonly List<Contact> contacts = new();
@@ -459,7 +475,7 @@ namespace GSG.Fight
                     {
                         if (o == me || me.hitIds.Contains(o.id) || Invulnerable(o, now) || !Touches(o, cx, cy, box.r * (box.radial && def.charged ? 1 + .25 * me.power : 1))) continue;
                         me.hitIds.Add(o.id);
-                        contacts.Add(new Contact { o = o, by = me, hit = box, dirX = box.radial ? Sign(o.x - me.x) : me.face, scale = scale, attack = me.act });
+                        contacts.Add(new Contact { o = o, by = me, hit = box, dirX = box.radial ? Sign(o.x - me.x) : me.face, scale = scale, attack = me.act, move = me.act, weight = def.weight ?? "medium", cx = cx, cy = cy });
                     }
                 }
             }
@@ -506,27 +522,27 @@ namespace GSG.Fight
                 if (c.attack == "rempler") c.by.vx *= .3;
                 if (c.attack == "stampfer") { c.by.vy = 6; EndAct(c.by); }
             }
-            // Events in contact order; blocks and parries.
+            // Events in contact order; blocks and parries. Each names attacker, move, contact point and class for the views.
             var broke = new HashSet<Brawler>();
             for (int i = 0; i < n; i++)
             {
                 var c = list[i];
                 if (c.o == null) { Emit("boom", ""); continue; }
                 var o = c.o;
-                if (outcome[i] == "parry") { Emit("block", "", o.id); continue; }
+                if (outcome[i] == "parry") { EmitContact("block", "", c, "parry"); continue; }
                 if (outcome[i] == "block")
                 {
                     o.shield -= c.hit.dmg * c.scale * ShieldCost;
                     if (!best.ContainsKey(o) && guard[o] == i) o.vx = c.dirX * 3;
-                    if (o.shield > 0) { Emit("block", "", o.id); continue; }
+                    if (o.shield > 0) { EmitContact("block", "", c, "block"); continue; }
                     o.shield = 0;
                     if (!broke.Add(o)) continue;
                     if (!best.ContainsKey(o)) StartAct(o, "broken", now);
-                    Emit("break", "Schild gebrochen!", o.id);
+                    EmitContact("break", "Schild gebrochen!", c, "break");
                     continue;
                 }
                 if (c.by != null) c.by.dealt += (int)Round(c.hit.dmg * c.scale);
-                Emit(kb[i] >= 15 ? "bighit" : "hit", "", o.id);
+                EmitContact(kb[i] >= 15 ? "bighit" : "hit", "", c, kb[i] >= 15 ? "heavy" : c.weight);
             }
             foreach (var o in struck)
             {
@@ -570,7 +586,7 @@ namespace GSG.Fight
                         if ((o.id == shot.owner && now - shot.born < 400) || Invulnerable(o, now) || !Touches(o, shot.x, shot.y, def.r)) continue;
                         if (shot.kind == "bomb") { Explode(shot, list, now); isGone = true; break; }
                         double dir = shot.vx != 0 ? shot.vx : o.x - shot.x;
-                        contacts.Add(new Contact { o = o, by = ById(shot.owner), hit = def.hit, dirX = Sign(dir), scale = 1 });
+                        contacts.Add(new Contact { o = o, by = ById(shot.owner), hit = def.hit, dirX = Sign(dir), scale = 1, move = shot.kind, weight = def.weight, cx = shot.x, cy = shot.y });
                         if (shot.kind == "thrown") DropItem(shot, shot.x, now);
                         isGone = true; break;
                     }
@@ -588,7 +604,7 @@ namespace GSG.Fight
             {
                 if (Invulnerable(o, now) || !Touches(o, shot.x, shot.y, Shots["bomb"].radius)) continue;
                 double d = o.x - shot.x;
-                contacts.Add(new Contact { o = o, by = o.id == shot.owner ? null : owner, hit = Shots["bomb"].hit, dirX = Sign(d != 0 ? d : 1), scale = 1 });
+                contacts.Add(new Contact { o = o, by = o.id == shot.owner ? null : owner, hit = Shots["bomb"].hit, dirX = Sign(d != 0 ? d : 1), scale = 1, move = "bomb", weight = Shots["bomb"].weight, cx = shot.x, cy = shot.y });
             }
             contacts.Add(new Contact());
         }

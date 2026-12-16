@@ -93,28 +93,28 @@ namespace GSG.Fight
         /// <summary>Frame data in ms (MOVES in the TypeScript rules).</summary>
         public static readonly Dictionary<string, MoveDef> Moves = new Dictionary<string, MoveDef>
         {
-            ["jab1"] = new MoveDef { ms = 300, hits = new[] { new HitBox(100, 175, 0.7, 1.2, 0.45, 3, 2.5, 0.02, 30) }, chain = "jab2", chainFrom = 125 },
-            ["jab2"] = new MoveDef { ms = 300, hits = new[] { new HitBox(100, 175, 0.7, 1.2, 0.45, 3, 3, 0.03, 35) }, chain = "jab3", chainFrom = 125 },
-            ["jab3"] = new MoveDef { ms = 450, hits = new[] { new HitBox(125, 225, 0.8, 1.2, 0.55, 6, 5.5, 0.09, 40) } },
-            ["side"] = new MoveDef { ms = 450, hits = new[] { new HitBox(150, 250, 0.9, 1.1, 0.55, 8, 5, 0.12, 38) }, step = new double[] { 0, 200, 3 } },
-            ["up"] = new MoveDef { ms = 450, hits = new[] { new HitBox(125, 250, 0.3, 1.9, 0.65, 7, 6.5, 0.13, 88) } },
-            ["down"] = new MoveDef { ms = 550, hits = new[] { new HitBox(180, 300, 0.85, 0.35, 0.55, 7, 5, 0.08, 75) }, step = new double[] { 60, 190, 2 } },
-            ["air"] = new MoveDef { ms = 400, hits = new[] { new HitBox(100, 250, 0.7, 1, 0.6, 7, 4.5, 0.1, 42) }, air = true },
-            ["airUp"] = new MoveDef { ms = 400, hits = new[] { new HitBox(100, 250, 0.2, 2, 0.65, 7, 5, 0.1, 85) }, air = true },
-            ["airDown"] = new MoveDef { ms = 500, hits = new[] { new HitBox(150, 300, 0.2, -0.05, 0.6, 9, 4, 0.09, -75) }, air = true },
+            ["jab1"] = new MoveDef { ms = 300, hits = new[] { new HitBox(100, 175, 0.7, 1.2, 0.45, 3, 2.5, 0.02, 30) }, chain = "jab2", chainFrom = 125, weight = "light" },
+            ["jab2"] = new MoveDef { ms = 300, hits = new[] { new HitBox(100, 175, 0.7, 1.2, 0.45, 3, 3, 0.03, 35) }, chain = "jab3", chainFrom = 125, weight = "light" },
+            ["jab3"] = new MoveDef { ms = 450, hits = new[] { new HitBox(125, 225, 0.8, 1.2, 0.55, 6, 5.5, 0.09, 40) }, weight = "medium" },
+            ["side"] = new MoveDef { ms = 450, hits = new[] { new HitBox(150, 250, 0.9, 1.1, 0.55, 8, 5, 0.12, 38) }, step = new double[] { 0, 200, 3 }, weight = "medium" },
+            ["up"] = new MoveDef { ms = 450, hits = new[] { new HitBox(125, 250, 0.3, 1.9, 0.65, 7, 6.5, 0.13, 88) }, weight = "medium" },
+            ["down"] = new MoveDef { ms = 550, hits = new[] { new HitBox(180, 300, 0.85, 0.35, 0.55, 7, 5, 0.08, 75) }, step = new double[] { 60, 190, 2 }, weight = "medium" },
+            ["air"] = new MoveDef { ms = 400, hits = new[] { new HitBox(100, 250, 0.7, 1, 0.6, 7, 4.5, 0.1, 42) }, air = true, weight = "medium" },
+            ["airUp"] = new MoveDef { ms = 400, hits = new[] { new HitBox(100, 250, 0.2, 2, 0.65, 7, 5, 0.1, 85) }, air = true, weight = "medium" },
+            ["airDown"] = new MoveDef { ms = 500, hits = new[] { new HitBox(150, 300, 0.2, -0.05, 0.6, 9, 4, 0.09, -75) }, air = true, weight = "heavy" },
             ["landLag"] = new MoveDef { ms = 120 },
             ["getup"] = new MoveDef { ms = 500, inv = new double[] { 0, 500 } },
             ["charge"] = new MoveDef { ms = 1800 },
-            ["rempler"] = new MoveDef { ms = 550, hits = new[] { new HitBox(50, 300, 0.55, 1.2, 0.65, 9, 7, 0.13, 35) }, charged = true },
-            ["rakete"] = new MoveDef { ms = 600, hits = new[] { new HitBox(50, 350, 0.2, 1.8, 0.7, 8, 6, 0.11, 82) }, charged = true },
-            ["stampfer"] = new MoveDef { ms = 1500, hits = new[] { new HitBox(100, 1500, 0, 0.2, 0.7, 10, 5, 0.1, -80) }, charged = true },
-            ["stampfLand"] = new MoveDef { ms = 350, hits = new[] { new HitBox(0, 100, 0, 0.4, 2, 6, 6, 0.1, 70, true) }, charged = true },
+            ["rempler"] = new MoveDef { ms = 550, hits = new[] { new HitBox(50, 300, 0.55, 1.2, 0.65, 9, 7, 0.13, 35) }, charged = true, weight = "heavy" },
+            ["rakete"] = new MoveDef { ms = 600, hits = new[] { new HitBox(50, 350, 0.2, 1.8, 0.7, 8, 6, 0.11, 82) }, charged = true, weight = "heavy" },
+            ["stampfer"] = new MoveDef { ms = 1500, hits = new[] { new HitBox(100, 1500, 0, 0.2, 0.7, 10, 5, 0.1, -80) }, charged = true, weight = "heavy" },
+            ["stampfLand"] = new MoveDef { ms = 350, hits = new[] { new HitBox(0, 100, 0, 0.4, 2, 6, 6, 0.1, 70, true) }, charged = true, weight = "medium" },
             ["roll"] = new MoveDef { ms = 400, inv = new double[] { 50, 300 } },
             ["airDodge"] = new MoveDef { ms = 350, inv = new double[] { 0, 300 } },
-            ["kickHigh"] = new MoveDef { ms = 580, hits = new[] { new HitBox(230, 340, 0.95, 1.58, 0.5, 9, 6, 0.12, 54) } },
-            ["superPunch"] = new MoveDef { ms = 620, hits = new[] { new HitBox(270, 370, 1, 1.22, 0.6, 11, 7, 0.13, 32) } },
-            ["sunPulse"] = new MoveDef { ms = 840, hits = new[] { new HitBox(420, 550, 1.5, 1.1, 1, 13, 7.5, 0.14, 40) } },
-            ["sunQuake"] = new MoveDef { ms = 1280, hits = new[] { new HitBox(650, 800, 0, 0.4, 2.7, 16, 8, 0.16, 68, true) } },
+            ["kickHigh"] = new MoveDef { ms = 580, hits = new[] { new HitBox(230, 340, 0.95, 1.58, 0.5, 9, 6, 0.12, 54) }, weight = "medium" },
+            ["superPunch"] = new MoveDef { ms = 620, hits = new[] { new HitBox(270, 370, 1, 1.22, 0.6, 11, 7, 0.13, 32) }, weight = "heavy" },
+            ["sunPulse"] = new MoveDef { ms = 840, hits = new[] { new HitBox(420, 550, 1.5, 1.1, 1, 13, 7.5, 0.14, 40) }, weight = "heavy" },
+            ["sunQuake"] = new MoveDef { ms = 1280, hits = new[] { new HitBox(650, 800, 0, 0.4, 2.7, 16, 8, 0.16, 68, true) }, weight = "heavy" },
             ["blockLow"] = new MoveDef { ms = 450 },
             ["parry"] = new MoveDef { ms = 520 },
             ["block"] = new MoveDef { ms = 450 },
@@ -122,13 +122,13 @@ namespace GSG.Fight
             ["climb"] = new MoveDef { ms = 400, inv = new double[] { 0, 400 } },
             ["pickup"] = new MoveDef { ms = 200 },
             ["throw"] = new MoveDef { ms = 350 },
-            ["sword1"] = new MoveDef { ms = 400, hits = new[] { new HitBox(125, 225, 1, 1.2, 0.8, 6, 4, 0.06, 35) }, chain = "sword2", chainFrom = 150 },
-            ["sword2"] = new MoveDef { ms = 400, hits = new[] { new HitBox(125, 225, 1, 1.2, 0.8, 7, 4.5, 0.07, 38) }, chain = "sword3", chainFrom = 150 },
-            ["sword3"] = new MoveDef { ms = 650, hits = new[] { new HitBox(200, 350, 1.1, 1.2, 0.9, 10, 7, 0.14, 40) } },
-            ["swordUp"] = new MoveDef { ms = 500, hits = new[] { new HitBox(125, 300, 0.4, 2.1, 0.9, 9, 7, 0.14, 85) } },
-            ["swordDash"] = new MoveDef { ms = 600, hits = new[] { new HitBox(50, 300, 0.9, 0.7, 0.8, 9, 6, 0.11, 30) }, step = new double[] { 0, 300, 10 } },
-            ["swordAir"] = new MoveDef { ms = 450, hits = new[] { new HitBox(100, 275, 0.9, 1, 0.85, 8, 5, 0.1, 40) }, air = true },
-            ["swordAirDown"] = new MoveDef { ms = 500, hits = new[] { new HitBox(150, 300, 0.3, -0.1, 0.75, 10, 4.5, 0.1, -70) }, air = true },
+            ["sword1"] = new MoveDef { ms = 400, hits = new[] { new HitBox(125, 225, 1, 1.2, 0.8, 6, 4, 0.06, 35) }, chain = "sword2", chainFrom = 150, weight = "medium" },
+            ["sword2"] = new MoveDef { ms = 400, hits = new[] { new HitBox(125, 225, 1, 1.2, 0.8, 7, 4.5, 0.07, 38) }, chain = "sword3", chainFrom = 150, weight = "medium" },
+            ["sword3"] = new MoveDef { ms = 650, hits = new[] { new HitBox(200, 350, 1.1, 1.2, 0.9, 10, 7, 0.14, 40) }, weight = "heavy" },
+            ["swordUp"] = new MoveDef { ms = 500, hits = new[] { new HitBox(125, 300, 0.4, 2.1, 0.9, 9, 7, 0.14, 85) }, weight = "heavy" },
+            ["swordDash"] = new MoveDef { ms = 600, hits = new[] { new HitBox(50, 300, 0.9, 0.7, 0.8, 9, 6, 0.11, 30) }, step = new double[] { 0, 300, 10 }, weight = "heavy" },
+            ["swordAir"] = new MoveDef { ms = 450, hits = new[] { new HitBox(100, 275, 0.9, 1, 0.85, 8, 5, 0.1, 40) }, air = true, weight = "medium" },
+            ["swordAirDown"] = new MoveDef { ms = 500, hits = new[] { new HitBox(150, 300, 0.3, -0.1, 0.75, 10, 4.5, 0.1, -70) }, air = true, weight = "heavy" },
             ["shoot"] = new MoveDef { ms = 250 },
             ["reload"] = new MoveDef { ms = 1200 },
             ["spell"] = new MoveDef { ms = 450 },
@@ -137,10 +137,21 @@ namespace GSG.Fight
 
         public static readonly Dictionary<string, ShotDef> Shots = new Dictionary<string, ShotDef>
         {
-            ["bullet"] = new ShotDef { speed = 26, life = 550, r = 0.2, gravity = 0, at = 75, hit = new HitBox(0, 0, 0, 0, 0, 4, 3, 0.04, 20) },
-            ["fireball"] = new ShotDef { speed = 11, life = 1200, r = 0.45, gravity = 0, at = 200, hit = new HitBox(0, 0, 0, 0, 0, 9, 6, 0.1, 40) },
-            ["bomb"] = new ShotDef { speed = 13, life = 2500, r = 0.3, gravity = 22, at = 150, hit = new HitBox(0, 0, 0, 0, 0, 13, 8, 0.15, 55), radius = 2.3, fuse = 1000 },
-            ["thrown"] = new ShotDef { speed = 16, life = 3000, r = 0.35, gravity = 22, at = 150, hit = new HitBox(0, 0, 0, 0, 0, 6, 5, 0.08, 45) }
+            ["bullet"] = new ShotDef { weight = "light", speed = 26, life = 550, r = 0.2, gravity = 0, at = 75, hit = new HitBox(0, 0, 0, 0, 0, 4, 3, 0.04, 20) },
+            ["fireball"] = new ShotDef { weight = "medium", speed = 11, life = 1200, r = 0.45, gravity = 0, at = 200, hit = new HitBox(0, 0, 0, 0, 0, 9, 6, 0.1, 40) },
+            ["bomb"] = new ShotDef { weight = "heavy", speed = 13, life = 2500, r = 0.3, gravity = 22, at = 150, hit = new HitBox(0, 0, 0, 0, 0, 13, 8, 0.15, 55), radius = 2.3, fuse = 1000 },
+            ["thrown"] = new ShotDef { weight = "medium", speed = 16, life = 3000, r = 0.35, gravity = 22, at = 150, hit = new HitBox(0, 0, 0, 0, 0, 6, 5, 0.08, 45) }
+        };
+
+        /// <summary>Feedback per hit class (HIT_FEEL in shared/matches/combat/feedback.ts): pose stop in ms, sparks, camera impulse.</summary>
+        public static readonly Dictionary<string, (double stop, int sparks, double shake)> HitFeel = new Dictionary<string, (double stop, int sparks, double shake)>
+        {
+            ["light"] = (40, 8, 0),
+            ["medium"] = (60, 12, 0),
+            ["heavy"] = (90, 22, 0.35),
+            ["block"] = (50, 8, 0),
+            ["parry"] = (70, 14, 0),
+            ["break"] = (90, 18, 0)
         };
     }
 }

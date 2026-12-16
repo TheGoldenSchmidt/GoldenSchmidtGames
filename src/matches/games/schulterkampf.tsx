@@ -1,7 +1,9 @@
 import { fightDebug, isGuard, stickDir, ITEM_NAMES, MOVES, schulterkampf, schulterkampfVoll, SHOTS, SK, type Brawler, type FightGame, type FightState, type ItemKind } from "../../../shared/matches/schulterkampf";
 import { drawCombatDebug } from "./combatDebug";
+import { drawHitSparks, hitSound } from "./hitFeedback";
 import type { MatchState } from "../../../shared/matches/types";
-import { ActionButton, Stick } from "../controls";
+import { ActionButton } from "../controls";
+import { FightControlSettings, FightControlsFrame } from "../fightPad";
 import { lerp, playerColor, type MatchClient, type MatchControlsProps, type MatchFrame } from "../client";
 
 /**
@@ -101,6 +103,8 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale:
       ctx.fillStyle = "#24133f"; ctx.font = "900 10px system-ui"; ctx.fillText(label, ex, ey);
     }
   }
+  // Contacts: sparks at the contact point in the class colour (K06).
+  drawHitSparks(ctx, s.events, f.simTime, X, Y, scale, f.reduced);
   // Damage cards for everyone along the top.
   const cardW = Math.min(96, (w - 16) / Math.max(1, players.length));
   players.forEach((p, i) => {
@@ -120,25 +124,23 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale:
   }
 }
 
-/** Landscape controls: stick on the left, the fighting buttons under the right thumb. */
+/**
+ * Landscape controls: joystick or direction keys at the left edge, the thumb arc in the lower right
+ * corner (Angriff in the corner; Sprung, Spezial and Block around it; Aufheben/Werfen on the right edge).
+ */
 function FightControls({ io, view, viewer, active }: MatchControlsProps) {
   const g = view.game as FightGame, me = g.players[viewer];
   const off = !active || !me || me.outAt >= 0 || me.respawnAt >= 0;
   const nearItem = !!me && !me.weapon && g.items.some(item => Math.hypot(item.x - me.x, item.y - me.y - .4) <= SK.pickRange);
-  return <>
-    <Stick disabled={off} onMove={(x, y) => io.set({ x, y }, true)} />
-    <div className="fight-pad">
-      <div className="fight-pad__small">
-        <ActionButton icon={me?.weapon ? "↗" : "✋"} label={me?.weapon ? "Werfen" : "Aufheben"} tone="cyan" disabled={off || (!me?.weapon && !nearItem)} onPress={() => io.command(3)} />
-        <ActionButton icon="🛡" label="Block" tone="cyan" disabled={off} onPress={() => io.command(2)} />
-      </div>
-      <ActionButton icon="💥" label="Spezial" tone="pink" disabled={off}
-        charge={me?.act === "charge" ? Math.min(1, (view.time - me.actAt) / SK.chargeMax) : 1}
-        onPress={() => { io.set({ hb: true }); io.press("b"); }} onRelease={() => io.set({ hb: false }, true)} />
-      <ActionButton icon="⤒" label="Sprung" tone="cyan" disabled={off} onPress={() => io.command(1)} />
-      <ActionButton icon={me?.weapon ? ITEM_ICON[me.weapon] : "👊"} label={me?.weapon === "blaster" ? `Schuss ${me.ammo}` : "Angriff"} disabled={off} onPress={() => io.press("a")} />
-    </div>
-  </>;
+  return <FightControlsFrame disabled={off} onMove={(x, y) => io.set({ x, y }, true)}>
+    <ActionButton className="fight-slot--main" icon={me?.weapon ? ITEM_ICON[me.weapon] : "👊"} label={me?.weapon === "blaster" ? `Schuss ${me.ammo}` : "Angriff"} disabled={off} onPress={() => io.press("a")} />
+    <ActionButton className="fight-slot--left" icon="⤒" label="Sprung" tone="cyan" disabled={off} onPress={() => io.command(1)} />
+    <ActionButton className="fight-slot--diag" icon="💥" label="Spezial" tone="pink" disabled={off}
+      charge={me?.act === "charge" ? Math.min(1, (view.time - me.actAt) / SK.chargeMax) : 1}
+      onPress={() => { io.set({ hb: true }); io.press("b"); }} onRelease={() => io.set({ hb: false }, true)} />
+    <ActionButton className="fight-slot--up" icon="🛡" label="Block" tone="cyan" disabled={off} onPress={() => io.command(2)} />
+    <ActionButton className="fight-slot--edge-up" icon={me?.weapon ? "↗" : "✋"} label={me?.weapon ? "Werfen" : "Aufheben"} tone="cyan" disabled={off || (!me?.weapon && !nearItem)} onPress={() => io.command(3)} />
+  </FightControlsFrame>;
 }
 
 function status(view: MatchState, viewer: string) {
@@ -164,8 +166,10 @@ export const schulterkampfClient: MatchClient = {
   unit: "K.o.",
   quiet: ["hit", "bighit", "block", "spawn", "boom", "airjump", "ledge", "shot", "spell", "throw", "reload"],
   Controls: FightControls,
+  Settings: () => <FightControlSettings compact />,
   status,
   sound(event, viewer) {
+    if (event.hit) return hitSound(event, viewer);
     if (event.kind === "hit" || event.kind === "bighit") return event.ids[0] === viewer ? "fail" : "hit";
     if (event.kind === "out" || event.kind === "lost") return event.ids[0] === viewer ? "fail" : "boom";
     if (event.kind === "boom") return "boom";

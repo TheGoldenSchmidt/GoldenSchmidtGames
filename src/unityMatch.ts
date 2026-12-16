@@ -9,6 +9,7 @@ import type { ParcoursGame } from "../shared/matches/parcours";
 import type { FightGame } from "../shared/matches/schulterkampf";
 import type { KombatGame } from "../shared/matches/goldenKombat";
 import { matchModule } from "../shared/matches/framework";
+import { loadFightControls } from "./matches/fightControls";
 
 /**
  * Unity as the rendering of a room's match: the room authority keeps computing with the rules
@@ -94,7 +95,7 @@ export const isUnityHost = (s: MatchState, viewer: string) => s.id === "lavahost
 export function unityMatchSetup(s: MatchState, viewer: string, view: string, reduced: boolean, names: Record<string, string>, characters: Record<string, string | undefined>, startIn = 0, sound = true) {
   const host = isUnityHost(s, viewer), snap = s.id === "lavahost" ? (s.game as LavaHostGame).snap : undefined;
   return {
-    type: "setup", game: UNITY_MATCH_SCENES[s.id], view, viewer, reduced, startIn: Math.round(startIn), sound,
+    type: "setup", game: UNITY_MATCH_SCENES[s.id], view, viewer, reduced, startIn: Math.round(startIn), sound, ...loadFightControls(),
     role: host ? "host" : "view", resume: host && snap ? JSON.stringify(snap) : "",
     players: s.players.map(p => ({ id: p.id, slot: p.style, name: names[p.id] ?? "", figure: characters[p.id] ?? "", bot: !!p.bot }))
   };
@@ -122,8 +123,8 @@ export function unityTankSnapshot(s: MatchState) {
   };
 }
 
-/** The room's recent events (Unity plays their sounds, toasts and effects while it draws). */
-export const unityEvents = (s: MatchState) => s.events.map(e => ({ seq: e.seq, kind: e.kind, text: e.text, ids: e.ids }));
+/** The room's recent events (Unity plays their sounds, toasts and effects while it draws); contacts with attacker, move, point and class. */
+export const unityEvents = (s: MatchState) => s.events.map(e => ({ seq: e.seq, kind: e.kind, text: e.text, ids: e.ids, ...(e.hit ? { hit: e.hit } : {}) }));
 
 /** Input from Unity's own HUD, checked before it reaches the room (finite, within −1…1). */
 export function unityInput(message: UnityMessage) {

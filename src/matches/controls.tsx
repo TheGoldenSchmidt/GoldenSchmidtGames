@@ -45,8 +45,8 @@ export function Stick({ onMove, disabled, label = "Bewegungsstick" }: { onMove: 
 }
 
 /** Round action button; `charge` (0…1) draws a cooldown ring. */
-export function ActionButton({ icon, label, onPress, onRelease, disabled, charge = 1, tone = "gold" }: { icon: string; label: string; onPress: () => void; onRelease?: () => void; disabled?: boolean; charge?: number; tone?: "gold" | "pink" | "cyan" }) {
-  return <button type="button" className={`match-action match-action--${tone} ${charge < 1 ? "is-cooling" : ""}`} aria-label={label} disabled={disabled}
+export function ActionButton({ icon, label, onPress, onRelease, disabled, charge = 1, tone = "gold", className = "" }: { icon: string; label: string; onPress: () => void; onRelease?: () => void; disabled?: boolean; charge?: number; tone?: "gold" | "pink" | "cyan"; className?: string }) {
+  return <button type="button" className={`match-action match-action--${tone} ${charge < 1 ? "is-cooling" : ""} ${className}`} aria-label={label} disabled={disabled}
     style={{ ["--charge" as string]: `${Math.round(Math.max(0, Math.min(1, charge)) * 360)}deg` }}
     onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); onPress(); }}
     onPointerUp={() => onRelease?.()} onPointerCancel={() => onRelease?.()} onLostPointerCapture={() => onRelease?.()}
@@ -129,5 +129,79 @@ export function CameraSwipe({ local, className = "" }: { local: Record<string, n
     onPointerDown={event => { if (start.current) return; start.current = { id: event.pointerId, x: event.clientX }; event.currentTarget.setPointerCapture(event.pointerId); }}
     onPointerMove={move} onPointerUp={() => { start.current = undefined; }} onPointerCancel={() => { start.current = undefined; }}>
     {!seen && <span className="match-camera-hint" aria-hidden="true">↔ wischen: Kamera drehen</span>}
+  </div>;
+}
+
+/** Position of a pointer in an element's own (unturned) frame: px from its top left, and its centre. */
+function localPoint(element: HTMLElement, turn: number, clientX: number, clientY: number) {
+  const box = element.getBoundingClientRect(), vx = clientX - (box.left + box.width / 2), vy = clientY - (box.top + box.height / 2);
+  const cos = Math.cos(turn), sin = Math.sin(turn);
+  const x = vx * cos + vy * sin, y = vy * cos - vx * sin;
+  return { x: element.offsetWidth / 2 + x, y: element.offsetHeight / 2 + y, cx: x, cy: y };
+}
+
+/**
+ * Floating joystick of the fighting games: it appears where the thumb lands in the lower left area and
+ * follows a thumb that slides further than its rim; at rest it waits small at the left edge. The inner
+ * ring marks the neutral area of the attacks; `toVector` turns the thumb's travel into the input.
+ */
+export function FloatStick({ onMove, disabled, toVector, neutral, label = "Joystick" }: { onMove: (x: number, y: number) => void; disabled?: boolean; toVector: (dx: number, dy: number, radius: number) => { x: number; y: number }; neutral: number; label?: string }) {
+  const zone = useRef<HTMLDivElement>(null), base = useRef<HTMLDivElement>(null);
+  const pointer = useRef<number | undefined>(undefined), turn = useRef(0), origin = useRef({ x: 0, y: 0 });
+  const [state, setState] = useState<{ at?: { x: number; y: number }; knob: { x: number; y: number } }>({ knob: { x: 0, y: 0 } });
+  const radius = () => (base.current?.offsetWidth ?? 88) / 2;
+  const move = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerId !== pointer.current) return;
+    const p = localPoint(event.currentTarget, turn.current, event.clientX, event.clientY), r = radius();
+    let dx = p.x - origin.current.x, dy = p.y - origin.current.y;
+    const far = Math.hypot(dx, dy);
+    if (far > r * 1.25) { origin.current = { x: p.x - dx / far * r * 1.25, y: p.y - dy / far * r * 1.25 }; dx = p.x - origin.current.x; dy = p.y - origin.current.y; }
+    const k = 1 / Math.max(1, Math.hypot(dx, dy) / r), out = toVector(dx, dy, r);
+    setState({ at: { ...origin.current }, knob: { x: dx / r * k, y: dy / r * k } });
+    onMove(out.x, out.y);
+  };
+  const release = (event?: React.PointerEvent) => {
+    if (event && event.pointerId !== pointer.current) return;
+    pointer.current = undefined; setState({ knob: { x: 0, y: 0 } }); onMove(0, 0);
+  };
+  return <div ref={zone} className={`fight-stick-zone ${disabled ? "is-disabled" : ""}`} role="group" aria-label={label}
+    onPointerDown={event => {
+      if (disabled || pointer.current !== undefined) return;
+      pointer.current = event.pointerId; turn.current = turnOf(event.currentTarget); event.currentTarget.setPointerCapture(event.pointerId);
+      const p = localPoint(event.currentTarget, turn.current, event.clientX, event.clientY);
+      origin.current = { x: p.x, y: p.y }; setState({ at: { x: p.x, y: p.y }, knob: { x: 0, y: 0 } });
+    }}
+    onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+    <div ref={base} className={`fight-stick ${state.at ? "is-active" : ""}`} style={state.at ? { left: state.at.x, top: state.at.y, bottom: "auto" } : undefined}>
+      <b className="fight-stick__neutral" style={{ ["--neutral" as string]: neutral }} />
+      <i style={{ ["--kx" as string]: state.knob.x, ["--ky" as string]: state.knob.y }} />
+    </div>
+  </div>;
+}
+
+const DIR_PARTS = [["up", 0, -1], ["right", 1, 0], ["down", 0, 1], ["left", -1, 0]] as const;
+/**
+ * Direction keys of the fighting games: a fixed cross at the left edge. The thumb's position around the
+ * centre picks one of eight directions; diagonals by pressing between two arms, sliding changes them.
+ */
+export function DirectionPad({ onMove, disabled, toVector, label = "Richtungstasten" }: { onMove: (x: number, y: number) => void; disabled?: boolean; toVector: (dx: number, dy: number, half: number) => { x: number; y: number }; label?: string }) {
+  const pointer = useRef<number | undefined>(undefined), turn = useRef(0), [dir, setDir] = useState({ x: 0, y: 0 });
+  const update = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerId !== pointer.current) return;
+    const p = localPoint(event.currentTarget, turn.current, event.clientX, event.clientY);
+    const next = toVector(p.cx, p.cy, event.currentTarget.offsetWidth / 2);
+    setDir(next); onMove(next.x, next.y);
+  };
+  const release = (event?: React.PointerEvent) => {
+    if (event && event.pointerId !== pointer.current) return;
+    pointer.current = undefined; setDir({ x: 0, y: 0 }); onMove(0, 0);
+  };
+  return <div className={`fight-dpad ${disabled ? "is-disabled" : ""}`} role="group" aria-label={label}
+    onPointerDown={event => {
+      if (disabled || pointer.current !== undefined) return;
+      pointer.current = event.pointerId; turn.current = turnOf(event.currentTarget); event.currentTarget.setPointerCapture(event.pointerId); update(event);
+    }}
+    onPointerMove={update} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+    {DIR_PARTS.map(([name, x, y]) => <span key={name} className={`fight-dpad__arm fight-dpad__arm--${name} ${(x && Math.sign(dir.x) === x) || (y && Math.sign(dir.y) === y) ? "is-on" : ""}`} aria-hidden="true" />)}
   </div>;
 }

@@ -1,5 +1,6 @@
 import { followCamera, takeCameraTurn, type ChaseLocal, type MatchIO, type MatchWorld, type MatchWorldFrame } from "./client";
 import { isLandscapeUnityMatch, isUnityHost, UNITY_MATCH_SCENES, UNITY_SNAPSHOTS, unityInput, unityMatchSetup, unityRelay, unityStage } from "../unityMatch";
+import { onFightControls } from "./fightControls";
 import type { LavaHostGame } from "../../shared/matches/lavaHost";
 import type { PartyUnityReport } from "../../shared/party";
 import type { MatchState } from "../../shared/matches/types";
@@ -107,12 +108,15 @@ export function createUnityWorld(view: MiniView, host: HTMLElement, read: () => 
     frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);
+  // The fight controls chosen in the menu ⋯ apply at once in Unity's HUD.
+  const offControls = onFightControls(controls => { if (started && !disposed) unityStage.post({ type: "controls", ...controls }); });
   function dispose() {
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(frame);
     off();
     offRelay();
+    offControls();
     if (started) unityStage.post({ type: "idle" });
     unityStage.show(false);
     hooks.onControls(false);

@@ -70,6 +70,19 @@ Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/ma
 
 Weitere Übergänge sind Aufladen bis 800 ms, Block 450 ms, Blockbruch 1.400 ms, Rolle 400 ms, Ausweichen in der Luft 350 ms, Hochziehen 400 ms, Landeverzögerung 120 ms und Aufstehen 500 ms.
 
+**Trefferklassen:** Jeder Zug mit Trefferfenster und jedes Geschoss nennt in `schulterkampf.ts` eine Stärke (`weight`: `light`, `medium`, `heavy`); der Katalogtest meldet fehlende oder unbekannte. Leicht sind `jab1`, `jab2` und Kugeln, schwer die Abschlüsse und Sonderzüge (unter anderem `airDown`, `rempler`, `rakete`, `stampfer`, `superPunch`, die Sonnenzüge, `sword3` und Bomben), die übrigen mittel. Ein Treffer mit Rückstoß ab 15 (`bighit`) zählt immer als schwer. Block, Parade und Schildbruch sind eigene Klassen. Das Ereignis nennt das Ziel in `ids` und in `hit` Angreifer, Zug, Kontaktpunkt (nächster Punkt der Körperbox zur Mitte des Trefferkreises, auf cm gerundet) und Klasse. Die Rückmeldung je Klasse steht einmal in `HIT_FEEL` ([feedback.ts](../../shared/matches/combat/feedback.ts), für Unity als `FightSim.HitFeel` erzeugt):
+
+| Klasse | Posen-Stopp | Funken | Kamera |
+| --- | ---: | ---: | --- |
+| `light` | 40 | 8 | – |
+| `medium` | 60 | 12 | – |
+| `heavy` | 90 | 22 | Stoß |
+| `block` | 50 | 8 | – |
+| `parry` | 70 | 14 | – |
+| `break` | 90 | 18 | – |
+
+Beim Posen-Stopp halten Ziel und Angreifer Pose und Ort, während die Regeln weiterlaufen; danach holt die Figur ihren Regelort in 80 ms ein. Das Web zählt den Stopp auf der Simulationsuhr, Unity ab Eintreffen des Ereignisses; beides offline und online gleich, ohne Einfluss auf Regeln und Wertung. Funken sitzen am Kontaktpunkt, der Ton folgt der Klasse (eigener Treffer, fremder Treffer, Block oder Parade nur für Beteiligte). Mit reduzierter Bewegung entfällt der Kamerastoß und Funken verblassen am Ort.
+
 ## Wann eine Eingabe greift
 
 Beide Kampfspiele arbeiten die Tasten einer Figur in der Reihenfolge ab, in der sie gedrückt wurden, und prüfen sie in jedem Teilschritt erneut. Eine Taste, die gerade nicht passt, wartet höchstens 200 ms und verfällt dann. Je Figur warten höchstens drei Tasten; weitere werden ignoriert. Solange die vorderste Taste wartet, warten auch die dahinter. Die erste passende Zeile entscheidet. Jede Zeile belegt mindestens ein Szenario aus `scripts/fight-scenarios/`. `scripts/fight-combat-test.ts` prüft, dass diese Szenarien existieren und dass jedes Szenario der Familie „eingabe“ hier vorkommt.
