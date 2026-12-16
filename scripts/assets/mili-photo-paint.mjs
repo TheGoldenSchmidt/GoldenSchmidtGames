@@ -1,5 +1,5 @@
 /**
- * Pictures, lashes and nose ring of Mili's third face (its shape: mili-photo.mjs). Everything is painted here from
+ * Pictures, lashes and nose ring of Mili's face (its shape: mili-photo.mjs). Everything is painted here from
  * curves and colours: each pixel of the face map knows its place on the head (mm as there) and gets the layers on
  * that place, so the map's layout never shows.
  */
@@ -345,7 +345,7 @@ export function photoLashes(head, { count = 36, seed = 21 } = {}) {
 }
 
 /** A fine ring through her left nostril. */
-export function photoRing({ at = [11.2, 15.6, 103.4], radius = 4.5, wire = .42, turn = -.35, around = 26, sides = 6 } = {}) {
+export function photoRing({ at = [11.2, 15.6, 103.4], radius = 4.95, wire = .46, turn = -.35, around = 26, sides = 6 } = {}) {
   const position = [], normal = [], uv = [], index = [];
   for (let i = 0; i <= around; i++) for (let j = 0; j <= sides; j++) {
     const a = 2 * PI * i / around, b = 2 * PI * j / sides, r = radius + wire * cos(b), n = [cos(a) * cos(b), sin(a) * cos(b), sin(b)];

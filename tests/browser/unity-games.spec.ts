@@ -43,7 +43,7 @@ for (const game of UNITY_GAMES) test(`Unity-Test ${game.name}: Eintrag, Start im
 });
 
 // Admin figures are not in the build: Unity loads the app's own file (public/models/lab) when one plays (LabFigures.cs).
-for (const figure of [{ id: "lab_mili", file: "mili" }, { id: "lab_mili_codex", file: "mili_codex" }]) test(`Unity zeigt die Admin-Figur ${figure.id}: lädt die Datei der App unter der CSP`, async ({ page }, info) => {
+for (const figure of [{ id: "lab_mili", file: "mili" }]) test(`Unity zeigt die Admin-Figur ${figure.id}: lädt die Datei der App unter der CSP`, async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(180000);
   const errors: string[] = [];
