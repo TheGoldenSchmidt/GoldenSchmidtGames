@@ -87,10 +87,12 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   // The room confirmed commands: a held one of another value may follow now.
   useEffect(() => { if (releaseCommands(input.current, held.current, confirmed.current)) pacer.current!.send(true); }, [own?.usedN]);
   useEffect(() => { if (!active) { input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } }, [active]);
+  // Held directions and buttons end when the page goes to the background, loses focus or the menu opens.
+  const neutral = () => { input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; };
   useEffect(() => {
-    const hidden = () => { if (document.hidden) { input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } };
-    document.addEventListener("visibilitychange", hidden);
-    return () => document.removeEventListener("visibilitychange", hidden);
+    const hidden = () => { if (document.hidden) neutral(); };
+    document.addEventListener("visibilitychange", hidden); window.addEventListener("blur", neutral);
+    return () => { document.removeEventListener("visibilitychange", hidden); window.removeEventListener("blur", neutral); };
   }, []);
 
   // Sound, vibration and a short text for new authoritative events.
@@ -232,7 +234,8 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
       <div className="match-hud__side">
         <strong className="match-score"><b>{score}</b><small>{client.unit ?? "Punkte"}</small></strong>
         <button type="button" className="match-sound" aria-pressed={sound} aria-label={sound ? "Ton ausschalten" : "Ton einschalten"} onClick={() => { const next = !sound; setSound(next); setSoundEnabled(next); if (next) unlockSound(); }}>{sound ? "♪" : "×"}</button>
-        {menu && <details className="match-menu"><summary aria-label="Minispielmenü">⋯</summary><div className="match-menu__panel">{menu}</div></details>}
+        {(menu || client.Settings) && <details className="match-menu" onToggle={event => { if (event.currentTarget.open) { neutral(); pacer.current!.send(false); } }}>
+          <summary aria-label="Minispielmenü">⋯</summary><div className="match-menu__panel">{client.Settings && <client.Settings />}{menu}</div></details>}
       </div>
     </div>
   </section>;

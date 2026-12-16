@@ -52,6 +52,8 @@ export interface MatchClient {
   /** Draws one frame into a canvas already scaled to CSS pixels. */
   render(ctx: CanvasRenderingContext2D, frame: MatchFrame): void;
   Controls(props: MatchControlsProps): ReactNode;
+  /** Settings of this game's controls, shown at the top of the HUD menu (fighting games: joystick or direction keys, key size). */
+  Settings?(): ReactNode;
   /** One short status line for the HUD (round, lives …). */
   status?(view: MatchState, viewer: string): string;
   sound?(event: MatchEvent, viewer: string): Sfx | undefined;

@@ -105,21 +105,15 @@ namespace GSG.Kombat
         void BuildHud()
         {
             titleFont = Resources.Load<Font>("GSG/Fonts/LilitaOne-Regular");
-            // Right thumb: the arc of the web view (Schlag biggest in the corner).
-            hud.AddAction("a", Hud.Icon.Fist, "Schlag", Hud.Tone.Gold);
-            hud.AddAction("b", Hud.Icon.Kick, "Tritt", Hud.Tone.Pink);
-            hud.AddAction("bl", Hud.Icon.Shield, "Block", Hud.Tone.Stone);
-            hud.AddAction("sp", Hud.Icon.Spark, "Spezial", Hud.Tone.Cyan);
-            hud.AddAction("su", Hud.Icon.Flame, "Super", Hud.Tone.Stone);
-            hud.AddAction("th", Hud.Icon.Grab, "Wurf", Hud.Tone.Stone);
-            var box = hud.Root.Q("actions");
-            if (box != null) { box.style.width = 230; box.style.height = 230; box.style.right = 10; box.style.bottom = 8; }
-            Place("a", 80, 6, 6);
-            Place("b", 68, 104, 8);
-            Place("bl", 64, 12, 104);
-            Place("sp", 58, 88, 86);
-            Place("su", 50, 168, 76);
-            Place("th", 50, 76, 168);
+            // Compact fight controls as in the web view: Schlag in the corner, Tritt, Spezial and Block around it,
+            // Wurf on the right edge, Super on the bottom edge; joystick or direction keys on the left.
+            hud.UseFightControls();
+            hud.AddFightAction("a", Hud.Icon.Fist, "Schlag", Hud.Tone.Gold, Hud.FightSlot.Main);
+            hud.AddFightAction("b", Hud.Icon.Kick, "Tritt", Hud.Tone.Pink, Hud.FightSlot.Left);
+            hud.AddFightAction("sp", Hud.Icon.Spark, "Spezial", Hud.Tone.Cyan, Hud.FightSlot.Diag);
+            hud.AddFightAction("bl", Hud.Icon.Shield, "Block", Hud.Tone.Stone, Hud.FightSlot.Up);
+            hud.AddFightAction("th", Hud.Icon.Grab, "Wurf", Hud.Tone.Stone, Hud.FightSlot.EdgeUp);
+            hud.AddFightAction("su", Hud.Icon.Flame, "Super", Hud.Tone.Stone, Hud.FightSlot.EdgeLeft);
             // The super's ring fills with the meter.
             var super = hud.Root.Q("btn-su");
             if (super != null)
@@ -135,21 +129,6 @@ namespace GSG.Kombat
             BuildPick();
             BuildVs();
             BuildFinishHint();
-        }
-
-        void Place(string id, float px, float right, float bottom)
-        {
-            var e = hud.Root.Q("btn-" + id);
-            if (e == null) return;
-            e.style.position = Position.Absolute;
-            e.style.right = right; e.style.bottom = bottom;
-            e.style.marginLeft = e.style.marginRight = e.style.marginTop = e.style.marginBottom = 0;
-            e.style.width = px; e.style.height = px;
-            Round(e, px / 2f);
-            var label = e.Q<Label>();
-            if (label != null) { label.style.fontSize = px < 60 ? 9 : px < 75 ? 10 : 11; label.style.marginTop = 0; }
-            var icon = e.Q(className: "gsg-action__icon");
-            if (icon != null) { icon.style.width = px * 0.42f; icon.style.height = px * 0.38f; }
         }
 
         void DrawSuperRing(MeshGenerationContext ctx)

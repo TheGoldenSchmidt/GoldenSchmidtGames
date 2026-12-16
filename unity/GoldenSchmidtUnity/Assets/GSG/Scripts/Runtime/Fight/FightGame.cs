@@ -55,36 +55,15 @@ namespace GSG.Fight
         void BuildHud()
         {
             hud.AddChip("time", "4:00");
-            // Right thumb: bottom row Block · Sprung · Angriff, above Aufheben · Spezial (held to charge).
-            hud.AddAction("d", Hud.Icon.Duck, "Block", Hud.Tone.Stone);
-            hud.AddAction("j", Hud.Icon.Jump, "Sprung", Hud.Tone.Cyan);
-            hud.AddAction("a", Hud.Icon.Shove, "Angriff", Hud.Tone.Gold);
-            hud.AddAction("t", Hud.Icon.Grab, "Aufheben", Hud.Tone.Stone);
-            hud.AddAction("b", Hud.Icon.Dive, "Spezial", Hud.Tone.Pink);
-            // Held sideways the HUD is low: a fighter's thumb arc around the big attack button.
-            var box = hud.Root.Q("actions");
-            if (box != null) { box.style.width = 300; box.style.height = 180; box.style.right = 12; box.style.bottom = 10; }
-            Place("a", 86, 0, 0);
-            Place("j", 66, 96, 0);
-            Place("b", 66, 4, 98);
-            Place("d", 72, 86, 78);
-            Place("t", 62, 172, 2);
+            // Compact fight controls as in the web view: Angriff in the corner, Sprung, Spezial (held to charge)
+            // and Block around it, Aufheben/Werfen on the right edge; joystick or direction keys on the left.
+            hud.UseFightControls();
+            hud.AddFightAction("a", Hud.Icon.Shove, "Angriff", Hud.Tone.Gold, Hud.FightSlot.Main);
+            hud.AddFightAction("j", Hud.Icon.Jump, "Sprung", Hud.Tone.Cyan, Hud.FightSlot.Left);
+            hud.AddFightAction("b", Hud.Icon.Dive, "Spezial", Hud.Tone.Pink, Hud.FightSlot.Diag);
+            hud.AddFightAction("d", Hud.Icon.Shield, "Block", Hud.Tone.Stone, Hud.FightSlot.Up);
+            hud.AddFightAction("t", Hud.Icon.Grab, "Aufheben", Hud.Tone.Stone, Hud.FightSlot.EdgeUp);
             BuildCards();
-        }
-
-        void Place(string id, float px, float right, float bottom)
-        {
-            var e = hud.Root.Q("btn-" + id);
-            if (e == null) return;
-            e.style.position = Position.Absolute;
-            e.style.right = right; e.style.bottom = bottom;
-            e.style.marginLeft = e.style.marginRight = e.style.marginTop = e.style.marginBottom = 0;
-            e.style.width = px; e.style.height = px;
-            e.style.borderTopLeftRadius = e.style.borderTopRightRadius = e.style.borderBottomLeftRadius = e.style.borderBottomRightRadius = px / 2f;
-            var label = e.Q<Label>();
-            if (label != null && px < 80) { label.style.fontSize = 9; label.style.marginTop = 0; }
-            var icon = e.Q(className: "gsg-action__icon");
-            if (icon != null && px < 80) { icon.style.width = 30; icon.style.height = 26; }
         }
 
         // ---- loop ------------------------------------------------------------------------------

@@ -281,3 +281,24 @@ assert.equal(boardWalking({departAt:1420},1420,false,false),true);
 assert.equal(boardWalking(undefined,1500,false,false),false);
 assert.equal(boardWalking(segment,1200,true,false),false);
 assert.equal(boardWalking(segment,1200,false,true),false);
+
+// Fight controls (Super Schulterkampf, Golden Kombat): direction keys in eight sectors with a neutral centre,
+// the joystick's dead zone without rescaling, the stored choice and the two settings rows.
+{
+  const { dpadVector, stickVector, loadFightControls, DEFAULT_FIGHT_CONTROLS, FIGHT_LAYOUT } = await import("../src/matches/fightControls");
+  const { FightControlSettings } = await import("../src/matches/fightPad");
+  assert.deepEqual(dpadVector(2, 3, 66), { x: 0, y: 0 }, "Mitte der Richtungstasten ist neutral");
+  assert.deepEqual(dpadVector(0, -40, 66), { x: 0, y: -1 });
+  assert.deepEqual(dpadVector(40, 0, 66), { x: 1, y: 0 });
+  assert.deepEqual(dpadVector(30, 30, 66), { x: .707, y: .707 }, "Diagonale zwischen zwei Armen");
+  assert.deepEqual(dpadVector(-40, 4, 66), { x: -1, y: 0 }, "kleine Abweichung bleibt beim Arm");
+  assert.deepEqual(stickVector(6, 0, 44), { x: 0, y: 0 }, "Totzone des Joysticks");
+  assert.deepEqual(stickVector(22, 0, 44), { x: .5, y: 0 }, "jenseits der Totzone unverändert");
+  assert.deepEqual(stickVector(0, 88, 44), { x: 0, y: 1 }, "begrenzt auf 1");
+  assert.deepEqual(loadFightControls(), DEFAULT_FIGHT_CONTROLS, "ohne Speicher: Joystick, mittlere Tasten");
+  const ring = Math.max(44, FIGHT_LAYOUT.ring * FIGHT_LAYOUT.scale.s);
+  assert.ok(FIGHT_LAYOUT.extra >= 44 && ring >= 44 && FIGHT_LAYOUT.main * FIGHT_LAYOUT.scale.s >= 44, "alle Kampftasten ≥ 44 px");
+  const settings = renderToString(<FightControlSettings />);
+  for (const label of ["Joystick", "Richtungstasten", "Klein", "Mittel", "Groß"]) assert.match(settings, new RegExp(`>${label}<`));
+  assert.match(settings, /aria-pressed="true"[^>]*>Joystick</);
+}

@@ -951,7 +951,7 @@ test("Super Schulterkampf – Web: im Hochformat quer gedreht, Stick nach rechts
     const match = async () => (await session.state()).partyGame!.mini!.match as MatchState<FightGame>;
     const own = async () => (await match()).players.find(p => p.id === session.ids[0])!;
     // Right in the turned game is down on the screen.
-    const stick = (await page.getByRole("group", { name: "Bewegungsstick" }).boundingBox())!;
+    const stick = (await page.getByRole("group", { name: "Joystick" }).boundingBox())!;
     const world = game.locator(".match-world");
     await expect(world).toHaveAttribute("data-fight-clip", "fightIdle", { timeout: 15000 });
     // The rotated stick points down on a swipe to the left of the phone screen.
@@ -1014,7 +1014,7 @@ test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Schlag, Block halten
     await session.control(session.ids[1], { x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false, ca: 0, cb: 0, cn: 1, n: 11 }, 1);
     await expect.poll(async () => (await match()).game.phase, { timeout: 10000 }).toBe("fight");
     // Rechts im gedrehten Spiel ist auf dem Bildschirm unten.
-    const stick = (await page.getByRole("group", { name: "Bewegungsstick" }).boundingBox())!;
+    const stick = (await page.getByRole("group", { name: "Joystick" }).boundingBox())!;
     await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2); await page.mouse.down();
     await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2 + 45, { steps: 3 });
     await expect.poll(async () => (await own()).input.x, { timeout: 3000 }).toBeGreaterThan(.7);

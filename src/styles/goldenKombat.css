@@ -1,5 +1,5 @@
 /* Golden Kombat: quer gespielt wie Super Schulterkampf. Im Hochformat dreht sich das ganze Spiel um 90°.
-   Stick links; Schlag, Tritt, Block, Spezial, Super und Wurf im Bogen unter dem rechten Daumen. */
+   Bewegung links, Schlag, Tritt, Block, Spezial, Super und Wurf im Daumenbogen rechts (Plätze in matches.css). */
 .match-game.match-game--goldenkombat { --gk-l:max(12px, env(safe-area-inset-left)); --gk-r:max(12px, env(safe-area-inset-right)); --gk-b:max(10px, env(safe-area-inset-bottom)); }
 @media (orientation:portrait) {
   .match-game.match-game--goldenkombat { inset:auto; top:0; left:100vw; width:100vh; width:100dvh; height:100vw; transform-origin:top left; transform:rotate(90deg);
@@ -11,8 +11,7 @@
 .match-game--goldenkombat .match-standings { display:none; }
 .match-game--goldenkombat .match-hud__info { max-width:min(34%, 260px); }
 
-/* Tastenbogen: Mittelpunkte um die untere rechte Ecke, Schlag als größte Taste in der Ecke. */
-.gk-pad { position:absolute; right:var(--gk-r); bottom:var(--gk-b); width:256px; height:258px; pointer-events:none; transform-origin:bottom right; }
+/* Kampftasten: Stein, Gold, Amethyst und Glas; Größe und Platz setzt der gemeinsame Daumenbogen. */
 .gk-btn { position:absolute; display:grid; place-items:center; align-content:center; gap:1px; padding:0; border-radius:50%; border:2px solid #1a1030; color:#1a1030;
   font-family:var(--iw-font-ui); font-weight:600; box-shadow:inset 0 2px 0 #ffffff80, 0 4px 0 #1a1030; touch-action:none; pointer-events:auto;
   -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
@@ -25,22 +24,14 @@
 .gk-btn:active:not(:disabled) { transform:translateY(3px); box-shadow:inset 0 2px 0 #ffffff80, 0 1px 0 #1a1030; }
 .gk-btn:disabled { filter:saturate(.3); opacity:.55; }
 .gk-btn:focus-visible { outline:3px solid #fff8ea; outline-offset:3px; }
-.gk-btn--schlag { right:8px; bottom:8px; width:92px; height:92px; }
-.gk-btn--schlag span { font-size:.7rem; }
-.gk-btn--tritt { right:123px; bottom:11px; width:78px; height:78px; }
-.gk-btn--block { right:15px; bottom:123px; width:74px; height:74px; }
-.gk-btn--spezial { right:102px; bottom:100px; width:68px; height:68px; }
-.gk-btn--super { right:197px; bottom:89px; width:58px; height:58px; }
-.gk-btn--wurf { right:89px; bottom:199px; width:58px; height:58px; }
-.gk-btn--super span,.gk-btn--wurf span { font-size:.56rem; }
 /* Super: der Ring füllt sich mit der Leiste; voll leuchtet er. */
 .gk-btn--super::before { content:""; position:absolute; inset:-6px; border-radius:50%; background:conic-gradient(#ffd777 var(--charge, 0deg), #fff8ea33 var(--charge, 0deg));
   -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px)); mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 4px)); }
 .gk-btn--super.is-ready { animation:gk-ready 1.2s ease-in-out infinite; }
 @keyframes gk-ready { 0%,100% { box-shadow:inset 0 2px 0 #ffffff80, 0 4px 0 #1a1030, 0 0 0 0 #ffd77700; } 50% { box-shadow:inset 0 2px 0 #ffffff80, 0 4px 0 #1a1030, 0 0 0 8px #ffd77766; } }
 
-/* Kombo-Liste: Stein-Taste über dem Stick, Papier-Tafel mit Innenscroll. */
-.gk-moves-toggle { position:absolute; left:var(--gk-l); bottom:calc(var(--gk-b) + 128px); min-height:44px; padding:0 16px; border-radius:999px; border:2px solid #1a1030;
+/* Kombo-Liste: Stein-Taste über der Bewegung, Papier-Tafel mit Innenscroll. */
+.gk-moves-toggle { position:absolute; left:var(--fp-l); bottom:calc(var(--fp-b) + var(--pad-h) + 12px); pointer-events:auto; min-height:44px; padding:0 16px; border-radius:999px; border:2px solid #1a1030;
   background:linear-gradient(#7c7092, #605575); color:#fff8ea; font:600 .8rem var(--iw-font-ui); box-shadow:inset 0 2px 0 #ffffff55, 0 3px 0 #1a1030; touch-action:manipulation; }
 .gk-moves-toggle[aria-expanded="true"] { background:#fff8ea; color:#1a1030; }
 .gk-moves-toggle:focus-visible,.gk-moves header button:focus-visible { outline:3px solid #ffd777; outline-offset:2px; }
@@ -90,10 +81,8 @@
 .gk-card:focus-visible { outline:3px solid #fff8ea; outline-offset:3px; }
 .gk-pick p { margin:0; text-align:center; font:600 .76rem var(--iw-font-ui); color:#fff8ea; }
 
-/* Niedrige Querformate (z. B. 360 px): Bogen etwas kleiner, Tasten bleiben ≥ 44 px. */
+/* Niedrige Querformate (z. B. 360 px): kleinere Kartenschrift. */
 @media (orientation:landscape) and (max-height:380px), (orientation:portrait) and (max-width:380px) {
-  .gk-pad { transform:scale(.86); }
-  .gk-moves-toggle { bottom:calc(var(--gk-b) + 120px); }
   .gk-card span { font-size:.7rem; }
 }
 @media (prefers-reduced-motion: reduce) {

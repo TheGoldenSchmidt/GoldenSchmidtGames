@@ -14,7 +14,8 @@ namespace GSG
     /// UI Toolkit HUD and touch input of both games (touch first, several fingers at once):
     /// a floating stick in the lower left, action buttons in the lower right, camera swipe in the
     /// rest of the screen, and taps on menu buttons. Every finger is hit-tested against the panel,
-    /// so the drawn controls and the touch areas are always the same.
+    /// so the drawn controls and the touch areas are always the same. The fighting games use the
+    /// compact fight controls instead (<see cref="UseFightControls"/>).
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public class Hud : MonoBehaviour
@@ -57,6 +58,9 @@ namespace GSG
         Coroutine toastRoutine, fadeRoutine;
         Font title, text;
         const float StickRadius = 52f;
+        // Stick geometry (the fight controls make it smaller and add a dead zone).
+        float stickHalf = 64f, knobHalf = 29f, stickRadius = StickRadius, deadzone;
+        bool controlsShown = true;
 
         public static Hud Create(string name = "Hud")
         {
@@ -86,6 +90,8 @@ namespace GSG
         }
 
         void OnDisable() { EnhancedTouchSupport.Disable(); }
+
+        void OnDestroy() { if (fight) FightControls.Changed -= ApplyFight; }
 
         T Add<T>(VisualElement parent, T child, params string[] classes) where T : VisualElement
         {
@@ -183,17 +189,25 @@ namespace GSG
 
         public void SetControlsVisible(bool visible)
         {
-            zone.EnableInClassList("is-hidden", !visible);
-            stickBase.EnableInClassList("is-hidden", !visible);
+            controlsShown = visible;
             actionBox.EnableInClassList("is-hidden", !visible);
             leftBox.EnableInClassList("is-hidden", !visible);
             aimZone?.EnableInClassList("is-hidden", !visible);
-            if (!stickUsed) { zone.EnableInClassList("is-hidden", true); stickBase.EnableInClassList("is-hidden", true); }
+            ShowMovement();
         }
 
         bool stickUsed = true;
         /// <summary>Games steered only with buttons hide the stick and its touch zone for good.</summary>
-        public void UseStick(bool on) { stickUsed = on; zone.EnableInClassList("is-hidden", !on); stickBase.EnableInClassList("is-hidden", !on); }
+        public void UseStick(bool on) { stickUsed = on; ShowMovement(); }
+
+        /// <summary>Stick and its zone, or in the fight controls the direction keys when chosen.</summary>
+        void ShowMovement()
+        {
+            bool keys = fight && FightControls.DirectionKeys, stick = controlsShown && stickUsed && !keys;
+            zone.EnableInClassList("is-hidden", !stick);
+            stickBase.EnableInClassList("is-hidden", !stick);
+            dpad?.EnableInClassList("is-hidden", !(controlsShown && keys));
+        }
 
         public void UseAim()
         {
@@ -408,6 +422,7 @@ namespace GSG
                     break;
                 }
                 if (e == zone && InputEnabled) { f.role = "stick"; ShowStick(p); break; }
+                if (e == dpad && InputEnabled) { f.role = "dpad"; DpadAt(p); break; }
                 if (e == aimZone && InputEnabled && !HasOverlay)
                 {
                     f.role = Aiming ? "none" : "aim";
@@ -429,12 +444,13 @@ namespace GSG
             if (f.role == "stick")
             {
                 var d = p - f.origin;
-                if (d.magnitude > StickRadius * 1.25f) f.origin = p - d.normalized * StickRadius * 1.25f;
+                if (d.magnitude > stickRadius * 1.25f) f.origin = p - d.normalized * stickRadius * 1.25f;
                 d = p - f.origin;
-                var k = Vector2.ClampMagnitude(d / StickRadius, 1f);
+                var k = FightControls.StickVector(d, stickRadius, deadzone);
                 Stick = new Vector2(k.x, -k.y);
-                PlaceStick(f.origin, Vector2.ClampMagnitude(d, StickRadius));
+                PlaceStick(f.origin, Vector2.ClampMagnitude(d, stickRadius));
             }
+            else if (f.role == "dpad") DpadAt(p);
             else if (f.role == "aim") Aim = AimDirection(p - f.origin);
             else if (f.role == "look") Look += p - f.last;
             f.travel += (p - f.last).magnitude;
@@ -450,6 +466,7 @@ namespace GSG
             fingers.Remove(id);
             if (f.element != null) f.element.RemoveFromClassList("is-pressed");
             if (f.role == "stick") { Stick = Vector2.zero; RestStick(); }
+            else if (f.role == "dpad") { Stick = Vector2.zero; LightArms(Vector2.zero); }
             else if (f.role == "aim")
             {
                 Aiming = false;
@@ -479,7 +496,7 @@ namespace GSG
         public void ReleaseAll()
         {
             foreach (var f in fingers.Values) f.element?.RemoveFromClassList("is-pressed");
-            fingers.Clear(); held.Clear(); Stick = Vector2.zero; RestStick();
+            fingers.Clear(); held.Clear(); Stick = Vector2.zero; RestStick(); LightArms(Vector2.zero);
             Aiming = false; Aim = Vector2.zero;
             aimHint?.RemoveFromClassList("is-pressed");
         }
@@ -490,20 +507,170 @@ namespace GSG
             PlaceStick(at, Vector2.zero);
         }
 
+        // The base's border is 3 units: children sit inside it.
         void PlaceStick(Vector2 center, Vector2 knob)
         {
-            stickBase.style.left = center.x - 64f; stickBase.style.top = center.y - 64f;
-            stickKnob.style.left = 64f - 29f - 3f + knob.x; stickKnob.style.top = 64f - 29f - 3f + knob.y;
+            stickBase.style.left = center.x - stickHalf; stickBase.style.top = center.y - stickHalf;
+            stickKnob.style.left = stickHalf - knobHalf - 3f + knob.x; stickKnob.style.top = stickHalf - knobHalf - 3f + knob.y;
         }
 
         void RestStick()
         {
             if (stickBase == null) return;
             stickBase.style.opacity = 0.55f;
-            stickBase.style.left = StyleKeyword.Auto; stickBase.style.top = StyleKeyword.Auto;
             stickBase.style.position = Position.Absolute;
-            stickBase.style.left = 34f; stickBase.style.bottom = 40f; stickBase.style.top = StyleKeyword.Auto;
-            stickKnob.style.left = 32f; stickKnob.style.top = 32f;
+            // At rest the fight joystick waits small at the left edge, other games' stick further in.
+            stickBase.style.left = fight ? FightControls.Edge : 34f; stickBase.style.bottom = fight ? FightControls.Edge : 40f; stickBase.style.top = StyleKeyword.Auto;
+            stickKnob.style.left = stickHalf - knobHalf - 3f; stickKnob.style.top = stickHalf - knobHalf - 3f;
+        }
+
+        // ---- fight controls ------------------------------------------------------------------
+
+        /// <summary>Places of the fight keys: Main in the lower right corner, Left/Diag/Up on a quarter circle around it, EdgeUp and EdgeLeft further out on the right and bottom edge.</summary>
+        public enum FightSlot { Main, Left, Diag, Up, EdgeUp, EdgeLeft }
+
+        bool fight;
+        VisualElement dpad, stickRing;
+        readonly VisualElement[] arms = new VisualElement[4];
+        readonly Dictionary<string, FightSlot> fightSlots = new();
+        static readonly Vector2[] ArmDirs = { new(0f, -1f), new(1f, 0f), new(0f, 1f), new(-1f, 0f) };
+        Vector2 lit;
+
+        /// <summary>
+        /// Compact controls of the fighting games, as in the web view: joystick (floating, with dead zone and the
+        /// ring of neutral attacks) or fixed direction keys at the left edge, the thumb arc in the lower right
+        /// corner (<see cref="AddFightAction"/>). Follows <see cref="FightControls"/> live.
+        /// </summary>
+        public void UseFightControls()
+        {
+            if (fight) return;
+            fight = true;
+            zone.style.width = Length.Percent(46f); zone.style.height = Length.Percent(72f);
+            stickRing = new VisualElement { pickingMode = PickingMode.Ignore };
+            stickRing.AddToClassList("gsg-stick-ring");
+            stickBase.Insert(0, stickRing);
+            dpad = new VisualElement { name = "dpad" };
+            dpad.AddToClassList("gsg-dpad");
+            Root.Insert(Root.IndexOf(zone) + 1, dpad);
+            Add(dpad, new VisualElement(), "gsg-dpad__bar", "gsg-dpad__bar--v").pickingMode = PickingMode.Ignore;
+            Add(dpad, new VisualElement(), "gsg-dpad__bar", "gsg-dpad__bar--h").pickingMode = PickingMode.Ignore;
+            for (int i = 0; i < 4; i++)
+            {
+                var arm = Add(dpad, new VisualElement(), "gsg-dpad__arm");
+                arm.pickingMode = PickingMode.Ignore;
+                var dir = ArmDirs[i];
+                arm.generateVisualContent += ctx => DrawArm(ctx, arm, dir);
+                arms[i] = arm;
+            }
+            // Fight keys sit absolutely in the whole frame.
+            actionBox.style.left = 0; actionBox.style.top = 0; actionBox.style.right = 0; actionBox.style.bottom = 0;
+            actionBox.style.width = StyleKeyword.Auto; actionBox.style.height = StyleKeyword.Auto;
+            FightControls.Changed += ApplyFight;
+            ApplyFight();
+        }
+
+        /// <summary>A fight key in its slot of the thumb arc (call <see cref="UseFightControls"/> first).</summary>
+        public void AddFightAction(string id, Icon icon, string label, Tone tone, FightSlot slot)
+        {
+            AddAction(id, icon, label, tone);
+            fightSlots[id] = slot;
+            PlaceFightKey(id);
+        }
+
+        /// <summary>Sizes and places after a change of the choice; fingers on the controls are let go.</summary>
+        void ApplyFight()
+        {
+            if (!fight) return;
+            ReleaseAll();
+            float k = FightControls.Scale;
+            stickHalf = FightControls.StickSize * k / 2f; knobHalf = FightControls.KnobSize * k / 2f;
+            stickRadius = stickHalf; deadzone = FightControls.Deadzone;
+            Square(stickBase, stickHalf * 2f);
+            Square(stickKnob, knobHalf * 2f);
+            float ring = stickHalf * 2f * FightControls.Neutral;
+            Square(stickRing, ring);
+            stickRing.style.position = Position.Absolute;
+            stickRing.style.left = stickRing.style.top = stickHalf - ring / 2f - 3f;
+            float d = FightControls.DpadSize * k, third = d / 3f;
+            dpad.style.left = FightControls.Edge; dpad.style.bottom = FightControls.Edge;
+            dpad.style.width = d; dpad.style.height = d;
+            var v = dpad[0].style; v.left = third; v.top = 0; v.width = third; v.height = d;
+            var h = dpad[1].style; h.left = 0; h.top = third; h.width = d; h.height = third;
+            for (int i = 0; i < 4; i++)
+            {
+                var a = arms[i].style;
+                a.width = third; a.height = third;
+                a.left = third + ArmDirs[i].x * third; a.top = third + ArmDirs[i].y * third;
+            }
+            foreach (var id in fightSlots.Keys) PlaceFightKey(id);
+            RestStick();
+            ShowMovement();
+        }
+
+        void PlaceFightKey(string id)
+        {
+            if (!fight || !actions.TryGetValue(id, out var e) || !fightSlots.TryGetValue(id, out var slot)) return;
+            float k = FightControls.Scale, E = FightControls.Edge, main = FightControls.Main * k, c = main / 2f;
+            float ring = Mathf.Max(FightControls.MinKey, FightControls.Ring * k), extra = FightControls.Extra;
+            float rad = FightControls.Radius * k, gap = FightControls.Gap * k, diag = rad * 0.7071f;
+            (float size, float right, float bottom) = slot switch
+            {
+                FightSlot.Left => (ring, E + c + rad - ring / 2f, E + c - ring / 2f),
+                FightSlot.Diag => (ring, E + c + diag - ring / 2f, E + c + diag - ring / 2f),
+                FightSlot.Up => (ring, E + c - ring / 2f, E + c + rad - ring / 2f),
+                FightSlot.EdgeUp => (extra, E + c - extra / 2f, E + c + rad + ring / 2f + gap),
+                FightSlot.EdgeLeft => (extra, E + c + rad + ring / 2f + gap, E + c - extra / 2f),
+                _ => (main, E, E)
+            };
+            e.style.position = Position.Absolute;
+            e.style.right = right; e.style.bottom = bottom; e.style.left = StyleKeyword.Auto; e.style.top = StyleKeyword.Auto;
+            e.style.marginLeft = e.style.marginRight = e.style.marginTop = e.style.marginBottom = 0;
+            Square(e, size);
+            e.style.borderLeftWidth = e.style.borderRightWidth = e.style.borderTopWidth = 2f;
+            e.style.borderBottomWidth = size >= 60f ? 5f : 4f;
+            var label = e.Q<Label>();
+            if (label != null) { label.style.fontSize = size >= 60f ? 11f : size > FightControls.Extra ? 9f : 8f; label.style.marginTop = 0; }
+            var icon = e.Q(className: "gsg-action__icon");
+            if (icon != null) { icon.style.width = size * 0.42f; icon.style.height = size * 0.36f; }
+        }
+
+        static void Square(VisualElement e, float size)
+        {
+            e.style.width = size; e.style.height = size;
+            e.style.borderTopLeftRadius = e.style.borderTopRightRadius = e.style.borderBottomLeftRadius = e.style.borderBottomRightRadius = size / 2f;
+        }
+
+        /// <summary>Direction keys: the finger's place around the cross's centre picks one of eight directions.</summary>
+        void DpadAt(Vector2 p)
+        {
+            var box = dpad.worldBound;
+            var v = FightControls.DpadVector(p - box.center, box.width / 2f);
+            Stick = new Vector2(v.x, -v.y);
+            LightArms(v);
+        }
+
+        /// <summary>Lights the arms of the current direction (a diagonal lights two).</summary>
+        void LightArms(Vector2 v)
+        {
+            if (dpad == null || v == lit) return;
+            lit = v;
+            for (int i = 0; i < 4; i++)
+            {
+                bool on = (ArmDirs[i].x != 0f && Mathf.Sign(v.x) == ArmDirs[i].x && v.x != 0f) || (ArmDirs[i].y != 0f && Mathf.Sign(v.y) == ArmDirs[i].y && v.y != 0f);
+                if (arms[i].ClassListContains("is-on") == on) continue;
+                arms[i].EnableInClassList("is-on", on);
+                arms[i].MarkDirtyRepaint();
+            }
+        }
+
+        static void DrawArm(MeshGenerationContext ctx, VisualElement arm, Vector2 dir)
+        {
+            var r = arm.contentRect;
+            var p = ctx.painter2D;
+            p.fillColor = arm.ClassListContains("is-on") ? Palette.Ink : Palette.WithAlpha(Palette.Paper, 0.85f);
+            var c = r.center; float s = Mathf.Min(r.width, r.height) * 0.2f;
+            var n = new Vector2(-dir.y, dir.x);
+            p.BeginPath(); p.MoveTo(c + dir * s); p.LineTo(c - dir * s * 0.6f + n * s); p.LineTo(c - dir * s * 0.6f - n * s); p.ClosePath(); p.Fill();
         }
 
         // ---- icons ---------------------------------------------------------------------------
