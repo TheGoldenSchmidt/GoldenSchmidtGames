@@ -110,7 +110,8 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   }, { timeout: 20000, intervals: [250] }).toMatch(/^du:/);
   await page.screenshot({ path: info.outputPath("schulterkampf-unity-training.png") });
   // Direction keys chosen in the menu ⋯ apply in Unity at once: the cross at the left edge steers.
-  await (await openMenu(page)).getByRole("button", { name: "Richtungstasten", exact: true }).tap();
+  await openMenu(page);
+  await page.locator(".match-menu__panel").getByRole("button", { name: "Richtungstasten", exact: true }).tap();
   await page.locator(".match-menu summary").tap();
   const up = screen(unityFightKey("dpad-up"));
   await expect.poll(async () => {

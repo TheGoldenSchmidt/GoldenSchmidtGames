@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace GSG
@@ -7,7 +8,8 @@ namespace GSG
     /// Touch controls of the fighting games (Super Schulterkampf, Golden Kombat), chosen in the app per phone
     /// (src/matches/fightControls.ts): joystick ("stick") or direction keys ("dpad") and the key size ("s",
     /// "m", "l"). They arrive with the match setup, the live message "controls" and, for the test games, the
-    /// address (?steuerung=dpad&amp;tasten=s). Sizes in panel units, the same numbers as FIGHT_LAYOUT.
+    /// address (?steuerung=dpad&amp;tasten=s). Sizes in CSS px, the same numbers as FIGHT_LAYOUT; the HUD
+    /// converts them with <see cref="CssPerUnit"/>, so the keys are as large as in the web view on every phone.
     /// </summary>
     public static class FightControls
     {
@@ -21,6 +23,22 @@ namespace GSG
         public static bool DirectionKeys => Pad == "dpad";
         public static float Scale => Size == "s" ? 0.85f : Size == "l" ? 1.2f : 1f;
         public static event Action Changed;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] static extern int GSG_CssWidth();
+#else
+        static int GSG_CssWidth() => 0;
+#endif
+
+        /// <summary>
+        /// CSS px per panel unit. The panel scales with the screen (reference 420 × 860, linear match), so held
+        /// sideways one unit is larger than a CSS px (about 1.0 to 1.4); 1 outside the browser.
+        /// </summary>
+        public static float CssPerUnit(float panelWidth)
+        {
+            int css = GSG_CssWidth();
+            return css > 0 && panelWidth > 0f ? css / panelWidth : 1f;
+        }
 
         /// <summary>Takes a choice; unknown values keep the current one.</summary>
         public static void Set(string pad, string size)

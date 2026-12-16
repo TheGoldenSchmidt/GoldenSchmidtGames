@@ -520,7 +520,7 @@ namespace GSG
             stickBase.style.opacity = 0.55f;
             stickBase.style.position = Position.Absolute;
             // At rest the fight joystick waits small at the left edge, other games' stick further in.
-            stickBase.style.left = fight ? FightControls.Edge : 34f; stickBase.style.bottom = fight ? FightControls.Edge : 40f; stickBase.style.top = StyleKeyword.Auto;
+            stickBase.style.left = fight ? FightControls.Edge * unit : 34f; stickBase.style.bottom = fight ? FightControls.Edge * unit : 40f; stickBase.style.top = StyleKeyword.Auto;
             stickKnob.style.left = stickHalf - knobHalf - 3f; stickKnob.style.top = stickHalf - knobHalf - 3f;
         }
 
@@ -535,6 +535,8 @@ namespace GSG
         readonly Dictionary<string, FightSlot> fightSlots = new();
         static readonly Vector2[] ArmDirs = { new(0f, -1f), new(1f, 0f), new(0f, 1f), new(-1f, 0f) };
         Vector2 lit;
+        // Panel units per CSS px: the fight controls keep their CSS sizes (FightControls.CssPerUnit).
+        float unit = 1f;
 
         /// <summary>
         /// Compact controls of the fighting games, as in the web view: joystick (floating, with dead zone and the
@@ -566,6 +568,12 @@ namespace GSG
             actionBox.style.left = 0; actionBox.style.top = 0; actionBox.style.right = 0; actionBox.style.bottom = 0;
             actionBox.style.width = StyleKeyword.Auto; actionBox.style.height = StyleKeyword.Auto;
             FightControls.Changed += ApplyFight;
+            // The panel's scale is known after its first layout and changes with the frame's size.
+            Root.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                float u = 1f / FightControls.CssPerUnit(Root.layout.width);
+                if (Mathf.Abs(u - unit) > 0.005f) { unit = u; LayoutFight(); }
+            });
             ApplyFight();
         }
 
@@ -577,12 +585,18 @@ namespace GSG
             PlaceFightKey(id);
         }
 
-        /// <summary>Sizes and places after a change of the choice; fingers on the controls are let go.</summary>
+        /// <summary>After a change of the choice: fingers on the controls are let go, then everything is placed anew.</summary>
         void ApplyFight()
         {
             if (!fight) return;
             ReleaseAll();
-            float k = FightControls.Scale;
+            LayoutFight();
+        }
+
+        /// <summary>Sizes and places of stick, direction keys and fight keys (CSS sizes × size × units per CSS px).</summary>
+        void LayoutFight()
+        {
+            float k = FightControls.Scale * unit, edge = FightControls.Edge * unit;
             stickHalf = FightControls.StickSize * k / 2f; knobHalf = FightControls.KnobSize * k / 2f;
             stickRadius = stickHalf; deadzone = FightControls.Deadzone;
             Square(stickBase, stickHalf * 2f);
@@ -592,7 +606,7 @@ namespace GSG
             stickRing.style.position = Position.Absolute;
             stickRing.style.left = stickRing.style.top = stickHalf - ring / 2f - 3f;
             float d = FightControls.DpadSize * k, third = d / 3f;
-            dpad.style.left = FightControls.Edge; dpad.style.bottom = FightControls.Edge;
+            dpad.style.left = edge; dpad.style.bottom = edge;
             dpad.style.width = d; dpad.style.height = d;
             var v = dpad[0].style; v.left = third; v.top = 0; v.width = third; v.height = d;
             var h = dpad[1].style; h.left = 0; h.top = third; h.width = d; h.height = third;
@@ -603,15 +617,17 @@ namespace GSG
                 a.left = third + ArmDirs[i].x * third; a.top = third + ArmDirs[i].y * third;
             }
             foreach (var id in fightSlots.Keys) PlaceFightKey(id);
-            RestStick();
+            if (!fingers.ContainsKey(StickFinger())) RestStick();
             ShowMovement();
         }
+
+        int StickFinger() { foreach (var pair in fingers) if (pair.Value.role == "stick") return pair.Key; return int.MinValue; }
 
         void PlaceFightKey(string id)
         {
             if (!fight || !actions.TryGetValue(id, out var e) || !fightSlots.TryGetValue(id, out var slot)) return;
-            float k = FightControls.Scale, E = FightControls.Edge, main = FightControls.Main * k, c = main / 2f;
-            float ring = Mathf.Max(FightControls.MinKey, FightControls.Ring * k), extra = FightControls.Extra;
+            float k = FightControls.Scale * unit, E = FightControls.Edge * unit, main = FightControls.Main * k, c = main / 2f;
+            float ring = Mathf.Max(FightControls.MinKey * unit, FightControls.Ring * k), extra = FightControls.Extra * unit;
             float rad = FightControls.Radius * k, gap = FightControls.Gap * k, diag = rad * 0.7071f;
             (float size, float right, float bottom) = slot switch
             {
@@ -627,9 +643,10 @@ namespace GSG
             e.style.marginLeft = e.style.marginRight = e.style.marginTop = e.style.marginBottom = 0;
             Square(e, size);
             e.style.borderLeftWidth = e.style.borderRightWidth = e.style.borderTopWidth = 2f;
-            e.style.borderBottomWidth = size >= 60f ? 5f : 4f;
+            float css = size / unit;
+            e.style.borderBottomWidth = (css >= 60f ? 5f : 4f) * unit;
             var label = e.Q<Label>();
-            if (label != null) { label.style.fontSize = size >= 60f ? 11f : size > FightControls.Extra ? 9f : 8f; label.style.marginTop = 0; }
+            if (label != null) { label.style.fontSize = (css >= 60f ? 11f : css > FightControls.Extra + 0.5f ? 9f : 8f) * unit; label.style.marginTop = 0; }
             var icon = e.Q(className: "gsg-action__icon");
             if (icon != null) { icon.style.width = size * 0.42f; icon.style.height = size * 0.36f; }
         }

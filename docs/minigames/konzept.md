@@ -72,7 +72,7 @@ Nur Abweichungen von der [Spezifikation](spezifikation.md); Werte stehen als Kon
 
 ## Kampfsteuerung
 
-Super Schulterkampf und Golden Kombat haben in Web und Unity dieselbe Steuerung im Querformat; die Maße gelten in CSS-px bzw. Unity-Panel-Einheiten (`FIGHT_LAYOUT`, `FightControls`). Die Regeln bekommen wie bisher Stickwerte und Tasten.
+Super Schulterkampf und Golden Kombat haben in Web und Unity dieselbe Steuerung im Querformat mit denselben Maßen in CSS-px (`FIGHT_LAYOUT`, `FightControls`). Unity rechnet sie in Panel-Einheiten um, die quer gehalten je nach Handy 1,0–1,4 CSS-px groß sind (`FightControls.CssPerUnit`). Die Regeln bekommen wie bisher Stickwerte und Tasten.
 
 - **Bewegung links nach Wahl:** Der **Joystick** erscheint unter dem Daumen in der linken unteren Fläche (46 % × 72 %), folgt einem Daumen über den Rand hinaus und ruht klein am Rand (88 px). Unter 0,18 seines Radius gilt er als neutral, darüber geht der Ausschlag unverändert an die Regeln; der innere Ring zeigt den Bereich neutraler Angriffe (0,35). Die **Richtungstasten** sind ein festes Kreuz am linken Rand (132 px) mit acht Richtungen: Diagonalen zwischen zwei Armen, Gleiten wechselt die Richtung, die Mitte ist neutral; die gedrückten Arme leuchten.
 - **Daumenbogen rechts:** Haupttaste in der Ecke (66 px), drei Tasten (50 px) auf einem Viertelkreis (Radius 78 px) links, diagonal und darüber, Kontexttasten (44 px) weiter außen am rechten und unteren Rand; 10 px bzw. Safe Area zum Rand. Belegung Super Schulterkampf: Angriff · Sprung, Spezial, Block · Aufheben/Werfen; Golden Kombat: Schlag · Tritt, Spezial, Block · Wurf, Super.
