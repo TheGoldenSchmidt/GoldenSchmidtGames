@@ -1,0 +1,211 @@
+/**
+ * Fight training (developer view): the partner's modes, the training rules, the tools and the overlay
+ * data, driven through the same functions as the developer view (src/matches/fightTraining.ts).
+ */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { createMatch, publicMatch } from "../shared/matches/framework";
+import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
+import { inWindow } from "../shared/matches/combat/contact";
+import { circleTouchesBox, TRAINING_MODES, trainingModeAt, type TrainingMode } from "../shared/matches/combat/training";
+import { hash } from "../shared/matches/types";
+import { MOVES, setFightDamage, SK, type FightGame } from "../shared/matches/schulterkampf";
+import { GK, setKombatValues, type KombatGame } from "../shared/matches/goldenKombat";
+import { createTraining, PARTNER, setTrainingMode, setTrainingValue, trainingControl, trainingDebug, trainingStep, trainingValue, type TrainingGame } from "../src/matches/fightTraining";
+
+const ME = "dev";
+let checks = 0;
+const ok = (value: unknown, message: string) => { assert.ok(value, message); checks++; };
+
+/** A training session with a scripted developer: `script(t)` returns the developer's packet changes. */
+function session(game: TrainingGame, mode: TrainingMode, factions?: Parameters<typeof createTraining>[0]["factions"]) {
+  const s = createTraining({ game, mode, me: ME, factions });
+  let seq = 0;
+  const input: MatchInput = { ...NEUTRAL_MATCH_INPUT };
+  const contacts: NonNullable<FightGame["training"]>["last"][] = [];
+  const run = (ms: number, script: (t: number) => Partial<MatchInput> & { a?: boolean; b?: boolean; cmd?: number } = () => ({})) => {
+    const start = s.time;
+    while (s.time - start < ms) {
+      const { a, b, cmd, ...held } = script(s.time - start);
+      Object.assign(input, held);
+      if (a) input.ca++;
+      if (b) input.cb++;
+      if (cmd !== undefined) { input.cn++; input.n = cmd; }
+      trainingControl(s, ME, { ...input }, ++seq);
+      const before = (s.game as FightGame | KombatGame).training?.last;
+      trainingStep(s);
+      const last = (s.game as FightGame | KombatGame).training?.last;
+      if (last && last !== before) contacts.push(last);
+    }
+  };
+  return { s, run, contacts, fighter: (id: string) => (s.game as { players: Record<string, any> }).players[id] };
+}
+
+// ---- normal matches are untouched ------------------------------------------------------------
+for (const id of ["schulterkampf", "schulterkampfvoll", "goldenkombat"] as const) {
+  const s = createMatch(id, [{ id: "a", style: 0 }, { id: "b", style: 1, bot: true }], 1);
+  ok(!("training" in (s.game as object)) && !("training" in (publicMatch(s, "a").game as object)), `${id}: normale Partie ohne Training`);
+}
+assert.throws(() => setFightDamage(createMatch("schulterkampfvoll", [{ id: "a", style: 0 }, { id: "b", style: 1 }], 1) as any, "a", 50), /Nur im Training/); checks++;
+assert.throws(() => setKombatValues(createMatch("goldenkombat", [{ id: "a", style: 0 }, { id: "b", style: 1 }], 1) as any, "a", { hp: 5 }), /Nur im Training/); checks++;
+
+// ---- "zufall" picks the other modes deterministically -----------------------------------------
+{
+  const seen = new Set<string>();
+  for (let t = 0; t < 30000; t += 500) seen.add(trainingModeAt({ mode: "zufall" }, PARTNER, t, hash));
+  ok(seen.size >= 4 && !seen.has("zufall"), `Zufall wechselt zwischen den Modi (${[...seen].join(", ")})`);
+  ok(trainingModeAt({ mode: "zufall" }, PARTNER, 4100, hash) === trainingModeAt({ mode: "zufall" }, PARTNER, 5900, hash), "Zufall hält einen Modus zwei Sekunden");
+}
+
+// ---- Super Schulterkampf -----------------------------------------------------------------------
+const tapEvery = (period: number, extra: Partial<MatchInput> = {}) => (t: number) => t % period === 0 ? { a: true, ...extra } : {};
+const near = (x: number) => (game: TrainingGame, mode: TrainingMode) => { const run = session(game, mode); run.fighter(ME).x = x; run.fighter(PARTNER).x = x + .9; run.fighter(ME).face = 1; return run; };
+{
+  const run = session("schulterkampfvoll", "stehen");
+  ok(run.fighter(PARTNER) && run.s.players.find(p => p.id === PARTNER)?.bot, "Schulterkampf: Partner ist ein Bot der Partie");
+  const x = run.fighter(PARTNER).x;
+  run.run(5000);
+  const p = run.s.players.find(q => q.id === PARTNER)!;
+  ok(p.usedA + p.usedB + p.usedN === 0 && Math.abs(run.fighter(PARTNER).x - x) < .01, "Schulterkampf „Steht“: keine Taste, kein Schritt");
+  ok((run.s.game as FightGame).items.length === 0, "Schulterkampf-Training: keine Gegenstände");
+}
+{
+  const run = session("schulterkampfvoll", "blocken");
+  run.run(300);
+  let open = 0;
+  for (let i = 0; i < 60; i++) { run.run(50); if (run.fighter(PARTNER).act !== "block") open++; }
+  ok(open === 0, `Schulterkampf „Blockt hoch“: Deckung ohne Lücke (${open} offene Schritte)`);
+}
+{
+  const run = near(-2)("schulterkampfvoll", "blocken");
+  run.run(600);
+  run.run(1500, tapEvery(350));
+  const own = run.contacts.filter(c => c!.by === ME);
+  ok(own.length >= 3 && own.every(c => c!.outcome === "Block") && run.fighter(PARTNER).dmg === 0, `Schulterkampf „Blockt hoch“: ${own.length} Schläge ohne Lücke geblockt`);
+}
+{
+  const run = near(-2)("schulterkampfvoll", "blocken-tief");
+  run.run(600);
+  run.run(700, tapEvery(700, { y: 1 }));
+  ok(run.contacts.some(c => c!.by === ME && c!.act === "down" && c!.outcome === "Block"), "Schulterkampf „Blockt tief“: tiefer Kick geblockt");
+  run.run(700, () => ({ y: 0 }));
+  run.run(700, tapEvery(700, { y: -1 }));
+  ok(run.contacts.some(c => c!.by === ME && c!.act === "up" && c!.outcome === "Treffer"), "Schulterkampf „Blockt tief“: Kinnhaken trifft");
+}
+{
+  const run = session("schulterkampfvoll", "springen");
+  let jumps = 0, air = false;
+  for (let i = 0; i < 60; i++) { run.run(50); const up = run.fighter(PARTNER).ground < 0; if (up && !air) jumps++; air = up; }
+  ok(jumps >= 2, `Schulterkampf „Springt“: ${jumps} Sprünge in 3 s`);
+}
+{
+  const run = session("schulterkampfvoll", "angreifen");
+  run.run(4000);
+  ok(run.fighter(ME).dmg > 0 && run.contacts.some(c => c!.by === PARTNER && c!.outcome === "Treffer"), `Schulterkampf „Greift an“: ${run.fighter(ME).dmg} % Schaden`);
+  // Every recorded contact: the rules' circle touches the rules' body box.
+  ok(run.contacts.length > 0 && run.contacts.every(c => !c!.hit || circleTouchesBox(c!.hit, c!.body)), "Schulterkampf: letzter Kontakt = Kreis berührt Körperbox");
+}
+{
+  const run = session("schulterkampfvoll", "stehen");
+  run.fighter(ME).x = 40; run.fighter(ME).lastHitBy = PARTNER; run.fighter(ME).lastHitAt = 0;
+  run.run(100);
+  ok(run.fighter(ME).lives === 3 && run.fighter(ME).falls === 1 && run.fighter(ME).respawnAt > 0, "Schulterkampf-Training: Sturz kostet kein Leben");
+  run.run(4000);
+  ok(run.fighter(ME).respawnAt < 0 && !run.s.done && (run.s.game as FightGame).endAt < 0, "Schulterkampf-Training: Rückkehr, Partie läuft weiter");
+  setTrainingValue(run.s, PARTNER, 120);
+  ok(trainingValue(run.s, PARTNER) === 120, "Schulterkampf: Schaden setzen");
+  setTrainingMode(run.s, "angreifen");
+  ok((run.s.game as FightGame).training!.mode === "angreifen", "Schulterkampf: Modus wechseln");
+}
+// Overlay data: the jab's circle exists exactly in its window and comes from the rules' move data.
+{
+  const run = session("schulterkampfvoll", "stehen");
+  run.run(100, t => t === 0 ? { a: true } : {});
+  const me = run.fighter(ME), seen: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const d = trainingDebug(run.s, ME), f = d.fighters.find(x => x.id === ME)!, t = run.s.time - me.actAt, box = MOVES.jab1.hits![0];
+    if (me.act === "jab1") {
+      ok(f.hits.length === (inWindow(t, box.from, box.to) ? 1 : 0), `Overlay Schulterkampf: Trefferkreis nur im Fenster (t = ${t} ms)`);
+      if (f.hits.length) ok(f.hits[0].x === me.x + me.face * box.x && f.hits[0].y === me.y + box.y && f.hits[0].r === box.r, "Overlay Schulterkampf: Kreis aus den Zugdaten");
+      seen.push(f.phase);
+      ok(f.body.x0 === me.x - SK.halfW && f.body.y1 === me.y + SK.height, "Overlay Schulterkampf: Körperbox der Regeln");
+    }
+    run.run(50);
+  }
+  ok(seen.includes("Anlauf") && seen.includes("aktiv") && seen.includes("Nachlauf"), `Overlay Schulterkampf: Phasen ${seen.join(" → ")}`);
+  const blockRun = session("schulterkampfvoll", "blocken");
+  blockRun.run(300);
+  ok(trainingDebug(blockRun.s, ME).fighters.find(f => f.id === PARTNER)!.guard === "hoch", "Overlay Schulterkampf: Deckung hoch");
+}
+{
+  // A second tap while the jab runs waits in the queue; the overlay lists it for the own view only.
+  const run = session("schulterkampfvoll", "stehen");
+  run.run(50, () => ({ a: true }));
+  run.run(50, () => ({ cmd: 1 }));
+  ok(trainingDebug(run.s, ME).queue.join() === "Sprung" && trainingDebug(run.s, PARTNER).queue.length === 0, `Overlay Schulterkampf: eigene Warteschlange (${trainingDebug(run.s, ME).queue.join()})`);
+}
+
+// ---- Golden Kombat -----------------------------------------------------------------------------
+{
+  const run = session("goldenkombat", "stehen", ["schatten", "garde"]);
+  const g = run.s.game as KombatGame;
+  ok(g.phase === "fight" && g.players[ME].faction === "schatten" && g.players[PARTNER].faction === "garde", "Golden Kombat: Training startet sofort im Kampf mit den gewählten Fraktionen");
+  run.run(65000);
+  ok(g.phase === "fight" && g.round === 1, "Golden Kombat-Training: keine Rundenzeit");
+}
+const gkNear = (mode: TrainingMode) => { const run = session("goldenkombat", mode, ["garde", "garde"]); run.fighter(ME).x = -.6; run.fighter(PARTNER).x = .6; return run; };
+{
+  const run = gkNear("blocken");
+  run.run(200);
+  run.run(1600, tapEvery(400));
+  const own = run.contacts.filter(c => c!.by === ME);
+  ok(own.length >= 2 && own.every(c => c!.outcome === "Block"), `Golden Kombat „Blockt hoch“: ${own.length} Schläge geblockt`);
+  ok(trainingDebug(run.s, ME).fighters.find(f => f.id === PARTNER)!.guard === "hoch", "Overlay Golden Kombat: Deckung hoch");
+}
+{
+  const run = gkNear("blocken-tief");
+  run.run(200);
+  ok(trainingDebug(run.s, ME).fighters.find(f => f.id === PARTNER)!.guard === "tief", "Golden Kombat „Blockt tief“: Deckung geduckt");
+  const body = trainingDebug(run.s, ME).fighters.find(f => f.id === PARTNER)!.body;
+  ok(Math.abs(body.y1 - body.y0 - GK.crouch) < 1e-9, "Overlay Golden Kombat: geduckte Körperbox");
+}
+{
+  const run = session("goldenkombat", "springen", ["garde", "garde"]);
+  let jumps = 0, air = false;
+  for (let i = 0; i < 60; i++) { run.run(50); const up = !run.fighter(PARTNER).ground; if (up && !air) jumps++; air = up; }
+  ok(jumps >= 2, `Golden Kombat „Springt“: ${jumps} Sprünge in 3 s`);
+}
+{
+  const run = session("goldenkombat", "angreifen", ["garde", "schatten"]);
+  run.run(5000);
+  ok(run.fighter(ME).hp < GK.hp, `Golden Kombat „Greift an“: Energie ${run.fighter(ME).hp}`);
+  ok(run.contacts.length > 0 && run.contacts.every(c => !c!.hit || circleTouchesBox(c!.hit, c!.body)), "Golden Kombat: letzter Kontakt = Kreis berührt Körperbox");
+  setTrainingValue(run.s, ME, 1);
+  run.run(6000);
+  const g = run.s.game as KombatGame;
+  ok(g.phase === "fight" && g.players[PARTNER].rounds === 0 && run.fighter(ME).hp > 1, "Golden Kombat-Training: K.o. füllt die Energie, keine Runde");
+}
+{
+  const run = session("goldenkombat", "stehen", ["garde", "garde"]);
+  run.run(100, t => t === 0 ? { a: true } : {});
+  const me = run.fighter(ME), seen: string[] = [];
+  for (let i = 0; i < 10 && me.act; i++) {
+    const f = trainingDebug(run.s, ME).fighters.find(x => x.id === ME)!;
+    seen.push(f.phase);
+    ok(f.hits.length <= 1 && (f.phase === "aktiv") === (f.hits.length === 1), `Overlay Golden Kombat: Kreis nur aktiv (${f.phase})`);
+    run.run(50);
+  }
+  ok(seen.includes("aktiv") && seen.includes("Nachlauf"), `Overlay Golden Kombat: Phasen ${seen.join(" → ")}`);
+}
+
+// ---- determinism -------------------------------------------------------------------------------
+const digest = (game: TrainingGame, mode: TrainingMode) => {
+  const run = session(game, mode, game === "goldenkombat" ? ["garde", "schatten"] : undefined);
+  run.run(8000, tapEvery(450, { x: .6 }));
+  return createHash("sha1").update(JSON.stringify(run.s.game)).digest("hex");
+};
+for (const mode of TRAINING_MODES) for (const game of ["schulterkampfvoll", "goldenkombat"] as const)
+  ok(digest(game, mode) === digest(game, mode), `${game} „${mode}“ läuft deterministisch`);
+
+console.log(`Kampftraining erfolgreich: ${TRAINING_MODES.length} Partnermodi je Spiel, Trainingsregeln (keine Leben, keine Rundenzeit, Energie füllt auf), Werte setzen, Overlay aus Regeldaten; ${checks} Prüfungen.`);
+void ({} as MatchState);

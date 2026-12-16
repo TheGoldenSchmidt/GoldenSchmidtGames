@@ -18,6 +18,8 @@ import { webglAvailable } from "../lib/webgl";
 export interface MatchUi { menu?: ReactNode; doneActions?: ReactNode; note?: string }
 interface Props extends MatchUi {
   game: PartyGame; id: string; now: number; control: (input: MatchInput, reliable: boolean) => void; busy?: boolean;
+  /** Developer overlay of the fighting games (training view only). */
+  debug?: boolean;
   /** "Unity · Host rechnet": reports of this device's Unity simulation to the room. */
   unityReport?: (report: PartyUnityReport) => void;
 }
@@ -26,7 +28,7 @@ interface Props extends MatchUi {
  * Shared stage for all match games: canvas with interpolation, HUD,
  * countdown, touch controls and input sending. Game rules stay in `shared/`.
  */
-export function MatchStage({ game, id, now, control, busy = false, menu, doneActions, note, unityReport }: Props) {
+export function MatchStage({ game, id, now, control, busy = false, menu, doneActions, note, unityReport, debug = false }: Props) {
   const match = game.mini!.match!, matchId = match.id as MatchId, meta = MATCH_MODULES[matchId].meta, client = MATCH_CLIENTS[matchId];
   // A view may use another rules module (Tank Trouble in 3rd person = Turmsicht rules); the title stays the minigame's.
   const title = (MATCH_MODULES as Record<string, { meta: { name: string } } | undefined>)[game.mini!.id]?.meta.name ?? meta.name;
@@ -122,7 +124,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     const snap = snapshots.current, interval = 1000 / meta.hz;
     const alpha = reduced ? 1 : Math.max(0, Math.min(1, (performance.now() - snap.at) / interval));
     const simTime = snap.cur.time + Math.min(250, performance.now() - snap.at);
-    return { prev: snap.prev, cur: snap.cur, alpha, viewer: id, reduced, local: local.current, input: input.current, t, simTime };
+    return { prev: snap.prev, cur: snap.cur, alpha, viewer: id, reduced, local: local.current, input: input.current, t, simTime, debug };
   };
   const frameRef = useRef(frameData); frameRef.current = frameData;
 

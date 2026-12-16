@@ -1,5 +1,6 @@
 import { byId, inWindow } from "./combat/contact";
 import { duelDir, freshPresses, queuePress, type DuelDir } from "./combat/input";
+import { circleTouchesBox, movePhase, trainingModeAt, type Box, type Circle, type CombatDebug, type CombatTraining, type TrainingMode } from "./combat/training";
 import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
 
 /**
@@ -240,6 +241,8 @@ export interface KombatGame {
   /** Match winner once decided; `finisher` says how the last round ended. */
   winner?: string; loser?: string; finisher?: "fatality" | "hit" | "";
   decided: boolean;
+  /** Developer training only (never in rooms): partner behaviour, no round end, a K.o. refills the energy. */
+  training?: CombatTraining;
 }
 export type KombatState = MatchState<KombatGame>;
 
@@ -272,9 +275,16 @@ const invulnerable = (me: Kombatant, now: number) => {
 /** Crouching hurt box: ducking, crouch-blocking or a low-profile move. */
 const ducking = (me: Kombatant) => me.ground && (me.crouch || !!move(me.act)?.low);
 const hurtHeight = (me: Kombatant) => ducking(me) ? GK.crouch : GK.height;
-function touches(o: Kombatant, cx: number, cy: number, r: number) {
-  const nx = Math.max(o.x - GK.halfW, Math.min(cx, o.x + GK.halfW)), ny = Math.max(o.y, Math.min(cy, o.y + hurtHeight(o)));
-  return (cx - nx) ** 2 + (cy - ny) ** 2 <= r * r;
+/** A fighter's body box: what hit circles must touch (lower while ducking). */
+export const bodyBox = (o: Kombatant): Box => ({ x0: o.x - GK.halfW, x1: o.x + GK.halfW, y0: o.y, y1: o.y + hurtHeight(o) });
+const touches = (o: Kombatant, cx: number, cy: number, r: number) => circleTouchesBox({ x: cx, y: cy, r }, bodyBox(o));
+/** The hit circles of a fighter's move active at `now`; a link hit only after a landed one. */
+export function activeHits(me: Kombatant, now: number): { i: number; box: Hit; c: Circle }[] {
+  const def = move(me.act), t = now - me.actAt, out: { i: number; box: Hit; c: Circle }[] = [];
+  (def?.hits ?? []).forEach((box, i) => {
+    if (inWindow(t, box.from, box.to) && !(box.link && me.landed === 0)) out.push({ i, box, c: { x: me.x + me.face * box.x, y: me.y + box.y, r: box.r } });
+  });
+  return out;
 }
 
 // ---- rounds and phases ----------------------------------------------------------------------
@@ -342,7 +352,7 @@ function phaseTick(s: KombatState, now: number) {
     case "intro":
       if (since >= GK.introMs) { setPhase(s, "fight", now); g.roundStart = now; emit(s, "fight", "", []); }
       break;
-    case "fight": if (now - g.roundStart >= GK.roundMs) endRound(s, now, "time"); break;
+    case "fight": if (!g.training && now - g.roundStart >= GK.roundMs) endRound(s, now, "time"); break;
     case "ko":
       if (since >= GK.koMs) {
         if (g.round >= GK.maxRounds) {
@@ -561,7 +571,7 @@ function damage(s: KombatState, by: Kombatant, o: Kombatant, amount: number, now
 const scaleOf = (combo: number) => combo < 2 ? 1 : Math.max(.5, 1 - (combo - 1) * .1);
 
 /** A hit box or projectile touching the opponent in this sub-step, with the attacker's move at that moment. */
-interface Contact { by: Kombatant; o: Kombatant; h: Hit; dirX: 1 | -1; projectile: boolean; act: Act; name?: string }
+interface Contact { by: Kombatant; o: Kombatant; h: Hit; dirX: 1 | -1; projectile: boolean; act: Act; name?: string; at: Circle }
 /** Contacts of a sub-step in canonical order: attackers by id, then projectiles by id; "clash" marks two projectiles cancelling. */
 type Touch = Contact | "clash";
 
@@ -582,6 +592,8 @@ function resolveThrows(s: KombatState, order: MatchPlayer[], now: number) {
     if (reach && !invulnerable(opp, now) && (opp.stun === "" || opp.stun === "block")) grabs.push({ me, opp, x: me.x, face: me.face, act: me.act });
   }
   if (!grabs.length) return;
+  const last = grabs[grabs.length - 1];
+  if (g.training) g.training.last = { at: now, by: last.me.id, o: last.opp.id, act: last.act, body: bodyBox(last.opp), outcome: "Treffer", dmg: last.act === "gThrow" ? 12 : 11 };
   for (const { me, opp, x, face, act } of grabs) {
     endAct(opp); opp.queue = []; opp.guard = false; opp.crouch = false;
     const over = act === "gThrow";
@@ -599,16 +611,13 @@ function resolveThrows(s: KombatState, order: MatchPlayer[], now: number) {
 function collectMelee(s: KombatState, a: Kombatant, b: Kombatant, now: number, out: Touch[]) {
   const g = s.game;
   for (const me of [a, b]) {
-    const o = me === a ? b : a, def = move(me.act), t = now - me.actAt;
+    const o = me === a ? b : a, def = move(me.act);
     if (!def?.hits || me.stun !== "" || invulnerable(o, now) || (g.phase === "finish" && o.stun !== "dizzy")) continue;
     if (o.stun === "ko" || o.stun === "fatal") continue;
-    for (let i = 0; i < def.hits.length; i++) {
-      const box = def.hits[i];
-      if (!inWindow(t, box.from, box.to) || me.hitIds.includes(`${o.id}:${i}`)) continue;
-      if (box.link && me.landed === 0) continue;
-      if (!touches(o, me.x + me.face * box.x, me.y + box.y, box.r)) continue;
+    for (const { i, box, c } of activeHits(me, now)) {
+      if (me.hitIds.includes(`${o.id}:${i}`) || !touches(o, c.x, c.y, c.r)) continue;
       me.hitIds.push(`${o.id}:${i}`);
-      out.push({ by: me, o, h: box, dirX: me.face, projectile: false, act: me.act, name: def.name });
+      out.push({ by: me, o, h: box, dirX: me.face, projectile: false, act: me.act, name: def.name, at: c });
     }
   }
 }
@@ -626,7 +635,7 @@ function moveShots(s: KombatState, now: number, h: number, out: Touch[]) {
     const def = SHOTS[shot.kind];
     if (o && owner && fighting(g) && !invulnerable(o, now) && o.stun !== "ko" && o.stun !== "fatal" && !(g.phase === "finish" && o.stun !== "dizzy") && touches(o, shot.x, shot.y, def.r)) {
       gone.add(shot);
-      out.push({ by: owner, o, h: def.hit, dirX: sign(shot.vx), projectile: true, act: owner.act });
+      out.push({ by: owner, o, h: def.hit, dirX: sign(shot.vx), projectile: true, act: owner.act, at: { x: shot.x, y: shot.y, r: def.r } });
     }
   }
   g.shots = g.shots.filter(shot => !gone.has(shot));
@@ -649,6 +658,14 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
     const stands = !ducking(o);
     return o.guard && o.ground && (h.level === "high" || h.level === "mid" || (h.level === "low" && !stands) || (h.level === "over" && stands)) ? "block" : "hit";
   });
+  // Training: the last contact of the sub-step for the overlay, judged like all others.
+  let lastAt = list.length - 1;
+  while (lastAt >= 0 && list[lastAt] === "clash") lastAt--;
+  if (g.training && lastAt >= 0) {
+    const c = list[lastAt] as Contact, o = outcome[lastAt];
+    g.training.last = { at: now, by: c.by.id, o: c.o.id, act: c.projectile ? "Geschoss" : c.act, hit: { ...c.at }, body: bodyBox(c.o),
+      outcome: o === "parry" ? "Parade" : o === "block" ? "Block" : "Treffer", dmg: o === "hit" ? Math.max(1, Math.round(c.h.dmg * scaleOf(c.o.combo))) : 0 };
+  }
   // Against the wall the attacker slides back instead (a hit that leaves a grounded fighter on the ground).
   list.forEach((c, i) => {
     if (c === "clash") return;
@@ -712,6 +729,11 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
 function checkKo(s: KombatState, now: number) {
   const g = s.game;
   if (g.phase !== "fight") return;
+  // Training: no K.o.; the energy fills up again and the fight goes on.
+  if (g.training) {
+    for (const me of byId(Object.values(g.players))) if (me.hp <= 0) { me.hp = GK.hp; me.combo = 0; emit(s, "refill", "Energie aufgefüllt", [me.id]); }
+    return;
+  }
   if (Object.values(g.players).some(me => me.hp <= 0)) endRound(s, now, "ko");
 }
 
@@ -803,6 +825,7 @@ function botIntent(s: KombatState, id: string): BotIntent {
     return beat === fat.seq.length * 2 ? (fat.button === "a" ? { pressA: true } : { pressB: true }) : {};
   }
   if (g.phase !== "fight") return {};
+  if (g.training) return trainingIntent(s, me, opp, g.training);
   // Breaker when a combo hurts and the meter allows it.
   if (me.stun === "hit" && me.meter >= GK.breakerCost && me.combo >= 3 && roll < .3) return { command: GK_CMD.block, ha: true };
   if (me.stun === "air" || me.stun === "down") return {};
@@ -847,6 +870,57 @@ function botIntent(s: KombatState, id: string): BotIntent {
   const plan = BOT_STRINGS[factionOf(me)][salt % 3];
   const x = plan.dir === 1 ? fwd : plan.dir === 2 ? -fwd : 0;
   return plan.open === "a" ? { x, pressA: true } : { x, pressB: true };
+}
+
+/**
+ * The training partner: stands, holds a high or low guard, jumps every 1.2 s or walks in and plays its
+ * strings. Deterministic: time and id only.
+ */
+function trainingIntent(s: KombatState, me: Kombatant, opp: Kombatant, training: CombatTraining): BotIntent {
+  const mode = trainingModeAt(training, me.id, s.time, hash), fwd = sign(opp.x - me.x), dx = Math.abs(opp.x - me.x);
+  if (mode === "blocken") return { ha: true };
+  if (mode === "blocken-tief") return { ha: true, y: 1 };
+  if (me.stun !== "") return {};
+  if (mode === "springen") return me.ground && !me.act && Math.floor(s.time / 50) % 24 === 0 ? { y: -1 } : {};
+  if (mode !== "angreifen") return {};
+  if (me.act) {
+    const def = move(me.act), plan = BOT_STRINGS[factionOf(me)][0];
+    const next = def?.next && s.time - me.actAt >= def.next.from ? plan.rest.find(k => def.next![k]) : undefined;
+    return next === "a" ? { pressA: true } : next === "b" ? { pressB: true } : {};
+  }
+  if (dx > 1.5) return { x: fwd };
+  return (Math.floor(s.time / 50) + hash(me.id)) % 3 === 0 ? { pressA: true } : {};
+}
+
+// ---- training (developers) ---------------------------------------------------------------------
+
+/** Turns a fresh match into a training match (developer view only): chosen factions, straight into the fight. */
+export function startKombatTraining(s: KombatState, mode: TrainingMode, factions: Record<string, Faction>) {
+  const g = s.game, first = !g.training;
+  g.training = { ...g.training, mode };
+  if (!first) return;
+  for (const me of Object.values(g.players)) me.faction = factions[me.id] ?? "garde";
+  startRound(s, 1, s.time);
+  setPhase(s, "fight", s.time); g.roundStart = s.time;
+}
+/** Training tool: sets a fighter's energy (1–100) and meter (0–100). */
+export function setKombatValues(s: KombatState, id: string, values: { hp?: number; meter?: number }) {
+  const me = s.game.players[id];
+  if (!s.game.training || !me) throw new Error("Nur im Training.");
+  if (values.hp !== undefined) me.hp = Math.max(1, Math.min(GK.hp, Math.round(values.hp)));
+  if (values.meter !== undefined) me.meter = Math.max(0, Math.min(GK.meterMax, Math.round(values.meter)));
+}
+const QUEUE_NAMES: Record<Queued["k"], string> = { a: "Schlag", b: "Tritt", sp: "Spezial", su: "Super", th: "Wurf", bl: "Block" };
+/** Overlay data at the view's time from the rules' own functions (body box, active hit circles). */
+export function kombatDebug(s: KombatState, viewer: string): CombatDebug {
+  const g = s.game, now = s.time;
+  const fighters = byId(Object.values(g.players)).map(me => {
+    const def = move(me.act), t = now - me.actAt, { phase, window } = movePhase(def?.hits, t);
+    const shield = me.act === "gSchild" && t >= GK.parry[0] && t < GK.parry[1];
+    return { id: me.id, body: bodyBox(me), hits: me.stun === "" ? activeHits(me, now).map(h => h.c) : [], act: me.act, t: me.act ? t : 0, phase, window,
+      inv: invulnerable(me, now), guard: shield ? "Goldschild" : me.guard && me.ground ? (ducking(me) ? "tief" : "hoch") : "" };
+  });
+  return { time: now, fighters, queue: (g.players[viewer]?.queue ?? []).map(q => QUEUE_NAMES[q.k]), last: g.training?.last };
 }
 
 // ---- module ----------------------------------------------------------------------------------

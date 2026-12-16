@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, SHOTS, fatalityArrows, fatalityOf, factionOf, opponentOf,
-  type Act, type Faction, type KombatGame, type Kombatant, type Move
+  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, SHOTS, dirOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
+  type Act, type Faction, type KombatGame, type KombatState, type Kombatant, type Move
 } from "../../../shared/matches/goldenKombat";
+import { drawCombatDebug } from "./combatDebug";
 import type { MatchState } from "../../../shared/matches/types";
 import { Stick } from "../controls";
 import { lerp, playerColor, type MatchClient, type MatchControlsProps, type MatchFrame } from "../client";
@@ -808,6 +809,11 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
   }
   if (scene) fatalityFront(ctx, v, scene.faction, scene.at.x, scene.age);
 
+  if (f.debug) {
+    const me = g.players[f.viewer];
+    drawCombatDebug(ctx, kombatDebug(s0 as KombatState, f.viewer), v, { x: 8, y: hudBottom + 4, names: f.names,
+      dir: me ? ["neutral", "vor", "zurück", "runter", "hoch"][dirOf(f.input.x, f.input.y, me.face)] : "–" });
+  }
   // HUD and announcer (no shake).
   drawHud(ctx, f, g, list, top);
   const cy = hudBottom + (floorY - hudBottom) * .36, big = Math.min(92, h * .2), age = now - g.phaseAt;
