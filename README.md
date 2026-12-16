@@ -15,7 +15,7 @@ Installierbare Smartphone-PWA für eine Freundesrunde: lokale Tischspiele, Brett
 | Golden Kombat | Kampfspiel 1 gegen 1 auf getrennten Handys (quer gehalten): zwei Fraktionen mit eigenen Kombos, Spezialangriffen und Fatality; allein gegen 1 Bot ([Regeln](docs/minigames/konzept.md#gültige-regeln-je-spiel)) |
 | Unity-Minispiele | Für Entwickler und Admins: Unity-Fassungen gegen Bots unter **Lokal spielen → Unity-Minispiele**; Tank Trouble, Super Schulterkampf und Golden Kombat laufen zusätzlich mit Unity-Darstellung und Ansichtswahl als normales Minispiel in Räumen; Internet beim ersten Start ([Liste und Stand](UnityGames.md)) |
 | Proberaum | Lokale Übungsinsel für Entwickler und Admins im selben Untermenü; Verbindung zum Öffnen erforderlich |
-| Kampftraining | Für Entwickler und Admins im selben Untermenü: Super Schulterkampf oder Golden Kombat gegen einen Trainingspartner mit Trefferbild, auch offline ([Kurzanleitung](docs/minigames/geraetetest.md#schwerpunkte)) |
+| Kampftraining | Für Entwickler und Admins im selben Untermenü: Super Schulterkampf oder Golden Kombat gegen einen Trainingspartner, in Unity mit Figuren, Animationen und Trefferdaten oder im Web mit Trefferbild (auch offline) ([Kurzanleitung](docs/minigames/geraetetest.md#schwerpunkte)) |
 | Figurengalerie | Für Entwickler und Admins: Tipp auf die Schatztruhe im Startbild zeigt alle animierten Figuren mit ihren Animationen ([Details](docs/minigames/figuren-rigged.md#figurengalerie)) |
 | Rich’s Universe | Eigener Bereich für lokale Experimente |
 

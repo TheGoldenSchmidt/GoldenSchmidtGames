@@ -7,8 +7,8 @@ import { advanceMatch, botMatchInput, createMatch, MATCH_STEP, publicMatch, setM
 import type { CharacterId } from "../../shared/characters";
 import type { MatchState } from "../../shared/matches/types";
 import type { CombatDebug, TrainingMode } from "../../shared/matches/combat/training";
-import { fightDebug, setFightDamage, startFightTraining, type FightState } from "../../shared/matches/schulterkampf";
-import { GK, kombatDebug, setKombatValues, startKombatTraining, type Faction, type KombatState } from "../../shared/matches/goldenKombat";
+import { fightDebug, setFightDamage, startFightTraining, stickDir, type FightState } from "../../shared/matches/schulterkampf";
+import { dirOf, GK, kombatDebug, setKombatValues, startKombatTraining, type Faction, type KombatState } from "../../shared/matches/goldenKombat";
 
 export type TrainingGame = "schulterkampfvoll" | "goldenkombat";
 export const TRAINING_GAMES: readonly { id: TrainingGame; name: string; value: string }[] = [
@@ -61,6 +61,14 @@ export const trainingView = (s: MatchState, viewer: string) => publicMatch(s, vi
 
 export function trainingDebug(s: MatchState, viewer: string): CombatDebug {
   return s.id === "goldenkombat" ? kombatDebug(s as KombatState, viewer) : fightDebug(s as FightState, viewer);
+}
+
+/** The developer's current stick direction as the rules read it (for the data panel over Unity). */
+export function trainingDirName(s: MatchState, viewer: string) {
+  const input = s.players.find(p => p.id === viewer)?.input ?? { x: 0, y: 0 };
+  if (s.id !== "goldenkombat") return ["neutral", "seitlich", "oben", "unten"][stickDir(input.x, input.y)];
+  const me = (s as KombatState).game.players[viewer];
+  return me ? ["neutral", "vor", "zurück", "runter", "hoch"][dirOf(input.x, input.y, me.face)] : "–";
 }
 
 /** The value the training tools set: damage in % (Schulterkampf) or energy (Golden Kombat). */

@@ -29,7 +29,7 @@ Gemeinsame Technik und gültige Regeln aller Match-Minispiele. Ursprüngliche An
 | Framework, Pool, Bots | `shared/matches/framework.ts`, `shared/partyBots.ts` |
 | Geometrie, Physik | `shared/matches/geometry.ts`, `physics2d.ts` |
 | Kampfbausteine (Tastenpuffer, Stickprofile, Trefferfenster, Reihenfolge nach ID), Move-Schema, Datenprüfung; [wann eine Eingabe greift](kampfanimationen.md#wann-eine-eingabe-greift) | `shared/matches/combat/`; C# `Runtime/Common/CombatKit.cs`, Werte erzeugt `scripts/gen-fight-data.ts` |
-| Kampftraining (nur Entwicklung): Trainingsoption im Match-Zustand, Trainingspartner, Debugdaten aus den Regelfunktionen, Trefferbild | `shared/matches/combat/training.ts`, `startFightTraining`/`fightDebug` bzw. `startKombatTraining`/`kombatDebug` in den Modulen; Web: `src/matches/fightTraining.ts`, `src/matches/games/combatDebug.ts`, `src/screens/FightTrainingScreen.tsx` |
+| Kampftraining (nur Entwicklung): Trainingsoption im Match-Zustand, Trainingspartner, Debugdaten aus den Regelfunktionen, Trefferbild | `shared/matches/combat/training.ts`, `startFightTraining`/`fightDebug` bzw. `startKombatTraining`/`kombatDebug` in den Modulen; Ansicht: `src/matches/fightTraining.ts`, `src/matches/games/combatDebug.ts`, `src/screens/FightTrainingScreen.tsx` (Unity zeichnet über `UnityMatchHost` wie im Raum) |
 | Bühne (Vollbild, schwebendes HUD, Takt, Interpolation, Countdown, Menü) | `src/matches/MatchStage.tsx` |
 | Steuerung (Stick, Taste, Tipp-, Wisch-, Zielfläche, Schieberegler) | `src/matches/controls.tsx` |
 | Darstellung | `src/matches/render/*.ts`, 3D in `src/three/*World.ts`, gemeinsame Kamera `src/three/matchScene.ts` |
