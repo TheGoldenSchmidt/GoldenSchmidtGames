@@ -158,6 +158,7 @@
       "loop": false,
       "start": "GUARD",
       "end": "GUARD",
+      "limb": "armL",
       "source": "Eigene Posen (combat-pilot-poses.mjs)",
       "note": "",
       "markers": {
@@ -202,6 +203,7 @@
       "loop": false,
       "start": "GUARD",
       "end": "GUARD",
+      "limb": "armR",
       "source": "Eigene Posen (combat-pilot-poses.mjs)",
       "note": "",
       "markers": {
@@ -246,6 +248,7 @@
       "loop": false,
       "start": "GUARD",
       "end": "GUARD",
+      "limb": "armL",
       "source": "Eigene Posen (combat-pilot-poses.mjs)",
       "note": "",
       "markers": {
@@ -290,6 +293,7 @@
       "loop": false,
       "start": "GUARD",
       "end": "GUARD",
+      "limb": "armR",
       "source": "Eigene Posen (combat-pilot-poses.mjs)",
       "note": "",
       "markers": {
@@ -334,6 +338,7 @@
       "loop": false,
       "start": "GUARD",
       "end": "GUARD",
+      "limb": "legR",
       "source": "Eigene Posen (combat-pilot-poses.mjs)",
       "note": "",
       "markers": {
@@ -382,6 +387,7 @@
       "loop": false,
       "start": "GUARD",
       "end": "GUARD",
+      "limb": "legR",
       "source": "Eigene Posen (combat-pilot-poses.mjs)",
       "note": "",
       "markers": {
@@ -518,6 +524,7 @@
       "loop": false,
       "start": "AIR",
       "end": "AIR",
+      "limb": "legR",
       "source": "Eigene Posen (combat-pilot-poses.mjs)",
       "note": "Nur die Luftphase (AIR → AIR); v1 enthält Absprung und Landung.",
       "markers": {
@@ -562,6 +569,7 @@
       "loop": false,
       "start": "AIR",
       "end": "AIR",
+      "limb": "armR",
       "source": "Eigene Posen (combat-pilot-poses.mjs)",
       "note": "",
       "markers": {

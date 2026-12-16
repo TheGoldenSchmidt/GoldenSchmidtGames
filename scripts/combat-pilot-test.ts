@@ -10,10 +10,12 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import catalog from "../src/figures/combatPilot.json";
 import { combatFile } from "../src/three/animationStyles";
+import { LIMBS, bodyPoints, capsules, comboSpacing, limbModel, penetration, selfContact, type Limb } from "../src/three/bodyContact";
+import { bakeSequence, comboSequence } from "../src/three/combatPilot";
 import { RIGGED_SPECS, type FigureId } from "../src/three/riggedFigure";
 
 interface Mark { ms: number; phase: number }
-interface Entry { id: string; ms: number; loop: boolean; start: string; end: string; old: string | null; category: string; markers: Record<string, Mark | Mark[]>; chain?: { in: Mark; out: Mark } }
+interface Entry { id: string; ms: number; loop: boolean; start: string; end: string; old: string | null; category: string; markers: Record<string, Mark | Mark[]>; chain?: { in: Mark; out: Mark }; limb?: Limb }
 const ENTRIES = catalog.clips as unknown as Entry[];
 const FRAME = 1 / catalog.fps;
 const list = (m: Mark | Mark[]) => Array.isArray(m) ? m : [m];
@@ -32,15 +34,47 @@ async function nodeNames(file: string) {
 }
 
 /**
- * Striking limb (figure faces +Z, lead side +X) and the axis it drives along: forward from the hips or up.
+ * Strikes: the axis the striking limb of the catalogue drives along (forward from the hips or up).
  * `share`: part of the largest extension reached on the contact frame; `min`: extension over the
  * start pose in head heights. The fist or foot may travel on for up to two frames (follow-through).
  */
-const STRIKES: Record<string, { limb: "lead" | "rear" | "leadFoot" | "rearFoot"; axis: "z" | "y"; min: number; share?: number }> = {
-  punch: { limb: "lead", axis: "z", min: .15 }, cross: { limb: "rear", axis: "z", min: .25 }, hook: { limb: "lead", axis: "z", min: .06 },
-  uppercut: { limb: "rear", axis: "y", min: .1, share: .6 }, kickFront: { limb: "rearFoot", axis: "z", min: .5 }, roundhouseKick: { limb: "rearFoot", axis: "z", min: .5 },
-  airPunch: { limb: "rear", axis: "z", min: .15 }, jumpKick: { limb: "rearFoot", axis: "z", min: .3 }
+const STRIKES: Record<string, { axis: "z" | "y"; min: number; share?: number }> = {
+  punch: { axis: "z", min: .15 }, cross: { axis: "z", min: .25 }, hook: { axis: "z", min: .06 },
+  uppercut: { axis: "y", min: .1, share: .6 }, kickFront: { axis: "z", min: .5 }, roundhouseKick: { axis: "z", min: .5 },
+  airPunch: { axis: "z", min: .15 }, jumpKick: { axis: "z", min: .3 }
 };
+const JOINT: Record<Limb, "lead" | "rear" | "leadFoot" | "rearFoot"> = { armL: "lead", armR: "rear", legL: "leadFoot", legR: "rearFoot" };
+/**
+ * Body contact (src/three/bodyContact.ts), in shares of the limb's thickness: a forearm, fist, shin
+ * or foot may touch the other arm or leg and the head but not sink in. Forearms resting on the
+ * torso and arms brushing the thighs are natural and stay unchecked.
+ */
+const SELF_LIMIT = .4;
+/**
+ * Combo target: no limb sinks deeper into head or torso than this (m), every hit reaches it, and the
+ * attacker steps in by no more than a few centimetres (its feet would slide).
+ */
+const COMBO_DEPTH = .025, COMBO_REACH = .002, COMBO_STEP_IN = .05;
+const FIGURE_HEIGHT = 1.65;
+
+/** A model scaled to the preview's figure height on a root the tests can move and turn. */
+async function figure(file: string) {
+  const { scene } = await load(file);
+  const box = new T.Box3().setFromObject(scene);
+  scene.scale.setScalar(FIGURE_HEIGHT / (box.max.y - box.min.y));
+  const root = new T.Group();
+  root.add(scene);
+  const mixer = new T.AnimationMixer(scene);
+  return {
+    root, play(clip: T.AnimationClip, time: number) {
+      mixer.stopAllAction();
+      const action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1);
+      action.clampWhenFinished = true;
+      action.play(); mixer.setTime(Math.min(time, clip.duration - 1e-4));
+      root.updateMatrixWorld(true);
+    }
+  };
+}
 
 export async function checkCombatPilot() {
   const ids = ENTRIES.map(e => e.id);
@@ -67,8 +101,8 @@ export async function checkCombatPilot() {
   assert.deepEqual([...files].sort(), ["lab/combat-pilot.kit.glb", "lab/combat-pilot.max.glb"]);
 
   for (const rig of [
-    { file: "lab/combat-pilot.kit.glb", models: ["anims.glb"], bones: { lead: "hand_l", rear: "hand_r", leadFoot: "foot_l", rearFoot: "foot_r", head: "Head", hips: "pelvis" } },
-    { file: "lab/combat-pilot.max.glb", models: ["max_hornhelm.glb", "TheGoldenSchmidt_Sonnenschmied_Mobile.glb"], bones: { lead: "HandL", rear: "HandR", leadFoot: "FootL", rearFoot: "FootR", head: "Head", hips: "Hips" } }
+    { file: "lab/combat-pilot.kit.glb", models: ["anims.glb"], bodies: ["body_m.glb", "body_f.glb"], bones: { lead: "hand_l", rear: "hand_r", leadFoot: "foot_l", rearFoot: "foot_r", head: "Head", hips: "pelvis" } },
+    { file: "lab/combat-pilot.max.glb", models: ["max_hornhelm.glb", "TheGoldenSchmidt_Sonnenschmied_Mobile.glb"], bodies: ["max_hornhelm.glb"], bones: { lead: "HandL", rear: "HandR", leadFoot: "FootL", rearFoot: "FootR", head: "Head", hips: "Hips" } }
   ]) {
     const pack = await load(rig.file);
     pack.scene.traverse(node => assert.ok(!(node as T.Mesh).isMesh, "Nur Animationen laden"));
@@ -115,12 +149,14 @@ export async function checkCombatPilot() {
 
       // Contact marker at the end of the acceleration: the limb is (nearly) fully extended.
       const strike = STRIKES[e.id];
+      assert.equal(Boolean(strike), Boolean(e.limb), `${e.id}: Schlagglied`);
       if (strike) {
-        const reach = (t: number) => { const p = pose(e.id, t); return strike.axis === "z" ? p[strike.limb].z - p.hips.z : p[strike.limb].y; };
+        const limb = JOINT[e.limb!];
+        const reach = (t: number) => { const p = pose(e.id, t); return strike.axis === "z" ? p[limb].z - p.hips.z : p[limb].y; };
         const frames = Math.round(e.ms / 1000 / FRAME), contact = Math.round(first(e, "contact") / FRAME);
         let bestFrame = 0;
         for (let f = 1; f <= frames; f++) if (reach(f * FRAME) > reach(bestFrame * FRAME)) bestFrame = f;
-        const rest = strike.axis === "z" ? refs[e.start][strike.limb].z - refs[e.start].hips.z : refs[e.start][strike.limb].y;
+        const rest = strike.axis === "z" ? refs[e.start][limb].z - refs[e.start].hips.z : refs[e.start][limb].y;
         const full = reach(bestFrame * FRAME) - rest, atContact = reach(contact * FRAME) - rest;
         if (process.env.PILOT_DEBUG) console.log(rig.file, e.id, { contact, bestFrame, share: +(atContact / full).toFixed(2), extension: +(full / height).toFixed(2) });
         assert.ok(bestFrame >= contact && bestFrame <= contact + 2 && atContact >= (strike.share ?? .95) * full, `${rig.file} / ${e.id}: Kontakt Bild ${contact}, größte Streckung Bild ${bestFrame}`);
@@ -138,8 +174,57 @@ export async function checkCombatPilot() {
     assert.ok(refs.GUARD.head.z - pose("hit", .167).head.z > .08 * height, `${rig.file}: Starker Treffer`);
     assert.ok(pose("land", .167).hips.y < refs.GUARD.hips.y - .05 * height, `${rig.file}: Landung federt ab`);
     mixer.stopAllAction();
+
+    // No limb sinks into the other arm or leg or the head of its own body, on every body of the rig.
+    for (const file of rig.bodies) {
+      const body = await figure(file);
+      body.play(pack.animations.find(c => c.name === "fightIdle")!, 0);
+      let points = bodyPoints(body.root);
+      const model = limbModel(body.root, FIGURE_HEIGHT, points)!;
+      for (const clip of pack.animations) for (let f = 0; f <= Math.round(clip.duration / FRAME); f++) {
+        body.play(clip, f * FRAME);
+        points = bodyPoints(body.root, points);
+        for (const limb of LIMBS) for (const [region, share] of Object.entries(selfContact(model, limb, points))) {
+          if (region === "torso" || (limb.startsWith("arm") && region.startsWith("leg"))) continue;
+          assert.ok(share <= SELF_LIMIT, `${file} / ${clip.name} Bild ${f}: ${limb} in ${region} (${Math.round(share * 100)} %)`);
+        }
+      }
+    }
+
+    // Combos against a kit target, spaced like the preview: every hit lands, nothing sinks into the body.
+    const attacker = await figure(rig.bodies[0]), target = await figure("body_m.glb"), reactions = (await load("lab/combat-pilot.kit.glb")).animations;
+    target.root.rotation.y = Math.PI;
+    for (const combo of catalog.combos) {
+      const plan = comboSequence(combo, id => ENTRIES.find(e => e.id === id)!, pack.animations, reactions, .3);
+      const steps = bakeSequence("kombo", plan.steps, plan.length, 30), hit = bakeSequence("ziel", plan.reactions!, plan.length, 30);
+      const poseAt = (t: number) => { attacker.play(steps, t); target.play(hit, t); };
+      const spacing = comboSpacing(plan.hits!, poseAt, attacker.root, target.root, FIGURE_HEIGHT)!;
+      assert.ok(spacing, `${rig.file} / ${combo.id}: Abstand`);
+      const gap = (t: number) => spacing.target(t) - spacing.attacker(t);
+      poseAt(0);
+      const model = limbModel(attacker.root, FIGURE_HEIGHT)!;
+      let points = bodyPoints(target.root), deepest = 0;
+      for (let f = 0; f <= Math.round(plan.length / FRAME); f++) {
+        poseAt(f * FRAME);
+        points = bodyPoints(target.root, points);
+        for (const limb of LIMBS) {
+          const depth = penetration(capsules(model, limb), points, { regions: ["head", "torso"], dz: gap(f * FRAME) }).depth;
+          deepest = Math.max(deepest, depth);
+          assert.ok(depth <= COMBO_DEPTH, `${rig.file} / ${combo.id} Bild ${f}: ${limb} ${(depth * 100).toFixed(1)} cm im Ziel`);
+        }
+      }
+      plan.hits!.forEach((h, i) => {
+        poseAt(h.t);
+        points = bodyPoints(target.root, points);
+        const depth = penetration(capsules(model, h.limb), points, { dz: gap(h.t) }).depth;
+        assert.ok(depth > COMBO_REACH, `${rig.file} / ${combo.id}: Treffer ${i + 1} erreicht das Ziel nicht`);
+      });
+      for (let i = 1; i < spacing.hits.length; i++) assert.ok(spacing.hits[i].target >= spacing.hits[i - 1].target, `${combo.id}: Ziel tritt vor`);
+      assert.ok(spacing.advance <= COMBO_STEP_IN, `${rig.file} / ${combo.id}: Angreifer rückt ${(spacing.advance * 100).toFixed(1)} cm nach`);
+      if (process.env.PILOT_DEBUG) console.log(rig.file, combo.id, JSON.stringify(spacing.hits.map(h => Object.fromEntries(Object.entries(h).map(([k, v]) => [k, +v.toFixed(3)])))), `tiefste ${(deepest * 100).toFixed(1)} cm`);
+    }
   }
-  console.log(`Kampf-Pilot: ${ENTRIES.length} Clips und ${catalog.combos.length} Kombos je Skelett, Bindungen, Übergangsposen und Kontakte geprüft.`);
+  console.log(`Kampf-Pilot: ${ENTRIES.length} Clips und ${catalog.combos.length} Kombos je Skelett, Bindungen, Übergangsposen, Kontakte und Körperdurchdringung geprüft.`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await checkCombatPilot();

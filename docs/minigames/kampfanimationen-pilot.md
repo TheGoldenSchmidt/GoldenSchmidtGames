@@ -10,7 +10,7 @@ Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket →
 - **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
 - **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1× und ¼×.
 - **Kamera:** standardmäßig die Spielperspektive von der Seite, außerdem Gegenseite, schräg und vorne.
-- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos, das bei jedem Kontakt reagiert. Effekte, Kamerawackeln und Trefferstopp gibt es bewusst nicht.
+- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos, das bei jedem Kontakt reagiert und zurückrutscht. Effekte, Kamerawackeln und Trefferstopp gibt es bewusst nicht.
 - **Bewertung:** Für jeden Clip und jede Kombo eine Note von 1 bis 5 und eine Anmerkung. Beides wird nur auf dem Gerät gespeichert. *Bewertungen kopieren* legt eine Markdown-Tabelle in die Zwischenablage.
 
 Lokal: `npm ci`, `npm run build`, dann den Server mit einem eigenen `GSG_ADMIN_INVITE` starten (siehe [Deployment](../../DEPLOYMENT.md#einrichtung-durch-den-betreiber)) und mit dem Betreiberkonto anmelden.
@@ -71,7 +71,19 @@ Alle Clips bleiben am Platz: Die Hüfte bewegt sich nur relativ zur Wurzel, Orts
 | Jab → Gerade → Haken | `punch` ab 0, `cross` ab 200 (Einstieg 33), `hook` ab 434 (Einstieg 33) | 133 / 367 / 601 ms | `hitLight`, `hitLight`, `hit` |
 | Jab → Gerade → Rundtritt | `punch` ab 0, `cross` ab 200, `roundhouseKick` ab 434 (Einstieg 67) | 133 / 367 / 667 ms | `hitLight`, `hitLight`, `hit` |
 
-Jeder Schritt beginnt am `chain.out` des vorherigen und steigt bei seinem `chain.in` ein. Die Überblendung dauert 70 ms. Die Vorschau berechnet die Kombo mit 60 Bildern pro Sekunde zu einem Clip. Das Ziel, ein Basismensch, steht in 0,86 m Abstand und reagiert genau bei jedem Kontakt.
+Jeder Schritt beginnt am `chain.out` des vorherigen und steigt bei seinem `chain.in` ein. Die Überblendung dauert 70 ms. Die Vorschau berechnet die Kombo mit 60 Bildern pro Sekunde zu einem Clip. Das Ziel ist immer eine Kit-Figur, Basismensch Jonas, mit Jonas als Angreifer Malik. Es reagiert genau bei jedem Kontakt.
+
+**Abstand.** Die Bühne misst auf den gezeigten Körpern, wo jeder Treffer gerade ankommt (`comboSpacing` in [bodyContact.ts](../../src/three/bodyContact.ts)). Ein Treffer gilt als angekommen, wenn er 1 cm in Kopf oder Rumpf eindringt oder die Deckung höchstens 3,5 cm streift.
+- **Rückstoß:** Nach jedem Treffer rutscht das Ziel höchstens 0,22 s lang zurück, nach dem letzten 0,4 s lang zusätzlich um den Rückstoß der Reaktion (`hitLight` 4 cm, `hit` 28 cm).
+- **Nachrücken:** Erreicht der nächste Schlag das Ziel von der Stelle aus nicht, rückt der Angreifer in den 0,2 s davor nach. Auf den Referenzkörpern sind das höchstens 5 cm, bei breiten Figuren wie MC Goldie bis etwa 14 cm.
+- **Gemessene Abstände** von Wurzel zu Wurzel bei 1,65 m Figurengröße, Ziel Basismensch:
+
+| Angreifer | Jab | Gerade | Haken | Rundtritt |
+| --- | ---: | ---: | ---: | ---: |
+| Kit, Basismensch | 0,80 m | 0,90 m | 0,90 m | 1,31 m |
+| Max, Wikinger Max | 0,80 m | 0,85 m | 0,85 m | 1,06 m |
+
+`data-spacing` an der Bühne nennt die Abstände der gezeigten Figuren je Treffer.
 
 ## Methode
 
@@ -114,6 +126,20 @@ Zusätzlich wurden die Kombos mit Ziel bei jedem Kontaktbild sowie Hochformat (3
 - **Sonnenbeben:** Die Arme lagen waagerecht statt am Boden.
 - **Sonnenpuls, Sonnenbeben, Körpercheck:** Der Kontakt kam wegen der Armverzögerung zu spät.
 
+**Durchdringung.** Glieder dürfen weder den eigenen Körper noch das Ziel durchdringen. [bodyContact.ts](../../src/three/bodyContact.ts) bildet dafür jedes Glied als konische Kapsel aus dem Mesh nach und prüft die per CPU gehäuteten Körperpunkte jedes Bildes dagegen.
+- **Am eigenen Körper geprüft:** Arm gegen anderen Arm und gegen Kopf, Bein gegen alles. Grenze: höchstens 40 % des Gliedradius tief.
+- **Nicht geprüft:** Arm gegen Rumpf und Arm gegen Oberschenkel. Der Unterarm liegt in der Deckung am Oberkörper, beim Absprung streifen die Arme die Oberschenkel. Beides ist im Bild sauber, das Maß überschätzt dort aber die Tiefe.
+- **Am Ziel geprüft:** höchstens 2,5 cm in Kopf oder Rumpf in jedem Bild der Kombos.
+
+Daraus entstandene Korrekturen:
+- **Körpercheck:** Die Unterarme kreuzten sich vor der Brust. Sie liegen jetzt angelegt nebeneinander.
+- **Rempler:** Die Arme drückten beim Ausholen und im Stoß ineinander.
+- **Sonnenpuls und Sonnenbeben:** Die Fäuste verschmolzen beim Sammeln, Laden und Aufschlagen. Sie bleiben jetzt getrennt.
+- **Block-Aufprall, Parade, Gerade, Jab, Aufwärtshaken:** Die Deckungsfaust drückte ins Gesicht oder in den anderen Arm.
+- **Haken:** Er reicht jetzt so weit wie die Gerade, mit mehr Hüftvortrieb, offenerem Ellbogen und stärkerer Drehung. Vorher traf er nach der Geraden ins Leere.
+- **Leichter Treffer:** Die Deckung schließt zuletzt, damit der nächste Schlag der Kombo die Deckung trifft statt den Körper.
+- **Rundtritt-Kombo:** Das Ziel stand fest in 0,86 m Abstand, deshalb verschwand der Fuß im Körper. Seither stellt die Bühne den Abstand je Treffer (siehe [Kombos](#kombos)).
+
 **Automatisch:** [combat-pilot-test.ts](../../scripts/combat-pilot-test.ts) läuft mit `npm run test:rules` und prüft:
 
 - Katalog und Kombos
@@ -124,13 +150,15 @@ Zusätzlich wurden die Kombos mit Ziel bei jedem Kontaktbild sowie Hochformat (3
 - Mindeststreckung je Angriff
 - kein Fuß unter dem Boden
 - Silhouetten von Sonnenbeben, Starker Treffer und Landung
+- Durchdringung des eigenen Körpers in jedem Bild jedes Clips, auf Basismensch, Basisfrau und Wikinger Max
+- Kombos: Durchdringung des Ziels, jeder Treffer kommt an, das Ziel rückt nie vor, der Angreifer rückt höchstens 5 cm nach
 
 Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-gallery.spec.ts) prüft:
 
 - Laden erst beim Öffnen
 - Bisher, Neu und Beide
 - Bildschritt und Phasenanzeige
-- Kombo mit und ohne Ziel
+- Kombo mit und ohne Ziel, Abstand je Treffer
 - Wechsel auf das Max-Skelett
 - Bewertung
 - Rückkehr
@@ -148,8 +176,8 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 
 | Datei | Inhalt | Größe |
 | --- | --- | ---: |
-| [combat-pilot.kit.glb](../../public/models/lab/combat-pilot.kit.glb) | 21 Clips, Kit-Skelett | 776.804 B |
-| [combat-pilot.max.glb](../../public/models/lab/combat-pilot.max.glb) | 21 Clips, Max-Skelett | 436.968 B |
+| [combat-pilot.kit.glb](../../public/models/lab/combat-pilot.kit.glb) | 21 Clips, Kit-Skelett | 776.716 B |
+| [combat-pilot.max.glb](../../public/models/lab/combat-pilot.max.glb) | 21 Clips, Max-Skelett | 436.904 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
 Die Pilotdateien liegen in `models/lab/` und damit außerhalb des PWA-Vorabspeichers. Der Vorabspeicher bleibt unverändert.
@@ -160,7 +188,7 @@ Die Quellen sind versioniert:
 - [Zeitverlauf](../../scripts/assets/combat-pilot-timeline.mjs)
 - [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt beide GLBs und `combatPilot.json`
 
-Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`.
+Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`; Körpermodell, Durchdringung und Kombo-Abstand: `src/three/bodyContact.ts`.
 
 ```sh
 node scripts/assets/build-combat-pilot.mjs            # --probe: Gelenkpositionen an den Marken, --only=hook,uppercut
@@ -178,6 +206,8 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Sprungkick:** `jumpKick` enthält nur die Luftphase. Absprung und Landung kommen aus `jumpStart` und `land`.
 - **Geräte:** Bewertet wurde nur in Software-Rendering und Emulation. Flüssigkeit auf echten Handys ist nicht belegt.
 - **Gestaltungsgrenze:** Die Clips nutzen keine Finger- oder Gesichtsanimation und keine Root Motion.
+- **Berührung statt Kollision:** Die Clips sind auf die Referenzkörper abgestimmt. Breite Figuren können Arm und Rumpf leicht überschneiden. Treffer streifen die Deckung um bis zu 3,5 cm und dringen bis 2,5 cm in Kopf oder Rumpf ein. Arm-gegen-Rumpf ist nur im Bild geprüft.
+- **Nachrücken:** Wo ein Schlag zu kurz ist, gleitet der Angreifer in der Vorschau ohne Schritt nach, bei breiten Figuren bis etwa 14 cm.
 
 ## Integrationshinweise für das Kampfsystem
 
@@ -190,3 +220,5 @@ Erst nach visueller Freigabe. Bis dahin ändert der Pilot weder Kampfregeln noch
 - **Ketten:** Folgeaktionen starten ab `chain.out` und steigen bei `chain.in` ein. Für die Überblendung eignen sich 40–80 ms.
 - **Sprung und Landung:** Die Landung beginnt beim Bodenkontakt bei `chain.in`. Der Absprung hebt die Wurzel ab `pushOff`.
 - **Treffer:** `hit` bleibt für Plattformstürze bei der bisherigen Fassung, solange es keinen eigenen Niederschlagsclip gibt.
+- **Abstand und Rückstoß:** Die Kontaktposen treffen nur ohne Durchdringung, wenn das Spiel den Abstand hält: Rückstoß je Treffer und ein Mindestabstand ab der gemessenen Reichweite (siehe [Kombos](#kombos)). `comboSpacing` zeigt nur die Bühne. Hitboxen und Reichweiten der Kampfregeln bleiben maßgeblich.
+- **Trefferstopp:** Er friert das Kontaktbild ein und macht jede Überschneidung länger sichtbar. Er setzt deshalb die durchdringungsfreien Kontaktposen voraus, ändert sie aber nicht.

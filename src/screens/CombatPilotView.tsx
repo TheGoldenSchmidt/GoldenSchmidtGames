@@ -8,7 +8,8 @@ import catalog from "../figures/combatPilot.json";
 import { combatFile, loadClips } from "../three/animationStyles";
 import { BASE_HUMANS, loadCharacterKit, type ClipSet, type FigureId } from "../three/riggedFigure";
 import { PLAYER_COLORS } from "../three/sceneKit";
-import { bakeSequence, createCombatPilotStage, pilotFile, withFist, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotView } from "../three/combatPilot";
+import type { Limb } from "../three/bodyContact";
+import { bakeSequence, comboSequence, createCombatPilotStage, pilotFile, withFist, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotView } from "../three/combatPilot";
 import "../styles/combatPilot.css";
 
 /**
@@ -20,6 +21,8 @@ interface Marker { ms: number; phase: number }
 interface Entry {
   id: string; name: string; category: string; status: string; old: string | null; ms: number; loop: boolean;
   start: string; end: string; source: string; note: string; markers: Record<string, Marker | Marker[]>; chain?: { out: Marker; in: Marker };
+  /** Striking forearm or shin (L lead, R rear). */
+  limb?: Limb;
 }
 interface Combo { id: string; name: string; steps: string[]; reactions: string[]; blend: number }
 const ENTRIES = catalog.clips as unknown as Entry[], COMBOS = catalog.combos as Combo[], FPS = catalog.fps;
@@ -41,7 +44,7 @@ const SPEEDS = [{ value: 1, text: "1×", label: "Normales Tempo" }, { value: .25
 const CAMERAS: { id: PilotCamera; name: string }[] = [{ id: "side", name: "Seite" }, { id: "mirror", name: "Gegenseite" }, { id: "angle", name: "Schräg" }, { id: "front", name: "Vorne" }];
 /** After a clip ends the last pose stays this long before the loop starts again. */
 const HOLD = .35, COMBO_HOLD = .6;
-/** Distance of the combo target: the jab lands on its chin. */
+/** Fallback distance of the combo target (figures without limb chains); otherwise the stage spaces it per hit. */
 const TARGET_Z = .86;
 const RATINGS_KEY = "gsg-combat-pilot-ratings";
 
@@ -58,27 +61,16 @@ function newClip(set: ClipSet | undefined, id: string, figure: FigureId) {
   return clip && withFist(figure, new T.AnimationClip(`neu:${id}`, clip.duration, clip.tracks));
 }
 
-/** Steps start at the previous step's chain.out and enter at their own chain.in; the target reacts at each contact. */
+/** The combo's attacker and, with `withTarget`, its reacting target, spaced by the stage. */
 function comboPlan(combo: Combo, attacker: ClipSet, target: ClipSet | undefined, figure: FigureId, withTarget: boolean) {
-  let start = 0;
-  const contacts: { t: number; step: number }[] = [], segments = combo.steps.map((step, i) => {
-    const entry = entryOf(step), clip = attacker.clips.find(c => c.name === step)!, from = i ? entry.chain?.in.ms ?? 0 : 0;
-    const segment = { clip, start, from: from / 1000, blend: i ? combo.blend : 0 };
-    for (const c of list(entry.markers.contact ?? [])) contacts.push({ t: start + (c.ms - from) / 1000, step: i });
-    if (i < combo.steps.length - 1) start += ((entry.chain?.out.ms ?? entry.ms) - from) / 1000;
-    return segment;
-  });
-  const lastStep = segments.at(-1)!, length = lastStep.start + lastStep.clip.duration - lastStep.from + COMBO_HOLD;
-  const figures: PilotFigure[] = [{ id: figure, color: PLAYER_COLORS[0], clip: withFist(figure, bakeSequence(`kombo:${combo.id}`, segments, length)) }];
-  if (withTarget && target) {
-    const idle = target.clips.find(c => c.name === "fightIdle")!, hits: { clip: T.AnimationClip; start: number; from: number; loop?: boolean; blend: number }[] = [{ clip: idle, start: 0, from: 0, loop: true, blend: 0 }];
-    contacts.forEach((c, i) => hits.push({ clip: target.clips.find(x => x.name === combo.reactions[Math.min(i, combo.reactions.length - 1)])!, start: c.t, from: 0, blend: .04 }));
-    const lastHit = hits.at(-1)!;
-    if (lastHit.start + lastHit.clip.duration < length) hits.push({ clip: idle, start: lastHit.start + lastHit.clip.duration, from: 0, loop: true, blend: .15 });
+  const plan = comboSequence(combo, entryOf, attacker.clips, withTarget ? target?.clips : undefined, COMBO_HOLD);
+  const figures: PilotFigure[] = [{ id: figure, color: PLAYER_COLORS[0], clip: withFist(figure, bakeSequence(`kombo:${combo.id}`, plan.steps, plan.length)) }];
+  if (plan.reactions) {
     const targetId = figure === "rig_jonas" ? "rig_malik" : "rig_jonas";
-    figures.push({ id: targetId, color: PLAYER_COLORS[1], z: TARGET_Z, facing: -1, clip: bakeSequence(`ziel:${combo.id}`, hits, length) });
+    figures.push({ id: targetId, color: PLAYER_COLORS[1], z: TARGET_Z, facing: -1, clip: bakeSequence(`ziel:${combo.id}`, plan.reactions, plan.length) });
   }
-  return { figures, length, contacts, starts: segments.map(s => s.start) };
+  const spacing = plan.reactions && plan.hits ? { attacker: 0, target: 1, hits: plan.hits } : undefined;
+  return { figures, length: plan.length, contacts: plan.contacts, spacing, starts: plan.steps.map(s => s.start) };
 }
 
 /** A one-colour symbol for the transport buttons; their names are the buttons' labels. */
@@ -147,7 +139,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
     if (combo) {
       if (target && !sets[KIT_PILOT]) return undefined;
       const plan = comboPlan(combo, fresh, sets[KIT_PILOT], figure, target);
-      return { scene: { figures: plan.figures, length: plan.length, loops: false, split: false, center: target ? TARGET_Z / 2 : .3, width: target ? 2.7 : 2.1 } as PilotScene, plan, duration: plan.length };
+      return { scene: { figures: plan.figures, length: plan.length, loops: false, split: false, center: target ? TARGET_Z / 2 : .3, width: target ? 2.7 : 2.1, spacing: plan.spacing } as PilotScene, plan, duration: plan.length };
     }
     if (!entry) return undefined;
     const clip = newClip(fresh, entry.id, figure), old = entry.old ? sets[oldFile]?.clips.find(c => c.name === entry.old) : undefined;
@@ -306,7 +298,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
 
         <section className="iw-card figure-card">
           <h2 className="iw-plank iw-card__title">Kombos</h2>
-          <p className="iw-card__lead">Jeder Schritt übernimmt ab dem Kettenpunkt des vorigen; das Ziel reagiert bei jedem Kontakt.</p>
+          <p className="iw-card__lead">Jeder Schritt übernimmt ab dem Kettenpunkt des vorigen. Das Ziel steht so, dass jeder Treffer gerade ankommt, reagiert und rutscht danach zurück.</p>
           <ul className="figure-clips combat-pilot__combos">
             {COMBOS.map(c => <li key={c.id}><button className="figure-clip combat-pilot__clip" aria-pressed={selection.kind === "combo" && selection.id === c.id} onClick={() => setSelection({ kind: "combo", id: c.id })}>
               <strong>{c.name}</strong><code>{c.steps.join(" › ")}</code>
