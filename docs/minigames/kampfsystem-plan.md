@@ -1,6 +1,6 @@
 # Kampfsystem-Masterplan (v0.2)
 
-**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind umgesetzt und warten auf U1 (Unity-Build; für K02 zusätzlich zwei Handys), nächstes Paket K04. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), nächstes Paket K04. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
 **Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
 **Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
 
@@ -92,9 +92,9 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 |---|---|---|---|---|---|---|
 | K00 | Baseline und Klärung | – | IMPLEMENTED_UNVERIFIED | A1–A6 entschieden; F1–F3 erteilt, F3 umgesetzt | – | Baseline `43a8424`, Prüfläufe: [Ist-Analyse 9](kampfsystem-audit.md#9-tests-und-abdeckung); Geräte zurückgestellt |
 | K01 | Charakterisierung und Prüfharness | K00 | VERIFIED | A4 entschieden, F2 erteilt und umgesetzt | – | [#110](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/110); Prüfungen in `test:rules`, C#-Abgleich in CI; Befunde für K02 im [Paketstand](#k01--charakterisierung-und-prüfharness) |
-| K02 | Fairness und Eingabetransport | K01 | IMPLEMENTED_UNVERIFIED | A3 | U1 | [Paketstand](#k02--fairness-und-eingabetransport); zwei Handys offen |
-| K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | IMPLEMENTED_UNVERIFIED | – | U1 | [Paketstand](#k03--eine-datenquelle-und-gemeinsame-bausteine); Unity-Kompilierung in U1 offen |
-| K04 | Trainings- und Debugmodus (Entwickler) | K03 | TODO | F1 erteilt | U1/U2 | |
+| K02 | Fairness und Eingabetransport | K01 | IMPLEMENTED_UNVERIFIED | A3 | U1 | [#113](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/113), [Paketstand](#k02--fairness-und-eingabetransport); U1 gebaut, zwei Handys offen |
+| K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | VERIFIED | – | U1 | [#113](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/113), [Paketstand](#k03--eine-datenquelle-und-gemeinsame-bausteine); Unity-Kompilierung mit U1 bestätigt |
+| K04 | Trainings- und Debugmodus (Entwickler) | K03 | TODO | F1 erteilt | U2 | |
 | K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | TODO | A5, B1, B8 | U2 | |
 | K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | TODO | F1 erteilt; B3, B4 | U2 | |
 | K07 | Super Schulterkampf vollständig | K06 | TODO | – | U3 | |
@@ -199,7 +199,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** `test:rules`, `test:online`, Spuren + `dotnet`, `npm run build` + Playwright-Kampffälle, U1 + `unity-match.spec.ts`-Kampffälle; manuell zwei Handys mit gleichzeitigen Angriffen.
 - **Nutzerentscheidungen:** A3.
 - **DoD:** mit U1 gemergt; Konzept nachgeführt; `VERIFIED` inkl. Handyvermerk.
-- **Stand:** `IMPLEMENTED_UNVERIFIED`; offen ist die Prüfung mit zwei Handys und gleichzeitigen Angriffen.
+- **Stand:** `IMPLEMENTED_UNVERIFIED`. U1 ist gebaut; alle Fälle in `unity-match.spec.ts` und `unity-games.spec.ts` bestehen damit. Offen ist die Prüfung mit zwei Handys und gleichzeitigen Angriffen.
   - **Trefferauflösung:** Beide Module und beide C#-Ports gehen die Spieler je Teilschritt nach ID durch (Ordinalvergleich, in C# `StringComparer.Ordinal`). Nahkampf, Geschosse und Explosionen werden erst gesammelt, dann gegen den Stand davor gewertet (Parade, Block, Treffer) und gemeinsam angewendet.
     - Schulterkampf: Der Schaden je Ziel wird summiert. Der stärkste Rückstoß bestimmt Flug, Winkel, Trefferstarre und K.o.-Gutschrift. Das Schild verliert in Kontaktreihenfolge; Rückstoß aus Block und Schildbruch gibt es nur ohne gleichzeitigen Treffer.
     - Golden Kombat: Würfe kommen vor den Schlägen desselben Teilschritts; gegenseitige Würfe treffen beide, ein Wurf geht einem gleichzeitigen Schlag vor. Das K.o. wird einmal am Ende geprüft, ein Doppel-K.o. ist eine Runde ohne Sieger (A3). Folgetreffer (`link`) beginnen erst nach den früheren Fenstern ihres Zugs (Datenprüfung); sonst kämen sie einen Teilschritt später.
@@ -236,12 +236,12 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** `test:rules`, Spuren + `dotnet`, `npm run build`, Playwright-Kampffälle; Unity-Kompilierung in U1.
 - **Nutzerentscheidungen:** keine.
 - **DoD:** gemergt (verhaltensneutral, daher vor U1 zulässig; Unity-Kompilierung und `.meta` in U1); UnityGames.md beschreibt Generator und Prüfbefehl; `VERIFIED`.
-- **Stand:** `IMPLEMENTED_UNVERIFIED`; offen ist die Unity-Kompilierung der neuen Dateien samt `.meta` (U1). Liegt auf demselben Branch wie K02 und geht deshalb mit U1.
+- **Stand:** `VERIFIED`. Unity 6000.6.10f1 kompiliert die erzeugten Dateien und `CombatKit` im Build U1 ohne Fehler und ohne Warnung; die `.meta`-Dateien liegen im Repository.
   - **Datenquelle:** `scripts/gen-fight-data.ts` schreibt aus `SK`, `MOVES`, `SHOTS`, den Gegenstandstabellen, `GK`, `ACT`, `FATALITIES` und `BOT_STRINGS` die partiellen Klassen `FightData.g.cs` und `KombatData.g.cs`. Schlüssel stehen in Quellreihenfolge statt sortiert, damit das Generat der TS-Tabelle folgt; Zahlen sind rundlauf-exakt, unbekannte Felder brechen ab. `FightSim.cs` und `KombatSim.cs` enthalten keine Move-Werte mehr. Mutationsnachweis (nicht committet): `jab1`-Schaden 3 → 4 von Hand in C# schlug in `--check` und im C#-Abgleich an.
   - **Datenprüfung:** `fightDataProblems()` und `contactGaps()` in `shared/matches/combat/catalog.ts`; `fight-data-test.ts` baut 18 Fehler ein und erkennt alle.
   - **Bausteine:** `combat/input.ts` (Puffer, Profile „Plattform“ und „Duell“), `combat/contact.ts` (Fenster `[from, to)`, Reihenfolge nach ID), `combat/moves.ts` (kanonisches Schema, `MoveId` = Aktionsschlüssel). Trefferbuch und Kontaktsammler bleiben je Spiel, weil die Regeln abweichen (Schulterkampf: einmal je Zug und Ziel; Golden Kombat: einmal je Trefferkreis). C#: `Runtime/Common/CombatKit.cs`; die Spur vergleicht 1.092 Gitterfälle mit TypeScript, ein absichtlich verschobener Schwellwert fiel sofort auf.
   - **Übergänge:** Tabellen „[Wann eine Eingabe greift](kampfanimationen.md#wann-eine-eingabe-greift)“ mit 24 Zeilen, belegt durch Szenarien; 11 neue Szenarien der Familie „eingabe“, bestehende Digests unverändert. `fight-combat-test.ts` prüft Bausteine und Belege. Der Code bleibt je Spiel, eine Vereinheitlichung brächte keinen belegten Nutzen.
-  - **Prüfungen:** `npm run build`, `test:rules`, `test:screens`, `test:online`, `test:pwa`, `test:production`; Spuren + `dotnet` (59 und 53 Szenarien, Gitter); Typprüfung der geänderten Skripte; Playwright-Kampffälle in `match-games.spec.ts` und `unity-match.spec.ts` (mit dem bisherigen Unity-Build) sowie die Offline-Fälle in `party-test.spec.ts` bestanden.
+  - **Prüfungen:** `npm run build`, `test:rules`, `test:screens`, `test:online`, `test:pwa`, `test:production`; Spuren + `dotnet` (59 und 53 Szenarien, Gitter); Typprüfung der geänderten Skripte; Playwright-Kampffälle in `match-games.spec.ts`, alle Fälle in `unity-match.spec.ts` und `unity-games.spec.ts` mit Build U1 sowie die Offline-Fälle in `party-test.spec.ts` bestanden.
   - **Befunde für spätere Pakete:** K05: Im Profil „Plattform“ zählt ein Stick knapp über der Totzone senkrecht (0,35 < |y| ≤ 0,5 bei x = 0) als seitlich; Angriff, Rolle und Wurf drehen die Figur dann nach rechts. Im Richtungsauflöser bewusst entscheiden. K10: Die Kombo-Liste im Unity-HUD (`KombatGame.Hud.cs`) ist noch handgepflegt, das Web nutzt `MOVE_LIST`. K16: `GK.breakerInv` wird nirgends verwendet.
 
 ### K04 — Trainings- und Debugmodus (nur Entwickler)
@@ -251,7 +251,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Schritte:**
   1. Trainingspartner als Bot-Verhalten im jeweiligen Modul: stehen, blocken (hoch/tief), springen, angreifen, zufällig; deterministisch.
   2. Start nur über Entwicklerwege: Unity-Testansicht (`view "unity"`, lokale C#-Fassung) und Web-Solo für `canDevelop`.
-  3. Web-Overlay: Körperboxen, aktive Trefferkreise, Fenster/Phase, Warteschlange, letzter Kontakt, Richtungssektor, Takt. Unity mit `?debug=1` in U1/U2.
+  3. Web-Overlay: Körperboxen, aktive Trefferkreise, Fenster/Phase, Warteschlange, letzter Kontakt, Richtungssektor, Takt. Unity mit `?debug=1` in U2.
   4. Nur im Training: Zurücksetzen, Prozent/HP setzen, Einzelschritt als Entwicklerwerkzeug (keine Zeitlupe im Spiel).
 - **Dateien:** beide Module + Ports, `src/matches/games/schulterkampf.tsx`, `goldenKombat.tsx`, Solo-Start (`shared/party.ts`, Startoberfläche), Unity `FightGame*.cs`, `KombatGame*.cs`.
 - **Wiederverwendung:** `botIntent`, `BOT_STRINGS`, URL-Parametermuster (`?messung`, `?ruhig=1`), `canDevelop`, Figurengalerie für Clipvorschau.
@@ -588,7 +588,7 @@ Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Metho
 
 - Parallel möglich: K09 (reine Doku) ab M2; Clip-Inventar aus K12 jederzeit; Harness-Messungen aus K14 ab K01.
 - Kritischer Pfad: K00 → K01 → K02 → K03 → K05 → K06 → K07; Golden Kombat hängt zusätzlich an A2/K09.
-- Unity-Bündel: **U1** = K02 + K03 (+ Trainingspartner/`?debug=1` aus K04), **U2** = K05 + K06 (HUD, Trefferstopp, Effekte), **U3** = K07 + K08 (D-Pad nur bei positivem A/B), **U4** = K10 + K11 (+ Clips aus K12). U2 und U3 lassen sich zusammenlegen, wenn Eingabe und HUD vorher im Web ausreichend erprobt sind.
+- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2** = K05 + K06 (HUD, Trefferstopp, Effekte) + Trainingspartner/`?debug=1` aus K04, **U3** = K07 + K08 (D-Pad nur bei positivem A/B), **U4** = K10 + K11 (+ Clips aus K12). U2 und U3 lassen sich zusammenlegen, wenn Eingabe und HUD vorher im Web ausreichend erprobt sind.
 - Kein Merge während eines Spielabends; nach jedem Meilenstein Kurzbericht und Statusupdate.
 
 ## 9. Arbeitsprotokoll für Agenten
