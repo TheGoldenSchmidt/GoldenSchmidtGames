@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using GSG;
 using GSG.Fight;
 
 // Replays the TypeScript reference traces (scripts/unity-fight-trace.ts) on the C# port and
-// compares the state after every step (bot matches and the fight scenarios with their start set-up);
-// then a few direct rule checks of the port itself.
+// compares the state after every step (bot matches and the fight scenarios with their start set-up),
+// replays the grid of the shared building blocks on CombatKit, then a few direct rule checks of the port itself.
 static void Check(bool condition, string message)
 {
     if (!condition) throw new InvalidOperationException(message);
@@ -24,12 +25,47 @@ static void Set(object target, string name, JsonElement value)
     field.SetValue(target, converted);
 }
 
+// The shared building blocks (Runtime/Common/CombatKit.cs) against TypeScript (shared/matches/combat) on the trace's grid.
+static void CheckKit(JsonElement kit)
+{
+    if (CombatKit.PressMax != kit.GetProperty("pressMax").GetInt32()) throw new InvalidOperationException($"PressMax {CombatKit.PressMax}, erwartet {kit.GetProperty("pressMax")}");
+    int cases = 0;
+    foreach (var c in kit.GetProperty("platform").EnumerateArray())
+    {
+        double x = c[0].GetDouble(), y = c[1].GetDouble();
+        if (CombatKit.PlatformDir(x, y) != c[2].GetInt32()) throw new InvalidOperationException($"PlatformDir({x}, {y}) = {CombatKit.PlatformDir(x, y)}, erwartet {c[2]}");
+        cases++;
+    }
+    foreach (var c in kit.GetProperty("duel").EnumerateArray())
+    {
+        double x = c[0].GetDouble(), y = c[1].GetDouble(); int face = c[2].GetInt32();
+        if (CombatKit.DuelDir(x, y, face) != c[3].GetInt32()) throw new InvalidOperationException($"DuelDir({x}, {y}, {face}) = {CombatKit.DuelDir(x, y, face)}, erwartet {c[3]}");
+        cases++;
+    }
+    foreach (var c in kit.GetProperty("windows").EnumerateArray())
+    {
+        bool inside = CombatKit.InWindow(c[0].GetDouble(), c[1].GetDouble(), c[2].GetDouble());
+        if (inside != (c[3].GetInt32() == 1)) throw new InvalidOperationException($"InWindow({c[0]}, {c[1]}, {c[2]}) = {inside}, erwartet {c[3]}");
+        cases++;
+    }
+    foreach (var c in kit.GetProperty("orders").EnumerateArray())
+    {
+        var ids = c[0].EnumerateArray().Select(e => e.GetString()).ToList();
+        string got = string.Join(",", CombatKit.IdOrder(ids).Select(i => ids[i])), want = string.Join(",", c[1].EnumerateArray().Select(e => e.GetString()));
+        if (got != want) throw new InvalidOperationException($"IdOrder: {got}, erwartet {want}");
+        cases++;
+    }
+    Check(cases > 700, $"CombatKit: {cases} Fälle wie shared/matches/combat");
+}
+
 string path = args.Length > 0 ? args[0] : ".artifacts/fight-traces.json";
 using var doc = JsonDocument.Parse(File.ReadAllText(path));
 const double Tolerance = 1e-6;
 int scenarios = 0, scenarioSteps = 0;
+bool kitChecked = false;
 foreach (var trace in doc.RootElement.EnumerateArray())
 {
+    if (trace.TryGetProperty("kit", out var kit)) { CheckKit(kit); kitChecked = true; continue; }
     int count = trace.GetProperty("players").GetInt32();
     var ids = Enumerable.Range(0, count).Select(i => "p" + i).ToList();
     var sim = new FightSim(ids, trace.GetProperty("lives").GetInt32(), trace.GetProperty("minutes").GetDouble(), trace.GetProperty("seed").GetUInt32());
@@ -91,6 +127,7 @@ foreach (var trace in doc.RootElement.EnumerateArray())
     Check(hits > 20, $"{count} Spieler: {n} Schritte wie die TypeScript-Regeln, {hits} Treffer, {(sim.done ? "Sieger " + (sim.winner ?? "keiner") : "läuft noch")}");
 }
 Check(scenarios > 0, $"{scenarios} Kampfszenarien: {scenarioSteps} Schritte wie die TypeScript-Regeln");
+Check(kitChecked, "Spur enthält das Bausteingitter");
 
 // Own bots play whole matches without errors and end them.
 foreach (int count in new[] { 2, 4, 6 })

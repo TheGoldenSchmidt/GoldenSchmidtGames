@@ -65,113 +65,10 @@ namespace GSG.Kombat
     /// test area and the drawing of room snapshots move like the room. scripts/unity-kombat-sim-test
     /// compares it with the TypeScript rules.
     /// </summary>
-    public sealed class KombatSim
+    public sealed partial class KombatSim
     {
-        public const int StepMs = 50, Substeps = 5;
-        public const double ArenaX0 = -7, ArenaX1 = 7, StartX = 2.3, MaxGap = 9;
-        public const double HalfW = .36, Height = 1.8, Crouch = 1.1;
-        public static double Walk(string faction) => faction == "schatten" ? 3.6 : 3;
-        public static double Back(string faction) => faction == "schatten" ? 2.8 : 2.3;
-        const double Gravity = 34, JumpVy = 12.5, JumpVx = 3.4, JuggleGravity = 28, JuggleWeight = .14, Friction = 28;
-        public const double Hp = 100; public const int Wins = 2, MaxRounds = 5;
-        public const double RoundMs = 60000, SelectMs = 15000, VsMs = 2000, IntroMs = 1800, FightCall = 1100, KoMs = 2600, FinishMs = 6500, FatalityMs = 4600, EndMs = 2200;
-        const double Buffer = 200;
-        public const double MeterMax = 100, BreakerCost = 50;
-        public const double DownMs = 650, GetupMs = 320, LandMs = 80;
-        const double ThrowRange = 1.3, ThrowAt = 110;
-        public const double ParryFrom = 70, ParryTo = 520;
-        public const double HistoryMs = 2200;
-        /// <summary>Match length of the module (meta.seconds).</summary>
-        public const double Seconds = 360;
-
-        /// <summary>Commands carried in MatchInput.n (GK_CMD).</summary>
-        public const int CmdSpecial = 1, CmdSuper = 2, CmdThrow = 3, CmdBlock = 4, CmdGarde = 10, CmdSchatten = 11;
-        public static readonly string[] Factions = { "garde", "schatten" };
-        public static readonly Dictionary<string, string> FactionNames = new Dictionary<string, string> { ["garde"] = "Goldene Garde", ["schatten"] = "Schattenklan" };
-
+        // Numbers and tables (moves, shots, factions, fatalities, input slots, bot strings): KombatData.g.cs, written from the TypeScript rules.
         public sealed class FatalityDef { public string name; public int[] seq; public string button, range; public double min, max; }
-        public static readonly Dictionary<string, FatalityDef> Fatalities = new Dictionary<string, FatalityDef>
-        {
-            ["garde"] = new FatalityDef { name = "Goldene Statue", seq = new[] { 1, 1, 3 }, button = "a", range = "nah", min = 0, max = 1.9 },
-            ["schatten"] = new FatalityDef { name = "Schattenschlund", seq = new[] { 2, 3, 2 }, button = "b", range = "weit", min = 3, max = 99 }
-        };
-
-        static KombatHit H(double from, double to, double x, double y, double r, double dmg, string level, double stun, double block, double push,
-            double[] launch = null, double chip = 0, bool link = false) =>
-            new KombatHit { from = from, to = to, x = x, y = y, r = r, dmg = dmg, level = level, stun = stun, block = block, push = push, launch = launch, chip = chip, link = link };
-        static double[] V(params double[] v) => v;
-
-        /// <summary>All moves (MOVES in the TypeScript rules), prefixed by faction: g = Goldene Garde, s = Schattenklan.</summary>
-        public static readonly Dictionary<string, KombatMove> Moves = new Dictionary<string, KombatMove>
-        {
-            ["gS1"] = new KombatMove { ms = 300, hits = new[] { H(90, 150, .72, 1.5, .36, 4, "high", 300, 200, 2.2) }, nextA = "gS2", nextB = "gT2", nextFrom = 110 },
-            ["gS2"] = new KombatMove { ms = 340, hits = new[] { H(100, 160, .75, 1.45, .38, 5, "high", 320, 210, 2.4) }, nextB = "gK3", nextFrom = 120 },
-            ["gK3"] = new KombatMove { ms = 560, step = V(40, 200, 2), hits = new[] { H(160, 240, .95, 1.05, .46, 9, "mid", 560, 260, 6.5) }, name = "Goldkette" },
-            ["gT1"] = new KombatMove { ms = 400, hits = new[] { H(130, 200, .95, .95, .42, 6, "mid", 360, 220, 2.6) }, nextB = "gT2", nextFrom = 160 },
-            ["gT2"] = new KombatMove { ms = 430, hits = new[] { H(140, 210, .95, 1.25, .42, 6, "mid", 380, 230, 2.6) }, nextA = "gS3", nextFrom = 170 },
-            ["gS3"] = new KombatMove { ms = 640, hits = new[] { H(170, 270, .7, 1.6, .52, 10, "mid", 0, 280, 0, V(2.4, 11)) }, name = "Kronenbrecher" },
-            ["gFS"] = new KombatMove { ms = 620, step = V(0, 220, 2.2), hits = new[] { H(270, 350, .85, 1.35, .5, 9, "over", 420, 260, 2.4) }, nextA = "gFS2", nextFrom = 300 },
-            ["gFS2"] = new KombatMove { ms = 480, hits = new[] { H(120, 190, .95, 1.3, .45, 8, "mid", 500, 250, 7) }, name = "Hammerfaust" },
-            ["gFT"] = new KombatMove { ms = 520, step = V(0, 200, 3), hits = new[] { H(170, 250, 1.05, .95, .45, 8, "mid", 420, 240, 5) } },
-            ["gBS"] = new KombatMove { ms = 380, hits = new[] { H(110, 170, .7, 1.25, .4, 6, "mid", 340, 210, 3) } },
-            ["gBT"] = new KombatMove { ms = 600, hits = new[] { H(220, 300, 1.05, 1.45, .45, 10, "high", 0, 260, 0, V(6, 5)) } },
-            ["gDS"] = new KombatMove { ms = 720, hits = new[] { H(190, 290, .6, 1.5, .55, 13, "mid", 0, 300, 0, V(3, 13.5)) } },
-            ["gDT"] = new KombatMove { ms = 680, low = true, hits = new[] { H(190, 290, 1.05, .22, .45, 8, "low", 0, 280, 0, V(1.5, 4.5)) } },
-            ["gJS"] = new KombatMove { ms = 900, air = true, hits = new[] { H(90, 480, .6, .95, .5, 8, "over", 420, 250, 2) } },
-            ["gJT"] = new KombatMove { ms = 900, air = true, hits = new[] { H(90, 480, .8, .55, .5, 9, "over", 440, 260, 2.4) } },
-            ["gThrow"] = new KombatMove { ms = 650 },
-            ["gTaler"] = new KombatMove { ms = 620, special = true, shotKind = "taler", shotAt = 260 },
-            ["gSturz"] = new KombatMove { ms = 860, special = true, inv = V(0, 170), step = V(0, 220, 2), rise = V(110, 10), hits = new[] { H(110, 380, .6, 1.8, .6, 12, "mid", 0, 300, 0, V(2, 14), .2) } },
-            ["gSchild"] = new KombatMove { ms = 760, special = true },
-            ["gKonter"] = new KombatMove { ms = 560, special = true, inv = V(0, 560) },
-            ["gSuper"] = new KombatMove { ms = 1150, special = true, inv = V(0, 220), step = V(0, 260, 9), hits = new[] {
-                H(150, 300, .85, 1.2, .6, 10, "mid", 1000, 420, 0, null, .25),
-                H(480, 560, .9, 1.2, .9, 8, "mid", 800, 0, 0, null, 0, true),
-                H(800, 880, .9, 1.2, .9, 12, "mid", 0, 0, 0, V(7, 9), 0, true) } },
-            ["sS1"] = new KombatMove { ms = 260, hits = new[] { H(70, 130, .7, 1.5, .34, 3, "high", 280, 180, 2) }, nextA = "sS2", nextB = "sK2", nextFrom = 100 },
-            ["sS2"] = new KombatMove { ms = 280, hits = new[] { H(80, 140, .72, 1.45, .36, 4, "high", 300, 190, 2.2) }, nextA = "sS3", nextFrom = 110 },
-            ["sS3"] = new KombatMove { ms = 520, step = V(40, 200, 3), hits = new[] { H(150, 220, .9, 1.25, .45, 8, "mid", 520, 250, 7) }, name = "Rauchstoß" },
-            ["sK2"] = new KombatMove { ms = 330, hits = new[] { H(100, 160, .9, 1.0, .4, 4, "mid", 320, 200, 2.2) }, nextA = "sS4", nextFrom = 120 },
-            ["sS4"] = new KombatMove { ms = 320, hits = new[] { H(90, 150, .75, 1.4, .38, 4, "high", 320, 200, 2.2) }, nextB = "sK5", nextFrom = 120 },
-            ["sK5"] = new KombatMove { ms = 600, hits = new[] { H(160, 260, .95, 1.2, .5, 9, "mid", 0, 280, 0, V(4.5, 8.5)) }, name = "Schattenwirbel" },
-            ["sT1"] = new KombatMove { ms = 360, hits = new[] { H(110, 170, .95, .9, .4, 5, "mid", 330, 210, 2.6) } },
-            ["sFS"] = new KombatMove { ms = 440, step = V(0, 180, 3.5), hits = new[] { H(130, 200, .9, 1.3, .42, 6, "mid", 380, 220, 3) } },
-            ["sFT"] = new KombatMove { ms = 580, step = V(0, 260, 3), hits = new[] { H(240, 320, .8, 1.2, .48, 8, "over", 420, 250, 3) } },
-            ["sBS"] = new KombatMove { ms = 340, hits = new[] { H(100, 160, .7, 1.2, .4, 5, "mid", 330, 200, 2.6) } },
-            ["sBT"] = new KombatMove { ms = 420, hits = new[] { H(130, 200, .95, 1.0, .42, 5, "mid", 360, 220, 2.4) }, nextB = "sBT2", nextFrom = 170 },
-            ["sBT2"] = new KombatMove { ms = 580, hits = new[] { H(230, 310, .85, 1.3, .5, 8, "over", 0, 260, 0, V(3, 6)) }, name = "Nachtsichel" },
-            ["sDS"] = new KombatMove { ms = 700, hits = new[] { H(180, 280, .6, 1.5, .55, 12, "mid", 0, 300, 0, V(3, 13)) } },
-            ["sDT"] = new KombatMove { ms = 360, low = true, hits = new[] { H(100, 160, .95, .2, .4, 4, "low", 300, 190, 2) } },
-            ["sJS"] = new KombatMove { ms = 900, air = true, hits = new[] { H(80, 460, .6, .95, .48, 7, "over", 400, 240, 2) } },
-            ["sJT"] = new KombatMove { ms = 900, air = true, hits = new[] { H(80, 460, .8, .55, .48, 8, "over", 420, 250, 2.4) } },
-            ["sThrow"] = new KombatMove { ms = 620 },
-            ["sKlinge"] = new KombatMove { ms = 520, special = true, shotKind = "klinge", shotAt = 180 },
-            ["sSchritt"] = new KombatMove { ms = 820, special = true, inv = V(0, 300), hits = new[] { H(380, 460, .85, 1.25, .48, 9, "mid", 520, 260, 6, null, .2) } },
-            ["sRutsch"] = new KombatMove { ms = 680, special = true, low = true, step = V(80, 430, 8), hits = new[] { H(100, 420, .7, .3, .45, 8, "low", 0, 280, 0, V(2, 5), .2) } },
-            ["sSuper"] = new KombatMove { ms = 1250, special = true, inv = V(0, 240), step = V(0, 240, 10), hits = new[] {
-                H(150, 280, .85, 1.2, .6, 8, "mid", 1100, 420, 0, null, .25),
-                H(450, 520, .9, 1.2, .9, 5, "mid", 900, 0, 0, null, 0, true),
-                H(650, 720, .9, 1.2, .9, 5, "mid", 700, 0, 0, null, 0, true),
-                H(850, 930, .9, 1.2, .9, 9, "mid", 0, 0, 0, V(6, 9), 0, true) } },
-            ["land"] = new KombatMove { ms = LandMs },
-            ["getup"] = new KombatMove { ms = GetupMs, inv = V(0, GetupMs) },
-            ["breaker"] = new KombatMove { ms = 420, inv = V(0, 420) },
-            ["fatality"] = new KombatMove { ms = FatalityMs, inv = V(0, FatalityMs) }
-        };
-
-        public static readonly Dictionary<string, KombatShotDef> Shots = new Dictionary<string, KombatShotDef>
-        {
-            ["taler"] = new KombatShotDef { speed = 9, r = .32, y = 1.3, hit = H(0, 0, 0, 0, 0, 8, "mid", 420, 250, 3, null, .25) },
-            ["klinge"] = new KombatShotDef { speed = 13, r = .26, y = 1.3, hit = H(0, 0, 0, 0, 0, 6, "mid", 360, 220, 2.6, null, .25) }
-        };
-
-        static readonly Dictionary<string, Dictionary<string, string>> ActBySlot = new Dictionary<string, Dictionary<string, string>>
-        {
-            ["garde"] = new Dictionary<string, string> { ["S1"] = "gS1", ["T1"] = "gT1", ["FS"] = "gFS", ["FT"] = "gFT", ["BS"] = "gBS", ["BT"] = "gBT", ["DS"] = "gDS", ["DT"] = "gDT",
-                ["JS"] = "gJS", ["JT"] = "gJT", ["Throw"] = "gThrow", ["Shot"] = "gTaler", ["Down"] = "gSturz", ["Back"] = "gSchild", ["Super"] = "gSuper" },
-            ["schatten"] = new Dictionary<string, string> { ["S1"] = "sS1", ["T1"] = "sT1", ["FS"] = "sFS", ["FT"] = "sFT", ["BS"] = "sBS", ["BT"] = "sBT", ["DS"] = "sDS", ["DT"] = "sDT",
-                ["JS"] = "sJS", ["JT"] = "sJT", ["Throw"] = "sThrow", ["Shot"] = "sKlinge", ["Down"] = "sSchritt", ["Back"] = "sRutsch", ["Super"] = "sSuper" }
-        };
         public static string ActFor(string faction, string slot) => ActBySlot[faction == "" ? "garde" : faction][slot];
         public static KombatMove MoveOf(string act) => act != null && act != "" && Moves.TryGetValue(act, out var m) ? m : null;
 
@@ -180,6 +77,8 @@ namespace GSG.Kombat
         public readonly List<Kombatant> players = new List<Kombatant>();
         public readonly bool[] gone;
         public readonly KombatInput[] inputs;
+        /// <summary>Player indices by id (ordinal, as JavaScript compares strings): the canonical processing order.</summary>
+        readonly int[] order;
         public string phase = "select"; public double phaseAt;
         public int round; public double roundStart;
         /// <summary>Winner of the last decided round ("" = draw, null = none yet) and how it ended.</summary>
@@ -201,6 +100,7 @@ namespace GSG.Kombat
             gone = new bool[ids.Count];
             inputs = new KombatInput[ids.Count];
             for (int i = 0; i < ids.Count; i++) players.Add(NewFighter(ids[i], i));
+            order = CombatKit.IdOrder(players.Select(p => p.id).ToList());
         }
 
         public Kombatant ById(string id) => players.Find(p => p.id == id);
@@ -230,12 +130,8 @@ namespace GSG.Kombat
         /// <summary>JavaScript's Math.round (halves up).</summary>
         static double Round(double v) => Math.Floor(v + .5);
 
-        /// <summary>Stick to a relative direction (1 forward, 2 back, 3 down, 4 up): the dominant axis wins, a light touch is neutral.</summary>
-        public static int DirOf(double x, double y, int face)
-        {
-            if (Math.Abs(y) >= Math.Abs(x)) return y > .5 ? 3 : y < -.5 ? 4 : 0;
-            return x * face > .5 ? 1 : x * face < -.5 ? 2 : 0;
-        }
+        /// <summary>Stick to a relative direction (profile „Duell“: 1 forward, 2 back, 3 down, 4 up): the dominant axis wins, a light touch is neutral.</summary>
+        public static int DirOf(double x, double y, int face) => CombatKit.DuelDir(x, y, face);
 
         static Kombatant NewFighter(string id, int slot) => new Kombatant
         {
@@ -249,7 +145,7 @@ namespace GSG.Kombat
         {
             if (now < me.invUntil || me.stun == "down" || me.stun == "ko" || me.stun == "fatal") return true;
             var inv = MoveOf(me.act)?.inv;
-            return inv != null && now - me.actAt >= inv[0] && now - me.actAt < inv[1];
+            return inv != null && CombatKit.InWindow(now - me.actAt, inv[0], inv[1]);
         }
         public static bool Ducking(Kombatant me) => me.ground && (me.crouch || (MoveOf(me.act)?.low ?? false));
         static double HurtHeight(Kombatant me) => Ducking(me) ? Crouch : Height;
@@ -319,7 +215,7 @@ namespace GSG.Kombat
                 case "select":
                     if (players.Where((p, i) => !gone[i]).All(me => me.faction != "") || since >= SelectMs)
                     {
-                        foreach (var me in players) if (me.faction == "") me.faction = Factions[(int)Math.Floor(Random() * Factions.Length)];
+                        foreach (int i in order) if (players[i].faction == "") players[i].faction = Factions[(int)Math.Floor(Random() * Factions.Length)];
                         SetPhase("vs", now);
                         Emit("vs", "");
                     }
@@ -507,7 +403,7 @@ namespace GSG.Kombat
                     bool forward = Sign(input.x) == me.face;
                     me.vx = Sign(input.x) * (forward ? Walk(me.Faction) : Back(me.Faction));
                 }
-                else if (d?.step != null && t >= d.step[0] && t < d.step[1]) me.vx = me.face * d.step[2];
+                else if (d?.step != null && CombatKit.InWindow(t, d.step[0], d.step[1])) me.vx = me.face * d.step[2];
                 else me.vx = Approach(me.vx, 0, Friction * h);
                 // Jump: stick up from a free stance.
                 if (Free(me) && controlled && !me.guard && input.y < -.55)
@@ -550,7 +446,7 @@ namespace GSG.Kombat
             if ((def != null && def.air) || me.act == "gSturz") StartAct(me, "land", now);
         }
 
-        /// <summary>Projectiles, throws, teleport and the parry at their moment in the move.</summary>
+        /// <summary>Projectiles and the teleport at their moment in the move (throws: ResolveThrows).</summary>
         void ActEffects(Kombatant me, Kombatant opp, double now)
         {
             double t = now - me.actAt; var def = MoveOf(me.act);
@@ -561,23 +457,6 @@ namespace GSG.Kombat
                 var shot = Shots[def.shotKind];
                 shots.Add(new KombatShot { id = nextId++, kind = def.shotKind, owner = me.id, x = me.x + me.face * .7, y = shot.y, vx = me.face * shot.speed, born = now });
                 Emit("shot", "", me.id);
-            }
-            else if ((me.act == "gThrow" || me.act == "sThrow") && t >= ThrowAt)
-            {
-                me.fired = true;
-                bool reach = Math.Abs(opp.x - me.x) <= ThrowRange && opp.ground && Math.Abs(opp.y - me.y) < .3;
-                // Only a free or blocking opponent can be grabbed (no throws out of hit stun).
-                if (!reach || Invulnerable(opp, now) || (opp.stun != "" && opp.stun != "block")) return;
-                // Throws beat blocks and the Goldschild; the Garde throws over the shoulder, the Schattenklan kicks away.
-                EndAct(opp); opp.queue = new List<KombatQueued>(); opp.guard = false; opp.crouch = false;
-                bool over = me.act == "gThrow";
-                if (over) opp.x = Math.Max(ArenaX0 + HalfW, Math.Min(ArenaX1 - HalfW, me.x - me.face * 1.1));
-                double dmg = over ? 12 : 11;
-                Damage(me, opp, dmg, now);
-                opp.combo++;
-                opp.ground = false; opp.y = .05; opp.vy = over ? 7 : 6; opp.vx = (over ? -me.face : me.face) * (over ? 3 : 5); opp.stun = "air"; opp.juggle = 3;
-                Emit("throw", "", opp.id);
-                CheckKo(now);
             }
             else if (me.act == "sSchritt" && t >= 260)
             {
@@ -591,114 +470,79 @@ namespace GSG.Kombat
             }
         }
 
-        void Damage(Kombatant by, Kombatant o, double amount, double now)
+        void Damage(Kombatant by, Kombatant o, double amount, double now, string act = null)
         {
+            act ??= by.act;
             double dealt = Math.Min(o.hp, amount);
             o.hp = Math.Max(0, o.hp - amount); o.hurtAt = now;
             by.dealt += dealt;
-            // The super pays with the whole meter; its own hits do not refill it.
-            if (by.act != "gSuper" && by.act != "sSuper") by.meter = Math.Min(MeterMax, by.meter + amount * .9);
+            // The super pays with the whole meter; its own hits do not refill it (act: the move that hit).
+            if (act != "gSuper" && act != "sSuper") by.meter = Math.Min(MeterMax, by.meter + amount * .9);
             o.meter = Math.Min(MeterMax, o.meter + amount * .6);
         }
 
         /// <summary>Combo scaling: full damage for two hits, then −10 % per hit down to half.</summary>
         static double ScaleOf(int combo) => combo < 2 ? 1 : Math.Max(.5, 1 - (combo - 1) * .1);
 
-        /// <summary>Applies a hit; returns "hit", "block" or "parry".</summary>
-        string Strike(Kombatant by, Kombatant o, KombatHit h, int dirX, double now, bool projectile = false)
+        /// <summary>A hit box or projectile touching the opponent in this sub-step, with the attacker's move at that moment; without an attacker two projectiles cancelled.</summary>
+        sealed class Contact { public Kombatant by, o; public KombatHit h; public int dirX; public bool projectile; public string act = "", name; }
+
+        /// <summary>Contacts of the current sub-step in canonical order: attackers by id, then projectiles by id.</summary>
+        readonly List<Contact> contacts = new List<Contact>();
+
+        /// <summary>
+        /// Throws whose moment came, judged together against the state before any of them (resolveThrows in
+        /// the rules: a mutual throw trades, a throw beats a strike of the same sub-step).
+        /// </summary>
+        void ResolveThrows(double now)
         {
-            // Goldschild: catches the hit and counters a close attacker.
-            if (o.act == "gSchild" && now - o.actAt >= ParryFrom && now - o.actAt < ParryTo)
+            List<(Kombatant me, Kombatant opp, double x, int face, string act)> grabs = null;
+            foreach (int i in order)
             {
-                StartAct(o, "gKonter", now);
-                o.meter = Math.Min(MeterMax, o.meter + 5);
-                Emit("parry", "", o.id);
-                if (!projectile)
-                {
-                    EndAct(by); by.queue = new List<KombatQueued>();
-                    Damage(o, by, 12, now); by.combo = 1;
-                    by.ground = false; by.y = Math.Max(by.y, .05); by.vy = 9; by.vx = -dirX * 4; by.stun = "air"; by.juggle = 2;
-                    Emit("hit", "", by.id);
-                    CheckKo(now);
-                }
-                return "parry";
+                var me = players[i];
+                if (gone[i] || me.stun == "ko" || me.stun == "fatal" || (me.act != "gThrow" && me.act != "sThrow") || me.fired || now - me.actAt < ThrowAt) continue;
+                me.fired = true;
+                var opp = OpponentOf(me.id);
+                bool reach = Math.Abs(opp.x - me.x) <= ThrowRange && opp.ground && Math.Abs(opp.y - me.y) < .3;
+                if (reach && !Invulnerable(opp, now) && (opp.stun == "" || opp.stun == "block"))
+                    (grabs ??= new List<(Kombatant, Kombatant, double, int, string)>()).Add((me, opp, me.x, me.face, me.act));
             }
-            // Dizzy loser: any hit finishes the fight.
-            if (o.stun == "dizzy")
+            if (grabs == null) return;
+            foreach (var (me, opp, x, face, act) in grabs)
             {
-                o.stun = "air"; o.ground = false; o.y = .05; o.vy = 7; o.vx = dirX * 5; o.hurtAt = now; o.hp = 0;
-                finisher = "hit";
-                SetPhase("end", now);
-                Emit("finished", "", by.id, o.id);
-                return "hit";
+                EndAct(opp); opp.queue = new List<KombatQueued>(); opp.guard = false; opp.crouch = false;
+                bool over = act == "gThrow";
+                if (over) opp.x = Math.Max(ArenaX0 + HalfW, Math.Min(ArenaX1 - HalfW, x - face * 1.1));
+                double dmg = over ? 12 : 11;
+                Damage(me, opp, dmg, now, act);
+                opp.combo++;
+                opp.ground = false; opp.y = .05; opp.vy = over ? 7 : 6; opp.vx = (over ? -face : face) * (over ? 3 : 5); opp.stun = "air"; opp.juggle = 3;
+                Emit("throw", "", opp.id);
             }
-            bool stands = !Ducking(o);
-            bool guarded = o.guard && o.ground && (h.level == "high" || h.level == "mid" || (h.level == "low" && !stands) || (h.level == "over" && stands));
-            if (guarded)
-            {
-                o.stun = "block"; o.stunUntil = now + h.block; o.vx = dirX * h.push * .7;
-                if (h.chip > 0) { double chip = Math.Max(1, Round(h.dmg * h.chip)); o.hp = Math.Max(1, o.hp - chip); o.hurtAt = now; }
-                o.meter = Math.Min(MeterMax, o.meter + 3); by.meter = Math.Min(MeterMax, by.meter + 2);
-                Emit("block", "", o.id);
-                return "block";
-            }
-            double dmg = Math.Max(1, Round(h.dmg * ScaleOf(o.combo)));
-            EndAct(o); o.queue = new List<KombatQueued>(); o.guard = false;
-            Damage(by, o, dmg, now);
-            o.combo++;
-            if (h.launch != null || !o.ground || o.stun == "air")
-            {
-                // Launch or juggle: into the air until landing; each juggle hit lifts less.
-                double lift = h.launch != null ? h.launch[1] : 5.5;
-                o.vy = lift * Math.Max(.45, 1 - .12 * o.juggle); o.vx = dirX * (h.launch != null ? h.launch[0] : 1.5);
-                o.ground = false; o.y = Math.Max(o.y, .05); o.stun = "air"; o.juggle++; o.crouch = false;
-            }
-            else
-            {
-                o.stun = "hit"; o.stunUntil = now + h.stun; o.vx = dirX * h.push;
-            }
-            // Against the wall the attacker slides back instead.
-            if (o.ground && (o.x <= ArenaX0 + HalfW + .05 || o.x >= ArenaX1 - HalfW - .05)) by.vx = -dirX * h.push * .6;
-            Emit(dmg >= 10 ? "bighit" : "hit", "", o.id);
-            return "hit";
+            CheckKo(now);
         }
 
-        void CheckKo(double now)
+        /// <summary>Collects the active hit boxes touching the opponent; each box hits once per move, link hits only after a landed one.</summary>
+        void CollectMelee(Kombatant a, Kombatant b, double now)
         {
-            if (phase != "fight") return;
-            if (players.Any(me => me.hp <= 0)) EndRound(now, "ko");
-        }
-
-        void ResolveHits(double now)
-        {
-            var list = players.Where((p, i) => !gone[i]).ToList();
-            if (list.Count < 2) return;
-            foreach (var me in list)
+            foreach (var me in new[] { a, b })
             {
-                if (!Fighting) return;
-                var o = list.Find(x => x != me); var def = MoveOf(me.act); double t = now - me.actAt;
+                var o = me == a ? b : a; var def = MoveOf(me.act); double t = now - me.actAt;
                 if (def?.hits == null || me.stun != "" || Invulnerable(o, now) || (phase == "finish" && o.stun != "dizzy")) continue;
                 if (o.stun == "ko" || o.stun == "fatal") continue;
                 for (int i = 0; i < def.hits.Length; i++)
                 {
                     var box = def.hits[i]; string key = o.id + ":" + i;
-                    if (t < box.from || t >= box.to || me.hitIds.Contains(key)) continue;
+                    if (!CombatKit.InWindow(t, box.from, box.to) || me.hitIds.Contains(key)) continue;
                     if (box.link && me.landed == 0) continue;
                     if (!Touches(o, me.x + me.face * box.x, me.y + box.y, box.r)) continue;
                     me.hitIds.Add(key);
-                    string result = Strike(me, o, box, me.face, now);
-                    if (result == "hit")
-                    {
-                        me.landed++;
-                        if (def.name != null && o.combo >= 3) Emit("combo", def.name, me.id);
-                    }
-                    else if (result == "block") me.blocked++;
-                    if (result == "parry" || phase == "end") break;
-                    CheckKo(now);
+                    contacts.Add(new Contact { by = me, o = o, h = box, dirX = me.face, act = me.act, name = def.name });
                 }
             }
         }
 
+        /// <summary>Moves projectiles: two meeting cancel each other, a hit joins the sub-step's contacts.</summary>
         void MoveShots(double now, double h)
         {
             var list = shots; var removed = new HashSet<KombatShot>();
@@ -707,19 +551,114 @@ namespace GSG.Kombat
             {
                 if (removed.Contains(shot)) continue;
                 if (shot.x < ArenaX0 - .5 || shot.x > ArenaX1 + .5) { removed.Add(shot); continue; }
-                // Two projectiles meeting cancel each other.
                 var clash = list.Find(o => o != shot && !removed.Contains(o) && o.owner != shot.owner && Math.Abs(o.x - shot.x) < Shots[o.kind].r + Shots[shot.kind].r);
-                if (clash != null) { removed.Add(shot); removed.Add(clash); Emit("clash", ""); continue; }
+                if (clash != null) { removed.Add(shot); removed.Add(clash); contacts.Add(new Contact()); continue; }
                 var owner = ById(shot.owner); var o = OpponentOf(shot.owner); var def = Shots[shot.kind];
                 if (o != null && owner != null && Fighting && !Invulnerable(o, now) && o.stun != "ko" && o.stun != "fatal" && !(phase == "finish" && o.stun != "dizzy") && Touches(o, shot.x, shot.y, def.r))
                 {
                     removed.Add(shot);
-                    Strike(owner, o, def.hit, Sign(shot.vx), now, true);
-                    CheckKo(now);
+                    contacts.Add(new Contact { by = owner, o = o, h = def.hit, dirX = Sign(shot.vx), projectile = true, act = owner.act });
                 }
             }
-            // A round that just ended has cleared the list already.
             shots = shots.Where(shot => !removed.Contains(shot)).ToList();
+        }
+
+        /// <summary>
+        /// Applies the contacts of a sub-step together, each judged against the state before any of them
+        /// (resolveContacts in the rules): mirrored hits trade, a double K.o. is a drawn round.
+        /// </summary>
+        void ResolveContacts(double now)
+        {
+            var list = contacts; int n = list.Count;
+            if (n == 0) return;
+            var outcome = new string[n];
+            for (int i = 0; i < n; i++)
+            {
+                var c = list[i];
+                if (c.o == null) { outcome[i] = ""; continue; }
+                var o = c.o; var h = c.h;
+                if (o.act == "gSchild" && now - o.actAt >= ParryFrom && now - o.actAt < ParryTo) outcome[i] = "parry";
+                else if (o.stun == "dizzy") outcome[i] = "finish";
+                else
+                {
+                    bool stands = !Ducking(o);
+                    outcome[i] = o.guard && o.ground && (h.level == "high" || h.level == "mid" || (h.level == "low" && !stands) || (h.level == "over" && stands)) ? "block" : "hit";
+                }
+            }
+            // The attackers first: sliding back from a fighter at the wall, string counters.
+            for (int i = 0; i < n; i++)
+            {
+                var c = list[i];
+                if (c.o == null) continue;
+                var o = c.o;
+                if (outcome[i] == "hit" && c.h.launch == null && o.ground && o.stun != "air" && (o.x <= ArenaX0 + HalfW + .05 || o.x >= ArenaX1 - HalfW - .05)) c.by.vx = -c.dirX * c.h.push * .6;
+                if (c.projectile) continue;
+                if (outcome[i] == "hit" || outcome[i] == "finish") c.by.landed++;
+                else if (outcome[i] == "block") c.by.blocked++;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var c = list[i];
+                if (c.o == null) { Emit("clash", ""); continue; }
+                var by = c.by; var o = c.o; var h = c.h; int dirX = c.dirX;
+                if (outcome[i] == "parry")
+                {
+                    // Goldschild: catches the hit and counters a close attacker.
+                    StartAct(o, "gKonter", now);
+                    o.meter = Math.Min(MeterMax, o.meter + 5);
+                    Emit("parry", "", o.id);
+                    if (!c.projectile)
+                    {
+                        EndAct(by); by.queue = new List<KombatQueued>();
+                        Damage(o, by, 12, now); by.combo = 1;
+                        by.ground = false; by.y = Math.Max(by.y, .05); by.vy = 9; by.vx = -dirX * 4; by.stun = "air"; by.juggle = 2;
+                        Emit("hit", "", by.id);
+                    }
+                    continue;
+                }
+                if (outcome[i] == "finish")
+                {
+                    // Dizzy loser: any hit finishes the fight.
+                    o.stun = "air"; o.ground = false; o.y = .05; o.vy = 7; o.vx = dirX * 5; o.hurtAt = now; o.hp = 0;
+                    finisher = "hit";
+                    SetPhase("end", now);
+                    Emit("finished", "", by.id, o.id);
+                    if (c.name != null && o.combo >= 3) Emit("combo", c.name, by.id);
+                    return;
+                }
+                if (outcome[i] == "block")
+                {
+                    o.stun = "block"; o.stunUntil = now + h.block; o.vx = dirX * h.push * .7;
+                    if (h.chip > 0) { double chip = Math.Max(1, Round(h.dmg * h.chip)); o.hp = Math.Max(1, o.hp - chip); o.hurtAt = now; }
+                    o.meter = Math.Min(MeterMax, o.meter + 3); by.meter = Math.Min(MeterMax, by.meter + 2);
+                    Emit("block", "", o.id);
+                    continue;
+                }
+                double dmg = Math.Max(1, Round(h.dmg * ScaleOf(o.combo)));
+                EndAct(o); o.queue = new List<KombatQueued>(); o.guard = false;
+                Damage(by, o, dmg, now, c.act);
+                o.combo++;
+                if (h.launch != null || !o.ground || o.stun == "air")
+                {
+                    // Launch or juggle: into the air until landing; each juggle hit lifts less.
+                    double lift = h.launch != null ? h.launch[1] : 5.5;
+                    o.vy = lift * Math.Max(.45, 1 - .12 * o.juggle); o.vx = dirX * (h.launch != null ? h.launch[0] : 1.5);
+                    o.ground = false; o.y = Math.Max(o.y, .05); o.stun = "air"; o.juggle++; o.crouch = false;
+                }
+                else
+                {
+                    o.stun = "hit"; o.stunUntil = now + h.stun; o.vx = dirX * h.push;
+                }
+                Emit(dmg >= 10 ? "bighit" : "hit", "", o.id);
+                if (c.name != null && o.combo >= 3) Emit("combo", c.name, by.id);
+            }
+            CheckKo(now);
+        }
+
+        void CheckKo(double now)
+        {
+            if (phase != "fight") return;
+            if (players.Any(me => me.hp <= 0)) EndRound(now, "ko");
         }
 
         /// <summary>Bodies push each other apart on the ground; a jump can pass over the head.</summary>
@@ -770,10 +709,11 @@ namespace GSG.Kombat
                 double now = time - dt * 1000 + (k + 1) * h * 1000;
                 if (done) return;
                 PhaseTick(now);
-                var ids = players.Where((p, i) => !gone[i]).ToList();
+                var ids = order.Where(i => !gone[i]).Select(i => players[i]).ToList();
                 if (ids.Count < 2 || phase == "select" || phase == "vs" || phase == "intro") continue;
                 if (phase == "fatality") continue;
-                for (int i = 0; i < players.Count; i++)
+                ResolveThrows(now);
+                foreach (int i in order)
                 {
                     if (gone[i]) continue;
                     var me = players[i]; var opp = OpponentOf(me.id);
@@ -781,7 +721,8 @@ namespace GSG.Kombat
                     MoveFighter(i, me, opp, now, h);
                 }
                 Separate(ids[0], ids[1]);
-                if (Fighting) { ResolveHits(now); MoveShots(now, h); }
+                // Hits of this sub-step: first all contacts, then all at once.
+                if (Fighting) { contacts.Clear(); CollectMelee(ids[0], ids[1], now); MoveShots(now, h); ResolveContacts(now); }
                 else shots = new List<KombatShot>();
             }
         }
@@ -798,7 +739,7 @@ namespace GSG.Kombat
             }
             string k = kind == "a" ? "a" : kind == "b" ? "b"
                 : value == CmdSpecial ? "sp" : value == CmdSuper ? "su" : value == CmdThrow ? "th" : value == CmdBlock ? "bl" : null;
-            if (k == null || !Fighting || me.queue.Count >= 3) return;
+            if (k == null || !Fighting || me.queue.Count >= CombatKit.PressMax) return;
             me.queue.Add(new KombatQueued { k = k, x = inputs[index].x, y = inputs[index].y, at = time });
         }
 
@@ -829,12 +770,8 @@ namespace GSG.Kombat
             if (intent.command != 0) Press(index, "n", intent.command);
         }
 
+        /// <summary>A bot string: opener with direction, then the buttons (BotStrings in KombatData.g.cs).</summary>
         struct BotString { public string open; public int dir; public string[] rest; }
-        static readonly Dictionary<string, BotString[]> BotStrings = new Dictionary<string, BotString[]>
-        {
-            ["garde"] = new[] { new BotString { open = "a", rest = new[] { "a", "b" } }, new BotString { open = "b", rest = new[] { "b", "a" } }, new BotString { open = "a", dir = 1, rest = new[] { "a" } } },
-            ["schatten"] = new[] { new BotString { open = "a", rest = new[] { "b", "a", "b" } }, new BotString { open = "a", rest = new[] { "a", "a" } }, new BotString { open = "b", dir = 2, rest = new[] { "b" } } }
-        };
 
         /// <summary>Port of botIntent (the room's bots see a public view with seed 0, so the faction pick uses ":0").</summary>
         public KombatIntent Bot(int index)

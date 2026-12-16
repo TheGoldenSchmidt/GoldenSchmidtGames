@@ -30,7 +30,7 @@ import { PartyPanel } from "../components/PartyPanel";
 import { PartyTestTools } from "../components/PartyTestTools";
 import { DuelChallenge, DuelResult } from "../components/PartyDuel";
 import { socket } from "../lib/socket";
-import { browserTimers, createPacer, type Pacer } from "../matches/controlSend";
+import { browserTimers, createPacer, keepReliable, type Pacer } from "../matches/controlSend";
 /** Developer test only: loaded on demand so the Unity bridge stays out of the main bundle. */
 const UnityRollItUpBoard=lazy(()=>import("../components/UnityRollItUpBoard").then(m=>({default:m.UnityRollItUpBoard})));
 
@@ -83,7 +83,7 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   // A stop must not get lost: it is sent reliably and (see control) never inside the authority's 25-ms window.
   useEffect(()=>{if(panel&&game?.phase==="mini-play"&&!game.mini?.match)control(NEUTRAL_INPUT,true);},[panel]);
   const controlPacer=useRef<Pacer<[ArenaInput|MatchInput,boolean]>>(undefined);
-  controlPacer.current??=createPacer<[ArenaInput|MatchInput,boolean]>(browserTimers,()=>controlReady.current(),(input,reliable)=>controlEmit.current(input,reliable),true);
+  controlPacer.current??=createPacer<[ArenaInput|MatchInput,boolean]>(browserTimers,()=>controlReady.current(),(input,reliable)=>controlEmit.current(input,reliable),true,keepReliable);
   useEffect(()=>()=>controlPacer.current!.cancel(),[]);
   // Unity look: this device tells the room while its game still loads; the start waits for every device.
   const beforeStart=game?.phase==="mini-intro"||game?.phase==="mini-bet",unityLook=Boolean(game?.mini?.look&&game.mini.look.renderer!=="web");
