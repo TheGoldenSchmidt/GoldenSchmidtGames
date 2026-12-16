@@ -135,3 +135,5 @@
   .figure-gallery .voyage-heading h1 { font-size:1.6rem; line-height:44px; }
   .figure-gallery__layout { padding-top:8px; }
 }
+/* Entry to the combat animation pilot (CombatPilotView), under the Spiel/Kampf switch. */
+.figure-style.combat-pilot-open { width:100%; min-height:52px; margin:0 0 14px; }
