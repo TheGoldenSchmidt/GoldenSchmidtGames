@@ -53,7 +53,7 @@ Großschreibung per CSS nur auf kurzen Tafel-/Schildtiteln (etwa 18 Zeichen). Kl
 
 Online zuerst Erstellen/Beitreten; Raumcode/QR sind Beitrittsarten. Galerie in Erstellen, Beitreten und Lobby aufklappbar; lokale Plätze mit Namen/eigener Galerie. Nur Partienoptionen in Einstellungen; Fragezeichen an Spielkarten öffnen Regeln. Verlassen/Beenden unter Bereitschaft absetzen.
 
-Lokal: zuerst „Allein mit Bots“ (Brett-/Minispielmodi, Hinweis „Läuft nur auf diesem Handy, auch ohne Internet.“), dann „Ein Handy für alle“ (Tischspiele), darunter eine Stein-Tafel „Unity-Minispiele“ mit Untermenü (Unity-Spiele, Ladehinweis einmal oben; für Entwicklung zusätzlich Proberaum und Roll It Up! (Unity)). Bot-Karten nennen 1–5 Bots, Einrichtung trägt Spielnamen.
+Lokal: zuerst „Allein mit Bots“ (Brett-/Minispielmodi, Hinweis „Läuft nur auf diesem Handy, auch ohne Internet.“), dann „Ein Handy für alle“ (Tischspiele), darunter eine Stein-Tafel „Unity-Minispiele“ mit Untermenü (Unity-Spiele, Ladehinweis einmal oben; für Entwicklung zusätzlich Roll It Up! (Unity), Kampftraining und Proberaum). Bot-Karten nennen 1–5 Bots, Einrichtung trägt Spielnamen.
 
 ## Smartphone-Layout
 
