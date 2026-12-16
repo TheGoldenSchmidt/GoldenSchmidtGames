@@ -1,28 +1,59 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
 using GSG.Fight;
 
 // Replays the TypeScript reference traces (scripts/unity-fight-trace.ts) on the C# port and
-// compares the state after every step; then a few direct rule checks of the port itself.
+// compares the state after every step (bot matches and the fight scenarios with their start set-up);
+// then a few direct rule checks of the port itself.
 static void Check(bool condition, string message)
 {
     if (!condition) throw new InvalidOperationException(message);
     Console.WriteLine("ok  " + message);
 }
 
+// Start set-up of a scenario trace: field overrides by name, exactly as the TypeScript scenario set them.
+static void Set(object target, string name, JsonElement value)
+{
+    var field = target.GetType().GetField(name) ?? throw new InvalidOperationException($"Szenario setzt {target.GetType().Name}.{name}, das der C#-Port nicht kennt");
+    var type = field.FieldType;
+    object converted = type == typeof(double) ? value.GetDouble() : type == typeof(int) ? value.GetInt32() : type == typeof(bool) ? value.GetBoolean()
+        : type == typeof(string) ? value.GetString() : throw new InvalidOperationException($"{target.GetType().Name}.{name}: Typ {type.Name} ist nicht vorgesehen");
+    field.SetValue(target, converted);
+}
+
 string path = args.Length > 0 ? args[0] : ".artifacts/fight-traces.json";
 using var doc = JsonDocument.Parse(File.ReadAllText(path));
 const double Tolerance = 1e-6;
+int scenarios = 0, scenarioSteps = 0;
 foreach (var trace in doc.RootElement.EnumerateArray())
 {
     int count = trace.GetProperty("players").GetInt32();
     var ids = Enumerable.Range(0, count).Select(i => "p" + i).ToList();
     var sim = new FightSim(ids, trace.GetProperty("lives").GetInt32(), trace.GetProperty("minutes").GetDouble(), trace.GetProperty("seed").GetUInt32());
+    string scenario = trace.TryGetProperty("scenario", out var name) ? name.GetString() : null;
+    var puts = trace.TryGetProperty("puts", out var list) ? list.EnumerateArray().ToList() : new List<JsonElement>();
     int n = 0, hits = 0;
     foreach (var step in trace.GetProperty("steps").EnumerateArray())
     {
+        foreach (var put in puts.Where(p => p.GetProperty("step").GetInt32() == n))
+        {
+            int slot = 0;
+            foreach (var values in put.GetProperty("players").EnumerateArray())
+            {
+                var b = sim.players[slot++];
+                foreach (var field in values.EnumerateObject()) Set(b, field.Name, field.Value);
+            }
+            foreach (var field in put.GetProperty("game").EnumerateObject()) Set(sim, field.Name, field.Value);
+            foreach (var values in put.GetProperty("items").EnumerateArray())
+            {
+                var item = new FightItem();
+                foreach (var field in values.EnumerateObject()) Set(item, field.Name, field.Value);
+                sim.items.Add(item);
+            }
+        }
         n++;
         int i = 0;
         foreach (var input in step.GetProperty("inputs").EnumerateArray())
@@ -34,7 +65,7 @@ foreach (var trace in doc.RootElement.EnumerateArray())
         sim.Advance();
         hits += sim.events.Count(e => e.kind == "hit" || e.kind == "bighit");
         sim.events.Clear();
-        string where = $"{count} Spieler, Schritt {n} ({sim.time} ms)";
+        string where = $"{scenario ?? count + " Spieler"}, Schritt {n} ({sim.time} ms)";
         int k = 0;
         foreach (var expected in step.GetProperty("players").EnumerateArray())
         {
@@ -56,8 +87,10 @@ foreach (var trace in doc.RootElement.EnumerateArray())
         if (sim.done != step.GetProperty("done").GetBoolean() || (sim.winner ?? "") != step.GetProperty("winner").GetString())
             throw new InvalidOperationException($"{where}: Ende {sim.done}/{sim.winner}, erwartet {step.GetProperty("done")}/{step.GetProperty("winner")}");
     }
+    if (scenario != null) { scenarios++; scenarioSteps += n; continue; }
     Check(hits > 20, $"{count} Spieler: {n} Schritte wie die TypeScript-Regeln, {hits} Treffer, {(sim.done ? "Sieger " + (sim.winner ?? "keiner") : "läuft noch")}");
 }
+Check(scenarios > 0, $"{scenarios} Kampfszenarien: {scenarioSteps} Schritte wie die TypeScript-Regeln");
 
 // Own bots play whole matches without errors and end them.
 foreach (int count in new[] { 2, 4, 6 })
