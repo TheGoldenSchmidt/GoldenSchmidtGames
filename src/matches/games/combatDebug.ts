@@ -31,16 +31,24 @@ export function drawCombatDebug(ctx: CanvasRenderingContext2D, d: CombatDebug, v
     const b = last.body;
     ctx.strokeRect(v.X(b.x0), v.Y(b.y1), (b.x1 - b.x0) * v.s, (b.y1 - b.y0) * v.s);
   }
-  // Panel: one line per fighter, then queue, direction, last contact and step.
-  const name = (id: string) => (panel.names[id] ?? id).slice(0, 10);
-  const lines = d.fighters.map(f => `${name(f.id)}: ${f.act || "frei"}${f.act ? ` ${Math.round(f.t)} ms` : ""}${f.phase ? ` · ${f.phase}` : ""}${f.window ? ` [${f.window[0]}–${f.window[1]})` : ""}${f.guard ? ` · Deckung ${f.guard}` : ""}${f.inv ? " · unverwundbar" : ""}`);
-  lines.push(`Warteschlange: ${d.queue.length ? d.queue.join(", ") : "leer"} · Richtung: ${panel.dir}`);
-  if (d.last) lines.push(`Letzter Kontakt: ${name(d.last.by)} → ${name(d.last.o)}, ${d.last.act || "Geschoss"}, ${d.last.outcome}${d.last.dmg ? ` ${d.last.dmg}` : ""} (vor ${Math.round(d.time - d.last.at)} ms)`);
-  lines.push(`Schritt ${Math.round(d.time / 50)} · ${(d.time / 1000).toFixed(2)} s · Takt 50 ms`);
+  const lines = combatDebugLines(d, panel.names, panel.dir);
   ctx.font = "600 11px ui-monospace, Menlo, monospace"; ctx.textAlign = "left"; ctx.textBaseline = "top";
   const width = Math.max(...lines.map(l => ctx.measureText(l).width)) + 12;
   ctx.fillStyle = "#120a22d9"; ctx.beginPath(); ctx.roundRect(panel.x, panel.y, width, lines.length * 15 + 8, 8); ctx.fill();
   ctx.fillStyle = "#fff9ed";
   lines.forEach((line, i) => ctx.fillText(line, panel.x + 6, panel.y + 5 + i * 15));
   ctx.restore();
+}
+
+/**
+ * Text of the panel: one line per fighter, then queue, stick direction, last contact and step. The
+ * training view also shows it above the Unity rendering, which draws the fighters itself.
+ */
+export function combatDebugLines(d: CombatDebug, names: Record<string, string>, dir: string) {
+  const name = (id: string) => (names[id] ?? id).slice(0, 10);
+  const lines = d.fighters.map(f => `${name(f.id)}: ${f.act || "frei"}${f.act ? ` ${Math.round(f.t)} ms` : ""}${f.phase ? ` · ${f.phase}` : ""}${f.window ? ` [${f.window[0]}–${f.window[1]})` : ""}${f.guard ? ` · Deckung ${f.guard}` : ""}${f.inv ? " · unverwundbar" : ""}`);
+  lines.push(`Warteschlange: ${d.queue.length ? d.queue.join(", ") : "leer"} · Richtung: ${dir}`);
+  if (d.last) lines.push(`Letzter Kontakt: ${name(d.last.by)} → ${name(d.last.o)}, ${d.last.act || "Geschoss"}, ${d.last.outcome}${d.last.dmg ? ` ${d.last.dmg}` : ""} (vor ${Math.round(d.time - d.last.at)} ms)`);
+  lines.push(`Schritt ${Math.round(d.time / 50)} · ${(d.time / 1000).toFixed(2)} s · Takt 50 ms`);
+  return lines;
 }

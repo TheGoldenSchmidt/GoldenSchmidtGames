@@ -295,3 +295,6 @@ body:has(.match-game) { overflow:hidden; }
 .fight-training-menu__grid--four { grid-template-columns:repeat(4, minmax(0, 1fr)); }
 .match-menu__panel .fight-training-menu button { min-width:44px; padding:0 8px; font-size:.8rem; }
 .match-menu__panel .fight-training-menu button[aria-pressed="true"] { outline:2px solid #fff9ed; outline-offset:1px; }
+/* Training view over Unity: the rules' data panel (Unity draws the fighters, so no boxes); touches pass through. */
+.match-unity-overlay { position:absolute; left:50%; top:calc(var(--match-top) + 40px); transform:translateX(-50%); z-index:1; max-width:calc(100% - 24px); pointer-events:none; }
+.fight-training-data { margin:0; padding:5px 8px; border-radius:8px; background:#120a22c7; color:#fff9ed; font:600 10.5px/1.4 ui-monospace, Menlo, monospace; white-space:pre; overflow:hidden; text-overflow:ellipsis; }

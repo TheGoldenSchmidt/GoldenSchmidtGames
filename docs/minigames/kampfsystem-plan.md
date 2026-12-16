@@ -1,6 +1,6 @@
 # Kampfsystem-Masterplan (v0.2)
 
-**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), K04 ist im Web umgesetzt (Unity-Teil mit U2), nächstes Paket K05. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), K04 ist umgesetzt (Web und Unity-Darstellung; Trefferbild in Unity mit U2), nächstes Paket K05. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
 **Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
 **Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
 
@@ -94,7 +94,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | K01 | Charakterisierung und Prüfharness | K00 | VERIFIED | A4 entschieden, F2 erteilt und umgesetzt | – | [#110](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/110); Prüfungen in `test:rules`, C#-Abgleich in CI; Befunde für K02 im [Paketstand](#k01--charakterisierung-und-prüfharness) |
 | K02 | Fairness und Eingabetransport | K01 | IMPLEMENTED_UNVERIFIED | A3 | U1 | [#113](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/113), [Paketstand](#k02--fairness-und-eingabetransport); U1 gebaut, zwei Handys offen |
 | K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | VERIFIED | – | U1 | [#113](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/113), [Paketstand](#k03--eine-datenquelle-und-gemeinsame-bausteine); Unity-Kompilierung mit U1 bestätigt |
-| K04 | Trainings- und Debugmodus (Entwickler) | K03 | IMPLEMENTED_UNVERIFIED | F1 erteilt | U2 | [Paketstand](#k04--trainings--und-debugmodus-nur-entwickler); Web umgesetzt, Unity mit U2, Handy offen |
+| K04 | Trainings- und Debugmodus (Entwickler) | K03 | IMPLEMENTED_UNVERIFIED | F1 erteilt | U2 | [#115](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/115), [Paketstand](#k04--trainings--und-debugmodus-nur-entwickler); Web und Unity-Darstellung umgesetzt, Trefferbild in Unity mit U2, Handy offen |
 | K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | TODO | A5, B1, B8 | U2 | |
 | K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | TODO | F1 erteilt; B3, B4 | U2 | |
 | K07 | Super Schulterkampf vollständig | K06 | TODO | – | U3 | |
@@ -261,12 +261,12 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** `test:rules`, `test:screens`, Build + Playwright-Kampffälle; Unity-Bündel; manuell am Handy.
 - **Nutzerentscheidungen:** F1; öffentliches Üben später (C8).
 - **DoD:** gemergt; Kurzanleitung in UnityGames.md bzw. Gerätetest; `VERIFIED`.
-- **Stand:** `IMPLEMENTED_UNVERIFIED`. Web-Fassung umgesetzt:
+- **Stand:** `IMPLEMENTED_UNVERIFIED`. Umgesetzt ohne C#-Port und ohne neuen Unity-Build:
   - Trainingsoption `training` im Match-Zustand (F1). Ist sie gesetzt, gilt: kein Lebensverlust und keine Gegenstände im Schulterkampf; in Golden Kombat kein Rundenende nach Zeit, und bei K.o. wird die Energie wieder aufgefüllt. Der Partner verhält sich deterministisch.
   - Debugdaten liefern `fightDebug`/`kombatDebug` aus denselben Funktionen wie die Trefferprüfung (`bodyBox`, `activeHits`, `circleTouchesBox`).
-  - Lokale Schleife ohne Raum in `src/screens/FightTrainingScreen.tsx`, nur für `canDevelop`; Einstieg in der [Kurzanleitung](geraetetest.md#schwerpunkte).
+  - Lokale Schleife ohne Raum in `src/screens/FightTrainingScreen.tsx`, nur für `canDevelop`; Einstieg in der [Kurzanleitung](geraetetest.md#schwerpunkte). Darstellung wählbar: **Unity** zeichnet wie im Raum (`UnityMatchHost`, Unitys HUD steuert, Figuren für beide Seiten wählbar), darüber das Datenfeld aus `combatDebugLines`; **Web** mit Trefferbild. Statt Schritt 2 (C#-Training in der Unity-Testansicht) rechnen dieselben TS-Regeln wie im Raum, Unity zeigt nur.
   - Prüfungen: `scripts/fight-training-test.ts` (in `test:rules`; normale Partien ohne Trainingsfeld, Partnerverhalten, Overlay gleich Regeldaten, Determinismus) und `tests/browser/fight-training.spec.ts`. `accounts.spec.ts` prüft, dass Spieler und Gäste keinen Einstieg sehen. Digests und C#-Abgleich sind unverändert.
-  - Offen: Unity-Training und `?debug=1` mit U2, Prüfung am Handy. Der Rundenzähler von Golden Kombat läuft im Training sichtbar weiter, beendet die Runde aber nicht.
+  - Offen: Körperboxen und Trefferkreise in Unity (`?debug=1`) mit U2, Prüfung am Handy. Der Rundenzähler von Golden Kombat läuft im Training sichtbar weiter, beendet die Runde aber nicht.
 
 ### K05 — Touch-Eingabeschicht (Super Schulterkampf zuerst)
 
@@ -594,7 +594,7 @@ Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Metho
 
 - Parallel möglich: K09 (reine Doku) ab M2; Clip-Inventar aus K12 jederzeit; Harness-Messungen aus K14 ab K01.
 - Kritischer Pfad: K00 → K01 → K02 → K03 → K05 → K06 → K07; Golden Kombat hängt zusätzlich an A2/K09.
-- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2** = K05 + K06 (HUD, Trefferstopp, Effekte) + Trainingspartner/`?debug=1` aus K04, **U3** = K07 + K08 (D-Pad nur bei positivem A/B), **U4** = K10 + K11 (+ Clips aus K12). U2 und U3 lassen sich zusammenlegen, wenn Eingabe und HUD vorher im Web ausreichend erprobt sind.
+- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2** = K05 + K06 (HUD, Trefferstopp, Effekte) + Trefferbild in Unity (`?debug=1`) aus K04, **U3** = K07 + K08 (D-Pad nur bei positivem A/B), **U4** = K10 + K11 (+ Clips aus K12). U2 und U3 lassen sich zusammenlegen, wenn Eingabe und HUD vorher im Web ausreichend erprobt sind.
 - Kein Merge während eines Spielabends; nach jedem Meilenstein Kurzbericht und Statusupdate.
 
 ## 9. Arbeitsprotokoll für Agenten

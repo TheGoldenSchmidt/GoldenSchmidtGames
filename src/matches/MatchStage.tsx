@@ -20,6 +20,8 @@ interface Props extends MatchUi {
   game: PartyGame; id: string; now: number; control: (input: MatchInput, reliable: boolean) => void; busy?: boolean;
   /** Developer overlay of the fighting games (training view only). */
   debug?: boolean;
+  /** Shown above the Unity rendering only (the training view's data panel); the web views draw their own overlay. */
+  unityOverlay?: ReactNode;
   /** "Unity · Host rechnet": reports of this device's Unity simulation to the room. */
   unityReport?: (report: PartyUnityReport) => void;
 }
@@ -28,7 +30,7 @@ interface Props extends MatchUi {
  * Shared stage for all match games: canvas with interpolation, HUD,
  * countdown, touch controls and input sending. Game rules stay in `shared/`.
  */
-export function MatchStage({ game, id, now, control, busy = false, menu, doneActions, note, unityReport, debug = false }: Props) {
+export function MatchStage({ game, id, now, control, busy = false, menu, doneActions, note, unityReport, debug = false, unityOverlay }: Props) {
   const match = game.mini!.match!, matchId = match.id as MatchId, meta = MATCH_MODULES[matchId].meta, client = MATCH_CLIENTS[matchId];
   // A view may use another rules module (Tank Trouble in 3rd person = Turmsicht rules); the title stays the minigame's.
   const title = (MATCH_MODULES as Record<string, { meta: { name: string } } | undefined>)[game.mini!.id]?.meta.name ?? meta.name;
@@ -208,6 +210,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
         : <div ref={worldHost} className="match-world" role="img" aria-label={`3D-Spielfeld: ${title}`} />}
       {world === "loading" && <div className="match-world-loading" role="status">{unity ? "Unity wird geladen …" : "Arena wird gebaut …"}</div>}
       {world !== "off" && !unityHud && (() => { const banner = client.banner?.(match, id); return banner && <div className="match-banner" role="status"><b>{banner.title}</b><span>{banner.text}</span></div>; })()}
+      {unityOverlay && unity && world === "ready" && <div className="match-unity-overlay">{unityOverlay}</div>}
       {!unityHud && <div className="match-controls"><Controls io={io} view={match} viewer={id} active={active} world={world === "ready"} /></div>}
       {count > 0 && !unityHud && <div className="match-countdown" role="status"><b key={count}>{count}</b><span>{meta.controls}</span></div>}
       {measuring && <MeasurePanel gameId={matchId} name={meta.name} local={local.current} arrivals={arrivals} rtt={own?.rtt} chase={!!client.chase && world === "ready"} />}
