@@ -302,3 +302,26 @@ assert.equal(boardWalking(segment,1200,false,true),false);
   for (const label of ["Joystick", "Richtungstasten", "Klein", "Mittel", "Groß"]) assert.match(settings, new RegExp(`>${label}<`));
   assert.match(settings, /aria-pressed="true"[^>]*>Joystick</);
 }
+
+// Hit feedback of the web view (K06): pose stop on the simulation clock, sounds per class, sparks drawn.
+{
+  const { poseStop, hitSound, drawHitSparks, SPARK_MS } = await import("../src/matches/games/hitFeedback");
+  const { HIT_FEEL } = await import("../shared/matches/combat/feedback");
+  const ev = (seq: number, at: number, cls: string, target = "b", by = "a") => ({ seq, at, kind: cls === "block" || cls === "parry" ? "block" : "hit", text: "", ids: [target], hit: { by, move: "jab1", x: 1, y: 1.2, cls } });
+  const events = [ev(1, 1000, "light"), ev(2, 1020, "heavy", "c", "a")];
+  assert.equal(poseStop(events, "b", 1010)?.cls, "light", "Ziel hält");
+  assert.equal(poseStop(events, "a", 1030)?.until, 1020 + HIT_FEEL.heavy.stop, "Angreifer hält bis zum Ende des längsten Stopps");
+  assert.equal(poseStop(events, "x", 1010), undefined, "Unbeteiligte halten nicht");
+  assert.ok(poseStop(events, "b", 1000 + HIT_FEEL.light.stop)!.until <= 1000 + HIT_FEEL.light.stop, "Stopp endet nach der Klassendauer");
+  assert.equal(hitSound(ev(3, 0, "light"), "b"), "fail");
+  assert.equal(hitSound(ev(3, 0, "heavy"), "z"), "boom");
+  assert.equal(hitSound(ev(3, 0, "block"), "a"), "bounce");
+  assert.equal(hitSound(ev(3, 0, "block"), "z"), undefined, "fremder Block bleibt leise");
+  assert.equal(hitSound({ seq: 4, at: 0, kind: "hit", text: "", ids: ["b"] }, "b"), undefined, "ohne Trefferdetails: Ton wie bisher");
+  let strokes = 0;
+  const ctx = new Proxy({}, { get: (_t, k) => k === "stroke" ? () => { strokes++; } : () => undefined, set: () => true }) as unknown as CanvasRenderingContext2D;
+  drawHitSparks(ctx, events, 1030, x => x, y => y, 30, false);
+  assert.equal(strokes, 2, "Funken für beide frischen Kontakte");
+  strokes = 0; drawHitSparks(ctx, events, 1000 + SPARK_MS + 50, x => x, y => y, 30, true);
+  assert.equal(strokes, 0, "alte Kontakte ohne Funken");
+}

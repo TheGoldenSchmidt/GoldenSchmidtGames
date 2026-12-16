@@ -1,0 +1,70 @@
+import { HIT_FEEL, type HitClass } from "../../../shared/matches/combat/feedback";
+import type { MatchEvent } from "../../../shared/matches/types";
+import type { Sfx } from "../sfx";
+
+/**
+ * Hit feedback of the web view (K06), from the contact events alone: the poses of attacker and target hold
+ * for the class's stop, sparks burst at the contact point, a sound per class. Purely presentational; timed
+ * on the simulation clock, so a late snapshot shortens the stop instead of replaying it.
+ */
+export const SPARK_MS = 220;
+/** After a pose stop, the figure catches up with the simulation over this many ms. */
+export const CATCH_UP_MS = 80;
+
+export const HIT_COLORS: Record<HitClass, string> = {
+  light: "#fff9ed", medium: "#ffd777", heavy: "#ff86c8", block: "#57e4cb", parry: "#b8fff3", break: "#57e4cb"
+};
+
+export const hitClassOf = (e: MatchEvent): HitClass | undefined => e.hit && e.hit.cls in HIT_FEEL ? e.hit.cls as HitClass : undefined;
+
+/** The pose stop of fighter `id` at `now`: the latest contact naming it as target or attacker, with its end. */
+export function poseStop(events: readonly MatchEvent[], id: string, now: number): { cls: HitClass; seq: number; until: number } | undefined {
+  let out: { cls: HitClass; seq: number; until: number } | undefined;
+  for (const e of events) {
+    const cls = hitClassOf(e);
+    if (!cls || (e.ids[0] !== id && e.hit!.by !== id)) continue;
+    const until = e.at + HIT_FEEL[cls].stop;
+    if (now >= e.at && (!out || until > out.until)) out = { cls, seq: e.seq, until };
+  }
+  return out;
+}
+
+/**
+ * Sparks of the recent contacts: a star of `sparks` rays at the contact point in the class colour, growing
+ * and fading over SPARK_MS (with reduced motion it fades in place).
+ */
+export function drawHitSparks(ctx: CanvasRenderingContext2D, events: readonly MatchEvent[], now: number,
+  X: (x: number) => number, Y: (y: number) => number, scale: number, reduced: boolean) {
+  for (const e of events) {
+    const cls = hitClassOf(e), age = now - e.at;
+    if (!cls || age < 0 || age >= SPARK_MS) continue;
+    const k = age / SPARK_MS, feel = HIT_FEEL[cls], heavy = cls === "heavy" || cls === "break";
+    const x = X(e.hit!.x), y = Y(e.hit!.y), inner = scale * .12, outer = scale * (heavy ? .9 : .55) * (reduced ? .8 : .45 + .55 * k);
+    ctx.save();
+    ctx.globalAlpha = 1 - k;
+    ctx.strokeStyle = HIT_COLORS[cls]; ctx.lineCap = "round"; ctx.lineWidth = Math.max(2, scale * (heavy ? .09 : .06));
+    ctx.beginPath();
+    for (let i = 0; i < feel.sparks; i++) {
+      // Fixed directions per event: the star does not flicker between frames.
+      const a = (i / feel.sparks + (e.seq % 7) * .037) * Math.PI * 2, r = outer * (i % 2 ? .65 : 1);
+      ctx.moveTo(x + Math.cos(a) * inner, y + Math.sin(a) * inner);
+      ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    ctx.stroke();
+    if (cls === "block" || cls === "parry") { ctx.lineWidth = Math.max(2, scale * .05); ctx.beginPath(); ctx.arc(x, y, outer * .7, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+
+/** Sound of a contact for this device: the hit fighter hears its own fail tone; the others hear the class. */
+export function hitSound(e: MatchEvent, viewer: string): Sfx | undefined {
+  const cls = hitClassOf(e);
+  if (!cls) return undefined;
+  const mine = e.ids[0] === viewer, involved = mine || e.hit!.by === viewer;
+  switch (cls) {
+    case "light": case "medium": return mine ? "fail" : "hit";
+    case "heavy": return mine ? "fail" : "boom";
+    case "block": case "parry": return involved ? "bounce" : undefined;
+    case "break": return "fail";
+  }
+}

@@ -33,6 +33,8 @@ test("Kampftraining im Web: Trainingspartner, Trefferbild, Werte, Pause, Einzels
   await menu.getByRole("button", { name: "Greift an" }).tap();
   await expect(stage(page)).toHaveAttribute("data-mode", "angreifen");
   await expect(stage(page)).toHaveAttribute("data-last", "partner:Treffer", { timeout: 15000 });
+  // Hit feedback (K06): the figures held their poses for the contact's class.
+  await expect(page.locator(".match-world")).toHaveAttribute("data-last-stop", /^(light|medium|heavy|block|parry|break):\d+$/, { timeout: 15000 });
   await page.screenshot({ path: info.outputPath("schulterkampf-treffer.png") });
   // Values: own damage straight to 150 %.
   await (await openMenu(page)).getByRole("button", { name: "150" }).first().tap();
