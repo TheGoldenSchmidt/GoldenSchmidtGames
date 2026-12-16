@@ -32,6 +32,19 @@ for (let seed = 1; seed < 30; seed++) {
   assert.ok(s.game.cells.includes("2"));
 }
 
+// Eckenhilfe: Stick schräg gegen eine Säule → Seitengang statt Stehenbleiben; fast gerade bleibt man stehen.
+{
+  const s = make(2); clear(s);
+  put(s, "p0", 1, 2); put(s, "p1", 9, 13);
+  assert.equal(cell(s, 2, 2), "1");
+  send(s, "p0", { x: .9, y: .4 }); step(s, 100);
+  assert.deepEqual([s.game.bombers.p0.tx, s.game.bombers.p0.ty, s.game.bombers.p0.dir], [1, 3, 2], "Schräger Stick biegt in den freien Seitengang ab");
+  put(s, "p0", 1, 2); s.game.bombers.p0.dir = 1;
+  send(s, "p0", { x: .95, y: .2 }); step(s, 100);
+  assert.deepEqual([s.game.bombers.p0.tx, s.game.bombers.p0.ty], [1, 2], "Fast gerader Stick löst keine Eckenhilfe aus");
+  assert.equal(s.game.bombers.p0.dir, 1, "Blick bleibt in Stickrichtung");
+}
+
 // Andere Spieler versperren den Weg: man kann zwischen Spieler, Bombe und Wand eingesperrt werden.
 {
   const s = make(2); clear(s);

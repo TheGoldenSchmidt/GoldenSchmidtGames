@@ -431,8 +431,9 @@ test("Unity-Darstellung: Verlorener WebGL-Kontext wechselt sofort zur Web-Darste
   } finally { session.close(); }
 });
 
-// On the board the build already lands in the browser cache, so the first Unity minigame does not wait for the download.
-test("Unity-Darstellung: Brettphase lädt den Unity-Build vorab in den Browser-Cache", async ({ page }, info) => {
+// On the board the build already lands in the browser cache and the engine starts hidden and parks (warm start),
+// so the first Unity minigame neither downloads nor boots during the intro.
+test("Unity-Darstellung: Brettphase lädt den Unity-Build vorab und parkt die Engine", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(120000);
   const fetched = new Set<string>();
@@ -441,7 +442,11 @@ test("Unity-Darstellung: Brettphase lädt den Unity-Build vorab in den Browser-C
   try {
     expect(["turn", "moving", "path"]).toContain((await session.state()).partyGame!.phase);
     await expect.poll(() => fetched.size, { timeout: 60000 }).toBe(4);
-    // Only the bytes: no Unity frame runs on the board.
-    expect(page.frames().some(f => f.url().includes("/unity/"))).toBe(false);
+    // Warm start: the hidden match frame boots from the cache, reports ready and parks its main loop.
+    const parked = () => page.frames().find(f => f.url().includes("spiel=online"))?.evaluate(() => (window as unknown as { gsgParked?: boolean }).gsgParked === true).catch(() => false) ?? false;
+    await expect.poll(parked, { timeout: 90000 }).toBe(true);
+    await expect(page.locator(".unity-match")).not.toHaveClass(/is-shown/);
+    expect(["turn", "moving", "path", "trophy", "supply", "shop", "gift", "duel", "summary"]).toContain((await session.state()).partyGame!.phase);
+    await page.screenshot({ path: info.outputPath("unity-warm-board.png") });
   } finally { session.close(); }
 });

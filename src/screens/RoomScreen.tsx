@@ -8,13 +8,33 @@ import { HostInvite } from "../nearby/Pairing";
 import { socket } from "../lib/socket";
 import { PartySettings } from "../components/PartySettings";
 import { MinigameSettings } from "../components/MinigameSettings";
-import { isMinigameMode, type MinigameOptions } from "../../shared/minigameModes";
+import { fixedMini, isMinigameMode, minigameOptions, type MinigameOptions } from "../../shared/minigameModes";
+import { miniPool } from "../../shared/minigameCatalog";
+import { defaultLook } from "../../shared/minigameLooks";
+import { hasUnityMatch } from "../unityMatch";
 import type { PartyOptions } from "../../shared/party";
 import { isWegeFormat, WEGE_FORMATS, winsNeeded, type WegeFormat } from "../../shared/fuenfWege";
 import { GameGallery, CharacterGallery } from "../components/RoomGalleries";
 import {CharacterAvatar} from "../components/CharacterAvatar";
 import {preloadFigures} from "../figures/catalog";
+import { webglAvailable } from "../lib/webgl";
+import { prefetchUnityBuild } from "../unityPrefetch";
 import { characterId, characterName, type CharacterId } from "../../shared/characters";
+
+const unityMini = (id: string) => hasUnityMatch(id) && defaultLook(id)?.renderer === "unity";
+/** Whether the room's game can bring a minigame drawn by Unity by default (fixed minigame or the draw pool). */
+export function lobbyCanBringUnity(room: RoomState) {
+  const id = room.config.gameId;
+  try {
+    if (isMinigameMode(id)) {
+      const options = minigameOptions(room.config.minigames), fixed = fixedMini(id, options);
+      return fixed ? unityMini(fixed) : miniPool(room.config.playerCount, options.classic).some(unityMini);
+    }
+    return isPartyMode(id) && miniPool(room.config.playerCount, room.config.party?.classic ?? true).some(unityMini);
+  } catch {
+    return false;
+  }
+}
 
 export function RoomScreen({
   profile,
@@ -62,6 +82,10 @@ export function RoomScreen({
   }, [onGameStart]);
 
   useEffect(()=>{void preloadFigures(room.players.map(p=>p.characterId)).catch(()=>{});},[room.players.map(p=>p.characterId).join()]);
+  // Party modes can bring Unity minigames (Freies Minispiel and the fight tiles start right with the intro):
+  // the lobby already warms the browser cache with the Unity build, so nobody downloads it while the room waits.
+  const unityAhead=lobbyCanBringUnity(room);
+  useEffect(()=>{if(unityAhead&&webglAvailable())void prefetchUnityBuild();},[unityAhead]);
 
   function configure(gameId: GameId, playerCount: number, durakCheatMode = room.config.durakCheatMode ?? false, party:PartyOptions|undefined=room.config.party, minigames:MinigameOptions|undefined=room.config.minigames, reihenLevel=room.config.reihenLevel, wegeFormat=room.config.wegeFormat) {
     setError("");
