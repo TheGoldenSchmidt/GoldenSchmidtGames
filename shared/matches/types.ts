@@ -40,7 +40,13 @@ export interface MatchPlayer {
 }
 
 export interface MatchStanding { id: string; place: number; score: number; detail?: string }
-export interface MatchEvent { seq: number; at: number; kind: string; text: string; ids: string[] }
+/**
+ * A contact of a fighting game for the views' feedback: attacker (`by`, empty for a self-hit), move or
+ * projectile, contact point in field metres and strength class (`shared/matches/combat/feedback.ts`).
+ * The target stays `ids[0]`, so only the hit device vibrates.
+ */
+export interface MatchHit { by: string; move: string; x: number; y: number; cls: string }
+export interface MatchEvent { seq: number; at: number; kind: string; text: string; ids: string[]; hit?: MatchHit }
 
 export interface MatchState<G = unknown> {
   id: string;
@@ -114,8 +120,8 @@ export function shuffled<T>(s: MatchState, items: readonly T[]): T[] {
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random(s) * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
 }
-export function emit(s: MatchState, kind: string, text: string, ids: string[] = []) {
-  s.events = [...s.events.slice(-11), { seq: ++s.eventSeq, at: s.time, kind, text, ids }];
+export function emit(s: MatchState, kind: string, text: string, ids: string[] = [], hit?: MatchHit) {
+  s.events = [...s.events.slice(-11), { seq: ++s.eventSeq, at: s.time, kind, text, ids, ...(hit ? { hit } : {}) }];
 }
 export const activePlayers = (s: MatchState) => s.players.filter(p => !p.gone);
 /** Effective input at the current simulation time; expired or departed players are neutral. */

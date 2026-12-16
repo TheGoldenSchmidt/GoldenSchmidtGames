@@ -123,8 +123,8 @@ export function unityTankSnapshot(s: MatchState) {
   };
 }
 
-/** The room's recent events (Unity plays their sounds, toasts and effects while it draws). */
-export const unityEvents = (s: MatchState) => s.events.map(e => ({ seq: e.seq, kind: e.kind, text: e.text, ids: e.ids }));
+/** The room's recent events (Unity plays their sounds, toasts and effects while it draws); contacts with attacker, move, point and class. */
+export const unityEvents = (s: MatchState) => s.events.map(e => ({ seq: e.seq, kind: e.kind, text: e.text, ids: e.ids, ...(e.hit ? { hit: e.hit } : {}) }));
 
 /** Input from Unity's own HUD, checked before it reaches the room (finite, within −1…1). */
 export function unityInput(message: UnityMessage) {

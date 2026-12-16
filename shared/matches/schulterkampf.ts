@@ -1,5 +1,6 @@
 import { byId, inWindow } from "./combat/contact";
 import { freshPresses, platformDir, queuePress } from "./combat/input";
+import { contactPoint, type HitClass, type HitWeight } from "./combat/feedback";
 import { circleTouchesBox, movePhase, trainingModeAt, type Box, type Circle, type CombatDebug, type CombatTraining, type TrainingMode } from "./combat/training";
 import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
 
@@ -70,32 +71,34 @@ export interface MoveDef {
   inv?: [number, number];
   /** Charged specials scale damage and launch. */
   charged?: boolean;
+  /** How hard a landed hit feels (views only; a launch always counts as heavy). Every move with hits names one. */
+  weight?: HitWeight;
 }
 
 /** Frame data in ms. Damage in percent; launch speed = (base + grow × damage after the hit), angle in degrees along the facing. */
 export const MOVES: Record<Exclude<Act, "">, MoveDef> = {
-  jab1: { ms: 300, chain: "jab2", chainFrom: 125, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 2.5, grow: .02, angle: 30 }] },
-  jab2: { ms: 300, chain: "jab3", chainFrom: 125, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 3, grow: .03, angle: 35 }] },
-  jab3: { ms: 450, hits: [{ from: 125, to: 225, x: .8, y: 1.2, r: .55, dmg: 6, base: 5.5, grow: .09, angle: 40 }] },
-  side: { ms: 450, step: { from: 0, to: 200, vx: 3 }, hits: [{ from: 150, to: 250, x: .9, y: 1.1, r: .55, dmg: 8, base: 5, grow: .12, angle: 38 }] },
-  up: { ms: 450, hits: [{ from: 125, to: 250, x: .3, y: 1.9, r: .65, dmg: 7, base: 6.5, grow: .13, angle: 88 }] },
-  down: { ms: 550, step: { from: 60, to: 190, vx: 2 }, hits: [{ from: 180, to: 300, x: .85, y: .35, r: .55, dmg: 7, base: 5, grow: .08, angle: 75 }] },
-  air: { ms: 400, air: true, hits: [{ from: 100, to: 250, x: .7, y: 1, r: .6, dmg: 7, base: 4.5, grow: .1, angle: 42 }] },
-  airUp: { ms: 400, air: true, hits: [{ from: 100, to: 250, x: .2, y: 2, r: .65, dmg: 7, base: 5, grow: .1, angle: 85 }] },
-  airDown: { ms: 500, air: true, hits: [{ from: 150, to: 300, x: .2, y: -.05, r: .6, dmg: 9, base: 4, grow: .09, angle: -75 }] },
+  jab1: { ms: 300, weight: "light", chain: "jab2", chainFrom: 125, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 2.5, grow: .02, angle: 30 }] },
+  jab2: { ms: 300, weight: "light", chain: "jab3", chainFrom: 125, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 3, grow: .03, angle: 35 }] },
+  jab3: { ms: 450, weight: "medium", hits: [{ from: 125, to: 225, x: .8, y: 1.2, r: .55, dmg: 6, base: 5.5, grow: .09, angle: 40 }] },
+  side: { ms: 450, weight: "medium", step: { from: 0, to: 200, vx: 3 }, hits: [{ from: 150, to: 250, x: .9, y: 1.1, r: .55, dmg: 8, base: 5, grow: .12, angle: 38 }] },
+  up: { ms: 450, weight: "medium", hits: [{ from: 125, to: 250, x: .3, y: 1.9, r: .65, dmg: 7, base: 6.5, grow: .13, angle: 88 }] },
+  down: { ms: 550, weight: "medium", step: { from: 60, to: 190, vx: 2 }, hits: [{ from: 180, to: 300, x: .85, y: .35, r: .55, dmg: 7, base: 5, grow: .08, angle: 75 }] },
+  air: { ms: 400, weight: "medium", air: true, hits: [{ from: 100, to: 250, x: .7, y: 1, r: .6, dmg: 7, base: 4.5, grow: .1, angle: 42 }] },
+  airUp: { ms: 400, weight: "medium", air: true, hits: [{ from: 100, to: 250, x: .2, y: 2, r: .65, dmg: 7, base: 5, grow: .1, angle: 85 }] },
+  airDown: { ms: 500, weight: "heavy", air: true, hits: [{ from: 150, to: 300, x: .2, y: -.05, r: .6, dmg: 9, base: 4, grow: .09, angle: -75 }] },
   landLag: { ms: 120 },
   getup: { ms: 500, inv: [0, 500] },
   charge: { ms: SK.chargeMax + 1000 },
-  rempler: { ms: 550, charged: true, hits: [{ from: 50, to: 300, x: .55, y: 1.2, r: .65, dmg: 9, base: 7, grow: .13, angle: 35 }] },
-  rakete: { ms: 600, charged: true, hits: [{ from: 50, to: 350, x: .2, y: 1.8, r: .7, dmg: 8, base: 6, grow: .11, angle: 82 }] },
-  stampfer: { ms: 1500, charged: true, hits: [{ from: 100, to: 1500, x: 0, y: .2, r: .7, dmg: 10, base: 5, grow: .1, angle: -80 }] },
-  stampfLand: { ms: 350, charged: true, hits: [{ from: 0, to: 100, x: 0, y: .4, r: 2, dmg: 6, base: 6, grow: .1, angle: 70, radial: true }] },
+  rempler: { ms: 550, weight: "heavy", charged: true, hits: [{ from: 50, to: 300, x: .55, y: 1.2, r: .65, dmg: 9, base: 7, grow: .13, angle: 35 }] },
+  rakete: { ms: 600, weight: "heavy", charged: true, hits: [{ from: 50, to: 350, x: .2, y: 1.8, r: .7, dmg: 8, base: 6, grow: .11, angle: 82 }] },
+  stampfer: { ms: 1500, weight: "heavy", charged: true, hits: [{ from: 100, to: 1500, x: 0, y: .2, r: .7, dmg: 10, base: 5, grow: .1, angle: -80 }] },
+  stampfLand: { ms: 350, weight: "medium", charged: true, hits: [{ from: 0, to: 100, x: 0, y: .4, r: 2, dmg: 6, base: 6, grow: .1, angle: 70, radial: true }] },
   roll: { ms: 400, inv: [50, 300] },
   airDodge: { ms: 350, inv: [0, 300] },
-  kickHigh: { ms: 580, hits: [{ from: 230, to: 340, x: 0.95, y: 1.58, r: 0.5, dmg: 9, base: 6, grow: 0.12, angle: 54 }] },
-  superPunch: { ms: 620, hits: [{ from: 270, to: 370, x: 1, y: 1.22, r: 0.6, dmg: 11, base: 7, grow: 0.13, angle: 32 }] },
-  sunPulse: { ms: 840, hits: [{ from: 420, to: 550, x: 1.5, y: 1.1, r: 1, dmg: 13, base: 7.5, grow: 0.14, angle: 40 }] },
-  sunQuake: { ms: 1280, hits: [{ from: 650, to: 800, x: 0, y: 0.4, r: 2.7, dmg: 16, base: 8, grow: 0.16, angle: 68, radial: true }] },
+  kickHigh: { ms: 580, weight: "medium", hits: [{ from: 230, to: 340, x: 0.95, y: 1.58, r: 0.5, dmg: 9, base: 6, grow: 0.12, angle: 54 }] },
+  superPunch: { ms: 620, weight: "heavy", hits: [{ from: 270, to: 370, x: 1, y: 1.22, r: 0.6, dmg: 11, base: 7, grow: 0.13, angle: 32 }] },
+  sunPulse: { ms: 840, weight: "heavy", hits: [{ from: 420, to: 550, x: 1.5, y: 1.1, r: 1, dmg: 13, base: 7.5, grow: 0.14, angle: 40 }] },
+  sunQuake: { ms: 1280, weight: "heavy", hits: [{ from: 650, to: 800, x: 0, y: 0.4, r: 2.7, dmg: 16, base: 8, grow: 0.16, angle: 68, radial: true }] },
   blockLow: { ms: 450 },
   parry: { ms: 520 },
   block: { ms: 450 },
@@ -103,13 +106,13 @@ export const MOVES: Record<Exclude<Act, "">, MoveDef> = {
   climb: { ms: 400, inv: [0, 400] },
   pickup: { ms: 200 },
   throw: { ms: 350 },
-  sword1: { ms: 400, chain: "sword2", chainFrom: 150, hits: [{ from: 125, to: 225, x: 1, y: 1.2, r: .8, dmg: 6, base: 4, grow: .06, angle: 35 }] },
-  sword2: { ms: 400, chain: "sword3", chainFrom: 150, hits: [{ from: 125, to: 225, x: 1, y: 1.2, r: .8, dmg: 7, base: 4.5, grow: .07, angle: 38 }] },
-  sword3: { ms: 650, hits: [{ from: 200, to: 350, x: 1.1, y: 1.2, r: .9, dmg: 10, base: 7, grow: .14, angle: 40 }] },
-  swordUp: { ms: 500, hits: [{ from: 125, to: 300, x: .4, y: 2.1, r: .9, dmg: 9, base: 7, grow: .14, angle: 85 }] },
-  swordDash: { ms: 600, step: { from: 0, to: 300, vx: 10 }, hits: [{ from: 50, to: 300, x: .9, y: .7, r: .8, dmg: 9, base: 6, grow: .11, angle: 30 }] },
-  swordAir: { ms: 450, air: true, hits: [{ from: 100, to: 275, x: .9, y: 1, r: .85, dmg: 8, base: 5, grow: .1, angle: 40 }] },
-  swordAirDown: { ms: 500, air: true, hits: [{ from: 150, to: 300, x: .3, y: -.1, r: .75, dmg: 10, base: 4.5, grow: .1, angle: -70 }] },
+  sword1: { ms: 400, weight: "medium", chain: "sword2", chainFrom: 150, hits: [{ from: 125, to: 225, x: 1, y: 1.2, r: .8, dmg: 6, base: 4, grow: .06, angle: 35 }] },
+  sword2: { ms: 400, weight: "medium", chain: "sword3", chainFrom: 150, hits: [{ from: 125, to: 225, x: 1, y: 1.2, r: .8, dmg: 7, base: 4.5, grow: .07, angle: 38 }] },
+  sword3: { ms: 650, weight: "heavy", hits: [{ from: 200, to: 350, x: 1.1, y: 1.2, r: .9, dmg: 10, base: 7, grow: .14, angle: 40 }] },
+  swordUp: { ms: 500, weight: "heavy", hits: [{ from: 125, to: 300, x: .4, y: 2.1, r: .9, dmg: 9, base: 7, grow: .14, angle: 85 }] },
+  swordDash: { ms: 600, weight: "heavy", step: { from: 0, to: 300, vx: 10 }, hits: [{ from: 50, to: 300, x: .9, y: .7, r: .8, dmg: 9, base: 6, grow: .11, angle: 30 }] },
+  swordAir: { ms: 450, weight: "medium", air: true, hits: [{ from: 100, to: 275, x: .9, y: 1, r: .85, dmg: 8, base: 5, grow: .1, angle: 40 }] },
+  swordAirDown: { ms: 500, weight: "heavy", air: true, hits: [{ from: 150, to: 300, x: .3, y: -.1, r: .75, dmg: 10, base: 4.5, grow: .1, angle: -70 }] },
   shoot: { ms: 250 },
   reload: { ms: 1200 },
   spell: { ms: 450 },
@@ -118,10 +121,10 @@ export const MOVES: Record<Exclude<Act, "">, MoveDef> = {
 
 /** Projectiles: speed (m/s), lifetime (ms), radius, gravity and their hit. */
 export const SHOTS = {
-  bullet: { speed: 26, life: 550, r: .2, gravity: 0, at: 75, hit: { dmg: 4, base: 3, grow: .04, angle: 20 } },
-  fireball: { speed: 11, life: 1200, r: .45, gravity: 0, at: 200, hit: { dmg: 9, base: 6, grow: .1, angle: 40 } },
-  bomb: { speed: 13, life: 2500, r: .3, gravity: 22, at: 150, hit: { dmg: 13, base: 8, grow: .15, angle: 55 }, radius: 2.3, fuse: 1000 },
-  thrown: { speed: 16, life: 3000, r: .35, gravity: 22, at: 150, hit: { dmg: 6, base: 5, grow: .08, angle: 45 } }
+  bullet: { weight: "light", speed: 26, life: 550, r: .2, gravity: 0, at: 75, hit: { dmg: 4, base: 3, grow: .04, angle: 20 } },
+  fireball: { weight: "medium", speed: 11, life: 1200, r: .45, gravity: 0, at: 200, hit: { dmg: 9, base: 6, grow: .1, angle: 40 } },
+  bomb: { weight: "heavy", speed: 13, life: 2500, r: .3, gravity: 22, at: 150, hit: { dmg: 13, base: 8, grow: .15, angle: 55 }, radius: 2.3, fuse: 1000 },
+  thrown: { weight: "medium", speed: 16, life: 3000, r: .35, gravity: 22, at: 150, hit: { dmg: 6, base: 5, grow: .08, angle: 45 } }
 } as const;
 export type ShotKind = keyof typeof SHOTS;
 
@@ -459,7 +462,7 @@ const highAttack = (act: Act) => act === "up" || act === "kickHigh" || act === "
 
 type Hit = { dmg: number; base: number; grow: number; angle: number };
 /** A hit circle, projectile or blast touching a fighter in this sub-step (`by` is credited for it). */
-interface Contact { o: Brawler; by: Brawler | undefined; hit: Hit; dirX: number; scale: number; attack: Act; at: Circle }
+interface Contact { o: Brawler; by: Brawler | undefined; hit: Hit; dirX: number; scale: number; attack: Act; at: Circle; move: string; weight: HitWeight }
 /** Contacts of a sub-step in canonical order: attackers by id, then projectiles by id; "boom" ends a blast. */
 type Touch = Contact | "boom";
 
@@ -474,7 +477,7 @@ function collectMelee(list: Brawler[], now: number, out: Touch[]) {
       for (const o of list) {
         if (o === me || me.hitIds.includes(o.id) || invulnerable(o, now) || !touches(o, c.x, c.y, c.r)) continue;
         me.hitIds.push(o.id);
-        out.push({ o, by: me, hit: box, dirX: box.radial ? sign(o.x - me.x) : me.face, scale, attack: me.act, at: c });
+        out.push({ o, by: me, hit: box, dirX: box.radial ? sign(o.x - me.x) : me.face, scale, attack: me.act, at: c, move: me.act, weight: def.weight ?? "medium" });
       }
     }
   }
@@ -521,26 +524,27 @@ function resolveContacts(s: FightState, list: Touch[], now: number) {
     if (c.attack === "rempler") c.by.vx *= .3;
     if (c.attack === "stampfer") { c.by.vy = 6; endAct(c.by); }
   });
-  // Events in contact order; blocks and parries.
+  // Events in contact order; blocks and parries. Each names attacker, move, contact point and class for the views.
   const broke = new Set<Brawler>();
+  const contact = (c: Contact, cls: HitClass) => ({ by: c.by?.id ?? "", move: c.move, ...contactPoint(c.at.x, c.at.y, bodyBox(c.o)), cls });
   list.forEach((c, i) => {
     if (c === "boom") { emit(s, "boom", "", []); return; }
     const o = c.o;
-    if (outcome[i] === "parry") { emit(s, "block", "", [o.id]); return; }
+    if (outcome[i] === "parry") { emit(s, "block", "", [o.id], contact(c, "parry")); return; }
     if (outcome[i] === "block") {
       o.shield -= c.hit.dmg * c.scale * SK.shieldCost;
       if (!best.has(o) && guard.get(o) === i) o.vx = c.dirX * 3;
-      if (o.shield > 0) { emit(s, "block", "", [o.id]); return; }
+      if (o.shield > 0) { emit(s, "block", "", [o.id], contact(c, "block")); return; }
       o.shield = 0;
       if (broke.has(o)) return;
       broke.add(o);
       if (!best.has(o)) startAct(o, "broken", now);
-      emit(s, "break", "Schild gebrochen!", [o.id]);
+      emit(s, "break", "Schild gebrochen!", [o.id], contact(c, "break"));
       return;
     }
     if (c.by) c.by.dealt += dmgOf(c);
-    // Only the hit fighter: the devices vibrate for "hit" events that name them.
-    emit(s, kb[i] >= 15 ? "bighit" : "hit", "", [o.id]);
+    // Only the hit fighter: the devices vibrate for "hit" events that name them. A launch feels heavy.
+    emit(s, kb[i] >= 15 ? "bighit" : "hit", "", [o.id], contact(c, kb[i] >= 15 ? "heavy" : c.weight));
   });
   for (const [o, i] of best) {
     const c = list[i] as Contact, k = kb[i], cr = credit.get(o);
@@ -579,7 +583,7 @@ function moveShots(s: FightState, list: Brawler[], now: number, h: number, out: 
       for (const o of list) {
         if ((o.id === shot.owner && now - shot.born < 400) || invulnerable(o, now) || !touches(o, shot.x, shot.y, def.r)) continue;
         if (shot.kind === "bomb") { explode(s, shot, list, now, out); gone = true; break; }
-        out.push({ o, by: g.players[shot.owner], hit: def.hit, dirX: sign(shot.vx || o.x - shot.x), scale: 1, attack: "", at: { x: shot.x, y: shot.y, r: def.r } });
+        out.push({ o, by: g.players[shot.owner], hit: def.hit, dirX: sign(shot.vx || o.x - shot.x), scale: 1, attack: "", at: { x: shot.x, y: shot.y, r: def.r }, move: shot.kind, weight: def.weight });
         if (shot.kind === "thrown") dropItem(g, { ...shot, vx: 0 }, now);
         gone = true; break;
       }
@@ -594,7 +598,7 @@ function explode(s: FightState, shot: FightShot, list: Brawler[], now: number, o
   const owner = s.game.players[shot.owner];
   for (const o of list) {
     if (invulnerable(o, now) || !touches(o, shot.x, shot.y, SHOTS.bomb.radius)) continue;
-    out.push({ o, by: o.id === shot.owner ? undefined : owner, hit: SHOTS.bomb.hit, dirX: sign(o.x - shot.x || 1), scale: 1, attack: "", at: { x: shot.x, y: shot.y, r: SHOTS.bomb.radius } });
+    out.push({ o, by: o.id === shot.owner ? undefined : owner, hit: SHOTS.bomb.hit, dirX: sign(o.x - shot.x || 1), scale: 1, attack: "", at: { x: shot.x, y: shot.y, r: SHOTS.bomb.radius }, move: "bomb", weight: SHOTS.bomb.weight });
   }
   out.push("boom");
 }

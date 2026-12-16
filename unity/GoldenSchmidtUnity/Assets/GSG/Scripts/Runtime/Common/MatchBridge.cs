@@ -11,7 +11,9 @@ namespace GSG
     [Serializable] class OnlineEnvelope { public string type; }
     [Serializable] class OnlineSnapTime { public double time; public bool done; }
     /// <summary>One event of the room (kind, short text, player ids) for sounds, toasts and effects.</summary>
-    [Serializable] public class OnlineEvent { public int seq; public string kind, text; public string[] ids; }
+    [Serializable] public class OnlineEvent { public int seq; public string kind, text; public string[] ids; public OnlineHit hit; }
+    /// <summary>Contact of a fighting game (MatchHit): attacker, move, point in field metres, class; empty <c>cls</c> when the event has none.</summary>
+    [Serializable] public class OnlineHit { public string by = "", move = "", cls = ""; public float x, y; }
     [Serializable] class OnlineAim { public float x, y; }
     [Serializable] class OnlineTurn { public float delta; }
     [Serializable] class OnlineReady { public string type = "ready"; }
