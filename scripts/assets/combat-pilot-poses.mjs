@@ -37,7 +37,7 @@ function leadPivot(yaw, lift = 0, hipsYaw = 0) {
 const jabLoad = { ...GUARD, "Hips.p": [.004, -.106, -.012], "Hips.r": [0, -6, 0], "Spine.r": [8, -3, 0],
   "Head.r": [3, 10, 0], ...L(50, 104, 80, 14), ...R(52, 118, 80, 33) };
 const jabHit = { ...GUARD, "Hips.p": [.012, -.112, .07], "Hips.r": [0, -17, 0], "Spine.r": [9, -9, 0], "Chest.r": [2, -4, 0],
-  "Head.r": [6, 25, 0], "ShoulderL.r": [0, -16, 10], ...L(100, 4, 90, -30, 0), ...R(55, 120, 80, 36), ...rearBall(.012, -20) };
+  "Head.r": [6, 25, 0], "ShoulderL.r": [0, -16, 10], ...L(100, 4, 90, -30, 0), ...R(55, 114, 80, 36), ...rearBall(.012, -20) };
 const jabSnap = { ...jabHit, "Hips.p": [.014, -.114, .078], "Hips.r": [0, -17, 0], "Spine.r": [10, -9, 0], "ShoulderL.r": [0, -18, 11], ...L(101, 2, 90, -29, 0) };
 const jabBack = { ...GUARD, "Hips.p": [.006, -.104, .02], "Hips.r": [0, -11, 0], "Spine.r": [7, -6, 0], "Head.r": [3, 16, 0], ...L(62, 82, 82, 10) };
 
@@ -46,7 +46,7 @@ const jabBack = { ...GUARD, "Hips.p": [.006, -.104, .02], "Hips.r": [0, -11, 0],
 const crossLoad = { ...GUARD, "Hips.p": [-.022, -.124, -.035], "Hips.r": [0, -17, 0], "Spine.r": [8, -8, 0], "Head.r": [4, 22, 0],
   ...L(58, 100, 79, 15), ...R(42, 122, 80, 30) };
 const crossHit = { ...GUARD, "Hips.p": [.035, -.128, .085], "Hips.r": [0, 16, 0], "Spine.r": [12, 12, -2], "Chest.r": [3, 6, 0],
-  "Head.r": [8, -30, 0], "ShoulderR.r": [0, 14, -8], ...R(103, 3, 90, -42, 0), ...L(60, 132, 70, 76), "ShoulderL.r": [0, 0, 8],
+  "Head.r": [8, -30, 0], "ShoulderR.r": [0, 14, -8], ...R(103, 3, 90, -42, 0), ...L(14, 124, 70, 68), "ShoulderL.r": [0, 0, 8],
   ...rearBall(.05, 24), kneeOut: 12 };
 const crossSnap = { ...crossHit, "Hips.p": [.04, -.13, .094], "Hips.r": [0, 17, 0], "Spine.r": [13, 12, -3], "ShoulderR.r": [0, 16, -9], ...R(104, 1, 90, -43, 0) };
 const crossBack = { ...GUARD, "Hips.p": [.015, -.112, .035], "Hips.r": [0, 2, 0], "Spine.r": [8, 2, 0], "Head.r": [4, -4, 0],
@@ -110,10 +110,10 @@ const ldRise = { ...GUARD, "Hips.p": [0, -.13, .01], "Spine.r": [10, -5, 0], "He
 // heel turns out, the elbow comes up to shoulder height and the bent arm sweeps across the chin
 // line. The rear fist stays at the chin, the follow-through carries past the centre.
 const hookLoad = { ...GUARD, "Hips.p": [.03, -.13, .01], "Hips.r": [0, 2, -4], "Spine.r": [9, 4, -4], "Head.r": [5, -6, 3],
-  ...L(48, 104, 66, 4), ...R(54, 118, 80, 34) };
-const hookHit = { ...GUARD, ...leadPivot(-46, .025, -32), "Hips.p": [.02, -.14, .1], "Hips.r": [0, -27, 0], "Spine.r": [14, -19, 1], "Chest.r": [3, -8, 0],
-  "Head.r": [-2, 52, -2], "ShoulderL.r": [0, -14, 12], ...L(12, 116, 0, -24), ...R(64, 122, 80, 44), ...rearBall(.045, -14), kneeOut: 12 };
-const hookThrough = { ...hookHit, ...leadPivot(-52, .025, -38), "Hips.p": [.022, -.142, .105], "Hips.r": [0, -38, 1], "Spine.r": [15, -26, 2], "Chest.r": [3, -11, 0], "Head.r": [-2, 68, -2], ...L(10, 112, 2, -20) };
+  ...L(48, 104, 66, 4), ...R(46, 118, 80, 34) };
+const hookHit = { ...GUARD, ...leadPivot(-46, .025, -32), "Hips.p": [.02, -.16, .2], "Hips.r": [0, -27, 0], "Spine.r": [21, -19, 1], "Chest.r": [3, -8, 0],
+  "Head.r": [-6, 52, -2], "ShoulderL.r": [0, -14, 12], ...L(12, 104, 0, -24), ...R(54, 98, 78, 28), ...rearBall(.045, -14), kneeOut: 12 };
+const hookThrough = { ...hookHit, ...leadPivot(-52, .025, -38), "Hips.p": [.022, -.162, .205], "Hips.r": [0, -38, 1], "Spine.r": [22, -26, 2], "Chest.r": [3, -11, 0], "Head.r": [-6, 68, -2], ...L(10, 100, 2, -20) };
 const hookBack = { ...GUARD, ...leadPivot(-12, 0, -14), "Hips.p": [.012, -.11, .015], "Hips.r": [0, -14, 0], "Spine.r": [7, -8, 0], "Head.r": [3, 22, 0],
   ...L(42, 100, 62, 10) };
 
@@ -123,7 +123,7 @@ const hookBack = { ...GUARD, ...leadPivot(-12, 0, -14), "Hips.p": [.012, -.11, .
 const ucDip = { ...GUARD, "Hips.p": [-.03, -.2, -.03], "Hips.r": [0, -16, 4], "Spine.r": [16, -8, 4], "Head.r": [-4, 24, -4], kneeOut: 24,
   ...L(62, 108, 76, 18), ...R(14, 104, 84, 22) };
 const ucHit = { ...GUARD, "Hips.p": [.02, -.07, .05], "Hips.r": [0, 12, 0], "Spine.r": [-2, 10, -2], "Chest.r": [0, 4, 0], "Head.r": [2, -26, 2],
-  "ShoulderR.r": [0, 10, -10], ...R(74, 72, 86, -20), ...L(70, 118, 70, 50), ...rearBall(.06, 16) };
+  "ShoulderR.r": [0, 10, -10], ...R(74, 72, 86, -20), ...L(70, 112, 62, 42), ...rearBall(.06, 16) };
 const ucThrough = { ...ucHit, "Hips.p": [.025, -.06, .055], "Spine.r": [-5, 11, -2], ...R(84, 66, 86, -20) };
 const ucBack = { ...GUARD, "Hips.p": [.012, -.105, .02], "Hips.r": [0, 2, 0], "Spine.r": [6, 0, 0], "Head.r": [3, -2, 0], ...R(62, 104, 82, 20), ...rearBall(.02, 0) };
 
@@ -143,17 +143,17 @@ const fkDown = { ...GUARD, ...leadPivot(10, 0, 4), "Hips.p": [.02, -.13, .03], "
 // forward with the arms tucked, the rear hand bracing the lead forearm and the head behind the
 // shoulder; a short hold on contact, then back to the guard.
 const shLoad = { ...GUARD, "Hips.p": [-.05, -.17, -.07], "Hips.r": [0, -28, 0], "Spine.r": [16, -16, -4], "Head.r": [6, 36, 2], kneeOut: 24,
-  ...L(36, 126, 80, 36), ...R(52, 124, 80, 46), ...rearBall(.02, -24) };
+  ...L(44, 150, 63, 10), ...R(40, 96, 75, 44), ...rearBall(.02, -24) };
 const shHit = { ...GUARD, "Hips.p": [.05, -.2, .19], "Hips.r": [0, -40, -6], "Spine.r": [24, -26, -10], "Chest.r": [6, -6, -2], "Head.r": [-14, 52, 8],
-  "ShoulderL.r": [0, -16, 14], ...L(34, 128, 84, 32), ...R(72, 110, 76, 58), ...rearBall(.07, -30), kneeOut: 18 };
+  "ShoulderL.r": [0, -16, 14], ...L(26, 128, 94, 37), ...R(48, 93, 64, 44), ...rearBall(.07, -30), kneeOut: 18 };
 const shHold = { ...shHit, "Hips.p": [.058, -.205, .205], "Spine.r": [26, -28, -11] };
 const shBack = { ...GUARD, "Hips.p": [.012, -.13, .03], "Hips.r": [0, -14, 0], "Spine.r": [10, -8, 0], "Head.r": [4, 20, 0],
-  ...L(50, 100, 78, 16), ...R(50, 116, 80, 30), ...rearBall(.02, -24) };
+  ...L(52, 130, 78, 16), ...R(48, 112, 80, 18), ...rearBall(.02, -24) };
 
 // Body check: square and chest first. The arms gather in front while the body sways back, then
 // the legs throw the chest forward, shoulders and arms fling back and the chin comes up.
 const bcLoad = { ...GUARD, "Hips.p": [-.05, -.15, -.08], "Hips.r": [-4, -4, 0], "Spine.r": [-8, -2, 0], "Chest.r": [-2, 0, 0], "Head.r": [8, 6, 0], kneeOut: 22,
-  ...L(74, 76, 80, 56), ...R(72, 80, 80, 58) };
+  ...L(46, 126, 82, 10), ...R(46, 126, 82, 10) };
 const bcHit = { ...GUARD, "Hips.p": [.05, -.15, .21], "Hips.r": [16, 2, 0], "Spine.r": [8, 2, 0], "Chest.r": [-8, 0, 0], "Head.r": [-18, 0, 0],
   "ShoulderL.r": [0, 14, 0], "ShoulderR.r": [0, -14, 0], ...L(-34, 34, 62, -22), ...R(-34, 34, 62, -22), ...rearBall(.07, -10), kneeOut: 14 };
 const bcHold = { ...bcHit, "Hips.p": [.056, -.155, .22], "Chest.r": [-12, 0, 0], ...L(-40, 30, 60, -24), ...R(-40, 30, 60, -24) };
@@ -180,29 +180,29 @@ const apThrough = { ...apHit, "Hips.r": [0, 24, 0], "Spine.r": [25, 20, 0], ...R
 // charge, and both palms thrust forward with the legs driving the hips in.
 const spFlare = { ...GUARD, "Hips.p": [0, -.05, -.02], "Hips.r": [0, -4, 0], "Spine.r": [-14, 0, 0], "Head.r": [-10, 6, 0], ...L(124, 20, 30, -10), ...R(124, 20, 30, -10) };
 const spGather = { ...GUARD, "Hips.p": [-.03, -.26, -.1], "Hips.r": [0, -6, 0], "Spine.r": [18, 2, 0], "Head.r": [-14, 4, 0], kneeOut: 30,
-  ...L(0, 110, 46, 60), ...R(0, 110, 46, 60) };
-const spCharge = { ...spGather, "Hips.p": [-.035, -.275, -.11], "Spine.r": [20, 2, 0], ...L(-4, 114, 46, 62), ...R(-4, 114, 46, 62) };
+  ...L(-8, 102, 34, 44), ...R(-8, 102, 34, 44) };
+const spCharge = { ...spGather, "Hips.p": [-.035, -.275, -.11], "Spine.r": [20, 2, 0], ...L(-20, 98, 32, 54), ...R(-20, 98, 32, 54) };
 const spBurst = { ...GUARD, "Hips.p": [.04, -.14, .14], "Hips.r": [0, -4, 0], "Spine.r": [12, 2, 0], "Head.r": [-6, 2, 0],
-  "ShoulderL.r": [0, -10, 6], "ShoulderR.r": [0, 10, -6], ...L(96, 8, 80, 18), ...R(96, 8, 80, 18), ...rearBall(.06, -10) };
-const spHold = { ...spBurst, "Hips.p": [.05, -.145, .155], "Spine.r": [14, 2, 0], ...L(98, 4, 80, 18), ...R(98, 4, 80, 18) };
+  "ShoulderL.r": [0, -10, 6], "ShoulderR.r": [0, 10, -6], ...L(96, 8, 80, 6), ...R(96, 8, 80, 6), ...rearBall(.06, -10) };
+const spHold = { ...spBurst, "Hips.p": [.05, -.145, .155], "Spine.r": [14, 2, 0], ...L(98, 4, 80, 6), ...R(98, 4, 80, 6) };
 const spRecover = { ...GUARD, "Hips.p": [0, -.13, .02], "Spine.r": [8, -3, 0], "Head.r": [2, 10, 0], ...L(60, 90, 76, 14), ...R(55, 104, 80, 28) };
 
 // Sun quake: a crouch, then the body rises onto the toes with the arms overhead, hangs for a
 // beat and slams both fists down into a deep lunge; it holds the impact and rises.
-const sqCrouch = { ...GUARD, "Hips.p": [-.02, -.24, -.06], "Spine.r": [22, 0, 0], "Head.r": [-16, 6, 0], kneeOut: 28, ...L(10, 60, 80, 40), ...R(10, 60, 80, 40) };
+const sqCrouch = { ...GUARD, "Hips.p": [-.02, -.24, -.06], "Spine.r": [22, 0, 0], "Head.r": [-16, 6, 0], kneeOut: 28, ...L(10, 60, 60, 24), ...R(10, 60, 60, 24) };
 const sqCrown = { ...GUARD, "Hips.p": [0, .02, 0], "Hips.r": [0, -4, 0], "Spine.r": [-14, 2, 0], "Chest.r": [-4, 0, 0], "Head.r": [-14, 4, 0],
   footL: [.047, .04, .185], "FootL.r": [40, 0, 0], ...rearBall(.07, -10), ...L(160, 40, 84, 26), ...R(160, 40, 84, 26) };
-const sqHang = { ...sqCrown, "Hips.p": [0, .03, -.01], "Spine.r": [-17, 2, 0], ...L(166, 46, 84, 28), ...R(166, 46, 84, 28) };
+const sqHang = { ...sqCrown, "Hips.p": [0, .03, -.01], "Spine.r": [-17, 2, 0], ...L(166, 46, 80, 28), ...R(166, 46, 80, 28) };
 const sqSlam = { ...GUARD, "Hips.p": [.03, -.46, .05], "Hips.r": [0, -4, 0], "Spine.r": [56, 2, 0], "Chest.r": [6, 0, 0], "Head.r": [-28, 4, 0], kneeOut: 32,
-  ...L(82, 8, 84, 16), ...R(82, 8, 84, 16), ...rearBall(.05, -10) };
+  ...L(74, 2, 76, 16), ...R(74, 2, 76, 16), ...rearBall(.05, -10) };
 const sqRebound = { ...sqSlam, "Hips.p": [.025, -.43, .04], "Spine.r": [52, 2, 0] };
-const sqHold = { ...sqSlam, "Hips.p": [.02, -.44, .035], "Spine.r": [52, 2, 0], "Head.r": [-32, 4, 0], ...L(74, 14, 84, 18), ...R(74, 14, 84, 18) };
+const sqHold = { ...sqSlam, "Hips.p": [.02, -.44, .035], "Spine.r": [52, 2, 0], "Head.r": [-32, 4, 0], ...L(74, 14, 76, 18), ...R(74, 14, 76, 18) };
 const sqRise = { ...GUARD, "Hips.p": [0, -.16, -.01], "Spine.r": [14, -2, 0], "Head.r": [-2, 10, 0], ...L(40, 90, 78, 14), ...R(38, 104, 80, 26) };
 
 // Block impact (from and back to SHIELD): the hit jams the arms into the face, the shoulders
 // shrug, the chin tucks and the knees give, then the guard pushes back out.
 const bkImpact = { ...SHIELD, "Hips.p": [-.03, -.17, -.05], "Hips.r": [-3, -2, 0], "Spine.r": [1, 4, -2], "Chest.r": [-5, 0, 0], "Head.r": [16, 0, 2], kneeOut: 22,
-  "ShoulderL.r": [0, 6, 10], "ShoulderR.r": [0, -6, -10], ...L(80, 114, 70, 38), ...R(78, 116, 70, 38) };
+  "ShoulderL.r": [0, 6, 10], "ShoulderR.r": [0, -6, -10], ...L(80, 98, 70, 30), ...R(78, 104, 70, 22) };
 const bkAbsorb = { ...bkImpact, "Hips.p": [-.034, -.18, -.06], "Spine.r": [3, 4, -2], "Head.r": [14, 0, 2] };
 
 // Parry, readable from the side: the lead forearm meets the attack in front of the face and lifts
@@ -210,15 +210,15 @@ const bkAbsorb = { ...bkImpact, "Hips.p": [-.034, -.18, -.06], "Spine.r": [3, 4,
 const pySet = { ...GUARD, "Hips.p": [0, -.1, -.01], "Hips.r": [0, -12, 0], "Head.r": [3, 16, 0], ...L(82, 92, 74, 30) };
 const pyHit = { ...GUARD, "Hips.p": [-.03, -.12, -.05], "Hips.r": [0, -14, 0], "Spine.r": [-6, -6, -2], "Head.r": [8, 20, 2], "ShoulderL.r": [0, -8, 10],
   ...L(90, 36, 84, 0), ...R(50, 122, 80, 34) };
-const pyThrough = { ...pyHit, "Hips.p": [-.04, -.125, -.07], "Spine.r": [-9, -6, -3], "Head.r": [10, 20, 2], ...L(150, 74, 76, 14) };
+const pyThrough = { ...pyHit, "Hips.p": [-.04, -.125, -.07], "Spine.r": [-9, -6, -3], "Head.r": [10, 20, 2], ...L(150, 70, 68, 14), ...R(44, 110, 76, 28) };
 const pyCounter = { ...GUARD, "Hips.p": [.01, -.12, .01], "Hips.r": [0, -10, 0], "Spine.r": [9, -7, 0], "Head.r": [3, 18, 0], ...L(70, 98, 76, 14), ...R(44, 126, 80, 34) };
 
 // Light hit: the head snaps back and sideways, the chest flinches and the guard opens a little,
-// then the body comes back over the feet.
+// then the body comes back over the feet; the guard closes last.
 const hlImpact = { ...GUARD, "Hips.p": [-.04, -.11, -.065], "Hips.r": [-3, -5, 0], "Spine.r": [-7, -1, 4], "Chest.r": [-4, 2, 0], "Head.r": [-18, 26, 8],
   ...L(48, 84, 70, 4), ...R(42, 104, 76, 22) };
 const hlPeak = { ...hlImpact, "Hips.p": [-.05, -.115, -.08], "Spine.r": [-9, 0, 5], "Head.r": [-21, 29, 10] };
-const hlBack = { ...GUARD, "Hips.p": [.006, -.11, .01], "Spine.r": [9, -6, 0], "Head.r": [5, 14, 0] };
+const hlBack = { ...GUARD, "Hips.p": [.006, -.11, .01], "Spine.r": [9, -6, 0], "Head.r": [5, 14, 0], ...L(50, 88, 72, 6), ...R(44, 106, 77, 24) };
 
 /**
  * The pilot entries. `old`: clip of the existing set to compare with (null for a clip without a
@@ -227,6 +227,7 @@ const hlBack = { ...GUARD, "Hips.p": [.006, -.11, .01], "Spine.r": [9, -6, 0], "
  * recovery (start of the return); movement foot events; reactions peak and stable. `chain`: from
  * when a following clip may take over, and where a clip starts when chained into. Markers are
  * animation data for previews and later integration, not frame windows of the fight rules.
+ * `limb`: the striking forearm or shin (L lead, R rear) for the contact checks and combo spacing.
  */
 export const PILOT = [
   // Bodenbewegung
@@ -249,29 +250,29 @@ export const PILOT = [
     markers: { footDown: 2 * F, peak: 5 * F, stable: 13 * F }, chain: { out: 9 * F, in: 2 * F },
     note: "Bei Bodenkontakt ab chain.in (footDown) einsteigen; davor reichen die Beine aus AIR zum Boden." },
   // Faustangriffe
-  { id: "punch", name: "Jab", category: "Faustangriffe", status: "neu", old: "punch", start: "GUARD", end: "GUARD",
+  { id: "punch", name: "Jab", category: "Faustangriffe", status: "neu", old: "punch", start: "GUARD", end: "GUARD", limb: "armL",
     keys: [[0, GUARD], [2 * F, jabLoad, "inout"], [4 * F, jabHit, "strike"], [5 * F, jabSnap, "out"], [7 * F, jabBack, "inout"], [12 * F, GUARD, "brake"]],
     lag: { "Head.r": .02, "UpperArmR.r": .025, "LowerArmR.r": .025 },
     markers: { anticipation: 2 * F, contact: [4 * F], follow: 5 * F, recovery: 7 * F }, chain: { out: 6 * F, in: 0 } },
-  { id: "cross", name: "Gerade", category: "Faustangriffe", status: "neu", old: "cross", start: "GUARD", end: "GUARD",
+  { id: "cross", name: "Gerade", category: "Faustangriffe", status: "neu", old: "cross", start: "GUARD", end: "GUARD", limb: "armR",
     keys: [[0, GUARD], [3 * F, crossLoad, "inout"], [6 * F, crossHit, "strike"], [7 * F, crossSnap, "out"], [10 * F, crossBack, "inout"], [16 * F, GUARD, "brake"]],
     lag: { "Head.r": .025, "UpperArmL.r": .03, "LowerArmL.r": .03 },
     markers: { anticipation: 3 * F, contact: [6 * F], follow: 7 * F, recovery: 10 * F }, chain: { out: 8 * F, in: F } },
-  { id: "hook", name: "Haken", category: "Faustangriffe", status: "neu", old: "hook", start: "GUARD", end: "GUARD",
+  { id: "hook", name: "Haken", category: "Faustangriffe", status: "neu", old: "hook", start: "GUARD", end: "GUARD", limb: "armL",
     keys: [[0, GUARD], [3 * F, hookLoad, "inout"], [6 * F, hookHit, "strike"], [7 * F, hookThrough, "out"], [10 * F, hookBack, "inout"], [17 * F, GUARD, "brake"]],
     lag: { "Head.r": .02, "UpperArmR.r": .025, "LowerArmR.r": .025 },
     markers: { anticipation: 3 * F, contact: [6 * F], follow: 7 * F, recovery: 10 * F }, chain: { out: 9 * F, in: F } },
-  { id: "uppercut", name: "Aufwärtshaken", category: "Faustangriffe", status: "neu", old: "uppercut", start: "GUARD", end: "GUARD",
+  { id: "uppercut", name: "Aufwärtshaken", category: "Faustangriffe", status: "neu", old: "uppercut", start: "GUARD", end: "GUARD", limb: "armR",
     keys: [[0, GUARD], [4 * F, ucDip, "inout"], [8 * F, ucHit, "strike"], [9 * F, ucThrough, "out"], [13 * F, ucBack, "inout"], [20 * F, GUARD, "brake"]],
     lag: { "Head.r": .025, "UpperArmL.r": .025, "LowerArmL.r": .025 },
     markers: { anticipation: 4 * F, contact: [8 * F], follow: 9 * F, recovery: 13 * F }, chain: { out: 12 * F, in: F } },
   // Tritte
-  { id: "kickFront", name: "Frontkick", category: "Tritte", status: "verbessert", old: "kickFront", start: "GUARD", end: "GUARD",
+  { id: "kickFront", name: "Frontkick", category: "Tritte", status: "verbessert", old: "kickFront", start: "GUARD", end: "GUARD", limb: "legR",
     keys: [[0, GUARD], [3 * F, fkChamber, "inout"], [5 * F, fkHit, "snap"], [6 * F, fkThrough, "out"], [10 * F, fkRechamber, "inout"],
       [14 * F, fkDown, "inout"], [19 * F, GUARD, "brake"]],
     lag: { "Head.r": .03, "UpperArmL.r": .03, "UpperArmR.r": .04, "LowerArmR.r": .05 },
     markers: { anticipation: 3 * F, contact: [5 * F], follow: 6 * F, recovery: 10 * F, footDown: 14 * F }, chain: { out: 14 * F, in: F } },
-  { id: "roundhouseKick", name: "Rundtritt", category: "Tritte", status: "neu", old: null, start: "GUARD", end: "GUARD",
+  { id: "roundhouseKick", name: "Rundtritt", category: "Tritte", status: "neu", old: null, start: "GUARD", end: "GUARD", limb: "legR",
     keys: [[0, GUARD], [4 * F, rhLoad, "inout"], [7 * F, rhChamber, "in"], [9 * F, rhHit, "snap"], [10 * F, rhThrough, "out"],
       [14 * F, rhRechamber, "inout"], [19 * F, rhStep, "inout"], [25 * F, GUARD, "brake"]],
     lag: { "Head.r": .03, "UpperArmL.r": .03, "UpperArmR.r": .05, "LowerArmR.r": .05 },
@@ -286,12 +287,12 @@ export const PILOT = [
     lag: { "Head.r": .03 },
     markers: { anticipation: 5 * F, contact: [9 * F], follow: 11 * F, recovery: 14 * F }, chain: { out: 14 * F, in: F } },
   // Luftangriffe
-  { id: "jumpKick", name: "Sprungkick", category: "Luftangriffe", status: "verbessert", old: "jumpKick", start: "AIR", end: "AIR",
+  { id: "jumpKick", name: "Sprungkick", category: "Luftangriffe", status: "verbessert", old: "jumpKick", start: "AIR", end: "AIR", limb: "legR",
     keys: [[0, AIR], [3 * F, jkChamber, "inout"], [5 * F, jkHit, "snap"], [7 * F, jkHold, "out"], [10 * F, jkChamber, "inout"], [14 * F, AIR, "inout"]],
     lag: { "Head.r": .03, "UpperArmR.r": .04, "LowerArmR.r": .05 },
     markers: { anticipation: 3 * F, contact: [5 * F], follow: 7 * F, recovery: 10 * F }, chain: { out: 10 * F, in: 0 },
     note: "Nur die Luftphase (AIR → AIR); v1 enthält Absprung und Landung." },
-  { id: "airPunch", name: "Luftfaust", category: "Luftangriffe", status: "neu", old: null, start: "AIR", end: "AIR",
+  { id: "airPunch", name: "Luftfaust", category: "Luftangriffe", status: "neu", old: null, start: "AIR", end: "AIR", limb: "armR",
     keys: [[0, AIR], [3 * F, apWind, "inout"], [5 * F, apHit, "strike"], [6 * F, apThrough, "out"],
       [9 * F, { ...AIR, "Hips.r": [0, 6, 0], "Spine.r": [14, 4, 0], ...R(50, 80, 74, 10) }, "inout"], [12 * F, AIR, "inout"]],
     lag: { "Head.r": .02, "UpperArmL.r": .03, "LowerArmL.r": .03 },

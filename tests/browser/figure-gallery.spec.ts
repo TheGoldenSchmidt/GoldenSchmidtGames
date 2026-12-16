@@ -465,8 +465,13 @@ test("Kampf-Pilot: neue Clips laden erst beim Öffnen, vergleichen Alt und Neu a
   await expect(stage).toHaveAttribute("data-clip", "kombo:jabCrossHook");
   await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:jabCrossHook \S+:ziel:jabCrossHook$/);
   await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(3);
+  // The target stands where each hit just lands (measured on the shown bodies) and only ever slides back.
+  await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3} \d\.\d{3} \d\.\d{3}$/);
+  const gaps = (await stage.getAttribute("data-spacing"))!.split(" ").map(Number);
+  for (const gap of gaps) expect(gap).toBeGreaterThan(.6);
   await page.getByRole("button", { name: "Ziel", exact: true }).tap();
   await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:jabCrossHook$/);
+  await expect(stage).not.toHaveAttribute("data-spacing", /./);
 
   await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
   await expect(stage).toHaveAttribute("data-figures", "rig_max:kombo:jabCrossHook");

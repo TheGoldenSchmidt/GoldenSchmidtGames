@@ -2,6 +2,7 @@ import * as T from "three";
 import { SceneKit } from "./sceneKit";
 import { characterKit, riggedFigure, type FigureId } from "./riggedFigure";
 import { combatFile } from "./animationStyles";
+import { comboSpacing, type Hit, type Limb, type Spacing } from "./bodyContact";
 
 /**
  * Stage of the combat animation pilot (docs/minigames/kampfanimationen-pilot.md): the new clips
@@ -27,6 +28,11 @@ export interface PilotScene {
   length: number; loops: boolean; split: boolean;
   /** What the camera frames along the facing axis: middle and width in metres. */
   center: number; width: number;
+  /**
+   * Combo target spacing: figure `target` stands on the fighting line of figure `attacker` (at 0)
+   * so each hit just reaches it, and slides back after it (see comboSpacing); its `z` is the fallback.
+   */
+  spacing?: { attacker: number; target: number; hits: Hit[] };
 }
 export type PilotCamera = "side" | "mirror" | "angle" | "front";
 export interface PilotView { paused: boolean; speed: number; repeat: boolean; camera: PilotCamera; grid: boolean }
@@ -75,6 +81,43 @@ export function bakeSequence(name: string, segments: Segment[], length: number, 
   return new T.AnimationClip(name, length, tracks);
 }
 
+/** What the combo timing needs of a catalogue entry (src/figures/combatPilot.json). */
+interface Mark { ms: number }
+export interface ComboStep { ms: number; markers: Record<string, Mark | Mark[]>; chain?: { in: Mark; out: Mark }; limb?: Limb }
+export interface ComboSpec { steps: string[]; reactions: string[]; blend: number }
+/** How far the target slides back after each reaction (m): a light hit nudges it, the finisher drives it away. */
+export const PUSH: Record<string, number> = { hitLight: .04, hit: .28 };
+
+/**
+ * Timeline of a combo: each step starts at the previous step's chain.out and enters at its own
+ * chain.in; the target idles, reacts at each contact and idles again; `hold` pauses at the end.
+ * `hits` (when every step names its striking limb) feed the target spacing of the stage.
+ */
+export function comboSequence(combo: ComboSpec, entry: (id: string) => ComboStep, attacker: T.AnimationClip[], target: T.AnimationClip[] | undefined, hold: number) {
+  const clipOf = (clips: T.AnimationClip[], id: string) => clips.find(c => c.name === id)!;
+  const marks = (m?: Mark | Mark[]) => m === undefined ? [] : Array.isArray(m) ? m : [m];
+  const reaction = (i: number) => combo.reactions[Math.min(i, combo.reactions.length - 1)];
+  const contacts: { t: number; step: number; limb?: Limb }[] = [];
+  let start = 0;
+  const steps: Segment[] = combo.steps.map((id, i) => {
+    const e = entry(id), from = i ? e.chain?.in.ms ?? 0 : 0;
+    for (const c of marks(e.markers.contact)) contacts.push({ t: start + (c.ms - from) / 1000, step: i, limb: e.limb });
+    const segment = { clip: clipOf(attacker, id), start, from: from / 1000, blend: i ? combo.blend : 0 };
+    if (i < combo.steps.length - 1) start += ((e.chain?.out.ms ?? e.ms) - from) / 1000;
+    return segment;
+  });
+  const lastStep = steps.at(-1)!, length = lastStep.start + lastStep.clip.duration - lastStep.from + hold;
+  let reactions: Segment[] | undefined;
+  if (target) {
+    const idle = clipOf(target, "fightIdle");
+    reactions = [{ clip: idle, start: 0, from: 0, loop: true, blend: 0 }, ...contacts.map((c, i) => ({ clip: clipOf(target, reaction(i)), start: c.t, from: 0, blend: .04 }))];
+    const lastHit = reactions.at(-1)!;
+    if (lastHit.start + lastHit.clip.duration < length) reactions.push({ clip: idle, start: lastHit.start + lastHit.clip.duration, from: 0, loop: true, blend: .15 });
+  }
+  const hits: Hit[] | undefined = contacts.every(c => c.limb) ? contacts.map((c, i) => ({ t: c.t, limb: c.limb!, push: PUSH[reaction(i)] ?? .04 })) : undefined;
+  return { steps, reactions, length, contacts, hits };
+}
+
 /** The Sonnenschmied closes his right hand by a mesh morph; every pilot clip is a fighting clip. */
 export function withFist(id: FigureId, clip: T.AnimationClip) {
   if (id !== "rig_sonnenschmied") return clip;
@@ -98,17 +141,29 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
 
   const figures = new Map<string, { figure: ReturnType<typeof riggedFigure>; clip?: T.AnimationClip }>();
   let scene: PilotScene | undefined, time = 0, last = performance.now(), frame = 0, sent = 0, ended = false, layout: PilotLayout = "single";
+  let spacing: Spacing | undefined;
   const keyOf = (f: PilotFigure) => `${f.pane ?? 0}/${f.id}/${f.color}`;
 
-  /** Samples every figure at the timeline position `time`. */
-  function pose() {
-    for (const f of scene?.figures ?? []) {
+  /** Samples every figure at the timeline position `t`; the combo target stands where the spacing puts it. */
+  function pose(t = time) {
+    scene?.figures.forEach((f, i) => {
       const entry = figures.get(keyOf(f));
-      if (!entry) continue;
-      const d = f.clip.duration, at = time * (f.rate ?? 1);
+      if (!entry) return;
+      const d = f.clip.duration, at = t * (f.rate ?? 1);
       const local = f.loop ? at % d : Math.min(at, d);
       entry.figure.update(0, Math.min(local, d - 1e-4) / d);
-    }
+      if (spacing && i === scene!.spacing!.target) entry.figure.group.position.z = spacing.target(t);
+      if (spacing && i === scene!.spacing!.attacker) entry.figure.group.position.z = spacing.attacker(t);
+    });
+  }
+  /** Measures the combo target's spacing on the figures as shown; without it the target keeps its `z`. */
+  function space(next: PilotScene) {
+    spacing = undefined;
+    const plan = next.spacing, attacker = plan && figures.get(keyOf(next.figures[plan.attacker])), target = plan && figures.get(keyOf(next.figures[plan.target]));
+    if (!plan || !attacker || !target) return;
+    target.figure.group.position.z = 0; attacker.figure.group.position.z = 0;
+    spacing = comboSpacing(plan.hits, t => pose(t), attacker.figure.group, target.figure.group, FIGURE_HEIGHT);
+    if (!spacing) target.figure.group.position.z = next.figures[plan.target].z ?? 0;
   }
   function report(force = false) {
     const now = performance.now();
@@ -151,7 +206,8 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
 
   /** Frames the figure height and the action's width along the facing axis from the chosen side. */
   function frameCamera(camera: PilotCamera, aspect: number) {
-    const tan = Math.tan(T.MathUtils.degToRad(kit.camera.fov / 2)), width = scene?.width ?? 2, center = scene?.center ?? .25;
+    const tan = Math.tan(T.MathUtils.degToRad(kit.camera.fov / 2));
+    const width = spacing ? spacing.far + 1.3 : scene?.width ?? 2, center = spacing ? spacing.far / 2 : scene?.center ?? .25;
     const [dx, dz] = DIRECTIONS[camera];
     // Seen from the front the action is narrow, from the side it spans `width`.
     const across = Math.abs(dx) * width + Math.abs(dz) * 1.4;
@@ -179,7 +235,9 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
         entry.figure.group.rotation.y = f.facing === -1 ? Math.PI : 0;
       }
       scene = next; time = 0; ended = false;
+      space(next);
       host.dataset.figures = next.figures.map(f => `${f.id}:${f.clip.name}`).join(" ");
+      if (spacing) host.dataset.spacing = spacing.hits.map(h => (h.target - h.attacker).toFixed(3)).join(" "); else delete host.dataset.spacing;
       pose(); report(true);
     },
     /** Jumps to `t` seconds of the timeline (scrubbing, single frames, restart). */
@@ -192,7 +250,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       cancelAnimationFrame(frame);
       for (const entry of figures.values()) entry.figure.dispose();
       figures.clear(); kit.dispose();
-      for (const name of ["figures", "layout"]) delete host.dataset[name];
+      for (const name of ["figures", "layout", "spacing"]) delete host.dataset[name];
     }
   };
 }
