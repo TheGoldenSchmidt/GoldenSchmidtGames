@@ -1,5 +1,5 @@
 import { clamp, dist, pushCircleOut, segmentHitsRect, type Rect } from "./geometry";
-import { emit, hash, inputOfPlayer, presence, rank, type MatchModule, type MatchPlayer, type MatchState } from "./types";
+import { emit, hash, inputOfPlayer, presence, rank, PRESS_BUFFER, type MatchModule, type MatchPlayer, type MatchState } from "./types";
 
 /**
  * Schneeballschlacht – a small snowy arena with walls and pine trees. Players
@@ -145,6 +145,8 @@ function flyBalls(s: MatchState<SnowGame>, h: number) {
 
 export const snowball: MatchModule<SnowGame> = {
   id: "snowball",
+  /** A throw tapped just before the throw gap ends still flies. */
+  pressBuffer: PRESS_BUFFER,
   meta: {
     name: "Schneeballschlacht", seconds: SB.maxMs / 1000 + 2, players: [2, 3, 4, 5, 6], hz: 20,
     instruction: "Forme Schneebälle und triff die anderen – nach drei Treffern bist du ein Schneemann. Wer zuletzt übrig ist, gewinnt.",
@@ -187,7 +189,9 @@ export const snowball: MatchModule<SnowGame> = {
     const me = s.game.players[p.id];
     if (!me || p.gone || me.outAt !== undefined) return;
     if (kind === "b") { if (me.balls < SB.maxBalls) me.forming = true; return; }
-    if (kind !== "a" || me.balls <= 0 || s.time - me.lastThrow < SB.throwGap) return;
+    if (kind !== "a") return;
+    // Turned down while not possible; the input buffer (`pressBuffer`) retries it in the next steps.
+    if (me.balls <= 0 || s.time - me.lastThrow < SB.throwGap) return false;
     // Direction from the aim of the same packet, else the aim seen just before (the release
     // packet may carry none); it locks onto an opponent near it. Without any aim: the nearest
     // opponent in clear sight, else along the facing.

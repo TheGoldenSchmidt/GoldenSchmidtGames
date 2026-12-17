@@ -65,6 +65,12 @@ for (let seed = 1; seed < 40; seed++) {
   step(s, TT.cooldown); shoot(s, "p0", Math.PI);
   step(s, TT.cooldown); shoot(s, "p0", -Math.PI / 2);
   assert.equal(s.game.bullets.length, 2, "Höchstens zwei gleichzeitig");
+  // Eingabepuffer: ein Schuss kurz vor Ende der Abklingzeit fliegt mit ihrem Ende.
+  const q = make(2); open(q);
+  put(q, "p0", 5.6, 8.8); put(q, "p1", 1, 16);
+  shoot(q, "p0", 0); advanceMatch(q, q.time + TT.cooldown - 100); shoot(q, "p0", 0);
+  assert.equal(q.game.bullets.length, 1); advanceMatch(q, q.time + 100);
+  assert.equal(q.game.bullets.length, 2, "Gepufferter Schuss");
   // Waagrechter Schuss: Wand rechts, Wand links (2 Abpraller), dritte Wand → weg.
   const t = make(2, 8); open(t);
   put(t, "p0", 5.6, 3); put(t, "p1", 1, 16);
@@ -177,4 +183,4 @@ for (const count of [2, 4, 6]) {
   const a = play(), b = play();
   assert.deepEqual(a.game.kills, b.game.kills); assert.equal(a.time, b.time);
 }
-console.log("Tank Trouble erfolgreich: Labyrinth, Mauerkollision, Abklingzeit, 2 Kugeln, 2 Abpraller, zerstörbare Mauern, Schaden, Eigentreffer, Respawnschutz, gleichzeitige Treffer, Power-ups, 7 Abschüsse, Zeitablauf, Stechen, Aufgeben, Bots und Determinismus.");
+console.log("Tank Trouble erfolgreich: Labyrinth, Mauerkollision, Abklingzeit, Eingabepuffer, 2 Kugeln, 2 Abpraller, zerstörbare Mauern, Schaden, Eigentreffer, Respawnschutz, gleichzeitige Treffer, Power-ups, 7 Abschüsse, Zeitablauf, Stechen, Aufgeben, Bots und Determinismus.");

@@ -3,7 +3,7 @@ import { advanceMatch, botMatchInput, createMatch, matchStandings, removeMatchPl
 import type { Fighter, RingGame } from "../shared/matches/ringCore";
 import { SUMO, sumoRules } from "../shared/matches/sumoSmash";
 import { BUMPER, BUMPER_RULES, ITEMS } from "../shared/matches/bumperMayhem";
-import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
+import { NEUTRAL_MATCH_INPUT, PRESS_BUFFER, type MatchInput, type MatchState } from "../shared/matches/types";
 import { createPartyGame, partyMiniResults, tickParty } from "../shared/party";
 import { PartyBotDriver } from "../shared/partyBots";
 
@@ -232,6 +232,29 @@ for (const id of ["sumo", "bumpercars"] as const) {
   step(s, 400); act(s, "p0"); step(s, 50);
   assert.ok(f.actionAt > 0, `${id}: Knopf wieder nach dem Rutschen`);
 }
+// Eingabepuffer: ein Tipp kurz vor Ende der Abklingzeit kommt noch, ein früher nicht; der Puffer leert sich.
+for (const id of ["sumo", "bumpercars"] as const) {
+  const s = make(id, 2), cd = (id === "sumo" ? sumoRules : BUMPER_RULES).actionCooldown; step(s, 1000);
+  const f = put(s, "p0", -2, 0); put(s, "p1", 2, 0);
+  act(s, "p0"); const first = f.actionAt;
+  step(s, cd - PRESS_BUFFER + 50); act(s, "p0");
+  assert.equal(f.actionAt, first, `${id}: Tipp in der Abklingzeit wartet`);
+  assert.equal(s.players[0].buffered?.length, 1);
+  step(s, PRESS_BUFFER);
+  assert.equal(f.actionAt, first + cd, `${id}: gepufferter Tipp kommt mit Ende der Abklingzeit`);
+  assert.equal(s.players[0].buffered, undefined, `${id}: Puffer geleert`);
+  step(s, 500); act(s, "p0"); step(s, 50); act(s, "p0");
+  step(s, cd - 400);
+  assert.equal(f.actionAt, first + cd, `${id}: zu frühe Tipps verfallen`);
+  assert.equal(s.players[0].buffered, undefined);
+}
+// Sumo: Der Stoß folgt dem Stick desselben Tipps, auch wenn die Figur im letzten Schritt anders blickte.
+{
+  const s = make("sumo", 2); step(s, 1000);
+  const f = put(s, "p0", 0, 0, 0); put(s, "p1", 3, 3);
+  act(s, "p0", { x: 0, y: 1 });
+  assert.ok(Math.abs(f.vx) < 1e-9 && Math.abs(f.vy - SUMO.dash) < 1e-9, "Stoß in Stickrichtung");
+}
 // Bumper (Rückmeldung Nov. 2026): jede Berührung prallt spürbar ab, harte Treffer schleudern stärker, der Rammer prallt zurück.
 {
   const s = make("bumpercars", 2); step(s, 1000);
@@ -248,4 +271,4 @@ for (const id of ["sumo", "bumpercars"] as const) {
   assert.ok(c.vx < 0, `Rammer prallt zurück (${c.vx.toFixed(2)})`);
   assert.ok(d.vx > 6, `harter Treffer schleudert weit (${d.vx.toFixed(2)})`);
 }
-console.log("Sumo Smash und Bumper Mayhem erfolgreich: Kein Knopf im Rutschen, Abprallen bei jeder Berührung, Rammer prallt zurück, Startplätze, Ring-Out mit Gutschrift und Verfall, Respawnschutz, gleichzeitige Ring-Outs, letzter Überlebender, Schrumpfen, 75-s-Entscheid, Sudden Death, Stoß mit Rückstoß, Abklingzeiten, Turbo-Rammwirkung, Wurfweite, Hindernisse, Aufgeben, Bots und Determinismus.");
+console.log("Sumo Smash und Bumper Mayhem erfolgreich: Kein Knopf im Rutschen, Eingabepuffer, Stoß in Stickrichtung, Abprallen bei jeder Berührung, Rammer prallt zurück, Startplätze, Ring-Out mit Gutschrift und Verfall, Respawnschutz, gleichzeitige Ring-Outs, letzter Überlebender, Schrumpfen, 75-s-Entscheid, Sudden Death, Stoß mit Rückstoß, Abklingzeiten, Turbo-Rammwirkung, Wurfweite, Hindernisse, Aufgeben, Bots und Determinismus.");

@@ -28,7 +28,10 @@ export const sumoRules: RingRules = {
     f.vx += (input.x * SUMO.speed - f.vx) * SUMO.accel; f.vy += (input.y * SUMO.speed - f.vy) * SUMO.accel;
     void dt;
   },
-  action(f, now) { f.vx = Math.cos(f.heading) * SUMO.dash; f.vy = Math.sin(f.heading) * SUMO.dash; f.actionUntil = now + SUMO.dashMs; },
+  action(f, now, input) {
+    // The dash goes where the stick of the tap points, not where the last step faced (flick and tap at once).
+    if (Math.hypot(input.x, input.y) > .1) f.heading = Math.atan2(input.y, input.x);
+    f.vx = Math.cos(f.heading) * SUMO.dash; f.vy = Math.sin(f.heading) * SUMO.dash; f.actionUntil = now + SUMO.dashMs; },
   collide(a, b, now) {
     const shieldA = now < a.shieldUntil, shieldB = now < b.shieldUntil;
     let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
