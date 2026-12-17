@@ -1,5 +1,5 @@
 import { dist } from "./geometry";
-import { emit, hash, inputOfPlayer, presence, rank, type MatchInput, type MatchModule, type MatchPlayer, type MatchState } from "./types";
+import { emit, hash, inputOfPlayer, presence, rank, PRESS_BUFFER, type MatchInput, type MatchModule, type MatchPlayer, type MatchState } from "./types";
 
 /**
  * Shared ring-out engine for Sumo Smash and Bumper Mayhem: circular arena,
@@ -49,8 +49,8 @@ export interface RingRules {
   restart: "all" | "duel";
   /** Moves one fighter for one step from its input. */
   drive(f: Fighter, input: MatchInput, dt: number, now: number): void;
-  /** Starts the button action (dash or turbo). */
-  action(f: Fighter, now: number): void;
+  /** Starts the button action (dash or turbo); `input` is the stick of the same tap. */
+  action(f: Fighter, now: number, input: MatchInput): void;
   /** Body radius of one fighter (default `body`), e.g. for a giant car. */
   bodyOf?(f: Fighter, now: number): number;
   /** Extra rules each step after driving and before contacts (items, hazards); not during a restart pause. */
@@ -173,12 +173,16 @@ export function ringModule(rules: RingRules): MatchModule<RingGame> {
       if (contenders(g).length <= 1) { decide(s); return; }
       if (g.sudden ? s.time - g.sudden.start >= rules.suddenMax : !g.sudden && s.time >= rules.regular) decide(s);
     },
+    /** A dash or turbo tapped just before the cooldown or a stun ends still fires. */
+    pressBuffer: PRESS_BUFFER,
     press(s, p: MatchPlayer, kind) {
       const f = s.game.fighters[p.id];
       // No dash or turbo while sliding after a hit: a knocked fighter cannot save itself with the button (feedback Nov. 2026).
-      if (kind !== "a" || !f?.alive || f.out || s.game.resetAt !== undefined || s.time - f.actionAt < rules.actionCooldown || s.time < f.stunUntil) return;
+      if (kind !== "a") return;
+      // Turned down while not possible; the input buffer (`pressBuffer`) retries it in the next steps.
+      if (!f?.alive || f.out || s.game.resetAt !== undefined || s.time - f.actionAt < rules.actionCooldown || s.time < f.stunUntil) return false;
       f.actionAt = s.time;
-      rules.action(f, s.time);
+      rules.action(f, s.time, inputOfPlayer(s, p));
       emit(s, "action", "", [p.id]);
     },
     remove(s, id) { const f = s.game.fighters[id]; if (f?.alive) { f.alive = false; f.out = true; f.outAt = s.time; } },
