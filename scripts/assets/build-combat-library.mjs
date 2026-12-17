@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { chainOf, poseLibrary, quaterniusClips } from "./max-animation-styles.mjs";
+import { libraryClips } from "./fight-cc0.mjs";
 import { closeFists, combatPoses } from "./combat-poses.mjs";
 
 globalThis.self = globalThis;
@@ -14,12 +15,13 @@ const kit = await load("public/models/anims.glb");
 // The mobile kit skips distal finger tracks. Read the closed hand from the full CC0 source.
 const library = await load("src/3DModels/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb");
 const fist = library.animations.find(c => c.name === "Punch_Cross");
-const extra = await load("unity/GoldenSchmidtUnity/Assets/GSG/Models/fight_anims.glb");
+// Read the original CC0 clips directly. Unity now uses different poses under the same names.
+const second = await load("src/3DModels/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb");
 const max = await load("public/models/max_hornhelm.glb");
 const groups = JSON.parse(readFileSync("src/figures/combatAnimations.json", "utf8"));
 const names = Object.values(groups).flatMap(Object.keys);
 const idle = kit.animations.find(c => c.name === "idle");
-const cc0 = [...kit.animations, ...extra.animations].filter(c => names.includes(c.name) && !(c.name in combatPoses));
+const cc0 = [...kit.animations, ...libraryClips([library, second], names)].filter(c => names.includes(c.name) && !(c.name in combatPoses));
 
 async function write(id, scene, clips) {
   const animations = names.map(name => {

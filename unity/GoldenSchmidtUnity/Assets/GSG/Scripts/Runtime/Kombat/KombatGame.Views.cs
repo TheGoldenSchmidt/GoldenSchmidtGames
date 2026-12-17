@@ -6,8 +6,7 @@ using static GSG.Kit;
 namespace GSG.Kombat
 {
     /// <summary>
-    /// Drawing: the two fighters (approved figures in faction armour, clips of the fight set plus
-    /// procedural kicks on the leg bones), hit reactions, guard and parry shields, dizzy stars,
+    /// Drawing: the two fighters (approved figures in faction armour, full-body clips of the fight set), hit reactions, guard and parry shields, dizzy stars,
     /// projectiles and the side camera that keeps both fighters between the health bars and the thumbs.
     /// </summary>
     public partial class KombatGame
@@ -20,15 +19,15 @@ namespace GSG.Kombat
             public Seat seat;
             public Transform root, body, ring, marker, guard, parry, stars;
             public Figure figure;
-            public Transform thigh, spine, handR, head;
+            public Transform spine, handR, head;
             public bool bound;
             public readonly List<GameObject> armour = new();
             public string faction = "-", lastAct = "", lastStun = "";
-            public double lastActAt = -1, lastHurt = -1e9, prevX, prevY, curX, curY;
+            public double lastActAt = -1, stunAt, lastStunUntil, victoryAt = -1, prevX, prevY, curX, curY;
             public int superStep = -1;
             public Vector2 offset;
-            public float yaw, tilt, spin, kick, sink;
-            public bool wasGround = true, lying, frozen, hidden, statueBurst;
+            public float yaw, sink;
+            public bool wasGround = true, frozen, hidden, statueBurst;
         }
 
         class ShotView { public Transform t; public string kind; }
@@ -39,32 +38,53 @@ namespace GSG.Kombat
         Vector3 camPos;
         float camHeight = 7f, shake;
 
-        /// <summary>How a move looks: clip of the fight set (null = stance) with its speed, and a kick of the leg ("" none).</summary>
-        static readonly Dictionary<string, (string clip, float speed, string kick)> Looks = new()
+        // A clip per contact. The simulation owns both the active windows and the recovery.
+        static readonly Dictionary<string, string[]> Strikes = new()
         {
-            ["gS1"] = ("k_jab", 1.6f, ""), ["gS2"] = ("k_cross", 1.5f, ""), ["gK3"] = (null, 1f, "mid"), ["gT1"] = (null, 1f, "mid"), ["gT2"] = (null, 1f, "high"),
-            ["gS3"] = ("k_aimUp", 1.2f, ""), ["gFS"] = ("k_hammer", 1.3f, ""), ["gFS2"] = ("k_cross", 1.6f, ""), ["gFT"] = (null, 1f, "mid"),
-            ["gBS"] = ("k_hook", 1.3f, ""), ["gBT"] = (null, 1f, "high"), ["gDS"] = ("k_aimUp", 1.1f, ""), ["gDT"] = ("k_crouch", 1f, "low"),
-            ["gJS"] = ("k_cross", 1.3f, ""), ["gJT"] = (null, 1f, "air"), ["gThrow"] = ("k_throw", 1.3f, ""), ["gTaler"] = ("k_spellShoot", 1.3f, ""),
-            ["gSturz"] = ("k_aimUp", 0.9f, ""), ["gSchild"] = ("k_shield", 1f, ""), ["gKonter"] = ("k_hook", 1.5f, ""), ["gSuper"] = ("k_dash", 1.4f, ""),
-            ["sS1"] = ("k_jab", 1.8f, ""), ["sS2"] = ("k_cross", 1.7f, ""), ["sS3"] = ("k_cross", 1.2f, ""), ["sK2"] = (null, 1f, "mid"), ["sS4"] = ("k_jab", 1.7f, ""),
-            ["sK5"] = (null, 1f, "spin"), ["sT1"] = (null, 1f, "mid"), ["sFS"] = ("k_cross", 1.4f, ""), ["sFT"] = (null, 1f, "high"), ["sBS"] = ("k_hook", 1.4f, ""),
-            ["sBT"] = (null, 1f, "mid"), ["sBT2"] = (null, 1f, "high"), ["sDS"] = ("k_aimUp", 1.1f, ""), ["sDT"] = ("k_crouch", 1f, "low"),
-            ["sJS"] = ("k_cross", 1.3f, ""), ["sJT"] = (null, 1f, "air"), ["sThrow"] = (null, 1f, "high"), ["sKlinge"] = ("k_throw", 1.9f, ""),
-            ["sSchritt"] = ("k_crouch", 1f, ""), ["sRutsch"] = ("k_slide", 1.2f, ""), ["sSuper"] = ("k_dash", 1.4f, ""),
-            ["land"] = ("land", 1.6f, ""), ["breaker"] = ("k_break", 1.6f, "")
+            ["gS1"] = new[] { "punch" }, ["gS2"] = new[] { "cross" }, ["gK3"] = new[] { "kickFront" },
+            ["gT1"] = new[] { "kickFront" }, ["gT2"] = new[] { "kickHigh" }, ["gS3"] = new[] { "uppercut" },
+            ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
+            ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "kickLow" },
+            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "rocket" },
+            ["gSuper"] = new[] { "punch", "cross", "uppercut" },
+            ["sS1"] = new[] { "punch" }, ["sS2"] = new[] { "cross" }, ["sS3"] = new[] { "bodyCheck" },
+            ["sK2"] = new[] { "kickFront" }, ["sS4"] = new[] { "punch" }, ["sK5"] = new[] { "roundhouseKick" },
+            ["sT1"] = new[] { "kickFront" }, ["sFS"] = new[] { "cross" }, ["sFT"] = new[] { "kickHigh" },
+            ["sBS"] = new[] { "hook" }, ["sBT"] = new[] { "kickFront" }, ["sBT2"] = new[] { "roundhouseKick" },
+            ["sDS"] = new[] { "uppercut" }, ["sDT"] = new[] { "kickLow" },
+            ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "cross" },
+            ["sSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }
         };
 
-        /// <summary>The supers as a sequence of blows (ms into the move → clip, speed, kick).</summary>
-        static readonly Dictionary<string, (double at, string clip, float speed, string kick)[]> SuperSteps = new()
+        // Item throws, spell casting and the slide retain their library clips.
+        static readonly Dictionary<string, (string clip, float speed)> Looks = new()
         {
-            ["gSuper"] = new[] { (0.0, "k_dash", 1.4f, ""), (130.0, "k_jab", 1.6f, ""), (440.0, "k_cross", 1.6f, ""), (760.0, "k_aimUp", 1.3f, "") },
-            ["sSuper"] = new[] { (0.0, "k_dash", 1.4f, ""), (130.0, "k_jab", 1.8f, ""), (420.0, "k_cross", 1.8f, ""), (620.0, "k_hook", 1.6f, ""), (820.0, (string)null, 1f, "high") },
-            ["sSchritt"] = new[] { (0.0, "k_crouch", 1f, ""), (280.0, "k_cross", 1.3f, "") }
+            ["gFS"] = ("k_hammer", 1.3f), ["gThrow"] = ("k_throw", 1.3f), ["gTaler"] = ("k_throw", 1.3f),
+            ["gSchild"] = ("k_blockHigh", 1f), ["gKonter"] = ("k_hook", 1f),
+            ["sThrow"] = ("k_throw", 1.3f), ["sKlinge"] = ("k_throw", 1.9f), ["sRutsch"] = ("k_slide", 1.2f),
+            ["land"] = ("k_land", 1f), ["breaker"] = ("k_break", 1f)
         };
 
-        /// <summary>Kick heights: leg angle forward (degrees) at full extension.</summary>
-        static float KickAngle(string kick) => kick switch { "high" => 105f, "spin" => 100f, "mid" => 78f, "air" => 70f, "low" => 38f, _ => 0f };
+        static void Strike(View v, string act, string[] clips, double t)
+        {
+            var move = KombatSim.MoveOf(act);
+            var hits = move.hits;
+            if (act == "sSchritt" && t < 280) { v.figure.Sample("k_crouch", (float)(t / 200)); return; }
+            int i = 0;
+            double start = act == "sSchritt" ? 280 : 0;
+            // Cut between successive hits only in the inactive part of the window.
+            while (i + 1 < hits.Length && t >= (hits[i].to + hits[i + 1].from) / 2)
+            {
+                start = (hits[i].to + hits[i + 1].from) / 2;
+                i++;
+            }
+            double end = i + 1 == hits.Length ? move.ms : (hits[i].to + hits[i + 1].from) / 2;
+            var clip = CombatClips.All[clips[i]];
+            v.figure.Sample(clip.State, clip.Phase(t - start, end - start, (hits[i].from + hits[i].to) / 2 - start));
+            if (clips.Length > 1 && v.superStep != i && !Fx.Reduced)
+                Fx.Glow(v.root.position, v.faction == "garde" ? Palette.Gold : Palette.Hold, 10);
+            v.superStep = i;
+        }
 
         static Vector3 W(double x, double y) => new Vector3((float)x, (float)y, 0f);
 
@@ -114,8 +134,8 @@ namespace GSG.Kombat
             {
                 var v = views[i]; var b = sim.players[i];
                 v.prevX = v.curX = b.x; v.prevY = v.curY = b.y; v.offset = Vector2.zero;
-                v.yaw = b.face * 100f; v.lastAct = ""; v.lastActAt = -1; v.lastHurt = b.hurtAt; v.lastStun = "";
-                v.tilt = v.spin = v.kick = v.sink = 0f; v.lying = v.frozen = v.hidden = v.statueBurst = false; v.superStep = -1;
+                v.yaw = b.face * 100f; v.lastAct = ""; v.lastActAt = -1; v.victoryAt = -1; v.lastStun = "";
+                v.sink = 0f; v.frozen = v.hidden = v.statueBurst = false; v.superStep = -1;
                 v.figure.gameObject.SetActive(true);
                 v.figure.SetVisible(true);
                 v.root.position = W(b.x, b.y + Half);
@@ -145,7 +165,6 @@ namespace GSG.Kombat
         // ---- faction armour ---------------------------------------------------------------------
 
         // Bone names of the base humans, the own figures and the admin figures loaded at runtime.
-        static readonly string[] ThighNames = { "thigh_r", "UpperLegR", "Thigh.R", "UpperLeg.R", "thigh.R" };
         static readonly string[] SpineNames = { "spine_03", "Spine", "Chest", "spine.003" };
         static readonly string[] HandNames = { "hand_r", "HandR", "Hand.R", "hand.R" };
         static readonly string[] HeadNames = { "Head", "head" };
@@ -154,11 +173,10 @@ namespace GSG.Kombat
 
         static Transform FindBone(Transform[] bones, string[] names) => bones.FirstOrDefault(t => names.Contains(t.name));
 
-        /// <summary>Bones the kick, the stars and the armour hang on.</summary>
+        /// <summary>Bones the stars and the armour hang on.</summary>
         static void Bind(View v)
         {
             var bones = v.figure.GetComponentsInChildren<Transform>(true);
-            v.thigh = FindBone(bones, ThighNames);
             v.spine = FindBone(bones, SpineNames);
             v.handR = FindBone(bones, HandNames);
             v.head = FindBone(bones, HeadNames);
@@ -267,75 +285,58 @@ namespace GSG.Kombat
             bool ground = b.ground;
             double t = now - b.actAt;
             Looks.TryGetValue(b.act, out var look);
-            // A new move: its clip (or the stance for kicks); swings whoosh at once.
+            // Start the non-sampled actions and effects once per move.
             if (b.act != "" && (b.act != v.lastAct || b.actAt != v.lastActAt))
             {
                 v.superStep = -1;
-                if (b.act == "getup") v.figure.Shot("k_getUp", 0.45f, 0.04f, 3f);
-                else if (b.act == "fatality") v.figure.Shot(b.Faction == "garde" ? "k_aimUp" : "k_spellShoot", 4f, 0.1f, 0.8f);
-                else if (look.clip != null && !SuperSteps.ContainsKey(b.act)) v.figure.Shot(look.clip, (float)((KombatSim.MoveOf(b.act)?.ms ?? 400) / 1000.0) + 0.06f, 0.05f, look.speed);
-                // Kicks play over the stance: no punch clip of the move before keeps running.
-                else if (look.clip == null) v.figure.EndShot();
+                if (b.act == "fatality") v.figure.Shot(b.Faction == "garde" ? "k_aimUp" : "k_spellShoot", 4f, 0.1f, 0.8f);
+                else if (look.clip != null) v.figure.Shot(look.clip, (float)((KombatSim.MoveOf(b.act)?.ms ?? 400) / 1000.0) + 0.06f, 0.05f, look.speed);
+                else v.figure.EndShot();
                 if (KombatSim.MoveOf(b.act)?.hits != null || b.act.EndsWith("Throw")) Sfx.Play("shove", views.IndexOf(v) == me ? 0.45f : 0.25f, Random.Range(1.15f, 1.45f));
                 if (b.act == "land") { v.figure.Squash(); Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 6); }
                 if (b.act == "sRutsch") Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 10);
-                v.lying = false;
             }
-            else if (b.act == "" && v.lastAct != "" && v.lastAct != "getup") v.figure.EndShot();
-            // The supers and the teleport: one clip per blow.
-            if (SuperSteps.TryGetValue(b.act, out var steps))
-            {
-                int step = 0;
-                for (int s = 0; s < steps.Length; s++) if (t >= steps[s].at) step = s;
-                if (step != v.superStep)
-                {
-                    v.superStep = step;
-                    var st = steps[step];
-                    if (st.clip != null) v.figure.Shot(st.clip, 0.45f, 0.05f, st.speed);
-                    if (b.act != "sSchritt" && !Fx.Reduced) Fx.Glow(v.root.position, b.Faction == "garde" ? Palette.Gold : Palette.Hold, 10);
-                }
-                look.kick = steps[step].kick;
-            }
+            else if (b.act == "" && v.lastAct != "") v.figure.EndShot();
             v.lastAct = b.act; v.lastActAt = b.actAt;
-            // Taken a hit: a flinch (big ones when launched or knocked down).
-            if (b.hurtAt > v.lastHurt + 1)
-            {
-                v.lastHurt = b.hurtAt;
-                bool big = b.stun == "air" || b.stun == "down";
-                if (!v.lying && b.stun != "ko" && b.stun != "fatal") v.figure.Shot(big ? "k_hit" : (Random.value < 0.5f ? "k_hitLight" : "k_hitHead"), big ? 0.5f : 0.3f, 0.04f, big ? 1.2f : 1.4f);
-            }
-            // Lying (knocked down, knocked out): the first frame of the get-up clip, held.
+            if (v.lastStun != b.stun || (b.stun == "block" && b.stunUntil > v.lastStunUntil))
+                v.stunAt = now;
+            v.lastStun = b.stun;
+            v.lastStunUntil = b.stunUntil;
             bool lie = b.stun == "down" || b.stun == "ko";
-            if (lie && !v.lying) { v.lying = true; v.figure.Shot("k_getUp", 999f, 0f, 0.0001f); }
-            else if (!lie && v.lying && b.act != "getup") { v.lying = false; v.figure.EndShot(); }
-            if (!ground && v.wasGround && b.stun == "" && b.act == "") v.figure.Shot("jumpStart", 0.22f, 0.05f, 1.6f);
+            if (!ground && v.wasGround && b.stun == "" && b.act == "") v.figure.Shot("k_jumpStart", .3f, .05f);
             if (ground && !v.wasGround && !lie) { v.figure.Squash(); Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 5); }
             v.wasGround = ground;
 
-            // Stance loop (the one-shot clips above play over it).
-            string loop; float speed = 1f;
             bool winnerPose = (sim.phase == "end" || sim.phase == "fatality") && sim.winner == b.id && b.act == "";
-            if (b.stun == "dizzy" || (b.stun == "fatal" && b.Faction != "garde")) loop = "k_dizzy";
-            else if (winnerPose) loop = "cheer";
-            else if (b.stun == "block" || b.guard) loop = b.crouch ? "k_crouch" : "k_shield";
-            else if (!ground) loop = b.stun == "air" ? "k_hit" : "air";
-            else if (b.crouch) loop = "k_crouch";
-            else if (System.Math.Abs(b.vx) > 0.6 && b.stun == "" && b.act == "") { loop = "jog"; speed = 0.6f; }
-            else loop = "idle";
-            if (!v.lying && !v.frozen) v.figure.Loop(loop, 0.12f, speed);
+            if (!winnerPose) v.victoryAt = -1;
+            else if (v.victoryAt < 0) v.victoryAt = now;
+            if (!v.frozen)
+            {
+                if (b.stun == "down") v.figure.Sample("k_knockdown", (float)(1 - (b.stunUntil - now) / KombatSim.DownMs));
+                else if (b.stun == "ko") v.figure.Sample("k_death", (float)((now - v.stunAt) / CombatClips.All["death"].ms));
+                else if (b.stun == "air") v.figure.Sample("k_airHit", (float)((now - b.hurtAt) / CombatClips.All["airHit"].ms));
+                else if (b.stun == "block" || b.stun == "hit")
+                {
+                    bool block = b.stun == "block";
+                    double since = block || b.hurtAt < v.stunAt - 100 ? v.stunAt : b.hurtAt;
+                    var state = block ? (b.crouch ? "k_blockLowHit" : "k_blockHit") : (b.stunUntil - since > 350 ? "k_hit" : "k_hitLight");
+                    v.figure.Sample(state, (float)((now - since) / System.Math.Max(1, b.stunUntil - since)));
+                }
+                else if (b.stun == "dizzy" || (b.stun == "fatal" && b.Faction != "garde")) v.figure.Loop("k_dizzy");
+                else if (winnerPose) v.figure.Sample("k_victory", (float)((now - v.victoryAt) / CombatClips.All["cheer"].ms));
+                else if (b.act == "getup") v.figure.Sample("k_getUp", (float)(t / KombatSim.MoveOf(b.act).ms));
+                else if (Strikes.TryGetValue(b.act, out var clips)) Strike(v, b.act, clips, t);
+                else if (b.guard) v.figure.Loop(b.crouch ? "k_blockLow" : "k_blockHigh", .045f);
+                else if (!ground) v.figure.Loop("air");
+                else if (b.crouch && b.act == "") v.figure.Sample("k_crouch", 1);
+                else if (System.Math.Abs(b.vx) > .6 && b.act == "") v.figure.Loop(b.face * b.vx > 0 ? "k_advance" : "k_retreat", .1f);
+                else v.figure.Loop("k_fightIdle", .1f);
+            }
 
-            // Facing: turned a little towards the camera; launched fighters tilt back, the spin kick spins.
-            float yaw = b.face * 100f;
-            v.yaw = Mathf.MoveTowardsAngle(v.yaw, yaw, 900f * dt);
-            float tilt = b.stun == "air" && !ground ? -55f : 0f;
-            v.tilt = Mathf.MoveTowards(v.tilt, tilt, 300f * dt);
-            float spin = look.kick == "spin" && !Fx.Reduced ? 360f * Smooth((float)(t / 260.0)) : 0f;
-            v.spin = spin;
-            v.root.rotation = Quaternion.AngleAxis(v.tilt * b.face, Vector3.forward) * Quaternion.Euler(0f, v.yaw + spin, 0f);
+            v.yaw = Mathf.MoveTowardsAngle(v.yaw, b.face * 100f, 900f * dt);
+            v.root.rotation = Quaternion.Euler(0f, v.yaw, 0f);
             v.figure.Tick(new Vector3((float)b.vx, 0f, 0f), dt);
 
-            // The kick: leg angle over the move (up to the first hit, held while it is active, then back).
-            v.kick = KickFor(b, look.kick, t);
             // Teleport: gone between leaving and arriving.
             bool vanished = b.act == "sSchritt" && t >= 200 && t < 300;
             SetHidden(v, vanished || v.sink > 2.1f || (v.frozen && v.statueBurst));
@@ -379,42 +380,12 @@ namespace GSG.Kombat
 
         static float Smooth(float k) { k = Mathf.Clamp01(k); return k * k * (3f - 2f * k); }
 
-        /// <summary>Leg angle of a kick: rises to the first hit, holds while it is active, returns by the end.</summary>
-        static float KickFor(Kombatant b, string kick, double t)
-        {
-            float full = KickAngle(kick);
-            if (full <= 0f) return 0f;
-            var def = KombatSim.MoveOf(b.act);
-            double from = 110, to = 220, end = 600;
-            if (def != null)
-            {
-                end = def.ms;
-                var hit = def.hits?.FirstOrDefault(h => t < h.to + 60) ?? def.hits?.LastOrDefault();
-                if (hit != null) { from = hit.from; to = hit.to; }
-            }
-            if (b.act == "sSuper") { from = 850; to = 930; }
-            float k = t < from ? Smooth((float)(t / System.Math.Max(1, from))) : t < to ? 1f : 1f - Smooth((float)((t - to) / System.Math.Max(1, end - to)));
-            return full * k;
-        }
-
         void SetHidden(View v, bool hidden)
         {
             if (v.hidden == hidden) return;
             v.hidden = hidden;
             v.figure.SetVisible(!hidden);
             foreach (var g in v.armour) if (g) g.SetActive(!hidden);
-        }
-
-        /// <summary>After the animator: the kick lifts the right leg forward and leans the chest back.</summary>
-        void LateUpdate()
-        {
-            foreach (var v in views)
-            {
-                if (v.kick <= 0.01f || !v.thigh) continue;
-                var right = v.root.rotation * Vector3.right;
-                v.thigh.rotation = Quaternion.AngleAxis(-v.kick, right) * v.thigh.rotation;
-                if (v.spine) v.spine.rotation = Quaternion.AngleAxis(v.kick * 0.2f, right) * v.spine.rotation;
-            }
         }
 
         // ---- projectiles --------------------------------------------------------------------------

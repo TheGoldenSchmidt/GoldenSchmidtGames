@@ -412,14 +412,13 @@ namespace GSG.EditorTools
             var sm = controller.layers[0].stateMachine;
             var clips = AssetDatabase.LoadAllAssetsAtPath($"{Root}/Models/{file}.glb").OfType<AnimationClip>().ToDictionary(c => c.name);
             var states = sm.states.ToDictionary(s => s.state.name, s => s.state);
-            var names = Fight.FightGame.MotionClips().Concat(new[] { "fightIdle", "advance", "retreat", "charge", "blockHigh", "blockLow", "blockHit" });
-            foreach (var clip in names.Distinct())
+            foreach (var clip in CombatClips.All.Values)
             {
-                var key = Fight.FightGame.MotionState(clip);
-                if (!states.TryGetValue(key, out var state)) state = sm.AddState(key);
-                if (clips.TryGetValue(clip, out var motion)) state.motion = motion;
-                if (!state.motion || state.motion.name != clip || state.motion.averageDuration <= 0f)
-                    throw new System.Exception($"{controller.name}: {key} erwartet {clip}");
+                if (!states.TryGetValue(clip.State, out var state)) state = sm.AddState(clip.State);
+                if (!clips.TryGetValue(clip.id, out var motion) || Mathf.Abs(motion.length * 1000f - clip.ms) > 2f)
+                    throw new System.Exception($"{controller.name}: {clip.State} erwartet {clip.id} ({clip.ms} ms)");
+                state.motion = motion;
+                state.speed = 1f;
                 EditorUtility.SetDirty(state);
             }
             EditorUtility.SetDirty(controller);

@@ -45,35 +45,26 @@ namespace GSG.Fight
         float shake, camHeight = 11f;
         Font titleFont;
 
-        // Shared with the Web renderer. The pose at 'peak' belongs in the centre of
-        // the hit window. Use only the airborne section of the jump kick.
+        // Share the action mapping with Web, sample the actual Unity clip's markers.
         [System.Serializable] class Motion
         {
             public string act, clip;
-            public float start, peak, end;
             public bool hold;
-            public float Phase(float ms)
+            public void Play(Figure figure, double age)
             {
                 var def = FightSim.Moves[act];
-                float last = end > 0f ? end : 1f;
-                if (peak == 0f) return Mathf.Lerp(start, last, ms / (float)def.ms);
-                var hit = def.hits[0];
-                float contact = hold ? (float)hit.from : (float)(hit.from + hit.to) / 2f;
-                if (ms <= contact) return Mathf.Lerp(start, peak, ms / contact);
-                return hold ? peak : Mathf.Lerp(peak, last, (ms - contact) / ((float)def.ms - contact));
+                var anim = CombatClips.All[clip];
+                var hit = def.hits != null && def.hits.Length > 0 ? def.hits[0] : null;
+                double contact = hit == null ? 0 : hold ? hit.from : (hit.from + hit.to) / 2;
+                figure.Sample(anim.State, anim.Phase(age, def.ms, contact, hold));
             }
         }
         [System.Serializable] class MotionList { public Motion[] moves; }
         static Dictionary<string, Motion> motions;
         static Dictionary<string, Motion> Motions => motions ??= JsonUtility.FromJson<MotionList>(
             Resources.Load<TextAsset>("GSG/FightMotion").text).moves.ToDictionary(m => m.act);
-        public static IEnumerable<string> MotionClips() => Motions.Values.Select(m => m.clip);
-        public static string MotionState(string clip) => clip == "punch" ? "k_jab" : "k_" + clip;
-
         static readonly Dictionary<string, (string state, float speed)> ActAnim = new()
         {
-            ["landLag"] = ("land", 1.6f), ["getup"] = ("k_getUp", 2.2f),
-            ["roll"] = ("k_roll", 2.2f), ["broken"] = ("k_break", 1f),
             ["climb"] = ("k_climb", 1.3f), ["pickup"] = ("k_pickUp", 2f), ["throw"] = ("k_throw", 1.6f),
             ["sword1"] = ("k_sword1", 1.1f), ["sword2"] = ("k_sword2", 1.1f), ["sword3"] = ("k_sword3", 1.2f), ["swordUp"] = ("k_swordAttack", 1.4f),
             ["swordDash"] = ("k_swordDash", 1.3f), ["swordAir"] = ("k_sword1", 1.1f), ["swordAirDown"] = ("k_hammer", 1.4f),
@@ -152,7 +143,7 @@ namespace GSG.Fight
             if (seat < 0) return;
             var b = sim.players[seat];
             views[seat].lastHitUntil = b.hitUntil;
-            views[seat].figure.Shot(big ? "k_hit" : (Random.value < 0.5f ? "k_hitLight" : "k_hitHead"), big ? 0.5f : 0.3f, 0.04f, big ? 1.2f : 1.4f);
+            views[seat].figure.Shot(b.ground < 0 ? "k_airHit" : big ? "k_hit" : (Random.value < 0.5f ? "k_hitLight" : "k_hitHead"), big ? 0.5f : 0.3f, 0.04f, big ? 1.2f : 1.4f);
         }
 
         void SetProp(View v, string kind)
@@ -248,7 +239,6 @@ namespace GSG.Fight
                 if (ActAnim.TryGetValue(b.act, out var anim))
                 {
                     float seconds = (float)(FightSim.Moves[b.act].ms / 1000.0) + 0.05f;
-                    if (b.act == "broken") seconds = 0.8f;
                     v.figure.Shot(anim.state, seconds, 0.05f, anim.speed);
                 }
                 if (Hud.DebugInput && v.seat.isPlayer)
@@ -263,8 +253,8 @@ namespace GSG.Fight
             v.lastAct = b.act; v.lastActAt = b.actAt;
             if (b.hitUntil > v.lastHitUntil + 1) HitPose(views.IndexOf(v), b.tumble);
             // Landing and take-off.
-            if (ground && !v.wasGround) { v.figure.Squash(); Fx.Dust(W(b.x, b.y), Palette.Paper, 6); if (b.act == "") v.figure.Shot("land", 0.18f, 0.05f, 1.8f); }
-            else if (!ground && v.wasGround && b.vy > 5 && b.ledge == 0 && b.act == "") { v.figure.Shot("jumpStart", 0.22f, 0.05f, 1.6f); Sfx.Play("jump", views.IndexOf(v) == me ? 0.4f : 0.15f, 1f); }
+            if (ground && !v.wasGround) { v.figure.Squash(); Fx.Dust(W(b.x, b.y), Palette.Paper, 6); if (b.act == "" && !stunned) v.figure.Shot("k_land", .35f, .04f); }
+            else if (!ground && v.wasGround && b.vy > 5 && b.ledge == 0 && b.act == "") { v.figure.Shot("k_jumpStart", .3f, .04f); Sfx.Play("jump", views.IndexOf(v) == me ? 0.4f : 0.15f, 1f); }
             v.wasGround = ground;
             // Double jump: a flip from the ninja jump, a puff under the feet.
             if (!ground && b.airJumps < v.airJumps) { v.figure.Shot("k_ninjaStart", 0.3f, 0.05f, 2.2f); Fx.Dust(W(b.x, b.y), Palette.Paper, 8); Sfx.Play("jump", views.IndexOf(v) == me ? 0.6f : 0.25f, 1.25f); }
@@ -280,11 +270,18 @@ namespace GSG.Fight
                 loop = b.face * b.vx > 0 ? "k_advance" : "k_retreat";
             else if (System.Math.Abs(b.vx) > 0.6 && !stunned) { loop = System.Math.Abs(b.vx) > 5 ? "sprint" : "jog"; speed = Mathf.Clamp((float)System.Math.Abs(b.vx) / 6f, 0.7f, 1.4f); }
             else loop = b.weapon == "sword" ? "k_swordIdle" : b.weapon == "blaster" ? "k_pistolIdle" : "k_fightIdle";
-            v.body.localPosition = Vector3.down * (Half + (b.act == "air" ? .26f : 0f));
+            double age = now - b.actAt;
             if (!stunned && Motions.TryGetValue(b.act, out var move))
-                v.figure.Sample(MotionState(move.clip), move.Phase((float)(now - b.actAt)));
-            else if (b.act == "block" && now - v.blockedAt < 260 && v.blockedAt >= b.actAt)
-                v.figure.Sample("k_blockHit", (float)(now - v.blockedAt) / 260f);
+                move.Play(v.figure, age);
+            else if (FightSim.IsGuard(b.act) && now - v.blockedAt < 260 && v.blockedAt >= b.actAt)
+                v.figure.Sample(b.act == "blockLow" ? "k_blockLowHit" : "k_blockHit", (float)(now - v.blockedAt) / 260f);
+            else if (b.act == "roll" || b.act == "getup" || b.act == "landLag")
+            {
+                string state = b.act == "roll" ? "k_roll" : b.act == "getup" ? "k_getUp" : "k_land";
+                v.figure.Sample(state, (float)(age / FightSim.Moves[b.act].ms));
+            }
+            else if (b.act == "broken" && age < CombatClips.All["shieldBreak"].ms)
+                v.figure.Sample("k_shieldBreak", (float)age / CombatClips.All["shieldBreak"].ms);
             else v.figure.Loop(loop, FightSim.IsGuard(b.act) ? .045f : .12f, speed);
             if (v.fist) v.fist.SetBlendShapeWeight(v.fistIndex, b.weapon == "" && b.act != "sunPulse" && b.act != "sunQuake" ? 100f : 0f);
 
