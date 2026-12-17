@@ -10,6 +10,7 @@
  * Stage 2 (combat-pilot2-poses.mjs, --stage=2): combat-pilot2.{kit,max}.glb and combatPilot2.json;
  * the packs also carry the stage-1 clips the sequences and checks need (`support`).
  *
+ * --codex selects only the alternative poses and writes separate lab packs and catalogues.
  * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2] [--probe] [--only=id,id]
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -33,8 +34,13 @@ const STAGES = {
   1: { clips: PILOT, support: [], categories: CATEGORIES, combos: COMBOS, pack: "combat-pilot", catalogue: "combatPilot.json" },
   2: { clips: STAGE2, support: SUPPORT, categories: CATEGORIES2, combos: SEQUENCES, pack: "combat-pilot2", catalogue: "combatPilot2.json" }
 };
-const S = STAGES[stage];
-if (!S) throw new Error(`Unbekannte Stufe ${stage}`);
+const base = STAGES[stage];
+if (!base) throw new Error(`Unbekannte Stufe ${stage}`);
+const codex = args.includes("--codex");
+const S = codex ? {
+  clips: (await import("./combat-codex-poses.mjs")).variants[stage], support: [], categories: base.categories, combos: [],
+  pack: base.pack + "-codex", catalogue: base.catalogue.replace(".json", "Codex.json")
+} : base;
 const ALL = [...S.clips, ...S.support.map(id => PILOT.find(e => e.id === id))];
 
 const kit = await load("public/models/anims.glb");
@@ -129,7 +135,7 @@ if (!only) {
   await write(`${S.pack}.kit.glb`, kit.scene.children[0], kitClips);
   await write(`${S.pack}.max.glb`, chainOf(max.scene), maxClips);
   const catalogue = {
-    note: `Erzeugt von scripts/assets/build-combat-pilot.mjs${stage === 1 ? "" : ` --stage=${stage}`} aus ${stage === 1 ? "combat-pilot-poses.mjs" : "combat-pilot2-poses.mjs"}; nicht von Hand ändern.`,
+    note: codex ? `Erzeugt mit scripts/assets/build-combat-pilot.mjs --stage=${stage} --codex aus combat-codex-poses.mjs. Nicht von Hand ändern.` : `Erzeugt von scripts/assets/build-combat-pilot.mjs${stage === 1 ? "" : ` --stage=${stage}`} aus ${stage === 1 ? "combat-pilot-poses.mjs" : "combat-pilot2-poses.mjs"}; nicht von Hand ändern.`,
     fps: FPS, categories: S.categories,
     clips: S.clips.map(e => {
       const duration = kitClips.find(c => c.name === e.id).duration;

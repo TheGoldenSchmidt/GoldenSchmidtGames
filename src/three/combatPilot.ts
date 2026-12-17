@@ -15,6 +15,12 @@ export type PilotTier = 1 | 2;
 /** The pilot pack of a figure's skeleton and stage (next to the existing combat pack, outside the PWA cache). */
 export const pilotFile = (id: FigureId, tier: PilotTier = 1) => combatFile(id)?.replace("combat.", `lab/combat-pilot${tier === 2 ? "2" : ""}.`);
 
+/** A small, separately loaded pack contains only clips with an alternative. */
+export const codexFile = (pilot: string) => pilot.replace(/\.(kit|max)\.glb$/, "-codex.$1.glb");
+export function withVariants(base: T.AnimationClip[], variants: T.AnimationClip[]) {
+  return base.map(c => variants.find(v => v.name === c.name) ?? c);
+}
+
 /** One figure on the stage. Its clip runs at `rate` seconds per second of the timeline; `loop` repeats it on its own length. */
 export interface PilotFigure {
   id: FigureId; clip: T.AnimationClip; color: number;

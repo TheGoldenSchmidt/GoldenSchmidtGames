@@ -9,6 +9,8 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import alternatives from "../src/figures/combatPilot2Codex.json";
+import { codexCheck } from "./combat-codex-check";
 import catalog from "../src/figures/combatPilot2.json";
 import { MOVES } from "../shared/matches/schulterkampf";
 import { combatFile } from "../src/three/animationStyles";
@@ -18,11 +20,10 @@ import { RIGGED_SPECS, type FigureId } from "../src/three/riggedFigure";
 
 interface Mark { ms: number; phase: number }
 interface Entry { id: string; ms: number; loop: boolean; start: string; end: string; old: string | null; category: string; markers: Record<string, Mark | Mark[]>; chain?: { in: Mark; out: Mark }; limb?: Limb }
-const ENTRIES = catalog.clips as unknown as Entry[], SEQUENCES = catalog.combos as unknown as (ComboSpec & { id: string })[];
+const ORIGINALS = catalog.clips as unknown as Entry[], SEQUENCES = catalog.combos as unknown as (ComboSpec & { id: string })[];
 const FRAME = 1 / catalog.fps;
 const list = (m: Mark | Mark[]) => Array.isArray(m) ? m : [m];
 const first = (e: Entry, kind: string) => list(e.markers[kind])[0].ms / 1000;
-const entry = (id: string) => ENTRIES.find(e => e.id === id)!;
 
 async function load(file: string) {
   const data = await readFile(new URL(`../public/models/${file}`, import.meta.url));
@@ -76,6 +77,14 @@ async function figure(file: string) {
 const lowest = (root: T.Object3D) => { const p = bodyPoints(root); let y = Infinity; for (let i = 0; i < p.count; i++) y = Math.min(y, p.pos[i * 3 + 1]); return y; };
 
 export async function checkCombatPilot2() {
+  await verify(ORIGINALS, load);
+  const codex = codexCheck(load, ORIGINALS, alternatives.clips as unknown as Entry[]);
+  await verify(codex.entries, codex.pack);
+  console.log(`Codex · Stufe 2: ${alternatives.clips.length} Varianten auf beiden Skeletten geprüft.`);
+}
+
+async function verify(ENTRIES: Entry[], loadPack: typeof load) {
+  const entry = (id: string) => ENTRIES.find(e => e.id === id)!;
   const ids = ENTRIES.map(e => e.id), support = catalog.support;
   assert.equal(ENTRIES.length, 21);
   assert.equal(new Set(ids).size, ids.length);
@@ -112,7 +121,7 @@ export async function checkCombatPilot2() {
     { file: "lab/combat-pilot2.kit.glb", models: ["anims.glb"], bodies: ["body_m.glb", "body_f.glb"], bones: { lead: "hand_l", rear: "hand_r", leadFoot: "foot_l", rearFoot: "foot_r", head: "Head", hips: "pelvis" } },
     { file: "lab/combat-pilot2.max.glb", models: ["max_hornhelm.glb", "TheGoldenSchmidt_Sonnenschmied_Mobile.glb"], bodies: ["max_hornhelm.glb"], bones: { lead: "HandL", rear: "HandR", leadFoot: "FootL", rearFoot: "FootR", head: "Head", hips: "Hips" } }
   ]) {
-    const pack = await load(rig.file);
+    const pack = await loadPack(rig.file);
     pack.scene.traverse(node => assert.ok(!(node as T.Mesh).isMesh, "Nur Animationen laden"));
     assert.deepEqual(pack.animations.map(c => c.name), [...ids, ...support]);
     const path: string[] = [];
@@ -226,7 +235,7 @@ export async function checkCombatPilot2() {
     }
 
     // Sequences against a kit target, spaced like the preview: every hit lands, nothing sinks into the body.
-    const attacker = await figure(rig.bodies[0]), target = await figure("body_m.glb"), reactions = (await load("lab/combat-pilot2.kit.glb")).animations;
+    const attacker = await figure(rig.bodies[0]), target = await figure("body_m.glb"), reactions = (await loadPack("lab/combat-pilot2.kit.glb")).animations;
     target.root.rotation.y = Math.PI;
     for (const s of SEQUENCES) {
       const plan = comboSequence(s, entry, pack.animations, reactions, .3);

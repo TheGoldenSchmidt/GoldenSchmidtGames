@@ -15,12 +15,48 @@ Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket →
 - **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1* oder *Stufe 2*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl.
 - **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt).
 - **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
-- **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1× und ¼×.
+- **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1×, 80 % und ¼×.
 - **Kamera:** standardmäßig die Spielperspektive von der Seite, außerdem Gegenseite, schräg und vorne.
 - **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos, das bei jedem Kontakt reagiert und zurückrutscht. Effekte, Kamerawackeln und Trefferstopp gibt es bewusst nicht.
 - **Bewertung:** Für jeden Clip und jede Kombo oder Folge eine Note von 1 bis 5 und eine Anmerkung, getrennt je Stufe. Beides wird nur auf dem Gerät gespeichert. *Bewertungen kopieren* legt eine Markdown-Tabelle der gewählten Stufe in die Zwischenablage.
 
 Lokal: `npm ci`, `npm run build`, dann den Server mit einem eigenen `GSG_ADMIN_INVITE` starten (siehe [Deployment](../../DEPLOYMENT.md#einrichtung-durch-den-betreiber)) und mit dem Betreiberkonto anmelden.
+
+## Codex-Varianten beider Stufen
+
+Unter **Ansicht → Fassungen → Codex-Varianten** stehen neun Angriffe der ersten und acht Bewegungen der zweiten Stufe bereit. **Spiel & Pilot** enthält weiter alle Originale. Der Viewer lädt die zusätzlichen GLBs erst auf Wunsch. Der Spielablauf bleibt unverändert.
+
+- **Beide** zeigt den Pilot oben oder links und Codex unten oder rechts. Marken und Daten folgen Codex, bei Einzelansicht der jeweiligen Fassung. Beide haben dieselbe Kamera. Für Kombos und Folgen lässt sich die komplette Szene einschließlich Ziel zwischen Pilot und Codex umschalten. Unveränderte Schritte stammen immer aus dem Pilot.
+- Für die Tempofrage zuerst **Gleicher Start** bei **1×** ansehen. Danach bei **80 %** wiederholen. Die Wiedergabe dauert dann ein Viertel länger. **Gleiche Phase** gleicht die Gesamtdauern an, um die Posen zu vergleichen. Die Kontaktzeitpunkte können trotzdem auseinanderliegen.
+- Bei **Beide** im Abschnitt **Bewertung** die Fassung wählen und eine Note geben. Die Einzelansicht bewertet die gewählte Fassung. Notizen und Noten sind je Fassung getrennt. Bestehende Pilotnoten bleiben unter ihrem bisherigen Schlüssel. **Bewertungen kopieren** exportiert je Stufe beide Fassungen mit dem Tempo zum Zeitpunkt der Notenvergabe. Ältere Bewertungen ohne Tempo tragen einen Strich.
+
+### Vergleich der Bewegungen
+
+Angaben in Millisekunden ab Bild 0 bei 1×. Die Marke meint den Treffer, soweit keine andere angegeben ist. Die Noten sind eine Einschätzung der **Pilotfassung** durch Codex. Sie werden im Viewer nicht vorgegeben. Die restlichen 13 Clips der zweiten Stufe erhielten jeweils eine 4. Die Auswahl der ersten Stufe dient dem Kraftvergleich vom Jab bis zum Rundtritt.
+
+| Stufe | Clip | Pilotnote | Dauer Pilot → Codex | Marke Pilot → Codex | Beobachtung und Ansatz der Variante |
+| --- | --- | ---: | ---: | --- | --- |
+| 2 | `roll` | 3 | 433 → 533 | Aufsetzen 333 → 400 | Die Beine öffnen früh. Die Schultern führen die Rolle, die Knie bleiben länger angezogen. |
+| 2 | `blockLowHit` | 3 | 400 → 467 | Maximum 67 → 167 | Der Rumpf reagiert kaum. Der Unterarm weicht seitlich am Knie vorbei, das hintere Bein gibt nach. |
+| 2 | `kickLow` | 3 | 567 → 633 | 233 → 267 | Das Bein eilt der Hüfte voraus. Aus tieferer Stellung dreht das Becken vor dem Schienbein ein. |
+| 2 | `kickHigh` | 3 | 600 → 700 | 267 → 300 | Der Fuß erreicht die Höhe sehr plötzlich. Das Knie führt den Bogen an, das Standbein übernimmt früher das Gewicht. |
+| 2 | `superPunch` | 3 | 700 → 767 | 333 → 367 | Die Faust startet mit dem Rumpf. Die hintere Ferse hebt sich jetzt, während die Faust noch zurückbleibt. |
+| 2 | `airSlam` | 3 | 500 → 567 | 233 → 267 | Der Armzug dominiert. Der Rumpf klappt zuerst ein und die Beine schwingen nach. |
+| 2 | `knockdown` | 3 | 800 → 900 | Boden 433 → 433 | Der Körper kippt als Einheit. Erst weicht die Brust zurück, dann sinkt das Becken, die Beine federn aus. |
+| 2 | `getUp` | 2 | 500 → 600 | Stabil 467 → 567 | Der Stützfuß rutscht in der Hocke. Links früher aufsetzen, rechts anheben und zurücktreten. |
+| 1 | `punch` | 4 | 400 → 433 | 133 → 133 | Als leichter Vergleich behält der Jab seinen schnellen Kontakt. Die Schulter schiebt vor, die Hand kehrt gedeckt zurück. |
+| 1 | `cross` | 3 | 533 → 567 | 200 → 167 | Arm und Hüfte strecken sich gleichzeitig. Das hintere Bein setzt früher an, die Faust folgt. |
+| 1 | `hook` | 4 | 567 → 633 | 200 → 200 | Der seitliche Bogen ist knapp. Das Gewicht geht vor der Drehung tiefer über das vordere Knie. |
+| 1 | `uppercut` | 3 | 667 → 700 | 267 → 233 | Der Ellenbogen führt fast allein. Die Beine beugen sich tiefer und treiben die Schulter hoch. |
+| 1 | `kickFront` | 3 | 633 → 733 | 167 → 233 | Der Fuß schnellt sehr früh vor. Das Knie hebt sich vor dem Hüftstoß und klappt beim Rückzug wieder ein. |
+| 1 | `roundhouseKick` | 3 | 833 → 933 | 300 → 367 | Das Knie streckt sich fast in einem Bild. Eine Zwischenpose trennt Knieführung und Streckung. |
+| 1 | `shoulder` | 3 | 600 → 667 | 233 → 267 | Der Vorstoß kommt abrupt. Der Abdruck des Hinterfußes schiebt die Schulter über das vordere Knie. |
+| 1 | `jumpKick` | 3 | 467 → 533 | 167 → 233 | Das Bein zieht sich früh wieder ein. Hüftstoß und Gegenbein bleiben länger unterscheidbar. |
+| 1 | `airPunch` | 3 | 400 → 500 | 167 → 267 | Die Faust wirkt isoliert. Der Rumpf holt aus, das hintere Bein gleicht die Drehung aus. |
+
+Die Varianten sind ein bis drei Bilder länger (rund 33 bis 100 ms). Bei der Geraden und beim Aufwärtshaken fällt der Kontakt trotzdem ein Bild früher und damit in das jeweilige Trefferfenster von Super Schulterkampf. Der Jab bleibt bei 133 ms, damit die Folge ohne großen Ausgleichsschritt auskommt. Das Ende des Durchziehens liegt maximal zwei Bilder nach dem Kontakt. Alle Schlüssel und Übergänge sind im [Posenmodul](../../scripts/assets/combat-codex-poses.mjs) und die vollständigen Marken in den generierten Katalogen [Stufe 1](../../src/figures/combatPilotCodex.json) und [Stufe 2](../../src/figures/combatPilot2Codex.json) nachlesbar.
+
+**Grenzen für eine spätere Integration.** Der Superschlag trifft bei 367 ms im Fenster 270–370 ms. Nach dem Einstieg aus der Ladepose bei 200 ms bleiben nur 167 ms. Diese beiden Startarten brauchen bei Übernahme getrennte Zeitabläufe. Rundtritt und Luftfaust haben hier keine eigene Fensterprüfung. Sonnenpuls und Sonnenbeben bleiben im Pilot außerhalb ihrer heutigen Trefferfenster. Spielbewegung, Matchdauer, Trefferstopp und Sprunghöhe fehlen in der Galerie. Das starre Tuch des Sonnenschmieds kann beim Rollen oder Fallen den Boden schneiden und beim Rundtritt das Bein verdecken. Eine visuelle Freigabe steht aus.
 
 ## Übersicht Stufe 1
 
@@ -274,6 +310,8 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 
 Der Fall *Kampf-Pilot Stufe 2* prüft das eigene Paket, den Vergleich, die Phase *Bodenkontakt*, beide Folgen mit Ziel und Abstand, das Max-Skelett und die getrennte Bewertung beim Wechsel zwischen den Stufen.
 
+Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombination aus Pilot und Codex mit denselben Grenzwerten. Ein [gemeinsamer Testhelfer](../../scripts/combat-codex-check.ts) prüft zusätzlich die Zuordnung, Übergänge und Abweichung der Spuren. Der Smartphone-Test für Codex prüft das Nachladen, den Vergleich mit 80 %, die getrennten Noten mit Tabellenexport und den Wechsel einer Folge samt Ziel zwischen beiden Fassungen.
+
 ## Retargeting
 
 - Eine Choreografie wird pro Skelett getrennt gelöst: für das Kit-Skelett aus `anims.glb` und für das Max-Skelett aus `max_hornhelm.glb`. Hüfthöhe, Beinlängen und IK-Ziele stammen aus dem jeweiligen Skelett. Die Animationen binden über Knotennamen; Pfade und Wurzeln entsprechen den bisherigen Paketen.
@@ -292,6 +330,15 @@ Der Fall *Kampf-Pilot Stufe 2* prüft das eigene Paket, den Vergleich, die Phase
 | [combat-pilot2.max.glb](../../public/models/lab/combat-pilot2.max.glb) | dasselbe, Max-Skelett | 481.156 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
+Die vier Pilotpakete und beide ursprünglichen Kataloge bleiben bytegleich. Die vier zusätzlichen Pakete setzen sich wie folgt zusammen.
+
+| Datei | Inhalt | Vorher | Jetzt |
+| --- | --- | ---: | ---: |
+| [combat-pilot-codex.kit.glb](../../public/models/lab/combat-pilot-codex.kit.glb) | Stufe 1, 9 Varianten, Kit | – | 335.540 B |
+| [combat-pilot-codex.max.glb](../../public/models/lab/combat-pilot-codex.max.glb) | Stufe 1, 9 Varianten, Max | – | 184.624 B |
+| [combat-pilot2-codex.kit.glb](../../public/models/lab/combat-pilot2-codex.kit.glb) | Stufe 2, 8 Varianten, Kit | – | 300.392 B |
+| [combat-pilot2-codex.max.glb](../../public/models/lab/combat-pilot2-codex.max.glb) | Stufe 2, 8 Varianten, Max | – | 164.540 B |
+
 Die Pilotdateien liegen in `models/lab/` und damit außerhalb des PWA-Vorabspeichers. Der Vorabspeicher bleibt unverändert.
 
 Die Quellen sind versioniert:
@@ -308,7 +355,13 @@ Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/c
 node scripts/assets/build-combat-pilot.mjs            # --probe: Gelenkpositionen an den Marken, --only=hook,uppercut
 node scripts/assets/build-combat-pilot.mjs --stage=2  # GROUND_LOG=getUp: Bodenanhebung je Bild
 node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp --figures=rig_jonas,rig_max --views=side,front --old
-npx tsx scripts/combat-pilot2-test.ts                 # schnelle Prüfung einer Stufe, PILOT_DEBUG=1 für Messwerte
+# Separate Ausgaben, ohne --codex bleiben die bisherigen Befehle gültig
+for n in 1 2; do
+  node scripts/assets/build-combat-pilot.mjs --stage=$n --codex
+  node scripts/assets/render-combat-sheets.mjs --stage=$n --codex --figures=rig_jonas,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old --size=190 --cols=16
+done
+npx tsx scripts/combat-pilot-test.ts
+npx tsx scripts/combat-pilot2-test.ts                 # PILOT_DEBUG=1 für Messwerte
 npm run test:rules
 npm run build
 npm run test:screens
