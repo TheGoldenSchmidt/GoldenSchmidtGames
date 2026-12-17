@@ -1,0 +1,430 @@
+{
+  "note": "Erzeugt mit scripts/assets/build-combat-pilot.mjs --stage=1 --codex aus combat-codex-poses.mjs. Nicht von Hand ändern.",
+  "fps": 30,
+  "categories": [
+    "Bodenbewegung",
+    "Sprung und Luft",
+    "Faustangriffe",
+    "Tritte",
+    "Körperangriffe",
+    "Luftangriffe",
+    "Universelle Specials",
+    "Verteidigung",
+    "Trefferreaktionen"
+  ],
+  "clips": [
+    {
+      "id": "punch",
+      "name": "Jab",
+      "category": "Faustangriffe",
+      "status": "neu",
+      "old": "punch",
+      "version": 2,
+      "ms": 433,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armL",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Kurzer Abdruck, die Schulter führt den Jab und schützt das Kinn.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.154
+        },
+        "contact": [
+          {
+            "ms": 133,
+            "phase": 0.308
+          }
+        ],
+        "follow": {
+          "ms": 167,
+          "phase": 0.385
+        },
+        "recovery": {
+          "ms": 300,
+          "phase": 0.692
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 233,
+          "phase": 0.538
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "cross",
+      "name": "Gerade",
+      "category": "Faustangriffe",
+      "status": "neu",
+      "old": "cross",
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Aus der hinteren Hüfte auf das vordere Knie drehen, die Schulter treibt die Faust.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.118
+        },
+        "contact": [
+          {
+            "ms": 167,
+            "phase": 0.294
+          }
+        ],
+        "follow": {
+          "ms": 200,
+          "phase": 0.353
+        },
+        "recovery": {
+          "ms": 367,
+          "phase": 0.647
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 233,
+          "phase": 0.412
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.059
+        }
+      }
+    },
+    {
+      "id": "hook",
+      "name": "Haken",
+      "category": "Faustangriffe",
+      "status": "neu",
+      "old": "hook",
+      "version": 2,
+      "ms": 633,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armL",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Auf dem vorderen Bein laden, den angewinkelten Arm quer über die Mitte führen.",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.158
+        },
+        "contact": [
+          {
+            "ms": 200,
+            "phase": 0.316
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.421
+        },
+        "recovery": {
+          "ms": 367,
+          "phase": 0.579
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 333,
+          "phase": 0.526
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.053
+        }
+      }
+    },
+    {
+      "id": "uppercut",
+      "name": "Aufwärtshaken",
+      "category": "Faustangriffe",
+      "status": "neu",
+      "old": "uppercut",
+      "version": 2,
+      "ms": 700,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Tief unter den Schlag tauchen und aus beiden Knien nach oben treiben.",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.143
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.333
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.381
+        },
+        "recovery": {
+          "ms": 367,
+          "phase": 0.524
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 467,
+          "phase": 0.667
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.048
+        }
+      }
+    },
+    {
+      "id": "kickFront",
+      "name": "Frontkick",
+      "category": "Tritte",
+      "status": "verbessert",
+      "old": "kickFront",
+      "version": 2,
+      "ms": 733,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "legR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Knie hochziehen, aus der Hüfte nach vorn drücken und das Bein wieder einfalten.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.182
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.318
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.364
+        },
+        "recovery": {
+          "ms": 400,
+          "phase": 0.545
+        },
+        "footDown": {
+          "ms": 567,
+          "phase": 0.773
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 567,
+          "phase": 0.773
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.045
+        }
+      }
+    },
+    {
+      "id": "roundhouseKick",
+      "name": "Rundtritt",
+      "category": "Tritte",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 933,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "legR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Gegenrotation, Knie führt den Bogen, dann schwingt der Unterschenkel durch.",
+      "markers": {
+        "anticipation": {
+          "ms": 167,
+          "phase": 0.179
+        },
+        "contact": [
+          {
+            "ms": 367,
+            "phase": 0.393
+          }
+        ],
+        "follow": {
+          "ms": 400,
+          "phase": 0.429
+        },
+        "recovery": {
+          "ms": 567,
+          "phase": 0.607
+        },
+        "footDown": {
+          "ms": 733,
+          "phase": 0.786
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 733,
+          "phase": 0.786
+        },
+        "in": {
+          "ms": 67,
+          "phase": 0.071
+        }
+      }
+    },
+    {
+      "id": "shoulder",
+      "name": "Rempler",
+      "category": "Körperangriffe",
+      "status": "verbessert",
+      "old": "shoulder",
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Tief vorspannen, den Hinterfuß abdrücken und die Schulter über das vordere Knie schieben.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.2
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.4
+          }
+        ],
+        "follow": {
+          "ms": 333,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.65
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 500,
+          "phase": 0.75
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.05
+        }
+      }
+    },
+    {
+      "id": "jumpKick",
+      "name": "Sprungkick",
+      "category": "Luftangriffe",
+      "status": "verbessert",
+      "old": "jumpKick",
+      "version": 2,
+      "ms": 533,
+      "loop": false,
+      "start": "AIR",
+      "end": "AIR",
+      "limb": "legR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Eng anziehen, Hüfte vorschieben und das Gegenbein zum Ausgleich zurücknehmen.",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.188
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.438
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 400,
+          "phase": 0.75
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 400,
+          "phase": 0.75
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "airPunch",
+      "name": "Luftfaust",
+      "category": "Luftangriffe",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 500,
+      "loop": false,
+      "start": "AIR",
+      "end": "AIR",
+      "limb": "armR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Rumpf aufdrehen, mit dem hinteren Bein ausgleichen, dann die Faust diagonal nach unten führen.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.267
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.533
+          }
+        ],
+        "follow": {
+          "ms": 300,
+          "phase": 0.6
+        },
+        "recovery": {
+          "ms": 400,
+          "phase": 0.8
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 400,
+          "phase": 0.8
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ],
+  "combos": []
+}

@@ -558,3 +558,64 @@ test("Kampf-Pilot Stufe 2: eigenes Paket erst bei Bedarf, Vergleich, Folgen mit 
   expect(requests.length).toBe(6);
   expect(errors).toEqual([]);
 });
+
+test("Kampf-Pilot vergleicht Pilot und Codex bei 80 % und trennt ihre Noten", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const errors: string[] = [], requests: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
+  page.on("request", r => { if (r.url().includes("-codex.")) requests.push(r.url().split("/models/").pop()!); });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await loginTestOwner(page.request);
+  await page.goto("/");
+  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
+  const stage = page.getByRole("img", { name: /^3D-Ansicht/ });
+  await button("Figurengalerie öffnen").tap();
+  await button(/^Kampf-Pilot öffnen/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
+  expect(requests).toEqual([]);
+  await button(/^Codex-Varianten/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^(\S+):neu:punch \1:codex:punch$/);
+  await expect(page.locator(".combat-pilot__clip")).toHaveCount(11);
+  await button("80 % Tempo").tap();
+  await expect(button("80 % Tempo")).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: info.outputPath("codex-vergleich.png") });
+  await button(/^Rundtritt/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /:neu:roundhouseKick \S+:codex:roundhouseKick$/);
+  await button("Note 4 von 5").tap();
+  await page.getByLabel("Anmerkung").fill("Besser lesbar");
+  await button(/^Pilot Note/).tap();
+  await expect(page.getByLabel("Anmerkung")).toHaveValue("");
+  await button("Note 3 von 5").tap();
+  await button("Bewertungen kopieren").tap();
+  await expect(page.getByText("Als Tabelle kopiert.")).toBeVisible();
+  const table = await page.evaluate(() => navigator.clipboard.readText());
+  expect(table).toContain("| Pilot | 3 | 80 % |  |");
+  expect(table).toContain("| Codex | 4 | 80 % | Besser lesbar |");
+  await button(/^Spiel & Pilot/).tap();
+  await expect(button("Note 3 von 5")).toHaveAttribute("aria-pressed", "true");
+  await button(/^Codex-Varianten/).tap();
+  await expect(button("Note 4 von 5")).toHaveAttribute("aria-pressed", "true");
+  await button("Wikinger Max").tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:neu:roundhouseKick rig_max:codex:roundhouseKick");
+  await button(/^Stufe 2/).tap();
+  await expect(page.locator(".combat-pilot__clip")).toHaveCount(10);
+  await button(/Tief, dann hoch/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^rig_max:codex:kombo:lowHigh \S+:codex:ziel:lowHigh$/);
+  await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3} \d\.\d{3}$/);
+  await button("Pilot").tap();
+  await expect(stage).toHaveAttribute("data-figures", /^rig_max:kombo:lowHigh \S+:ziel:lowHigh$/);
+  await button(/^Niederschlag/).tap();
+  await button("Beide").tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:neu:knockdown rig_max:codex:knockdown");
+  for (const [width, height] of [[320, 568], [915, 412]]) {
+    await page.setViewportSize({ width, height });
+    await expect(button("80 % Tempo")).toBeInViewport();
+    const bar = page.locator(".combat-pilot__transport");
+    expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`codex-${width}.png`) });
+  }
+  expect(requests.sort()).toEqual(["lab/combat-pilot-codex.kit.glb", "lab/combat-pilot-codex.max.glb",
+    "lab/combat-pilot2-codex.kit.glb", "lab/combat-pilot2-codex.max.glb"]);
+  expect(errors).toEqual([]);
+});
