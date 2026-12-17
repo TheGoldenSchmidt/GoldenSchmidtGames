@@ -1,5 +1,5 @@
 import { clamp, dist, separateCircles } from "./geometry";
-import { emit, hash, inputOfPlayer, presence, rank, random, type MatchModule, type MatchPlayer, type MatchState } from "./types";
+import { emit, hash, inputOfPlayer, presence, rank, random, PRESS_BUFFER, type MatchModule, type MatchPlayer, type MatchState } from "./types";
 
 /**
  * Floor is Lava – square temple tiles on three floors above the lava. Tile
@@ -20,7 +20,9 @@ export const FL = {
   /** Shove: short dash in facing direction; a hit victim slides without control. */
   shoveMs: 220, shoveSpeed: 6, shoveCooldown: 2500, knock: 6.5, slideMs: 350, slide: .92, pushCredit: 1500,
   /** Dive: a long flat lunge in facing direction (over two-tile gaps), then a moment on the belly. */
-  diveMs: 480, diveSpeed: 6.6, proneMs: 450, diveCooldown: 3500
+  diveMs: 480, diveSpeed: 6.6, proneMs: 450, diveCooldown: 3500,
+  /** Coyote time: a jump this soon after falling through a hole (not into the lava) still takes off from the floor above. */
+  coyoteMs: 120
 } as const;
 export interface Runner {
   id: string; x: number; y: number;
@@ -100,6 +102,8 @@ const outside = (r: Runner) => r.x < 0 || r.y < 0 || r.x > FL.cols || r.y > FL.r
 
 export const floorIsLava: MatchModule<LavaGame> = {
   id: "lava",
+  /** A jump, shove or dive tapped just before landing or the end of its cooldown still happens. */
+  pressBuffer: PRESS_BUFFER,
   meta: {
     name: "Floor is Lava", seconds: (FL.rounds * (FL.roundMax + FL.pause) + FL.tiebreakMax + FL.pause) / 1000 + 2, players: [2, 3, 4, 5, 6], hz: 20,
     instruction: "Jede Platte zerbröselt unter dir! Spring, hechte und schubse dich über drei Etagen – wer am längsten nicht in die Lava fällt, gewinnt.",
@@ -190,7 +194,8 @@ export const floorIsLava: MatchModule<LavaGame> = {
     const g = s.game, r = g.runners[p.id];
     if (kind === "n") {
       // Command 1 = dive.
-      if (value !== 1 || g.phase !== "play" || !r?.alive || s.time < (r.diveReady ?? 0) || !grounded(s, r) || s.time < r.slideUntil || s.time < (r.proneUntil ?? 0)) return;
+      if (value !== 1) return;
+      if (g.phase !== "play" || !r?.alive || s.time < (r.diveReady ?? 0) || !grounded(s, r) || s.time < r.slideUntil || s.time < (r.proneUntil ?? 0)) return false;
       // The stick of the same packet sets the direction.
       const stick = Math.hypot(p.input.x, p.input.y);
       if (stick > .2) { r.fx = p.input.x / stick; r.fy = p.input.y / stick; }
@@ -199,12 +204,18 @@ export const floorIsLava: MatchModule<LavaGame> = {
       return;
     }
     if (kind === "b") {
-      if (g.phase !== "play" || !r?.alive || s.time < r.shoveReady || !grounded(s, r) || s.time < r.slideUntil || s.time < (r.proneUntil ?? 0)) return;
+      if (g.phase !== "play" || !r?.alive || s.time < r.shoveReady || !grounded(s, r) || s.time < r.slideUntil || s.time < (r.proneUntil ?? 0)) return false;
       r.shoveUntil = s.time + FL.shoveMs; r.shoveReady = s.time + FL.shoveCooldown;
       emit(s, "dash", "", [p.id]);
       return;
     }
-    if (kind !== "a" || g.phase !== "play" || !r?.alive || s.time < r.jumpReady || !grounded(s, r) || s.time < (r.proneUntil ?? 0)) return;
+    if (kind !== "a") return;
+    if (g.phase !== "play" || !r?.alive || s.time < r.jumpReady || s.time < (r.proneUntil ?? 0)) return false;
+    // Coyote time: the tap was meant for the tile that just crumbled (it often left the phone before the
+    // hole opened). The drop is undone and the jump starts from the floor above.
+    const coyote = dropping(s, r) && r.floor > 0 && s.time - (r.dropUntil - FL.dropMs) <= FL.coyoteMs;
+    if (!grounded(s, r) && !coyote) return false;
+    if (coyote) { r.floor--; r.dropUntil = 0; }
     r.airUntil = s.time + FL.jumpMs; r.jumpReady = s.time + FL.jumpCooldown;
     emit(s, "jump", "", [p.id]);
   },

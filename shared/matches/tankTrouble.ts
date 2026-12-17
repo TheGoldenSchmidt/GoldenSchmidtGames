@@ -1,5 +1,5 @@
 import { clamp, dist, pointInRect, pushCircleOut, segmentHitsRect, separateCircles, type Rect } from "./geometry";
-import { emit, hash, inputOfPlayer, presence, rank, random, type MatchModule, type MatchPlayer, type MatchState } from "./types";
+import { emit, hash, inputOfPlayer, presence, rank, random, PRESS_BUFFER, type MatchModule, type MatchPlayer, type MatchState } from "./types";
 
 /**
  * Tank Trouble – Panzerchaos. Top-down maze with thin walls between cells.
@@ -101,7 +101,7 @@ function fire(s: MatchState<TankGame>, tank: Tank) {
   const g = s.game, power = tank.power && tank.power.until > s.time ? tank.power.kind : undefined;
   const cooldown = power === "rapid" ? TT.rapidCooldown : TT.cooldown, limit = power === "rapid" ? TT.rapidBullets : TT.maxBullets;
   const own = g.bullets.filter(b => b.owner === tank.id && !b.extra).length;
-  if (!tank.alive || s.time - tank.lastShot < cooldown || own >= limit) return;
+  if (!tank.alive || s.time - tank.lastShot < cooldown || own >= limit) return false;
   tank.lastShot = s.time;
   const angles = power === "triple" ? [-TT.tripleSpread, 0, TT.tripleSpread] : [0];
   for (const [i, spread] of angles.entries()) {
@@ -109,6 +109,7 @@ function fire(s: MatchState<TankGame>, tank: Tank) {
     g.bullets.push({ id: g.nextBullet++, owner: tank.id, x: tank.x + Math.cos(a) * muzzle, y: tank.y + Math.sin(a) * muzzle, vx: Math.cos(a) * TT.bulletSpeed, vy: Math.sin(a) * TT.bulletSpeed, bounces: 0, born: s.time, extra: i > 0 });
   }
   emit(s, "shot", "", [tank.id]);
+  return true;
 }
 
 function moveBullets(s: MatchState<TankGame>, dt: number) {
@@ -157,6 +158,8 @@ function moveBullets(s: MatchState<TankGame>, dt: number) {
 
 export const tankTrouble: MatchModule<TankGame> = {
   id: "tanks",
+  /** A shot tapped just before the cooldown ends still fires. */
+  pressBuffer: PRESS_BUFFER,
   meta: {
     name: "Tank Trouble", seconds: (TT.regular + TT.overtime) / 1000 + 2, players: [2, 3, 4, 5, 6], hz: 10,
     instruction: "Panzerduell im Labyrinth: Kugeln prallen von Mauern ab, Ziegel zerbrechen. Die meisten Abschüsse gewinnen (höchstens 7).",
@@ -217,7 +220,8 @@ export const tankTrouble: MatchModule<TankGame> = {
     if (kind !== "a") return;
     const tank = s.game.tanks[p.id];
     if (Math.hypot(p.input.ax, p.input.ay) > .25) tank.aim = Math.atan2(p.input.ay, p.input.ax);
-    fire(s, tank);
+    // Turned down during the cooldown; the input buffer (`pressBuffer`) retries it in the next steps.
+    if (!fire(s, tank)) return false;
   },
   remove(s, id) { const tank = s.game.tanks[id]; tank.alive = false; s.game.bullets = s.game.bullets.filter(b => b.owner !== id); },
   standings(s) {

@@ -214,4 +214,5 @@ dotnet .artifacts/unity-kombat-sim-test/bin/KombatSim.Tests/debug/KombatSim.Test
 - Kein Offline-Betrieb; ohne Internet übernimmt im Raum die Web-Darstellung.
 - Admin-Figuren in Unity: festes Aussehen (erste Variante der Datei), keine Kontur, hot Mili (Claude) im Autoscooter stehend (kein Sitz-Clip), im Schulterkampf nur Schlag statt der Kampfclips; Ladezeit der ≈ 5–7 MB pro Figur auf echten Handys prüfen.
 - Auf echten Handys (vor allem iPhone) prüfen, ob nach App-Wechsel ein Kontextverlust auftritt und der Wechsel zu Web und das verdeckte Neuladen sich gut anfühlen.
+- Eingabepuffer, Coyote-Zeit in Floor is Lava und Sumo-Stoß in Stickrichtung (`shared/`, [Konzept](docs/minigames/konzept.md#wertung-und-fairness)) wirken im Raum in Web und Unity. Die Ports des Testbereichs (`RingSim`, `SnowSim`, Tank, `LavaGame` samt „Host rechnet“) beim nächsten Build nachziehen.
 - Roll It Up! (Unity): nur Testpartie mit Bots am lokalen Tisch; Online-Räume, Wiederbeitritt und Handy-Hosting mit Unity-Brett sind nicht geprüft. Kameradrehen per Wischen, Zoomen mit zwei Fingern, Feldinfo per Tipp; die Feldliste/Regeltafel der Web-Bauschale fehlt noch.
