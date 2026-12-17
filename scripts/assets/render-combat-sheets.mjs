@@ -11,6 +11,7 @@
  * --views=side,front  side, mirror, angle, front (default side; side is the game's view)
  * --frames=marks      frame 0, every marker and the last frame (default); a number for evenly spaced
  *                     frames; all for every frame at 30 fps
+ * --codex             pilot and alternative on one clock, with the same camera and markers of the alternative
  * --old               add a row with the existing clip at the same phase
  * --size=200 --cols=12 cell size in px and cells per line
  * --out=DIR           output folder (default: <system temp>/gsg-combat-sheets)
@@ -28,7 +29,8 @@ const here = dirname(fileURLToPath(import.meta.url)), repo = resolve(here, "../.
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, "").split("="); return [k, v ?? "true"]; }));
 const stage = Number(args.stage ?? 1);
 if (stage !== 1 && stage !== 2) throw new Error("--stage=1 oder --stage=2");
-const catalogue = JSON.parse(readFileSync(join(repo, "src/figures", stage === 1 ? "combatPilot.json" : "combatPilot2.json"), "utf8"));
+const catalogueOf = suffix => JSON.parse(readFileSync(join(repo, "src/figures", `combatPilot${stage === 2 ? "2" : ""}${suffix}.json`), "utf8"));
+const pilot = catalogueOf(""), catalogue = args.codex ? catalogueOf("Codex") : pilot;
 const FPS = catalogue.fps;
 const ids = !args.clips || args.clips === "all" ? catalogue.clips.map(c => c.id) : args.clips.split(",");
 const figures = (args.figures ?? "rig_jonas,rig_max").split(","), views = (args.views ?? "side").split(",");
@@ -45,6 +47,12 @@ function frames(entry) {
   else { add(0); add(last); }
   for (const [name, value] of Object.entries(entry.markers ?? {})) for (const m of [value].flat()) add(Math.round(m.ms / 1000 * FPS), name);
   if (entry.chain) { add(Math.round(entry.chain.in.ms / 1000 * FPS), "chain.in"); add(Math.round(entry.chain.out.ms / 1000 * FPS), "chain.out"); }
+  if (args.codex && mode === "marks") {
+    // Include the in-betweens that show the drive into the strike or the different falls.
+    const impact = entry.markers.contact?.[0]?.ms;
+    if (impact) for (const before of [2, 1]) add(Math.round(impact / 1000 * FPS) - before, "Antrieb");
+    else if (entry.markers.ground || entry.markers.footUp || entry.start === "DOWN") for (let i = 2; i < last; i += 3) add(i, "Zwischenbild");
+  }
   const list = [...at].sort((a, b) => a[0] - b[0]).filter(([f, names]) => mode !== "marks" || names.length || f === 0 || f === last);
   return { times: list.map(([f]) => f / FPS), labels: list.map(([f, names]) => [`Bild ${f}`, `${Math.round(f / FPS * 1000)} ms`, ...new Set(names)].join(", ")) };
 }
@@ -66,7 +74,10 @@ try {
     const entry = catalogue.clips.find(c => c.id === id);
     if (!entry) throw new Error(`${id} ist kein Clip der Stufe ${stage}`);
     const rows = views.flatMap(view => [
-      { label: `${entry.name} (${id}), neu, ${view}`, tier: stage, clip: id, view },
+      ...(args.codex ? [
+        { label: `${figure} · ${entry.name} (${id}) · Pilot · ${pilot.clips.find(e => e.id === id).ms} ms · ${view}`, tier: stage, clip: id, view },
+        { label: `Codex · ${entry.ms} ms · ${view} · gleicher Start`, tier: stage, clip: id, view, codex: true }
+      ] : [{ label: `${entry.name} (${id}), neu, ${view}`, tier: stage, clip: id, view }]),
       ...(args.old && entry.old ? [{ label: `bisher ${entry.old}, gleiche Phase, ${view}`, tier: 0, clip: entry.old, view, phase: true }] : [])
     ]);
     const { times, labels } = frames(entry);

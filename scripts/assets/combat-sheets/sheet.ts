@@ -6,11 +6,11 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { characterKit, loadCharacterKit, riggedFigure, type FigureId } from "../../../src/three/riggedFigure";
 import { combatFile } from "../../../src/three/animationStyles";
-import { pilotFile, withFist } from "../../../src/three/combatPilot";
+import { codexFile, pilotFile, withFist } from "../../../src/three/combatPilot";
 
 type View = "side" | "mirror" | "angle" | "front";
 /** One row of a sheet: a clip from the pilot pack of `tier` (0 = the existing pack) seen from `view`. */
-type Row = { label: string; tier: 0 | 1 | 2; clip: string; view: View; phase?: boolean };
+type Row = { label: string; tier: 0 | 1 | 2; clip: string; view: View; phase?: boolean; codex?: boolean };
 type Sheet = { figure: FigureId; rows: Row[]; times: number[]; labels: string[]; duration: number; size: number; cols: number };
 
 /** Camera directions in XZ as in the pilot stage: the side view sees a figure facing +Z from its left. */
@@ -36,7 +36,7 @@ const clipsOf = (file: string) => {
 async function clipOf(figure: FigureId, row: Row) {
   const file = row.tier ? pilotFile(figure, row.tier) : combatFile(figure);
   if (!file) throw new Error(`${figure} hat kein Kampfpaket`);
-  const clip = (await clipsOf(file)).find(c => c.name === row.clip);
+  const clip = (await clipsOf(row.codex ? codexFile(file) : file)).find(c => c.name === row.clip);
   if (!clip) throw new Error(`${row.clip} fehlt in ${file}`);
   return row.tier ? withFist(figure, clip) : clip;
 }
@@ -57,6 +57,14 @@ async function sheet(s: Sheet) {
       const height = Math.max(2.1, box.max.y + .35, across + .6), center = box.getCenter(new T.Vector3());
       return { dx, dz, center, height };
     });
+    // A/B pairs share the exact same framing. Keep the existing game's camera independent.
+    s.rows.forEach((row, i) => {
+      if (!row.codex) return;
+      const a = frames[i - 1], b = frames[i];
+      a.height = b.height = Math.max(a.height, b.height) + Math.abs(a.center.z - b.center.z);
+      a.center.lerp(b.center, .5);
+      b.center.copy(a.center);
+    });
     const rows = s.rows.length, cols = Math.min(s.cols, s.times.length), lines = Math.ceil(s.times.length / cols);
     const out = document.createElement("canvas");
     out.width = cols * s.size; out.height = rows * lines * (s.size + LABEL) + rows * HEADER;
@@ -72,7 +80,8 @@ async function sheet(s: Sheet) {
         pose(i, t); renderer.render(scene, camera);
         const x = j % cols * s.size, top = y + Math.floor(j / cols) * (s.size + LABEL);
         ctx.drawImage(renderer.domElement, x, top);
-        ctx.fillStyle = "#1d2a33"; ctx.font = "12px sans-serif"; ctx.fillText(s.labels[j], x + 4, top + s.size + 13, s.size - 8);
+        ctx.fillStyle = "#1d2a33"; ctx.font = "12px sans-serif"; const label = !s.rows[i].codex && s.rows[i + 1]?.codex ? s.labels[j].split(", ").slice(0, 2).join(", ") : s.labels[j];
+        ctx.fillText(label, x + 4, top + s.size + 13, s.size - 8);
         ctx.strokeStyle = "#ffffff"; ctx.strokeRect(x + .5, top + .5, s.size - 1, s.size - 1);
       });
       y += lines * (s.size + LABEL);
