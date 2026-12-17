@@ -8,8 +8,9 @@ import { TRAINING_MODES, TRAINING_NAMES, type TrainingMode } from "../../shared/
 import { FACTION_INFO, FACTIONS, type Faction } from "../../shared/matches/goldenKombat";
 import { MatchStage } from "../matches/MatchStage";
 import { createTraining, fillMeter, PARTNER, setTrainingMode, setTrainingValue, TRAINING_GAMES, trainingControl, trainingDebug, trainingDirName, trainingStep, trainingValue, trainingView, VALUE_PRESETS, type TrainingGame } from "../matches/fightTraining";
-import { combatDebugLines } from "../matches/games/combatDebug";
+import { combatDebugLines, unityHitView } from "../matches/games/combatDebug";
 import { UnityMatchHost } from "../components/UnityMatchHost";
+import { unityStage } from "../unityMatch";
 import { webglAvailable } from "../lib/webgl";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { IslandWorld } from "../components/IslandWorld";
@@ -19,7 +20,8 @@ import { useBackStep } from "../lib/backNavigation";
  * Fight training for developers and admins: the real rules on this device only, against a training
  * partner, with value tools, pause and single steps. Never a room, never scored. Unity draws the fight
  * with its figures and animations (like a room's Unity rendering, the rules stay in TypeScript) and a
- * data panel above it; the web view draws the hit overlay (bodies, hit circles, last contact).
+ * data panel above it and the hit view (bodies, hit circles, last contact) from the same rule data as
+ * the web overlay.
  */
 type Renderer = Extract<MiniRenderer, "unity" | "web">;
 /** Rigged figures have the fight animations; the partner defaults to another one than the developer's. */
@@ -42,14 +44,14 @@ export function FightTrainingScreen({ playerId, name, characterId, onExit }: { p
     <IslandWorld />
     <ScreenHeader title="Kampftraining" onBack={onExit} />
     <div className="page__content entry-frame"><form className="iw-card room-entry" onSubmit={event => { event.preventDefault(); setRunning(true); }}>
-      <p>Du gegen einen Trainingspartner nach den echten Regeln, nur auf diesem Handy. Unity zeigt Figuren und Animationen wie im Spiel, darüber die Trefferdaten; das Web zeigt das Trefferbild mit Körpern, Trefferkreisen und letztem Kontakt.</p>
+      <p>Du gegen einen Trainingspartner nach den echten Regeln, nur auf diesem Handy. Unity zeigt Figuren und Animationen wie im Spiel, beide Darstellungen das Trefferbild mit Körpern, Trefferkreisen und letztem Kontakt.</p>
       <fieldset className="hosting-choice">
         <legend>Spiel</legend>
         {TRAINING_GAMES.map(entry => <label key={entry.id}><input type="radio" name="training-game" checked={game === entry.id} onChange={() => setGame(entry.id)} /><span><strong>{entry.name}</strong></span></label>)}
       </fieldset>
       <fieldset className="hosting-choice">
         <legend>Darstellung</legend>
-        <label><input type="radio" name="training-renderer" checked={renderer === "unity"} disabled={!webglAvailable()} onChange={() => setRenderer("unity")} /><span><strong>Unity</strong><small>Figuren und Animationen wie im Spiel</small></span></label>
+        <label><input type="radio" name="training-renderer" checked={renderer === "unity"} disabled={!webglAvailable()} onChange={() => setRenderer("unity")} /><span><strong>Unity</strong><small>Figuren und Animationen wie im Spiel, mit Trefferbild</small></span></label>
         <label><input type="radio" name="training-renderer" checked={renderer === "web"} onChange={() => setRenderer("web")} /><span><strong>Web</strong><small>mit Trefferbild</small></span></label>
       </fieldset>
       {([0, 1] as const).map(i => <label className="field" key={`figure-${i}`}><span>{i === 0 ? "Deine Figur" : "Figur des Partners"}</span>
@@ -89,6 +91,10 @@ function TrainingFight({ setup, name, renderer, onRenderer, onMode, onEnd }: { s
     const timer = window.setInterval(() => { trainingStep(sim); publish(); }, MATCH_STEP);
     return () => window.clearInterval(timer);
   }, [sim, paused]);
+  // Unity's hit view: the shapes of the current step, or none when switched off. A message before the scene is up is dropped; the next step repeats it.
+  useEffect(() => {
+    if (renderer === "unity") unityStage.post(debug ? unityHitView(trainingDebug(sim, me)) : { type: "debug", boxes: [], circles: [] });
+  }, [view, debug, renderer]);
   const control = (input: MatchInput) => { try { trainingControl(sim, me, input, ++seq.current); } catch { /* an invalid packet is dropped like in a room */ } };
   const party = useMemo(() => ({
     phase: "mini-play",
@@ -112,10 +118,10 @@ function TrainingFight({ setup, name, renderer, onRenderer, onMode, onEnd }: { s
     {setup.game === "goldenkombat" && <button type="button" className="is-quiet" onClick={() => { fillMeter(sim, me); publish(); }}>Eigene Leiste füllen</button>}
     <div className="fight-training-menu__grid">
       {(["unity", "web"] as const).map(entry => <button type="button" key={entry} className={entry === renderer ? "" : "is-quiet"} aria-pressed={entry === renderer}
-        disabled={entry === "unity" && !webglAvailable()} onClick={() => onRenderer(entry)}>{entry === "unity" ? "Unity" : "Web + Trefferbild"}</button>)}
+        disabled={entry === "unity" && !webglAvailable()} onClick={() => onRenderer(entry)}>{entry === "unity" ? "Unity" : "Web"}</button>)}
     </div>
     <div className="fight-training-menu__grid">
-      <button type="button" className="is-quiet" aria-pressed={debug} onClick={() => setDebug(!debug)}>{renderer === "unity" ? "Trefferdaten" : "Trefferbild"} {debug ? "aus" : "an"}</button>
+      <button type="button" className="is-quiet" aria-pressed={debug} onClick={() => setDebug(!debug)}>Trefferbild {debug ? "aus" : "an"}</button>
       <button type="button" className="is-quiet" aria-pressed={paused} onClick={() => setPaused(!paused)}>{paused ? "Weiter" : "Pause"}</button>
       <button type="button" className="is-quiet" disabled={!paused} onClick={() => { trainingStep(sim); publish(); }}>Einzelschritt</button>
       <button type="button" className="is-quiet" onClick={reset}>Zurücksetzen</button>

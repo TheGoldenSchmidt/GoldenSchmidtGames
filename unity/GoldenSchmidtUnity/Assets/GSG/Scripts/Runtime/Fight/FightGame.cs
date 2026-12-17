@@ -12,7 +12,7 @@ namespace GSG.Fight
     /// scene draws its snapshots, the own fighter predicted ahead (FightGame.Online.cs). Arena and
     /// items in FightGame.Arena.cs, fighters, shots, camera and damage cards in FightGame.Views.cs.
     /// </summary>
-    public partial class FightGame : MatchGame, IOnlineMatch
+    public partial class FightGame : MatchGame, IOnlineMatch, IOnlineHitView
     {
         const float StepTime = FightSim.StepMs / 1000f;
         /// <summary>Test area: three lives, four minutes.</summary>
@@ -24,6 +24,10 @@ namespace GSG.Fight
         int me;
         bool built;
         string[] ids;
+        HitView hitView;
+
+        /// <summary>Fight training: the app's hit view in front of the figures (empty = off).</summary>
+        public void OnHitView(OnlineHitView view) => (hitView ??= new HitView()).Show(view);
 
         protected override string GameName => "Super Schulterkampf";
         protected override string Intro => "Angriff schlägt bis zu dreimal, seitlich mit einem Schritt. Oben + Angriff für den Kinnhaken, schräg oben und unten trittst du. Nach zwei Schlägen beendet seitlich die Folge mit dem Frontkick. Block schützt oben, unten + Block schützt tief, oben + Block pariert. Spezial im Stand für Superschlag, ab halber Ladung für Sonnenpuls, bei voller Ladung für Sonnenbeben.";

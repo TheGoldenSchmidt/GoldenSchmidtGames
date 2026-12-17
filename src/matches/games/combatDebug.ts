@@ -1,4 +1,4 @@
-import type { CombatDebug } from "../../../shared/matches/combat/training";
+import type { Box, Circle, CombatDebug } from "../../../shared/matches/combat/training";
 
 /**
  * Developer overlay of both fighting games (training view): body boxes, active hit circles, the last
@@ -38,6 +38,28 @@ export function drawCombatDebug(ctx: CanvasRenderingContext2D, d: CombatDebug, v
   ctx.fillStyle = "#fff9ed";
   lines.forEach((line, i) => ctx.fillText(line, panel.x + 6, panel.y + 5 + i * 15));
   ctx.restore();
+}
+
+/** One shape of Unity's hit view: a body box or a hit circle, flat for Unity's `JsonUtility`. */
+export interface UnityHitBox { x0: number; y0: number; x1: number; y1: number; kind: "body" | "guard" | "inv" | "last" }
+export interface UnityHitCircle { x: number; y: number; r: number; kind: "hit" | "last" }
+
+/**
+ * The same shapes for the Unity rendering of the training (bridge message "debug"): Unity draws
+ * them in front of its figures and computes nothing itself. A box is "guard" while the fighter guards,
+ * otherwise "inv" while invulnerable; the last contact stays as long as in the web overlay.
+ */
+export function unityHitView(d: CombatDebug) {
+  const boxes: UnityHitBox[] = [], circles: UnityHitCircle[] = [];
+  const box = (b: Box, kind: UnityHitBox["kind"]) => boxes.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, kind });
+  const circle = (c: Circle, kind: UnityHitCircle["kind"]) => circles.push({ x: c.x, y: c.y, r: c.r, kind });
+  for (const f of d.fighters) {
+    box(f.body, f.guard ? "guard" : f.inv ? "inv" : "body");
+    for (const c of f.hits) circle(c, "hit");
+  }
+  const last = d.last && d.time - d.last.at < LAST_MS ? d.last : undefined;
+  if (last) { box(last.body, "last"); if (last.hit) circle(last.hit, "last"); }
+  return { type: "debug", boxes, circles };
 }
 
 /**

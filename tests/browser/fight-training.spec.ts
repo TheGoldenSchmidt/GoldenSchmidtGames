@@ -77,8 +77,9 @@ async function unityLoaded(page: Page) {
 }
 
 // Unity draws the training like a room's Unity rendering: figures and animations from the build, the rules and the
-// partner stay in TypeScript on this device; Unity's own HUD steers, the data panel lies above it.
-test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, Trefferdaten, Wechsel zu Web und zurück", async ({ page }, info) => {
+// partner stay in TypeScript on this device; Unity's own HUD steers, the data panel lies above it and Unity draws the
+// hit view from the shapes the app sends (bridge message "debug").
+test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, Trefferdaten und Trefferbild, Wechsel zu Web und zurück", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(300000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -98,6 +99,16 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect(page.locator(".unity-match")).toHaveClass(/is-landscape/);
   // The data panel comes from the rules; the partner's attacks are judged there.
   await expect(page.getByLabel("Trefferdaten")).toContainText("Schritt");
+  // The hit view reaches Unity with every step: both bodies, and the partner's hit circles while he attacks.
+  const unity = page.frames().find(f => f.url().includes("spiel=online"))!;
+  type HitView = { boxes: { kind: string }[]; circles: { kind: string }[] };
+  await unity.evaluate(() => window.addEventListener("message", e => {
+    const payload = (e.data as { payload?: { type?: string } })?.payload;
+    if (payload?.type === "debug") (window as unknown as { gsgHitView?: unknown }).gsgHitView = payload;
+  }));
+  const hitView = () => unity.evaluate(() => (window as unknown as { gsgHitView?: HitView }).gsgHitView);
+  await expect.poll(async () => (await hitView())?.boxes.filter(b => b.kind !== "last").length, { timeout: 10000 }).toBe(2);
+  await expect.poll(async () => (await hitView())?.circles.length ?? 0, { timeout: 20000 }).toBeGreaterThan(0);
   await expect(stage(page)).toHaveAttribute("data-last", "partner:Treffer", { timeout: 20000 });
   // Unity's attack button (big one in the corner of the landscape frame) reaches the training's rules.
   const cdp = await page.context().newCDPSession(page);
@@ -111,6 +122,13 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
     return stage(page).getAttribute("data-last");
   }, { timeout: 20000, intervals: [250] }).toMatch(/^du:/);
   await page.screenshot({ path: info.outputPath("schulterkampf-unity-training.png") });
+  // Switched off, Unity gets an empty hit view and the data panel goes; switched on again, both are back.
+  await (await openMenu(page)).getByRole("button", { name: "Trefferbild aus" }).tap();
+  await expect.poll(async () => (await hitView())?.boxes.length, { timeout: 10000 }).toBe(0);
+  await expect(page.getByLabel("Trefferdaten")).toHaveCount(0);
+  await (await openMenu(page)).getByRole("button", { name: "Trefferbild an" }).tap();
+  await expect.poll(async () => (await hitView())?.boxes.length ?? 0, { timeout: 10000 }).toBeGreaterThanOrEqual(2);
+  await page.locator(".match-menu summary").tap();
   // Direction keys chosen in the menu ⋯ apply in Unity at once: the cross at the left edge steers.
   await openMenu(page);
   await page.locator(".match-menu__panel").getByRole("button", { name: "Richtungstasten", exact: true }).tap();
@@ -127,7 +145,7 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await touch("touchEnd", []);
   await expect.poll(() => stage(page).getAttribute("data-dir"), { timeout: 10000 }).toBe("neutral");
   // Web with the hit overlay and back to Unity: the frame stays loaded.
-  await (await openMenu(page)).getByRole("button", { name: "Web + Trefferbild" }).tap();
+  await (await openMenu(page)).getByRole("button", { name: "Web", exact: true }).tap();
   await expect(stage(page)).toHaveAttribute("data-renderer", "web");
   await expect(page.locator(".match-game")).not.toHaveClass(/is-unity/);
   await (await openMenu(page)).getByRole("button", { name: "Unity", exact: true }).tap();

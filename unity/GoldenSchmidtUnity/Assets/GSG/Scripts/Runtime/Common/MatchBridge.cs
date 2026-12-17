@@ -46,7 +46,8 @@ namespace GSG
     /// The GameObject "Bridge" for Unity as the rendering of a room's match: the app's room authority
     /// computes with the rules from shared/, Unity draws its snapshots. "setup" loads the game scene,
     /// "snap" carries the newest snapshot, "aim"/"turn" the own aim and camera turns, "idle" parks the
-    /// hidden build between rounds, "controls" the fight controls chosen in the app's menu. Back to the app:
+    /// hidden build between rounds, "controls" the fight controls chosen in the app's menu, "debug" the
+    /// fight training's hit view (<see cref="HitView"/>). Back to the app:
     /// "ready" once, "cam" with the chase camera heading.
     /// </summary>
     public class MatchBridge : MonoBehaviour
@@ -139,6 +140,9 @@ namespace GSG
                 case "controls":
                     var controls = JsonUtility.FromJson<OnlineControls>(json);
                     FightControls.Set(controls.pad, controls.size);
+                    break;
+                case "debug":
+                    (game as IOnlineHitView)?.OnHitView(JsonUtility.FromJson<OnlineHitView>(json));
                     break;
                 case "idle":
                     game = null;

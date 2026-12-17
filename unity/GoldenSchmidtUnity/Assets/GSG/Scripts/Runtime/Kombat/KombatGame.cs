@@ -13,7 +13,7 @@ namespace GSG.Kombat
     /// fighters, shots and camera in KombatGame.Views.cs, health bars, faction pick, move list and
     /// announcer in KombatGame.Hud.cs.
     /// </summary>
-    public partial class KombatGame : MatchGame, IOnlineMatch
+    public partial class KombatGame : MatchGame, IOnlineMatch, IOnlineHitView
     {
         const float StepTime = KombatSim.StepMs / 1000f;
 
@@ -22,6 +22,10 @@ namespace GSG.Kombat
         int me;
         bool built;
         string[] ids;
+        HitView hitView;
+
+        /// <summary>Fight training: the app's hit view in front of the figures (empty = off).</summary>
+        public void OnHitView(OnlineHitView view) => (hitView ??= new HitView()).Show(view);
 
         protected override string GameName => "Golden Kombat";
         protected override string Kicker => "Unity-Test · Du gegen einen Bot";
