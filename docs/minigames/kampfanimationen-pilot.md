@@ -6,6 +6,8 @@
 
 Die bisherigen Kampfpakete ([Kampfanimationen](kampfanimationen.md)) bleiben unverändert und dienen als Vergleich. Kein Spiel, keine Kampfregel und kein Unity-Build lädt die Pilotdateien.
 
+**Abnahme:** Beide Stufen liegen TheGoldenSchmidt zur visuellen Abnahme vor; eine Freigabe zur Übernahme ins Spiel gibt es noch nicht. Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
+
 ## Vorschau öffnen
 
 Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Pilotdateien laden erst dort.
@@ -207,7 +209,7 @@ Gestaltungsregeln für alle Angriffe:
 
 ## Qualitätsprüfung
 
-**Sichtprüfung aus der Spielperspektive.** Jeder Clip wurde von der Seite bei Bild 0, an jeder Marke und am Ende gerendert und als Kontaktbogen geprüft. Geprüfte Figuren:
+**Sichtprüfung aus der Spielperspektive.** Jeder Clip wurde von der Seite bei Bild 0, an jeder Marke und am Ende gerendert und als Kontaktbogen geprüft. Die Bögen erzeugt [render-combat-sheets.mjs](../../scripts/assets/render-combat-sheets.mjs), auf Wunsch mit der bisherigen Fassung in gleicher Phase darunter. Geprüfte Figuren:
 
 - Basismensch Jonas
 - Kiki Komet (größerer Kopf, größere Hände und Füße)
@@ -298,12 +300,15 @@ Die Quellen sind versioniert:
 - [Zeitverlauf](../../scripts/assets/combat-pilot-timeline.mjs)
 - [Posen und Katalogeinträge Stufe 2](../../scripts/assets/combat-pilot2-poses.mjs)
 - [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` `combatPilot2.json`
+- [Kontaktbögen](../../scripts/assets/render-combat-sheets.mjs): rendert Clips auf Galeriefiguren in Chromium, ohne App-Build; Optionen im Dateikopf
 
 Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`; Körpermodell, Durchdringung und Kombo-Abstand: `src/three/bodyContact.ts`.
 
 ```sh
 node scripts/assets/build-combat-pilot.mjs            # --probe: Gelenkpositionen an den Marken, --only=hook,uppercut
 node scripts/assets/build-combat-pilot.mjs --stage=2  # GROUND_LOG=getUp: Bodenanhebung je Bild
+node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp --figures=rig_jonas,rig_max --views=side,front --old
+npx tsx scripts/combat-pilot2-test.ts                 # schnelle Prüfung einer Stufe, PILOT_DEBUG=1 für Messwerte
 npm run test:rules
 npm run build
 npm run test:screens
