@@ -18,11 +18,16 @@ namespace GSG
         /// <summary>Profile „Plattform“ (platformDir): 0 neutral, 1 side, 2 up, 3 down; stick y points down as on the devices.</summary>
         public static int PlatformDir(double x, double y)
         {
-            double up = -y;
-            if (Math.Abs(x) < .35 && Math.Abs(up) < .35) return 0;
-            if (up > .5 && up >= Math.Abs(x)) return 2;
-            if (-up > .5 && -up >= Math.Abs(x)) return 3;
-            return 1;
+            if (x * x + y * y < .35 * .35) return 0;
+            if (Math.Abs(x) > Math.Abs(y)) return 1;
+            return y < 0 ? 2 : 3;
+        }
+
+        /// <summary>Upward diagonal of profile „Plattform“ (platformHigh, high kick): at least 0.5 deflection between 35° and 55°.</summary>
+        public static bool PlatformHigh(double x, double y)
+        {
+            double up = -y, ax = Math.Abs(x);
+            return x * x + y * y >= .5 * .5 && up >= ax * .7002 && up <= ax * 1.4281;
         }
 
         /// <summary>Profile „Duell“ (duelDir): relative to the facing, 1 forward, 2 back, 3 down, 4 up; a light touch is neutral.</summary>

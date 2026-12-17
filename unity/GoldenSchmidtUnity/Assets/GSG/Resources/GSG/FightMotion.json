@@ -1,6 +1,7 @@
 {
   "moves": [
     { "act": "jab1", "clip": "punch", "peak": 0.30 },
+    { "act": "jabRun", "clip": "punch", "peak": 0.30 },
     { "act": "jab2", "clip": "cross", "peak": 0.35 },
     { "act": "jab3", "clip": "hook", "peak": 0.45 },
     { "act": "side", "clip": "kickFront", "peak": 0.56 },

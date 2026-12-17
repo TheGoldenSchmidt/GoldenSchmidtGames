@@ -34,6 +34,7 @@ static void CheckKit(JsonElement kit)
     {
         double x = c[0].GetDouble(), y = c[1].GetDouble();
         if (CombatKit.PlatformDir(x, y) != c[2].GetInt32()) throw new InvalidOperationException($"PlatformDir({x}, {y}) = {CombatKit.PlatformDir(x, y)}, erwartet {c[2]}");
+        if (CombatKit.PlatformHigh(x, y) != (c[3].GetInt32() == 1)) throw new InvalidOperationException($"PlatformHigh({x}, {y}) = {CombatKit.PlatformHigh(x, y)}, erwartet {c[3]}");
         cases++;
     }
     foreach (var c in kit.GetProperty("duel").EnumerateArray())

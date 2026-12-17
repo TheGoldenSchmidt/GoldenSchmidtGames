@@ -19,7 +19,7 @@ export const FIGHT_TABLES: FightTables = {
 };
 
 /** Fields the common schema takes over; a new field in a module table is reported until it is added there. */
-const SK_FIELDS = ["ms", "hits", "air", "charged", "chain", "chainFrom", "step", "inv", "weight"];
+const SK_FIELDS = ["ms", "hits", "air", "charged", "chain", "chainFrom", "finish", "step", "inv", "weight"];
 const SK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "base", "grow", "angle", "radial"];
 const GK_FIELDS = ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise"];
 const GK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "level", "stun", "block", "push", "launch", "chip", "link"];
@@ -29,6 +29,7 @@ export function schulterkampfMoves(moves: FightTables["sk"]["MOVES"] = skRules.M
   return Object.fromEntries(Object.entries(moves).map(([id, d]): [MoveId, CombatMove] => [id, {
     id, ms: d.ms, hits: d.hits ?? [],
     ...(d.chain ? { next: { a: d.chain, from: d.chainFrom ?? NaN } } : {}),
+    ...(d.finish ? { finish: d.finish } : {}),
     ...(d.step ? { step: d.step } : {}),
     ...(d.inv ? { inv: d.inv } : {}),
     ...(d.air ? { air: true } : {}),
@@ -80,6 +81,10 @@ function moveProblems(game: string, moves: Record<MoveId, CombatMove>, out: stri
     if (m.next) {
       for (const next of [m.next.a, m.next.b]) if (next !== undefined) check(next in moves, `${m.id} → ${next}: Folgezug fehlt`);
       check(m.next.from >= 0 && m.next.from < m.ms, `${m.id}: Kettenfenster`);
+    }
+    if (m.finish) {
+      check(m.next, `${m.id}: Abschluss ohne Kettenfenster`);
+      for (const [dir, next] of Object.entries(m.finish)) check(next in moves && !moves[next].air, `${m.id} → ${next} (${dir}): Abschluss fehlt oder ist ein Luftzug`);
     }
     if (m.step) span(`${m.id} Schritt`, m.step.from, m.step.to, m.ms);
     if (m.inv) span(`${m.id} Unverwundbarkeit`, m.inv[0], m.inv[1], m.ms);

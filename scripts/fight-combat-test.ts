@@ -9,22 +9,29 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { byId, inWindow } from "../shared/matches/combat/contact";
-import { PRESS_MAX, duelDir, freshPresses, platformDir, queuePress } from "../shared/matches/combat/input";
+import { PRESS_MAX, duelDir, freshPresses, platformDir, platformHigh, queuePress } from "../shared/matches/combat/input";
 import { GOLDEN_KOMBAT_SCENARIOS } from "./fight-scenarios/goldenKombat";
 import type { Scenario } from "./fight-scenarios/runner";
 import { SCHULTERKAMPF_SCENARIOS } from "./fight-scenarios/schulterkampf";
 
 // ---- Profile „Plattform“ (Super Schulterkampf): y points down as on the devices.
+// Below 0.35 deflection neutral, otherwise the dominant axis (a tie counts as up or down).
 const platform: [number, number, number][] = [
-  [0, 0, 0], [.34, -.34, 0], [-.34, .34, 0],
+  [0, 0, 0], [.24, -.24, 0], [-.24, .24, 0], [.34, 0, 0],
   [.35, 0, 1], [-.35, -.34, 1], [1, 0, 1], [-1, 0, 1],
   [0, -.51, 2], [.6, -.6, 2], [0, -1, 2],
   [0, .51, 3], [-.6, .6, 3], [0, 1, 3],
   [.7, -.6, 1], [-.7, .6, 1],
-  // Between the neutral zone and the up/down threshold the stick counts as side (current rule).
-  [0, -.45, 1], [0, .45, 1]
+  // A short push straight up or down is up or down, never side (it would turn the fighter).
+  [0, -.36, 2], [0, -.45, 2], [0, .45, 3]
 ];
 for (const [x, y, dir] of platform) assert.equal(platformDir(x, y), dir, `platformDir(${x}, ${y})`);
+// The upward diagonal (high kick): 35°–55° above the horizontal from 0.5 deflection; drifting up while running is not.
+const high: [number, number, boolean][] = [
+  [.7, -.7, true], [-.7, -.7, true], [.6, -.6, true], [.82, -.58, true], [.58, -.82, true],
+  [.866, -.5, false], [.82, -.57, false], [.57, -.82, false], [.3, -.3, false], [.7, .7, false], [1, 0, false], [0, -1, false]
+];
+for (const [x, y, on] of high) assert.equal(platformHigh(x, y), on, `platformHigh(${x}, ${y})`);
 
 // ---- Profile „Duell“ (Golden Kombat): relative to the facing, a light touch up to 0.5 is neutral.
 const duel: [number, number, 1 | -1, number][] = [
@@ -82,4 +89,4 @@ for (const [game, scenarios] of tables) {
   assert.deepEqual(missing, [], `${game}: Szenarien der Familie „eingabe“ ohne Tabellenzeile`);
 }
 
-console.log(`Kampfbausteine erfolgreich: ${platform.length + duel.length} Stickrichtungen, Puffer (${PRESS_MAX} Tasten, 200 ms), Fenster und Reihenfolge; ${rows} Tabellenzeilen „Wann eine Eingabe greift“ mit gültigen Belegen.`);
+console.log(`Kampfbausteine erfolgreich: ${platform.length + high.length + duel.length} Stickrichtungen, Puffer (${PRESS_MAX} Tasten, 200 ms), Fenster und Reihenfolge; ${rows} Tabellenzeilen „Wann eine Eingabe greift“ mit gültigen Belegen.`);

@@ -26,7 +26,7 @@ namespace GSG.Fight
         string[] ids;
 
         protected override string GameName => "Super Schulterkampf";
-        protected override string Intro => "Oben + Angriff für den Kinnhaken. Schräg oben, seitlich oder unten trittst du. Block schützt oben, unten + Block schützt tief, oben + Block pariert. Spezial im Stand für Superschlag, ab halber Ladung für Sonnenpuls, bei voller Ladung für Sonnenbeben.";
+        protected override string Intro => "Angriff schlägt bis zu dreimal, seitlich mit einem Schritt. Oben + Angriff für den Kinnhaken, schräg oben und unten trittst du. Nach zwei Schlägen beendet seitlich die Folge mit dem Frontkick. Block schützt oben, unten + Block schützt tief, oben + Block pariert. Spezial im Stand für Superschlag, ab halber Ladung für Sonnenpuls, bei voller Ladung für Sonnenbeben.";
         protected override string ResultText => "Wer alle Leben verliert, scheidet aus. Nach der Zeit zählen Leben, dann weniger Schaden.";
         protected override bool ControlsVisible => sim != null && me >= 0 && sim.players[me].outAt < 0 && (!Online || built);
         Brawler Own => me >= 0 && sim != null ? sim.players[me] : null;

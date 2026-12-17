@@ -27,6 +27,8 @@ namespace GSG.Fight
     public sealed class MoveDef
     {
         public double ms; public HitBox[] hits; public bool air, charged; public string chain, weight; public double chainFrom;
+        /// <summary>On the ground, A sideways, up or down inside the chain window leaves the chain with this move (finish).</summary>
+        public string finishSide, finishUp, finishDown;
         public double[] step, inv;
     }
 
@@ -177,7 +179,15 @@ namespace GSG.Fight
                 case "potion": return "drink";
             }
             if (air) return dir == 2 ? "airUp" : dir == 3 ? "airDown" : "air";
-            return dir == 2 ? "up" : dir == 3 ? "down" : dir == 1 ? "side" : "jab1";
+            return dir == 2 ? "up" : dir == 3 ? "down" : dir == 1 ? "jabRun" : "jab1";
+        }
+
+        /// <summary>A inside a chain window (comboNext): neutral or sideways continues, on the ground sideways, up or down finishes.</summary>
+        static string ComboNext(Brawler me, MoveDef def, int dir)
+        {
+            if (me.weapon != "") return dir == 0 || (dir == 1 && me.weapon == "sword") ? def.chain : null;
+            string finish = me.ground < 0 ? null : dir == 1 ? def.finishSide : dir == 2 ? def.finishUp : dir == 3 ? def.finishDown : null;
+            return finish ?? (dir <= 1 ? def.chain : null);
         }
 
         void HandleQueue(Brawler me, double now)
@@ -196,9 +206,11 @@ namespace GSG.Fight
                     continue;
                 }
                 if (now < me.hitUntil || me.helpless) return;
-                if (q.k == "a" && me.act != "" && Moves[me.act].chain != null && now - me.actAt >= Moves[me.act].chainFrom)
+                var def = me.act != "" ? Moves[me.act] : null;
+                if (q.k == "a" && def != null && def.chain != null && now - me.actAt >= def.chainFrom)
                 {
-                    if (dir == 0 || (dir == 1 && me.weapon == "sword")) { me.queue.RemoveAt(0); StartAct(me, Moves[me.act].chain, now); continue; }
+                    var next = ComboNext(me, def, dir);
+                    if (next != null) { me.queue.RemoveAt(0); if (dir == 1 && me.weapon == "") me.face = Sign(q.x); StartAct(me, next, now); continue; }
                 }
                 if (q.k == "j" && IsGuard(me.act)) EndAct(me);
                 if (me.act != "") return;
@@ -210,7 +222,7 @@ namespace GSG.Fight
                 }
                 else if (q.k == "a")
                 {
-                    bool highKick = me.weapon == "" && me.ground >= 0 && q.y < -.5 && Math.Abs(q.x) > .5;
+                    bool highKick = me.weapon == "" && me.ground >= 0 && CombatKit.PlatformHigh(q.x, q.y);
                     if (dir == 1 || highKick) me.face = Sign(q.x);
                     var act = highKick ? "kickHigh" : AttackFor(me, dir);
                     if (act == "reload" && me.mags <= 0) { me.weapon = ""; me.ammo = 0; Emit("empty", "Blaster leer", me.id); continue; }
@@ -733,7 +745,11 @@ namespace GSG.Fight
             if (gone[index] || me.outAt >= 0 || endAt >= 0) return;
             string k = kind == "a" ? "a" : kind == "b" ? "b" : value == 1 ? "j" : value == 2 ? "d" : value == 3 ? "t" : null;
             if (k == null || me.queue.Count >= CombatKit.PressMax) return;
-            me.queue.Add(new Queued { k = k, x = inputs[index].x, y = inputs[index].y, at = time });
+            var queued = new Queued { k = k, x = inputs[index].x, y = inputs[index].y, at = time };
+            // Jump and attack or special in the same step: the jump goes first, so the attack happens in the air.
+            int before = k == "j" ? me.queue.FindIndex(q => q.at == time && (q.k == "a" || q.k == "b")) : -1;
+            if (before >= 0) me.queue.Insert(before, queued);
+            else me.queue.Add(queued);
         }
 
         /// <summary>Giving up or leaving: out of the match at once.</summary>
@@ -790,10 +806,23 @@ namespace GSG.Fight
                 if (me.vy < 0 && !me.sideUsed && me.y > StageTop - 1.5 && Math.Abs(me.x) - StageX1 > 2.5) return new FightIntent { x = x, pressB = true };
                 return new FightIntent { x = x };
             }
+            var combo = BotCombo(me, roll);
+            if (combo.HasValue) return combo.Value;
             if (me.act != "" || time < me.hitUntil) return default;
             var intent = BotOnStage(me, roll);
             bool beat = ((long)Math.Floor(time / 50) + Hash(id)) % 4 == 0;
             return beat || intent.hb ? intent : new FightIntent { x = intent.x, y = intent.y };
+        }
+
+        /// <summary>Inside a jab's chain window with a target in reach: on towards it, so the second jab ends with the front kick (botCombo).</summary>
+        FightIntent? BotCombo(Brawler me, double roll)
+        {
+            var def = me.act != "" ? Moves[me.act] : null;
+            double t = time - me.actAt;
+            if (def == null || def.chain == null || me.weapon != "" || t < def.chainFrom || t >= def.chainFrom + 50 || roll >= .6) return null;
+            var target = players.Where(o => o.id != me.id && o.Alive).OrderBy(o => Hypot(o.x - me.x, o.y - me.y)).FirstOrDefault();
+            if (target == null || Math.Abs(target.x - me.x) > 1.6 || Math.Abs(target.y - me.y) > 1.2) return null;
+            return new FightIntent { x = Sign(target.x - me.x), pressA = true };
         }
 
         FightIntent BotOnStage(Brawler me, double roll)
