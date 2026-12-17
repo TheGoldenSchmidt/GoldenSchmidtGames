@@ -19,6 +19,8 @@ namespace GSG.Kombat
             public Seat seat;
             public Transform root, body, ring, marker, guard, parry, stars;
             public Figure figure;
+            public CombatPose blend;
+            public bool linked;
             public Transform spine, handR, head;
             public bool bound;
             public readonly List<GameObject> armour = new();
@@ -38,52 +40,33 @@ namespace GSG.Kombat
         Vector3 camPos;
         float camHeight = 7f, shake;
 
-        // A clip per contact. The simulation owns both the active windows and the recovery.
-        static readonly Dictionary<string, string[]> Strikes = new()
-        {
-            ["gS1"] = new[] { "punch" }, ["gS2"] = new[] { "cross" }, ["gK3"] = new[] { "kickFront" },
-            ["gT1"] = new[] { "kickFront" }, ["gT2"] = new[] { "kickHigh" }, ["gS3"] = new[] { "uppercut" },
-            ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
-            ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "kickLow" },
-            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "rocket" },
-            ["gSuper"] = new[] { "punch", "cross", "uppercut" },
-            ["sS1"] = new[] { "punch" }, ["sS2"] = new[] { "cross" }, ["sS3"] = new[] { "bodyCheck" },
-            ["sK2"] = new[] { "kickFront" }, ["sS4"] = new[] { "punch" }, ["sK5"] = new[] { "roundhouseKick" },
-            ["sT1"] = new[] { "kickFront" }, ["sFS"] = new[] { "cross" }, ["sFT"] = new[] { "kickHigh" },
-            ["sBS"] = new[] { "hook" }, ["sBT"] = new[] { "kickFront" }, ["sBT2"] = new[] { "roundhouseKick" },
-            ["sDS"] = new[] { "uppercut" }, ["sDT"] = new[] { "kickLow" },
-            ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "cross" },
-            ["sSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }
-        };
+        static Dictionary<string, KombatMotion[]> motions;
+        static Dictionary<string, KombatMotion[]> Motions => motions ??= KombatMotion.Bind(CombatClips.All);
 
-        // Item throws, spell casting and the slide retain their library clips.
-        static readonly Dictionary<string, (string clip, float speed)> Looks = new()
+        void Strike(View v, Kombatant b, KombatMotion[] steps, double t)
         {
-            ["gFS"] = ("k_hammer", 1.3f), ["gThrow"] = ("k_throw", 1.3f), ["gTaler"] = ("k_throw", 1.3f),
-            ["gSchild"] = ("k_blockHigh", 1f), ["gKonter"] = ("k_hook", 1f),
-            ["sThrow"] = ("k_throw", 1.3f), ["sKlinge"] = ("k_throw", 1.9f), ["sRutsch"] = ("k_slide", 1.2f),
-            ["land"] = ("k_land", 1f), ["breaker"] = ("k_break", 1f)
-        };
-
-        static void Strike(View v, string act, string[] clips, double t)
-        {
-            var move = KombatSim.MoveOf(act);
-            var hits = move.hits;
-            if (act == "sSchritt" && t < 280) { v.figure.Sample("k_crouch", (float)(t / 200)); return; }
+            if (t < steps[0].Start) { v.figure.Sample("k_crouch", (float)(t / 200)); return; }
             int i = 0;
-            double start = act == "sSchritt" ? 280 : 0;
-            // Cut between successive hits only in the inactive part of the window.
-            while (i + 1 < hits.Length && t >= (hits[i].to + hits[i + 1].from) / 2)
+            while (i + 1 < steps.Length && t >= steps[i].End) i++;
+            var motion = steps[i];
+            bool landed = b.hitIds.Count > i;
+            if (v.superStep != i)
             {
-                start = (hits[i].to + hits[i + 1].from) / 2;
-                i++;
+                v.superStep = i;
+                if (steps.Length > 1 && !Fx.Reduced)
+                    Fx.Glow(v.root.position, v.faction == "garde" ? Palette.Gold : Palette.Hold, 10);
+                if (!trainingPaused) v.blend.Begin(t, motion.BlendAt(t));
             }
-            double end = i + 1 == hits.Length ? move.ms : (hits[i].to + hits[i + 1].from) / 2;
-            var clip = CombatClips.All[clips[i]];
-            v.figure.Sample(clip.State, clip.Phase(t - start, end - start, (hits[i].from + hits[i].to) / 2 - start));
-            if (clips.Length > 1 && v.superStep != i && !Fx.Reduced)
-                Fx.Glow(v.root.position, v.faction == "garde" ? Palette.Gold : Palette.Hold, 10);
-            v.superStep = i;
+            if (landed || trainingPaused) v.blend.Cancel();
+            v.blend.Sample(t);
+            v.figure.Sample(motion.State, motion.Phase(t, i > 0 || v.linked, landed));
+            var hit = KombatSim.MoveOf(b.act).hits?[i];
+            if (hit != null) v.blend.Contact(b.act, b.face, hit.x, hit.y, landed ? System.Math.Max(t - motion.Contact, 0) : t - motion.Contact);
+        }
+
+        void LateUpdate()
+        {
+            foreach (var v in views) if (!v.frozen) v.blend.Apply();
         }
 
         static Vector3 W(double x, double y) => new Vector3((float)x, (float)y, 0f);
@@ -98,6 +81,7 @@ namespace GSG.Kombat
                 v.body.SetParent(v.root, false);
                 v.body.localPosition = Vector3.down * Half;
                 v.figure = SpawnFigure(seat, v.body, FigureScale);
+                v.blend = new CombatPose(v.figure, seat.figureId);
                 Bind(v);
                 // Player colour on the floor; the own fighter gets the gold arrow above the head.
                 var color = seat.Color;
@@ -139,6 +123,7 @@ namespace GSG.Kombat
                 v.figure.gameObject.SetActive(true);
                 v.figure.SetVisible(true);
                 v.root.position = W(b.x, b.y + Half);
+                v.blend.Cancel(); v.blend.ClearContact(); v.figure.Resume();
                 v.figure.EndShot();
                 v.figure.Loop("idle", 0f);
                 Dress(v, b.faction);
@@ -257,7 +242,7 @@ namespace GSG.Kombat
 
         void Draw(float dt, float alpha)
         {
-            double now = sim.time;
+            double now = sim.time + (trainingPaused || phase != Phase.Play ? 0 : alpha * KombatSim.StepMs);
             for (int i = 0; i < views.Count; i++)
             {
                 var v = views[i]; var b = sim.players[i];
@@ -273,7 +258,10 @@ namespace GSG.Kombat
                 float k = Mathf.Clamp01(1f - (float)y / 3f);
                 v.ring.localScale = new Vector3(k, 1f, k);
                 v.ring.gameObject.SetActive(!v.hidden && v.sink < 0.3f);
+                if (!v.frozen) v.figure.Resume();
                 Animate(v, b, now, dt);
+                v.blend.Restore();
+                if (trainingPaused) v.figure.Pause();
             }
             DrawFatality(dt);
             DrawShots(dt);
@@ -284,13 +272,14 @@ namespace GSG.Kombat
         {
             bool ground = b.ground;
             double t = now - b.actAt;
-            Looks.TryGetValue(b.act, out var look);
+            v.blend.ClearContact();
+            if (b.stun != "" || b.act == "") v.blend.Cancel();
             // Start the non-sampled actions and effects once per move.
             if (b.act != "" && (b.act != v.lastAct || b.actAt != v.lastActAt))
             {
-                v.superStep = -1;
+                v.linked = KombatMotion.Follows(v.lastAct, b.actAt - v.lastActAt, b.act);
+                v.superStep = -1; v.blend.Cancel();
                 if (b.act == "fatality") v.figure.Shot(b.Faction == "garde" ? "k_aimUp" : "k_spellShoot", 4f, 0.1f, 0.8f);
-                else if (look.clip != null) v.figure.Shot(look.clip, (float)((KombatSim.MoveOf(b.act)?.ms ?? 400) / 1000.0) + 0.06f, 0.05f, look.speed);
                 else v.figure.EndShot();
                 if (KombatSim.MoveOf(b.act)?.hits != null || b.act.EndsWith("Throw")) Sfx.Play("shove", views.IndexOf(v) == me ? 0.45f : 0.25f, Random.Range(1.15f, 1.45f));
                 if (b.act == "land") { v.figure.Squash(); Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 6); }
@@ -312,6 +301,7 @@ namespace GSG.Kombat
             else if (v.victoryAt < 0) v.victoryAt = now;
             if (!v.frozen)
             {
+                v.blend.Fist(!winnerPose && b.stun != "ko" && b.act != "fatality" && b.act != "gSchild");
                 if (b.stun == "down") v.figure.Sample("k_knockdown", (float)(1 - (b.stunUntil - now) / KombatSim.DownMs));
                 else if (b.stun == "ko") v.figure.Sample("k_death", (float)((now - v.stunAt) / CombatClips.All["death"].ms));
                 else if (b.stun == "air") v.figure.Sample("k_airHit", (float)((now - b.hurtAt) / CombatClips.All["airHit"].ms));
@@ -322,18 +312,17 @@ namespace GSG.Kombat
                     var state = block ? (b.crouch ? "k_blockLowHit" : "k_blockHit") : (b.stunUntil - since > 350 ? "k_hit" : "k_hitLight");
                     v.figure.Sample(state, (float)((now - since) / System.Math.Max(1, b.stunUntil - since)));
                 }
-                else if (b.stun == "dizzy" || (b.stun == "fatal" && b.Faction != "garde")) v.figure.Loop("k_dizzy");
+                else if (b.stun == "dizzy" || (b.stun == "fatal" && b.Faction != "garde")) v.blend.Loop(trainingPaused ? now : -1, "k_dizzy");
                 else if (winnerPose) v.figure.Sample("k_victory", (float)((now - v.victoryAt) / CombatClips.All["cheer"].ms));
-                else if (b.act == "getup") v.figure.Sample("k_getUp", (float)(t / KombatSim.MoveOf(b.act).ms));
-                else if (Strikes.TryGetValue(b.act, out var clips)) Strike(v, b.act, clips, t);
-                else if (b.guard) v.figure.Loop(b.crouch ? "k_blockLow" : "k_blockHigh", .045f);
-                else if (!ground) v.figure.Loop("air");
+                else if (Motions.TryGetValue(b.act, out var steps)) Strike(v, b, steps, t);
+                else if (b.guard) v.blend.Loop(trainingPaused ? now : -1, b.crouch ? "k_blockLow" : "k_blockHigh", .045f);
+                else if (!ground) v.blend.Loop(trainingPaused ? now : -1, "air");
                 else if (b.crouch && b.act == "") v.figure.Sample("k_crouch", 1);
-                else if (System.Math.Abs(b.vx) > .6 && b.act == "") v.figure.Loop(b.face * b.vx > 0 ? "k_advance" : "k_retreat", .1f);
-                else v.figure.Loop("k_fightIdle", .1f);
+                else if (System.Math.Abs(b.vx) > .6 && b.act == "") v.blend.Loop(trainingPaused ? now : -1, b.face * b.vx > 0 ? "k_advance" : "k_retreat", .1f);
+                else v.blend.Loop(trainingPaused ? now : -1, "k_fightIdle", .1f);
             }
 
-            v.yaw = Mathf.MoveTowardsAngle(v.yaw, b.face * 100f, 900f * dt);
+            v.yaw = trainingPaused ? b.face * 100f : Mathf.MoveTowardsAngle(v.yaw, b.face * 100f, 900f * dt);
             v.root.rotation = Quaternion.Euler(0f, v.yaw, 0f);
             v.figure.Tick(new Vector3((float)b.vx, 0f, 0f), dt);
 

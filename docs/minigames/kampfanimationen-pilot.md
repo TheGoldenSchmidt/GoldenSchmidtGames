@@ -386,16 +386,14 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 
 [Unity-Build und Prüfung](../../UnityGames.md#kampfanimationen-für-unity). Kampfregeln und Move-Tabellen bleiben unverändert. `FightMotion.json` enthält die gemeinsamen Zuordnungen. Die Kontaktmarken der Spielauswahl stehen in `CombatClips.json`.
 
-- **Kennungen** werden über `CombatClips.cs` auf Animator-Zustände abgebildet. Für `punch` gilt `k_jab`, für `cheer` gilt `k_victory`.
+- **Kennungen** werden über `CombatClip.cs` auf Animator-Zustände abgebildet. Für `punch` gilt `k_jab`, für `cheer` gilt `k_victory`.
 - **Auswahl** je Skelett in `build-fight-anims.mjs` umfasst alle 17 Codex-Varianten und die übrigen 25 Pilotclips. Galerie und Unity nutzen denselben Generator `bake-combat.mjs`.
 - **Unity-Ausdünnung:** Die Waffenangriffe, der Wurf und die Pilotclips behalten ihre Schlüssel. Das erhält auch kurze Kontaktposen.
 - **Kontaktmarken:** Die Marken stellen Kontaktposen dar und legen keine Trefferfenster fest. Bei Abweichungen werden Marken oder Zeitwerte angepasst; die Hitbox wird nicht an die Animation gekoppelt.
-- **Ketten:** Folgeaktionen starten ab `chain.out` und steigen bei `chain.in` ein. Für die Überblendung eignen sich 40–80 ms.
-- **Sprung und Landung:** Die Landung beginnt beim Bodenkontakt bei `chain.in`. Der Absprung hebt die Wurzel ab `pushOff`.
-- **Treffer:** `hit` bleibt für Plattformstürze bei der bisherigen Fassung, solange es keinen eigenen Niederschlagsclip gibt.
+- **Ketten in Unity** verwenden die Übergangsmarken `linkIn` und `linkOut` aus `chain.in` und `chain.out`. `CombatPose` blendet von der zuletzt gezeigten Körperhaltung in den Folgeschlag. Die Überblendung dauert im Schulterkampf höchstens 55 ms und in Golden Kombat höchstens 50 ms. Sie endet vor dem Kontakt. Mehrfachtreffer teilen die Bewegung in der Pause zwischen zwei Trefferfenstern.
+- **Landung und Aufstehen** folgen der Spielzeit. Bei einem Sturz im Schulterkampf beginnt `knockdown` am Bodenmarker und federt 100 ms aus. `getUp` nutzt die übrigen 400 ms. Der stehende Treffer bleibt `hit`, in der Luft reagiert die Figur mit `airHit`.
 - **Abstand und Rückstoß:** Die Kontaktposen treffen nur ohne Durchdringung, wenn das Spiel den Abstand hält: Rückstoß je Treffer und ein Mindestabstand ab der gemessenen Reichweite (siehe [Kombos](#kombos)). `comboSpacing` zeigt nur die Bühne. Hitboxen und Reichweiten der Kampfregeln bleiben maßgeblich.
-- **Stufe 2, Kennungen:** Bis auf `knockdown`, `blockLowHit` und `airHit` entsprechen sie den bisherigen. `knockdown` ersetzt den bisherigen stürzenden `hit` dort, wo die Figur zu Boden geht; der `hit` aus Stufe 1 bleibt der stehende Taumel.
-- **Stufe 2, Superschlag:** Super Schulterkampf startet den Zug beim Loslassen aus der Ladepose. Ab Bild 0 abgespielt liegt der Kontakt mit 333 ms im Fenster (270–370), der Clip holt aber kurz erneut aus. Ab `chain.in` geht er direkt aus der Ladepose, der Kontakt kommt dann nach 133 ms und damit vor dem Fenster. Welche Variante gilt, entscheidet die Kampfsystem-Session mit der Move-Tabelle.
+- **Superschlag** steigt nach dem Aufladen bei `chain.in` ein. Ohne vorher sichtbare Ladehaltung beginnt er bei Bild 0. Beide Wege erreichen die Streckung im [Trefferfenster](kampfanimationen.md#treffer-und-darstellung).
 - **Stufe 2, Halten und Folgen:** Siehe Abspielhinweise in [Stufe 2](#stufe-2-bewegung-abwehr-reaktionen). Liegen und Aufstehen setzen voraus, dass das Spiel die Wurzel am Boden hält; die Clips enthalten keine Root Motion.
 - **Stufe 2, Rückstoß:** Die Werte der Vorschau (5, 30 und 12 cm) sind Anhaltspunkte für Pushbox und Rückstoß, keine Regelwerte.
 - **Trefferstopp:** Er friert das Kontaktbild ein und macht jede Überschneidung länger sichtbar. Er setzt deshalb die durchdringungsfreien Kontaktposen voraus, ändert sie aber nicht.

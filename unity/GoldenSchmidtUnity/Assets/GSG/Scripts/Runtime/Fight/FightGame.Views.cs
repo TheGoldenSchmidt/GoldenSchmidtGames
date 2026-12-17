@@ -20,9 +20,12 @@ namespace GSG.Fight
             public Seat seat;
             public Transform root, body, hand, prop, shieldRing, chargeRing, marker;
             public Figure figure;
-            public SkinnedMeshRenderer fist;
-            public int fistIndex;
-            public double blockedAt = -1000;
+            public CombatPose blend;
+            public bool linked;
+            public string reaction;
+            public double blockedAt, reactAt, contactAt, takeOff, landing;
+            public FightMotion swing;
+            public float swingWeight, aim;
             public string propKind = "", lastAct = "";
             public double lastActAt = -1, lastHitUntil, prevX, prevY, curX, curY;
             public Vector2 offset;
@@ -45,28 +48,9 @@ namespace GSG.Fight
         float shake, camHeight = 11f;
         Font titleFont;
 
-        // Share the action mapping with Web, sample the actual Unity clip's markers.
-        [System.Serializable] class Motion
-        {
-            public string act, clip;
-            public bool hold;
-            public void Play(Figure figure, double age)
-            {
-                var def = FightSim.Moves[act];
-                var anim = CombatClips.All[clip];
-                var hit = def.hits != null && def.hits.Length > 0 ? def.hits[0] : null;
-                double contact = hit == null ? 0 : hold ? hit.from : (hit.from + hit.to) / 2;
-                figure.Sample(anim.State, anim.Phase(age, def.ms, contact, hold));
-            }
-        }
-        [System.Serializable] class MotionList { public Motion[] moves, items; }
-        static MotionList library;
-        static MotionList Library => library ??= JsonUtility.FromJson<MotionList>(
-            Resources.Load<TextAsset>("GSG/FightMotion").text);
-        static Dictionary<string, Motion> motions, items;
-        static Dictionary<string, Motion> Motions => motions ??= Library.moves.ToDictionary(m => m.act);
-        static Dictionary<string, Motion> ItemMotions => items ??= Library.items.ToDictionary(m => m.act);
-        static readonly HashSet<string> Swings = new() { "sword1", "sword2", "sword3", "swordUp", "swordDash", "swordAir", "swordAirDown" };
+        static Dictionary<string, FightMotion> motions;
+        static Dictionary<string, FightMotion> Motions => motions ??= JsonUtility.FromJson<FightMotion.Catalog>(
+            Resources.Load<TextAsset>("GSG/FightMotion").text).Bind(CombatClips.All);
 
         static Vector3 W(double x, double y) => new Vector3((float)x, (float)y, 0f);
 
@@ -80,9 +64,7 @@ namespace GSG.Fight
                 v.body.SetParent(v.root, false);
                 v.body.localPosition = Vector3.down * Half;
                 v.figure = SpawnFigure(seat, v.body, FigureScale);
-                v.fist = v.figure.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                    .FirstOrDefault(r => r.sharedMesh && r.sharedMesh.GetBlendShapeIndex("Fist_R") >= 0);
-                if (v.fist) v.fistIndex = v.fist.sharedMesh.GetBlendShapeIndex("Fist_R");
+                v.blend = new CombatPose(v.figure, seat.figureId);
                 v.hand = v.figure.Hand;
                 var color = Palette.Player(seat.slot);
                 v.shieldRing = Part(v.root, "Schild", ring, Toon(Palette.Seesaw, 0f, 0f, Palette.Seesaw * 1.3f), Vector3.zero, Vector3.one, false).transform;
@@ -106,7 +88,7 @@ namespace GSG.Fight
             {
                 var v = views[i]; var b = sim.players[i];
                 v.prevX = v.curX = b.x; v.prevY = v.curY = b.y; v.offset = Vector2.zero;
-                v.yaw = b.face * 115f; v.lastAct = ""; v.lastActAt = -1; v.lastHitUntil = 0; v.spin = 0f; v.blockedAt = -1000;
+                ResetPose(v, b);
                 v.root.position = W(b.x, b.y + Half);
                 SetProp(v, "");
             }
@@ -134,36 +116,12 @@ namespace GSG.Fight
             v.stopUntil = Mathf.Max(v.stopUntil, until);
         }
 
-        void HitPose(int seat, bool big)
-        {
-            if (seat < 0) return;
-            var b = sim.players[seat];
-            views[seat].lastHitUntil = b.hitUntil;
-            views[seat].figure.Shot(b.ground < 0 ? "k_airHit" : big ? "k_hit" : (Random.value < 0.5f ? "k_hitLight" : "k_hitHead"), big ? 0.5f : 0.3f, 0.04f, big ? 1.2f : 1.4f);
-        }
-
-        void SetProp(View v, string kind)
-        {
-            // An admin figure swapped in after loading takes its stand-in's prop with it: hand it out again.
-            if (v.propKind == kind && (v.prop || kind == "")) return;
-            if (v.prop) Destroy(v.prop.gameObject);
-            v.prop = null; v.propKind = kind;
-            // Spell_Simple_Idle and Spell_Simple_Shoot cast with the left hand.
-            v.hand = kind == "wand" && v.figure.SpellHand ? v.figure.SpellHand : v.figure.Hand;
-            if (kind == "" || !v.hand) return;
-            v.prop = MakeItem(kind, v.hand);
-            float s = 1f / Mathf.Max(0.01f, v.hand.lossyScale.x);
-            v.prop.localScale = Vector3.one * s * (kind == "sword" ? 1f : kind == "blaster" ? 0.8f : kind == "wand" ? 0.9f : 0.5f);
-            // The long axis along the fist (the hand bone's z): blade, barrel and wand point where the clips aim.
-            v.prop.localRotation = Quaternion.Euler(kind == "blaster" ? 0f : 90f, 0f, kind == "blaster" ? 90f : 0f);
-            v.prop.localPosition = new Vector3(0.06f, 0.02f, 0f) * s;
-        }
-
         // ---- frame ------------------------------------------------------------------------------
 
         void Draw(float dt, float alpha)
         {
             double now = sim.time;
+            double poseTime = now + (trainingPaused || phase != Phase.Play ? 0 : alpha * FightSim.StepMs);
             for (int i = 0; i < views.Count; i++)
             {
                 var v = views[i]; var b = sim.players[i];
@@ -178,23 +136,34 @@ namespace GSG.Fight
                 if (!v.shown)
                 {
                     v.figure.gameObject.SetActive(true); v.marker.gameObject.SetActive(true); v.shown = true;
-                    v.prevX = v.curX; v.prevY = v.curY; v.offset = Vector2.zero; v.lastAct = "";
+                    v.prevX = v.curX; v.prevY = v.curY; v.offset = Vector2.zero;
+                    ResetPose(v, b);
                     Fx.Dust(W(b.x, b.y), Palette.Paper, 14);
                 }
                 // Between two rules steps; online plus the fading correction of the last snapshot.
                 double x = v.prevX + (v.curX - v.prevX) * alpha, y = v.prevY + (v.curY - v.prevY) * alpha;
                 v.offset *= Mathf.Exp(-14f * dt);
                 var pos = W(x, y + Half) + (Vector3)v.offset;
+                if (b.ledge != 0) pos = ClimbPosition(b, poseTime);
+                else if (v.lastAct == "climb" && b.ground >= 0)
+                {
+                    v.prevX = b.x; v.prevY = b.y; v.offset = Vector2.zero;
+                    pos = W(b.x, b.y + Half);
+                }
                 // Hit stop: the figure holds while the rules run on, then catches up over CatchUp seconds.
-                float since = Time.unscaledTime - v.stopUntil;
+                float since = trainingPaused ? CatchUp : Time.unscaledTime - v.stopUntil;
                 if (since < 0f) { v.root.position = v.holdPos; v.figure.Pause(); }
                 else
                 {
                     v.figure.Resume();
                     v.root.position = since < CatchUp ? Vector3.Lerp(v.holdPos, pos, since / CatchUp) : pos;
-                    Animate(v, b, now, dt);
+                    Animate(v, b, poseTime, dt);
+                    if (trainingPaused) v.figure.Pause();
                 }
-                SetProp(v, b.weapon);
+                v.blend.Restore();
+                bool pickingUp = b.act == "pickup" && poseTime - b.actAt < Motions["pickup"].ContactMs;
+                SetProp(v, pickingUp ? "" : b.weapon, b.act, b.ledge != 0);
+                if (since >= 0f && b.weapon == "blaster") Aim(v, b, sim.inputs[i]);
                 // Shield ring shrinks with the shield; charge ring grows while charging.
                 bool block = FightSim.IsGuard(b.act) || (b.act == "parry" && now - b.actAt < 160);
                 v.shieldRing.localPosition = Vector3.up * (b.act == "blockLow" ? -.32f : .32f);
@@ -219,74 +188,12 @@ namespace GSG.Fight
                 }
                 // Invulnerable (return, ledge, rolls): blinking, or a steady gold marker with reduced motion.
                 bool inv = FightSim.Invulnerable(b, now);
-                v.figure.SetVisible(!inv || Fx.Reduced || Mathf.Repeat(Time.time * 10f, 1f) > 0.35f);
+                v.figure.SetVisible(!inv || trainingPaused || Fx.Reduced || Mathf.Repeat(Time.time * 10f, 1f) > 0.35f);
                 v.marker.localScale = new Vector3(0.18f, 0.24f, 0.18f) * (inv && Fx.Reduced ? 1.4f : 1f);
             }
             DrawItems(dt);
             DrawShots(dt);
             DrawCamera(dt);
-        }
-
-        void Animate(View v, Brawler b, double now, float dt)
-        {
-            bool ground = b.ground >= 0, stunned = now < b.hitUntil;
-            // Swings whoosh at once. The pose below follows the simulation clock.
-            if (b.act != "" && (b.act != v.lastAct || b.actAt != v.lastActAt))
-            {
-                if (Hud.DebugInput && v.seat.isPlayer)
-                    Debug.Log($"[GSG] Kampf {b.act} → {(Motions.TryGetValue(b.act, out var motion) ? motion.clip : b.act)}");
-                if (Swings.Contains(b.act) || (Motions.ContainsKey(b.act) && FightSim.Moves[b.act].hits != null)) Sfx.Play("shove", views.IndexOf(v) == me ? 0.5f : 0.2f, Random.Range(1.2f, 1.5f));
-                if (b.act == "rakete" || b.act == "rempler") Fx.Dust(v.root.position, Palette.Door, 10);
-                if (b.act == "stampfLand") { Fx.Dust(W(b.x, b.y), Palette.IsleSand, 22); Shake(0.25f); Sfx.Play("thud", 0.8f, 0.8f); }
-                if (b.act == "roll" || b.act == "airDodge") Sfx.Play("dive", 0.3f, 1.4f);
-                v.yaw = b.face * 115f;
-            }
-            else if (b.act == "" && v.lastAct != "" && !stunned) v.figure.EndShot();
-            v.lastAct = b.act; v.lastActAt = b.actAt;
-            if (b.hitUntil > v.lastHitUntil + 1) HitPose(views.IndexOf(v), b.tumble);
-            // Landing and take-off.
-            if (ground && !v.wasGround) { v.figure.Squash(); Fx.Dust(W(b.x, b.y), Palette.Paper, 6); if (b.act == "" && !stunned) v.figure.Shot("k_land", .35f, .04f); }
-            else if (!ground && v.wasGround && b.vy > 5 && b.ledge == 0 && b.act == "") { v.figure.Shot("k_jumpStart", .3f, .04f); Sfx.Play("jump", views.IndexOf(v) == me ? 0.4f : 0.15f, 1f); }
-            v.wasGround = ground;
-            // Double jump: a flip from the ninja jump, a puff under the feet.
-            if (!ground && b.airJumps < v.airJumps) { v.figure.Shot("k_ninjaStart", 0.3f, 0.05f, 2.2f); Fx.Dust(W(b.x, b.y), Palette.Paper, 8); Sfx.Play("jump", views.IndexOf(v) == me ? 0.6f : 0.25f, 1.25f); }
-            v.airJumps = b.airJumps;
-
-            string loop; float speed = 1f;
-            if (b.ledge != 0) loop = "k_hang";
-            else if (b.act == "charge") loop = "k_charge";
-            else if (FightSim.IsGuard(b.act)) loop = b.act == "blockLow" ? "k_blockLow" : "k_blockHigh";
-            else if (b.act == "broken") loop = "k_dizzy";
-            else if (!ground) loop = stunned && b.tumble ? "k_ninjaAir" : "air";
-            else if (b.weapon == "" && !stunned && System.Math.Abs(b.vx) > .6 && System.Math.Abs(b.vx) < 3)
-                loop = b.face * b.vx > 0 ? "k_advance" : "k_retreat";
-            else if (System.Math.Abs(b.vx) > 0.6 && !stunned) { loop = System.Math.Abs(b.vx) > 5 ? "sprint" : "jog"; speed = Mathf.Clamp((float)System.Math.Abs(b.vx) / 6f, 0.7f, 1.4f); }
-            else loop = b.weapon == "sword" ? "k_swordIdle" : b.weapon == "blaster" ? "k_pistolIdle" : b.weapon == "wand" ? "k_spellIdle" : "k_fightIdle";
-            double age = now - b.actAt;
-            if (!stunned && Motions.TryGetValue(b.act, out var move))
-                move.Play(v.figure, age);
-            else if (!stunned && ItemMotions.TryGetValue(b.act, out var item))
-                v.figure.Sample("k_" + item.clip, (float)(age / FightSim.Moves[b.act].ms));
-            else if (FightSim.IsGuard(b.act) && now - v.blockedAt < 260 && v.blockedAt >= b.actAt)
-                v.figure.Sample(b.act == "blockLow" ? "k_blockLowHit" : "k_blockHit", (float)(now - v.blockedAt) / 260f);
-            else if (b.act == "roll" || b.act == "getup" || b.act == "landLag")
-            {
-                string state = b.act == "roll" ? "k_roll" : b.act == "getup" ? "k_getUp" : "k_land";
-                v.figure.Sample(state, (float)(age / FightSim.Moves[b.act].ms));
-            }
-            else if (b.act == "broken" && age < CombatClips.All["shieldBreak"].ms)
-                v.figure.Sample("k_shieldBreak", (float)age / CombatClips.All["shieldBreak"].ms);
-            else v.figure.Loop(loop, FightSim.IsGuard(b.act) ? .045f : .12f, speed);
-            if (v.fist) v.fist.SetBlendShapeWeight(v.fistIndex, b.weapon == "" && b.act != "sunPulse" && b.act != "sunQuake" ? 100f : 0f);
-
-            // Facing: turns quickly; tumbling spins in the picture plane.
-            float yaw = b.ledge != 0 ? b.face * 75f : b.face * 115f;
-            v.yaw = Mathf.MoveTowardsAngle(v.yaw, yaw, 900f * dt);
-            bool tumbling = stunned && b.tumble && !ground && !Fx.Reduced;
-            v.spin = tumbling ? v.spin - b.face * 620f * dt : Mathf.MoveTowardsAngle(v.spin, 0f, 900f * dt);
-            v.root.rotation = Quaternion.Euler(0f, 0f, v.spin) * Quaternion.Euler(0f, v.yaw, 0f);
-            v.figure.Tick(new Vector3((float)b.vx, 0f, 0f), dt);
-            if (tumbling && Random.value < dt * 20f) Fx.Dust(v.root.position, Palette.Paper, 1);
         }
 
         void DrawItems(float dt)

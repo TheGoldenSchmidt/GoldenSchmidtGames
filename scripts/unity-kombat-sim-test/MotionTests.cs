@@ -1,0 +1,64 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using GSG;
+using GSG.Kombat;
+
+static class MotionTests
+{
+    static void Check(bool ok, string id)
+    {
+        if (!ok) throw new InvalidOperationException("Golden-Kombat-Animation: " + id);
+    }
+
+    public static void Run()
+    {
+        var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "CombatClips.json"));
+        var clips = JsonDocument.Parse(json).RootElement.GetProperty("clips")
+            .Deserialize<CombatClip[]>(new JsonSerializerOptions { IncludeFields = true }).ToDictionary(c => c.id);
+        var all = KombatMotion.Bind(clips);
+        Check(KombatSim.Moves.Keys.Except(all.Keys).SequenceEqual(new[] { "fatality" }), "Zugliste");
+        int contacts = 0, chains = 0;
+        foreach (var (act, seq) in all)
+        {
+            var def = KombatSim.Moves[act];
+            Check(seq.Length == (def.hits?.Length ?? 1) && seq.Last().End == def.ms, act);
+            for (int i = 0; i < seq.Length; i++)
+            {
+                var m = seq[i];
+                Check(!string.IsNullOrEmpty(m.State) && (i == 0 || seq[i - 1].End == m.Start), act + " Abschnitt");
+                if (def.hits != null)
+                {
+                    var h = def.hits[i];
+                    Check(m.Start <= h.from && h.to <= m.End && h.from <= m.Contact && m.Contact <= h.to, act + " Fenster");
+                    Check(def.nextFrom == 0 || m.Contact <= def.nextFrom, act + " frühester Wechsel");
+                    Check(m.Peak > 0 && m.Peak < 1 && m.Phase(h.from, true, true) == m.Peak, act + " früher Treffer");
+                    contacts++;
+                }
+                foreach (bool linked in new[] { false, true })
+                {
+                    float last = -1;
+                    for (double t = m.Start; t <= m.End; t += 5)
+                    {
+                        float pose = m.Phase(t, linked, false);
+                        Check(float.IsFinite(pose) && pose >= last && pose >= 0 && pose <= 1, $"{act}/{i} bei {t} ms");
+                        if (m.Contact >= 0) Check(m.BlendAt(t) <= Math.Max(0, m.Contact - t), act + " Überblendung");
+                        last = pose;
+                    }
+                    if (m.Contact >= 0) Check(Math.Abs(m.Phase(m.Contact, linked, false) - m.Peak) < .00001, act + " Kontakt");
+                }
+            }
+            if (def.shotKind != null) Check(seq[0].Contact == def.shotAt, act + " Geschoss");
+            if (act.EndsWith("Throw")) Check(seq[0].Contact == KombatSim.ThrowAt, act + " Wurf");
+            foreach (var next in new[] { def.nextA, def.nextB }.Where(n => n != null))
+            {
+                Check(!KombatMotion.Follows(act, def.nextFrom - 1, next) && KombatMotion.Follows(act, def.nextFrom, next) &&
+                    !KombatMotion.Follows(act, def.ms, next), act + " → " + next);
+                chains++;
+            }
+        }
+        Check(all["gSchild"][0].Phase(KombatSim.ParryTo, false, false) == clips["parry"].peak, "Parade");
+        Console.WriteLine($"ok  {all.Count} Züge vor dem Finisher, {contacts} Nahkampfkontakte und {chains} Übergänge");
+    }
+}

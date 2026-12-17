@@ -8,18 +8,18 @@ Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Sp
 
 ## Ersatzanimationen in Unity
 
-Alle 41 Aktionen von Super Schulterkampf sind im Quellstand zugeordnet. 20 Einträge in `FightMotion.json` verwenden den Pilot, 14 verwenden vorhandene Waffen-, Gegenstands- oder Kletterclips. Die übrigen sieben Aktionen steuern Landung, Aufstehen, Aufladen, Rolle, hohe und tiefe Deckung sowie Blockbruch. Vier Bewegungen brauchen eine eigene Choreografie auf beiden Skeletten. Die Freigabe zur Erstellung steht aus.
+Alle 41 Aktionen von Super Schulterkampf sind im Quellstand zugeordnet. 20 Einträge in `FightMotion.json` verwenden den Pilot, 14 verwenden vorhandene Waffen-, Gegenstands- oder Kletterclips. Die übrigen sieben Aktionen steuern Landung, Aufstehen, Aufladen, Rolle, hohe und tiefe Deckung sowie Blockbruch. Für vier Bewegungen bleiben vorerst die vorhandenen Ersatzclips auf beiden Skeletten im Einsatz. Eigene Choreografien sind zurückgestellt.
 
 | Zug | Ersatz in Web und Unity | Befund |
 | --- | --- | --- |
 | `jabRun` | `punch` | Die Füße bleiben stehen, während der Körper in 175 ms um 70 cm vorrückt. |
-| `airUp` | `uppercut` | Der Kinnhaken beginnt und endet im Bodenstand. Die Luftfaust trifft nach vorn. |
+| `airUp` | `uppercut` | Unity nutzt die Bilder 3–14 des Kinnhakens, damit die Figur in der Luft keine Bodenhaltung einnimmt. |
 | `swordAir` | `sword1` | Der weite Bodenschritt passt nicht zum Flug. Es fehlt ein horizontaler Hieb mit angezogenen Beinen. |
-| `swordAirDown` | `hammer` | Der Holzschlag endet auf Rumpfhöhe. Auch der freie Luftschlag `airSlam` führt die Klinge nicht zuverlässig unter den Körper. |
+| `swordAirDown` | `hammer` | Der Holzschlag endet auf Rumpfhöhe. Unity richtet die Klinge während des Hiebs zum tiefen Trefferkreis aus. |
 
-Bei den sieben Schwertaktionen fehlen eigene Kontaktmarken. Für den Aufwärtsschlag zuerst den steigenden Teil der vorhandenen Schwertfolge prüfen. Bei Blaster und Wurf sind Richtung und Freigabe des Projektils noch mit der Hand abzugleichen. Die Zauberhaltung und der Zauber verwenden links die ausgestreckte Hand. Das Aufheben greift auf Tischhöhe. Die Armhöhe beim Aufnehmen vom Boden bleibt zu prüfen.
+Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken. Die Werte in `FightMotion.json` bezeichnen das erste, das treffende und das letzte Bild bei 30 Bildern pro Sekunde. Die Webansicht verwendet weiterhin die ursprüngliche Zeitaufteilung der Waffenclips. Der Zauberstab und der Trank sitzen links, der gemeinsame Wurf beginnt rechts. Das Aufheben greift auf Tischhöhe und bleibt bei Bodenobjekten ein Kompromiss.
 
-Für Golden Kombat bleiben fünf Prüfpositionen bis K09–K11 offen. Die Garde verwendet für die Hammerfaust `gFS` den Holzschlag und für den Fußfeger `gDT` den tiefen Tritt. Beide Würfe nutzen `throw` und `airHit`. Griff und Reaktion müssen bei 110 ms zusammenpassen. Die Garde wirft nach hinten, der Schattenklan nach vorn. Für den aktiven Kombo-Ausbruch `breaker` läuft bisher der erlittene Schildbruch. Ob beide Wurfrichtungen gemeinsame Rollen nutzen können, ist offen.
+Für Golden Kombat bleiben fünf Prüfpositionen bis K09–K11 offen. Die Garde verwendet für die Hammerfaust `gFS` den Holzschlag und für den Fußfeger `gDT` den tiefen Tritt. Beide Würfe nutzen `throw` und `airHit`. Unity legt die Wurfpose auf 110 ms. Die beiden Figuren haben weiterhin keine gemeinsamen Griffposen. Die Garde wirft nach hinten, der Schattenklan nach vorn. Für den aktiven Kombo-Ausbruch `breaker` läuft bisher der erlittene Schildbruch. Ob beide Wurfrichtungen gemeinsame Rollen nutzen können, ist offen.
 
 ## Bewegungsbedarf und Bestand
 
@@ -67,7 +67,9 @@ Unter **Lokal spielen → Allein mit Bots → Super Schulterkampf** eine Figur u
 
 ### Treffer und Darstellung
 
-Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/matches/schulterkampf.ts) und [FightSim.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs). [FightMotion.json](../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json) legt für [Web](../../src/matches/games/fightMotion.ts) und [Unity](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightGame.Views.cs) fest, welcher Clip zu welchem Zug gehört. Beide Ansichten lesen die Kontaktpose aus `CombatClips.json` und legen sie in die Mitte des Trefferfensters. Beim Stampfer wird die Kontaktpose ab Beginn des Fensters gehalten.
+Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/matches/schulterkampf.ts) und [FightSim.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs). [FightMotion.json](../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json) legt für [Web](../../src/matches/games/fightMotion.ts) und [Unity](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightMotion.cs) fest, welcher Clip zu welchem Zug gehört. Die Kontaktposen des Piloten stehen in `CombatClips.json`. Unity legt sie in die Fenstermitte, bei Ketten spätestens auf den frühesten erlaubten Wechsel. So erreichen die ersten Faustschläge ihre Streckung bei 125 ms und die ersten beiden Schwertschläge bei 150 ms. Trifft ein Schlag früher, hält der Trefferstopp bereits die Kontaktpose. Der Stampfer hält die Streckung ab Fensterbeginn bis zur Landung.
+
+Unity verwendet für Superschlag, Sonnenpuls und Sonnenbeben die Kontaktzeiten 320, 485 und 725 ms. Die Auslöser von Blaster (75 ms), Zauber (200 ms) sowie Bombe und Gegenstandswurf (je 150 ms) stammen aus der Geschosstabelle. Beim Trinken erreicht die Hand bei 800 ms die Einnahmepose.
 
 | Aktion | Dauer | Trefferfenster | Darstellung |
 | --- | ---: | --- | --- |

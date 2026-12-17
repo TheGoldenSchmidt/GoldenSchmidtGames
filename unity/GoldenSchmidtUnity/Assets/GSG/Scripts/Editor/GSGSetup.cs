@@ -413,19 +413,53 @@ namespace GSG.EditorTools
             var clips = AssetDatabase.LoadAllAssetsAtPath($"{Root}/Models/{file}.glb").OfType<AnimationClip>().ToDictionary(c => c.name);
             var states = sm.states.ToDictionary(s => s.state.name, s => s.state);
             foreach (var clip in CombatClips.All.Values) Bind(clip.State, clip.id, clip.ms);
-            Bind("k_spellIdle", "spellIdle");
+            // Sampled CC0 clips must keep their original length. Older controllers can still
+            // reference an obsolete sub-asset after a GLB reimport, so explicitly rebind them.
+            var catalog = JsonUtility.FromJson<Fight.FightMotion.Catalog>(Resources.Load<TextAsset>("GSG/FightMotion").text);
+            var motions = catalog.Bind(CombatClips.All);
+            var baseClips = file == "fight_anims" ? Clips() : clips;
+            foreach (var m in catalog.items.GroupBy(m => m.clip).Select(group => group.First()))
+                Bind(m.State, m.clip, m.frames * 1000f / 30f, m.clip == "climb" ? baseClips : clips);
+            Bind("k_slide", "slideStart", 25 * 1000f / 30f, baseClips);
+            foreach (var id in new[] { "pistolIdle", "swordIdle", "spellIdle", "hitHead", "ninjaStart", "ninjaAir" })
+                Bind("k_" + id, id);
+            var duel = Kombat.KombatMotion.Bind(CombatClips.All);
+            foreach (var name in motions.Values.Select(m => m.State).Concat(duel.Values.SelectMany(seq => seq.Select(m => m.State))))
+                if (!states.TryGetValue(name, out var state) || !state.motion)
+                    throw new System.InvalidOperationException($"{controller.name}: Kampfzustand fehlt: {name}");
             EditorUtility.SetDirty(controller);
 
-            void Bind(string name, string id, float ms = 0)
+            void Bind(string name, string id, float ms = 0, Dictionary<string, AnimationClip> source = null)
             {
-                if (!states.TryGetValue(name, out var state)) state = sm.AddState(name);
-                if (!clips.TryGetValue(id, out var motion) || motion.length <= 0 ||
+                if (!states.TryGetValue(name, out var state)) states[name] = state = sm.AddState(name);
+                if (!(source ?? clips).TryGetValue(id, out var motion) || motion.length <= 0 ||
                     (ms > 0 && Mathf.Abs(motion.length * 1000f - ms) > 2f))
                     throw new System.Exception($"{controller.name}: {name} erwartet {id} ({ms} ms)");
                 state.motion = motion;
                 state.speed = 1f;
                 EditorUtility.SetDirty(state);
             }
+        }
+
+        // A clip name alone is insufficient. glTFast binds transforms by full path from the animator.
+        static void ValidateCombatRig(string id)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Res}/Figures/{id}.prefab");
+            var animator = prefab.GetComponent<Figure>().animator;
+            var controller = (AnimatorController)animator.runtimeAnimatorController;
+            var states = controller.layers[0].stateMachine.states.Select(s => s.state)
+                .Where(s => s.name.StartsWith("k_") && s.name != "k_hang");
+            foreach (var state in states)
+            {
+                if (!(state.motion is AnimationClip clip) || clip.length <= 0)
+                    throw new System.InvalidOperationException($"{id}: {state.name} hat keinen Clip.");
+                var paths = AnimationUtility.GetCurveBindings(clip).Where(b => b.type == typeof(Transform))
+                    .Select(b => b.path).Where(path => path.Length > 0).Distinct().ToArray();
+                if (paths.Length == 0) throw new System.InvalidOperationException($"{id}: {state.name} hat keine Knochen.");
+                foreach (string path in paths)
+                    if (!animator.transform.Find(path)) throw new System.InvalidOperationException($"{id}: {state.name} findet {path} nicht.");
+            }
+            Debug.Log($"[GSG] {id}: {states.Count()} Kampfzustände mit gültigen Knochenpfaden.");
         }
 
         // Batch entry point. Regenerate the Sonnenschmied and update combat on all rigs.
@@ -461,6 +495,7 @@ namespace GSG.EditorTools
             if (skins.Length == 0 || skins.Any(s => !s.sharedMesh || s.sharedMaterials.Any(m => !m)))
                 throw new System.InvalidOperationException($"{SunId}: Mesh oder Material fehlt.");
 
+            foreach (string id in new[] { "rig_jonas", "rig_lena", "rig_max", SunId }) ValidateCombatRig(id);
             SetWebGLCodeOptimization("DiskSizeLTO");
             var report = BuildPipeline.BuildPlayer(scenes, "Builds/spiele", BuildTarget.WebGL, BuildOptions.None);
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)

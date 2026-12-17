@@ -64,6 +64,8 @@ const clips = entries.map((e, i) => {
   const contact = e.markers?.contact?.[0];
   return { id: e.id, ms: Math.round(seconds * 1000),
     ...(contact != null && { peak: +(contact / seconds).toFixed(6) }),
+    ...(e.markers?.ground != null && { ground: +(e.markers.ground / seconds).toFixed(6) }),
+    ...(e.chain && { linkIn: +(e.chain.in / seconds).toFixed(6), linkOut: +(e.chain.out / seconds).toFixed(6) }),
     ...(e.id === "superPunch" && { start: +(e.chain.in / seconds).toFixed(6) }) };
 });
 writeFileSync(`${OUT}/../Resources/GSG/CombatClips.json`, JSON.stringify({ clips }, null, 2) + "\n");

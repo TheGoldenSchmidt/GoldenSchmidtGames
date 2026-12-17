@@ -101,7 +101,7 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect(page.getByLabel("Trefferdaten")).toContainText("Schritt");
   // The hit view reaches Unity with every step: both bodies, and the partner's hit circles while he attacks.
   const unity = page.frames().find(f => f.url().includes("spiel=online"))!;
-  type HitView = { boxes: { kind: string }[]; circles: { kind: string }[] };
+  type HitView = { paused: boolean; boxes: { kind: string }[]; circles: { kind: string }[] };
   await unity.evaluate(() => window.addEventListener("message", e => {
     const payload = (e.data as { payload?: { type?: string } })?.payload;
     if (payload?.type === "debug") (window as unknown as { gsgHitView?: unknown }).gsgHitView = payload;
@@ -122,6 +122,15 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
     return stage(page).getAttribute("data-last");
   }, { timeout: 20000, intervals: [250] }).toMatch(/^du:/);
   await page.screenshot({ path: info.outputPath("schulterkampf-unity-training.png") });
+  // Unity receives the same pause state even when there are no new snapshots.
+  await (await openMenu(page)).getByRole("button", { name: "Pause" }).tap();
+  await expect.poll(async () => (await hitView())?.paused).toBe(true);
+  const paused = await time(page);
+  await (await openMenu(page)).getByRole("button", { name: "Einzelschritt" }).tap();
+  await expect.poll(() => time(page)).toBe(paused + 50);
+  await expect.poll(async () => (await hitView())?.paused).toBe(true);
+  await (await openMenu(page)).getByRole("button", { name: "Weiter", exact: true }).tap();
+  await expect.poll(async () => (await hitView())?.paused).toBe(false);
   // Switched off, Unity gets an empty hit view and the data panel goes; switched on again, both are back.
   await (await openMenu(page)).getByRole("button", { name: "Trefferbild aus" }).tap();
   await expect.poll(async () => (await hitView())?.boxes.length, { timeout: 10000 }).toBe(0);

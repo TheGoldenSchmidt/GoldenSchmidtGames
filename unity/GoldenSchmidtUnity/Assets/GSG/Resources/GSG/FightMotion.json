@@ -22,19 +22,19 @@
     {"act": "airDodge", "clip": "evade"}
   ],
   "items": [
-    {"act": "climb", "clip": "climb"},
-    {"act": "pickup", "clip": "pickUp"},
-    {"act": "throw", "clip": "throw"},
-    {"act": "sword1", "clip": "sword1"},
-    {"act": "sword2", "clip": "sword2"},
-    {"act": "sword3", "clip": "sword3"},
-    {"act": "swordUp", "clip": "swordAttack"},
-    {"act": "swordDash", "clip": "swordDash"},
-    {"act": "swordAir", "clip": "sword1"},
-    {"act": "swordAirDown", "clip": "hammer"},
-    {"act": "shoot", "clip": "pistolShoot"},
+    {"act": "climb", "clip": "climb", "first": 10, "last": 20, "frames": 20},
+    {"act": "pickup", "clip": "pickUp", "first": 2, "contact": 8, "last": 16, "frames": 25},
+    {"act": "throw", "clip": "throw", "first": 4, "contact": 11, "last": 25, "frames": 40, "shot": "thrown"},
+    {"act": "sword1", "clip": "sword1", "first": 0, "contact": 7, "last": 13, "frames": 13},
+    {"act": "sword2", "clip": "sword2", "first": 0, "contact": 7, "last": 16, "frames": 16},
+    {"act": "sword3", "clip": "sword3", "first": 11, "contact": 20, "last": 45, "frames": 60},
+    {"act": "swordUp", "clip": "swordAttack", "first": 19, "contact": 28, "last": 40, "frames": 46},
+    {"act": "swordDash", "clip": "swordDash", "first": 4, "contact": 9, "last": 23, "frames": 47},
+    {"act": "swordAir", "clip": "sword1", "first": 3, "contact": 7, "last": 11, "frames": 13},
+    {"act": "swordAirDown", "clip": "hammer", "first": 0, "contact": 6, "last": 18, "frames": 29},
+    {"act": "shoot", "clip": "pistolShoot", "first": 0, "contact": 1, "last": 16, "frames": 19, "shot": "bullet"},
     {"act": "reload", "clip": "pistolReload"},
-    {"act": "spell", "clip": "spellShoot"},
-    {"act": "drink", "clip": "drink"}
+    {"act": "spell", "clip": "spellShoot", "first": 0, "contact": 4, "last": 15, "frames": 15, "shot": "fireball"},
+    {"act": "drink", "clip": "drink", "first": 0, "contact": 28, "last": 40, "frames": 40}
   ]
 }

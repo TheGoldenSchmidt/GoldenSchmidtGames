@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { clips } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
-import { moves as fightMotion } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
+import { moves as fightMotion, items } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
 import { FIGHT_TABLES, contactGaps, fightDataProblems, goldenKombatMoves, schulterkampfMoves, type FightTables } from "../shared/matches/combat/catalog";
 import { MOVES as GK_MOVES } from "../shared/matches/goldenKombat";
 import { MOVES as SK_MOVES } from "../shared/matches/schulterkampf";
@@ -57,7 +57,13 @@ assert.deepEqual(gk.gK3.step, { from: 40, to: 200, vx: 2 });
 // Contact markers: web view and Unity put the hit pose on the same mark (FightMotion.json).
 const gaps = contactGaps(fightMotion.map(m => ({ ...m, ...clips.find(c => c.id === m.clip) })));
 assert.deepEqual(gaps.problems, [], "ungültige Kontaktmarken");
-// Known gap (K11): the sword attacks show their hit pose without an own marker; Golden Kombat has none yet.
+// The web renderer still uses the original item animations. Unity samples explicit weapon excerpts.
+const unity = contactGaps([
+  ...fightMotion.map(m => ({ ...m, ...clips.find(c => c.id === m.clip) })),
+  ...items.filter(m => m.frames && m.contact != null).map(m => ({ act: m.act, start: m.first! / m.frames!, peak: m.contact! / m.frames! }))
+]);
+assert.deepEqual(unity.problems, [], "ungültige Waffenmarken");
+assert.deepEqual(unity.schulterkampf, [], "Kontaktmarken in Unity");
 assert.deepEqual(gaps.schulterkampf, ["sword1", "sword2", "sword3", "swordUp", "swordDash", "swordAir", "swordAirDown"], "Lückenliste Schulterkampf geändert: Marken ergänzen oder Liste nachführen");
 
-console.log(`Kampfdaten erfolgreich: ${Object.keys(sk).length} Schulterkampf- und ${Object.keys(gk).length} Golden-Kombat-Züge im gemeinsamen Schema (Fenster, Ketten, Folgetreffer, Belegung, Fatalitys, Zugliste); ${planted.length} eingebaute Fehler erkannt; Kontaktmarken fehlen für ${gaps.schulterkampf.length} Schulterkampf-Angriffe (Schwert) und alle ${gaps.goldenkombat.length} Golden-Kombat-Angriffe (K11).`);
+console.log(`Kampfdaten erfolgreich: ${Object.keys(sk).length} Schulterkampf- und ${Object.keys(gk).length} Golden-Kombat-Züge im gemeinsamen Schema (Fenster, Ketten, Folgetreffer, Belegung, Fatalitys, Zugliste); ${planted.length} eingebaute Fehler erkannt; Unity mit allen Schulterkampf-Marken. In der bisherigen Web-Zuordnung fehlen Marken für ${gaps.schulterkampf.length} Schulterkampf-Angriffe (Schwert) und alle ${gaps.goldenkombat.length} Golden-Kombat-Angriffe (K11).`);

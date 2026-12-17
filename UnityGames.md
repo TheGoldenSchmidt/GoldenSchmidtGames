@@ -94,7 +94,7 @@ Eigene Meshes (Drehkörper, Hügel, Steine) brauchen UV-Koordinaten: `GSG/Toon` 
 
 - Umgebung **„GoldenSchmidtGames (Unity)“** verwenden; sie erlaubt die Unity-Hosts für CLI, Editor, Anmeldung, Lizenz und Pakete.
 - Unity CLI: Installskript von `https://unity.com/install.sh` herunterladen, lesen, dann ausführen (landet in `~/.local/bin`). Editor: `unity install 6000.6.10f1 --module webgl --yes` (≈ 5,8 GB, im Hintergrund starten).
-- Anmeldung: `unity auth login --insecure-storage` im Hintergrund starten, den ausgegebenen Link an die Person weitergeben. **Der Link gilt nur ca. 10 Minuten**; wer noch kein Konto hat, legt es vorher auf `https://id.unity.com` an und meldet sich dann. Es muss keine Adresse zurückkopiert werden. Danach `unity license activate --personal --accept-eula` – nur nach ausdrücklicher Zustimmung der Person zur Unity-Personal-EULA.
+- Anmeldung: `unity auth login --insecure-storage` im Hintergrund starten, den ausgegebenen Link an die Person weitergeben. **Unity CLI 1.3.0 wartet nur fünf Minuten auf die Anmeldung**; wer noch kein Konto hat, legt es vorher auf `https://id.unity.com` an und meldet sich dann. Es muss keine Adresse zurückkopiert werden. Danach `unity license activate --personal --accept-eula` – nur nach ausdrücklicher Zustimmung der Person zur Unity-Personal-EULA.
 - Editor ohne Bildschirm dauerhaft starten (mit Software-OpenGL für Aufnahmen):
 
   ```bash
@@ -107,9 +107,11 @@ Eigene Meshes (Drehkörper, Hügel, Steine) brauchen UV-Koordinaten: `GSG/Toon` 
 
 ## Kampfanimationen für Unity
 
-Der ausgelieferte WebGL-Stand ist U2c. Im Quellstand verwenden beide Kampfspiele die [Auswahl aus dem Pilot](docs/minigames/kampfanimationen-pilot.md#integrationshinweise-für-das-kampfsystem). Die Webansicht von Super Schulterkampf lädt dieselben GLBs über Vite. Die PWA hält die Pakete auch offline bereit. [Ersatzbewegungen und offene Kontaktmarken](docs/minigames/kampfanimationen.md#ersatzanimationen-in-unity) sind vor dem nächsten WebGL-Build zu prüfen.
+Der ausgelieferte WebGL-Stand ist U2c. Im Quellstand verwenden beide Kampfspiele die [Auswahl aus dem Pilot](docs/minigames/kampfanimationen-pilot.md#integrationshinweise-für-das-kampfsystem). Die Webansicht von Super Schulterkampf lädt dieselben GLBs über Vite. Die PWA hält die Pakete auch offline bereit. Vier [Ersatzbewegungen](docs/minigames/kampfanimationen.md#ersatzanimationen-in-unity) bleiben bestehen.
 
-`node scripts/assets/build-fight-anims.mjs` erzeugt beide Unity-Pakete und die Kontaktmarken. `npm run test:rules` vergleicht die Spuren mit der Galerie. Beim gemeinsamen Unity-Build aktualisiert `GSGSetup` die drei Animator-Controller. Die Sichtprüfung in den Spielszenen steht noch aus.
+`node scripts/assets/build-fight-anims.mjs` erzeugt beide Unity-Pakete und die Kontaktmarken. `npm run test:rules` vergleicht die Spuren mit der Galerie. Die C#-Tests beider Spiele prüfen die Zeitabbildung, frühe Komboübergänge und Geschossfreigaben zusammen mit den Regelspuren. Beim gemeinsamen Unity-Build aktualisiert `GSGSetup` die drei Animator-Controller und prüft die Knochenpfade der importierten Clips an Jonas, Lena, Max und Sonnenschmied. Die Sichtprüfung im neuen Player steht noch aus.
+
+Im Training übernehmen beide Unity-Szenen die lokalen Schritte direkt. Pause und Einzelschritt gelten auch bei ausgeschaltetem Trefferbild. In Raumpartien bleibt die Vorhersage aktiv. Die Überblendung zwischen Zügen und die [Kontaktzeiten](docs/minigames/kampfanimationen.md#treffer-und-darstellung) betreffen nur die Darstellung.
 
 ## Bauen und ausliefern
 

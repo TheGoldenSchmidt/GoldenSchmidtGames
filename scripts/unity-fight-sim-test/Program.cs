@@ -182,4 +182,5 @@ foreach (var (steps, act) in new[] { (2, "superPunch"), (10, "sunPulse"), (17, "
     sim.inputs[0] = default; sim.Advance();
     Check(sim.players[0].act == act, $"Spezial nach {steps * 50} ms → {act}");
 }
+MotionTests.Run();
 Console.WriteLine("Alle C#-Prüfungen bestanden.");

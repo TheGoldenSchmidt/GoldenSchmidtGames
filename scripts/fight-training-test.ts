@@ -11,6 +11,7 @@ import { circleTouchesBox, TRAINING_MODES, trainingModeAt, type TrainingMode } f
 import { hash } from "../shared/matches/types";
 import { MOVES, setFightDamage, SK, type FightGame } from "../shared/matches/schulterkampf";
 import { GK, setKombatValues, type KombatGame } from "../shared/matches/goldenKombat";
+import { unityGoldenKombatSnapshot, unitySchulterkampfSnapshot } from "../src/unityMatch";
 import { createTraining, PARTNER, setTrainingMode, setTrainingValue, trainingControl, trainingDebug, trainingStep, trainingValue, type TrainingGame } from "../src/matches/fightTraining";
 
 const ME = "dev";
@@ -44,6 +45,14 @@ function session(game: TrainingGame, mode: TrainingMode, factions?: Parameters<t
 // ---- normal matches are untouched ------------------------------------------------------------
 for (const id of ["schulterkampf", "schulterkampfvoll", "goldenkombat"] as const) {
   const s = createMatch(id, [{ id: "a", style: 0 }, { id: "b", style: 1, bot: true }], 1);
+  const snapshot = id === "goldenkombat" ? unityGoldenKombatSnapshot : unitySchulterkampfSnapshot;
+  ok(!("training" in snapshot(publicMatch(s, "a"))), `${id}: Unity behält die Vorhersage im Raum`);
+  if (id !== "schulterkampfvoll") {
+    const training = createTraining({ game: id, mode: "stehen", me: ME });
+    trainingStep(training);
+    const step = snapshot(publicMatch(training, ME));
+    ok(step.training === true && step.time === 50, `${id}: Unity übernimmt den einzelnen Trainingsschritt`);
+  }
   ok(!("training" in (s.game as object)) && !("training" in (publicMatch(s, "a").game as object)), `${id}: normale Partie ohne Training`);
 }
 assert.throws(() => setFightDamage(createMatch("schulterkampfvoll", [{ id: "a", style: 0 }, { id: "b", style: 1 }], 1) as any, "a", 50), /Nur im Training/); checks++;

@@ -28,7 +28,7 @@ namespace GSG.Kombat
         [Serializable] class SnapShot { public int id; public string kind, owner; public double x, y, vx, born; }
         [Serializable] class Snap
         {
-            public double time, phaseAt, roundStart; public int round, nextId; public bool done, decided, flawless;
+            public double time, phaseAt, roundStart; public int round, nextId; public bool training, done, decided, flawless;
             public string phase, roundWinner, roundEnd, winner, loser, finisher;
             public SnapFighter[] fighters; public SnapShot[] shots; public OnlineEvent[] events;
         }
@@ -39,7 +39,7 @@ namespace GSG.Kombat
         readonly List<Tap> taps = new();
         int sentA, sentB, sentN, baseA = -1, baseB, baseN, lastEvent = -1;
         /// <summary>Seconds a snapshot lags behind this device's input (measured from tap to the room counting it).</summary>
-        float lead = 0.12f;
+        float lead = 0.12f, receivedAt;
 
         // ---- own controls ----------------------------------------------------------------------
 
@@ -64,6 +64,7 @@ namespace GSG.Kombat
         {
             MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, false, now: true);
             if (kind == "n") MatchBridge.Command(value); else MatchBridge.Press(kind);
+            if (training) return;
             int number = kind == "a" ? ++sentA : kind == "b" ? ++sentB : ++sentN;
             taps.Add(new Tap { at = Time.unscaledTime, kind = kind, value = value, number = number, x = input.x, y = input.y, ha = input.ha });
             if (me >= 0) sim.Press(me, kind, value);
@@ -79,6 +80,8 @@ namespace GSG.Kombat
         void StepPrediction(float dt)
         {
             if (phase != Phase.Play || sim.done) { acc = 0f; return; }
+            // The local training already sends each 50 ms step. Only interpolate poses between steps.
+            if (training) { acc = trainingPaused ? 0f : Mathf.Min(StepTime, Time.unscaledTime - receivedAt); return; }
             acc += dt;
             int guard = 0;
             while (acc >= StepTime && guard++ < 4)
@@ -95,18 +98,20 @@ namespace GSG.Kombat
         {
             var snap = JsonUtility.FromJson<Snap>(json);
             if (snap?.fighters == null || snap.fighters.Length != views.Count) return;
+            training = snap.training;
+            receivedAt = Time.unscaledTime;
             var mine = me >= 0 ? snap.fighters[me] : null;
             if (mine != null) Acknowledge(mine);
             var drawn = views.Select(v => v.root.position).ToArray();
             Load(snap);
-            Predict(snap);
+            if (!training) Predict(snap);
             for (int i = 0; i < views.Count; i++)
             {
                 var v = views[i]; var b = sim.players[i];
                 var at = W(b.x, b.y + Half) + Vector3.down * v.sink;
                 var jump = (Vector2)(drawn[i] - at);
                 // Keep the picture continuous: the difference fades out (not across new rounds or teleports).
-                v.offset = built && jump.magnitude < 1.5f ? jump : Vector2.zero;
+                v.offset = !training && built && jump.magnitude < 1.5f ? jump : Vector2.zero;
                 v.prevX = v.curX = b.x; v.prevY = v.curY = b.y;
             }
             acc = 0f;

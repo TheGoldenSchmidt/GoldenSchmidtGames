@@ -93,8 +93,10 @@ function TrainingFight({ setup, name, renderer, onRenderer, onMode, onEnd }: { s
   }, [sim, paused]);
   // Unity's hit view: the shapes of the current step, or none when switched off. A message before the scene is up is dropped; the next step repeats it.
   useEffect(() => {
-    if (renderer === "unity") unityStage.post(debug ? unityHitView(trainingDebug(sim, me)) : { type: "debug", boxes: [], circles: [] });
-  }, [view, debug, renderer]);
+    if (renderer !== "unity") return;
+    const shapes = debug ? unityHitView(trainingDebug(sim, me)) : { type: "debug", boxes: [], circles: [] };
+    unityStage.post({ ...shapes, paused });
+  }, [view, debug, paused, renderer]);
   const control = (input: MatchInput) => { try { trainingControl(sim, me, input, ++seq.current); } catch { /* an invalid packet is dropped like in a room */ } };
   const party = useMemo(() => ({
     phase: "mini-play",

@@ -9,7 +9,7 @@ namespace GSG
     /// <summary>A hit circle of the hit view in field metres; <c>kind</c>: "hit" or "last".</summary>
     [Serializable] public class OnlineHitCircle { public float x, y, r; public string kind = ""; }
     /// <summary>Bridge message "debug" of the app's fight training: the rules' shapes at the current step (empty = off).</summary>
-    [Serializable] public class OnlineHitView { public OnlineHitBox[] boxes; public OnlineHitCircle[] circles; }
+    [Serializable] public class OnlineHitView { public bool paused; public OnlineHitBox[] boxes; public OnlineHitCircle[] circles; }
 
     /// <summary>A fight scene that draws the training's hit view.</summary>
     public interface IOnlineHitView

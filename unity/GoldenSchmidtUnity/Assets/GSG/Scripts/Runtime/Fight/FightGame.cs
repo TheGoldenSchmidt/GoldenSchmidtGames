@@ -25,9 +25,14 @@ namespace GSG.Fight
         bool built;
         string[] ids;
         HitView hitView;
+        bool training, trainingPaused;
 
         /// <summary>Fight training: the app's hit view in front of the figures (empty = off).</summary>
-        public void OnHitView(OnlineHitView view) => (hitView ??= new HitView()).Show(view);
+        public void OnHitView(OnlineHitView view)
+        {
+            trainingPaused = view.paused;
+            (hitView ??= new HitView()).Show(view);
+        }
 
         protected override string GameName => "Super Schulterkampf";
         protected override string Intro => "Angriff schlägt bis zu dreimal, seitlich mit einem Schritt. Oben + Angriff für den Kinnhaken, schräg oben und unten trittst du. Nach zwei Schlägen beendet seitlich die Folge mit dem Frontkick. Block schützt oben, unten + Block schützt tief, oben + Block pariert. Spezial im Stand für Superschlag, ab halber Ladung für Sonnenpuls, bei voller Ladung für Sonnenbeben.";
@@ -97,7 +102,7 @@ namespace GSG.Fight
                 }
                 if (sim.done) Finish();
             }
-            Draw(dt, Mathf.Clamp01(acc / StepTime));
+            Draw(trainingPaused ? 0f : dt, Mathf.Clamp01(acc / StepTime));
             UpdateHud();
         }
 
@@ -158,7 +163,7 @@ namespace GSG.Fight
                 case "parry": Fx.Sparks(point, Palette.Seesaw, feel.sparks); Fx.Glow(point, Palette.Paper, 6); Sfx.Play("click", 0.9f, 1.3f); Sfx.Play("chime", near ? 0.5f : 0.25f, 1.8f); break;
                 case "break": Fx.Shards(point, Palette.Seesaw, feel.sparks); Sfx.Play("break", 0.9f); break;
             }
-            if (kind == "hit" || kind == "bighit") HitPose(target, kind == "bighit");
+            ContactPose(target, by, cls, hit.move);
             if (feel.shake > 0) Shake((float)feel.shake * (near ? 1.4f : 1f));
             HoldPose(target, cls);
             HoldPose(by, cls);
@@ -177,7 +182,6 @@ namespace GSG.Fight
                 case "block":
                 case "break":
                     if (a < 0) break;
-                    if (kind == "block") views[a].blockedAt = sim.time;
                     Contact(kind, a, mine, at, hit);
                     if (kind == "break" && mine) hud.Toast("Schild gebrochen!", Palette.Warn, 1f);
                     break;

@@ -32,6 +32,16 @@ export async function checkUnityCombatClips() {
     for (const id of [...items.map(m => m.clip), "pistolIdle", "swordIdle", "spellIdle", "ninjaStart", "ninjaAir", "hitHead"]) {
       assert.ok(sources.some(c => c.name === id && c.duration > 0), rig + " / " + id);
     }
+    for (const m of items) {
+      if (!m.frames) continue;
+      const duration = sources.find(c => c.name === m.clip)!.duration;
+      assert.ok(Math.abs(m.frames / 30 - duration) < .001, rig + " / " + m.act + " Quelllänge");
+      assert.ok(m.first! >= 0 && m.first! < m.last! && m.last! <= m.frames, m.act);
+      if (m.act === "climb") assert.equal(m.first, 10, "Hängepose des Max-Rigs");
+      else assert.ok(m.first! < m.contact! && m.contact! < m.last!, m.act);
+    }
+    const slide = sources.find(c => c.name === "slideStart");
+    assert.ok(slide && Math.abs(slide.duration * 30 - 25) < .01, rig + " / Rutsche");
     for (const base of bases) {
       const { scene } = await model("public/models/" + base + ".glb");
       for (const c of pack) for (const t of c.tracks) {
@@ -57,6 +67,11 @@ export async function checkUnityCombatClips() {
         assert.equal(meta.ms, Math.round(actual.duration * 1000));
         const ref = variant ?? entry;
         if (ref.markers.contact) assert.ok(Math.abs(meta.peak! - ref.markers.contact[0].phase) < .001, id);
+        if (ref.chain) {
+          assert.ok(Math.abs(meta.linkIn! - ref.chain.in.phase) < .001, id + " Einstieg");
+          assert.ok(Math.abs(meta.linkOut! - ref.chain.out.phase) < .001, id + " Ausstieg");
+        }
+        if (ref.markers.ground) assert.ok(Math.abs(meta.ground! - ref.markers.ground.phase) < .001, id + " Boden");
         if (id === "superPunch") assert.ok(Math.abs(meta.start! - ref.chain.in.phase) < .001);
         visited.add(id);
       }
@@ -67,14 +82,16 @@ export async function checkUnityCombatClips() {
     assert.ok(ids.has(m.clip), m.act);
     if ("hits" in platform[m.act as keyof typeof platform]) assert.ok(clips.find(c => c.id === m.clip)?.peak !== undefined, m.act);
   }
-  const view = await readFile(root + "Scripts/Runtime/Kombat/KombatGame.Views.cs", "utf8");
+  const view = await readFile(root + "Scripts/Runtime/Kombat/KombatMotion.cs", "utf8");
   const strikes = new Map(Array.from(view.matchAll(/\["(\w+)"\] = new\[\] \{ ([^}]+) \}/g),
     m => [m[1], JSON.parse("[" + m[2] + "]") as string[]]));
   for (const [act, move] of Object.entries(duel)) {
-    if (!("hits" in move) || act === "gFS" || act === "sRutsch") continue;
+    if (!("hits" in move)) continue;
     const steps = strikes.get(act);
     assert.equal(steps?.length, move.hits.length, act);
-    for (const id of steps!) assert.ok(clips.find(c => c.id === id)?.peak, act + " / " + id);
+    if (act === "gFS") assert.deepEqual(steps, ["hammer"]);
+    else if (act === "sRutsch") assert.deepEqual(steps, ["slideStart"]);
+    else for (const id of steps!) assert.ok(clips.find(c => c.id === id)?.peak, act + " / " + id);
   }
   console.log("Unity-Kampfclips: beide Skelette, alle Pilotspuren und Kontaktmarken, Kampffolgen geprüft.");
 }
