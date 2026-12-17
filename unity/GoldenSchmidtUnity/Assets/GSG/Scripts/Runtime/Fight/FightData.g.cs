@@ -93,8 +93,9 @@ namespace GSG.Fight
         /// <summary>Frame data in ms (MOVES in the TypeScript rules).</summary>
         public static readonly Dictionary<string, MoveDef> Moves = new Dictionary<string, MoveDef>
         {
-            ["jab1"] = new MoveDef { ms = 300, hits = new[] { new HitBox(100, 175, 0.7, 1.2, 0.45, 3, 2.5, 0.02, 30) }, chain = "jab2", chainFrom = 125, weight = "light" },
-            ["jab2"] = new MoveDef { ms = 300, hits = new[] { new HitBox(100, 175, 0.7, 1.2, 0.45, 3, 3, 0.03, 35) }, chain = "jab3", chainFrom = 125, weight = "light" },
+            ["jab1"] = new MoveDef { ms = 300, hits = new[] { new HitBox(100, 175, 0.7, 1.2, 0.45, 3, 2.5, 0.02, 30) }, chain = "jab2", chainFrom = 125, finishUp = "up", finishDown = "down", weight = "light" },
+            ["jabRun"] = new MoveDef { ms = 300, hits = new[] { new HitBox(100, 175, 0.75, 1.2, 0.45, 3, 2.5, 0.02, 30) }, chain = "jab2", chainFrom = 125, finishUp = "up", finishDown = "down", step = new double[] { 0, 175, 4 }, weight = "light" },
+            ["jab2"] = new MoveDef { ms = 300, hits = new[] { new HitBox(100, 175, 0.7, 1.2, 0.45, 3, 3, 0.03, 35) }, chain = "jab3", chainFrom = 125, finishSide = "side", finishUp = "up", finishDown = "down", weight = "light" },
             ["jab3"] = new MoveDef { ms = 450, hits = new[] { new HitBox(125, 225, 0.8, 1.2, 0.55, 6, 5.5, 0.09, 40) }, weight = "medium" },
             ["side"] = new MoveDef { ms = 450, hits = new[] { new HitBox(150, 250, 0.9, 1.1, 0.55, 8, 5, 0.12, 38) }, step = new double[] { 0, 200, 3 }, weight = "medium" },
             ["up"] = new MoveDef { ms = 450, hits = new[] { new HitBox(125, 250, 0.3, 1.9, 0.65, 7, 6.5, 0.13, 88) }, weight = "medium" },

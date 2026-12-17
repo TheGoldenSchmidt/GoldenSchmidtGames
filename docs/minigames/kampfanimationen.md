@@ -2,7 +2,7 @@
 
 **42 Clips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
 
-Überarbeitete Fassungen von 42 Clips in zwei Stufen mit Kontaktmarken, zwei Kombos und zwei Folgen liegen als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) zur Abnahme bereit. Sie sind noch nicht im Spiel und lassen sich in der Galerie über **Kampf-Pilot öffnen** mit diesem Bestand vergleichen.
+Überarbeitete Fassungen von 42 Clips in zwei Stufen mit Kontaktmarken, zwei Kombos und zwei Folgen sind als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) abgenommen. Sie sind noch nicht im Spiel und lassen sich in der Galerie über **Kampf-Pilot öffnen** mit diesem Bestand vergleichen.
 
 Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben, Trefferfenster und Kontaktposen. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
 
@@ -38,9 +38,13 @@ Unter **Lokal spielen → Allein mit Bots → Super Schulterkampf** eine Figur u
 | Neutral | Bis zu drei Faustschläge hintereinander | Hohe Deckung | Superschlag, Sonnenpuls oder Sonnenbeben |
 | ↑ | Hoher Kinnhaken | Parade | Schulterrakete |
 | ↓ | Tiefer Kick | Tiefe Deckung | Stampfer |
-| ← oder → | Frontkick | Rolle | Rempler |
+| ← oder →, auch im Laufen | Schlag mit Schritt | Rolle | Rempler |
 | ↖ oder ↗ | Hoher Kick | Je nach Hauptrichtung | Je nach Hauptrichtung |
 | In der Luft | Sprungkick, mit ↑ Kinnhaken, mit ↓ Luftschlag | Ausweichen | Rempler, mit ↑ Rakete, mit ↓ Stampfer |
+
+**Faustkette.** Jeder weitere Angriff im Kettenfenster setzt die Kette fort: Schlag, Gerade, Haken. Der Stick wählt dabei den Abschluss: ↑ ergibt sofort den Kinnhaken, ↓ den tiefen Kick und seitlich nach der Geraden den Frontkick. Neutral oder seitlich davor läuft die Kette weiter; seitlich dreht die Figur zur Stickrichtung.
+
+**Richtungen.** Unter 35 % Stickausschlag gilt der Stick als neutral. Darüber entscheidet die stärkere Achse. Den hohen Kick gibt es nur ab halbem Ausschlag im Schrägbereich zwischen 35° und 55°, damit ein beim Laufen leicht angehobener Daumen beim Schlag mit Schritt bleibt. Wer Sprung und Angriff gleichzeitig drückt, springt zuerst und greift in der Luft an.
 
 **Deckung.** Beide Höhen schützen 450 ms und lassen sich mit einem Sprung verlassen. Der tiefe Kick, der Aufprall des Stampfers und das Sonnenbeben gehen unter der hohen Deckung durch. Kinnhaken, hoher Kick, Luftangriffe und Schulterrakete überwinden die tiefe Deckung. Die übrigen Treffer fangen beide ab. Die Parade schützt in den ersten 160 von 520 ms auf beiden Höhen ohne Schildverlust. Auf dünnen Plattformen lässt ↓ nach 180 ms durchfallen. Die Zeit davor reicht für ↓ und eine Aktion zusammen.
 
@@ -53,8 +57,9 @@ Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/ma
 | Aktion | Dauer | Trefferfenster | Darstellung |
 | --- | ---: | --- | --- |
 | `jab1`, `jab2` | je 300 | 100–175 | `punch`, `cross`, ab 125 ms verkettbar |
+| `jabRun` | 300 | 100–175 | `punch` mit Schritt nach vorn, ab 125 ms verkettbar |
 | `jab3` | 450 | 125–225 | `hook` |
-| `side` | 450 | 150–250 | `kickFront` |
+| `side` | 450 | 150–250 | `kickFront`, Abschluss nach `jab2` |
 | `up` | 450 | 125–250 | `uppercut` |
 | `down` | 550 | 180–300 | `kickLow` |
 | `kickHigh` | 580 | 230–340 | `kickHigh` |
@@ -70,7 +75,7 @@ Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/ma
 
 Weitere Übergänge sind Aufladen bis 800 ms, Block 450 ms, Blockbruch 1.400 ms, Rolle 400 ms, Ausweichen in der Luft 350 ms, Hochziehen 400 ms, Landeverzögerung 120 ms und Aufstehen 500 ms.
 
-**Trefferklassen:** Jeder Zug mit Trefferfenster und jedes Geschoss nennt in `schulterkampf.ts` eine Stärke (`weight`: `light`, `medium`, `heavy`); der Katalogtest meldet fehlende oder unbekannte. Leicht sind `jab1`, `jab2` und Kugeln, schwer die Abschlüsse und Sonderzüge (unter anderem `airDown`, `rempler`, `rakete`, `stampfer`, `superPunch`, die Sonnenzüge, `sword3` und Bomben), die übrigen mittel. Ein Treffer mit Rückstoß ab 15 (`bighit`) zählt immer als schwer. Block, Parade und Schildbruch sind eigene Klassen. Das Ereignis nennt das Ziel in `ids` und in `hit` Angreifer, Zug, Kontaktpunkt (nächster Punkt der Körperbox zur Mitte des Trefferkreises, auf cm gerundet) und Klasse. Die Rückmeldung je Klasse steht einmal in `HIT_FEEL` ([feedback.ts](../../shared/matches/combat/feedback.ts), für Unity als `FightSim.HitFeel` erzeugt):
+**Trefferklassen:** Jeder Zug mit Trefferfenster und jedes Geschoss nennt in `schulterkampf.ts` eine Stärke (`weight`: `light`, `medium`, `heavy`); der Katalogtest meldet fehlende oder unbekannte. Leicht sind `jab1`, `jabRun`, `jab2` und Kugeln, schwer die Abschlüsse und Sonderzüge (unter anderem `airDown`, `rempler`, `rakete`, `stampfer`, `superPunch`, die Sonnenzüge, `sword3` und Bomben), die übrigen mittel. Ein Treffer mit Rückstoß ab 15 (`bighit`) zählt immer als schwer. Block, Parade und Schildbruch sind eigene Klassen. Das Ereignis nennt das Ziel in `ids` und in `hit` Angreifer, Zug, Kontaktpunkt (nächster Punkt der Körperbox zur Mitte des Trefferkreises, auf cm gerundet) und Klasse. Die Rückmeldung je Klasse steht einmal in `HIT_FEEL` ([feedback.ts](../../shared/matches/combat/feedback.ts), für Unity als `FightSim.HitFeel` erzeugt):
 
 | Klasse | Posen-Stopp | Funken | Kamera |
 | --- | ---: | ---: | --- |
@@ -95,10 +100,12 @@ Beide Kampfspiele arbeiten die Tasten einer Figur in der Reihenfolge ab, in der 
 | An der Kante, keine Bewegung läuft | Spezial | Verfällt | `sk-kante-spezial` |
 | An der Kante, keine Bewegung läuft | Angriff, Ausweichen, Gegenstand | Hochklettern | `sk-kante-spezial` |
 | Trefferstarre oder hilflos nach der Rakete | jede | Wartet | `sk-trefferstarre`, `sk-rakete` |
-| Kettenschlag ab seinem Kettenfenster | Angriff ohne Richtung (mit Schwert auch seitlich) | Nächster Kettenschlag sofort, auch ins Leere | `sk-jab-kette`, `sk-kette-gepuffert`, `sk-kette-ins-leere`, `sk-schwert-kette` |
+| Faustschlag ab seinem Kettenfenster | Angriff mit ↑ oder ↓, nach der Geraden auch seitlich | Abschluss sofort: Kinnhaken, tiefer Kick oder Frontkick | `sk-kette-richtung`, `sk-frontkick-abschluss`, `sk-laufkette` |
+| Kettenschlag ab seinem Kettenfenster | Angriff ohne Richtung oder seitlich (mit Gegenstand nur ohne Richtung, mit Schwert auch seitlich) | Nächster Kettenschlag sofort, auch ins Leere | `sk-jab-kette`, `sk-kette-gepuffert`, `sk-kette-ins-leere`, `sk-laufkette`, `sk-schwert-kette` |
 | Hohe oder tiefe Deckung | Sprung | Deckung endet, Sprung im selben Teilschritt | `sk-sprung-aus-deckung` |
-| Jede andere laufende Bewegung | jede | Wartet auf ihr Ende | `sk-kette-gepuffert`, `sk-kette-richtung`, `sk-puffer-verfaellt` |
-| Frei | Angriff | Angriff nach Richtung, in der Luft Luftangriff, mit Gegenstand dessen Aktion; ein leerer Blaster ohne Magazin fällt weg | `sk-jab`, `sk-kinnhaken`, `sk-luft`, `sk-blaster`, `sk-blaster-leer` |
+| Jede andere laufende Bewegung | jede | Wartet auf ihr Ende | `sk-kette-gepuffert`, `sk-kette-ende-wartet`, `sk-puffer-verfaellt` |
+| Frei | Sprung und Angriff im selben Teilschritt | Erst Sprung, dann Luftangriff | `sk-sprung-vor-angriff` |
+| Frei | Angriff | Angriff nach Richtung, seitlich Schlag mit Schritt, in der Luft Luftangriff, mit Gegenstand dessen Aktion; ein leerer Blaster ohne Magazin fällt weg | `sk-jab`, `sk-laufschlag`, `sk-lauf-daumen`, `sk-kinnhaken`, `sk-luft`, `sk-blaster`, `sk-blaster-leer` |
 | Frei | Spezial | Aufladen; die Richtung beim Loslassen wählt die Attacke, die Rakete einmal je Flug | `sk-superschlag`, `sk-rempler`, `sk-rakete`, `sk-stampfer` |
 | Frei | Sprung | Am Boden Sprung, in der Luft ein Luftsprung je Flug | `sk-luftsprung` |
 | Frei | Ausweichen | Bis 900 ms nach Rolle, Parade oder Luftausweichen verfällt es. Sonst am Boden seitlich Rolle, mit ↑ Parade, sonst Deckung (nur mit Schild); in der Luft einmal je Flug | `sk-rolle`, `sk-parade`, `sk-block`, `sk-rolle-abklingzeit`, `sk-luftausweichen` |

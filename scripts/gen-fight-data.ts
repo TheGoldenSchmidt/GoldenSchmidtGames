@@ -80,12 +80,16 @@ function fightData() {
     return `new HitBox(${nums([h.from, h.to, h.x, h.y, h.r, h.dmg, h.base, h.grow, h.angle], where)}${h.radial ? ", true" : ""})`;
   };
   const moves = Object.entries(sk.MOVES).map(([act, d]): [string, string] => {
-    only(act, d, ["ms", "hits", "air", "charged", "chain", "chainFrom", "step", "inv", "weight"]);
+    only(act, d, ["ms", "hits", "air", "charged", "chain", "chainFrom", "finish", "step", "inv", "weight"]);
     const f = [`ms = ${num(d.ms, `${act}.ms`)}`];
     if (d.hits) f.push(`hits = new[] { ${d.hits.map((h, i) => hit(h, `${act}.hits[${i}]`)).join(", ")} }`);
     if (d.air) f.push("air = true");
     if (d.charged) f.push("charged = true");
     if (d.chain) f.push(`chain = ${str(d.chain)}`, `chainFrom = ${num(d.chainFrom!, `${act}.chainFrom`)}`);
+    if (d.finish) {
+      only(`${act}.finish`, d.finish, ["side", "up", "down"]);
+      for (const [dir, field] of [["side", "finishSide"], ["up", "finishUp"], ["down", "finishDown"]] as const) if (d.finish[dir]) f.push(`${field} = ${str(d.finish[dir]!)}`);
+    }
     if (d.step) { only(`${act}.step`, d.step, ["from", "to", "vx"]); f.push(`step = new double[] { ${nums([d.step.from, d.step.to, d.step.vx], `${act}.step`)} }`); }
     if (d.inv) f.push(`inv = new double[] { ${nums(d.inv, `${act}.inv`)} }`);
     if (d.weight) f.push(`weight = ${str(d.weight)}`);

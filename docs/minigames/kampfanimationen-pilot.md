@@ -1,12 +1,12 @@
 # Kampfanimationen-Pilot
 
-**Prototyp zur visuellen Abnahme, noch nicht im Spiel.** Zwei Stufen mit je 21 Clips für beide Skelettfamilien:
+**Abgenommener Prototyp, noch nicht im Spiel.** Zwei Stufen mit je 21 Clips für beide Skelettfamilien:
 - **Stufe 1:** Angriffe, Deckung und Treffer, dazu zwei Kombos.
 - **[Stufe 2](#stufe-2-bewegung-abwehr-reaktionen):** Bewegung, tiefe Abwehr, Tritte, Aufladen, Plattformangriffe, Niederschlag und Rundenende, dazu zwei Folgen.
 
 Die bisherigen Kampfpakete ([Kampfanimationen](kampfanimationen.md)) bleiben unverändert und dienen als Vergleich. Kein Spiel, keine Kampfregel und kein Unity-Build lädt die Pilotdateien.
 
-**Abnahme:** Beide Stufen liegen TheGoldenSchmidt zur visuellen Abnahme vor; eine Freigabe zur Übernahme ins Spiel gibt es noch nicht. Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
+**Abnahme:** TheGoldenSchmidt hat beide Stufen zur Übernahme ins Spiel freigegeben; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
 
 ## Vorschau öffnen
 

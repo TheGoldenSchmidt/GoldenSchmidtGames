@@ -37,7 +37,7 @@ Entscheidung „App rechnet, Unity zeigt“: Die Raumautorität rechnet wie bei 
 
 Für Super Schulterkampf und Golden Kombat zeichnet Unitys HUD die [Kampfsteuerung](docs/minigames/konzept.md#kampfsteuerung) wie die Web-Ansicht (`Hud.UseFightControls`, `AddFightAction`, Maße in CSS-px in `Common/FightControls.cs`). Das Panel skaliert mit der Bildschirmgröße linear zwischen Breite und Höhe (Referenz 420 × 860); quer gehalten ist eine Einheit größer als ein CSS-px. Die Kampfsteuerung rechnet deshalb mit der Canvas-Breite aus `GSG_CssWidth` (`GSGBridge.jslib`) um, damit die Tasten auf jedem Handy so groß sind wie im Web. Die Wahl des Handys kommt mit `setup` (`pad`, `size`), Änderungen im Spielmenü mit der Nachricht `controls`; die Testspiele lesen `?steuerung=stick|dpad&tasten=s|m|l`.
 
-Das **Kampftraining** (nur Admin/Entwicklung, `src/screens/FightTrainingScreen.tsx`) nutzt denselben Weg ohne Raum: Die TS-Regeln und der Trainingspartner laufen auf dem Handy, Unity zeichnet Super Schulterkampf oder Golden Kombat mit den gewählten Figuren; Körperboxen und Trefferkreise zeigt vorerst nur die Web-Darstellung.
+Das **Kampftraining** (nur Admin/Entwicklung, `src/screens/FightTrainingScreen.tsx`) nutzt denselben Weg ohne Raum: Die TS-Regeln und der Trainingspartner laufen auf dem Handy, Unity zeichnet Super Schulterkampf oder Golden Kombat mit den gewählten Figuren. Das Trefferbild (Körperboxen, aktive Trefferkreise, letzter Kontakt) schickt die App in jedem Schritt mit der Brückennachricht `debug` aus denselben Regeldaten wie das Web-Overlay (`unityHitView`); `Common/HitView.cs` zeichnet nur die Umrisse vor den Figuren, eine leere Nachricht blendet es aus.
 
 Erste Generation (klassische Arenen, Wippenwerk, Hook Wars, Chaos Run) wird nicht umgestellt.
 

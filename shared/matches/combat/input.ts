@@ -18,15 +18,23 @@ export const freshPresses = <Q extends { at: number }>(queue: readonly Q[], now:
 
 /**
  * Profile „Plattform“ (Super Schulterkampf): 0 neutral, 1 side, 2 up, 3 down. The stick's y points down
- * as on the devices; within 0.35 on both axes it is neutral, up and down need more than 0.5 on the
- * dominant axis, everything else is side.
+ * as on the devices; below 0.35 deflection it is neutral, otherwise the dominant axis wins (a tie counts
+ * as up or down), so a short push straight up is up and never side.
  */
 export function platformDir(x: number, y: number): 0 | 1 | 2 | 3 {
-  const up = -y;
-  if (Math.abs(x) < .35 && Math.abs(up) < .35) return 0;
-  if (up > .5 && up >= Math.abs(x)) return 2;
-  if (-up > .5 && -up >= Math.abs(x)) return 3;
-  return 1;
+  if (x * x + y * y < .35 * .35) return 0;
+  if (Math.abs(x) > Math.abs(y)) return 1;
+  return y < 0 ? 2 : 3;
+}
+
+/**
+ * The upward diagonal of profile „Plattform“ (high kick): at least 0.5 deflection between 35° and 55°
+ * above the horizontal (tan 35° ≈ 0.7002, tan 55° ≈ 1.4281; no trigonometry, so C# computes the same).
+ * A thumb that drifts upwards while running by less than 35° stays sideways.
+ */
+export function platformHigh(x: number, y: number) {
+  const up = -y, ax = Math.abs(x);
+  return x * x + y * y >= .5 * .5 && up >= ax * .7002 && up <= ax * 1.4281;
 }
 
 /** Directions of profile „Duell“, relative to the facing: 1 forward, 2 back, 3 down, 4 up. */

@@ -1,6 +1,6 @@
 # Kampfsystem-Masterplan (v0.2)
 
-**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), K04 ist umgesetzt (Web und Unity-Darstellung; Trefferbild in Unity mit U2c), K05 ist umgesetzt (Kampfsteuerung in Web und Unity mit Teilbuild U2a; Richtungsauflöser und Druckreihenfolge offen), K06 ist mit Teilbuild U2b umgesetzt (Trefferklassen und Rückmeldung in Web und Unity; Spieltest offen), als Nächstes U2c, dann K07. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), K04 ist umgesetzt (Web und Unity-Darstellung mit Trefferbild, Unity-Teil mit U2c), K05 ist umgesetzt (Kampfsteuerung in Web und Unity mit Teilbuild U2a; Richtungsauflöser, Druckreihenfolge und neue Angriffsbelegung B9 mit U2c), K06 ist mit Teilbuild U2b umgesetzt (Trefferklassen und Rückmeldung in Web und Unity; Spieltest offen), als Nächstes U2c, danach die Übernahme der abgenommenen Pilot-Animationen (B10) und K07. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
 **Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
 **Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
 
@@ -94,8 +94,8 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | K01 | Charakterisierung und Prüfharness | K00 | VERIFIED | A4 entschieden, F2 erteilt und umgesetzt | – | [#110](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/110); Prüfungen in `test:rules`, C#-Abgleich in CI; Befunde für K02 im [Paketstand](#k01--charakterisierung-und-prüfharness) |
 | K02 | Fairness und Eingabetransport | K01 | IMPLEMENTED_UNVERIFIED | A3 | U1 | [#113](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/113), [Paketstand](#k02--fairness-und-eingabetransport); U1 gebaut, zwei Handys offen |
 | K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | VERIFIED | – | U1 | [#113](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/113), [Paketstand](#k03--eine-datenquelle-und-gemeinsame-bausteine); Unity-Kompilierung mit U1 bestätigt |
-| K04 | Trainings- und Debugmodus (Entwickler) | K03 | IMPLEMENTED_UNVERIFIED | F1 erteilt | U2c | [#115](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/115), [Paketstand](#k04--trainings--und-debugmodus-nur-entwickler); Web und Unity-Darstellung umgesetzt, Trefferbild in Unity mit U2c, Handy offen |
-| K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | IMPLEMENTED_UNVERIFIED | A5, B1/B2 entschieden, B8 | U2a | [#118](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/118), [Paketstand](#k05--touch-eingabeschicht-super-schulterkampf-zuerst); Steuerung in Web und Unity, U2a gebaut, Richtungsauflöser mit U2c, Handy offen |
+| K04 | Trainings- und Debugmodus (Entwickler) | K03 | IMPLEMENTED_UNVERIFIED | F1 erteilt | U2c | [#115](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/115), [Paketstand](#k04--trainings--und-debugmodus-nur-entwickler); Web und Unity-Darstellung mit Trefferbild umgesetzt (Unity mit U2c), Handy offen |
+| K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | IMPLEMENTED_UNVERIFIED | A5, B1/B2 entschieden, B8 | U2a | [#118](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/118), [Paketstand](#k05--touch-eingabeschicht-super-schulterkampf-zuerst); Steuerung in Web und Unity, U2a gebaut, Richtungsauflöser und Belegung B9 mit U2c, Handy offen |
 | K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | IMPLEMENTED_UNVERIFIED | F1 erteilt; B4 entschieden, B3 offen | U2b | [#119](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/119), [Paketstand](#k06--vertical-slice-trefferqualität-super-schulterkampf); U2b gebaut, Spieltest 1 und Handy offen |
 | K07 | Super Schulterkampf vollständig | K06 | TODO | – | U3 | |
 | K08 | Steuerungsoptionen (D-Pad, Spiegelung, Größe) | K05 | TODO | B2 | U3 | |
@@ -108,7 +108,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | K15 | Geräte, Leistung, Spieltest-Abnahme | K07–K14 | TODO | C-Fragen | – | |
 | K16 | Umstellung, Doku, Aufräumen | K15, Freigabe | TODO | C4 | – | |
 
-Entschieden: A1–A6 ([Abschnitt 5.1](#51-zwingend-vor-der-implementierung)). Erteilt: F1–F3 ([Abschnitt 5.5](#55-freigaben-für-geschützte-bereiche)). Offen: B1–B8, C1–C10, F4–F6. Die Geräte-Baseline (K00, Schritt 5) ist auf Wunsch zurückgestellt.
+Entschieden: A1–A6 ([Abschnitt 5.1](#51-zwingend-vor-der-implementierung)). Erteilt: F1–F3 ([Abschnitt 5.5](#55-freigaben-für-geschützte-bereiche)). Entschieden außerdem B1, B2, B4, B9, B10. Offen: B3, B5–B8, C1–C10, F4–F6. Die Geräte-Baseline (K00, Schritt 5) ist auf Wunsch zurückgestellt.
 
 Baseline-Commit: `43a8424` (`main` mit #106), geprüft zusammen mit der Testkorrektur aus K00: Der Golden-Kombat-Webfall legt jetzt die Web-Variante fest (Testfehler, kein Spielfehler). Ergebnisse, Umgebung und die eine bekannte Zeitüberschreitung im Container stehen in der [Ist-Analyse](kampfsystem-audit.md#9-tests-und-abdeckung).
 
@@ -266,7 +266,8 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
   - Debugdaten liefern `fightDebug`/`kombatDebug` aus denselben Funktionen wie die Trefferprüfung (`bodyBox`, `activeHits`, `circleTouchesBox`).
   - Lokale Schleife ohne Raum in `src/screens/FightTrainingScreen.tsx`, nur für `canDevelop`; Einstieg in der [Kurzanleitung](geraetetest.md#schwerpunkte). Darstellung wählbar: **Unity** zeichnet wie im Raum (`UnityMatchHost`, Unitys HUD steuert, Figuren für beide Seiten wählbar), darüber das Datenfeld aus `combatDebugLines`; **Web** mit Trefferbild. Statt Schritt 2 (C#-Training in der Unity-Testansicht) rechnen dieselben TS-Regeln wie im Raum, Unity zeigt nur.
   - Prüfungen: `scripts/fight-training-test.ts` (in `test:rules`; normale Partien ohne Trainingsfeld, Partnerverhalten, Overlay gleich Regeldaten, Determinismus) und `tests/browser/fight-training.spec.ts`. `accounts.spec.ts` prüft, dass Spieler und Gäste keinen Einstieg sehen. Digests und C#-Abgleich sind unverändert.
-  - Offen: Körperboxen und Trefferkreise in Unity (`?debug=1`) mit U2c, Prüfung am Handy. Der Rundenzähler von Golden Kombat läuft im Training sichtbar weiter, beendet die Runde aber nicht.
+  - Trefferbild in Unity mit U2c: Die App schickt die Formen aus `fightDebug`/`kombatDebug` mit der Brückennachricht `debug`, Unity zeichnet sie nur (`HitView.cs`); ein URL-Schalter käme im dauerhaft geladenen Unity-Rahmen nicht an. Nachweis: `fight-training.spec.ts` (Formen kommen an, Aus und An).
+  - Offen: Prüfung am Handy. Der Rundenzähler von Golden Kombat läuft im Training sichtbar weiter, beendet die Runde aber nicht.
 
 ### K05 — Touch-Eingabeschicht (Super Schulterkampf zuerst)
 
@@ -292,7 +293,8 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
   - Einstellung pro Handy im Profil und im Spielmenü ⋯. Unity erhält sie mit `setup` und live mit der Brückennachricht `controls`: Der Unity-Rahmen im Raum bleibt dauerhaft geladen, ein URL-Parameter allein käme dort nie an (Testspiele: `?steuerung`, `?tasten`).
   - Web und Unity gleich (Teilbuild U2a: Unity-HUD); Loslassen bei Menü, Fenster- und App-Wechsel sowie bei geänderter Einstellung.
   - Nachweise: `fight-controls.spec.ts` (Maße, Abstände, Ecke, Totzone, Richtungen, Drehung im Hochformat, Größen, Speicherung, Profil), Kampffälle in `match-games.spec.ts`, `unity-match.spec.ts` und `fight-training.spec.ts` (Richtungstasten in Unity), `test:screens` (Richtungen, Totzone, Mindestgröße).
-  - Offen: Richtungsauflöser und Druckreihenfolge J vor A (Regeländerung, mit U2c), Hysterese-Anzeige, Handyprotokoll alt/neu.
+  - Regeländerung mit U2c: Richtungsauflöser im Profil „Plattform“ mit runder Totzone (0,35) und hohem Kick nur im Schrägbereich 35°–55° ab halbem Ausschlag (`platformDir`, `platformHigh`); Sprung vor Angriff bei gleichem Zeitstempel in der Modul-Warteschlange; Angriffsbelegung B9 mit Schlag mit Schritt (`jabRun`) und Abschlüssen je Richtung (`finish`), Bots setzen die Kette fort. Nachweise: neue Szenarien der Familien „angriff“, „kette“ und „eingabe“, Stickfälle in `fight-combat-test.ts`, C#-Abgleich mit erweitertem Stickraster.
+  - Offen: Hysterese-Anzeige, Handyprotokoll alt/neu.
 
 ### K06 — Vertical Slice Trefferqualität (Super Schulterkampf)
 
@@ -518,6 +520,8 @@ Alle sechs Punkte sind entschieden; jeweils wurde die Empfehlung übernommen.
 | B6 | Golden-Kombat-Matrix (K09) | Entwurf Anhang B / Änderungen | Entwurf prüfen und freigeben |
 | B7 | Golden-Kombat-Web (K11) | 2D behalten / 3D über `fightWorld.ts` | 3D, wenn Web-Leistung auf Handys reicht; sonst 2D |
 | B8 | Lage der Plätze X/Super (K05/K10) | Daumenbogen-Varianten | nach Handytest |
+| B9 | Angriffsbelegung Super Schulterkampf (K05) | A: Faust zuerst, Richtung wählt den Abschluss / B: Tritt nur im Stand / C: eigene Tritttaste | **entschieden: A.** Seitlich und im Laufen Schlag mit Schritt statt Frontkick; im Kettenfenster ↑ Kinnhaken, ↓ tiefer Kick, seitlich nach der Geraden Frontkick; hoher Kick nur im Schrägbereich 35°–55°. Kombos bleiben im Schulterkampf einfach; die Tiefe gehört zu Golden Kombat, das ebenfalls ohne Tritttaste auskommt (Anhang B). Stand: [Kampfanimationen](kampfanimationen.md#steuerung-ohne-gegenstand) |
+| B10 | Kampf-Pilot Stufe 1 und 2 übernehmen (K07/K12) | übernehmen / einzeln nachbessern | **entschieden:** als abgenommen übernehmen, Nacharbeit einzelner Clips danach möglich; eigener Unity-Build nach U2c |
 
 ### 5.3 Später anhand von Spieltests
 
@@ -607,7 +611,7 @@ Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Metho
 
 - Parallel möglich: K09 (reine Doku) ab M2; Clip-Inventar aus K12 jederzeit; Harness-Messungen aus K14 ab K01.
 - Kritischer Pfad: K00 → K01 → K02 → K03 → K05 → K06 → K07; Golden Kombat hängt zusätzlich an A2/K09.
-- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2a** = K05-Steuerung (gebaut), **U2b** = K06 (Trefferklassen, Trefferstopp, Effekte; gebaut), **U2c** = Richtungsauflöser aus K05 + Trefferbild in Unity (`?debug=1`) aus K04, **U3** = K07 + restliches K08, **U4** = K10 + K11 (+ Clips aus K12). U2c und U3 lassen sich zusammenlegen, wenn Eingabe und HUD vorher im Web ausreichend erprobt sind.
+- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2a** = K05-Steuerung (gebaut), **U2b** = K06 (Trefferklassen, Trefferstopp, Effekte; gebaut), **U2c** = Richtungsauflöser und Angriffsbelegung B9 aus K05 + Trefferbild in Unity aus K04, **U3** = K07 + restliches K08, **U4** = K10 + K11 (+ Clips aus K12). U2c und U3 lassen sich zusammenlegen, wenn Eingabe und HUD vorher im Web ausreichend erprobt sind.
 - Kein Merge während eines Spielabends; nach jedem Meilenstein Kurzbericht und Statusupdate.
 
 ## 9. Arbeitsprotokoll für Agenten

@@ -1,5 +1,5 @@
 import { byId, inWindow } from "./combat/contact";
-import { freshPresses, platformDir, queuePress } from "./combat/input";
+import { PRESS_MAX, freshPresses, platformDir, platformHigh, queuePress } from "./combat/input";
 import { contactPoint, type HitClass, type HitWeight } from "./combat/feedback";
 import { circleTouchesBox, movePhase, trainingModeAt, type Box, type Circle, type CombatDebug, type CombatTraining, type TrainingMode } from "./combat/training";
 import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
@@ -50,7 +50,7 @@ export const ITEM_NAMES: Record<ItemKind, string> = { sword: "Schwert", blaster:
 export const ITEM_AMMO: Record<ItemKind, [number, number]> = { sword: [0, 0], blaster: [6, 2], wand: [4, 0], bomb: [1, 0], potion: [1, 0] };
 export const ITEM_WEIGHT: Record<ItemKind, number> = { sword: 3, blaster: 3, wand: 2, bomb: 3, potion: 1 };
 
-export type Act = "" | "jab1" | "jab2" | "jab3" | "side" | "up" | "down" | "air" | "airUp" | "airDown" | "landLag" | "getup"
+export type Act = "" | "jab1" | "jabRun" | "jab2" | "jab3" | "side" | "up" | "down" | "air" | "airUp" | "airDown" | "landLag" | "getup"
   | "charge" | "rempler" | "rakete" | "stampfer" | "stampfLand"
   | "kickHigh" | "superPunch" | "sunPulse" | "sunQuake"
   | "roll" | "airDodge" | "block" | "blockLow" | "parry" | "broken" | "climb" | "pickup" | "throw"
@@ -63,8 +63,10 @@ export interface MoveDef {
   ms: number; hits?: HitBox[];
   /** An air move: landing cuts it short (landing lag). */
   air?: boolean;
-  /** Next move of a combo when A comes again from `chainFrom` ms on. */
+  /** Next move of a combo when A comes again from `chainFrom` ms on (stick neutral or sideways). */
   chain?: Act; chainFrom?: number;
+  /** On the ground, A with the stick sideways, up or down inside the chain window leaves the chain with this move. */
+  finish?: { side?: Act; up?: Act; down?: Act };
   /** Forward push along the facing between from…to ms (m/s). */
   step?: { from: number; to: number; vx: number };
   /** Invulnerable between from…to ms. */
@@ -77,8 +79,10 @@ export interface MoveDef {
 
 /** Frame data in ms. Damage in percent; launch speed = (base + grow × damage after the hit), angle in degrees along the facing. */
 export const MOVES: Record<Exclude<Act, "">, MoveDef> = {
-  jab1: { ms: 300, weight: "light", chain: "jab2", chainFrom: 125, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 2.5, grow: .02, angle: 30 }] },
-  jab2: { ms: 300, weight: "light", chain: "jab3", chainFrom: 125, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 3, grow: .03, angle: 35 }] },
+  jab1: { ms: 300, weight: "light", chain: "jab2", chainFrom: 125, finish: { up: "up", down: "down" }, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 2.5, grow: .02, angle: 30 }] },
+  // Attack while running (stick sideways): the jab with a step, so moving never turns a punch into a kick.
+  jabRun: { ms: 300, weight: "light", chain: "jab2", chainFrom: 125, finish: { up: "up", down: "down" }, step: { from: 0, to: 175, vx: 4 }, hits: [{ from: 100, to: 175, x: .75, y: 1.2, r: .45, dmg: 3, base: 2.5, grow: .02, angle: 30 }] },
+  jab2: { ms: 300, weight: "light", chain: "jab3", chainFrom: 125, finish: { side: "side", up: "up", down: "down" }, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 3, grow: .03, angle: 35 }] },
   jab3: { ms: 450, weight: "medium", hits: [{ from: 125, to: 225, x: .8, y: 1.2, r: .55, dmg: 6, base: 5.5, grow: .09, angle: 40 }] },
   side: { ms: 450, weight: "medium", step: { from: 0, to: 200, vx: 3 }, hits: [{ from: 150, to: 250, x: .9, y: 1.1, r: .55, dmg: 8, base: 5, grow: .12, angle: 38 }] },
   up: { ms: 450, weight: "medium", hits: [{ from: 125, to: 250, x: .3, y: 1.9, r: .65, dmg: 7, base: 6.5, grow: .13, angle: 88 }] },
@@ -214,7 +218,17 @@ function attackFor(me: Brawler, dir: number): Act {
   if (me.weapon === "bomb") return "throw";
   if (me.weapon === "potion") return "drink";
   if (air) return dir === 2 ? "airUp" : dir === 3 ? "airDown" : "air";
-  return dir === 2 ? "up" : dir === 3 ? "down" : dir === 1 ? "side" : "jab1";
+  return dir === 2 ? "up" : dir === 3 ? "down" : dir === 1 ? "jabRun" : "jab1";
+}
+
+/**
+ * A inside a chain window: neutral or sideways continues the chain; on the ground the stick sideways, up or
+ * down leaves it with the move's finisher (front kick, uppercut, low kick). With a sword only the chain.
+ */
+function comboNext(me: Brawler, def: MoveDef, dir: number): Act | undefined {
+  if (me.weapon) return dir === 0 || (dir === 1 && me.weapon === "sword") ? def.chain : undefined;
+  const finish = me.ground < 0 ? undefined : dir === 1 ? def.finish?.side : dir === 2 ? def.finish?.up : dir === 3 ? def.finish?.down : undefined;
+  return finish ?? (dir <= 1 ? def.chain : undefined);
 }
 
 /** Runs queued presses that fit the current state; others wait up to `SK.buffer` ms. */
@@ -231,9 +245,11 @@ function handleQueue(s: FightState, me: Brawler, now: number) {
       continue;
     }
     if (now < me.hitUntil || me.helpless) return;
-    // Combos: the next A inside the chain window continues the current move.
-    if (q.k === "a" && me.act && MOVES[me.act].chain && now - me.actAt >= MOVES[me.act].chainFrom!) {
-      if (dir === 0 || (dir === 1 && me.weapon === "sword")) { me.queue.shift(); startAct(me, MOVES[me.act].chain!, now); continue; }
+    // Combos: the next A inside the chain window continues the chain or finishes it by the stick.
+    const def = me.act ? MOVES[me.act] : undefined;
+    if (q.k === "a" && def?.chain && now - me.actAt >= def.chainFrom!) {
+      const next = comboNext(me, def, dir);
+      if (next) { me.queue.shift(); if (dir === 1 && !me.weapon) me.face = sign(q.x); startAct(me, next, now); continue; }
     }
     // Jump out of a block.
     if (q.k === "j" && isGuard(me.act)) endAct(me);
@@ -243,7 +259,7 @@ function handleQueue(s: FightState, me: Brawler, now: number) {
       if (me.ground >= 0) { me.ground = -1; me.vy = SK.jump; }
       else if (me.airJumps > 0) { me.airJumps--; me.vy = SK.airJump; me.vx = Math.abs(q.x) > .2 ? q.x * SK.air : me.vx * .5; emit(s, "airjump", "", [me.id]); }
     } else if (q.k === "a") {
-      const highKick = !me.weapon && me.ground >= 0 && q.y < -.5 && Math.abs(q.x) > .5;
+      const highKick = !me.weapon && me.ground >= 0 && platformHigh(q.x, q.y);
       if (dir === 1 || highKick) me.face = sign(q.x);
       const act = highKick ? "kickHigh" : attackFor(me, dir);
       if (act === "reload" && me.mags <= 0) { me.weapon = ""; me.ammo = 0; emit(s, "empty", "Blaster leer", [me.id]); continue; }
@@ -707,7 +723,12 @@ function press(s: FightState, p: MatchPlayer, kind: Press, _at: number, value: n
   const me = s.game.players[p.id];
   if (!me || p.gone || me.outAt >= 0 || s.game.endAt >= 0) return;
   const k = kind === "a" ? "a" : kind === "b" ? "b" : value === 1 ? "j" : value === 2 ? "d" : value === 3 ? "t" : undefined;
-  if (k) queuePress(me.queue, { k, x: p.input.x, y: p.input.y, at: s.time });
+  if (!k) return;
+  const queued: Queued = { k, x: p.input.x, y: p.input.y, at: s.time };
+  // Jump and attack or special in the same step: the jump goes first, so the attack happens in the air.
+  const before = k === "j" ? me.queue.findIndex(q => q.at === s.time && (q.k === "a" || q.k === "b")) : -1;
+  if (before >= 0) { if (me.queue.length < PRESS_MAX) me.queue.splice(before, 0, queued); }
+  else queuePress(me.queue, queued);
 }
 
 // ---- bots ------------------------------------------------------------------------------------
@@ -738,10 +759,22 @@ function botIntent(s: FightState, id: string): BotIntent {
     return { x };
   }
   if (g.training) return trainingIntent(s, me, g.training);
+  const combo = botCombo(s, me, roll);
+  if (combo) return combo;
   if (me.act || s.time < me.hitUntil) return {};
   // Presses only on the bot's own beat (every 200 ms), moving in between.
   const intent = botOnStage(s, me, roll), beat = (Math.floor(s.time / 50) + hash(id)) % 4 === 0;
   return beat || intent.hb ? intent : { x: intent.x, y: intent.y };
+}
+
+/** Inside a jab's chain window with a target in reach: on towards it, so the second jab ends with the front kick. */
+function botCombo(s: FightState, me: Brawler, roll: number): BotIntent | undefined {
+  const def = me.act ? MOVES[me.act] : undefined, t = s.time - me.actAt;
+  if (!def?.chain || me.weapon || t < def.chainFrom! || t >= def.chainFrom! + 50 || roll >= .6) return undefined;
+  const target = Object.values(s.game.players).filter(o => o.id !== me.id && alive(o))
+    .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+  if (!target || Math.abs(target.x - me.x) > 1.6 || Math.abs(target.y - me.y) > 1.2) return undefined;
+  return { x: sign(target.x - me.x), pressA: true };
 }
 
 /**
@@ -846,8 +879,8 @@ export function schulterkampfModule(id: string, lives: number, minutes: number):
     meta: {
       name: "Super Schulterkampf", seconds: minutes * 60 + 2, players: [2, 3, 4, 5, 6], hz: 20,
       instruction: `Hau die anderen aus der Arena: Je mehr Schaden jemand hat, desto weiter fliegt er. Jeder hat ${lives} Leben – wer zuletzt noch steht, gewinnt.`,
-      rules: `Plattformkampf von der Seite, Handy quer halten. Treffer erhöhen den Schaden in Prozent; je höher er ist, desto weiter fliegt man beim nächsten Treffer. Wer die Arena verlässt, verliert ein Leben (${lives} Leben) und kommt nach kurzer Zeit oben zurück. Ohne Gegenstand schlägst du mit Angriff bis zu dreimal. Oben gibt einen Kinnhaken, schräg oben einen hohen Kick, seitlich einen Frontkick und unten einen tiefen Kick. In der Luft trittst du im Sprung oder schlägst nach oben oder unten. Block schützt oben und mittig, unten + Block tief und mittig. Oben + Block pariert kurz beide Höhen. Seitlich rollst du, in der Luft weichst du aus. Spezial im Stand ohne Gegenstand für Superschlag, ab 0,4 s Sonnenpuls und bei voller Ladung (0,8 s) Sonnenbeben. Spezial mit Richtung für Rempler (seitlich), Rakete (oben) oder Stampfer (unten). Doppelsprung und die Rakete retten dich zur Kante. Waffen fallen vom Himmel: Schwert, Blaster (6 Schuss, nachladen), Zauberstab, Wurfbombe und Kräutertrank (−${SK.heal} %). „Aufheben“ nimmt sie auf, mit Waffe wirft es sie. Wer zuletzt noch Leben hat, gewinnt; nach ${minutes} Minuten entscheiden Leben, dann weniger Schaden.`,
-      controls: "Angriff + ↑ Kinnhaken, ↗ hoher Kick, → Frontkick, ↓ tiefer Kick · Block + ↓ tief, ↑ Parade, → Rolle · Spezial halten · Sprung · Aufheben/Werfen.",
+      rules: `Plattformkampf von der Seite, Handy quer halten. Treffer erhöhen den Schaden in Prozent; je höher er ist, desto weiter fliegt man beim nächsten Treffer. Wer die Arena verlässt, verliert ein Leben (${lives} Leben) und kommt nach kurzer Zeit oben zurück. Ohne Gegenstand schlägst du mit Angriff bis zu dreimal, seitlich und im Laufen mit einem Schritt nach vorn. Oben gibt einen Kinnhaken, schräg oben einen hohen Kick und unten einen tiefen Kick. In der Schlagfolge beendet oben den Angriff mit dem Kinnhaken, unten mit dem tiefen Kick und seitlich nach dem zweiten Schlag mit dem Frontkick. In der Luft trittst du im Sprung oder schlägst nach oben oder unten. Block schützt oben und mittig, unten + Block tief und mittig. Oben + Block pariert kurz beide Höhen. Seitlich rollst du, in der Luft weichst du aus. Spezial im Stand ohne Gegenstand für Superschlag, ab 0,4 s Sonnenpuls und bei voller Ladung (0,8 s) Sonnenbeben. Spezial mit Richtung für Rempler (seitlich), Rakete (oben) oder Stampfer (unten). Doppelsprung und die Rakete retten dich zur Kante. Waffen fallen vom Himmel: Schwert, Blaster (6 Schuss, nachladen), Zauberstab, Wurfbombe und Kräutertrank (−${SK.heal} %). „Aufheben“ nimmt sie auf, mit Waffe wirft es sie. Wer zuletzt noch Leben hat, gewinnt; nach ${minutes} Minuten entscheiden Leben, dann weniger Schaden.`,
+      controls: "Angriff bis zu 3×, → mit Schritt · Angriff + ↑ Kinnhaken, ↗ hoher Kick, ↓ tiefer Kick · 2 Schläge, dann → Frontkick · Block + ↓ tief, ↑ Parade, → Rolle · Spezial halten · Sprung · Aufheben/Werfen.",
       look: { icon: "💥", action: "Hauen, aufladen, rausrempeln", hint: "Angriff + ↑ Kinnhaken · Block + ↓ tief · Spezial halten", goal: `Als Letzter mit Leben (${lives})` }
     },
     create(s) {

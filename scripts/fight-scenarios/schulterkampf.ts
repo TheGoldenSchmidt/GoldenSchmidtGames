@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { matchStandings } from "../../shared/matches/framework";
 import { MOVES, SK } from "../../shared/matches/schulterkampf";
-import { DOWN, LEFT, RIGHT, UP, UP_RIGHT, actsOf, command, eventsOf, final, hold, least, most, series, tapA, tapB } from "./helpers";
+import { DOWN, LEFT, RIGHT, UP, UP_LEFT, UP_RIGHT, actsOf, command, eventsOf, final, hold, least, most, series, tapA, tapB } from "./helpers";
 import type { PutValue, Scenario } from "./runner";
 
 const JUMP = 1, DODGE = 2, ITEM = 3;
@@ -18,8 +18,10 @@ export const SCHULTERKAMPF_SCENARIOS: Scenario[] = [
     check: r => { assert.deepEqual(actsOf(r, 0), ["jab1"]); assert.equal(final(r, 1).dmg, 3); assert.equal(eventsOf(r, "hit", 1).length, 1); } }),
   sk({ id: "sk-kinnhaken", family: "angriff", title: "Angriff oben: Kinnhaken schleudert hoch", put: at(0, .9), cues: [tapA(0, 0, UP)], ms: 500,
     check: r => { assert.deepEqual(actsOf(r, 0), ["up"]); assert.equal(final(r, 1).dmg, 7); assert.ok(most(r, 1, "vy") > 6, "steil nach oben"); } }),
-  sk({ id: "sk-frontkick", family: "angriff", title: "Angriff seitlich: Frontkick mit Schritt", put: at(0, 1.2), cues: [tapA(0, 0, RIGHT)], ms: 500,
-    check: r => { assert.deepEqual(actsOf(r, 0), ["side"]); assert.equal(final(r, 1).dmg, 8); } }),
+  sk({ id: "sk-laufschlag", family: "angriff", title: "Angriff seitlich (auch im Laufen): Schlag mit Schritt, kein Tritt", put: at(0, 1.2), cues: [tapA(0, 0, RIGHT)], ms: 500,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["jabRun"]); assert.equal(final(r, 1).dmg, 3); assert.ok(final(r, 0).x > .3, "Schritt nach vorn"); } }),
+  sk({ id: "sk-lauf-daumen", family: "angriff", title: "Laufen mit leicht angehobenem Daumen: weiter Schlag mit Schritt, kein hoher Kick", put: at(0, 1.2), cues: [tapA(0, 0, { x: .95, y: -.3 })], ms: 500,
+    check: r => assert.deepEqual(actsOf(r, 0), ["jabRun"]) }),
   sk({ id: "sk-tiefer-kick", family: "angriff", title: "Angriff unten: tiefer Kick", put: at(0, .9), cues: [tapA(0, 0, DOWN)], ms: 600,
     check: r => { assert.deepEqual(actsOf(r, 0), ["down"]); assert.equal(final(r, 1).dmg, 7); } }),
   sk({ id: "sk-hoher-kick", family: "angriff", title: "Angriff schräg oben: hoher Kick", put: at(0, .9), cues: [tapA(0, 0, UP_RIGHT)], ms: 650,
@@ -36,6 +38,10 @@ export const SCHULTERKAMPF_SCENARIOS: Scenario[] = [
     check: r => { assert.deepEqual(actsOf(r, 0), ["jab1", "jab2", "jab3"]); assert.equal(final(r, 1).dmg, 12); } }),
   sk({ id: "sk-jab-kette-reichweite", family: "kette", title: "Aus 1 m verfehlt der dritte Schlag: der Rückstoß trägt aus der Reichweite", put: at(0, 1), cues: [tapA(0, 0), tapA(150, 0), tapA(300, 0)], ms: 800,
     check: r => { assert.deepEqual(actsOf(r, 0), ["jab1", "jab2", "jab3"]); assert.equal(final(r, 1).dmg, 6); } }),
+  sk({ id: "sk-frontkick-abschluss", family: "kette", title: "Schlag, Schlag, seitlich: Frontkick als Abschluss", put: at(0, .9), cues: [tapA(0, 0), tapA(150, 0), tapA(300, 0, RIGHT)], ms: 900,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["jab1", "jab2", "side"]); assert.equal(eventsOf(r, "hit", 1).at(-1)?.hit?.move, "side"); } }),
+  sk({ id: "sk-laufkette", family: "kette", title: "Im Laufen dreimal Angriff: Laufschlag, Gerade, Frontkick", put: at(0, 1.4), cues: [tapA(0, 0, RIGHT), tapA(150, 0, RIGHT), tapA(300, 0, RIGHT)], ms: 900,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["jabRun", "jab2", "side"]); assert.ok(final(r, 1).dmg >= 11, `Schaden ${final(r, 1).dmg}`); } }),
   sk({ id: "sk-kette-gepuffert", family: "kette", title: "Zu früher zweiter Schlag wartet im Puffer", put: at(0, 1), cues: [tapA(0, 0), tapA(50, 0)], ms: 600,
     check: r => assert.deepEqual(actsOf(r, 0), ["jab1", "jab2"]) }),
   sk({ id: "sk-kette-zu-spaet", family: "kette", title: "Nach dem Ende beginnt die Kette neu", put: alone({}), cues: [tapA(0, 0), tapA(350, 0)], ms: 800,
@@ -139,14 +145,22 @@ export const SCHULTERKAMPF_SCENARIOS: Scenario[] = [
   // ---- Eingaben: wann eine Eingabe greift, wartet oder verfällt (Tabelle in docs/minigames/kampfanimationen.md)
   sk({ id: "sk-kette-ins-leere", family: "eingabe", title: "Die Kette läuft auch ins Leere weiter", put: alone({}), cues: [tapA(0, 0), tapA(150, 0), tapA(300, 0)], ms: 900,
     check: r => { assert.deepEqual(actsOf(r, 0), ["jab1", "jab2", "jab3"]); assert.equal(eventsOf(r, "hit").length, 0); } }),
-  sk({ id: "sk-kette-richtung", family: "eingabe", title: "Ein Angriff mit Richtung setzt die Kette nicht fort, er folgt nach dem Schlag", put: alone({}), cues: [tapA(0, 0), tapA(150, 0, UP)], ms: 900,
+  sk({ id: "sk-kette-richtung", family: "eingabe", title: "Angriff mit ↑ oder ↓ im Kettenfenster: Abschluss sofort", put: alone({}), cues: [tapA(0, 0), tapA(150, 0, UP)], ms: 900,
     check: r => {
       assert.deepEqual(actsOf(r, 0), ["jab1", "up"]);
       const jab = series(r, 0).find(me => me.act === "jab1"), up = series(r, 0).find(me => me.act === "up");
-      assert.equal(up.actAt - jab.actAt, MOVES.jab1.ms, "erst nach dem Schlag");
+      assert.ok(up.actAt - jab.actAt < MOVES.jab1.ms, "noch während des Schlags");
     } }),
-  sk({ id: "sk-puffer-verfaellt", family: "eingabe", title: "Eine Eingabe wartet höchstens 200 ms, dann verfällt sie", put: alone({}), cues: [tapA(0, 0), tapA(50, 0, UP)], ms: 900,
+  sk({ id: "sk-kette-ende-wartet", family: "eingabe", title: "Nach dem letzten Kettenschlag wartet ein Angriff auf dessen Ende", put: alone({}), cues: [tapA(0, 0), tapA(150, 0), tapA(300, 0), tapA(600, 0, UP)], ms: 1300,
+    check: r => {
+      assert.deepEqual(actsOf(r, 0), ["jab1", "jab2", "jab3", "up"]);
+      const jab = series(r, 0).find(me => me.act === "jab3"), up = series(r, 0).find(me => me.act === "up");
+      assert.equal(up.actAt - jab.actAt, MOVES.jab3.ms, "erst nach dem Schlag");
+    } }),
+  sk({ id: "sk-puffer-verfaellt", family: "eingabe", title: "Eine Eingabe wartet höchstens 200 ms, dann verfällt sie", put: alone({}), cues: [tapA(0, 0), tapB(50, 0)], ms: 900,
     check: r => assert.deepEqual(actsOf(r, 0), ["jab1"]) }),
+  sk({ id: "sk-sprung-vor-angriff", family: "eingabe", title: "Sprung und Angriff im selben Schritt: erst der Sprung, dann der Luftangriff", put: alone({}), cues: [{ t: 0, p: 0, tap: { a: 1, cmd: [JUMP] } }], ms: 700,
+    check: r => { assert.equal(actsOf(r, 0)[0], "air"); assert.ok(most(r, 0, "y") > SK.stage.top + 1, "in der Luft"); } }),
   sk({ id: "sk-trefferstarre", family: "eingabe", title: "In der Trefferstarre wartet ein Angriff und folgt danach", put: at(0, .9), cues: [tapA(0, 0), tapA(250, 1)], ms: 800,
     check: r => {
       const jab = series(r, 1).find(me => me.act === "jab1");
@@ -179,7 +193,7 @@ export const SCHULTERKAMPF_SCENARIOS: Scenario[] = [
       assert.equal(final(r, 0).dealt + final(r, 2).dealt, 6);
     } }),
   sk({ id: "sk-doppel-aus", family: "gleichzeitig", title: "Beide fliegen zugleich mit dem letzten Leben hinaus: kein Sieger", game: "schulterkampf",
-    put: at(-.6, .6, { dmg: 150, lives: 1 }, { dmg: 150, lives: 1 }), cues: [tapA(0, 0, RIGHT), tapA(0, 1, LEFT)], ms: 4000,
+    put: at(-.6, .6, { dmg: 150, lives: 1 }, { dmg: 150, lives: 1 }), cues: [tapA(0, 0, UP_RIGHT), tapA(0, 1, UP_LEFT)], ms: 5000,
     check: r => {
       assert.ok(final(r, 0).outAt >= 0 && final(r, 0).outAt === final(r, 1).outAt, "im selben Schritt ausgeschieden");
       assert.equal(r.s.game.winner, undefined); assert.ok(r.s.done); assert.equal(eventsOf(r, "win").length, 0);

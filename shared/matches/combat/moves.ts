@@ -33,6 +33,8 @@ export interface CombatMove {
   hits: readonly CombatHit[];
   /** Follow-up by button (`a`, `b`) when pressed from `from` ms on; Super Schulterkampf chains continue on `a`. */
   next?: { a?: MoveId; b?: MoveId; from: number };
+  /** Super Schulterkampf: inside the chain window, A with the stick sideways, up or down finishes with this move. */
+  finish?: { side?: MoveId; up?: MoveId; down?: MoveId };
   /** Forward push between `from` and `to` ms at `vx` m/s. */
   step?: { from: number; to: number; vx: number };
   /** Invulnerable in `[from, to)` ms. */
