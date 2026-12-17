@@ -7,7 +7,8 @@ export const FIGHT_CLIPS = {
   LayToIdle: "getUp", Hit_Head: "hitHead", PickUp_Table: "pickUp", OverhandThrow: "throw", Consume: "drink",
   Sword_Regular_A: "sword1", Sword_Regular_B: "sword2", Sword_Regular_C: "sword3", Sword_Attack: "swordAttack",
   Sword_Dash: "swordDash", Sword_Idle: "swordIdle", Sword_Block: "swordBlock",
-  Pistol_Idle_Loop: "pistolIdle", Pistol_Shoot: "pistolShoot", Pistol_Reload: "pistolReload", Spell_Simple_Shoot: "spellShoot"
+  Pistol_Idle_Loop: "pistolIdle", Pistol_Shoot: "pistolShoot", Pistol_Reload: "pistolReload", Spell_Simple_Shoot: "spellShoot",
+  Spell_Simple_Idle_Loop: "spellIdle"
 };
 /** Keys at most every 50 ms (first and last kept), as in anims.glb. */
 export function thinKeys(track) {
@@ -20,8 +21,11 @@ export function thinKeys(track) {
 }
 /** Body rotations plus root/pelvis position, no finger tips or leaf bones (as anims.glb). */
 const skip = bone => /(index|middle|ring|pinky|thumb)_0[2-4]|_leaf_/.test(bone);
+// Do not lose one-frame sweeps when transferring weapon attacks to Max.
+export const keepFrames = name => /^(sword[123]|swordAttack|swordDash|spellShoot|pistolShoot|throw|hammer)$/.test(name);
 function thin(clip) {
-  clip.tracks = clip.tracks.filter(t => { const [bone, prop] = t.name.split("."); return !skip(bone) && (prop === "quaternion" || (prop === "position" && /^(root|pelvis)$/.test(bone))); }).map(thinKeys);
+  clip.tracks = clip.tracks.filter(t => { const [bone, prop] = t.name.split("."); return !skip(bone) && (prop === "quaternion" || (prop === "position" && /^(root|pelvis)$/.test(bone))); });
+  if (!keepFrames(clip.name)) clip.tracks = clip.tracks.map(thinKeys);
   return clip;
 }
 

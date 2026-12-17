@@ -412,16 +412,20 @@ namespace GSG.EditorTools
             var sm = controller.layers[0].stateMachine;
             var clips = AssetDatabase.LoadAllAssetsAtPath($"{Root}/Models/{file}.glb").OfType<AnimationClip>().ToDictionary(c => c.name);
             var states = sm.states.ToDictionary(s => s.state.name, s => s.state);
-            foreach (var clip in CombatClips.All.Values)
+            foreach (var clip in CombatClips.All.Values) Bind(clip.State, clip.id, clip.ms);
+            Bind("k_spellIdle", "spellIdle");
+            EditorUtility.SetDirty(controller);
+
+            void Bind(string name, string id, float ms = 0)
             {
-                if (!states.TryGetValue(clip.State, out var state)) state = sm.AddState(clip.State);
-                if (!clips.TryGetValue(clip.id, out var motion) || Mathf.Abs(motion.length * 1000f - clip.ms) > 2f)
-                    throw new System.Exception($"{controller.name}: {clip.State} erwartet {clip.id} ({clip.ms} ms)");
+                if (!states.TryGetValue(name, out var state)) state = sm.AddState(name);
+                if (!clips.TryGetValue(id, out var motion) || motion.length <= 0 ||
+                    (ms > 0 && Mathf.Abs(motion.length * 1000f - ms) > 2f))
+                    throw new System.Exception($"{controller.name}: {name} erwartet {id} ({ms} ms)");
                 state.motion = motion;
                 state.speed = 1f;
                 EditorUtility.SetDirty(state);
             }
-            EditorUtility.SetDirty(controller);
         }
 
         // Batch entry point. Regenerate the Sonnenschmied and update combat on all rigs.

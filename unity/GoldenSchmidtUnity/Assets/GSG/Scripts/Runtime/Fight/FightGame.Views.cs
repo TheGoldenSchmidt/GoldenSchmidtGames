@@ -59,17 +59,13 @@ namespace GSG.Fight
                 figure.Sample(anim.State, anim.Phase(age, def.ms, contact, hold));
             }
         }
-        [System.Serializable] class MotionList { public Motion[] moves; }
-        static Dictionary<string, Motion> motions;
-        static Dictionary<string, Motion> Motions => motions ??= JsonUtility.FromJson<MotionList>(
-            Resources.Load<TextAsset>("GSG/FightMotion").text).moves.ToDictionary(m => m.act);
-        static readonly Dictionary<string, (string state, float speed)> ActAnim = new()
-        {
-            ["climb"] = ("k_climb", 1.3f), ["pickup"] = ("k_pickUp", 2f), ["throw"] = ("k_throw", 1.6f),
-            ["sword1"] = ("k_sword1", 1.1f), ["sword2"] = ("k_sword2", 1.1f), ["sword3"] = ("k_sword3", 1.2f), ["swordUp"] = ("k_swordAttack", 1.4f),
-            ["swordDash"] = ("k_swordDash", 1.3f), ["swordAir"] = ("k_sword1", 1.1f), ["swordAirDown"] = ("k_hammer", 1.4f),
-            ["shoot"] = ("k_pistolShoot", 1.6f), ["reload"] = ("k_pistolReload", 1f), ["spell"] = ("k_spellShoot", 1.1f), ["drink"] = ("k_drink", 1.2f)
-        };
+        [System.Serializable] class MotionList { public Motion[] moves, items; }
+        static MotionList library;
+        static MotionList Library => library ??= JsonUtility.FromJson<MotionList>(
+            Resources.Load<TextAsset>("GSG/FightMotion").text);
+        static Dictionary<string, Motion> motions, items;
+        static Dictionary<string, Motion> Motions => motions ??= Library.moves.ToDictionary(m => m.act);
+        static Dictionary<string, Motion> ItemMotions => items ??= Library.items.ToDictionary(m => m.act);
         static readonly HashSet<string> Swings = new() { "sword1", "sword2", "sword3", "swordUp", "swordDash", "swordAir", "swordAirDown" };
 
         static Vector3 W(double x, double y) => new Vector3((float)x, (float)y, 0f);
@@ -152,7 +148,8 @@ namespace GSG.Fight
             if (v.propKind == kind && (v.prop || kind == "")) return;
             if (v.prop) Destroy(v.prop.gameObject);
             v.prop = null; v.propKind = kind;
-            v.hand = v.figure.Hand;
+            // Spell_Simple_Idle and Spell_Simple_Shoot cast with the left hand.
+            v.hand = kind == "wand" && v.figure.SpellHand ? v.figure.SpellHand : v.figure.Hand;
             if (kind == "" || !v.hand) return;
             v.prop = MakeItem(kind, v.hand);
             float s = 1f / Mathf.Max(0.01f, v.hand.lossyScale.x);
@@ -233,14 +230,9 @@ namespace GSG.Fight
         void Animate(View v, Brawler b, double now, float dt)
         {
             bool ground = b.ground >= 0, stunned = now < b.hitUntil;
-            // A new move: its one-shot clip; swings whoosh at once (no waiting for the hit).
+            // Swings whoosh at once. The pose below follows the simulation clock.
             if (b.act != "" && (b.act != v.lastAct || b.actAt != v.lastActAt))
             {
-                if (ActAnim.TryGetValue(b.act, out var anim))
-                {
-                    float seconds = (float)(FightSim.Moves[b.act].ms / 1000.0) + 0.05f;
-                    v.figure.Shot(anim.state, seconds, 0.05f, anim.speed);
-                }
                 if (Hud.DebugInput && v.seat.isPlayer)
                     Debug.Log($"[GSG] Kampf {b.act} → {(Motions.TryGetValue(b.act, out var motion) ? motion.clip : b.act)}");
                 if (Swings.Contains(b.act) || (Motions.ContainsKey(b.act) && FightSim.Moves[b.act].hits != null)) Sfx.Play("shove", views.IndexOf(v) == me ? 0.5f : 0.2f, Random.Range(1.2f, 1.5f));
@@ -269,10 +261,12 @@ namespace GSG.Fight
             else if (b.weapon == "" && !stunned && System.Math.Abs(b.vx) > .6 && System.Math.Abs(b.vx) < 3)
                 loop = b.face * b.vx > 0 ? "k_advance" : "k_retreat";
             else if (System.Math.Abs(b.vx) > 0.6 && !stunned) { loop = System.Math.Abs(b.vx) > 5 ? "sprint" : "jog"; speed = Mathf.Clamp((float)System.Math.Abs(b.vx) / 6f, 0.7f, 1.4f); }
-            else loop = b.weapon == "sword" ? "k_swordIdle" : b.weapon == "blaster" ? "k_pistolIdle" : "k_fightIdle";
+            else loop = b.weapon == "sword" ? "k_swordIdle" : b.weapon == "blaster" ? "k_pistolIdle" : b.weapon == "wand" ? "k_spellIdle" : "k_fightIdle";
             double age = now - b.actAt;
             if (!stunned && Motions.TryGetValue(b.act, out var move))
                 move.Play(v.figure, age);
+            else if (!stunned && ItemMotions.TryGetValue(b.act, out var item))
+                v.figure.Sample("k_" + item.clip, (float)(age / FightSim.Moves[b.act].ms));
             else if (FightSim.IsGuard(b.act) && now - v.blockedAt < 260 && v.blockedAt >= b.actAt)
                 v.figure.Sample(b.act == "blockLow" ? "k_blockLowHit" : "k_blockHit", (float)(now - v.blockedAt) / 260f);
             else if (b.act == "roll" || b.act == "getup" || b.act == "landLag")

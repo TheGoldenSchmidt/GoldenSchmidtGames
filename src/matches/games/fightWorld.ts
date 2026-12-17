@@ -1,11 +1,15 @@
 import * as T from "three";
 import { SK, type FightGame } from "../../../shared/matches/schulterkampf";
-import { loadCharacterKit, riggedFigure, riggedIdFor } from "../../three/riggedFigure";
-import { combatFile, loadClips } from "../../three/animationStyles";
+import { FIGURE_SPECS, loadCharacterKit, ownLoopClip, riggedFigure, riggedIdFor } from "../../three/riggedFigure";
+import { loadClipUrl } from "../../three/animationStyles";
 import { PLAYER_COLORS } from "../../three/sceneKit";
 import type { MatchFrame, MatchWorldFactory } from "../client";
 import { fightPose } from "./fightMotion";
 import { CATCH_UP_MS, poseStop } from "./hitFeedback";
+
+// Vite fingerprints the very same GLBs as the Unity build. Gallery comparisons stay separate.
+const kitUrl = new URL("../../../unity/GoldenSchmidtUnity/Assets/GSG/Models/fight_anims.glb", import.meta.url).href;
+const maxUrl = new URL("../../../unity/GoldenSchmidtUnity/Assets/GSG/Models/max_fight.glb", import.meta.url).href;
 
 type Render = (ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale: number, centerX: number, floor: number) => void) => void;
 
@@ -24,6 +28,7 @@ export function fightWorld(render: Render): MatchWorldFactory {
     host.appendChild(canvas);
     // `hold`: where the figure stood when its pose stop began (K06); it catches up with the simulation afterwards.
     const actors = new Map<string, { model: ReturnType<typeof riggedFigure>; clips: Map<string, T.AnimationClip>; clip?: string; at?: number;
+      ground?: boolean; jumps?: number; transition?: { at: number; clip: string; ms: number };
       stopSeq?: number; hold?: T.Vector3 }>();
     let disposed = false, frame = 0, last = performance.now(), w = 0, h = 0;
     const draw = () => {
@@ -49,7 +54,7 @@ export function fightWorld(render: Render): MatchWorldFactory {
             model.group.visible = !!b && b.outAt < 0 && b.respawnAt < 0;
             if (!model.group.visible) continue;
             const blend = before && Math.hypot(before.x - b.x, before.y - b.y) <= 3 ? 1 - f.alpha : 0;
-            const x = b.x + ((before?.x ?? b.x) - b.x) * blend, y = b.y + ((before?.y ?? b.y) - b.y) * blend - (b.act === "air" ? .26 : 0);
+            const x = b.x + ((before?.x ?? b.x) - b.x) * blend, y = b.y + ((before?.y ?? b.y) - b.y) * blend;
             // Pose stop: attacker and target hold pose and place at the contact, then catch up (the rules run on).
             const stop = poseStop(f.cur.events, id, f.simTime);
             if (stop && f.simTime < stop.until) {
@@ -64,8 +69,21 @@ export function fightWorld(render: Render): MatchWorldFactory {
             if (behind < 1) model.group.position.lerpVectors(actor.hold!, new T.Vector3(x, y, 0), Math.max(0, behind));
             else { model.group.position.set(x, y, 0); actor.hold = undefined; }
             model.group.rotation.y = b.face * 1.24;
-            const blocked = b.act === "block" ? f.cur.events.find(e => e.kind === "block" && e.ids[0] === id && f.simTime - e.at < 260) : undefined;
-            const { clip, phase } = fightPose(b, f.simTime, blocked?.at ?? -1, game.winner === id);
+            const blocked = b.act === "block" || b.act === "blockLow" ? f.cur.events.find(e => e.kind === "block" && e.ids[0] === id && f.simTime - e.at < 260) : undefined;
+            const won = game.winner === id, ground = b.ground >= 0;
+            const lastHit = b.hitUntil > f.simTime ? f.cur.events.findLast(e =>
+              (e.kind === "hit" || e.kind === "bighit") && e.ids[0] === id && e.at <= f.simTime) : undefined;
+            let { clip, phase } = fightPose(b, f.simTime, blocked?.at ?? -1, won, lastHit);
+            // Do not assume a take-off when joining a match mid-flight. Attacks always take priority.
+            if (b.act || won || b.ledge || b.hitUntil > f.simTime) actor.transition = undefined;
+            else if (!ground && b.airJumps < (actor.jumps ?? 0)) actor.transition = { at: f.simTime, clip: "ninjaStart", ms: 300 };
+            else if (!ground && actor.ground && b.vy > 5) actor.transition = { at: f.simTime, clip: "jumpStart", ms: 300 };
+            else if (ground && actor.ground === false) actor.transition = { at: f.simTime, clip: "land", ms: 350 };
+            actor.ground = ground; actor.jumps = b.airJumps;
+            const tr = actor.transition;
+            if (tr && f.simTime >= tr.at && f.simTime < tr.at + tr.ms) {
+              clip = tr.clip; phase = (f.simTime - tr.at) / tr.ms;
+            } else actor.transition = undefined;
             if (clip !== actor.clip || actor.at !== b.actAt) {
               actor.clip = clip; actor.at = b.actAt;
               model.preview(actor.clips.get(clip)!);
@@ -82,11 +100,15 @@ export function fightWorld(render: Render): MatchWorldFactory {
     renderer.domElement.addEventListener("webglcontextlost", fail);
     const load = async () => {
       const [kit, packs] = await Promise.all([loadCharacterKit(roster.map(p => p.figure)),
-        Promise.all(roster.map(p => loadClips(combatFile(p.figure)!)))]);
+        Promise.all(roster.map(p => loadClipUrl(FIGURE_SPECS[p.figure].kind === "own" ? maxUrl : kitUrl)))]);
       if (disposed) return;
       roster.forEach((p, i) => {
         const model = riggedFigure(kit, p.figure, p.style, PLAYER_COLORS[p.style % PLAYER_COLORS.length], SK.height);
-        actors.set(p.id, { model, clips: new Map(packs[i].clips.map(c => [c.name, c])) });
+        const spec = FIGURE_SPECS[p.figure], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
+        const clips = new Map((own?.clips ?? kit.clips).map(c => [c.name, c]));
+        if (own) for (const loop of ["jog", "sprint"] as const) clips.set(loop, clips.get(ownLoopClip(p.figure, loop))!);
+        for (const c of packs[i].clips) clips.set(c.name, c);
+        actors.set(p.id, { model, clips });
         scene.add(model.group);
       });
     };

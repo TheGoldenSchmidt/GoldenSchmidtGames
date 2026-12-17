@@ -1,24 +1,44 @@
+import { Texture } from "three";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MOVES as duel } from "../shared/matches/goldenKombat";
 import { MOVES as platform } from "../shared/matches/schulterkampf";
 import { clips } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
-import { moves } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
+import { items, moves } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
 
 const root = "unity/GoldenSchmidtUnity/Assets/GSG/";
-async function load(path: string) {
+async function model(path: string) {
   const data = await readFile(path);
-  return (await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, "")).animations;
+  const loader = new GLTFLoader();
+  loader.register(() => ({ name: "testTexture", loadTexture: async () => new Texture() }));
+  return loader.parseAsync(Uint8Array.from(data).buffer, "");
 }
 
+const load = async (path: string) => (await model(path)).animations;
+
 export async function checkUnityCombatClips() {
+  const special = ["landLag", "getup", "charge", "roll", "block", "blockLow", "broken"];
+  const mapped = [...moves, ...items].map(m => m.act).concat(special);
+  assert.deepEqual(mapped.sort(), Object.keys(platform).sort(), "Alle Züge genau einmal zuordnen");
   const ids = new Set(clips.map(c => c.id));
   assert.equal(ids.size, 42);
   assert.equal(clips.length, ids.size);
   for (const [rig, file] of [["kit", "fight_anims"], ["max", "max_fight"]]) {
     const pack = await load(root + "Models/" + file + ".glb");
     assert.equal(new Set(pack.map(c => c.name)).size, pack.length);
+    const bases = rig === "kit" ? ["body_m", "body_f"] : ["max_hornhelm", "TheGoldenSchmidt_Sonnenschmied_Mobile"];
+    const sources = rig === "kit" ? [...await load("public/models/anims.glb"), ...pack] : pack;
+    for (const id of [...items.map(m => m.clip), "pistolIdle", "swordIdle", "spellIdle", "ninjaStart", "ninjaAir", "hitHead"]) {
+      assert.ok(sources.some(c => c.name === id && c.duration > 0), rig + " / " + id);
+    }
+    for (const base of bases) {
+      const { scene } = await model("public/models/" + base + ".glb");
+      for (const c of pack) for (const t of c.tracks) {
+        assert.ok(scene.getObjectByName(t.name.split(".")[0]), base + " / " + c.name + " / " + t.name);
+        assert.ok(t.values.every(Number.isFinite), t.name);
+      }
+    }
     const visited = new Set<string>();
     for (const stage of ["", "2"]) {
       const prefix = "public/models/lab/combat-pilot" + stage;

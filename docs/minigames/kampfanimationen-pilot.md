@@ -1,10 +1,10 @@
 # Kampfanimationen-Pilot
 
-**Für Unity im Quellstand eingebunden. Der WebGL-Build steht noch aus.** Zwei Stufen mit je 21 Clips für beide Skelettfamilien:
+**In Super Schulterkampf für Web und Unity sowie in Golden Kombat für Unity im Quellstand eingebunden. Der WebGL-Build steht noch aus.** Zwei Stufen mit je 21 Clips für beide Skelettfamilien:
 - **Stufe 1:** Angriffe, Deckung und Treffer, dazu zwei Kombos.
 - **[Stufe 2](#stufe-2-bewegung-abwehr-reaktionen):** Bewegung, tiefe Abwehr, Tritte, Aufladen, Plattformangriffe, Niederschlag und Rundenende, dazu zwei Folgen.
 
-Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Unity übernimmt die Posen in eigene Pakete.
+Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Die Spielansichten verwenden gemeinsame Kampfpakete.
 
 **Abnahme:** TheGoldenSchmidt hat beide Stufen zur Übernahme ins Spiel freigegeben; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
 
@@ -339,7 +339,7 @@ Die vier Pilotpakete und beide ursprünglichen Kataloge bleiben bytegleich. Die 
 | [combat-pilot2-codex.kit.glb](../../public/models/lab/combat-pilot2-codex.kit.glb) | Stufe 2, 8 Varianten, Kit | – | 300.392 B |
 | [combat-pilot2-codex.max.glb](../../public/models/lab/combat-pilot2-codex.max.glb) | Stufe 2, 8 Varianten, Max | – | 164.540 B |
 
-Die Pilotdateien liegen in `models/lab/` und damit außerhalb des PWA-Vorabspeichers. Der Vorabspeicher bleibt unverändert.
+Die Pilotdateien liegen in `models/lab/` und damit außerhalb des PWA-Vorabspeichers. Die PWA speichert die beiden Kampfpakete für das Spiel zusätzlich zu den bisherigen Vergleichspaketen.
 
 Die Quellen sind versioniert:
 
@@ -370,7 +370,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 
 ## Bekannte Einschränkungen
 
-- **Unity-Pakete** umfassen 2.210.780 Bytes für `fight_anims.glb` und 1.483.200 Bytes für `max_fight.glb` vor der WebGL-Kompression.
+- **Spielpakete** vor der WebGL-Kompression mit allen Schlüsseln der Waffenangriffe und Zauberhaltung. `fight_anims.glb` wächst von 2.210.780 auf 2.252.796 Bytes, `max_fight.glb` von 1.483.200 auf 1.588.164 Bytes. Vite übernimmt die Dateien unverändert.
 - **Sonnenschmied:** Sein Tuch folgt dem Körper ohne eigene Nachbewegung.
 - **Starker Treffer:** `hit` ist ein stehender Taumel. Für Niederschlag und Umfallen im Plattformkampf passt weiterhin die bisherige Fassung.
 - **Sprungkick:** `jumpKick` enthält nur die Luftphase. Absprung und Landung kommen aus `jumpStart` und `land`.
@@ -384,11 +384,11 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 
 ## Integrationshinweise für das Kampfsystem
 
-[Unity-Build und Prüfung](../../UnityGames.md#kampfanimationen-für-unity). Kampfregeln, Move-Tabellen und `FightMotion.json` bleiben unverändert.
+[Unity-Build und Prüfung](../../UnityGames.md#kampfanimationen-für-unity). Kampfregeln und Move-Tabellen bleiben unverändert. `FightMotion.json` enthält die gemeinsamen Zuordnungen. Die Kontaktmarken der Spielauswahl stehen in `CombatClips.json`.
 
 - **Kennungen** werden über `CombatClips.cs` auf Animator-Zustände abgebildet. Für `punch` gilt `k_jab`, für `cheer` gilt `k_victory`.
 - **Auswahl** je Skelett in `build-fight-anims.mjs` umfasst alle 17 Codex-Varianten und die übrigen 25 Pilotclips. Galerie und Unity nutzen denselben Generator `bake-combat.mjs`.
-- **Unity-Ausdünnung:** Die 50-ms-Ausdünnung aus `build-fight-anims.mjs` darf nicht auf Angriffe angewendet werden. Sonst verschieben sich Kontaktbilder.
+- **Unity-Ausdünnung:** Die Waffenangriffe, der Wurf und die Pilotclips behalten ihre Schlüssel. Das erhält auch kurze Kontaktposen.
 - **Kontaktmarken:** Die Marken stellen Kontaktposen dar und legen keine Trefferfenster fest. Bei Abweichungen werden Marken oder Zeitwerte angepasst; die Hitbox wird nicht an die Animation gekoppelt.
 - **Ketten:** Folgeaktionen starten ab `chain.out` und steigen bei `chain.in` ein. Für die Überblendung eignen sich 40–80 ms.
 - **Sprung und Landung:** Die Landung beginnt beim Bodenkontakt bei `chain.in`. Der Absprung hebt die Wurzel ab `pushOff`.

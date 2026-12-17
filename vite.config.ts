@@ -46,7 +46,8 @@ export default defineConfig({
       },
       workbox: {
         // Fonts and the rendered start screen layers are part of the offline app shell.
-        globPatterns: ["**/*.{js,css,html,woff2,webp,wav}"],
+        globPatterns: ["**/*.{js,css,html,woff2,webp,wav}", "assets/*.glb"],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Unity test builds (≈14 MB each) load only on demand and never become part of the app shell.
         globIgnores: ["unity/**"],
         navigateFallback: "/index.html",

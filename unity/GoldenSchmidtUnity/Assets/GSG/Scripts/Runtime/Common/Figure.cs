@@ -68,7 +68,8 @@ namespace GSG
 
         /// <summary>The right hand (props in Super Schulterkampf), looked up anew after a model swap.</summary>
         public Transform Hand => hand ? hand : hand = GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "hand_r" || t.name == "HandR" || t.name == "Hand.R");
-        Transform hand;
+        public Transform SpellHand => spellHand ? spellHand : spellHand = GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "hand_l" || t.name == "HandL" || t.name == "Hand.L");
+        Transform hand, spellHand;
 
         /// <summary>Swaps the stand-in base human for a loaded admin figure; keeps the base human if loading failed.</summary>
         void Become(GameObject template)
@@ -87,7 +88,7 @@ namespace GSG
             model.name = "Modell";
             foreach (var t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gameObject.layer;
             animator = null;
-            hand = null;
+            hand = spellHand = null;
             legacy = model.GetComponentInChildren<Animation>(true);
             bodies = model.GetComponentsInChildren<Renderer>();
             SetVisible(shown);

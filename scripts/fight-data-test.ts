@@ -5,6 +5,7 @@
  * a planted fault. Then the contact markers the animations use (gaps listed for K11).
  */
 import assert from "node:assert/strict";
+import { clips } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
 import { moves as fightMotion } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
 import { FIGHT_TABLES, contactGaps, fightDataProblems, goldenKombatMoves, schulterkampfMoves, type FightTables } from "../shared/matches/combat/catalog";
 import { MOVES as GK_MOVES } from "../shared/matches/goldenKombat";
@@ -54,7 +55,7 @@ assert.deepEqual(gk.gSturz.rise, { at: 110, vy: 10 });
 assert.deepEqual(gk.gK3.step, { from: 40, to: 200, vx: 2 });
 
 // Contact markers: web view and Unity put the hit pose on the same mark (FightMotion.json).
-const gaps = contactGaps(fightMotion);
+const gaps = contactGaps(fightMotion.map(m => ({ ...m, ...clips.find(c => c.id === m.clip) })));
 assert.deepEqual(gaps.problems, [], "ungültige Kontaktmarken");
 // Known gap (K11): the sword attacks show their hit pose without an own marker; Golden Kombat has none yet.
 assert.deepEqual(gaps.schulterkampf, ["sword1", "sword2", "sword3", "swordUp", "swordDash", "swordAir", "swordAirDown"], "Lückenliste Schulterkampf geändert: Marken ergänzen oder Liste nachführen");

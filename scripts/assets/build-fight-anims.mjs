@@ -10,7 +10,7 @@ import { bakeCombat } from "./bake-combat.mjs";
 import { PILOT } from "./combat-pilot-poses.mjs";
 import { STAGE2 } from "./combat-pilot2-poses.mjs";
 import { variants } from "./combat-codex-poses.mjs";
-import { FIGHT_CLIPS, libraryClips, thinKeys } from "./fight-cc0.mjs";
+import { FIGHT_CLIPS, keepFrames, libraryClips, thinKeys } from "./fight-cc0.mjs";
 import { chainOf, quaterniusClips } from "./max-animation-styles.mjs";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
@@ -45,7 +45,7 @@ const max = await load("public/models/max_hornhelm.glb"), kit = await load("publ
 const sources = [...kit.animations.filter(c => c.name === "idle" || BASE_FOR_MAX.includes(c.name)), ...fight];
 const wanted = new Set([...BASE_FOR_MAX, "hang", ...Object.values(FIGHT_CLIPS)]);
 const transferred = quaterniusClips(max.scene, kit.scene, sources).filter(c => wanted.has(c.name));
-for (const clip of transferred) clip.tracks = clip.tracks.map(thinKeys);
+for (const clip of transferred) if (!keepFrames(clip.name)) clip.tracks = clip.tracks.map(thinKeys);
 
 // Preserve clip order for existing sub-assets and append new states once.
 const combine = (base, poses) => {
