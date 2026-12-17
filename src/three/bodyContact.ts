@@ -179,8 +179,11 @@ export function touchDistance(caps: Capsule[], target: BodyPoints, contact: numb
   return undefined;
 }
 
-/** A hit of a combo: contact time, striking limb and how far the target slides back after it (metres). */
-export interface Hit { t: number; limb: Limb; push: number }
+/**
+ * A hit of a combo: contact time, striking limb and how far the target slides back after it (metres).
+ * `ready`: the target has recovered by then and may step back in to meet the next hit.
+ */
+export interface Hit { t: number; limb: Limb; push: number; ready?: number }
 export interface Spacing {
   /** Target and attacker positions along the fighting line at timeline time `t`. */
   target(t: number): number;
@@ -203,7 +206,9 @@ const SLIDE = .22, LAST_SLIDE = .4, STEP = .2;
  * Spacing of a combo (attacker from 0 facing +Z, target facing back): at each hit the striking limb
  * just reaches the target's head or torso and grazes its guard at most. Between hits the target
  * slides back as far as the next strike reaches, never forwards; a shorter strike makes the
- * attacker step in. After the last hit the target slides back by its `push`. `poseAt` poses both
+ * attacker step in. A hit with `ready` lets the target recover instead: it slides back by its
+ * `push`, and from `ready` on steps to wherever the next strike lands, forwards too. After the
+ * last hit the target slides back by its `push`. `poseAt` poses both
  * figures at a timeline time with both at 0; call in an idle frame (it changes their poses).
  */
 export function comboSpacing(hits: Hit[], poseAt: (t: number) => void, attacker: T.Object3D, target: T.Object3D, height: number): Spacing | undefined {
@@ -225,7 +230,7 @@ export function comboSpacing(hits: Hit[], poseAt: (t: number) => void, attacker:
   const z: number[] = [], a: number[] = [];
   parts.forEach((p, i) => {
     const reach = Math.max(p.body, p.guard);
-    z.push(i ? Math.max(z[i - 1], a[i - 1] + reach) : reach);
+    z.push(!i ? reach : hits[i - 1].ready !== undefined ? a[i - 1] + reach : Math.max(z[i - 1], a[i - 1] + reach));
     a.push(z[i] - reach);
   });
   const last = hits.length - 1, end = z[last] + hits[last].push;
@@ -237,6 +242,12 @@ export function comboSpacing(hits: Hit[], poseAt: (t: number) => void, attacker:
     target(t: number) {
       const i = segment(t);
       if (i < 0) return z[0];
+      const ready = hits[i].ready;
+      if (i < last && ready !== undefined) {
+        const back = z[i] + hits[i].push;
+        if (t < ready) return z[i] + (back - z[i]) * out((t - hits[i].t) / SLIDE);
+        return back + (z[i + 1] - back) * inOut((t - ready) / Math.max(.05, (hits[i + 1].t - ready) * .85));
+      }
       const to = i < last ? z[i + 1] : end, span = i < last ? Math.min(SLIDE, (hits[i + 1].t - hits[i].t) * .85) : LAST_SLIDE;
       return z[i] + (to - z[i]) * out((t - hits[i].t) / span);
     },
