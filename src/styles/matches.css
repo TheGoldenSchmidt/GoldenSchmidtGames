@@ -279,6 +279,8 @@ body:has(.match-game) { overflow:hidden; }
   .match-game:is(.match-game--schulterkampf,.match-game--schulterkampfvoll) .match-hud { padding:8px max(8px, env(safe-area-inset-bottom)) 0 max(8px, env(safe-area-inset-top)); }
   .match-game:is(.match-game--schulterkampf,.match-game--schulterkampfvoll) .match-controls { padding:12px max(12px, env(safe-area-inset-bottom)) 12px max(12px, env(safe-area-inset-top)); }
 }
+.fight-combos { display:grid; gap:8px; padding:4px; }
+.fight-combos strong { display:block; font-size:.85rem; color:#ffe44e; }
 .match-preview--schulterkampf, .match-preview--schulterkampfvoll { background:linear-gradient(#5fb7e8 0 55%, #67b94b 55% 62%, #7a5a3e 62% 80%, #2a7fb8 80%); color:#24133f; }
 /* Fighting games (Super Schulterkampf, Golden Kombat): joystick or direction keys at the left edge, the thumb arc in
    the lower right corner. Sizes as in src/matches/fightControls.ts (FIGHT_LAYOUT) and Unity's Hud; every key ≥ 44 px. */

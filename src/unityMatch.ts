@@ -240,6 +240,7 @@ export function unityParcoursSnapshot(s: MatchState) {
 export function unitySchulterkampfSnapshot(s: MatchState) {
   const g = s.game as FightGame;
   return {
+    ...(g.training && { training: true }),
     type: "snap", time: s.time, done: s.done, endAt: g.endAt, limit: matchModule(s.id).meta.seconds * 1000, lives: g.lives, nextId: g.nextId,
     decided: g.decided, winner: g.winner ?? "",
     fighters: s.players.map(p => {
@@ -248,7 +249,8 @@ export function unitySchulterkampfSnapshot(s: MatchState) {
     }),
     items: g.items.map(i => ({ ...i })),
     shots: g.shots.map(x => ({ ...x })),
-    events: unityEvents(s)
+    // Keep authoritative contact times for consecutive hits in the same snapshot.
+    events: s.events
   };
 }
 
@@ -261,6 +263,7 @@ export function unitySchulterkampfSnapshot(s: MatchState) {
 export function unityGoldenKombatSnapshot(s: MatchState) {
   const g = s.game as KombatGame;
   return {
+    ...(g.training && { training: true }),
     type: "snap", time: s.time, done: s.done, phase: g.phase, phaseAt: g.phaseAt, round: g.round, roundStart: g.roundStart,
     roundWinner: g.roundWinner ?? "", roundEnd: g.roundEnd ?? "", flawless: !!g.flawless, nextId: g.nextId,
     winner: g.winner ?? "", loser: g.loser ?? "", finisher: g.finisher ?? "", decided: g.decided,

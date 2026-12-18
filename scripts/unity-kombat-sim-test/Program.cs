@@ -150,4 +150,5 @@ foreach (uint seed in new uint[] { 1, 2, 3, 4 })
     while (!sim.done) sim.Advance();
     Check(sim.Standings()[0].id == "a", "Sieger vorn in der Wertung");
 }
+MotionTests.Run();
 Console.WriteLine("Alle C#-Prüfungen bestanden.");

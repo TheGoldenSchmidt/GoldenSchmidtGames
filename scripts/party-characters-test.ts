@@ -9,6 +9,7 @@ import { ANIMATION_STYLES } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { checkCombatAnimations } from "./combat-animations-test";
+import { checkUnityCombatClips } from "./unity-combat-clips-test";
 import { checkCombatPilot } from "./combat-pilot-test";
 import { checkCombatPilot2 } from "./combat-pilot2-test";
 import { checkSonnenschmied } from "./sonnenschmied-test";
@@ -528,6 +529,7 @@ assert.throws(()=>validateFigure({cardId:"bad",visual:{parts:[]},animations:{bad
   assert.ok(bent.torso<start.torso*.6,"taunt: vorgebeugt");assert.ok(bent.feet<.2,"taunt: Füße am Boden");
 }
 await checkCombatAnimations();
+await checkUnityCombatClips();
 await checkCombatPilot();
 await checkCombatPilot2();
 console.log(`Figuren: ${CHARACTERS.length} Modelle, Hierarchien, Größen, Animationen und Varianten geprüft.`);

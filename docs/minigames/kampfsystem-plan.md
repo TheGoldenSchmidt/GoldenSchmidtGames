@@ -1,6 +1,6 @@
 # Kampfsystem-Masterplan (v0.2)
 
-**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), K04 ist umgesetzt (Web und Unity-Darstellung mit Trefferbild, Unity-Teil mit U2c), K05 ist umgesetzt (Kampfsteuerung in Web und Unity mit Teilbuild U2a; Richtungsauflöser, Druckreihenfolge und neue Angriffsbelegung B9 mit U2c), K06 ist mit Teilbuild U2b umgesetzt (Trefferklassen und Rückmeldung in Web und Unity; Spieltest offen), als Nächstes U2c, danach die Übernahme der abgenommenen Pilot-Animationen (B10) und K07. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), K04 ist umgesetzt (Web und Unity-Darstellung mit Trefferbild, Unity-Teil mit U2c), K05 ist umgesetzt (Kampfsteuerung in Web und Unity mit Teilbuild U2a; Richtungsauflöser, Druckreihenfolge und neue Angriffsbelegung B9 mit U2c), K06 ist mit Teilbuild U2b umgesetzt (Trefferklassen und Rückmeldung in Web und Unity; Spieltest offen). Die [Pilot-Animationen (B10)](kampfanimationen.md#treffer-und-darstellung) sind mit U2d integriert und im Player gesichtet. K07 ist mit U3 umgesetzt. Die Prüfung auf Handys und das Datenbudget bei sechs Spielern bleiben offen. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
 **Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
 **Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
 
@@ -97,7 +97,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | K04 | Trainings- und Debugmodus (Entwickler) | K03 | IMPLEMENTED_UNVERIFIED | F1 erteilt | U2c | [#115](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/115), [Paketstand](#k04--trainings--und-debugmodus-nur-entwickler); Web und Unity-Darstellung mit Trefferbild umgesetzt (Unity mit U2c), Handy offen |
 | K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | IMPLEMENTED_UNVERIFIED | A5, B1/B2 entschieden, B8 | U2a | [#118](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/118), [Paketstand](#k05--touch-eingabeschicht-super-schulterkampf-zuerst); Steuerung in Web und Unity, U2a gebaut, Richtungsauflöser und Belegung B9 mit U2c, Handy offen |
 | K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | IMPLEMENTED_UNVERIFIED | F1 erteilt; B4 entschieden, B3 offen | U2b | [#119](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/119), [Paketstand](#k06--vertical-slice-trefferqualität-super-schulterkampf); U2b gebaut, Spieltest 1 und Handy offen |
-| K07 | Super Schulterkampf vollständig | K06 | TODO | – | U3 | |
+| K07 | Super Schulterkampf vollständig | K06 | IMPLEMENTED_UNVERIFIED | B5 wie bisher | U3 | [Paketstand](#k07--super-schulterkampf-vollständig), Geräte und Datenbudget offen |
 | K08 | Steuerungsoptionen (D-Pad, Spiegelung, Größe) | K05 | TODO | B2 | U3 | |
 | K09 | Golden Kombat: Migrationsmatrix, Design Freeze | A2, K05-Spezifikation | TODO | A2, B6 | – | |
 | K10 | Golden Kombat: Steuerung und Move-Daten | K09, K03, K05 | TODO | F6 | U4 | |
@@ -323,7 +323,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
   - Ereignisse `hit`, `bighit`, `block` und `break` tragen in `hit` Angreifer, Zug, Kontaktpunkt und Klasse (TS und C# gleich, über die Brücke als `OnlineHit`); das Ziel bleibt allein in `ids`, damit nur das getroffene Handy vibriert.
   - Web: Posen-Stopp in `fightWorld.ts`, Funken am Kontaktpunkt im Canvas, Ton je Klasse (`hitFeedback.ts`). Unity (U2b): Trefferstopp je Figur statt `Time.timeScale`, offline und online, Funken und Ton je Klasse, Kamerastoß nur bei schweren Treffern.
   - Nachweise: `fight-feedback-test.ts` (Klassen, Angreifer, Kontaktpunkte, Werte), zwei neue Fehler im Datentest, `test:screens` (Posen-Stopp, Ton, Funken), `fight-training.spec.ts` (Posen-Stopp im Web), C#-Abgleich, Unity-Fälle.
-  - Offen: Spieltest 1 und Aufnahmen alt/neu, Messungen am Handy (Eingabe→Schwung, Treffer→Effekt online), B3 (vorhergesagter Kontaktfunke) nach Messung, Überblendung und Fußgleiten in K07, Überladung bei 6 Spielern im Spieltest.
+  - Offen: Spieltest 1 und Aufnahmen alt/neu, Messungen am Handy (Eingabe→Schwung, Treffer→Effekt online), B3 (vorhergesagter Kontaktfunke) nach Messung, Fußgleiten beim Laufschlag, Überladung bei 6 Spielern im Spieltest.
 
 ### K07 — Super Schulterkampf vollständig
 
@@ -338,6 +338,13 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** `test:rules`, `test:online`, Spuren, Build + Playwright (`match-games`, `unity-match`, `room-session`, Inselparty-Kampffall), U3; manuell 2 Handys + Bots, möglichst 6 Geräte.
 - **Nutzerentscheidungen:** keine neuen.
 - **DoD:** mit U3 gemergt; Konzept, Backlog, Kampfanimationen nachgeführt; `VERIFIED`.
+
+**Umsetzungsstand U3**
+- Beide Fassungen zeigen [Ladung, Auslöserichtung und Kombos](kampfanimationen.md#ladeanzeige-und-kombos). B5 behält die Richtung beim Auslösen bei. Die Regeln, Bots, Kontaktfenster und Referenzprüfsummen bleiben gleich. Die [Animationsauswahl](kampfanimationen-pilot.md#integrationshinweise-für-das-kampfsystem) stammt aus U2d. Vier eigene Choreografien bleiben zurückgestellt.
+- Die Unity-Kamera lässt unter den Schadenskarten Platz für die obere Plattform, zoomt bei Rückstoß schneller heraus und trennt gleichzeitige Randhinweise. Waffen, Geschosse und Explosionen verwenden die vorhandenen Effekte.
+- In der Sechserpartie kamen in einem Takt sieben Ereignisse zusammen. Die Schulterkampf-Sicht behält für 100 ms bis zu zwölf Ereignisse, danach die letzten sechs. Keine Änderungen an Nachrichtentyp, Senderate oder Sitzungen.
+- `npx tsx scripts/fight-measure.ts` misst UTF-8-Bytes pro Empfänger mit 36-stelligen IDs. Bei 20 Hz gingen in den Testläufen mit zwei, vier und sechs Spielern keine Ereignisse verloren. Mit sechs Spielern blieben 506 von 506 Ereignissen im Pool und 687 von 687 im Vollspiel erhalten. Das Maximum lag bei 6.231 bzw. 6.341 Byte (Ø je 5,7 KiB). Zwei und vier Spieler blieben unter 5 KiB. Für sechs bleibt das Ziel offen, Kompression nur mit ADR und F4 in K14.
+- Automatisch geprüft sind unter anderem tiefer Block und tiefer Angriff nach 150 ms auf allen drei Plattformen, Richtungswechsel beim Laden, Mehrfachtreffer sowie die TS-/C#-Spuren. Die manuelle Abnahme mit zwei Handys und Bots sowie möglichst sechs Geräten steht aus.
 
 ### K08 — Steuerungsoptionen (D-Pad, Spiegelung, Größe)
 
@@ -611,7 +618,7 @@ Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Metho
 
 - Parallel möglich: K09 (reine Doku) ab M2; Clip-Inventar aus K12 jederzeit; Harness-Messungen aus K14 ab K01.
 - Kritischer Pfad: K00 → K01 → K02 → K03 → K05 → K06 → K07; Golden Kombat hängt zusätzlich an A2/K09.
-- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2a** = K05-Steuerung (gebaut), **U2b** = K06 (Trefferklassen, Trefferstopp, Effekte; gebaut), **U2c** = Richtungsauflöser und Angriffsbelegung B9 aus K05 + Trefferbild in Unity aus K04, **U3** = K07 + restliches K08, **U4** = K10 + K11 (+ Clips aus K12). U2c und U3 lassen sich zusammenlegen, wenn Eingabe und HUD vorher im Web ausreichend erprobt sind.
+- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2a** = K05-Steuerung (gebaut), **U2b** = K06 (Trefferklassen, Trefferstopp, Effekte; gebaut), **U2c** = Richtungsauflöser und Angriffsbelegung B9 aus K05 + Trefferbild in Unity aus K04, **U2d** = beide Stufen des Kampfpiloten (gebaut), **U3** = K07 (gebaut, restliches K08 separat), **U4** = K10 + K11 (+ Clips aus K12).
 - Kein Merge während eines Spielabends; nach jedem Meilenstein Kurzbericht und Statusupdate.
 
 ## 9. Arbeitsprotokoll für Agenten

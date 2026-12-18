@@ -44,9 +44,13 @@ export function loadAnimationStyle(style: AnimationStyle & { file: string }): Pr
 }
 
 export function loadClips(file: string, style?: AnimationStyle): Promise<ClipSet> {
+  return loadClipUrl(`${import.meta.env.BASE_URL}models/${file}`, style);
+}
+
+export function loadClipUrl(file: string, style?: AnimationStyle): Promise<ClipSet> {
   let request = loaded.get(file);
   if (!request) {
-    request = new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${file}`).then(gltf => ({ clips: style ? withStand(gltf.animations) : gltf.animations, byState: style?.byState ?? false }));
+    request = new GLTFLoader().loadAsync(file).then(gltf => ({ clips: style ? withStand(gltf.animations) : gltf.animations, byState: style?.byState ?? false }));
     loaded.set(file, request);
     request.catch(() => loaded.delete(file));
   }

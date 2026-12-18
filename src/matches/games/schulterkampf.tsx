@@ -1,6 +1,7 @@
-import { fightDebug, isGuard, stickDir, ITEM_NAMES, MOVES, schulterkampf, schulterkampfVoll, SHOTS, SK, type Brawler, type FightGame, type FightState, type ItemKind } from "../../../shared/matches/schulterkampf";
+import { useState } from "react";
+import { chargedMove, FIGHT_COMBOS, fightDebug, isGuard, stickDir, ITEM_NAMES, MOVES, schulterkampf, schulterkampfVoll, SHOTS, SK, type Brawler, type FightGame, type FightState, type ItemKind } from "../../../shared/matches/schulterkampf";
 import { drawCombatDebug } from "./combatDebug";
-import { drawHitSparks, hitSound } from "./hitFeedback";
+import { drawHitSparks, fightCombo, hitSound } from "./hitFeedback";
 import type { MatchState } from "../../../shared/matches/types";
 import { ActionButton } from "../controls";
 import { FightControlSettings, FightControlsFrame } from "../fightPad";
@@ -95,12 +96,12 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale:
     // Damage above the head.
     ctx.font = `900 ${Math.max(11, Math.round(scale * .42))}px system-ui`; ctx.lineWidth = 3; ctx.strokeStyle = "#24133f";
     const label = `${Math.round(me.dmg)}%`; ctx.strokeText(label, X(x), Y(y + SK.height + .45)); ctx.fillStyle = damageColor(me.dmg); ctx.fillText(label, X(x), Y(y + SK.height + .45));
-    // Off-screen: an arrow at the edge.
+    // Off-screen: keep the marker below the cards and above the thumb controls.
     const sx = X(x), sy = Y(y + 1);
-    if (sx < 0 || sx > w || sy < top) {
-      const ex = Math.max(16, Math.min(w - 16, sx)), ey = Math.max(top + 16, Math.min(h - 16, sy));
-      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(ex, ey, 12, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#24133f"; ctx.stroke();
-      ctx.fillStyle = "#24133f"; ctx.font = "900 10px system-ui"; ctx.fillText(label, ex, ey);
+    if (sx < 0 || sx > w || sy < top || sy > h) {
+      const ex = Math.max(20, Math.min(w - 20, sx)), ey = Math.max(top + 64, Math.min(h * (sx < 0 || sx > w ? .48 : .7), sy));
+      ctx.fillStyle = "#24133f"; ctx.beginPath(); ctx.arc(ex, ey, 16, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = color; ctx.stroke();
+      ctx.fillStyle = "#fff9ed"; ctx.font = "900 10px system-ui"; ctx.fillText(label, ex, ey);
     }
   }
   // Contacts: sparks at the contact point in the class colour (K06).
@@ -150,12 +151,35 @@ function status(view: MatchState, viewer: string) {
   if (!me) return `Zuschauen · ${clock}`;
   if (me.outAt >= 0) return "Ausgeschieden – schau den anderen zu";
   if (me.respawnAt >= 0) return `K.o.! Gleich geht's weiter · noch ${me.lives} Leben`;
-  if (me.act === "charge" && !me.weapon && me.ground >= 0) {
+  if (me.act === "charge") {
     const input = view.players.find(p => p.id === viewer)?.input;
     const dir = input ? stickDir(input.x, input.y) : 0;
-    return dir ? ["", "Rempler", "Rakete", "Stampfer"][dir] : `${view.time - me.actAt >= SK.chargeMax / 2 ? "Sonnenpuls" : "Superschlag"} · voll für Sonnenbeben`;
+    const power = Math.min(1, (view.time - me.actAt) / SK.chargeMax);
+    const left = dir === 1 && input ? input.x < 0 : me.face < 0;
+    const move = chargedMove(me, dir, power);
+    const name = {
+      superPunch: "Superschlag", sunPulse: "Sonnenpuls", sunQuake: "Sonnenbeben",
+      rempler: left ? "Links · Rempler" : "Rechts · Rempler", rakete: "Oben · Rakete", stampfer: "Unten · Stampfer",
+      "": dir === 2 ? "Rakete verbraucht" : "Rempler verbraucht"
+    }[move];
+    return `${name} · ${Math.round(power * 100)} %`;
   }
+  const hits = fightCombo(view.events, viewer, view.time);
+  if (hits) return `${hits}er-Kombo · ${clock}`;
   return `${me.lives} Leben · ${Math.round(me.dmg)} %${me.weapon ? ` · ${ITEM_NAMES[me.weapon]}${me.weapon === "blaster" ? ` ${me.ammo}/${me.mags}` : ""}` : ""} · ${clock}`;
+}
+
+function FightSettings() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" className="is-quiet" aria-expanded={open} onClick={() => setOpen(!open)}>Kombos</button>
+    {open && <section className="fight-combos" aria-label="Kombos am Boden">
+      {FIGHT_COMBOS.map(row => <p key={row.name}><strong>{row.name}</strong>{row.input}</p>)}
+      <p><strong>Spezial halten</strong>Ohne Waffe im Stand ab {SK.chargeMax / 2} ms Sonnenpuls, bei {SK.chargeMax} ms Sonnenbeben.</p>
+      <p>Richtung beim Auslösen<br />←/→ Rempler · ↑ Rakete · ↓ Stampfer</p>
+    </section>}
+    <FightControlSettings compact />
+  </>;
 }
 
 export const schulterkampfClient: MatchClient = {
@@ -166,7 +190,7 @@ export const schulterkampfClient: MatchClient = {
   unit: "K.o.",
   quiet: ["hit", "bighit", "block", "spawn", "boom", "airjump", "ledge", "shot", "spell", "throw", "reload"],
   Controls: FightControls,
-  Settings: () => <FightControlSettings compact />,
+  Settings: FightSettings,
   status,
   sound(event, viewer) {
     if (event.hit) return hitSound(event, viewer);

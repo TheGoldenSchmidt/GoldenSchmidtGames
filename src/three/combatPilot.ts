@@ -7,7 +7,7 @@ import { comboSpacing, type Hit, type Limb, type Spacing } from "./bodyContact";
 /**
  * Stage of the combat animation pilot (docs/minigames/kampfanimationen-pilot.md): the new clips
  * next to the existing ones, two combos with a reacting target. A developer preview inside the
- * figure gallery; the clips are not used by any game.
+ * figure gallery. The game packs are baked separately from the selected poses.
  */
 
 /** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end. */

@@ -1,10 +1,25 @@
 # Bewegungen für Kampfspiele
 
-**42 Clips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
+**Galerie „Kampf“ mit 42 Vergleichsclips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
 
-Überarbeitete Fassungen von 42 Clips in zwei Stufen mit Kontaktmarken, zwei Kombos und zwei Folgen sind als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) abgenommen. Sie sind noch nicht im Spiel und lassen sich in der Galerie über **Kampf-Pilot öffnen** mit diesem Bestand vergleichen.
+Überarbeitete Fassungen von 42 Clips in zwei Stufen mit Kontaktmarken, zwei Kombos und zwei Folgen sind als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) abgenommen. Die Galerie bietet den Vergleich über **Kampf-Pilot öffnen**. Super Schulterkampf nutzt in Web und Unity dieselbe Auswahl. Golden Kombat verwendet im Web weiterhin eigene 2D-Posen.
 
-Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben, Trefferfenster und Kontaktposen. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
+Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben und Trefferfenster. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
+
+## Ersatzanimationen in Unity
+
+Alle 41 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeordnet. 20 Einträge in `FightMotion.json` verwenden den Pilot, 14 verwenden vorhandene Waffen-, Gegenstands- oder Kletterclips. Die übrigen sieben Aktionen steuern Landung, Aufstehen, Aufladen, Rolle, hohe und tiefe Deckung sowie Blockbruch. Für vier Bewegungen bleiben vorerst die vorhandenen Ersatzclips auf beiden Skeletten im Einsatz. Eigene Choreografien sind zurückgestellt.
+
+| Zug | Ersatz in Web und Unity | Befund |
+| --- | --- | --- |
+| `jabRun` | `punch` | Die Füße bleiben stehen, während der Körper in 175 ms um 70 cm vorrückt. |
+| `airUp` | `uppercut` | Unity nutzt die Bilder 3–14 des Kinnhakens, damit die Figur in der Luft keine Bodenhaltung einnimmt. |
+| `swordAir` | `sword1` | Der weite Bodenschritt passt nicht zum Flug. Es fehlt ein horizontaler Hieb mit angezogenen Beinen. |
+| `swordAirDown` | `hammer` | Der Holzschlag endet auf Rumpfhöhe. Unity richtet die Klinge während des Hiebs zum tiefen Trefferkreis aus. |
+
+Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken. Die Werte in `FightMotion.json` bezeichnen das erste, das treffende und das letzte Bild bei 30 Bildern pro Sekunde. Die Webansicht verwendet weiterhin die ursprüngliche Zeitaufteilung der Waffenclips. Der Zauberstab und der Trank sitzen links, der gemeinsame Wurf beginnt rechts. Das Aufheben greift auf Tischhöhe und bleibt bei Bodenobjekten ein Kompromiss.
+
+Für Golden Kombat bleiben fünf Prüfpositionen bis K09–K11 offen. Die Garde verwendet für die Hammerfaust `gFS` den Holzschlag und für den Fußfeger `gDT` den tiefen Tritt. Beide Würfe nutzen `throw` und `airHit`. Unity legt die Wurfpose auf 110 ms. Die beiden Figuren haben weiterhin keine gemeinsamen Griffposen. Die Garde wirft nach hinten, der Schattenklan nach vorn. Für den aktiven Kombo-Ausbruch `breaker` läuft bisher der erlittene Schildbruch. Ob beide Wurfrichtungen gemeinsame Rollen nutzen können, ist offen.
 
 ## Bewegungsbedarf und Bestand
 
@@ -50,9 +65,19 @@ Unter **Lokal spielen → Allein mit Bots → Super Schulterkampf** eine Figur u
 
 **Spezial.** Die Richtung beim Loslassen zählt. Am Boden mit neutralem Stick ergibt kurzes Tippen den Superschlag, Loslassen ab 400 ms den Sonnenpuls nach vorne. Nach 800 ms löst das Sonnenbeben automatisch aus und trifft auf beiden Seiten. Ein Treffer kann das Aufladen unterbrechen.
 
+### Ladeanzeige und Kombos
+
+Beim Halten von Spezial zeigen Ladestand und Zugname, was beim Loslassen oder bei voller Ladung ausgelöst wird. Im Stand ohne Waffe wechselt die Anzeige nach 400 ms vom Superschlag zum Sonnenpuls. Bei 800 ms startet das Sonnenbeben. Die Richtung lässt sich bis zum Auslösen ändern. Mit einer Waffe oder in der Luft ergibt die neutrale Stellung einen Rempler in Blickrichtung. Bereits verbrauchte Luftrettungen sind gekennzeichnet.
+
+Im Minispielmenü **Kombos** stehen die Folgen für Faust und Schwert, auch im Training. Die Liste liest die Verkettungen und Abschlüsse aus `MOVES`. Der Zähler wertet nur bestätigte Treffer auf dieselbe Figur im Abstand von höchstens 550 ms. Er erscheint ab zwei Treffern für 750 ms ab dem letzten Treffer. Block, Parade, K.o. und gegnerische Treffer unterbrechen die Folge. Ein Flächentreffer zählt pro Ziel einzeln. Die Anzeige verändert weder Schaden noch Eingabefenster.
+
 ### Treffer und Darstellung
 
-Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/matches/schulterkampf.ts) und [FightSim.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs). [FightMotion.json](../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json) legt für [Web](../../src/matches/games/fightMotion.ts) und [Unity](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightGame.Views.cs) fest, welche Pose in der Mitte des Trefferfensters liegen soll. Beim Stampfer wird die Kontaktpose ab Beginn des Fensters gehalten.
+Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/matches/schulterkampf.ts) und [FightSim.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs). [FightMotion.json](../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json) legt für [Web](../../src/matches/games/fightMotion.ts) und [Unity](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightMotion.cs) fest, welcher Clip zu welchem Zug gehört. Die Kontaktposen des Piloten stehen in `CombatClips.json`. Unity legt sie in die Fenstermitte, bei Ketten spätestens auf den frühesten erlaubten Wechsel. So erreichen die ersten Faustschläge ihre Streckung bei 125 ms und die ersten beiden Schwertschläge bei 150 ms. Trifft ein Schlag früher, hält der Trefferstopp bereits die Kontaktpose. Der Stampfer hält die Streckung ab Fensterbeginn bis zur Landung.
+
+Unity verwendet für Superschlag, Sonnenpuls und Sonnenbeben die Kontaktzeiten 320, 485 und 725 ms. Die Auslöser von Blaster (75 ms), Zauber (200 ms) sowie Bombe und Gegenstandswurf (je 150 ms) stammen aus der Geschosstabelle. Beim Trinken erreicht die Hand bei 800 ms die Einnahmepose.
+
+In Golden Kombat hat jeder Schlag der beiden Superfolgen ein eigenes Kontaktfenster. Unity prüft die Nummer des getroffenen Schlags, damit ein verfehlter Zwischenschlag die folgenden Kontaktposen nicht verschiebt. Der Aufwärtsangriff der Garde (`gSturz`) nutzt Bild 8 des Kinnhakens als Kontakt und wechselt am Ende des Trefferfensters in die Flughaltung. Bei der Schulterrakete richtet Unity den Oberkörper und die erhobene rechte Faust zum Trefferkreis aus. Das verändert weder die Trefferkreise noch die Positionen der Spieler in den Regeln.
 
 | Aktion | Dauer | Trefferfenster | Darstellung |
 | --- | ---: | --- | --- |
@@ -158,9 +183,9 @@ Die Spezialbewegungen sind eigenständige Körperanimationen. Licht, Druckwelle,
 | [combat.kit.glb](../../public/models/combat.kit.glb) | Sechs Basismenschen, MC Goldie, Lil Schmidt, Kiki Komet, Bolt und Glubschi |
 | [combat.max.glb](../../public/models/combat.max.glb) | Wikinger Max, TheGoldenSchmidt und die beiden Max-Entwürfe |
 
-Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die PWA speichert beide Pakete beim ersten vollständigen Laden für den Offline-Betrieb. Die Galerie liest das passende Paket bei Auswahl von **Kampf**, die Webansicht bei Spielbeginn. Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Die beiden Mili-Entwürfe haben abweichende Ruheposen und benötigen eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
+Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die PWA speichert beide Pakete beim ersten vollständigen Laden für den Offline-Betrieb. Die Galerie liest das passende Paket bei Auswahl von **Kampf**. Das Spiel lädt die ausgewählten [Kampfpakete](../../UnityGames.md#kampfanimationen-für-unity). Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Die beiden Mili-Entwürfe haben abweichende Ruheposen und benötigen eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
 
-Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihenfolge fest. Die [Posen](../../scripts/assets/combat-poses.mjs) werden mit etwa 30 Bildern pro Sekunde für beide Skelette einzeln gelöst. Der Generator übernimmt die vorhandenen CC0-Clips aus `anims.glb` und `fight_anims.glb` und überträgt sie auf Max. Die Knotenhierarchien folgen den bisherigen Unity-Dateien. Bei Änderungen der Posen zuerst beide Unity-Bibliotheken und danach die beiden Webdateien erzeugen. Der [Unity-Build](../../UnityGames.md#sonnenschmied-in-den-gemeinsamen-build-aufnehmen) aktualisiert die drei Animator-Controller. Bei reinen Änderungen an den Zeitmarken genügen der Unity- und der Web-Build.
+Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihenfolge fest. Die [Posen](../../scripts/assets/combat-poses.mjs) werden mit etwa 30 Bildern pro Sekunde für beide Skelette einzeln gelöst. Die Webpakete beziehen ihre CC0-Clips aus `anims.glb` und den ursprünglichen Quaternius-Bibliotheken. Die [Unity-Pakete](../../UnityGames.md#kampfanimationen-für-unity) lassen sich unabhängig davon neu erzeugen.
 
 ```sh
 node scripts/assets/build-fight-anims.mjs

@@ -10,5 +10,8 @@
     <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatSim.cs" />
     <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatData.g.cs" />
     <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/CombatKit.cs" />
+    <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/CombatClip.cs" />
+    <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatMotion.cs" />
+    <None Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json" Link="CombatClips.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -23,9 +23,14 @@ namespace GSG.Kombat
         bool built;
         string[] ids;
         HitView hitView;
+        bool training, trainingPaused;
 
         /// <summary>Fight training: the app's hit view in front of the figures (empty = off).</summary>
-        public void OnHitView(OnlineHitView view) => (hitView ??= new HitView()).Show(view);
+        public void OnHitView(OnlineHitView view)
+        {
+            trainingPaused = view.paused;
+            (hitView ??= new HitView()).Show(view);
+        }
 
         protected override string GameName => "Golden Kombat";
         protected override string Kicker => "Unity-Test · Du gegen einen Bot";
@@ -91,7 +96,7 @@ namespace GSG.Kombat
                 }
                 if (sim.done) Finish();
             }
-            Draw(dt, Mathf.Clamp01(acc / StepTime));
+            Draw(trainingPaused ? 0f : dt, Mathf.Clamp01(acc / StepTime));
             UpdateHud(dt);
         }
 

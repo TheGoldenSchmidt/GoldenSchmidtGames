@@ -1,10 +1,10 @@
 # Kampfanimationen-Pilot
 
-**Abgenommener Prototyp, noch nicht im Spiel.** Zwei Stufen mit je 21 Clips für beide Skelettfamilien:
+**Im Spiel seit dem gemeinsamen Unity-Build U2d.** Super Schulterkampf nutzt die Auswahl auch in der Webansicht. Golden Kombat verwendet sie in Unity. Zwei Stufen mit je 21 Clips für beide Skelettfamilien:
 - **Stufe 1:** Angriffe, Deckung und Treffer, dazu zwei Kombos.
 - **[Stufe 2](#stufe-2-bewegung-abwehr-reaktionen):** Bewegung, tiefe Abwehr, Tritte, Aufladen, Plattformangriffe, Niederschlag und Rundenende, dazu zwei Folgen.
 
-Die bisherigen Kampfpakete ([Kampfanimationen](kampfanimationen.md)) bleiben unverändert und dienen als Vergleich. Kein Spiel, keine Kampfregel und kein Unity-Build lädt die Pilotdateien.
+Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Die Spielansichten verwenden gemeinsame Kampfpakete.
 
 **Abnahme:** TheGoldenSchmidt hat beide Stufen zur Übernahme ins Spiel freigegeben; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
 
@@ -56,7 +56,7 @@ Angaben in Millisekunden ab Bild 0 bei 1×. Die Marke meint den Treffer, soweit 
 
 Die Varianten sind ein bis drei Bilder länger (rund 33 bis 100 ms). Bei der Geraden und beim Aufwärtshaken fällt der Kontakt trotzdem ein Bild früher und damit in das jeweilige Trefferfenster von Super Schulterkampf. Der Jab bleibt bei 133 ms, damit die Folge ohne großen Ausgleichsschritt auskommt. Das Ende des Durchziehens liegt maximal zwei Bilder nach dem Kontakt. Alle Schlüssel und Übergänge sind im [Posenmodul](../../scripts/assets/combat-codex-poses.mjs) und die vollständigen Marken in den generierten Katalogen [Stufe 1](../../src/figures/combatPilotCodex.json) und [Stufe 2](../../src/figures/combatPilot2Codex.json) nachlesbar.
 
-**Grenzen für eine spätere Integration.** Der Superschlag trifft bei 367 ms im Fenster 270–370 ms. Nach dem Einstieg aus der Ladepose bei 200 ms bleiben nur 167 ms. Diese beiden Startarten brauchen bei Übernahme getrennte Zeitabläufe. Rundtritt und Luftfaust haben hier keine eigene Fensterprüfung. Sonnenpuls und Sonnenbeben bleiben im Pilot außerhalb ihrer heutigen Trefferfenster. Spielbewegung, Matchdauer, Trefferstopp und Sprunghöhe fehlen in der Galerie. Das starre Tuch des Sonnenschmieds kann beim Rollen oder Fallen den Boden schneiden und beim Rundtritt das Bein verdecken. Eine visuelle Freigabe steht aus.
+**Grenzen der Galerie.** Der Superschlag trifft bei 367 ms im Fenster 270–370 ms. Nach dem Einstieg aus der Ladepose bei 200 ms bleiben nur 167 ms. Diese beiden Startarten brauchen bei Übernahme getrennte Zeitabläufe. Rundtritt und Luftfaust haben hier keine eigene Fensterprüfung. Sonnenpuls und Sonnenbeben bleiben im Pilot außerhalb ihrer heutigen Trefferfenster. Spielbewegung, Matchdauer, Trefferstopp und Sprunghöhe fehlen in der Galerie. Das starre Tuch des Sonnenschmieds kann beim Rollen oder Fallen den Boden schneiden und beim Rundtritt das Bein verdecken.
 
 ## Übersicht Stufe 1
 
@@ -339,7 +339,7 @@ Die vier Pilotpakete und beide ursprünglichen Kataloge bleiben bytegleich. Die 
 | [combat-pilot2-codex.kit.glb](../../public/models/lab/combat-pilot2-codex.kit.glb) | Stufe 2, 8 Varianten, Kit | – | 300.392 B |
 | [combat-pilot2-codex.max.glb](../../public/models/lab/combat-pilot2-codex.max.glb) | Stufe 2, 8 Varianten, Max | – | 164.540 B |
 
-Die Pilotdateien liegen in `models/lab/` und damit außerhalb des PWA-Vorabspeichers. Der Vorabspeicher bleibt unverändert.
+Die Pilotdateien liegen in `models/lab/` und damit außerhalb des PWA-Vorabspeichers. Die PWA speichert die beiden Kampfpakete für das Spiel zusätzlich zu den bisherigen Vergleichspaketen.
 
 Die Quellen sind versioniert:
 
@@ -370,7 +370,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 
 ## Bekannte Einschränkungen
 
-- **Unity:** Unity hat noch keine Pilotclips. Die Pilotclips sind reine Web-GLBs. Für Unity muss `build-combat-library.mjs` sie aus denselben Posen erzeugen.
+- **Spielpakete** vor der WebGL-Kompression mit allen Schlüsseln der Waffenangriffe und Zauberhaltung. `fight_anims.glb` wächst von 2.210.780 auf 2.252.796 Bytes, `max_fight.glb` von 1.483.200 auf 1.588.164 Bytes. Vite übernimmt die Dateien unverändert.
 - **Sonnenschmied:** Sein Tuch folgt dem Körper ohne eigene Nachbewegung.
 - **Starker Treffer:** `hit` ist ein stehender Taumel. Für Niederschlag und Umfallen im Plattformkampf passt weiterhin die bisherige Fassung.
 - **Sprungkick:** `jumpKick` enthält nur die Luftphase. Absprung und Landung kommen aus `jumpStart` und `land`.
@@ -384,18 +384,16 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 
 ## Integrationshinweise für das Kampfsystem
 
-Erst nach visueller Freigabe. Bis dahin ändert der Pilot weder Kampfregeln noch Move-Tabellen noch `FightMotion.json`.
+[Unity-Build und Prüfung](../../UnityGames.md#kampfanimationen-für-unity). Kampfregeln und Move-Tabellen bleiben unverändert. `FightMotion.json` enthält die gemeinsamen Zuordnungen. Die Kontaktmarken der Spielauswahl stehen in `CombatClips.json`.
 
-- **Kennungen:** Die Kennungen entsprechen den bisherigen. Ein Austausch geschieht daher in den Generatoren und nicht im Spielcode. Neu hinzu kommen `roundhouseKick`, `bodyCheck` und `airPunch`.
-- **Übernahme:** `build-combat-library.mjs` übernimmt die freigegebenen Einträge aus `combat-pilot-poses.mjs` für Web und Unity. Danach werden die Paketgrößen gemessen, siehe Risiko 16 im Kampfsystem-Plan. Die Lab-Dateien entfallen anschließend.
-- **Unity-Ausdünnung:** Die 50-ms-Ausdünnung aus `build-fight-anims.mjs` darf nicht auf Angriffe angewendet werden. Sonst verschieben sich Kontaktbilder.
+- **Kennungen** werden über `CombatClip.cs` auf Animator-Zustände abgebildet. Für `punch` gilt `k_jab`, für `cheer` gilt `k_victory`.
+- **Auswahl** je Skelett in `build-fight-anims.mjs` umfasst alle 17 Codex-Varianten und die übrigen 25 Pilotclips. Galerie und Unity nutzen denselben Generator `bake-combat.mjs`.
+- **Unity-Ausdünnung:** Die Waffenangriffe, der Wurf und die Pilotclips behalten ihre Schlüssel. Das erhält auch kurze Kontaktposen.
 - **Kontaktmarken:** Die Marken stellen Kontaktposen dar und legen keine Trefferfenster fest. Bei Abweichungen werden Marken oder Zeitwerte angepasst; die Hitbox wird nicht an die Animation gekoppelt.
-- **Ketten:** Folgeaktionen starten ab `chain.out` und steigen bei `chain.in` ein. Für die Überblendung eignen sich 40–80 ms.
-- **Sprung und Landung:** Die Landung beginnt beim Bodenkontakt bei `chain.in`. Der Absprung hebt die Wurzel ab `pushOff`.
-- **Treffer:** `hit` bleibt für Plattformstürze bei der bisherigen Fassung, solange es keinen eigenen Niederschlagsclip gibt.
+- **Ketten in Unity** verwenden die Übergangsmarken `linkIn` und `linkOut` aus `chain.in` und `chain.out`. `CombatPose` blendet von der zuletzt gezeigten Körperhaltung in den Folgeschlag. Die Überblendung dauert im Schulterkampf höchstens 55 ms und in Golden Kombat höchstens 50 ms. Sie endet vor dem Kontakt. Mehrfachtreffer teilen die Bewegung in der Pause zwischen zwei Trefferfenstern.
+- **Landung und Aufstehen** folgen der Spielzeit. Bei einem Sturz im Schulterkampf beginnt `knockdown` am Bodenmarker und federt 100 ms aus. `getUp` nutzt die übrigen 400 ms. Der stehende Treffer bleibt `hit`, in der Luft reagiert die Figur mit `airHit`.
 - **Abstand und Rückstoß:** Die Kontaktposen treffen nur ohne Durchdringung, wenn das Spiel den Abstand hält: Rückstoß je Treffer und ein Mindestabstand ab der gemessenen Reichweite (siehe [Kombos](#kombos)). `comboSpacing` zeigt nur die Bühne. Hitboxen und Reichweiten der Kampfregeln bleiben maßgeblich.
-- **Stufe 2, Kennungen:** Bis auf `knockdown`, `blockLowHit` und `airHit` entsprechen sie den bisherigen. `knockdown` ersetzt den bisherigen stürzenden `hit` dort, wo die Figur zu Boden geht; der `hit` aus Stufe 1 bleibt der stehende Taumel.
-- **Stufe 2, Superschlag:** Super Schulterkampf startet den Zug beim Loslassen aus der Ladepose. Ab Bild 0 abgespielt liegt der Kontakt mit 333 ms im Fenster (270–370), der Clip holt aber kurz erneut aus. Ab `chain.in` geht er direkt aus der Ladepose, der Kontakt kommt dann nach 133 ms und damit vor dem Fenster. Welche Variante gilt, entscheidet die Kampfsystem-Session mit der Move-Tabelle.
+- **Superschlag** steigt nach dem Aufladen bei `chain.in` ein. Ohne vorher sichtbare Ladehaltung beginnt er bei Bild 0. Beide Wege erreichen die Streckung im [Trefferfenster](kampfanimationen.md#treffer-und-darstellung).
 - **Stufe 2, Halten und Folgen:** Siehe Abspielhinweise in [Stufe 2](#stufe-2-bewegung-abwehr-reaktionen). Liegen und Aufstehen setzen voraus, dass das Spiel die Wurzel am Boden hält; die Clips enthalten keine Root Motion.
 - **Stufe 2, Rückstoß:** Die Werte der Vorschau (5, 30 und 12 cm) sind Anhaltspunkte für Pushbox und Rückstoß, keine Regelwerte.
 - **Trefferstopp:** Er friert das Kontaktbild ein und macht jede Überschneidung länger sichtbar. Er setzt deshalb die durchdringungsfreien Kontaktposen voraus, ändert sie aber nicht.

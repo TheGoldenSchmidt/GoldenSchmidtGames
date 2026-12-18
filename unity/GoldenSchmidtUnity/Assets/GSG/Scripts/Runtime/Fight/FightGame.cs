@@ -20,14 +20,20 @@ namespace GSG.Fight
         const double LocalMinutes = 4;
 
         FightSim sim;
+        FightCombo combo;
         float acc;
         int me;
         bool built;
         string[] ids;
         HitView hitView;
+        bool training, trainingPaused;
 
         /// <summary>Fight training: the app's hit view in front of the figures (empty = off).</summary>
-        public void OnHitView(OnlineHitView view) => (hitView ??= new HitView()).Show(view);
+        public void OnHitView(OnlineHitView view)
+        {
+            trainingPaused = view.paused;
+            (hitView ??= new HitView()).Show(view);
+        }
 
         protected override string GameName => "Super Schulterkampf";
         protected override string Intro => "Angriff schlägt bis zu dreimal, seitlich mit einem Schritt. Oben + Angriff für den Kinnhaken, schräg oben und unten trittst du. Nach zwei Schlägen beendet seitlich die Folge mit dem Frontkick. Block schützt oben, unten + Block schützt tief, oben + Block pariert. Spezial im Stand für Superschlag, ab halber Ladung für Sonnenpuls, bei voller Ladung für Sonnenbeben.";
@@ -53,6 +59,7 @@ namespace GSG.Fight
         void NewSim(int lives, double minutes)
         {
             sim = new FightSim(ids, lives, minutes, (uint)System.Environment.TickCount);
+            combo = new FightCombo(ids.Length, me < 0 ? null : ids[me]);
             acc = 0f;
         }
 
@@ -68,6 +75,7 @@ namespace GSG.Fight
             hud.AddFightAction("d", Hud.Icon.Shield, "Block", Hud.Tone.Stone, Hud.FightSlot.Up);
             hud.AddFightAction("t", Hud.Icon.Grab, "Aufheben", Hud.Tone.Stone, Hud.FightSlot.EdgeUp);
             BuildCards();
+            BuildReadout();
         }
 
         // ---- loop ------------------------------------------------------------------------------
@@ -92,12 +100,12 @@ namespace GSG.Fight
                     acc -= StepTime;
                     for (int i = 0; i < sim.players.Count; i++) if (i != me) sim.ApplyBot(i, sim.Bot(i));
                     Advance();
-                    foreach (var e in sim.events) OnEvent(e.kind, e.text, e.ids.Select(Seat).ToArray(), HitInfo.Of(e));
+                    foreach (var e in sim.events) OnEvent(e.at, e.kind, e.text, e.ids.Select(Seat).ToArray(), HitInfo.Of(e));
                     sim.events.Clear();
                 }
                 if (sim.done) Finish();
             }
-            Draw(dt, Mathf.Clamp01(acc / StepTime));
+            Draw(trainingPaused ? 0f : dt, Mathf.Clamp01(acc / StepTime));
             UpdateHud();
         }
 
@@ -158,17 +166,18 @@ namespace GSG.Fight
                 case "parry": Fx.Sparks(point, Palette.Seesaw, feel.sparks); Fx.Glow(point, Palette.Paper, 6); Sfx.Play("click", 0.9f, 1.3f); Sfx.Play("chime", near ? 0.5f : 0.25f, 1.8f); break;
                 case "break": Fx.Shards(point, Palette.Seesaw, feel.sparks); Sfx.Play("break", 0.9f); break;
             }
-            if (kind == "hit" || kind == "bighit") HitPose(target, kind == "bighit");
+            ContactPose(target, by, cls, hit.move);
             if (feel.shake > 0) Shake((float)feel.shake * (near ? 1.4f : 1f));
             HoldPose(target, cls);
             HoldPose(by, cls);
         }
 
         /// <summary>One event of the rules (local) or of the room (online); seats as indices (−1 unknown).</summary>
-        void OnEvent(string kind, string text, int[] who, HitInfo hit = default)
+        void OnEvent(double time, string kind, string text, int[] who, HitInfo hit = default)
         {
             int a = who.Length > 0 ? who[0] : -1;
             bool mine = a >= 0 && a == me;
+            combo.Observe(kind, a, mine, hit.by, time);
             var at = a >= 0 ? Center(a) : Vector3.zero;
             switch (kind)
             {
@@ -177,7 +186,6 @@ namespace GSG.Fight
                 case "block":
                 case "break":
                     if (a < 0) break;
-                    if (kind == "block") views[a].blockedAt = sim.time;
                     Contact(kind, a, mine, at, hit);
                     if (kind == "break" && mine) hud.Toast("Schild gebrochen!", Palette.Warn, 1f);
                     break;
@@ -233,11 +241,9 @@ namespace GSG.Fight
             hud.SetChip("time", $"{s / 60}:{s % 60:00}");
             SetTimer((float)(left / sim.seconds));
             var own = Own;
+            UpdateReadout(own);
             if (own != null)
             {
-                var special = hud.Root.Q("btn-b")?.Q<Label>();
-                if (special != null) special.text = own.act == "charge" && own.ground >= 0 && own.weapon == "" && FightSim.StickDir(hud.Stick.x, -hud.Stick.y) == 0
-                    ? (sim.time - own.actAt >= FightSim.ChargeMax / 2 ? "Puls" : "Schlag") : own.act == "sunQuake" ? "Beben" : "Spezial";
                 var label = hud.Root.Q("btn-t")?.Q<Label>();
                 if (label != null) label.text = own.weapon != "" ? "Werfen" : "Aufheben";
                 hud.SetActionEnabled("t", own.weapon != "" || sim.NearestItem(own) != null);
