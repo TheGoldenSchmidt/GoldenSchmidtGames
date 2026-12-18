@@ -25,7 +25,7 @@ namespace GSG.Kombat
             public bool bound;
             public readonly List<GameObject> armour = new();
             public string faction = "-", lastAct = "", lastStun = "";
-            public double lastActAt = -1, stunAt, lastStunUntil, victoryAt = -1, prevX, prevY, curX, curY;
+            public double lastActAt = -1, stunAt, lastStunUntil, victoryAt = -1, takeOff, prevX, prevY, curX, curY;
             public int superStep = -1;
             public Vector2 offset;
             public float yaw, sink;
@@ -49,7 +49,7 @@ namespace GSG.Kombat
             int i = 0;
             while (i + 1 < steps.Length && t >= steps[i].End) i++;
             var motion = steps[i];
-            bool landed = b.hitIds.Count > i;
+            bool landed = motion.Connected(b.hitIds);
             if (v.superStep != i)
             {
                 v.superStep = i;
@@ -119,6 +119,7 @@ namespace GSG.Kombat
                 var v = views[i]; var b = sim.players[i];
                 v.prevX = v.curX = b.x; v.prevY = v.curY = b.y; v.offset = Vector2.zero;
                 v.yaw = b.face * 100f; v.lastAct = ""; v.lastActAt = -1; v.victoryAt = -1; v.lastStun = "";
+                v.wasGround = b.ground; v.takeOff = -10000;
                 v.sink = 0f; v.frozen = v.hidden = v.statueBurst = false; v.superStep = -1;
                 v.figure.gameObject.SetActive(true);
                 v.figure.SetVisible(true);
@@ -292,7 +293,8 @@ namespace GSG.Kombat
             v.lastStun = b.stun;
             v.lastStunUntil = b.stunUntil;
             bool lie = b.stun == "down" || b.stun == "ko";
-            if (!ground && v.wasGround && b.stun == "" && b.act == "") v.figure.Shot("k_jumpStart", .3f, .05f);
+            if (ground || b.stun != "" || b.act != "") v.takeOff = -10000;
+            else if (v.wasGround) v.takeOff = now;
             if (ground && !v.wasGround && !lie) { v.figure.Squash(); Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 5); }
             v.wasGround = ground;
 
@@ -316,7 +318,7 @@ namespace GSG.Kombat
                 else if (winnerPose) v.figure.Sample("k_victory", (float)((now - v.victoryAt) / CombatClips.All["cheer"].ms));
                 else if (Motions.TryGetValue(b.act, out var steps)) Strike(v, b, steps, t);
                 else if (b.guard) v.blend.Loop(trainingPaused ? now : -1, b.crouch ? "k_blockLow" : "k_blockHigh", .045f);
-                else if (!ground) v.blend.Loop(trainingPaused ? now : -1, "air");
+                else if (!ground) v.blend.Air(now - v.takeOff, false, trainingPaused ? now : -1);
                 else if (b.crouch && b.act == "") v.figure.Sample("k_crouch", 1);
                 else if (System.Math.Abs(b.vx) > .6 && b.act == "") v.blend.Loop(trainingPaused ? now : -1, b.face * b.vx > 0 ? "k_advance" : "k_retreat", .1f);
                 else v.blend.Loop(trainingPaused ? now : -1, "k_fightIdle", .1f);

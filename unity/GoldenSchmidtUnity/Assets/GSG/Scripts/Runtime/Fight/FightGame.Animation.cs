@@ -99,6 +99,8 @@ namespace GSG.Fight
                 v.lastAct = b.act; v.lastActAt = b.actAt;
             }
             if (b.hitUntil > v.lastHitUntil + 1 && stunned) HitPose(v, b, sim.time, b.tumble, "");
+            if (ground || b.act != "" || b.ledge != 0) v.takeOff = -10000;
+            if (!ground || b.act != "") v.landing = -10000;
             if (ground && !v.wasGround)
             {
                 if (!trainingPaused) v.figure.Squash();
@@ -109,14 +111,14 @@ namespace GSG.Fight
             {
                 if (b.airJumps < v.airJumps)
                 {
-                    v.takeOff = -10000;
-                    v.figure.Shot("k_ninjaStart", .3f, .05f, 2.2f);
+                    v.takeOff = now; v.secondJump = true;
+                    if (!trainingPaused) v.blend.Begin(now, 45);
                     Fx.Dust(W(b.x, b.y), Palette.Paper, 8);
                     Sfx.Play("jump", v.seat.isPlayer ? .6f : .25f, 1.25f);
                 }
                 else if (v.wasGround && b.vy > 5)
                 {
-                    v.takeOff = now;
+                    v.takeOff = now; v.secondJump = false;
                     Sfx.Play("jump", v.seat.isPlayer ? .4f : .15f, 1f);
                 }
             }
@@ -188,9 +190,7 @@ namespace GSG.Fight
                 double t = b.act == "landLag" ? age / FightSim.Moves[b.act].ms : (now - v.landing) / 200;
                 v.figure.Sample(clip.State, CombatClip.Between(clip.linkIn, clip.linkOut, t));
             }
-            else if (!ground && now - v.takeOff < 210)
-                v.figure.Sample("k_jumpStart", (float)((now - v.takeOff) / 210));
-            else if (!ground) v.blend.Loop(trainingPaused ? now : -1, "air", .08f);
+            else if (!ground) v.blend.Air(now - v.takeOff, v.secondJump, trainingPaused ? now : -1);
             else if (b.weapon == "" && Math.Abs(b.vx) > .6 && Math.Abs(b.vx) < 3)
                 v.blend.Loop(trainingPaused ? now : -1, b.face * b.vx > 0 ? "k_advance" : "k_retreat", .09f);
             else if (Math.Abs(b.vx) > .6)

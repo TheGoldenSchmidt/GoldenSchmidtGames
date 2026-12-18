@@ -40,6 +40,8 @@ export async function checkUnityCombatClips() {
       if (m.act === "climb") assert.equal(m.first, 10, "Hängepose des Max-Rigs");
       else assert.ok(m.first! < m.contact! && m.contact! < m.last!, m.act);
     }
+    const jump = sources.find(c => c.name === "ninjaStart");
+    assert.ok(jump && Math.abs(jump.duration * 30 - 29) < .01, rig + " / Doppelsprung");
     const slide = sources.find(c => c.name === "slideStart");
     assert.ok(slide && Math.abs(slide.duration * 30 - 25) < .01, rig + " / Rutsche");
     for (const base of bases) {

@@ -21,7 +21,7 @@ namespace GSG.Fight
             public Transform root, body, hand, prop, shieldRing, chargeRing, marker;
             public Figure figure;
             public CombatPose blend;
-            public bool linked;
+            public bool linked, secondJump;
             public string reaction;
             public double blockedAt, reactAt, contactAt, takeOff, landing;
             public FightMotion swing;

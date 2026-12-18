@@ -421,7 +421,8 @@ namespace GSG.EditorTools
             foreach (var m in catalog.items.GroupBy(m => m.clip).Select(group => group.First()))
                 Bind(m.State, m.clip, m.frames * 1000f / 30f, m.clip == "climb" ? baseClips : clips);
             Bind("k_slide", "slideStart", 25 * 1000f / 30f, baseClips);
-            foreach (var id in new[] { "pistolIdle", "swordIdle", "spellIdle", "hitHead", "ninjaStart", "ninjaAir" })
+            Bind("k_ninjaStart", "ninjaStart", 29 * 1000f / 30f);
+            foreach (var id in new[] { "pistolIdle", "swordIdle", "spellIdle", "hitHead", "ninjaAir" })
                 Bind("k_" + id, id);
             var duel = Kombat.KombatMotion.Bind(CombatClips.All);
             foreach (var name in motions.Values.Select(m => m.State).Concat(duel.Values.SelectMany(seq => seq.Select(m => m.State))))

@@ -71,6 +71,8 @@ Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/ma
 
 Unity verwendet für Superschlag, Sonnenpuls und Sonnenbeben die Kontaktzeiten 320, 485 und 725 ms. Die Auslöser von Blaster (75 ms), Zauber (200 ms) sowie Bombe und Gegenstandswurf (je 150 ms) stammen aus der Geschosstabelle. Beim Trinken erreicht die Hand bei 800 ms die Einnahmepose.
 
+In Golden Kombat hat jeder Schlag der beiden Superfolgen ein eigenes Kontaktfenster. Unity prüft die Nummer des getroffenen Schlags, damit ein verfehlter Zwischenschlag die folgenden Kontaktposen nicht verschiebt. In beiden Spielen richten sich einzelne Gliedmaßen kurz zum Trefferkreis aus. Das verändert weder die Trefferkreise noch die Positionen der Spieler in den Regeln.
+
 | Aktion | Dauer | Trefferfenster | Darstellung |
 | --- | ---: | --- | --- |
 | `jab1`, `jab2` | je 300 | 100–175 | `punch`, `cross`, ab 125 ms verkettbar |

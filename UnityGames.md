@@ -111,7 +111,7 @@ Der ausgelieferte WebGL-Stand ist U2c. Im Quellstand verwenden beide Kampfspiele
 
 `node scripts/assets/build-fight-anims.mjs` erzeugt beide Unity-Pakete und die Kontaktmarken. `npm run test:rules` vergleicht die Spuren mit der Galerie. Die C#-Tests beider Spiele prüfen die Zeitabbildung, frühe Komboübergänge und Geschossfreigaben zusammen mit den Regelspuren. Beim gemeinsamen Unity-Build aktualisiert `GSGSetup` die drei Animator-Controller und prüft die Knochenpfade der importierten Clips an Jonas, Lena, Max und Sonnenschmied. Die Sichtprüfung im neuen Player steht noch aus.
 
-Im Training übernehmen beide Unity-Szenen die lokalen Schritte direkt. Pause und Einzelschritt gelten auch bei ausgeschaltetem Trefferbild. In Raumpartien bleibt die Vorhersage aktiv. Die Überblendung zwischen Zügen und die [Kontaktzeiten](docs/minigames/kampfanimationen.md#treffer-und-darstellung) betreffen nur die Darstellung.
+Im Training übernehmen beide Unity-Szenen die lokalen Schritte direkt. Pause und Einzelschritt gelten auch bei ausgeschaltetem Trefferbild. Beide Spiele lesen den Absprung aus der Spielzeit. Super Schulterkampf nutzt beim Doppelsprung die Bilder 3–10 von `ninjaStart`, damit die Figur in der Luft direkt die Knie anzieht. In Raumpartien bleibt die Vorhersage aktiv. Die Überblendung zwischen Zügen und die [Kontaktzeiten](docs/minigames/kampfanimationen.md#treffer-und-darstellung) betreffen nur die Darstellung.
 
 ## Bauen und ausliefern
 

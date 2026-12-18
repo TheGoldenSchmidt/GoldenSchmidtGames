@@ -25,6 +25,17 @@ namespace GSG.Kombat
         };
 
         public string State;
+        string hitSuffix;
+
+        // A later blow of a super can still connect after an intermediate miss.
+        public bool Connected(List<string> ids)
+        {
+            if (hitSuffix == null) return false;
+            foreach (var id in ids)
+                if (id.EndsWith(hitSuffix, StringComparison.Ordinal)) return true;
+            return false;
+        }
+
         public double Start, Contact, End;
         public float First, Entry, Peak, Last;
 
@@ -43,6 +54,7 @@ namespace GSG.Kombat
                     var m = seq[i] = new KombatMotion { Start = start, End = end, Last = 1 };
                     if (hits != null)
                     {
+                        m.hitSuffix = ":" + i;
                         var hit = hits[i];
                         m.Contact = (hit.from + hit.to) / 2;
                         if (move.nextFrom > 0) m.Contact = Math.Min(move.nextFrom, m.Contact);

@@ -56,9 +56,17 @@ namespace GSG
         public void Loop(double time, string state, float fade = .1f, float speed = 1f)
         {
             if (time < 0) { figure.Loop(state, fade, speed); return; }
-            float ms = state.StartsWith("k_", System.StringComparison.Ordinal)
-                && CombatClips.All.TryGetValue(state.Substring(2), out var clip) ? clip.ms : 1000;
+            float ms = CombatClips.ByState.TryGetValue(state, out var clip) ? clip.ms : 1000;
             figure.Sample(state, Mathf.Repeat((float)time * speed / ms, 1));
+        }
+
+        // The airborne jump skips the crouch on the floor. Frames 3–10 of NinjaJump_Start
+        // draw up the legs. The remaining frames would hold the same pose for another 630 ms.
+        public void Air(double elapsed, bool second, double loopTime)
+        {
+            if (elapsed < 0 || elapsed >= 210) Loop(loopTime, "air", .08f);
+            else if (second) figure.Sample("k_ninjaStart", CombatClip.Between(3f / 29, 10f / 29, elapsed / 210));
+            else figure.Sample("k_jumpStart", (float)(elapsed / 210));
         }
 
         public void Fist(bool closed)
