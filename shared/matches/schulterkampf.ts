@@ -231,6 +231,31 @@ function comboNext(me: Brawler, def: MoveDef, dir: number): Act | undefined {
   return finish ?? (dir <= 1 ? def.chain : undefined);
 }
 
+/** Help and training follow the same chain links and exits as handleQueue. */
+function comboList() {
+  const rows: { name: string; input: string }[] = [];
+  const names: Partial<Record<Act, string>> = { up: "Kinnhaken", down: "Tiefer Kick", side: "Frontkick" };
+  for (const [first, name] of [["jab1", "Schläge"], ["sword1", "Schwert"]] as const) {
+    const exits = new Map<Act, { arrow: string; counts: number[] }>();
+    let act: Act = first, steps = 0;
+    while (act) {
+      const def: MoveDef = MOVES[act];
+      steps++;
+      for (const [dir, next] of Object.entries(def.finish ?? {})) {
+        const arrow = dir === "up" ? "↑" : dir === "down" ? "↓" : "←/→";
+        exits.set(next, { arrow, counts: [...(exits.get(next)?.counts ?? []), steps] });
+      }
+      act = def.chain ?? "";
+    }
+    rows.push({ name, input: `${steps}× Angriff` });
+    for (const [move, { arrow, counts }] of exits) {
+      rows.push({ name: names[move] ?? move, input: `${counts.join(" oder ")}× Angriff, dann ${arrow} + Angriff` });
+    }
+  }
+  return rows;
+}
+export const FIGHT_COMBOS = comboList();
+
 /** Runs queued presses that fit the current state; others wait up to `SK.buffer` ms. */
 function handleQueue(s: FightState, me: Brawler, now: number) {
   me.queue = freshPresses(me.queue, now, SK.buffer);
@@ -302,17 +327,24 @@ function pickUp(s: FightState, me: Brawler, item: FightItem) {
 }
 function leaveLedge(me: Brawler, now: number, block: number) { me.ledge = 0; me.ledgeBlock = now + block; me.ground = -1; }
 
+/** Same selection for the release preview and the actual move, including spent air recoveries. */
+export function chargedMove(me: Brawler, dir: number, power: number): "superPunch" | "sunPulse" | "sunQuake" | "rakete" | "stampfer" | "rempler" | "" {
+  if (dir === 0 && me.ground >= 0 && !me.weapon) return power >= 1 ? "sunQuake" : power >= .5 ? "sunPulse" : "superPunch";
+  if (dir === 2) return me.upUsed ? "" : "rakete";
+  if (dir === 3) return "stampfer";
+  return me.ground >= 0 || !me.sideUsed ? "rempler" : "";
+}
+
 /** Fire special: charge released (or full). Direction at release. */
 function releaseCharge(me: Brawler, x: number, y: number, now: number) {
   const dir = stickDir(x, y), power = Math.min(1, (now - me.actAt) / SK.chargeMax);
+  const act = chargedMove(me, dir, power);
   if (dir === 1) me.face = sign(x);
-  if (dir === 0 && me.ground >= 0 && !me.weapon) startAct(me, power >= 1 ? "sunQuake" : power >= .5 ? "sunPulse" : "superPunch", now);
-  else if (dir === 2 && !me.upUsed) { me.upUsed = true; startAct(me, "rakete", now); me.ground = -1; }
-  else if (dir === 3) {
-    if (me.ground >= 0) { me.ground = -1; me.vy = 7; }
-    startAct(me, "stampfer", now);
-  } else if (dir !== 2 && (me.ground >= 0 || !me.sideUsed)) { if (me.ground < 0) me.sideUsed = true; startAct(me, "rempler", now); }
-  else { endAct(me); return; }
+  if (!act) { endAct(me); return; }
+  if (act === "rakete") { me.upUsed = true; me.ground = -1; }
+  if (act === "stampfer" && me.ground >= 0) { me.ground = -1; me.vy = 7; }
+  if (act === "rempler" && me.ground < 0) me.sideUsed = true;
+  startAct(me, act, now);
   me.power = power;
 }
 
@@ -876,10 +908,11 @@ export function fightDebug(s: FightState, viewer: string): CombatDebug {
 export function schulterkampfModule(id: string, lives: number, minutes: number): MatchModule<FightGame> {
   return {
     id,
+    eventBurstMs: 100, // two snapshots at 20 Hz, including a missed update
     meta: {
       name: "Super Schulterkampf", seconds: minutes * 60 + 2, players: [2, 3, 4, 5, 6], hz: 20,
       instruction: `Hau die anderen aus der Arena: Je mehr Schaden jemand hat, desto weiter fliegt er. Jeder hat ${lives} Leben – wer zuletzt noch steht, gewinnt.`,
-      rules: `Plattformkampf von der Seite, Handy quer halten. Treffer erhöhen den Schaden in Prozent; je höher er ist, desto weiter fliegt man beim nächsten Treffer. Wer die Arena verlässt, verliert ein Leben (${lives} Leben) und kommt nach kurzer Zeit oben zurück. Ohne Gegenstand schlägst du mit Angriff bis zu dreimal, seitlich und im Laufen mit einem Schritt nach vorn. Oben gibt einen Kinnhaken, schräg oben einen hohen Kick und unten einen tiefen Kick. In der Schlagfolge beendet oben den Angriff mit dem Kinnhaken, unten mit dem tiefen Kick und seitlich nach dem zweiten Schlag mit dem Frontkick. In der Luft trittst du im Sprung oder schlägst nach oben oder unten. Block schützt oben und mittig, unten + Block tief und mittig. Oben + Block pariert kurz beide Höhen. Seitlich rollst du, in der Luft weichst du aus. Spezial im Stand ohne Gegenstand für Superschlag, ab 0,4 s Sonnenpuls und bei voller Ladung (0,8 s) Sonnenbeben. Spezial mit Richtung für Rempler (seitlich), Rakete (oben) oder Stampfer (unten). Doppelsprung und die Rakete retten dich zur Kante. Waffen fallen vom Himmel: Schwert, Blaster (6 Schuss, nachladen), Zauberstab, Wurfbombe und Kräutertrank (−${SK.heal} %). „Aufheben“ nimmt sie auf, mit Waffe wirft es sie. Wer zuletzt noch Leben hat, gewinnt; nach ${minutes} Minuten entscheiden Leben, dann weniger Schaden.`,
+      rules: `Plattformkampf von der Seite, Handy quer halten. Treffer erhöhen den Schaden in Prozent; je höher er ist, desto weiter fliegt man beim nächsten Treffer. Wer die Arena verlässt, verliert ein Leben (${lives} Leben) und kommt nach kurzer Zeit oben zurück. Ohne Gegenstand schlägst du mit Angriff bis zu dreimal, seitlich und im Laufen mit einem Schritt nach vorn. Oben gibt einen Kinnhaken, schräg oben einen hohen Kick und unten einen tiefen Kick. Kombos am Boden: ${FIGHT_COMBOS.map(row => `${row.name} (${row.input})`).join(", ")}. In der Luft trittst du im Sprung oder schlägst nach oben oder unten. Block schützt oben und mittig, unten + Block tief und mittig. Oben + Block pariert kurz beide Höhen. Seitlich rollst du, in der Luft weichst du aus. Spezial im Stand ohne Gegenstand für Superschlag, ab 0,4 s Sonnenpuls und bei voller Ladung (0,8 s) Sonnenbeben. Die Richtung beim Loslassen oder bei voller Ladung bestimmt das Spezial: Rempler (seitlich), Rakete (oben) oder Stampfer (unten). Doppelsprung und die Rakete retten dich zur Kante. Waffen fallen vom Himmel: Schwert, Blaster (6 Schuss, nachladen), Zauberstab, Wurfbombe und Kräutertrank (−${SK.heal} %). „Aufheben“ nimmt sie auf, mit Waffe wirft es sie. Wer zuletzt noch Leben hat, gewinnt; nach ${minutes} Minuten entscheiden Leben, dann weniger Schaden.`,
       controls: "Angriff bis zu 3×, → mit Schritt · Angriff + ↑ Kinnhaken, ↗ hoher Kick, ↓ tiefer Kick · 2 Schläge, dann → Frontkick · Block + ↓ tief, ↑ Parade, → Rolle · Spezial halten · Sprung · Aufheben/Werfen.",
       look: { icon: "💥", action: "Hauen, aufladen, rausrempeln", hint: "Angriff + ↑ Kinnhaken · Block + ↓ tief · Spezial halten", goal: `Als Letzter mit Leben (${lives})` }
     },

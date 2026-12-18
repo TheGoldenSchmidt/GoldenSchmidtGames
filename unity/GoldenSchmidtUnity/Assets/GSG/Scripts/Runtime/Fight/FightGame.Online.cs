@@ -98,6 +98,11 @@ namespace GSG.Fight
             if (snap?.fighters == null || snap.fighters.Length != views.Count) return;
             double minutes = Math.Max(0.5, (snap.limit / 1000.0 - 2) / 60.0);
             if (!built || sim.lives != snap.lives || Math.Abs(sim.seconds - (minutes * 60 + 2)) > 0.5) NewSim(snap.lives, minutes);
+            if (snap.training && snap.time < sim.time)
+            {
+                lastEvent = -1;
+                combo = new FightCombo(ids.Length, me < 0 ? null : ids[me]);
+            }
             training = snap.training;
             receivedAt = Time.unscaledTime;
             var mine = me >= 0 ? snap.fighters[me] : null;
@@ -202,7 +207,7 @@ namespace GSG.Fight
             {
                 if (e.seq <= lastEvent) continue;
                 lastEvent = e.seq;
-                OnEvent(e.kind, e.text, (e.ids ?? new string[0]).Select(Seat).ToArray(), HitInfo.Of(e.hit));
+                OnEvent(e.at, e.kind, e.text, (e.ids ?? new string[0]).Select(Seat).ToArray(), HitInfo.Of(e.hit));
             }
         }
 

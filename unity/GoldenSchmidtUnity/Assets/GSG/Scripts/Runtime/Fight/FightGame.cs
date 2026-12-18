@@ -20,6 +20,7 @@ namespace GSG.Fight
         const double LocalMinutes = 4;
 
         FightSim sim;
+        FightCombo combo;
         float acc;
         int me;
         bool built;
@@ -58,6 +59,7 @@ namespace GSG.Fight
         void NewSim(int lives, double minutes)
         {
             sim = new FightSim(ids, lives, minutes, (uint)System.Environment.TickCount);
+            combo = new FightCombo(ids.Length, me < 0 ? null : ids[me]);
             acc = 0f;
         }
 
@@ -73,6 +75,7 @@ namespace GSG.Fight
             hud.AddFightAction("d", Hud.Icon.Shield, "Block", Hud.Tone.Stone, Hud.FightSlot.Up);
             hud.AddFightAction("t", Hud.Icon.Grab, "Aufheben", Hud.Tone.Stone, Hud.FightSlot.EdgeUp);
             BuildCards();
+            BuildReadout();
         }
 
         // ---- loop ------------------------------------------------------------------------------
@@ -97,7 +100,7 @@ namespace GSG.Fight
                     acc -= StepTime;
                     for (int i = 0; i < sim.players.Count; i++) if (i != me) sim.ApplyBot(i, sim.Bot(i));
                     Advance();
-                    foreach (var e in sim.events) OnEvent(e.kind, e.text, e.ids.Select(Seat).ToArray(), HitInfo.Of(e));
+                    foreach (var e in sim.events) OnEvent(e.at, e.kind, e.text, e.ids.Select(Seat).ToArray(), HitInfo.Of(e));
                     sim.events.Clear();
                 }
                 if (sim.done) Finish();
@@ -170,10 +173,11 @@ namespace GSG.Fight
         }
 
         /// <summary>One event of the rules (local) or of the room (online); seats as indices (−1 unknown).</summary>
-        void OnEvent(string kind, string text, int[] who, HitInfo hit = default)
+        void OnEvent(double time, string kind, string text, int[] who, HitInfo hit = default)
         {
             int a = who.Length > 0 ? who[0] : -1;
             bool mine = a >= 0 && a == me;
+            combo.Observe(kind, a, mine, hit.by, time);
             var at = a >= 0 ? Center(a) : Vector3.zero;
             switch (kind)
             {
@@ -237,11 +241,9 @@ namespace GSG.Fight
             hud.SetChip("time", $"{s / 60}:{s % 60:00}");
             SetTimer((float)(left / sim.seconds));
             var own = Own;
+            UpdateReadout(own);
             if (own != null)
             {
-                var special = hud.Root.Q("btn-b")?.Q<Label>();
-                if (special != null) special.text = own.act == "charge" && own.ground >= 0 && own.weapon == "" && FightSim.StickDir(hud.Stick.x, -hud.Stick.y) == 0
-                    ? (sim.time - own.actAt >= FightSim.ChargeMax / 2 ? "Puls" : "Schlag") : own.act == "sunQuake" ? "Beben" : "Spezial";
                 var label = hud.Root.Q("btn-t")?.Q<Label>();
                 if (label != null) label.text = own.weapon != "" ? "Werfen" : "Aufheben";
                 hud.SetActionEnabled("t", own.weapon != "" || sim.NearestItem(own) != null);

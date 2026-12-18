@@ -14,6 +14,31 @@ static class MotionTests
 
     public static void Run()
     {
+        var fighter = new Brawler { ground = 0, weapon = "" };
+        Check(FightSim.ChargedMove(fighter, 0, .49) == "superPunch" && FightSim.ChargedMove(fighter, 0, .5) == "sunPulse"
+            && FightSim.ChargedMove(fighter, 0, 1) == "sunQuake", "Ladeschwellen");
+        fighter.weapon = "sword";
+        Check(FightSim.ChargedMove(fighter, 0, 1) == "rempler" && FightSim.ChargedMove(fighter, 2, 0) == "rakete"
+            && FightSim.ChargedMove(fighter, 3, 1) == "stampfer", "Richtung mit Waffe");
+        fighter.ground = -1; fighter.upUsed = fighter.sideUsed = true;
+        Check(FightSim.ChargedMove(fighter, 0, 1) == "" && FightSim.ChargedMove(fighter, 2, 1) == "", "Luftrettung verbraucht");
+
+        var combo = new FightCombo(3, "a");
+        combo.Observe("hit", 1, false, "a", 100);
+        combo.Observe("hit", 2, false, "a", 100);
+        combo.Observe("hit", 2, false, "a", 100);
+        Check(combo.Visible(150) == 0, "Flächentreffer");
+        combo.Observe("bighit", 1, false, "a", 650);
+        Check(combo.Visible(650) == 2 && combo.Visible(1401) == 0, "Trefferfolge und Anzeigeende");
+        combo.Observe("block", 1, false, "a", 700);
+        combo.Observe("hit", 1, false, "a", 800);
+        Check(combo.Visible(800) == 0, "geblockt");
+        combo.Observe("hit", 1, false, "a", 1351);
+        Check(combo.Visible(1351) == 0, "zu spät");
+        combo.Observe("hit", 0, true, "b", 1400);
+        combo.Observe("hit", 1, false, "a", 1450);
+        Check(combo.Visible(1450) == 0, "unterbrochen");
+
         var options = new JsonSerializerOptions { IncludeFields = true };
         string Resource(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name + ".json"));
         var clips = JsonDocument.Parse(Resource("CombatClips")).RootElement.GetProperty("clips")

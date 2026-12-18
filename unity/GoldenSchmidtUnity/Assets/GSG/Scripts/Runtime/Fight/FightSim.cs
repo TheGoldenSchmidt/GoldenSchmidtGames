@@ -277,20 +277,26 @@ namespace GSG.Fight
 
         static void LeaveLedge(Brawler me, double now, double block) { me.ledge = 0; me.ledgeBlock = now + block; me.ground = -1; }
 
+        /// <summary>Preview and release share the choice, even when an air recovery is spent.</summary>
+        public static string ChargedMove(Brawler me, int dir, double power)
+        {
+            if (dir == 0 && me.ground >= 0 && me.weapon == "") return power >= 1 ? "sunQuake" : power >= .5 ? "sunPulse" : "superPunch";
+            if (dir == 2) return me.upUsed ? "" : "rakete";
+            if (dir == 3) return "stampfer";
+            return me.ground >= 0 || !me.sideUsed ? "rempler" : "";
+        }
+
         static void ReleaseCharge(Brawler me, double x, double y, double now)
         {
             int dir = StickDir(x, y);
             double power = Math.Min(1, (now - me.actAt) / ChargeMax);
+            string act = ChargedMove(me, dir, power);
             if (dir == 1) me.face = Sign(x);
-            if (dir == 0 && me.ground >= 0 && me.weapon == "") StartAct(me, power >= 1 ? "sunQuake" : power >= .5 ? "sunPulse" : "superPunch", now);
-            else if (dir == 2 && !me.upUsed) { me.upUsed = true; StartAct(me, "rakete", now); me.ground = -1; }
-            else if (dir == 3)
-            {
-                if (me.ground >= 0) { me.ground = -1; me.vy = 7; }
-                StartAct(me, "stampfer", now);
-            }
-            else if (dir != 2 && (me.ground >= 0 || !me.sideUsed)) { if (me.ground < 0) me.sideUsed = true; StartAct(me, "rempler", now); }
-            else { EndAct(me); return; }
+            if (act == "") { EndAct(me); return; }
+            if (act == "rakete") { me.upUsed = true; me.ground = -1; }
+            if (act == "stampfer" && me.ground >= 0) { me.ground = -1; me.vy = 7; }
+            if (act == "rempler" && me.ground < 0) me.sideUsed = true;
+            StartAct(me, act, now);
             me.power = power;
         }
 

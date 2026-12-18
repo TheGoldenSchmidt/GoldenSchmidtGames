@@ -17,6 +17,28 @@ export const HIT_COLORS: Record<HitClass, string> = {
 
 export const hitClassOf = (e: MatchEvent): HitClass | undefined => e.hit && e.hit.cls in HIT_FEEL ? e.hit.cls as HitClass : undefined;
 
+/** Confirmed streaks per target, as in Unity FightCombo. A blast can hit several rivals at once. */
+export function fightCombo(events: readonly MatchEvent[], player: string, now: number) {
+  const streaks = new Map<string, { count: number; at: number }>();
+  for (const e of events) {
+    const target = e.ids[0], damage = e.kind === "hit" || e.kind === "bighit";
+    if (!target || (!damage && !["block", "break", "lost", "out"].includes(e.kind))) continue;
+    if (target === player) {
+      if (e.kind !== "block") streaks.clear();
+      continue;
+    }
+    if (!damage || e.hit?.by !== player) { streaks.delete(target); continue; }
+    const last = streaks.get(target);
+    if (last && last.at >= e.at) continue;
+    streaks.set(target, { count: last && e.at - last.at <= 550 ? last.count + 1 : 1, at: e.at });
+  }
+  let best = 0;
+  for (const { count, at } of streaks.values()) {
+    if (count >= 2 && now >= at && now - at <= 750) best = Math.max(best, count);
+  }
+  return best;
+}
+
 /** The pose stop of fighter `id` at `now`: the latest contact naming it as target or attacker, with its end. */
 export function poseStop(events: readonly MatchEvent[], id: string, now: number): { cls: HitClass; seq: number; until: number } | undefined {
   let out: { cls: HitClass; seq: number; until: number } | undefined;

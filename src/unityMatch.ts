@@ -249,7 +249,8 @@ export function unitySchulterkampfSnapshot(s: MatchState) {
     }),
     items: g.items.map(i => ({ ...i })),
     shots: g.shots.map(x => ({ ...x })),
-    events: unityEvents(s)
+    // Keep authoritative contact times for consecutive hits in the same snapshot.
+    events: s.events
   };
 }
 

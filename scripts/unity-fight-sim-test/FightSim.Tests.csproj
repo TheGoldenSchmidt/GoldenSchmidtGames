@@ -12,6 +12,7 @@
     <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/CombatKit.cs" />
     <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/CombatClip.cs" />
     <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightMotion.cs" />
+    <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightCombo.cs" />
     <None Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json" Link="CombatClips.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json" Link="FightMotion.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

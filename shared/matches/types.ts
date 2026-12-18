@@ -107,6 +107,8 @@ export interface MatchModule<G = unknown> {
    * it becomes possible (a jump pressed just before landing, a shove just before the cooldown ends).
    */
   pressBuffer?: number;
+  /** Keep simultaneous bursts for this many ms, even if they exceed the usual six recent events. */
+  eventBurstMs?: number;
   /** The player left for good (e.g. passive after a long disconnect). */
   remove?(s: MatchState<G>, id: string): void;
   /** Current ranking; final once `done` is set or after `finish`. */

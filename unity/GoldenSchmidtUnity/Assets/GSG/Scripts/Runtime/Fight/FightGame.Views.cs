@@ -287,7 +287,7 @@ namespace GSG.Fight
         void SnapCamera() { camPos = CameraTarget(out camHeight); PlaceCamera(); }
 
         /// <summary>Share of the picture height under the damage cards (top) and the thumbs (bottom).</summary>
-        const float CamTop = 0.13f, CamBottom = 0.27f;
+        const float CamTop = 0.19f, CamBottom = 0.26f;
 
         /// <summary>
         /// Centre and picture height: the whole island up to the top platform, widened for everyone in
@@ -316,9 +316,11 @@ namespace GSG.Fight
         void DrawCamera(float dt)
         {
             var target = CameraTarget(out var height);
-            float k = 1f - Mathf.Exp(-3.5f * Time.unscaledDeltaTime);
+            // Follow knockback promptly. Ease back in more slowly once the fighter returns.
+            bool opening = height > camHeight;
+            float k = 1f - Mathf.Exp(-(opening ? 6f : 3.5f) * Time.unscaledDeltaTime);
             camPos = Vector3.Lerp(camPos, target, k);
-            camHeight = Mathf.Lerp(camHeight, height, 1f - Mathf.Exp(-2.5f * Time.unscaledDeltaTime));
+            camHeight = Mathf.Lerp(camHeight, height, 1f - Mathf.Exp(-(opening ? 7f : 2.5f) * Time.unscaledDeltaTime));
             shake = Mathf.Max(0f, shake - Time.unscaledDeltaTime * 2.2f);
             PlaceCamera();
             focus.position = camPos;
@@ -345,7 +347,73 @@ namespace GSG.Fight
 
         // ---- damage cards and edge markers ------------------------------------------------------
 
-        VisualElement cardRow;
+        VisualElement cardRow, readout, gauge, fill;
+        Label moveLabel, special;
+
+        void BuildReadout()
+        {
+            special = hud.Root.Q("btn-b")?.Q<Label>();
+            readout = new VisualElement { pickingMode = PickingMode.Ignore };
+            readout.style.position = Position.Absolute;
+            readout.style.left = 10; readout.style.top = 52;
+            readout.style.backgroundColor = Palette.Glass;
+            readout.style.borderTopLeftRadius = readout.style.borderTopRightRadius =
+                readout.style.borderBottomLeftRadius = readout.style.borderBottomRightRadius = 10;
+            readout.style.paddingLeft = readout.style.paddingRight = 10;
+            readout.style.paddingTop = readout.style.paddingBottom = 5;
+            moveLabel = new Label { pickingMode = PickingMode.Ignore };
+            Tight(moveLabel);
+            moveLabel.style.color = Palette.Paper;
+            moveLabel.style.fontSize = 13;
+            moveLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+            moveLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+            gauge = new VisualElement { pickingMode = PickingMode.Ignore };
+            gauge.style.height = 5; gauge.style.marginTop = 3; gauge.style.minWidth = 100;
+            gauge.style.backgroundColor = Palette.Ink;
+            fill = new VisualElement { pickingMode = PickingMode.Ignore };
+            fill.style.height = Length.Percent(100);
+            var half = new VisualElement { pickingMode = PickingMode.Ignore };
+            half.style.position = Position.Absolute; half.style.left = Length.Percent(50);
+            half.style.width = 2; half.style.top = -1; half.style.bottom = -1;
+            half.style.backgroundColor = Palette.Paper;
+            gauge.Add(fill); gauge.Add(half);
+            readout.Add(moveLabel); readout.Add(gauge);
+            readout.style.display = DisplayStyle.None;
+            hud.Root.Add(readout);
+        }
+
+        void UpdateReadout(Brawler own)
+        {
+            bool visible = own != null && ControlsVisible && !hud.HasOverlay && own.respawnAt < 0 && !sim.done;
+            bool charging = visible && own.act == "charge";
+            int hits = visible ? combo.Visible(sim.time) : 0;
+            readout.style.display = charging || hits > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            gauge.style.display = charging ? DisplayStyle.Flex : DisplayStyle.None;
+            string button = own?.act == "sunQuake" ? "Beben" : "Spezial";
+            if (charging)
+            {
+                var input = StickInput();
+                int dir = FightSim.StickDir(input.x, input.y);
+                double power = System.Math.Clamp((sim.time - own.actAt) / FightSim.ChargeMax, 0, 1);
+                string act = FightSim.ChargedMove(own, dir, power);
+                bool left = dir == 1 ? input.x < 0 : own.face < 0;
+                moveLabel.text = act switch
+                {
+                    "superPunch" => "Superschlag",
+                    "sunPulse" => "Sonnenpuls",
+                    "sunQuake" => "Sonnenbeben",
+                    "rakete" => "Oben · Rakete",
+                    "stampfer" => "Unten · Stampfer",
+                    "rempler" => left ? "Links · Rempler" : "Rechts · Rempler",
+                    _ => dir == 2 ? "Rakete verbraucht" : "Rempler verbraucht"
+                };
+                button = act switch { "superPunch" => "Schlag", "sunPulse" => "Puls", "sunQuake" => "Beben", _ => button };
+                fill.style.width = Length.Percent((float)power * 100);
+                fill.style.backgroundColor = power >= .5 ? Palette.Accent : Palette.Seesaw;
+            }
+            else if (hits > 0) moveLabel.text = $"{hits}er-Kombo";
+            if (special != null) special.text = button;
+        }
 
         static void Tight(VisualElement e)
         {
@@ -390,8 +458,8 @@ namespace GSG.Fight
                 var edge = new VisualElement { pickingMode = PickingMode.Ignore };
                 edge.style.position = Position.Absolute; edge.style.width = 40; edge.style.height = 40;
                 edge.style.borderTopLeftRadius = edge.style.borderTopRightRadius = edge.style.borderBottomLeftRadius = edge.style.borderBottomRightRadius = 20;
-                edge.style.backgroundColor = color; edge.style.borderTopWidth = edge.style.borderBottomWidth = edge.style.borderLeftWidth = edge.style.borderRightWidth = 3;
-                edge.style.borderTopColor = edge.style.borderBottomColor = edge.style.borderLeftColor = edge.style.borderRightColor = Palette.Ink;
+                edge.style.backgroundColor = Palette.Ink; edge.style.borderTopWidth = edge.style.borderBottomWidth = edge.style.borderLeftWidth = edge.style.borderRightWidth = 3;
+                edge.style.borderTopColor = edge.style.borderBottomColor = edge.style.borderLeftColor = edge.style.borderRightColor = color;
                 edge.style.alignItems = Align.Center; edge.style.justifyContent = Justify.Center;
                 var edgePct = new Label("") { pickingMode = PickingMode.Ignore };
                 edgePct.style.fontSize = 12; edgePct.style.color = Palette.Paper;
@@ -410,12 +478,33 @@ namespace GSG.Fight
             return k < 0.5f ? Color.Lerp(Palette.Paper, Palette.Accent, k * 2f) : Color.Lerp(Palette.Warn, Palette.Pusher, (k - 0.5f) * 2f);
         }
 
+        readonly Vector2[] edgePoints = new Vector2[6];
+
+        // Keep the cards, timer and thumb controls clear, including simultaneous ring-outs.
+        Vector2 EdgePoint(Vector2 point, int count)
+        {
+            float w = hud.Root.layout.width, h = hud.Root.layout.height;
+            if (!(w > 0 && h > 0)) return point;
+            bool side = point.x < 0 || point.x > w;
+            float x = Mathf.Clamp(point.x, 23, w - 23);
+            float y = Mathf.Clamp(point.y, 82, h * (side ? .48f : .69f));
+            var pos = new Vector2(x, y);
+            for (int i = 0; i < count; i++)
+            {
+                if ((edgePoints[i] - pos).sqrMagnitude >= 40 * 40) continue;
+                pos.x += x < w * .5f ? 41 : -41;
+                i = -1;
+            }
+            return pos;
+        }
+
         void UpdateCards()
         {
             if (views.Count == 0 || views[0].card == null) return;
             // Dialogs (title, pause, result) lie under the HUD layer: the cards step aside.
             cardRow.style.display = hud.HasOverlay ? DisplayStyle.None : DisplayStyle.Flex;
             var panel = hud.Root.panel;
+            int edges = 0;
             for (int i = 0; i < views.Count; i++)
             {
                 var v = views[i]; var b = sim.players[i];
@@ -439,13 +528,15 @@ namespace GSG.Fight
                 // Outside the picture: a marker at the edge with the damage.
                 bool inPlay = !out_ && b.respawnAt < 0;
                 var sp = cam.WorldToViewportPoint(v.root.position);
-                bool outside = inPlay && (sp.x < 0f || sp.x > 1f || sp.y < 0f || sp.y > 1f);
+                bool outside = inPlay && !hud.HasOverlay && (sp.x < 0f || sp.x > 1f || sp.y < 0f || sp.y > 1f);
                 v.edge.style.display = outside ? DisplayStyle.Flex : DisplayStyle.None;
                 if (outside && panel != null)
                 {
-                    var p = RuntimePanelUtils.ScreenToPanel(panel, new Vector2(Mathf.Clamp(sp.x, 0.04f, 0.96f) * Screen.width, (1f - Mathf.Clamp(sp.y, 0.1f, 0.8f)) * Screen.height));
+                    var screen = new Vector2(sp.x * Screen.width, (1f - sp.y) * Screen.height);
+                    var p = EdgePoint(RuntimePanelUtils.ScreenToPanel(panel, screen), edges);
+                    edgePoints[edges++] = p;
                     v.edge.style.left = p.x - 20; v.edge.style.top = p.y - 20;
-                    v.edgePct.text = $"{pct}";
+                    v.edgePct.text = $"{pct}%";
                 }
             }
         }
