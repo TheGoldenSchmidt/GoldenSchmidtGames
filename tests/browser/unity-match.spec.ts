@@ -270,9 +270,10 @@ test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert d
     const move = (points: [number, number][]) => cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })) });
     const screen = (x: number, y: number): [number, number] => [390 - y, x];
     const tap = async (x: number, y: number) => { await touch("touchStart", [screen(x, y)]); await page.waitForTimeout(120); await touch("touchEnd", []); };
-    // The left card is the Goldene Garde (the room counts the pick as a command).
+    // Unity displays the cards during its countdown. The room is already in "select" then,
+    // but PickFaction only accepts input after the start signal. Wait for the match clock.
+    await expect.poll(async () => (await session.state()).partyGame!.mini!.match!.time, { timeout: 15000 }).toBeGreaterThan(300);
     await expect.poll(async () => (await game()).phase, { timeout: 30000 }).toBe("select");
-    await page.waitForTimeout(800);
     await tap(285, 195);
     await expect.poll(async () => (await game()).players[session.ids[0]].faction, { timeout: 8000 }).toBe("garde");
     // The other side picks by time; then VS, round call and the fight.
