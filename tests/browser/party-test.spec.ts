@@ -1,6 +1,6 @@
 import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect } from "@playwright/test";
-import { minigameMenu } from "./party-session";
+import { botRoomMini, minigameMenu } from "./party-session";
 import { CHARACTERS } from "../../shared/characters";
 import { randomUUID } from "node:crypto";
 
@@ -129,5 +129,20 @@ test("Super Schulterkampf startet nach Offline-Neuladen mit Bots und animierten 
   await page.screenshot({ path: info.outputPath("offline-kampf.png") });
   expect(unity).toEqual([]);
   expect(sockets).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("Super Schulterkampf in der Inselparty mit Bot zeigt die Pool-Fassung und ihre Kombos", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await botRoomMini(page, "schulterkampf", true);
+  await page.getByRole("button", { name: "Übungsrunde für alle starten", exact: true }).tap();
+  const fight = page.locator(".match-game--schulterkampf");
+  await expect(fight).toBeVisible();
+  await expect(fight.locator(".match-hud p[role=status]")).toContainText("2 Leben", { timeout: 15000 });
+  await minigameMenu(page).tap();
+  await fight.getByRole("button", { name: "Kombos", exact: true }).tap();
+  await expect(fight.getByRole("region", { name: "Kombos am Boden" })).toContainText("Kinnhaken");
   expect(errors).toEqual([]);
 });

@@ -229,6 +229,17 @@ test("Super Schulterkampf mit Unity-Darstellung: quer gedreht, Unity-HUD steuert
     await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before.usedA);
     await touch("touchStart", [screen(...unityFightKey("left"))]); await page.waitForTimeout(120); await touch("touchEnd", []);
     await expect.poll(async () => (await own()).usedN, { timeout: 5000 }).toBeGreaterThan(before.usedN);
+    // Rejoin the same ongoing fight. Losing Unity must still leave a controllable character.
+    const time = (await session.state()).partyGame!.mini!.match!.time;
+    await page.reload();
+    await expect(page.locator(".match-game--schulterkampf")).toHaveClass(/is-unity-hud/, { timeout: 150000 });
+    await expect.poll(async () => (await session.state()).partyGame!.mini!.match!.time).toBeGreaterThan(time);
+    const rejoined = page.frames().find(f => f.url().includes("spiel=online"))!;
+    await rejoined.evaluate(() => (document.getElementById("unity-canvas") as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+    await expect(page.locator(".match-game")).not.toHaveClass(/is-unity/);
+    const attackCount = (await own()).usedA;
+    await page.getByRole("button", { name: "Angriff", exact: true }).tap();
+    await expect.poll(async () => (await own()).usedA).toBeGreaterThan(attackCount);
     expect(errors).toEqual([]);
   } finally { session.close(); }
 });

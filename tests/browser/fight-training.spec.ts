@@ -30,6 +30,13 @@ test("Kampftraining im Web: Trainingspartner, Trefferbild, Werte, Pause, Einzels
 
   // The partner attacks: the rules judge contacts, the overlay shows the last one.
   const menu = await openMenu(page);
+  const combos = page.getByRole("button", { name: "Kombos", exact: true });
+  await combos.tap();
+  const list = page.getByRole("region", { name: "Kombos am Boden" });
+  await expect(list).toContainText("Frontkick2× Angriff, dann ←/→ + Angriff");
+  await expect(list).toContainText("Schwert3× Angriff");
+  await page.screenshot({ path: info.outputPath("schulterkampf-kombos.png") });
+  await combos.tap();
   await menu.getByRole("button", { name: "Greift an" }).tap();
   await expect(stage(page)).toHaveAttribute("data-mode", "angreifen");
   await expect(stage(page)).toHaveAttribute("data-last", "partner:Treffer", { timeout: 15000 });
