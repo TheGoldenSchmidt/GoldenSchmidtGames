@@ -9,7 +9,7 @@ import "../styles/account.css";
 
 /** Fighting game controls: stored on this phone and applied at once, also without an account. */
 const fightControls = <details className="account-dialog__section"><summary>Steuerung in Kampfspielen</summary>
-  <p>Gilt auf diesem Handy für Super Schulterkampf und Golden Kombat, auch mitten in der Partie über das Menü ⋯.</p>
+  <p>Gilt auf diesem Handy für beide Kampfspiele. Die Kampftasten liegen gegenüber der Bewegung. Du kannst die Steuerung auch im Spielmenü ⋯ ändern.</p>
   <FightControlSettings />
 </details>;
 

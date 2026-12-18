@@ -141,8 +141,8 @@ function localPoint(element: HTMLElement, turn: number, clientX: number, clientY
 }
 
 /**
- * Floating joystick of the fighting games: it appears where the thumb lands in the lower left area and
- * follows a thumb that slides further than its rim; at rest it waits small at the left edge. The inner
+ * Floating joystick of the fighting games: it appears where the thumb lands on the chosen side and
+ * follows a thumb that slides further than its rim; at rest it sits near the edge. The inner
  * ring marks the neutral area of the attacks; `toVector` turns the thumb's travel into the input.
  */
 export function FloatStick({ onMove, disabled, toVector, neutral, label = "Joystick" }: { onMove: (x: number, y: number) => void; disabled?: boolean; toVector: (dx: number, dy: number, radius: number) => { x: number; y: number }; neutral: number; label?: string }) {
@@ -181,25 +181,35 @@ export function FloatStick({ onMove, disabled, toVector, neutral, label = "Joyst
 
 const DIR_PARTS = [["up", 0, -1], ["right", 1, 0], ["down", 0, 1], ["left", -1, 0]] as const;
 /**
- * Direction keys of the fighting games: a fixed cross at the left edge. The thumb's position around the
+ * Direction keys of the fighting games: a fixed cross on the chosen side. The thumb's position around the
  * centre picks one of eight directions; diagonals by pressing between two arms, sliding changes them.
  */
 export function DirectionPad({ onMove, disabled, toVector, label = "Richtungstasten" }: { onMove: (x: number, y: number) => void; disabled?: boolean; toVector: (dx: number, dy: number, half: number) => { x: number; y: number }; label?: string }) {
-  const pointer = useRef<number | undefined>(undefined), turn = useRef(0), [dir, setDir] = useState({ x: 0, y: 0 });
-  const update = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerId !== pointer.current) return;
-    const p = localPoint(event.currentTarget, turn.current, event.clientX, event.clientY);
-    const next = toVector(p.cx, p.cy, event.currentTarget.offsetWidth / 2);
+  const fingers = useRef(new Map<number, { x: number; y: number }>()), turn = useRef(0);
+  const [dir, setDir] = useState({ x: 0, y: 0 });
+  // Each arm counts once. Opposite arms cancel their axis until one finger lifts.
+  const combine = () => {
+    let left = false, right = false, up = false, down = false;
+    for (const { x, y } of fingers.current.values()) {
+      left ||= x < 0; right ||= x > 0; up ||= y < 0; down ||= y > 0;
+    }
+    const next = toVector(Number(right) - Number(left), Number(down) - Number(up), 1);
     setDir(next); onMove(next.x, next.y);
   };
-  const release = (event?: React.PointerEvent) => {
-    if (event && event.pointerId !== pointer.current) return;
-    pointer.current = undefined; setDir({ x: 0, y: 0 }); onMove(0, 0);
+  const update = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!fingers.current.has(event.pointerId)) return;
+    const p = localPoint(event.currentTarget, turn.current, event.clientX, event.clientY);
+    fingers.current.set(event.pointerId, toVector(p.cx, p.cy, event.currentTarget.offsetWidth / 2));
+    combine();
+  };
+  const release = (event: React.PointerEvent) => {
+    if (fingers.current.delete(event.pointerId)) combine();
   };
   return <div className={`fight-dpad ${disabled ? "is-disabled" : ""}`} role="group" aria-label={label}
     onPointerDown={event => {
-      if (disabled || pointer.current !== undefined) return;
-      pointer.current = event.pointerId; turn.current = turnOf(event.currentTarget); event.currentTarget.setPointerCapture(event.pointerId); update(event);
+      if (disabled) return;
+      fingers.current.set(event.pointerId, { x: 0, y: 0 });
+      turn.current = turnOf(event.currentTarget); event.currentTarget.setPointerCapture(event.pointerId); update(event);
     }}
     onPointerMove={update} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
     {DIR_PARTS.map(([name, x, y]) => <span key={name} className={`fight-dpad__arm fight-dpad__arm--${name} ${(x && Math.sign(dir.x) === x) || (y && Math.sign(dir.y) === y) ? "is-on" : ""}`} aria-hidden="true" />)}

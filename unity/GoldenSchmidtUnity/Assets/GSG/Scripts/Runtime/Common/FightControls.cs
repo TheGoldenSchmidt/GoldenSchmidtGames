@@ -6,9 +6,9 @@ namespace GSG
 {
     /// <summary>
     /// Touch controls of the fighting games (Super Schulterkampf, Golden Kombat), chosen in the app per phone
-    /// (src/matches/fightControls.ts): joystick ("stick") or direction keys ("dpad") and the key size ("s",
+    /// (src/matches/fightControls.ts): joystick ("stick") or direction keys ("dpad") with movement on either side, opacity and key size ("s",
     /// "m", "l"). They arrive with the match setup, the live message "controls" and, for the test games, the
-    /// address (?steuerung=dpad&amp;tasten=s). Sizes in CSS px, the same numbers as FIGHT_LAYOUT; the HUD
+    /// address (?steuerung=dpad&amp;tasten=s&amp;bewegung=right&amp;deckkraft=80). Sizes in CSS px, the same numbers as FIGHT_LAYOUT; the HUD
     /// converts them with <see cref="CssPerUnit"/>, so the keys are as large as in the web view on every phone.
     /// </summary>
     public static class FightControls
@@ -20,6 +20,8 @@ namespace GSG
 
         public static string Pad { get; private set; } = "stick";
         public static string Size { get; private set; } = "m";
+        public static bool MovementRight { get; private set; }
+        public static float Opacity { get; private set; } = 1f;
         public static bool DirectionKeys => Pad == "dpad";
         public static float Scale => Size == "s" ? 0.85f : Size == "l" ? 1.2f : 1f;
         public static event Action Changed;
@@ -40,17 +42,23 @@ namespace GSG
             return css > 0 && panelWidth > 0f ? css / panelWidth : 1f;
         }
 
-        /// <summary>Takes a choice; unknown values keep the current one.</summary>
-        public static void Set(string pad, string size)
+        /// <summary>Only the positions swap. Axes and the meaning of left/right stay in world space.</summary>
+        public static void Set(string pad, string size, string moveSide, int opacity)
         {
-            string p = pad == "stick" || pad == "dpad" ? pad : Pad, s = size == "s" || size == "m" || size == "l" ? size : Size;
-            if (p == Pad && s == Size) return;
-            Pad = p; Size = s;
+            string p = pad == "dpad" ? "dpad" : "stick";
+            string s = size == "s" || size == "l" ? size : "m";
+            bool right = moveSide == "right";
+            float alpha = opacity == 80 ? .8f : opacity == 90 ? .9f : 1f;
+            if (p == Pad && s == Size && right == MovementRight && alpha == Opacity) return;
+            Pad = p; Size = s; MovementRight = right; Opacity = alpha;
             Changed?.Invoke();
         }
 
-        /// <summary>The test games' address: ?steuerung=stick|dpad&amp;tasten=s|m|l.</summary>
-        public static void FromLink() => Set(AppLink.Param("steuerung", Pad), AppLink.Param("tasten", Size));
+        public static void FromLink()
+        {
+            int.TryParse(AppLink.Param("deckkraft"), out int opacity);
+            Set(AppLink.Param("steuerung"), AppLink.Param("tasten"), AppLink.Param("bewegung"), opacity);
+        }
 
         /// <summary>Direction keys: the finger around the cross's centre (panel units, y down) in eight sectors.</summary>
         public static Vector2 DpadVector(Vector2 d, float half)

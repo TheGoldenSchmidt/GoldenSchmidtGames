@@ -2,17 +2,22 @@ import { useEffect, useState } from "react";
 
 /**
  * Touch controls of both fighting games (Super Schulterkampf, Golden Kombat), the same in the web view
- * and in Unity: a floating joystick or fixed direction keys on the left, the thumb arc on the right.
+ * and in Unity: a floating joystick or fixed direction keys on one side, the thumb arc opposite.
  * The choice is stored per phone (it depends on hands and screen, not on the account) and reaches
  * Unity with the match setup, a live message and the address of the Unity test games.
  */
 export type FightPad = "stick" | "dpad";
 export type FightSize = "s" | "m" | "l";
-export interface FightControls { pad: FightPad; size: FightSize }
+export const FIGHT_OPACITIES = [80, 90, 100] as const;
+export interface FightControls {
+  pad: FightPad; size: FightSize;
+  moveSide: "left" | "right";
+  opacity: typeof FIGHT_OPACITIES[number];
+}
 
 export const FIGHT_PAD_NAMES: Record<FightPad, string> = { stick: "Joystick", dpad: "Richtungstasten" };
 export const FIGHT_SIZE_NAMES: Record<FightSize, string> = { s: "Klein", m: "Mittel", l: "Groß" };
-export const DEFAULT_FIGHT_CONTROLS: FightControls = { pad: "stick", size: "m" };
+export const DEFAULT_FIGHT_CONTROLS: FightControls = { pad: "stick", size: "m", moveSide: "left", opacity: 100 };
 
 const KEY = "gsg.fight.controls";
 const EVENT = "gsg:fight-controls";
@@ -23,7 +28,13 @@ const isSize = (value: unknown): value is FightSize => value === "s" || value ==
 export function loadFightControls(): FightControls {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<FightControls> | null;
-    return { pad: isPad(saved?.pad) ? saved.pad : DEFAULT_FIGHT_CONTROLS.pad, size: isSize(saved?.size) ? saved.size : DEFAULT_FIGHT_CONTROLS.size };
+    // Read each option independently: K05 saves contain just pad and size.
+    return {
+      pad: isPad(saved?.pad) ? saved.pad : DEFAULT_FIGHT_CONTROLS.pad,
+      size: isSize(saved?.size) ? saved.size : DEFAULT_FIGHT_CONTROLS.size,
+      moveSide: saved?.moveSide === "right" ? "right" : "left",
+      opacity: FIGHT_OPACITIES.find(value => value === saved?.opacity) ?? DEFAULT_FIGHT_CONTROLS.opacity
+    };
   } catch { return { ...DEFAULT_FIGHT_CONTROLS }; }
 }
 

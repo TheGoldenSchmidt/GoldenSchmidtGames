@@ -10,7 +10,8 @@ import { inWindow } from "../shared/matches/combat/contact";
 import { circleTouchesBox, TRAINING_MODES, trainingModeAt, type TrainingMode } from "../shared/matches/combat/training";
 import { hash } from "../shared/matches/types";
 import { MOVES, setFightDamage, SK, type FightGame } from "../shared/matches/schulterkampf";
-import { GK, setKombatValues, type KombatGame } from "../shared/matches/goldenKombat";
+import { GK, GK_CMD, setKombatValues, type KombatGame, type Faction } from "../shared/matches/goldenKombat";
+import { dpadVector, FIGHT_LAYOUT, stickVector } from "../src/matches/fightControls";
 import { unityGoldenKombatSnapshot, unitySchulterkampfSnapshot } from "../src/unityMatch";
 import { createTraining, PARTNER, setTrainingMode, setTrainingValue, trainingControl, trainingDebug, trainingStep, trainingValue, type TrainingGame } from "../src/matches/fightTraining";
 
@@ -40,6 +41,40 @@ function session(game: TrainingGame, mode: TrainingMode, factions?: Parameters<t
     }
   };
   return { s, run, contacts, fighter: (id: string) => (s.game as { players: Record<string, any> }).players[id] };
+}
+
+// K08: the same thumb directions must trigger the same actual moves, not just sector names.
+// Order: neutral, right, up-right, up, up-left, left, down-left, down, down-right.
+{
+  let cases = 0;
+  const directions = [[0, 0], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1]];
+  function checkMoves(faction: Faction | "platform", press: { a?: boolean; b?: boolean; cmd?: number; ha?: boolean }, expected: string) {
+    for (const scale of Object.values(FIGHT_LAYOUT.scale)) {
+      for (const pad of ["stick", "dpad"] as const) {
+        const radius = scale * (pad === "stick" ? FIGHT_LAYOUT.stick : FIGHT_LAYOUT.dpad) / 2;
+        const moves = directions.map(([dx, dy]) => {
+          const vector = (pad === "stick" ? stickVector : dpadVector)(dx * radius * .8, dy * radius * .8, radius);
+          const fight = faction === "platform" ? session("schulterkampfvoll", "stehen") : session("goldenkombat", "stehen", [faction, "garde"]);
+          fight.run(50, () => ({ ...vector, ...press }));
+          const player = fight.fighter(ME);
+          return player.guard ? "guard" : player.act;
+        });
+        assert.deepEqual(moves, expected.split(" "), `${faction}, ${pad} × ${scale} bei ${JSON.stringify(press)}`);
+        cases += moves.length;
+      }
+    }
+  }
+  checkMoves("platform", { a: true }, "jab1 jabRun kickHigh up kickHigh jabRun down down down");
+  checkMoves("platform", { cmd: 2 }, "block roll parry parry parry roll blockLow blockLow blockLow");
+  checkMoves("garde", { a: true }, "gS1 gFS gS1 gS1 gS1 gBS gDS gDS gDS");
+  checkMoves("garde", { b: true }, "gT1 gFT gT1 gT1 gT1 gBT gDT gDT gDT");
+  checkMoves("garde", { cmd: GK_CMD.special }, "gTaler gTaler gTaler gTaler gTaler gSchild gSturz gSturz gSturz");
+  checkMoves("schatten", { a: true }, "sS1 sFS sS1 sS1 sS1 sBS sDS sDS sDS");
+  checkMoves("schatten", { b: true }, "sT1 sFT sT1 sT1 sT1 sBT sDT sDT sDT");
+  checkMoves("schatten", { cmd: GK_CMD.special }, "sKlinge sKlinge sKlinge sKlinge sKlinge sRutsch sSchritt sSchritt sSchritt");
+  for (const faction of ["garde", "schatten"] as const)
+    checkMoves(faction, { cmd: GK_CMD.block, ha: true }, Array(directions.length).fill("guard").join(" "));
+  console.log(`Kampfsteuerung geprüft. In allen ${cases} Fällen mit Joystick oder Richtungstasten stimmen Zug oder Deckung.`);
 }
 
 // ---- normal matches are untouched ------------------------------------------------------------
