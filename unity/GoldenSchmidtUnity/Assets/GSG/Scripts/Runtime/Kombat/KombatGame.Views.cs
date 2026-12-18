@@ -49,6 +49,12 @@ namespace GSG.Kombat
             int i = 0;
             while (i + 1 < steps.Length && t >= steps[i].End) i++;
             var motion = steps[i];
+            if (t >= motion.AirAt && !b.ground)
+            {
+                v.blend.Cancel();
+                v.blend.Loop(trainingPaused ? sim.time : -1, "air", .08f);
+                return;
+            }
             bool landed = motion.Connected(b.hitIds);
             if (v.superStep != i)
             {

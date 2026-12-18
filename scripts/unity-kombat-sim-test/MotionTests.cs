@@ -19,6 +19,9 @@ static class MotionTests
             .Deserialize<CombatClip[]>(new JsonSerializerOptions { IncludeFields = true }).ToDictionary(c => c.id);
         var all = KombatMotion.Bind(clips);
         Check(KombatSim.Moves.Keys.Except(all.Keys).SequenceEqual(new[] { "fatality" }), "Zugliste");
+        var rise = all["gSturz"][0];
+        Check(rise.State == "k_uppercut" && rise.Peak == 8f / 21 && rise.AirAt == KombatSim.Moves["gSturz"].hits[0].to
+            && rise.Phase(rise.AirAt, false, false) == 11f / 21, "Aufwärtsschlag und Übergang in den Flug");
         var partialSuper = new System.Collections.Generic.List<string> { "p:0", "p:2" };
         Check(all["gSuper"][0].Connected(partialSuper) && !all["gSuper"][1].Connected(partialSuper)
             && all["gSuper"][2].Connected(partialSuper), "Mittlerer Treffer der Superfolge verfehlt");

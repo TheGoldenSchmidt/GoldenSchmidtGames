@@ -20,7 +20,7 @@ namespace GSG
         int adjustmentCount;
         Transform pivot, tip;
         Vector3 target;
-        float turn, influence;
+        float turn, armTurn, influence;
         readonly SkinnedMeshRenderer fist;
         readonly int fistIndex;
         readonly float fistWeight;
@@ -100,14 +100,15 @@ namespace GSG
         {
             influence = Mathf.SmoothStep(1, 0, (float)System.Math.Abs(offsetMs) / 120f);
             if (influence <= 0) return;
-            tip = null;
+            tip = null; armTurn = 0;
             switch (act)
             {
                 case "kickHigh" when shortReach: pivot = thighL; tip = toesL; break;
                 case "gBT" when shortReach: pivot = thighR; tip = toesR; break;
                 case "gFS" when shortReach: pivot = armR; tip = figure.Hand; break;
-                case "airDown": pivot = hips; turn = -18 * face; break;
-                case "gSturz": pivot = spine; turn = -18 * face; break;
+                case "airDown": pivot = hips; turn = -21 * face; break;
+                // The raised right fist must reach the circle on both sides of the stage.
+                case "rakete": pivot = spine; turn = -18 * face; armTurn = -20 * face; break;
                 case "sS3": pivot = spine; turn = -4 * face; break;
                 default: influence = 0; return;
             }
@@ -157,6 +158,7 @@ namespace GSG
                 : Quaternion.AngleAxis(turn, Vector3.forward);
             delta = Quaternion.RotateTowards(Quaternion.identity, delta, 27);
             Rotate(pivot, Quaternion.Slerp(Quaternion.identity, delta, influence));
+            if (armTurn != 0 && armR) Rotate(armR, Quaternion.AngleAxis(armTurn * influence, Vector3.forward));
         }
 
         void Blend()

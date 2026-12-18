@@ -13,7 +13,7 @@ namespace GSG.Kombat
             ["gT1"] = new[] { "kickFront" }, ["gT2"] = new[] { "kickHigh" }, ["gS3"] = new[] { "uppercut" },
             ["gFS"] = new[] { "hammer" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
             ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "kickLow" },
-            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "rocket" },
+            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" },
             ["gSuper"] = new[] { "punch", "cross", "uppercut" },
             ["sS1"] = new[] { "punch" }, ["sS2"] = new[] { "cross" }, ["sS3"] = new[] { "bodyCheck" },
             ["sK2"] = new[] { "kickFront" }, ["sS4"] = new[] { "punch" }, ["sK5"] = new[] { "roundhouseKick" },
@@ -36,7 +36,7 @@ namespace GSG.Kombat
             return false;
         }
 
-        public double Start, Contact, End;
+        public double Start, Contact, End, AirAt = double.PositiveInfinity;
         public float First, Entry, Peak, Last;
 
         public static Dictionary<string, KombatMotion[]> Bind(IReadOnlyDictionary<string, CombatClip> clips)
@@ -67,6 +67,9 @@ namespace GSG.Kombat
                             var clip = clips[Strikes[act][i]];
                             m.State = clip.State; m.Entry = clip.linkIn; m.Peak = clip.peak;
                             if (i + 1 < seq.Length) m.Last = clip.linkOut;
+                            // The guard rises forwards. Use the high point of the uppercut, then go to
+                            // the flight loop when the hit window closes, before the feet settle.
+                            if (act == "gSturz") { m.Peak = 8f / 21; m.Last = 11f / 21; m.AirAt = hit.to; }
                         }
                     }
                     else if (move.shotKind != null || act is "gThrow" or "sThrow")
@@ -106,7 +109,7 @@ namespace GSG.Kombat
             if (Contact < 0) return CombatClip.Between(first, Last, (t - Start) / (End - Start));
             if (t < Contact) return landed ? Peak : CombatClip.Between(first, Peak, (t - Start) / (Contact - Start));
             double release = State == "k_parry" ? KombatSim.ParryTo : Contact;
-            return CombatClip.Between(Peak, Last, (t - release) / (End - release));
+            return CombatClip.Between(Peak, Last, (t - release) / (Math.Min(AirAt, End) - release));
         }
     }
 }
