@@ -8,7 +8,7 @@ Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Sp
 
 ## Ersatzanimationen in Unity
 
-Alle 41 Aktionen von Super Schulterkampf sind im Quellstand zugeordnet. 20 Einträge in `FightMotion.json` verwenden den Pilot, 14 verwenden vorhandene Waffen-, Gegenstands- oder Kletterclips. Die übrigen sieben Aktionen steuern Landung, Aufstehen, Aufladen, Rolle, hohe und tiefe Deckung sowie Blockbruch. Für vier Bewegungen bleiben vorerst die vorhandenen Ersatzclips auf beiden Skeletten im Einsatz. Eigene Choreografien sind zurückgestellt.
+Alle 41 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeordnet. 20 Einträge in `FightMotion.json` verwenden den Pilot, 14 verwenden vorhandene Waffen-, Gegenstands- oder Kletterclips. Die übrigen sieben Aktionen steuern Landung, Aufstehen, Aufladen, Rolle, hohe und tiefe Deckung sowie Blockbruch. Für vier Bewegungen bleiben vorerst die vorhandenen Ersatzclips auf beiden Skeletten im Einsatz. Eigene Choreografien sind zurückgestellt.
 
 | Zug | Ersatz in Web und Unity | Befund |
 | --- | --- | --- |
@@ -64,6 +64,12 @@ Unter **Lokal spielen → Allein mit Bots → Super Schulterkampf** eine Figur u
 **Deckung.** Beide Höhen schützen 450 ms und lassen sich mit einem Sprung verlassen. Der tiefe Kick, der Aufprall des Stampfers und das Sonnenbeben gehen unter der hohen Deckung durch. Kinnhaken, hoher Kick, Luftangriffe und Schulterrakete überwinden die tiefe Deckung. Die übrigen Treffer fangen beide ab. Die Parade schützt in den ersten 160 von 520 ms auf beiden Höhen ohne Schildverlust. Auf dünnen Plattformen lässt ↓ nach 180 ms durchfallen. Die Zeit davor reicht für ↓ und eine Aktion zusammen.
 
 **Spezial.** Die Richtung beim Loslassen zählt. Am Boden mit neutralem Stick ergibt kurzes Tippen den Superschlag, Loslassen ab 400 ms den Sonnenpuls nach vorne. Nach 800 ms löst das Sonnenbeben automatisch aus und trifft auf beiden Seiten. Ein Treffer kann das Aufladen unterbrechen.
+
+### Ladeanzeige und Kombos
+
+Beim Halten von Spezial zeigen Ladestand und Zugname, was beim Loslassen oder bei voller Ladung ausgelöst wird. Im Stand ohne Waffe wechselt die Anzeige nach 400 ms vom Superschlag zum Sonnenpuls. Bei 800 ms startet das Sonnenbeben. Die Richtung lässt sich bis zum Auslösen ändern. Mit einer Waffe oder in der Luft ergibt die neutrale Stellung einen Rempler in Blickrichtung. Bereits verbrauchte Luftrettungen sind gekennzeichnet.
+
+Im Minispielmenü **Kombos** stehen die Folgen für Faust und Schwert, auch im Training. Die Liste liest die Verkettungen und Abschlüsse aus `MOVES`. Der Zähler wertet nur bestätigte Treffer auf dieselbe Figur im Abstand von höchstens 550 ms. Er erscheint ab zwei Treffern für 750 ms ab dem letzten Treffer. Block, Parade, K.o. und gegnerische Treffer unterbrechen die Folge. Ein Flächentreffer zählt pro Ziel einzeln. Die Anzeige verändert weder Schaden noch Eingabefenster.
 
 ### Treffer und Darstellung
 

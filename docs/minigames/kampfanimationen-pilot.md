@@ -1,6 +1,6 @@
 # Kampfanimationen-Pilot
 
-**In Super Schulterkampf für Web und Unity sowie in Golden Kombat für Unity im Quellstand eingebunden. Der WebGL-Build steht noch aus.** Zwei Stufen mit je 21 Clips für beide Skelettfamilien:
+**Im Spiel seit dem gemeinsamen Unity-Build U2d.** Super Schulterkampf nutzt die Auswahl auch in der Webansicht. Golden Kombat verwendet sie in Unity. Zwei Stufen mit je 21 Clips für beide Skelettfamilien:
 - **Stufe 1:** Angriffe, Deckung und Treffer, dazu zwei Kombos.
 - **[Stufe 2](#stufe-2-bewegung-abwehr-reaktionen):** Bewegung, tiefe Abwehr, Tritte, Aufladen, Plattformangriffe, Niederschlag und Rundenende, dazu zwei Folgen.
 
