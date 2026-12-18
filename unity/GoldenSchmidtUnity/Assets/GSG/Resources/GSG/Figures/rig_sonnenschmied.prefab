@@ -2002,6 +2002,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GSG.Runtime::GSG.Figure
   animator: {fileID: 4538449226014787324}
+  legacy: {fileID: 0}
   visual: {fileID: 5303604728908111448}
 --- !u!1 &4444319866649475576
 GameObject:
