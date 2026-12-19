@@ -9,8 +9,10 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { advanceMatch, botMatchInput, createMatch, setMatchControl } from "../shared/matches/framework";
-import type { KombatGame } from "../shared/matches/goldenKombat";
+import { GK_CMD, type KombatGame } from "../shared/matches/goldenKombat";
 import type { MatchState } from "../shared/matches/types";
+import { command, tapA } from "./fight-scenarios/helpers";
+import type { Scenario } from "./fight-scenarios/runner";
 import { GOLDEN_KOMBAT_SCENARIOS } from "./fight-scenarios/goldenKombat";
 import { runScenario } from "./fight-scenarios/runner";
 
@@ -30,7 +32,7 @@ function trace(ids: [string, string], seed: number) {
       if (input.cb > p.usedB) presses.push([i, "b", 0]);
       if (input.cn > p.usedN) presses.push([i, "n", input.n]);
       setMatchControl(s, p.id, input, seq, s.time);
-      inputs.push([input.x, input.y, input.ha]);
+      inputs.push([input.x, input.y, input.ha, input.hb]);
     });
     advanceMatch(s, s.time + 50);
     steps.push({ inputs, presses, ...state(s) });
@@ -51,9 +53,29 @@ function state(s: MatchState<unknown>) {
   };
 }
 
-const scenarios = GOLDEN_KOMBAT_SCENARIOS.map(sc => {
+// Exercise every V2 sector on both sides, including air attacks and the
+// four-way special resolver. Run mirrored inputs through the normal packet path.
+const directions: Scenario[] = [];
+for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+  const scale = x && y ? .7 : 1;
+  for (const kind of ["attack", "jump", "special"]) {
+    const id = "gk-v2-" + kind + "-" + x + "-" + y;
+    const cues = [0, 1].flatMap(p => {
+      const dir = { x: (p ? -x : x) * scale, y: y * scale, hb: true };
+      if (kind === "special") return [command(0, p, GK_CMD.specialV2, dir)];
+      if (kind === "jump") return [command(0, p, GK_CMD.jump), tapA(100, p, dir)];
+      return [tapA(0, p, dir)];
+    });
+    directions.push({ id, game: "goldenkombat", family: "richtungen", title: id, factions: ["garde", "schatten"],
+      cues, ms: 1200, check(run) {
+        for (const pid of run.ids) if (!run.frames.some(frame => frame[pid].act)) throw new Error(id + ": kein Angriff");
+      } });
+  }
+}
+const scenarios = [...GOLDEN_KOMBAT_SCENARIOS, ...directions].map(sc => {
   const steps: unknown[] = [];
-  const run = runScenario(sc, ({ s, inputs, presses }) => steps.push({ inputs: inputs.map(h => [h.x, h.y, h.ha]), presses, ...state(s) }));
+  const run = runScenario(sc, ({ s, inputs, presses }) => steps.push({ inputs: inputs.map(h => [h.x, h.y, h.ha, h.hb]), presses, ...state(s) }));
+  sc.check(run);
   return { ids: run.ids, seed: sc.seed ?? 1, scenario: sc.id, puts: run.puts, steps };
 });
 const traces = [trace(["a1", "b1"], 11), trace(["a2", "b2"], 23), trace(["a3", "b3"], 3), trace(["a9", "b9"], 9), trace(["kim", "lou"], 37), trace(["x7", "y7"], 71), trace(["a4", "c4"], 4), trace(["a5", "c5"], 5), ...scenarios];

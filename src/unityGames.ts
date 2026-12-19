@@ -4,7 +4,7 @@
  * load once and stay cached). They run alone on one phone against bots, outside rooms, the
  * random pool and the offline cache, and are listed only under "Frei ausprobieren".
  */
-import { loadFightControls } from "./matches/fightControls";
+import { loadFightControls, legacyKombat } from "./matches/fightControls";
 
 export const UNITY_BUILD = "/unity/spiele/index.html";
 /** Shown once above the Unity list. */
@@ -39,6 +39,7 @@ export function unityGameUrl(id: string, characterId: string | undefined, reduce
   if (characterId) query.set("figur", characterId);
   if (reducedMotion) query.set("ruhig", "1");
   if (id === "schulterkampf" || id === "goldenkombat") {
+    if (id === "goldenkombat" && legacyKombat()) query.set("layout", "legacy");
     const controls = loadFightControls();
     query.set("steuerung", controls.pad); query.set("tasten", controls.size);
     query.set("bewegung", controls.moveSide); query.set("deckkraft", String(controls.opacity));

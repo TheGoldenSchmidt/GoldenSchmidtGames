@@ -1,5 +1,5 @@
 import { byId, inWindow } from "./combat/contact";
-import { duelDir, freshPresses, queuePress, type DuelDir } from "./combat/input";
+import { duelDir, platformHigh, freshPresses, queuePress, type DuelDir } from "./combat/input";
 import { circleTouchesBox, movePhase, trainingModeAt, type Box, type Circle, type CombatDebug, type CombatTraining, type TrainingMode } from "./combat/training";
 import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
 
@@ -10,8 +10,8 @@ import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type
  * whoever takes the deciding round may finish the dizzy opponent with a fatality.
  *
  * World units are metres: x to the right, y up, the floor at y = 0, walls at the arena ends.
- * Controls (`MatchInput`): stick (x right, y down as on every device; up = jump, down = crouch),
- * held `ha` = block, A = punch (Schlag), B = kick (Tritt), commands: see `GK_CMD`.
+ * Controls (`MatchInput`): stick (x right, y down as on every device; legacy up = jump, down = crouch),
+ * held `ha` = block, A = punch or directional attack with hb, B = legacy kick, commands: see `GK_CMD`.
  * Presses wait up to `GK.buffer` ms and run at the next fixed sub-step, so string timing
  * does not depend on the network packet that carried them.
  */
@@ -23,7 +23,7 @@ export const FACTION_INFO: Record<Faction, { name: string; text: string }> = {
 };
 
 /** Commands carried in `MatchInput.n`. */
-export const GK_CMD = { special: 1, super: 2, throw: 3, block: 4, garde: 10, schatten: 11 } as const;
+export const GK_CMD = { special: 1, super: 2, throw: 3, block: 4, specialV2: 5, jump: 6, garde: 10, schatten: 11 } as const;
 
 export const GK = {
   substeps: 5,
@@ -205,9 +205,27 @@ export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: Mo
   }
 };
 
+// Keep descriptions and faction-specific specials shared between both layouts and renderers.
+function directionalList(faction: Faction, inputs: string[]) {
+  const { strings, specials } = MOVE_LIST[faction];
+  const moves = strings.map((entry, i) => ({ ...entry, input: inputs[i] }));
+  if (faction === "garde") moves.push({ ...moves[1], input: "A · →A · A" });
+  moves.push(
+    { input: "←A", name: "Rückwärtsschlag", note: "vom Gegner weg" },
+    { input: "↗A / ↖A", name: "Tritt", note: "vorwärts / rückwärts" },
+    { input: "A / ↓A", name: "In der Luft", note: "Schlag / Tritt, einmal pro Sprung" }
+  );
+  if (faction === "schatten") moves.push({ input: "→A / ↘A", name: "Vorwärts", note: "Schlag / Tritt" });
+  return { strings: moves, specials };
+}
+export const V2_MOVE_LIST: typeof MOVE_LIST = {
+  garde: directionalList("garde", ["A · A · A", "↘A · A · A", "→A · A", "↑A", "↓A / ↙A"]),
+  schatten: directionalList("schatten", ["A · →A · A · A", "A · A · A", "↖A · A", "↑A", "↓A / ↙A"])
+};
+
 /** Stun states: hit/block slide on the ground, air = launched, down = knocked down, dizzy = waiting for the finisher, ko/fatal = out. */
 export type Stun = "" | "hit" | "block" | "air" | "down" | "dizzy" | "ko" | "fatal";
-interface Queued { k: "a" | "b" | "sp" | "su" | "th" | "bl"; x: number; y: number; at: number }
+interface Queued { k: "a" | "b" | "attack" | "jump" | "sp2" | "sp" | "su" | "th" | "bl"; x: number; y: number; at: number }
 
 export interface Kombatant {
   id: string; slot: number;
@@ -232,6 +250,8 @@ export interface Kombatant {
 export interface KombatShot { id: number; kind: ShotKind; owner: string; x: number; y: number; vx: number; born: number }
 export type KombatPhase = "select" | "vs" | "intro" | "fight" | "ko" | "finish" | "fatality" | "end";
 export interface KombatGame {
+  /** Absent on older hosts and persisted V1 matches. */
+  controlsVersion?: 2;
   phase: KombatPhase; phaseAt: number;
   round: number; roundStart: number;
   /** Winner of the last decided round ("" = draw) and how it ended. */
@@ -257,6 +277,16 @@ export const actFor = (faction: Faction, slot: Slot): Act => ACT[faction][slot];
 
 /** Stick to a relative direction (profile „Duell“): the dominant axis wins, a light touch is neutral. */
 export const dirOf = duelDir;
+
+// Neutral, forward, back, down, up, then diagonals up-forward/up-back/down-forward/down-back.
+// Only A distinguishes diagonals. Specials and the finisher history keep the four-way profile.
+export const ATTACK_SLOTS: readonly Slot[] = ["S1", "FS", "BS", "DT", "DS", "FT", "BT", "T1", "DT"];
+export const AIR_SLOTS: readonly Slot[] = ["JS", "JS", "JS", "JT", "JS", "JS", "JS", "JT", "JT"];
+export function attackDirection(x: number, y: number, face: 1 | -1) {
+  const d = duelDir(x, y, face);
+  if (!d || !platformHigh(x, -Math.abs(y))) return d;
+  return (y < 0 ? 5 : 7) + (x * face < 0 ? 1 : 0);
+}
 
 function newFighter(id: string, slot: number): Kombatant {
   return { id, slot, faction: "", x: slot === 0 ? -GK.startX : GK.startX, y: 0, vx: 0, vy: 0, face: slot === 0 ? 1 : -1,
@@ -406,11 +436,14 @@ function handleQueue(s: KombatState, me: Kombatant, opp: Kombatant, now: number)
     if (me.stun !== "" || !fighting(g)) return;
     const def = move(me.act), t = now - me.actAt;
     // Strings: the next button inside the chain window continues the move (also on whiff or block).
-    if ((q.k === "a" || q.k === "b") && def?.next?.[q.k] && t >= def.next.from) {
-      me.queue.shift(); startAct(me, def.next[q.k] as Act, now); continue;
+    if (def?.next && t >= def.next.from) {
+      const { a, b } = def.next;
+      const next = q.k === "attack" ? (a && b && attackDirection(q.x, q.y, me.face) === 1 ? b : a ?? b)
+        : q.k === "a" ? a : q.k === "b" ? b : undefined;
+      if (next) { me.queue.shift(); startAct(me, next as Act, now); continue; }
     }
     // Specials and the super cancel a normal that connected.
-    const cancel = (q.k === "sp" || q.k === "su") && def && !def.special && !def.air && me.act !== "gThrow" && me.act !== "sThrow" && me.landed + me.blocked > 0;
+    const cancel = (q.k === "sp" || q.k === "sp2" || q.k === "su") && def && !def.special && !def.air && me.act !== "gThrow" && me.act !== "sThrow" && me.landed + me.blocked > 0;
     if (me.act && !cancel) return;
     me.queue.shift();
     if (cancel) endAct(me);
@@ -420,6 +453,20 @@ function handleQueue(s: KombatState, me: Kombatant, opp: Kombatant, now: number)
 
 function startPress(s: KombatState, me: Kombatant, opp: Kombatant, q: Queued, dir: Dir, now: number) {
   const g = s.game;
+  if (q.k === "jump") {
+    if (me.ground && !me.guard) jump(me, q.x);
+    return;
+  }
+  if (g.phase === "finish" && g.winner === me.id && g.phaseAt >= 0 && (q.k === "attack" || q.k === "sp2")
+    && tryFatality(s, me, opp, q.k === "attack" ? "a" : "b", now)) return;
+  if (q.k === "attack") {
+    if (!me.ground && me.airUsed) return;
+    const slot = (me.ground ? ATTACK_SLOTS : AIR_SLOTS)[attackDirection(q.x, q.y, me.face)];
+    if (!me.ground) me.airUsed = true;
+    me.crouch = slot === "DS" || slot === "DT";
+    startAct(me, slotAct(me, slot), now);
+    return;
+  }
   if (q.k === "a" || q.k === "b") {
     if (g.phase === "finish" && g.winner === me.id && g.phaseAt >= 0 && tryFatality(s, me, opp, q.k, now)) return;
     const punch = q.k === "a";
@@ -467,6 +514,11 @@ function breaker(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
   emit(s, "breaker", "", [me.id]);
 }
 
+function jump(me: Kombatant, x: number) {
+  me.ground = false; me.vy = GK.jumpVy; me.airUsed = false; me.crouch = false; me.guard = false;
+  me.vx = Math.abs(x) > .3 ? sign(x) * GK.jumpVx : 0;
+}
+
 /** One sub-step of movement for a fighter during a fight phase. */
 function moveFighter(s: KombatState, p: MatchPlayer, me: Kombatant, opp: Kombatant, now: number, h: number) {
   const g = s.game, input = inputOfPlayer(s, p);
@@ -501,11 +553,8 @@ function moveFighter(s: KombatState, p: MatchPlayer, me: Kombatant, opp: Kombata
       me.vx = sign(input.x) * (forward ? GK.walk[faction] : GK.back[faction]);
     } else if (d?.step && inWindow(t, d.step[0], d.step[1])) me.vx = me.face * d.step[2];
     else me.vx = approach(me.vx, 0, GK.friction * h);
-    // Jump: stick up from a free stance.
-    if (free(me) && controlled && !me.guard && input.y < -.55) {
-      me.ground = false; me.vy = GK.jumpVy; me.airUsed = false; me.crouch = false; me.guard = false;
-      me.vx = Math.abs(input.x) > .3 ? sign(input.x) * GK.jumpVx : 0;
-    }
+    // Older clients still jump with the stick.
+    if (free(me) && controlled && !me.guard && input.y < -.55 && !(g.controlsVersion === 2 && input.hb)) jump(me, input.x);
   }
   // Rising uppercut.
   if (d?.rise && me.ground && t >= d.rise[0] && t < d.rise[0] + 30) { me.ground = false; me.vy = d.rise[1]; me.airUsed = true; }
@@ -788,7 +837,9 @@ function press(s: KombatState, p: MatchPlayer, kind: Press, _at: number, value: 
     if (g.phase === "select" && !me.faction) { me.faction = value === GK_CMD.garde ? "garde" : "schatten"; emit(s, "pick", "", [me.id]); }
     return;
   }
-  const k: Queued["k"] | undefined = kind === "a" ? "a" : kind === "b" ? "b"
+  const v2 = g.controlsVersion === 2;
+  const k: Queued["k"] | undefined = kind === "a" ? (v2 && p.input.hb ? "attack" : "a") : kind === "b" ? "b"
+    : v2 && value === GK_CMD.jump ? "jump" : v2 && value === GK_CMD.specialV2 ? "sp2"
     : value === GK_CMD.special ? "sp" : value === GK_CMD.super ? "su" : value === GK_CMD.throw ? "th" : value === GK_CMD.block ? "bl" : undefined;
   if (k && fighting(g)) queuePress(me.queue, { k, x: p.input.x, y: p.input.y, at: s.time });
 }
@@ -801,7 +852,26 @@ export const BOT_STRINGS: Record<Faction, { open: "a" | "b"; dir?: Dir; rest: ("
   schatten: [{ open: "a", rest: ["b", "a", "b"] }, { open: "a", rest: ["a", "a"] }, { open: "b", dir: 2, rest: ["b"] }]
 };
 
+// Keep the tactical decisions shared between layouts. Translate the chosen move into
+// a real V2 input, including a change of direction at a fork in a string.
 function botIntent(s: KombatState, id: string): BotIntent {
+  const intent = chooseMove(s, id), me = s.game.players[id];
+  if (!me || s.game.controlsVersion !== 2) return intent;
+  if (s.game.phase === "finish" && intent.pressB) return { command: GK_CMD.specialV2 };
+  if (intent.command === GK_CMD.special) return { ...intent, command: GK_CMD.specialV2 };
+  if (intent.pressA || intent.pressB) {
+    const next = move(me.act)?.next;
+    const v2 = { pressA: true, hb: true };
+    if (next) return { ...v2, x: next.a && next.b && intent.pressB ? me.face : 0 };
+    if (intent.y === 1) return { ...v2, y: intent.pressB ? 1 : -1 };
+    if (intent.pressB) return { ...v2, x: intent.x || me.face, y: intent.x ? -1 : 1 };
+    return { ...intent, hb: true };
+  }
+  if (intent.y === -1) return { command: GK_CMD.jump, x: intent.x ?? 0 };
+  return intent;
+}
+
+function chooseMove(s: KombatState, id: string): BotIntent {
   const g = s.game, me = g.players[id], opp = opponentOf(g, id);
   if (!me || !opp) return {};
   const salt = hash(`${id}:${Math.floor(s.time / 300)}`), roll = (salt % 1000) / 1000;
@@ -910,7 +980,7 @@ export function setKombatValues(s: KombatState, id: string, values: { hp?: numbe
   if (values.hp !== undefined) me.hp = Math.max(1, Math.min(GK.hp, Math.round(values.hp)));
   if (values.meter !== undefined) me.meter = Math.max(0, Math.min(GK.meterMax, Math.round(values.meter)));
 }
-const QUEUE_NAMES: Record<Queued["k"], string> = { a: "Schlag", b: "Tritt", sp: "Spezial", su: "Super", th: "Wurf", bl: "Block" };
+const QUEUE_NAMES: Record<Queued["k"], string> = { attack: "Angriff", jump: "Sprung", sp2: "Spezial", a: "Schlag", b: "Tritt", sp: "Spezial", su: "Super", th: "Wurf", bl: "Block" };
 /** Overlay data at the view's time from the rules' own functions (body box, active hit circles). */
 export function kombatDebug(s: KombatState, viewer: string): CombatDebug {
   const g = s.game, now = s.time;
@@ -925,7 +995,7 @@ export function kombatDebug(s: KombatState, viewer: string): CombatDebug {
 
 // ---- module ----------------------------------------------------------------------------------
 
-export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Zu Beginn wählt jede Person ihre Fraktion: Goldene Garde (schwer, harte Treffer) oder Schattenklan (schnell, lange Kombos). Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Stick: laufen, hoch springen, runter ducken. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Schlag und Tritt bilden Kombos, wenn man im Takt weiterdrückt; mit Richtung gibt es andere Angriffe (↓ Schlag ist der Aufwärtshaken). Spezial mit Richtung löst einen von drei Spezialangriffen aus. Treffer füllen die Leiste: voll gibt es den Super, mit halber Leiste bricht Block während einer gegnerischen Kombo aus. Wurf packt Blockende aus der Nähe. Nach der entscheidenden Runde heißt es FINISH IT!: Mit der eingeblendeten Eingabe im richtigen Abstand gelingt die Fatality.";
+export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Zu Beginn wählt jede Person ihre Fraktion: Goldene Garde (schwer, harte Treffer) oder Schattenklan (schnell, lange Kombos). Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Mit dem Stick laufen und nach unten ducken. Zum Springen Sprung tippen. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Angriff (A) im Takt drücken für Kombos. ↑A ist der Aufwärtshaken, ↓A trifft tief, Schräg nach vorn unten + A startet mit einem Tritt. Pfeile gelten mit Blick nach rechts. Bei der klassischen Belegung im Profil sind Schlag und Tritt getrennt, hoch springt und ↓ Schlag ist der Aufwärtshaken. Spezial mit Richtung löst einen von drei Spezialangriffen aus. Treffer füllen die Leiste: voll gibt es den Super, mit halber Leiste bricht Block während einer gegnerischen Kombo aus. Wurf packt Blockende aus der Nähe. Nach der entscheidenden Runde heißt es FINISH IT!: Mit der eingeblendeten Eingabe im richtigen Abstand gelingt die Fatality.";
 
 export const goldenKombat: MatchModule<KombatGame> = {
   id: "goldenkombat",
@@ -934,10 +1004,10 @@ export const goldenKombat: MatchModule<KombatGame> = {
     instruction: "Wähle deine Fraktion und gewinne zwei Runden. Kombos, Spezialangriffe und am Ende eine Fatality.",
     rules: GOLDEN_KOMBAT_RULES,
     controls: "Stick laufen, springen, ducken · Schlag · Tritt · Block halten · Spezial mit Richtung · Super bei voller Leiste.",
-    look: { icon: "♛", action: "Kombos, Spezialangriffe, Fatality", hint: "Stick · Schlag · Tritt · Block · Spezial", goal: "Zwei Runden gewinnen" }
+    look: { icon: "♛", action: "Kombos, Spezialangriffe, Fatality", hint: "Stick · Angriff · Sprung · Block · Spezial", goal: "Zwei Runden gewinnen" }
   },
   create(s) {
-    const g: KombatGame = { phase: "select", phaseAt: 0, round: 0, roundStart: 0, players: {}, shots: [], nextId: 1, decided: false };
+    const g: KombatGame = { controlsVersion: 2, phase: "select", phaseAt: 0, round: 0, roundStart: 0, players: {}, shots: [], nextId: 1, decided: false };
     s.players.forEach((p, i) => { g.players[p.id] = newFighter(p.id, i); });
     return g;
   },

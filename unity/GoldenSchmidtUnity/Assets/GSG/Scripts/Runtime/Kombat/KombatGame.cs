@@ -35,7 +35,7 @@ namespace GSG.Kombat
         protected override string GameName => "Golden Kombat";
         protected override string Kicker => "Unity-Test · Du gegen einen Bot";
         protected override int PlayerCount => 2;
-        protected override string Intro => "Eins gegen eins in der Goldschmiede. Wähle Goldene Garde oder Schattenklan, gewinne zwei Runden und beende den Kampf mit der Fatality. Stick: laufen, springen, ducken. Rechts Schlag, Tritt, Block, Spezial, Super und Wurf.";
+        protected override string Intro => "Eins gegen eins in der Goldschmiede. Wähle Goldene Garde oder Schattenklan, gewinne zwei Runden und beende den Kampf mit der Fatality. Der Stick steuert die Richtung. Unter Kombos findest du die Angriffe deiner Fraktion.";
         protected override string ResultText => "Zwei gewonnene Runden entscheiden. Nach fünf Runden zählen Runden, dann Gesundheit, dann Schaden.";
         /// <summary>Stick and buttons show from the first round on (the faction pick has its own cards).</summary>
         protected override bool ControlsVisible => sim != null && me >= 0 && (!Online || built) && sim.phase != "select" && sim.phase != "vs" && sim.phase != "fatality" && sim.phase != "end" && !sim.gone[me];
@@ -52,6 +52,7 @@ namespace GSG.Kombat
             BuildCamera();
             NewSim();
             BuildViews();
+            V2 = Online ? MatchBridge.Setup.duelV2 : AppLink.Param("layout") != "legacy";
             BuildHud();
             if (Online) { hud.SetControlsVisible(false); MatchBridge.Register(this); }
         }
@@ -103,16 +104,17 @@ namespace GSG.Kombat
         int Seat(string id) => System.Array.IndexOf(ids, id);
 
         /// <summary>The stick in field directions (y down, as the rules read it) and the held block.</summary>
-        KombatInput StickInput() => new KombatInput { x = hud.Stick.x, y = -hud.Stick.y, ha = hud.Held("bl") };
+        bool V2;
+        KombatInput StickInput() => new KombatInput { x = hud.Stick.x, y = -hud.Stick.y, ha = hud.Held("bl"), hb = V2 };
 
         void LocalControls()
         {
             if (me < 0) return;
             sim.inputs[me] = StickInput();
             if (hud.Pressed("a")) sim.Press(me, "a");
-            if (hud.Pressed("b")) sim.Press(me, "b");
+            if (hud.Pressed("b")) sim.Press(me, V2 ? "n" : "b", V2 ? KombatSim.CmdJump : 0);
             if (hud.Pressed("bl")) sim.Press(me, "n", KombatSim.CmdBlock);
-            if (hud.Pressed("sp")) sim.Press(me, "n", KombatSim.CmdSpecial);
+            if (hud.Pressed("sp")) sim.Press(me, "n", V2 ? KombatSim.CmdSpecialV2 : KombatSim.CmdSpecial);
             if (hud.Pressed("su")) sim.Press(me, "n", KombatSim.CmdSuper);
             if (hud.Pressed("th")) sim.Press(me, "n", KombatSim.CmdThrow);
         }

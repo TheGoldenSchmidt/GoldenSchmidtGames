@@ -987,7 +987,7 @@ test("Super Schulterkampf – Web: im Hochformat quer gedreht, Stick nach rechts
 });
 
 
-test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Schlag, Block halten und Kombo-Liste", async ({ page }, testInfo) => {
+test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Angriff, Block halten und Kombo-Liste", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   // Unity is the default view for Golden Kombat: this case plays the web view, otherwise Unity's HUD takes over once loaded.
@@ -1020,7 +1020,7 @@ test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Schlag, Block halten
     await expect.poll(async () => (await own()).input.x, { timeout: 3000 }).toBeGreaterThan(.7);
     await page.mouse.up();
     const before = await own();
-    await page.getByRole("button", { name: "Schlag", exact: true }).tap();
+    await page.getByRole("button", { name: "Angriff", exact: true }).tap();
     await expect.poll(async () => (await own()).usedA, { timeout: 3000 }).toBeGreaterThan(before.usedA);
     // Block wirkt, solange der Finger liegt.
     const block = (await page.getByRole("button", { name: "Block", exact: true }).boundingBox())!;

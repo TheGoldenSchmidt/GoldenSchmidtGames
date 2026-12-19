@@ -3,7 +3,8 @@ import type { PartyGame, PartyUnityReport } from "../../shared/party";
 import { MATCH_MODULES, matchStandings, type MatchId } from "../../shared/matches/framework";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../../shared/matches/types";
 import { MATCH_CLIENTS } from "./registry";
-import { onFightControls } from "./fightControls";
+import { kombatPackets } from "./kombatPackets";
+import { onFightControls, usesKombatV2 } from "./fightControls";
 import { playerColor, type MatchIO, type MatchWorld } from "./client";
 import { browserTimers, createPacer, keepReliable, releaseCommands, type Pacer } from "./controlSend";
 import { preloadFigures } from "../figures/catalog";
@@ -43,6 +44,9 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   const snapshots = useRef<{ prev: MatchState; cur: MatchState; at: number; echo: number }>({ prev: match, cur: match, at: performance.now(), echo: game.serverTime ?? Date.now() });
   const input = useRef<MatchInput>({ ...NEUTRAL_MATCH_INPUT, ca: own?.usedA ?? 0, cb: own?.usedB ?? 0, cn: own?.usedN ?? 0 });
   // Commands that wait until the room has confirmed the earlier ones (a packet carries only one command value).
+  const [duel] = useState(() => usesKombatV2(match) ? kombatPackets() : null);
+  const usedA = useRef(0);
+  usedA.current = own?.usedA ?? 0;
   const held = useRef<number[]>([]), confirmed = useRef(own?.usedN ?? 0);
   const local = useRef<Record<string, number>>({});
   const activeRef = useRef(active), controlRef = useRef(control);
@@ -67,7 +71,9 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   const pacer = useRef<Pacer<[boolean]>>(undefined);
   pacer.current ??= createPacer<[boolean]>(browserTimers, () => activeRef.current, reliable => {
     const snap = snapshots.current;
-    controlRef.current({ ...input.current, echo: snap.echo, held: Math.min(60000, Math.round(performance.now() - snap.at)) }, reliable);
+    const outgoing = duel?.take(input.current, usedA.current, confirmed.current);
+    controlRef.current({ ...(outgoing?.packet ?? input.current), echo: snap.echo, held: Math.min(60000, Math.round(performance.now() - snap.at)) }, reliable || !!outgoing?.pressed);
+    if (outgoing?.more) pacer.current!.send(true);
   }, false, keepReliable);
   const io = useMemo<MatchIO>(() => {
     const send = pacer.current!.send;
@@ -75,8 +81,21 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
       get input() { return input.current; },
       local: local.current,
       set(values, now = false) { Object.assign(input.current, values); if (now) send(false); },
-      press(kind) { unlockSound(); if (!activeRef.current) return; if (kind === "a") input.current.ca++; else input.current.cb++; send(true); },
-      command(value) { unlockSound(); if (!activeRef.current) return; held.current.push(value); if (releaseCommands(input.current, held.current, confirmed.current)) send(true); }
+      press(kind) {
+        unlockSound();
+        if (!activeRef.current) return;
+        if (duel && kind === "a") duel.tap(input.current);
+        else if (kind === "a") input.current.ca++;
+        else input.current.cb++;
+        send(true);
+      },
+      command(value) {
+        unlockSound();
+        if (!activeRef.current) return;
+        if (duel) { duel.tap(input.current, value); send(true); return; }
+        held.current.push(value);
+        if (releaseCommands(input.current, held.current, confirmed.current)) send(true);
+      }
     };
   }, []);
 
@@ -86,10 +105,10 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     return () => { window.clearInterval(timer); pacer.current!.cancel(); };
   }, [io]);
   // The room confirmed commands: a held one of another value may follow now.
-  useEffect(() => { if (releaseCommands(input.current, held.current, confirmed.current)) pacer.current!.send(true); }, [own?.usedN]);
-  useEffect(() => { if (!active) { input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } }, [active]);
+  useEffect(() => { if (duel?.waiting() || releaseCommands(input.current, held.current, confirmed.current)) pacer.current!.send(true); }, [own?.usedN, duel]);
+  useEffect(() => { if (!active) { duel?.clear(); input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } }, [active]);
   // Held directions and buttons end when the page goes to the background, loses focus or the menu opens.
-  const neutral = () => { input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; };
+  const neutral = () => { duel?.clear(); input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; };
   useEffect(() => {
     const hidden = () => { if (document.hidden) neutral(); };
     document.addEventListener("visibilitychange", hidden); window.addEventListener("blur", neutral);

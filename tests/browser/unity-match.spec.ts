@@ -244,7 +244,7 @@ test("Super Schulterkampf mit Unity-Darstellung: quer gedreht, Unity-HUD steuert
   } finally { session.close(); }
 });
 
-// Golden Kombat in Unity, held sideways like Super Schulterkampf: the faction card, then stick, Schlag and Block
+// Golden Kombat in Unity, held sideways like Super Schulterkampf: the faction card, then stick, Angriff and Block
 // from Unity's own HUD reach the room (a landscape point (x, y) lies at (390 − y, x) on the screen).
 test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert den Raum", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
@@ -288,6 +288,10 @@ test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert d
     await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before.usedA);
     await tap(...unityFightKey("up"));
     await expect.poll(async () => (await own()).usedN, { timeout: 5000 }).toBeGreaterThan(before.usedN);
+    await tap(...unityFightKey("left"));
+    await expect.poll(async () => (await own()).input.n, { timeout: 5000 }).toBe(6);
+    await tap(...unityFightKey("diag"));
+    await expect.poll(async () => (await own()).input.n, { timeout: 5000 }).toBe(5);
     expect(errors).toEqual([]);
   } finally { session.close(); }
 });

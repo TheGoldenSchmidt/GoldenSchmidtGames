@@ -15,6 +15,26 @@ const hp = (r: Parameters<Scenario["check"]>[0], i: number) => final(r, i).hp as
 const decider = (x1 = 1, a: Record<string, PutValue> = {}) => at(0, x1, { rounds: 1, ...a }, { hp: 3 });
 
 export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
+  // V2 inputs alongside the original layout. The C# port replays the same packets.
+  gk({ id: "gk-v2-haken", family: "kette", title: "Hoch halten und A schlägt, der Gegner darf klassisch springen", put: at(0, 4),
+    cues: [hold(0, 0, { ...UP, hb: true }), hold(0, 1, UP), tapA(100, 0)], ms: 500,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gDS"]); assert.equal(most(r, 0, "y"), 0); assert.ok(most(r, 1, "y") > 0); } }),
+  gk({ id: "gk-v2-sprung", family: "kette", title: "Sprungtaste und tiefer Luftangriff", put: at(0, 4),
+    cues: [command(0, 0, GK_CMD.jump, RIGHT), tapA(100, 0, { ...DOWN, hb: true }), tapA(200, 0, { hb: true })], ms: 400,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gJT"]); assert.ok(most(r, 0, "y") > 0); } }),
+  gk({ id: "gk-v2-mischung", family: "kette", title: "Garde wechselt nach dem ersten A in den Trittzweig", put: at(0, 1),
+    cues: [tapA(0, 0, { hb: true }), tapA(150, 0, { ...RIGHT, hb: true }), tapA(350, 0, { hb: true })], ms: 800,
+    check: r => assert.deepEqual(actsOf(r, 0), ["gS1", "gT2", "gS3"]) }),
+  gk({ id: "gk-v2-nachtsichel", family: "kette", title: "Gespiegelte Nachtsichel und Anschluss", put: at(0, 1),
+    cues: [tapA(0, 1, { x: .7, y: -.7, hb: true }), tapA(200, 1, { hb: true })], ms: 600,
+    check: r => assert.deepEqual(actsOf(r, 1), ["sBT", "sBT2"]) }),
+  gk({ id: "gk-v2-finale-garde", family: "finish", title: "Garde schließt mit Angriff ab", put: decider(),
+    cues: [tapA(0, 0, { hb: true }), hold(600, 0, RIGHT), hold(650, 0, NEUTRAL), hold(700, 0, RIGHT), hold(750, 0, DOWN), tapA(800, 0, { hb: true })], ms: 8000,
+    check: r => { assert.ok(final(r, 0).fatality); assert.ok(r.s.done); } }),
+  gk({ id: "gk-v2-finale-schatten", family: "finish", title: "Schatten schließt mit Spezial ab", factions: SG, put: decider(),
+    cues: [tapA(0, 0, { hb: true }), hold(500, 0, LEFT), hold(1600, 0, DOWN), hold(1700, 0, LEFT), command(1800, 0, GK_CMD.specialV2)], ms: 2500,
+    check: r => { assert.ok(final(r, 0).fatality); assert.equal(r.s.game.phase, "fatality"); } }),
+
   // ---- Fraktionswahl
   gk({ id: "gk-wahl-zufall", family: "wahl", title: "Ohne Wahl entscheidet nach 15 s der Zufall", factions: null, cues: [], ms: GK.selectMs + GK.vsMs + 500,
     check: r => { assert.ok(final(r, 0).faction && final(r, 1).faction); assert.equal(r.s.game.phase, "intro"); assert.equal(eventsOf(r, "vs").length, 1); } }),

@@ -7,7 +7,7 @@ namespace GSG
 {
     [Serializable] public class OnlinePlayer { public string id, name, figure; public int slot; public bool bot; }
     /// <summary>`role` "host": this scene simulates for the room (pilot "Unity · Host rechnet"), otherwise it draws. `resume`: last report for a reloaded host. `pad`, `size`, `moveSide`, `opacity`: the phone's fight controls.</summary>
-    [Serializable] public class OnlineSetup { public string type, game, view, viewer, role, resume, pad, size, moveSide; public int opacity; public bool reduced, sound; public int startIn; public OnlinePlayer[] players; }
+    [Serializable] public class OnlineSetup { public string type, game, view, viewer, role, resume, pad, size, moveSide; public int opacity; public bool reduced, sound, duelV2; public int startIn; public OnlinePlayer[] players; }
     [Serializable] class OnlineEnvelope { public string type; }
     [Serializable] class OnlineSnapTime { public double time; public bool done; }
     /// <summary>One event of the room (kind, short text, player ids) for sounds, toasts and effects.</summary>

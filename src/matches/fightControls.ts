@@ -25,6 +25,21 @@ const EVENT = "gsg:fight-controls";
 const isPad = (value: unknown): value is FightPad => value === "stick" || value === "dpad";
 const isSize = (value: unknown): value is FightSize => value === "s" || value === "m" || value === "l";
 
+const LEGACY_KEY = "gsg.kombat.legacy";
+
+export function legacyKombat() {
+  try { return localStorage.getItem(LEGACY_KEY) === "1"; } catch { return false; }
+}
+
+export function saveLegacyKombat(on: boolean) {
+  try { localStorage.setItem(LEGACY_KEY, on ? "1" : "0"); } catch { /* storage disabled */ }
+}
+
+// Only a new match on an authority that supports both layouts opts in.
+export function usesKombatV2(view: { id: string; game: unknown }) {
+  return view.id === "goldenkombat" && (view.game as { controlsVersion?: number } | null)?.controlsVersion === 2 && !legacyKombat();
+}
+
 export function loadFightControls(): FightControls {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<FightControls> | null;

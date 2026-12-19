@@ -1,11 +1,15 @@
-/** K09 design check only. The proposed layout lives in Appendix B, never in the running game. */
+/** K09/K10: check Appendix B against both layouts and replay the new inputs in training. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { duelDir, platformHigh } from "../shared/matches/combat/input";
+import { duelDir } from "../shared/matches/combat/input";
 import {
-  ACT, BOT_STRINGS, FACTIONS, FATALITIES, GK_CMD, MOVES, MOVE_LIST, type Move, type Slot
+  attackDirection, V2_MOVE_LIST, type KombatGame, type Faction, ACT, BOT_STRINGS, FACTIONS, FATALITIES, GK_CMD, MOVES, MOVE_LIST, type Move, type Slot
 } from "../shared/matches/goldenKombat";
-import { dpadVector, stickVector } from "../src/matches/fightControls";
+import { NEUTRAL_MATCH_INPUT, type MatchInput } from "../shared/matches/types";
+import { advanceMatch } from "../shared/matches/framework";
+import { PARTNER, createTraining, trainingControl, trainingDirName, trainingStep, trainingView } from "../src/matches/fightTraining";
+import { kombatPackets } from "../src/matches/kombatPackets";
+import { dpadVector, stickVector, usesKombatV2 } from "../src/matches/fightControls";
 
 const plan = readFileSync(new URL("../docs/minigames/kampfsystem-plan.md", import.meta.url), "utf8");
 const appendix = plan.slice(plan.indexOf("## Anhang B –")).split(/\r?\n/);
@@ -35,10 +39,29 @@ function bind(map: Map<string, string>, key: string, value: string) {
 const cardinal = ["", "→", "←", "↓", "↑"];
 const arrows = [...cardinal, "↗", "↖", "↘", "↙"];
 function attackDir(x: number, y: number, face: 1 | -1) {
-  const d = duelDir(x, y, face);
-  if (!d || !platformHigh(x, -Math.abs(y))) return cardinal[d];
-  return y < 0 ? (x * face > 0 ? "↗" : "↖") : (x * face > 0 ? "↘" : "↙");
+  return arrows[attackDirection(x, y, face)];
 }
+
+function training(faction: Faction) {
+  const state = createTraining({ game: "goldenkombat", mode: "stehen", me: "me", factions: [faction, "garde"] });
+  const game = state.game as KombatGame, fighter = game.players.me;
+  const input = { ...NEUTRAL_MATCH_INPUT };
+  let seq = 0;
+  function send(values: Partial<MatchInput>) {
+    Object.assign(input, { x: 0, y: 0, hb: false }, values);
+    assert.ok(trainingControl(state, "me", input, ++seq));
+    trainingStep(state);
+  }
+  function press(token: string) {
+    const x = /[→↗↘]/.test(token) ? 1 : /[←↖↙]/.test(token) ? -1 : 0;
+    const y = /[↓↘↙]/.test(token) ? 1 : /[↑↗↖]/.test(token) ? -1 : 0;
+    const direction = dpadVector(x, y, 1);
+    if (token.endsWith("A")) send({ ...direction, ca: input.ca + 1, hb: true });
+    else send({ ...direction, cn: input.cn + 1, n: token === "X" ? GK_CMD.throw : token === "Super" ? GK_CMD.super : token === "J" ? GK_CMD.jump : GK_CMD.specialV2 });
+  }
+  return { state, game, fighter, send, press };
+}
+
 // Read rows top to bottom and columns back to front in the fighter's frame.
 const expected = [["↖", "↑", "↗"], ["←", "", "→"], ["↙", "↓", "↘"]];
 for (const face of [1, -1] as const) {
@@ -72,6 +95,19 @@ for (const [from, old, direction, to, window] of links) {
   assert.equal(next[old === "F" ? "a" : "b"], to, from);
   assert.equal(window, `${next.from}–${move.ms}`, from);
   assert.ok(next.from < move.ms && moves[to], from);
+  // The first physics substep is 10 ms after the packet. One millisecond early
+  // must wait a substep. Exactly at the end it is a fresh attack again.
+  for (const elapsed of [next.from - 1, next.from, move.ms - 1, move.ms]) {
+    const run = training(from.startsWith("g") ? "garde" : "schatten");
+    const first = run.state.time + 10;
+    Object.assign(run.fighter, { act: from, actAt: first - elapsed });
+    run.press(direction === "→" ? "→A" : "A");
+    if (elapsed === move.ms) assert.notEqual(run.fighter.act, to, from);
+    else {
+      assert.equal(run.fighter.act, to, from);
+      assert.equal(run.fighter.actAt, first + (elapsed < next.from ? 10 : 0), from);
+    }
+  }
   edges.push(`${from}/${to}`);
   for (const d of arrows) {
     if (direction === "alle" || (direction === "Rest" ? d !== "→" : d === direction))
@@ -101,7 +137,14 @@ for (const faction of FACTIONS) {
     assert.equal(act, ACT[faction][slot], slot);
     assert.equal(old, legacy[slot], slot);
     bind(original, old, act);
-    for (const token of input.split(" ")) bind(start, key(slot, token), act);
+    for (const token of input.split(" ")) {
+      bind(start, key(slot, token), act);
+      const run = training(faction);
+      run.fighter.meter = 100;
+      if (air(slot)) run.press("J");
+      run.press(token);
+      assert.equal(run.fighter.act, act, key(slot, token));
+    }
     covered.add(act);
   }
   same([...start.keys()], [
@@ -116,6 +159,16 @@ for (const faction of FACTIONS) {
   same(factionRoutes.filter(([name]) => !name.endsWith(" gemischt")).map(row => row[1]), botInputs, "Bot-Pläne");
   for (const [name, old, input, ids] of factionRoutes) {
     const previous = old.split(" "), proposed = input.split(" "), acts = ids.split(" ");
+    const run = training(faction);
+    assert.ok(V2_MOVE_LIST[faction].strings.some(e => e.input === proposed.join(" · ")), name);
+    for (const [i, token] of proposed.entries()) {
+      if (i) {
+        const from = moves[acts[i - 1]].next!.from;
+        for (let elapsed = 50; elapsed < from; elapsed += 50) run.send({});
+      }
+      run.press(token);
+      assert.equal(run.fighter.act, acts[i], name);
+    }
     assert.equal(previous.length, acts.length, name);
     assert.equal(proposed.length, acts.length, name);
     assert.equal(original.get(previous[0]), acts[0], old);
@@ -150,9 +203,10 @@ for (const f of FACTIONS) {
   assert.equal(distance, limit.replace(".", ",") + " m");
 }
 const commands = table("Schlüssel"), wire = new Map<string, string>();
-same(commands.map(row => row[0]), [...Object.keys(GK_CMD), "jump"], "Befehle");
+same(commands.map(row => row[0]), Object.keys(GK_CMD).filter(name => name !== "specialV2"), "Befehle");
 for (const [name, old, current] of commands) {
   assert.equal(old, name === "jump" ? "–" : String(GK_CMD[name as keyof typeof GK_CMD]), name);
+  assert.equal(current, String(GK_CMD[name === "special" ? "specialV2" : name as keyof typeof GK_CMD]), name);
   if (old !== "–") bind(wire, old, name);
   if (name !== "jump" && name !== "special") assert.equal(current, old, name);
 }
@@ -163,4 +217,80 @@ for (const [name, old, current] of commands) {
     bind(wire, current, name);
   }
 }
-console.log(`K09 konfliktfrei. ${covered.size} Aktionen, ${edges.length} Übergänge, ${routes.length} Kombowege, ${finish.length} Finisher. Beide Blickrichtungen mit Stick und Richtungstasten geprüft.`);
+{
+  const { state, game, send, fighter } = training("garde");
+  assert.ok(usesKombatV2(trainingView(state, "me")));
+  delete game.controlsVersion;
+  assert.ok(!usesKombatV2(JSON.parse(JSON.stringify(trainingView(state, "me")))));
+  send({ n: GK_CMD.specialV2, cn: 1 });
+  send({ n: GK_CMD.jump, cn: 2 });
+  assert.equal(fighter.act, "");
+  assert.ok(fighter.ground);
+  send({ y: -1 });
+  assert.ok(!fighter.ground);
+}
+{
+  for (const age of [200, 201]) {
+    const run = training("garde");
+    run.fighter.queue.push({ k: "attack", x: 0, y: -1, at: run.state.time + 10 - age });
+    trainingStep(run.state);
+    assert.equal(run.fighter.act, age === 200 ? "gDS" : "");
+  }
+  for (const meter of [49, 50]) {
+    const run = training("schatten");
+    Object.assign(run.fighter, { stun: "hit", stunUntil: 1000, meter });
+    run.send({ ha: true, cn: 1, n: GK_CMD.block });
+    assert.equal(run.fighter.meter, meter === 50 ? 0 : meter);
+  }
+  for (const meter of [99, 100]) {
+    const run = training("garde");
+    run.fighter.meter = meter;
+    run.press("Super");
+    assert.equal(run.fighter.act, meter === 100 ? "gSuper" : "");
+    assert.equal(run.fighter.meter, meter === 100 ? 0 : meter);
+  }
+}
+{
+  // Both player orders, including a restart while a counter and a move are pending.
+  for (const classic of ["me", PARTNER]) {
+    const modern = classic === "me" ? PARTNER : "me";
+    const run = training("garde");
+    const state = run.state;
+    const tap = { ...NEUTRAL_MATCH_INPUT, ca: 1, y: -1, hb: true };
+    assert.ok(trainingControl(state, modern, tap, 1));
+    assert.ok(trainingControl(state, classic, { ...NEUTRAL_MATCH_INPUT, cb: 1 }, 1));
+    const resumed = JSON.parse(JSON.stringify(state)) as typeof state;
+    assert.ok(usesKombatV2(trainingView(resumed, modern)));
+    assert.ok(!trainingControl(resumed, modern, tap, 1));
+    advanceMatch(resumed, resumed.time + 50);
+    const fighters = (resumed.game as KombatGame).players;
+    assert.equal(fighters[modern].act, "gDS");
+    assert.equal(fighters[modern].queue.length, 0);
+    assert.equal(fighters[classic].act, "gT1");
+    assert.ok(fighters[modern].ground);
+  }
+  for (const n of [7, 8, 9]) {
+    const run = training("schatten");
+    run.send({ cn: 1, n });
+    assert.equal(run.fighter.act, "");
+  }
+}
+{
+  const diagonal = training("garde");
+  diagonal.send({ x: .7, y: .7, hb: true });
+  assert.equal(trainingDirName(diagonal.state, "me"), "runter-vor");
+  diagonal.send({ x: .7, y: .7 });
+  assert.equal(trainingDirName(diagonal.state, "me"), "runter");
+  const wire = kombatPackets(), input = { ...NEUTRAL_MATCH_INPUT };
+  wire.tap(input, GK_CMD.jump);
+  wire.tap({ ...input, x: -1 }, GK_CMD.specialV2);
+  wire.tap({ ...input, y: -1 });
+  assert.equal(wire.take(input, 0, 0).packet.n, GK_CMD.jump);
+  const a = wire.take(input, 0, 0).packet;
+  assert.ok(a.hb && a.y === -1 && a.ca === 1 && a.cn === 1);
+  assert.ok(wire.take(input, 0, 0).packet.hb);
+  const sp = wire.take(input, 1, 1).packet;
+  assert.ok(sp.n === GK_CMD.specialV2 && sp.x === -1 && sp.cn === 2);
+  assert.ok(!wire.take(input, 1, 2).packet.hb);
+}
+console.log(`K09/K10 konfliktfrei. ${covered.size} Aktionen, ${edges.length} Übergänge, ${routes.length} Kombowege, ${finish.length} Finisher. Beide Blickrichtungen mit Stick und Richtungstasten geprüft.`);

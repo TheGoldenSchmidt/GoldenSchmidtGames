@@ -5,12 +5,22 @@ import { accountRequest } from "../lib/account";
 import type { GuestProfile } from "../../shared/types";
 import { soundEnabled } from "../matches/sfx";
 import { FightControlSettings } from "../matches/fightPad";
+import { legacyKombat, saveLegacyKombat } from "../matches/fightControls";
 import "../styles/account.css";
 
 /** Fighting game controls: stored on this phone and applied at once, also without an account. */
+function KombatLayout() {
+  const [classic, setClassic] = useState(legacyKombat);
+  return <label><input type="checkbox" checked={classic} onChange={event => {
+    saveLegacyKombat(event.target.checked);
+    setClassic(legacyKombat());
+  }} /> Golden Kombat klassisch spielen (Schlag und Tritt getrennt, Stick hoch zum Springen). Gilt ab dem nächsten Kampf.</label>;
+}
+
 const fightControls = <details className="account-dialog__section"><summary>Steuerung in Kampfspielen</summary>
   <p>Gilt auf diesem Handy für beide Kampfspiele. Die Kampftasten liegen gegenüber der Bewegung. Du kannst die Steuerung auch im Spielmenü ⋯ ändern.</p>
   <FightControlSettings />
+  <KombatLayout />
 </details>;
 
 export function AccountDialog({ account, profile, onAccount, onGuestSave, onClose }: {
