@@ -141,7 +141,9 @@ namespace GSG.Fight
                     Fx.Dust(W(b.x, b.y), Palette.Paper, 14);
                 }
                 // Between two rules steps; online plus the fading correction of the last snapshot.
-                double x = v.prevX + (v.curX - v.prevX) * alpha, y = v.prevY + (v.curY - v.prevY) * alpha;
+                double x = CombatKit.TrainingPosition(v.prevX, v.curX, alpha, trainingPaused);
+                double y = CombatKit.TrainingPosition(v.prevY, v.curY, alpha, trainingPaused);
+                if (training) hitView?.Follow(ids[i], (float)(x - b.x), (float)(y - b.y));
                 v.offset *= Mathf.Exp(-14f * dt);
                 var pos = W(x, y + Half) + (Vector3)v.offset;
                 if (b.ledge != 0) pos = ClimbPosition(b, poseTime);

@@ -3,6 +3,7 @@ import type { PartyGame, PartyUnityReport } from "../../shared/party";
 import { MATCH_MODULES, matchStandings, type MatchId } from "../../shared/matches/framework";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../../shared/matches/types";
 import { MATCH_CLIENTS } from "./registry";
+import { onFightControls } from "./fightControls";
 import { playerColor, type MatchIO, type MatchWorld } from "./client";
 import { browserTimers, createPacer, keepReliable, releaseCommands, type Pacer } from "./controlSend";
 import { preloadFigures } from "../figures/catalog";
@@ -94,6 +95,12 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     document.addEventListener("visibilitychange", hidden); window.addEventListener("blur", neutral);
     return () => { document.removeEventListener("visibilitychange", hidden); window.removeEventListener("blur", neutral); };
   }, []);
+
+  // Remapping while a thumb is still down must not keep walking, blocking or charging.
+  useEffect(() => {
+    if (matchId !== "schulterkampf" && matchId !== "schulterkampfvoll" && matchId !== "goldenkombat") return;
+    return onFightControls(() => { neutral(); pacer.current!.send(false); });
+  }, [matchId]);
 
   // Sound, vibration and a short text for new authoritative events.
   useEffect(() => {

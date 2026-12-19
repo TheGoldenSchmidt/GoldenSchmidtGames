@@ -38,6 +38,10 @@ export function unityGameUrl(id: string, characterId: string | undefined, reduce
   const query = new URLSearchParams({ spiel: id });
   if (characterId) query.set("figur", characterId);
   if (reducedMotion) query.set("ruhig", "1");
-  if (id === "schulterkampf" || id === "goldenkombat") { const controls = loadFightControls(); query.set("steuerung", controls.pad); query.set("tasten", controls.size); }
+  if (id === "schulterkampf" || id === "goldenkombat") {
+    const controls = loadFightControls();
+    query.set("steuerung", controls.pad); query.set("tasten", controls.size);
+    query.set("bewegung", controls.moveSide); query.set("deckkraft", String(controls.opacity));
+  }
   return `${UNITY_BUILD}?${query.toString()}`;
 }

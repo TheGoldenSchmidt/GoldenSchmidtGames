@@ -2,8 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { loginTestOwner } from "./account-session";
 
 /**
- * Touch controls of the fighting games (web view): joystick or direction keys at the left edge, the thumb
- * arc in the lower right corner, sizes and the choice in the HUD menu and in the account dialog. Played in
+ * Touch controls of the fighting games (web view): movement on either side, the thumb arc opposite,
+ * sizes and opacity in the HUD menu and in the account dialog. Played in
  * the developers' fight training, which runs on this phone; `data-dir` is the direction the rules read.
  */
 const stage = (page: Page) => page.locator(".fight-training-stage");
@@ -84,9 +84,29 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
   await touch("touchEnd", []);
   await expect.poll(() => dir(page)).toBe("neutral");
 
+  // Mirror the control positions, never the input. The floating joystick still appears under the thumb.
+  const layout = await openMenu(page);
+  await layout.getByRole("button", { name: "Rechts", exact: true }).tap();
+  await layout.getByRole("button", { name: "80 %", exact: true }).tap();
+  await closeMenu(page);
+  const mirrored = await arcBoxes(page);
+  checkArc(mirrored.map(({ name, box }) => ({ name, box: { ...box, x: view.width - box.x - box.width } })), view, 220);
+  await expect(page.locator(".fight-arc")).toHaveCSS("opacity", "0.8");
+  const rightRest = (await page.locator(".fight-stick").boundingBox())!;
+  expect(view.width - rightRest.x - rightRest.width).toBeCloseTo(rest.x, 0);
+  await touch("touchStart", [[670, 260]]);
+  await touch("touchMove", [[670, 205]]);
+  await expect.poll(() => dir(page)).toBe("oben");
+  const moved = (await page.locator(".fight-stick").boundingBox())!;
+  expect(moved.x + moved.width / 2).toBeCloseTo(670, 0);
+  await page.screenshot({ path: info.outputPath("joystick-rechts.png") });
+  await touch("touchEnd", []);
+  await expect.poll(() => dir(page)).toBe("neutral");
+
   // Menu ⋯: switching to direction keys and small keys applies at once and neutralises the input.
   const panel = await openMenu(page);
   await expect(panel.getByRole("group", { name: "Bewegung in Kampfspielen" })).toBeVisible();
+  await panel.getByRole("button", { name: "Links", exact: true }).tap();
   await panel.getByRole("button", { name: "Richtungstasten", exact: true }).tap();
   await panel.getByRole("button", { name: "Klein", exact: true }).tap();
   await expect(panel.getByRole("button", { name: "Richtungstasten", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -113,6 +133,17 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
   await touch("touchMove", [[cx + 3, cy + 2]]);
   await expect.poll(() => dir(page)).toBe("neutral");
   await touch("touchEnd", []);
+
+  // Holding opposite directions cancels that axis. Sliding the second thumb can create a diagonal.
+  await touch("touchStart", [[cx + arm, cy]]);
+  await expect.poll(() => dir(page)).toBe("seitlich");
+  await touch("touchStart", [[cx + arm, cy], [cx - arm, cy]]);
+  await expect.poll(() => dir(page)).toBe("neutral");
+  await touch("touchMove", [[cx + arm, cy], [cx, cy - arm]]);
+  await expect(page.locator(".fight-dpad__arm.is-on")).toHaveCount(2);
+  await expect.poll(() => dir(page)).toBe("oben");
+  await touch("touchEnd", []);
+  await expect.poll(() => dir(page)).toBe("neutral");
 
   // Large keys still keep their distance and the corner.
   await (await openMenu(page)).getByRole("button", { name: "Groß", exact: true }).tap();
@@ -143,6 +174,24 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
   await touch("touchEnd", []);
   await page.screenshot({ path: info.outputPath("kombat-richtungstasten.png") });
 
+  // The six keys and the combo shortcut swap sides too. Pressing the right arm still means forward.
+  await (await openMenu(page)).getByRole("button", { name: "Rechts", exact: true }).tap();
+  await closeMenu(page);
+  const leftKeys = await arcBoxes(page);
+  for (const [i, { box }] of leftKeys.entries()) {
+    expect(box.x + box.width).toBeCloseTo(view.width - kombat[i].box.x, 0);
+    expect(box.y).toBeCloseTo(kombat[i].box.y, 0);
+  }
+  const rightPad = (await page.locator(".fight-dpad").boundingBox())!;
+  expect(rightPad.x + rightPad.width).toBeCloseTo(view.width - gkPad.x, 0);
+  const shortcut = (await page.locator(".gk-moves-toggle").boundingBox())!;
+  expect(shortcut.x).toBeGreaterThan(view.width / 2);
+  expect(shortcut.y + shortcut.height).toBeLessThanOrEqual(rightPad.y);
+  await touch("touchStart", [[rightPad.x + rightPad.width * .88, rightPad.y + rightPad.height / 2]]);
+  await expect.poll(() => dir(page)).toBe("vor");
+  await touch("touchEnd", []);
+  await page.screenshot({ path: info.outputPath("kombat-rechts.png") });
+
   // Portrait turns the game by 90°: the arm towards the screen's right edge is "up" in the game.
   await page.setViewportSize({ width: 390, height: 844 });
   const turned = (await page.getByRole("group", { name: "Richtungstasten" }).boundingBox())!;
@@ -152,13 +201,15 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
   await cdp.detach();
 
   // The choice is stored on this phone and shown in the account dialog, where it can be changed back.
-  expect(await page.evaluate(() => localStorage.getItem("gsg.fight.controls"))).toBe(JSON.stringify({ pad: "dpad", size: "m" }));
+  expect(await page.evaluate(() => localStorage.getItem("gsg.fight.controls"))).toBe(JSON.stringify({ pad: "dpad", size: "m", moveSide: "right", opacity: 80 }));
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
   await page.goto("/");
   await page.getByRole("button", { name: /^Konto:/ }).tap();
   await page.getByText("Steuerung in Kampfspielen").tap();
   const settings = page.getByRole("group", { name: "Bewegung in Kampfspielen" });
   await expect(settings.getByRole("button", { name: "Richtungstasten" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "Seite für die Bewegung" }).getByRole("button", { name: "Rechts" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "Deckkraft der Steuerung" }).getByRole("button", { name: "80 %" })).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: info.outputPath("konto-steuerung.png") });
   await settings.getByRole("button", { name: "Joystick" }).tap();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("gsg.fight.controls")!).pad)).toBe("stick");

@@ -33,6 +33,7 @@
 /* Kombo-Liste: Stein-Taste über der Bewegung, Papier-Tafel mit Innenscroll. */
 .gk-moves-toggle { position:absolute; left:var(--fp-l); bottom:calc(var(--fp-b) + var(--pad-h) + 12px); pointer-events:auto; min-height:44px; padding:0 16px; border-radius:999px; border:2px solid #1a1030;
   background:linear-gradient(#7c7092, #605575); color:#fff8ea; font:600 .8rem var(--iw-font-ui); box-shadow:inset 0 2px 0 #ffffff55, 0 3px 0 #1a1030; touch-action:manipulation; }
+.fight-controls[data-move-side="right"] .gk-moves-toggle { left:auto; right:var(--fp-r); }
 .gk-moves-toggle[aria-expanded="true"] { background:#fff8ea; color:#1a1030; }
 .gk-moves-toggle:focus-visible,.gk-moves header button:focus-visible { outline:3px solid #ffd777; outline-offset:2px; }
 .gk-moves { position:absolute; z-index:3; left:var(--gk-l); top:calc(var(--match-top) + 8px); bottom:var(--gk-b); width:min(360px, 48%);

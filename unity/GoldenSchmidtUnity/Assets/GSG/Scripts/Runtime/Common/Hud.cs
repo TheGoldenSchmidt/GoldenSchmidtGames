@@ -40,7 +40,7 @@ namespace GSG
         {
             public string role;
             public VisualElement element;
-            public Vector2 origin, last;
+            public Vector2 origin, last, direction;
             public float start, travel;
         }
 
@@ -421,8 +421,13 @@ namespace GSG
                     e.AddToClassList("is-pressed");
                     break;
                 }
-                if (e == zone && InputEnabled) { f.role = "stick"; ShowStick(p); break; }
-                if (e == dpad && InputEnabled) { f.role = "dpad"; DpadAt(p); break; }
+                if (e == zone && InputEnabled)
+                {
+                    if (fight && StickFinger() != int.MinValue) f.role = "none";
+                    else { f.role = "stick"; ShowStick(p); }
+                    break;
+                }
+                if (e == dpad && InputEnabled) { f.role = "dpad"; break; }
                 if (e == aimZone && InputEnabled && !HasOverlay)
                 {
                     f.role = Aiming ? "none" : "aim";
@@ -434,6 +439,7 @@ namespace GSG
             }
             if (f.role == "look" && (!InputEnabled || HasOverlay)) f.role = "none";
             fingers[id] = f;
+            if (f.role == "dpad") DpadAt(f, p);
             if (DebugInput) Debug.Log($"[GSG] Finger {id} an {screen} → Panel {p} (Bildschirm {Screen.width}×{Screen.height}) trifft '{picked?.name}' [{string.Join(" ", picked?.GetClasses() ?? new string[0])}] → {f.role}");
         }
 
@@ -450,7 +456,7 @@ namespace GSG
                 Stick = new Vector2(k.x, -k.y);
                 PlaceStick(f.origin, Vector2.ClampMagnitude(d, stickRadius));
             }
-            else if (f.role == "dpad") DpadAt(p);
+            else if (f.role == "dpad") DpadAt(f, p);
             else if (f.role == "aim") Aim = AimDirection(p - f.origin);
             else if (f.role == "look") Look += p - f.last;
             f.travel += (p - f.last).magnitude;
@@ -466,7 +472,7 @@ namespace GSG
             fingers.Remove(id);
             if (f.element != null) f.element.RemoveFromClassList("is-pressed");
             if (f.role == "stick") { Stick = Vector2.zero; RestStick(); }
-            else if (f.role == "dpad") { Stick = Vector2.zero; LightArms(Vector2.zero); }
+            else if (f.role == "dpad") CombineDirections();
             else if (f.role == "aim")
             {
                 Aiming = false;
@@ -510,6 +516,7 @@ namespace GSG
         // The base's border is 3 units: children sit inside it.
         void PlaceStick(Vector2 center, Vector2 knob)
         {
+            stickBase.style.right = stickBase.style.bottom = StyleKeyword.Auto;
             stickBase.style.left = center.x - stickHalf; stickBase.style.top = center.y - stickHalf;
             stickKnob.style.left = stickHalf - knobHalf - 3f + knob.x; stickKnob.style.top = stickHalf - knobHalf - 3f + knob.y;
         }
@@ -517,10 +524,11 @@ namespace GSG
         void RestStick()
         {
             if (stickBase == null) return;
-            stickBase.style.opacity = 0.55f;
+            stickBase.style.opacity = 0.55f * (fight ? FightControls.Opacity : 1f);
             stickBase.style.position = Position.Absolute;
-            // At rest the fight joystick waits small at the left edge, other games' stick further in.
-            stickBase.style.left = fight ? FightControls.Edge * unit : 34f; stickBase.style.bottom = fight ? FightControls.Edge * unit : 40f; stickBase.style.top = StyleKeyword.Auto;
+            // The resting stick uses the selected edge. A floating stick uses panel coordinates.
+            SetEdge(stickBase, fight && FightControls.MovementRight, fight ? FightControls.Edge * unit : 34f);
+            stickBase.style.bottom = fight ? FightControls.Edge * unit : 40f; stickBase.style.top = StyleKeyword.Auto;
             stickKnob.style.left = stickHalf - knobHalf - 3f; stickKnob.style.top = stickHalf - knobHalf - 3f;
         }
 
@@ -589,7 +597,14 @@ namespace GSG
         void ApplyFight()
         {
             if (!fight) return;
-            ReleaseAll();
+            // Keep the touch ids until lift. Otherwise the next frame would interpret a held
+            // thumb as a new press on the button that just moved underneath it.
+            foreach (var f in fingers.Values)
+            {
+                f.element?.RemoveFromClassList("is-pressed");
+                f.role = "none";
+            }
+            held.Clear(); pressedNow.Clear(); Stick = Vector2.zero; LightArms(Vector2.zero);
             LayoutFight();
         }
 
@@ -606,7 +621,10 @@ namespace GSG
             stickRing.style.position = Position.Absolute;
             stickRing.style.left = stickRing.style.top = stickHalf - ring / 2f - 3f;
             float d = FightControls.DpadSize * k, third = d / 3f;
-            dpad.style.left = edge; dpad.style.bottom = edge;
+            SetEdge(zone, FightControls.MovementRight, 0);
+            SetEdge(dpad, FightControls.MovementRight, edge);
+            dpad.style.bottom = edge;
+            actionBox.style.opacity = dpad.style.opacity = FightControls.Opacity;
             dpad.style.width = d; dpad.style.height = d;
             var v = dpad[0].style; v.left = third; v.top = 0; v.width = third; v.height = d;
             var h = dpad[1].style; h.left = 0; h.top = third; h.width = d; h.height = third;
@@ -629,7 +647,7 @@ namespace GSG
             float k = FightControls.Scale * unit, E = FightControls.Edge * unit, main = FightControls.Main * k, c = main / 2f;
             float ring = Mathf.Max(FightControls.MinKey * unit, FightControls.Ring * k), extra = FightControls.Extra * unit;
             float rad = FightControls.Radius * k, gap = FightControls.Gap * k, diag = rad * 0.7071f;
-            (float size, float right, float bottom) = slot switch
+            (float size, float offset, float bottom) = slot switch
             {
                 FightSlot.Left => (ring, E + c + rad - ring / 2f, E + c - ring / 2f),
                 FightSlot.Diag => (ring, E + c + diag - ring / 2f, E + c + diag - ring / 2f),
@@ -639,7 +657,8 @@ namespace GSG
                 _ => (main, E, E)
             };
             e.style.position = Position.Absolute;
-            e.style.right = right; e.style.bottom = bottom; e.style.left = StyleKeyword.Auto; e.style.top = StyleKeyword.Auto;
+            SetEdge(e, !FightControls.MovementRight, offset);
+            e.style.bottom = bottom; e.style.top = StyleKeyword.Auto;
             e.style.marginLeft = e.style.marginRight = e.style.marginTop = e.style.marginBottom = 0;
             Square(e, size);
             e.style.borderLeftWidth = e.style.borderRightWidth = e.style.borderTopWidth = 2f;
@@ -659,6 +678,12 @@ namespace GSG
             if (icon != null) { icon.style.width = size * 0.42f; icon.style.height = size * 0.36f; }
         }
 
+        public static void SetEdge(VisualElement e, bool right, float offset)
+        {
+            if (right) { e.style.left = StyleKeyword.Auto; e.style.right = offset; }
+            else { e.style.right = StyleKeyword.Auto; e.style.left = offset; }
+        }
+
         static void Square(VisualElement e, float size)
         {
             e.style.width = size; e.style.height = size;
@@ -666,10 +691,25 @@ namespace GSG
         }
 
         /// <summary>Direction keys: the finger's place around the cross's centre picks one of eight directions.</summary>
-        void DpadAt(Vector2 p)
+        void DpadAt(Finger finger, Vector2 p)
         {
             var box = dpad.worldBound;
-            var v = FightControls.DpadVector(p - box.center, box.width / 2f);
+            finger.direction = FightControls.DpadVector(p - box.center, box.width / 2f);
+            CombineDirections();
+        }
+
+        // Two thumbs can press separate arms. Opposite directions cancel only their own axis.
+        void CombineDirections()
+        {
+            bool left = false, right = false, up = false, down = false;
+            foreach (var f in fingers.Values)
+            {
+                if (f.role != "dpad") continue;
+                left |= f.direction.x < 0; right |= f.direction.x > 0;
+                up |= f.direction.y < 0; down |= f.direction.y > 0;
+            }
+            var axes = new Vector2((right ? 1 : 0) - (left ? 1 : 0), (down ? 1 : 0) - (up ? 1 : 0));
+            var v = FightControls.DpadVector(axes, 1f);
             Stick = new Vector2(v.x, -v.y);
             LightArms(v);
         }

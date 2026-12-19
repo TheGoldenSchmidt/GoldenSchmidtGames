@@ -12,6 +12,14 @@ namespace GSG
     /// </summary>
     public static class CombatKit
     {
+        // A training frame may blend only adjacent steps. Never sweep across a reset, a
+        // skipped step or a discontinuity such as a respawn, throw or teleport.
+        public static bool TrainingBlend(double elapsedMs, double stepMs, double dx, double dy)
+            => elapsedMs == stepMs && dx * dx + dy * dy < 1.5 * 1.5;
+
+        public static double TrainingPosition(double previous, double current, float fraction, bool paused)
+            => paused ? current : previous + (current - previous) * fraction;
+
         /// <summary>At most this many presses wait per fighter (PRESS_MAX).</summary>
         public const int PressMax = 3;
 

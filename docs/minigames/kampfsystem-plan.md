@@ -1,6 +1,6 @@
 # Kampfsystem-Masterplan (v0.2)
 
-**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), K04 ist umgesetzt (Web und Unity-Darstellung mit Trefferbild, Unity-Teil mit U2c), K05 ist umgesetzt (Kampfsteuerung in Web und Unity mit Teilbuild U2a; Richtungsauflöser, Druckreihenfolge und neue Angriffsbelegung B9 mit U2c), K06 ist mit Teilbuild U2b umgesetzt (Trefferklassen und Rückmeldung in Web und Unity; Spieltest offen). Die [Pilot-Animationen (B10)](kampfanimationen.md#treffer-und-darstellung) sind mit U2d integriert und im Player gesichtet. K07 ist mit U3 umgesetzt. Die Prüfung auf Handys und das Datenbudget bei sechs Spielern bleiben offen. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), K04 ist umgesetzt (Web und Unity-Darstellung mit Trefferbild, Unity-Teil mit U2c), K05 ist umgesetzt (Kampfsteuerung in Web und Unity mit Teilbuild U2a; Richtungsauflöser, Druckreihenfolge und neue Angriffsbelegung B9 mit U2c), K06 ist mit Teilbuild U2b umgesetzt (Trefferklassen und Rückmeldung in Web und Unity; Spieltest offen). Die [Pilot-Animationen (B10)](kampfanimationen.md#treffer-und-darstellung) sind mit U2d integriert und im Player gesichtet. K07 ist mit U3 umgesetzt, die Steuerungsoptionen K08 mit U3a. Die Prüfung auf Handys und das Datenbudget bei sechs Spielern bleiben offen. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
 **Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
 **Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
 
@@ -72,7 +72,7 @@ Darstellung: Web (Canvas/three.js) │ Unity (C#-Port, Vorhersage, Views, Fx, Sf
 
 ### 2.3 Zielsteuerung (Querformat)
 
-Links Joystick (schwebend, Totzone) oder Richtungstasten nach Wahl der Person (B1, B2); rechts Daumenbogen mit A (Gold, größte Taste in der Ecke), S, J, D; X und (nur Golden Kombat) Super an **festen** Plätzen am Rand. Maße, Größen und Einstellung: [Kampfsteuerung](konzept.md#kampfsteuerung).
+Standardmäßig liegen Joystick oder Richtungstasten links (B1, B2) und der Daumenbogen rechts. Beide Seiten lassen sich tauschen. A ist die große goldene Taste in der Ecke, S, J und D liegen im Bogen darum. X und in Golden Kombat zusätzlich Super haben feste Plätze am Rand. Maße und Einstellungen stehen unter [Kampfsteuerung](konzept.md#kampfsteuerung).
 
 | Taste | Super Schulterkampf (Transport wie heute) | Golden Kombat (A2 V2; Belegung bis K09 Entwurf) |
 |---|---|---|
@@ -98,7 +98,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | IMPLEMENTED_UNVERIFIED | A5, B1/B2 entschieden, B8 | U2a | [#118](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/118), [Paketstand](#k05--touch-eingabeschicht-super-schulterkampf-zuerst); Steuerung in Web und Unity, U2a gebaut, Richtungsauflöser und Belegung B9 mit U2c, Handy offen |
 | K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | IMPLEMENTED_UNVERIFIED | F1 erteilt; B4 entschieden, B3 offen | U2b | [#119](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/119), [Paketstand](#k06--vertical-slice-trefferqualität-super-schulterkampf); U2b gebaut, Spieltest 1 und Handy offen |
 | K07 | Super Schulterkampf vollständig | K06 | IMPLEMENTED_UNVERIFIED | B5 wie bisher | U3 | [Paketstand](#k07--super-schulterkampf-vollständig), Geräte und Datenbudget offen |
-| K08 | Steuerungsoptionen (D-Pad, Spiegelung, Größe) | K05 | TODO | B2 | U3 | |
+| K08 | Steuerungsoptionen (D-Pad, Spiegelung, Größe) | K05 | IMPLEMENTED_UNVERIFIED | B2 entschieden | U3a | [Paketstand](#k08--steuerungsoptionen-d-pad-spiegelung-größe), Handytest offen |
 | K09 | Golden Kombat: Migrationsmatrix, Design Freeze | A2, K05-Spezifikation | TODO | A2, B6 | – | |
 | K10 | Golden Kombat: Steuerung und Move-Daten | K09, K03, K05 | TODO | F6 | U4 | |
 | K11 | Golden Kombat: Darstellung, Trefferqualität | K06, K10 | TODO | B7 | U4 | |
@@ -348,18 +348,11 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 
 ### K08 — Steuerungsoptionen (D-Pad, Spiegelung, Größe)
 
-- **Ziel/Motivation:** D03 belegen statt annehmen; Händigkeit und Daumengröße berücksichtigen.
-- **Abhängigkeiten:** K05; parallel zu K06/K07 möglich.
-- **Schritte:** D-Pad mit 8 Richtungen, Gleiten ohne Loslassen, Konfliktregel (Gegenrichtungen neutral), exakte Einheitsvektoren → gleicher Auflöser wie Stick; zuerst Web-Prototyp, A/B-Test (je Person 10 Wiederholungen: Richtung korrekt, Diagonal-Fehlwahl, ungewollte Sprünge, Angriff aus Bewegung, Wechsel Abwehr/Angriff); bei positivem Ergebnis Unity in U3; Spiegelung links/rechts, Größe/Transparenz mit Kontrastgrenze; lokal gespeichert; Umschalten nur in Pause/Intro mit Neutralisierung.
-- **Dateien:** `src/matches/controls.tsx`, Einstellungen (Web), Unity `Hud.cs`, Tests.
-- **Wiederverwendung:** K05-Gerüst, Richtungsauflöser.
-- **Technische Anforderungen:** keine exklusiven Moves je Eingabeart; Einstellung wirkt nur lokal.
-- **Risiken:** Aufwand ohne Nutzen → Abbruchkriterium nach A/B.
-- **Abnahme:** Stick und D-Pad → gleiche Move-IDs (Szenario); A/B-Protokoll; Einstellung bleibt beim Wiedereintritt.
-- **Prüfungen:** `test:screens`, Build + Playwright, U3; manuell A/B-Test.
-- **Nutzerentscheidungen:** B2, später C4.
-- **DoD:** Ergebnis A/B dokumentiert; D-Pad behalten oder `DEFERRED`.
-- **Stand:** Richtungstasten und Tastengröße sind mit K05 umgesetzt (B2: Wahl der Person statt A/B-Test). Offen: Spiegelung links/rechts, Transparenz, Szenario „Joystick und Richtungstasten ergeben dieselben Move-IDs“.
+- **Ziel** – Auf jedem Handy sollen beide Kampfspiele dieselben Züge mit Joystick oder Richtungstasten auslösen. Eingaben müssen mit beiden Händen und auf kleinen Bildschirmen gut erreichbar sein.
+- **Entscheidung B2** – Beide Eingabearten bleiben wählbar. Der Joystick ist Standard. Damit entfällt der geplante A/B-Entscheid über den Verbleib der Richtungstasten.
+- **Umsetzung** – K05 lieferte die Eingabearten und drei Größen. K08 ergänzt die [Seitenwahl und Deckkraft](konzept.md#kampfsteuerung), neutrale Gegenrichtungen bei mehreren Fingern und das Loslassen beim Wechsel. Änderung über das Profil oder das Spielmenü gemäß B2. Die Auswahl bleibt auf dem Gerät. Der Unity-Build U3a verwendet die vorhandenen Nachrichten zwischen App und Spieler. Die Belegung von Golden Kombat bleibt bis K09/K10 bestehen.
+- **Prüfung** – `scripts/fight-training-test.ts` vergleicht 540 Fälle mit den erwarteten Zugkennungen bzw. der Deckung. Zehn Aktionen aus beiden Spielen einschließlich beider Fraktionen, drei Größen, beide Eingabearten und acht Richtungen plus Neutralstellung. `test:screens` prüft die Voreinstellungen, alte Speicherstände und die Übergabe an Unity-Testspiele. Die Smartphone-Fälle in `fight-controls.spec.ts` und `fight-training.spec.ts` prüfen Lage, Richtungen und Wechsel in Web und Unity.
+- **Offen** – [Gerätetest](geraetetest.md) für Erreichbarkeit, sichere Ränder, Lesbarkeit und Spielgefühl auf echten Handys.
 
 ### K09 — Golden Kombat: Migrationsmatrix und Design Freeze
 
@@ -612,13 +605,13 @@ Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Metho
 | M0 Klärung | K00 | – | Entscheidungen, Baseline, Geräte-Baseline | 1 Sitzung + Gerätetermin |
 | M1 Fundament | K01 → K02, K03 | U1 | faire Trades, sichere Befehle, eine Datenquelle | 4–6 Sitzungen |
 | M2 Gefühl Schulterkampf | K04 → K05 → K06 | U2a, U2b, U2c | Training, neue Eingabeschicht, Vertical Slice; **Spieltest 1** | 4–6 Sitzungen |
-| M3 Schulterkampf fertig | K07, K08 (parallel) | U3 | vollständiges Spiel, D-Pad-Ergebnis; **Spieltest 2** | 3–5 Sitzungen |
+| M3 Schulterkampf fertig | K07, K08 (parallel) | U3, U3a | vollständiges Spiel, Steuerungswahl gemäß B2, **Spieltest 2** | 3–5 Sitzungen |
 | M4 Golden Kombat | K09 (ab M2 parallel) → K10 → K11 | U4 | neue Duellsteuerung, echte Tritte; **Spieltest 3** | 5–7 Sitzungen |
 | M5 Breite und Abnahme | K12, K13, K14, K15 → K16 | bei Bedarf | Figuren, Bots, Netz, Geräte, Umstellung | 6–9 Sitzungen |
 
 - Parallel möglich: K09 (reine Doku) ab M2; Clip-Inventar aus K12 jederzeit; Harness-Messungen aus K14 ab K01.
 - Kritischer Pfad: K00 → K01 → K02 → K03 → K05 → K06 → K07; Golden Kombat hängt zusätzlich an A2/K09.
-- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2a** = K05-Steuerung (gebaut), **U2b** = K06 (Trefferklassen, Trefferstopp, Effekte; gebaut), **U2c** = Richtungsauflöser und Angriffsbelegung B9 aus K05 + Trefferbild in Unity aus K04, **U2d** = beide Stufen des Kampfpiloten (gebaut), **U3** = K07 (gebaut, restliches K08 separat), **U4** = K10 + K11 (+ Clips aus K12).
+- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2a** = K05-Steuerung (gebaut), **U2b** = K06 (Trefferklassen, Trefferstopp, Effekte; gebaut), **U2c** = Richtungsauflöser und Angriffsbelegung B9 aus K05 + Trefferbild in Unity aus K04, **U2d** = beide Stufen des Kampfpiloten (gebaut), **U3** = K07 (gebaut), **U3a** = K08 (gebaut), **U4** = K10 + K11 (+ Clips aus K12).
 - Kein Merge während eines Spielabends; nach jedem Meilenstein Kurzbericht und Statusupdate.
 
 ## 9. Arbeitsprotokoll für Agenten

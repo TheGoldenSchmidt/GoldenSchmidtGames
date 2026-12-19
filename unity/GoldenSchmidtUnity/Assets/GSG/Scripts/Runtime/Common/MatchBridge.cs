@@ -6,8 +6,8 @@ using UnityEngine.SceneManagement;
 namespace GSG
 {
     [Serializable] public class OnlinePlayer { public string id, name, figure; public int slot; public bool bot; }
-    /// <summary>`role` "host": this scene simulates for the room (pilot "Unity · Host rechnet"), otherwise it draws. `resume`: last report for a reloaded host. `pad`/`size`: the phone's fight controls.</summary>
-    [Serializable] public class OnlineSetup { public string type, game, view, viewer, role, resume, pad, size; public bool reduced, sound; public int startIn; public OnlinePlayer[] players; }
+    /// <summary>`role` "host": this scene simulates for the room (pilot "Unity · Host rechnet"), otherwise it draws. `resume`: last report for a reloaded host. `pad`, `size`, `moveSide`, `opacity`: the phone's fight controls.</summary>
+    [Serializable] public class OnlineSetup { public string type, game, view, viewer, role, resume, pad, size, moveSide; public int opacity; public bool reduced, sound; public int startIn; public OnlinePlayer[] players; }
     [Serializable] class OnlineEnvelope { public string type; }
     [Serializable] class OnlineSnapTime { public double time; public bool done; }
     /// <summary>One event of the room (kind, short text, player ids) for sounds, toasts and effects.</summary>
@@ -21,7 +21,7 @@ namespace GSG
     [Serializable] class OnlineCam { public string type = "cam"; public float yaw; }
     [Serializable] class OnlinePlaying { public string type = "playing"; }
     [Serializable] class OnlineSound { public bool on; }
-    [Serializable] class OnlineControls { public string pad, size; }
+    [Serializable] class OnlineControls { public string pad, size, moveSide; public int opacity; }
     [Serializable] class OnlineInput { public string type = "input"; public float x, y, ax, ay; public bool ha, hb; }
     [Serializable] class OnlinePress { public string type = "press"; public string kind; }
     [Serializable] class OnlineCommand { public string type = "command"; public int value; }
@@ -116,7 +116,7 @@ namespace GSG
                     // Unity plays the match sounds (the app stays quiet); no music, like the app's matches.
                     Sfx.SfxOn = setup.sound;
                     Sfx.MusicOn = false;
-                    FightControls.Set(setup.pad, setup.size);
+                    FightControls.Set(setup.pad, setup.size, setup.moveSide, setup.opacity);
                     Application.targetFrameRate = 60;
                     SceneManager.LoadScene(scene);
                     break;
@@ -139,7 +139,7 @@ namespace GSG
                     break;
                 case "controls":
                     var controls = JsonUtility.FromJson<OnlineControls>(json);
-                    FightControls.Set(controls.pad, controls.size);
+                    FightControls.Set(controls.pad, controls.size, controls.moveSide, controls.opacity);
                     break;
                 case "debug":
                     (game as IOnlineHitView)?.OnHitView(JsonUtility.FromJson<OnlineHitView>(json));

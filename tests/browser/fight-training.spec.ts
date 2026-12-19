@@ -108,7 +108,8 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect(page.getByLabel("Trefferdaten")).toContainText("Schritt");
   // The hit view reaches Unity with every step: both bodies, and the partner's hit circles while he attacks.
   const unity = page.frames().find(f => f.url().includes("spiel=online"))!;
-  type HitView = { paused: boolean; boxes: { kind: string }[]; circles: { kind: string }[] };
+  type Shape = { kind: string; fighter?: string };
+  type HitView = { paused: boolean; boxes: Shape[]; circles: Shape[] };
   await unity.evaluate(() => window.addEventListener("message", e => {
     const payload = (e.data as { payload?: { type?: string } })?.payload;
     if (payload?.type === "debug") (window as unknown as { gsgHitView?: unknown }).gsgHitView = payload;
@@ -117,6 +118,14 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect.poll(async () => (await hitView())?.boxes.filter(b => b.kind !== "last").length, { timeout: 10000 }).toBe(2);
   await expect.poll(async () => (await hitView())?.circles.length ?? 0, { timeout: 20000 }).toBeGreaterThan(0);
   await expect(stage(page)).toHaveAttribute("data-last", "partner:Treffer", { timeout: 20000 });
+  // Only live shapes follow the interpolated fighter. Impact history stays in world space.
+  await expect.poll(async () => {
+    const data = await hitView();
+    if (!data) return false;
+    const owners = new Set(data.boxes.map(b => b.fighter).filter(Boolean));
+    return owners.size === 2 && [...data.boxes, ...data.circles].every(shape =>
+      shape.kind === "last" ? !shape.fighter : !!shape.fighter && owners.has(shape.fighter));
+  }).toBe(true);
   // Unity's attack button (big one in the corner of the landscape frame) reaches the training's rules.
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: "touchStart" | "touchEnd", points: [number, number][]) =>
@@ -160,10 +169,28 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await page.screenshot({ path: info.outputPath("schulterkampf-unity-richtungstasten.png") });
   await touch("touchEnd", []);
   await expect.poll(() => stage(page).getAttribute("data-dir"), { timeout: 10000 }).toBe("neutral");
+  // The active Unity HUD receives the layout, with no scene restart. Direction is not mirrored.
+  await openMenu(page);
+  const panel = page.locator(".match-menu__panel");
+  await panel.getByRole("button", { name: "Rechts", exact: true }).tap();
+  await panel.getByRole("button", { name: "80 %", exact: true }).tap();
+  await page.locator(".match-menu summary").tap();
+  const [dx, dy] = unityFightKey("dpad");
+  const arm = unityFightKey("dpad-right")[0] - dx;
+  const right = screen([844 - dx + arm, dy]), left = screen([844 - dx - arm, dy]);
+  await touch("touchStart", [right]);
+  await expect(stage(page)).toHaveAttribute("data-dir", "seitlich", { timeout: 10000 });
+  await touch("touchStart", [right, left]);
+  await expect(stage(page)).toHaveAttribute("data-dir", "neutral", { timeout: 10000 });
+  await touch("touchEnd", []);
+  await page.screenshot({ path: info.outputPath("schulterkampf-unity-rechts.png") });
+
   // Web with the hit overlay and back to Unity: the frame stays loaded.
   await (await openMenu(page)).getByRole("button", { name: "Web", exact: true }).tap();
   await expect(stage(page)).toHaveAttribute("data-renderer", "web");
   await expect(page.locator(".match-game")).not.toHaveClass(/is-unity/);
+  await expect(page.locator(".fight-controls")).toHaveAttribute("data-move-side", "right");
+  await expect(page.locator(".fight-arc")).toHaveCSS("opacity", "0.8");
   await (await openMenu(page)).getByRole("button", { name: "Unity", exact: true }).tap();
   await expect(page.locator(".match-game")).toHaveClass(/is-unity-hud/, { timeout: 60000 });
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
@@ -174,7 +201,10 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect(page.locator(".match-game--goldenkombat")).toHaveClass(/is-unity-hud/, { timeout: 60000 });
   await expect(page.getByLabel("Trefferdaten")).toContainText("Schritt");
   await expect(stage(page)).toHaveAttribute("data-last", "partner:Treffer", { timeout: 20000 });
-  // The choice stays: Golden Kombat starts with the direction keys (setup message).
+  // The choice stays: Golden Kombat starts with the direction keys on the right (setup message).
+  await touch("touchStart", [right]);
+  await expect(stage(page)).toHaveAttribute("data-dir", "vor", { timeout: 10000 });
+  await touch("touchEnd", []);
   await page.waitForTimeout(500); await page.screenshot({ path: info.outputPath("golden-kombat-unity-training.png") });
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
   expect(errors).toEqual([]);

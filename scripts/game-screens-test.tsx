@@ -296,11 +296,29 @@ assert.equal(boardWalking(segment,1200,false,true),false);
   assert.deepEqual(stickVector(22, 0, 44), { x: .5, y: 0 }, "jenseits der Totzone unverändert");
   assert.deepEqual(stickVector(0, 88, 44), { x: 0, y: 1 }, "begrenzt auf 1");
   assert.deepEqual(loadFightControls(), DEFAULT_FIGHT_CONTROLS, "ohne Speicher: Joystick, mittlere Tasten");
+  const storage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  try {
+    let saved = JSON.stringify({ pad: "dpad", size: "l" });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => saved } });
+    assert.deepEqual(loadFightControls(), { pad: "dpad", size: "l", moveSide: "left", opacity: 100 }, "K05 bleibt erhalten");
+    saved = JSON.stringify({ pad: "stick", size: "x", moveSide: "right", opacity: 5 });
+    assert.deepEqual(loadFightControls(), { pad: "stick", size: "m", moveSide: "right", opacity: 100 }, "keine unsichtbaren Tasten");
+    saved = JSON.stringify({ pad: "dpad", size: "s", moveSide: "right", opacity: 90 });
+    const { unityGameUrl } = await import("../src/unityGames");
+    for (const id of ["schulterkampf", "goldenkombat"]) {
+      const params = new URL(unityGameUrl(id, undefined, true), "https://example.org").searchParams;
+      assert.deepEqual(["steuerung", "tasten", "bewegung", "deckkraft"].map(k => params.get(k)), ["dpad", "s", "right", "90"]);
+    }
+    assert.ok(!unityGameUrl("sumo", undefined, true).includes("bewegung="));
+  } finally {
+    if (storage) Object.defineProperty(globalThis, "localStorage", storage);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
   const ring = Math.max(44, FIGHT_LAYOUT.ring * FIGHT_LAYOUT.scale.s);
   assert.ok(FIGHT_LAYOUT.extra >= 44 && ring >= 44 && FIGHT_LAYOUT.main * FIGHT_LAYOUT.scale.s >= 44, "alle Kampftasten ≥ 44 px");
   const settings = renderToString(<FightControlSettings />);
-  for (const label of ["Joystick", "Richtungstasten", "Klein", "Mittel", "Groß"]) assert.match(settings, new RegExp(`>${label}<`));
-  assert.match(settings, /aria-pressed="true"[^>]*>Joystick</);
+  for (const label of ["Joystick", "Richtungstasten", "Links", "Rechts", "Klein", "Mittel", "Groß", "80 %", "90 %", "100 %"]) assert.match(settings, new RegExp(`>${label}<`));
+  for (const label of ["Joystick", "Links", "Mittel", "100 %"]) assert.match(settings, new RegExp(`aria-pressed="true"[^>]*>${label}<`));
 }
 
 // Hit feedback of the web view (K06): pose stop on the simulation clock, sounds per class, sparks drawn.

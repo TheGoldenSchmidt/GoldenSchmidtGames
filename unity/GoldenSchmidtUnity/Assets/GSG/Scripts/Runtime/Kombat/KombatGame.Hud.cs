@@ -371,7 +371,7 @@ namespace GSG.Kombat
         void BuildMovesButton()
         {
             movesButton = new VisualElement { name = "kombat-moves-toggle" };
-            movesButton.style.position = Position.Absolute; movesButton.style.left = 10; movesButton.style.top = 66;
+            movesButton.style.position = Position.Absolute; movesButton.style.top = 66;
             movesButton.style.height = 44; movesButton.style.paddingLeft = movesButton.style.paddingRight = 14;
             movesButton.style.justifyContent = Justify.Center;
             movesButton.style.backgroundColor = Palette.Stone2; Round(movesButton, 22); Border(movesButton, 2, Palette.Ink);
@@ -667,6 +667,7 @@ namespace GSG.Kombat
                 if (Mathf.Abs(charge - superCharge) > 0.004f) { superCharge = charge; superRing?.MarkDirtyRepaint(); }
             }
             // In the finish the hint shows the Fatality input; the list stays closed.
+            Hud.SetEdge(movesButton, FightControls.MovementRight, 10);
             movesButton.style.display = ControlsVisible && phase == Phase.Play && own != null && own.faction != "" && sim.phase != "finish" && !hud.HasOverlay ? DisplayStyle.Flex : DisplayStyle.None;
             if (moves != null && (own == null || movesFaction != own.Faction || hud.HasOverlay || sim.phase == "finish" || sim.phase == "fatality" || sim.phase == "end")) ShowMoves(false);
         }
