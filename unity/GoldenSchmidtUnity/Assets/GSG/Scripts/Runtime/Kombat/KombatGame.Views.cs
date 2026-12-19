@@ -258,7 +258,9 @@ namespace GSG.Kombat
                 Dress(v, b.faction);
                 if (sim.gone[i]) { v.root.gameObject.SetActive(false); v.ring.gameObject.SetActive(false); continue; }
                 // Between two rules steps; online plus the fading correction of the last snapshot.
-                double x = v.prevX + (v.curX - v.prevX) * alpha, y = v.prevY + (v.curY - v.prevY) * alpha;
+                double x = CombatKit.TrainingPosition(v.prevX, v.curX, alpha, trainingPaused);
+                double y = CombatKit.TrainingPosition(v.prevY, v.curY, alpha, trainingPaused);
+                if (training) hitView?.Follow(ids[i], (float)(x - b.x), (float)(y - b.y));
                 v.offset *= Mathf.Exp(-14f * dt);
                 v.root.position = W(x, y + Half) + (Vector3)v.offset + Vector3.down * v.sink;
                 v.ring.position = new Vector3(v.root.position.x, 0.02f, 0f);

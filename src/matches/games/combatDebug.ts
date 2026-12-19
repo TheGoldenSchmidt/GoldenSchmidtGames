@@ -41,8 +41,8 @@ export function drawCombatDebug(ctx: CanvasRenderingContext2D, d: CombatDebug, v
 }
 
 /** One shape of Unity's hit view: a body box or a hit circle, flat for Unity's `JsonUtility`. */
-export interface UnityHitBox { x0: number; y0: number; x1: number; y1: number; kind: "body" | "guard" | "inv" | "last" }
-export interface UnityHitCircle { x: number; y: number; r: number; kind: "hit" | "last" }
+export interface UnityHitBox { fighter?: string; x0: number; y0: number; x1: number; y1: number; kind: "body" | "guard" | "inv" | "last" }
+export interface UnityHitCircle { fighter?: string; x: number; y: number; r: number; kind: "hit" | "last" }
 
 /**
  * The same shapes for the Unity rendering of the training (bridge message "debug"): Unity draws
@@ -51,11 +51,11 @@ export interface UnityHitCircle { x: number; y: number; r: number; kind: "hit" |
  */
 export function unityHitView(d: CombatDebug) {
   const boxes: UnityHitBox[] = [], circles: UnityHitCircle[] = [];
-  const box = (b: Box, kind: UnityHitBox["kind"]) => boxes.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, kind });
-  const circle = (c: Circle, kind: UnityHitCircle["kind"]) => circles.push({ x: c.x, y: c.y, r: c.r, kind });
+  const box = (b: Box, kind: UnityHitBox["kind"], fighter?: string) => boxes.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, kind, fighter });
+  const circle = (c: Circle, kind: UnityHitCircle["kind"], fighter?: string) => circles.push({ x: c.x, y: c.y, r: c.r, kind, fighter });
   for (const f of d.fighters) {
-    box(f.body, f.guard ? "guard" : f.inv ? "inv" : "body");
-    for (const c of f.hits) circle(c, "hit");
+    box(f.body, f.guard ? "guard" : f.inv ? "inv" : "body", f.id);
+    for (const c of f.hits) circle(c, "hit", f.id);
   }
   const last = d.last && d.time - d.last.at < LAST_MS ? d.last : undefined;
   if (last) { box(last.body, "last"); if (last.hit) circle(last.hit, "last"); }

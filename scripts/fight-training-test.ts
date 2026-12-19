@@ -15,6 +15,8 @@ import { dpadVector, FIGHT_LAYOUT, stickVector } from "../src/matches/fightContr
 import { unityGoldenKombatSnapshot, unitySchulterkampfSnapshot } from "../src/unityMatch";
 import { createTraining, PARTNER, setTrainingMode, setTrainingValue, trainingControl, trainingDebug, trainingStep, trainingValue, type TrainingGame } from "../src/matches/fightTraining";
 
+import { unityHitView } from "../src/matches/games/combatDebug";
+
 const ME = "dev";
 let checks = 0;
 const ok = (value: unknown, message: string) => { assert.ok(value, message); checks++; };
@@ -168,6 +170,10 @@ const near = (x: number) => (game: TrainingGame, mode: TrainingMode) => { const 
   const me = run.fighter(ME), seen: string[] = [];
   for (let i = 0; i < 6; i++) {
     const d = trainingDebug(run.s, ME), f = d.fighters.find(x => x.id === ME)!, t = run.s.time - me.actAt, box = MOVES.jab1.hits![0];
+    const overlay = unityHitView(d);
+    assert.deepEqual(overlay.boxes.filter(b => b.kind !== "last").map(b => b.fighter), d.fighters.map(b => b.id));
+    assert.deepEqual(overlay.circles.filter(c => c.kind === "hit").map(c => c.fighter), d.fighters.flatMap(b => b.hits.map(() => b.id)));
+    assert.ok([...overlay.boxes, ...overlay.circles].every(shape => shape.kind !== "last" || !shape.fighter));
     if (me.act === "jab1") {
       ok(f.hits.length === (inWindow(t, box.from, box.to) ? 1 : 0), `Overlay Schulterkampf: Trefferkreis nur im Fenster (t = ${t} ms)`);
       if (f.hits.length) ok(f.hits[0].x === me.x + me.face * box.x && f.hits[0].y === me.y + box.y && f.hits[0].r === box.r, "Overlay Schulterkampf: Kreis aus den Zugdaten");

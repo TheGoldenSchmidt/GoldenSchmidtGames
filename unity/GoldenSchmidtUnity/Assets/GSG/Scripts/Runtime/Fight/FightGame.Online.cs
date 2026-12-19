@@ -103,8 +103,11 @@ namespace GSG.Fight
                 lastEvent = -1;
                 combo = new FightCombo(ids.Length, me < 0 ? null : ids[me]);
             }
+            double elapsed = snap.time - sim.time;
+            bool nextStep = built && training && snap.training && !trainingPaused;
+            // A second publication of the same step (menu, values) must not restart its clock.
+            if (!nextStep || elapsed != 0) receivedAt = Time.unscaledTime;
             training = snap.training;
-            receivedAt = Time.unscaledTime;
             var mine = me >= 0 ? snap.fighters[me] : null;
             if (mine != null) Acknowledge(mine);
             var drawn = views.Select(v => v.root.position).ToArray();
@@ -117,7 +120,11 @@ namespace GSG.Fight
                 var jump = (Vector2)(drawn[i] - at);
                 // Keep the picture continuous: the difference fades out (not across returns or big jumps).
                 v.offset = !training && built && v.shown && jump.magnitude < 2.5f ? jump : Vector2.zero;
-                v.prevX = v.curX = b.x; v.prevY = v.curY = b.y;
+                if (nextStep && elapsed == 0 && b.x == v.curX && b.y == v.curY) continue;
+                bool blend = nextStep && v.shown
+                    && CombatKit.TrainingBlend(elapsed, FightSim.StepMs, b.x - v.curX, b.y - v.curY);
+                v.prevX = blend ? v.curX : b.x; v.prevY = blend ? v.curY : b.y;
+                v.curX = b.x; v.curY = b.y;
             }
             acc = 0f;
             bool first = !built;

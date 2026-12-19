@@ -14,6 +14,18 @@ static class MotionTests
 
     public static void Run()
     {
+        // Both training scenes receive one position every 50 ms. At 60 Hz a walking
+        // fighter must also advance on the two frames between samples.
+        Check(CombatKit.TrainingBlend(50, 50, .15, .55), "Schritt im Training");
+        for (int i = 0; i <= 3; i++)
+        {
+            float alpha = i / 3f;
+            Check(Math.Abs(CombatKit.TrainingPosition(-.15, 0, alpha, false) - (-.15 + .05 * i)) < .00001, "Zwischenbild " + i);
+            Check(CombatKit.TrainingPosition(0, .55, alpha, true) == .55, "Pause und Einzelschritt");
+        }
+        foreach (int delta in new[] { -50, 0, 100 })
+            Check(!CombatKit.TrainingBlend(delta, 50, .15, 0), "Zeitsprung " + delta);
+        Check(!CombatKit.TrainingBlend(50, 50, -2, 0), "Teleport");
         var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "CombatClips.json"));
         var clips = JsonDocument.Parse(json).RootElement.GetProperty("clips")
             .Deserialize<CombatClip[]>(new JsonSerializerOptions { IncludeFields = true }).ToDictionary(c => c.id);

@@ -108,7 +108,8 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect(page.getByLabel("Trefferdaten")).toContainText("Schritt");
   // The hit view reaches Unity with every step: both bodies, and the partner's hit circles while he attacks.
   const unity = page.frames().find(f => f.url().includes("spiel=online"))!;
-  type HitView = { paused: boolean; boxes: { kind: string }[]; circles: { kind: string }[] };
+  type Shape = { kind: string; fighter?: string };
+  type HitView = { paused: boolean; boxes: Shape[]; circles: Shape[] };
   await unity.evaluate(() => window.addEventListener("message", e => {
     const payload = (e.data as { payload?: { type?: string } })?.payload;
     if (payload?.type === "debug") (window as unknown as { gsgHitView?: unknown }).gsgHitView = payload;
@@ -117,6 +118,14 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect.poll(async () => (await hitView())?.boxes.filter(b => b.kind !== "last").length, { timeout: 10000 }).toBe(2);
   await expect.poll(async () => (await hitView())?.circles.length ?? 0, { timeout: 20000 }).toBeGreaterThan(0);
   await expect(stage(page)).toHaveAttribute("data-last", "partner:Treffer", { timeout: 20000 });
+  // Only live shapes follow the interpolated fighter. Impact history stays in world space.
+  await expect.poll(async () => {
+    const data = await hitView();
+    if (!data) return false;
+    const owners = new Set(data.boxes.map(b => b.fighter).filter(Boolean));
+    return owners.size === 2 && [...data.boxes, ...data.circles].every(shape =>
+      shape.kind === "last" ? !shape.fighter : !!shape.fighter && owners.has(shape.fighter));
+  }).toBe(true);
   // Unity's attack button (big one in the corner of the landscape frame) reaches the training's rules.
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: "touchStart" | "touchEnd", points: [number, number][]) =>

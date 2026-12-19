@@ -5,9 +5,9 @@ using UnityEngine;
 namespace GSG
 {
     /// <summary>A body box of the hit view in field metres; <c>kind</c>: "body", "guard", "inv" or "last".</summary>
-    [Serializable] public class OnlineHitBox { public float x0, y0, x1, y1; public string kind = ""; }
+    [Serializable] public class OnlineHitBox { public float x0, y0, x1, y1; public string kind = "", fighter; }
     /// <summary>A hit circle of the hit view in field metres; <c>kind</c>: "hit" or "last".</summary>
-    [Serializable] public class OnlineHitCircle { public float x, y, r; public string kind = ""; }
+    [Serializable] public class OnlineHitCircle { public float x, y, r; public string kind = "", fighter; }
     /// <summary>Bridge message "debug" of the app's fight training: the rules' shapes at the current step (empty = off).</summary>
     [Serializable] public class OnlineHitView { public bool paused; public OnlineHitBox[] boxes; public OnlineHitCircle[] circles; }
 
@@ -51,8 +51,18 @@ namespace GSG
             return Kit.Toon(c, 0f, 0f, c * 0.9f);
         }
 
+        // Active shapes share the owner's visual offset. Historical contact stays at impact.
+        readonly List<(Transform part, Vector3 at, string fighter)> moving = new();
+
+        public void Follow(string id, float dx, float dy)
+        {
+            foreach (var (part, at, fighter) in moving)
+                if (fighter == id) part.position = at + new Vector3(dx, dy, 0);
+        }
+
         public void Show(OnlineHitView view)
         {
+            moving.Clear();
             int b = 0, c = 0;
             if (view?.boxes != null)
                 foreach (var box in view.boxes)
@@ -62,9 +72,16 @@ namespace GSG
                     Bar(b++, box.kind, new Vector3(mx, box.y1, Z), new Vector3(w + Line, Line, Line));
                     Bar(b++, box.kind, new Vector3(box.x0, my, Z), new Vector3(Line, h + Line, Line));
                     Bar(b++, box.kind, new Vector3(box.x1, my, Z), new Vector3(Line, h + Line, Line));
+                    if (!string.IsNullOrEmpty(box.fighter))
+                        for (int i = b - 4; i < b; i++) moving.Add((bars[i].t, bars[i].t.position, box.fighter));
                 }
             if (view?.circles != null)
-                foreach (var circle in view.circles) Ring(c++, circle);
+                foreach (var circle in view.circles)
+                {
+                    Ring(c, circle);
+                    if (!string.IsNullOrEmpty(circle.fighter)) moving.Add((rings[c].t, rings[c].t.position, circle.fighter));
+                    c++;
+                }
             for (int i = b; i < bars.Count; i++) bars[i].t.gameObject.SetActive(false);
             for (int i = c; i < rings.Count; i++) rings[i].t.gameObject.SetActive(false);
         }
