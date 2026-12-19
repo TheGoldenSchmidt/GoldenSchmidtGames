@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, SHOTS, dirOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
+  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, SHOTS, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
   type Act, type Faction, type KombatGame, type KombatState, type Kombatant, type Move
 } from "../../../shared/matches/goldenKombat";
+import { usesKombatV2 } from "../fightControls";
+import { trainingDirName } from "../fightTraining";
 import { drawCombatDebug } from "./combatDebug";
 import type { MatchState } from "../../../shared/matches/types";
 import { FightControlSettings, FightControlsFrame } from "../fightPad";
@@ -810,9 +812,8 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
   if (scene) fatalityFront(ctx, v, scene.faction, scene.at.x, scene.age);
 
   if (f.debug) {
-    const me = g.players[f.viewer];
     drawCombatDebug(ctx, kombatDebug(s0 as KombatState, f.viewer), v, { x: 8, y: hudBottom + 4, names: f.names,
-      dir: me ? ["neutral", "vor", "zurück", "runter", "hoch"][dirOf(f.input.x, f.input.y, me.face)] : "–" });
+      dir: trainingDirName(s0, f.viewer) });
   }
   // HUD and announcer (no shake).
   drawHud(ctx, f, g, list, top);
@@ -861,6 +862,7 @@ const icon = (d: string, filled = false) => filled
   ? <path d={d} fill="currentColor" />
   : <path d={d} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />;
 const ICON = {
+  jump: icon("M12 17V4M5 11l7-7 7 7M5 20h14"),
   fist: icon("M6.5 11V8.4a1.7 1.7 0 0 1 3.4 0V11M9.9 10.2V7.3a1.7 1.7 0 0 1 3.4 0v2.9M13.3 10.2V8a1.7 1.7 0 0 1 3.4 0v4.6a6.4 6.4 0 0 1-6.4 6.4h-.6A4.7 4.7 0 0 1 5 14.3v-1.4a1.9 1.9 0 0 1 1.9-1.9h3.4"),
   kick: icon("M9 3v8.5l-3.6 5.2A1.6 1.6 0 0 0 6.7 19H18a1.8 1.8 0 0 0 1.8-1.8v-.4a2.8 2.8 0 0 0-2.2-2.7L13.5 13V3"),
   shield: icon("M12 3l7 2.8v5.6c0 4.3-3 7.6-7 9.6-4-2-7-5.3-7-9.6V5.8z", true),
@@ -889,20 +891,40 @@ function Emblem({ faction }: { faction: Faction }) {
   </svg>;
 }
 
-function FactionPick({ g, me, viewer, io, active, now }: { g: KombatGame; me: Kombatant; viewer: string; io: MatchControlsProps["io"]; active: boolean; now: number }) {
+function finishButton(button: string, v2: boolean) {
+  return v2 ? (button === "a" ? "Angriff" : "Spezial") : (button === "a" ? "Schlag" : "Tritt");
+}
+
+// Some mobile fonts lack diagonal arrows. Draw them in the key label's colour.
+const diagonals: Record<string, [number, string]> = {
+  "↗": [-45, "hoch vor"], "↖": [-135, "hoch zurück"],
+  "↘": [45, "runter vor"], "↙": [135, "runter zurück"]
+};
+function moveKeys(input: string) {
+  return input.split(/([↗↖↘↙])/).map((part, i) => {
+    const arrow = diagonals[part];
+    if (!arrow) return part;
+    const [angle, label] = arrow;
+    return <svg key={i} role="img" aria-label={label} width="1.15em" height="1.15em" viewBox="0 0 16 16" style={{ verticalAlign: "-.19em" }}>
+      <path d="M1 8h14M9 2l6 6-6 6" transform={`rotate(${angle} 8 8)`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>;
+  });
+}
+
+function FactionPick({ v2, g, me, viewer, io, active, now }: { v2: boolean; g: KombatGame; me: Kombatant; viewer: string; io: MatchControlsProps["io"]; active: boolean; now: number }) {
   const other = opponentOf(g, viewer), left = Math.max(0, Math.ceil((GK.selectMs - (now - g.phaseAt)) / 1000));
   return <div className="gk-pick" role="group" aria-labelledby="gk-pick-title">
     <h3 id="gk-pick-title">Wähle deine Fraktion</h3>
     <div className="gk-pick__cards">
       {FACTIONS.map(faction => {
-        const picked = me.faction === faction, info = FACTION_INFO[faction], list = MOVE_LIST[faction];
+        const picked = me.faction === faction, info = FACTION_INFO[faction], list = (v2 ? V2_MOVE_LIST : MOVE_LIST)[faction];
         return <button key={faction} type="button" className={`gk-card gk-card--${faction}${picked ? " is-picked" : ""}`} aria-pressed={picked}
           aria-label={info.name} aria-describedby={`gk-card-${faction}`}
           disabled={!active || (!!me.faction && !picked)} onClick={() => { if (!me.faction) io.command(faction === "garde" ? GK_CMD.garde : GK_CMD.schatten); }}>
           <Emblem faction={faction} />
           <strong>{info.name}</strong>
           <span id={`gk-card-${faction}`}>{info.text}</span>
-          <ul aria-hidden="true">{[...list.strings.slice(0, 2), ...list.specials.slice(0, 2)].map(e => <li key={e.name}><b>{e.name}</b> {e.input}</li>)}</ul>
+          <ul aria-hidden="true">{[...list.strings.slice(0, 2), ...list.specials.slice(0, 2)].map(e => <li key={e.name}><b>{e.name}</b> {moveKeys(e.input)}</li>)}</ul>
           <small aria-hidden="true">Fatality „{FATALITIES[faction].name}“</small>
           {picked && <em>Gewählt ✓</em>}
         </button>;
@@ -912,17 +934,17 @@ function FactionPick({ g, me, viewer, io, active, now }: { g: KombatGame; me: Ko
   </div>;
 }
 
-function MovePanel({ faction, onClose }: { faction: Faction; onClose: () => void }) {
-  const list = MOVE_LIST[faction], fat = FATALITIES[faction];
-  const row = (e: { input: string; name: string; note: string }) => <li key={e.name}><b>{e.name}</b><kbd>{e.input}</kbd><span>{e.note}</span></li>;
+function MovePanel({ v2, faction, onClose }: { v2: boolean; faction: Faction; onClose: () => void }) {
+  const list = (v2 ? V2_MOVE_LIST : MOVE_LIST)[faction], fat = FATALITIES[faction];
+  const row = (e: { input: string; name: string; note: string }) => <li key={e.input}><b>{e.name}</b><kbd>{moveKeys(e.input)}</kbd><span>{e.note}</span></li>;
   return <section className="gk-moves" aria-label={`Kombos der ${FACTION_INFO[faction].name}`}>
     <header><h3>{FACTION_INFO[faction].name}</h3><button type="button" onClick={onClose}>Schließen</button></header>
     <div className="gk-moves__scroll">
-      <p>→ heißt zum Gegenüber, ← weg. Tasten im Takt drücken.</p>
+      <p>{v2 && "A = Angriff. "}→ heißt zum Gegenüber, ← weg. Tasten im Takt drücken.</p>
       <h4>Kombos</h4><ul>{list.strings.map(row)}</ul>
       <h4>Spezial</h4><ul>{list.specials.map(row)}</ul>
       <h4>Fatality</h4>
-      <ul><li><b>{fat.name}</b><kbd>{fat.seq.map(d => DIR_NAMES[d]).join(" · ")} + {fat.button === "a" ? "Schlag" : "Tritt"}</kbd><span>{fat.range === "nah" ? "nah dran" : "mit mindestens drei Metern Abstand"}, nach FINISH IT!</span></li></ul>
+      <ul><li><b>{fat.name}</b><kbd>{fat.seq.map(d => DIR_NAMES[d]).join(" · ")} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : "mit mindestens drei Metern Abstand"}, nach FINISH IT!</span></li></ul>
       <h4>Allgemein</h4>
       <ul>
         <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
@@ -933,12 +955,12 @@ function MovePanel({ faction, onClose }: { faction: Faction; onClose: () => void
   </section>;
 }
 
-function FinishHint({ me, opp, now }: { me: Kombatant; opp: Kombatant; now: number }) {
+function FinishHint({ v2, me, opp, now }: { v2: boolean; me: Kombatant; opp: Kombatant; now: number }) {
   const def = fatalityOf(me), arrows = fatalityArrows(def, me.face);
   const recent = me.hist.filter(e => now - e.at <= GK.historyMs).map(e => e.d);
   let done = 0;
   for (let k = Math.min(def.seq.length, recent.length); k > 0; k--) if (def.seq.slice(0, k).every((d, i) => recent[recent.length - k + i] === d)) { done = k; break; }
-  const dist = Math.abs(opp.x - me.x), inRange = dist >= def.min && dist <= def.max, button = def.button === "a" ? "Schlag" : "Tritt";
+  const dist = Math.abs(opp.x - me.x), inRange = dist >= def.min && dist <= def.max, button = finishButton(def.button, v2);
   return <div className="gk-finish" role="status" aria-label={`Fatality ${def.name}: ${def.seq.map(d => DIR_NAMES[d]).join(", ")}, dann ${button}`}>
     <b>{def.name}</b>
     <ol>{arrows.map((a, i) => <li key={i} className={i < done ? "is-done" : ""}>{a}</li>)}<li className="gk-finish__key">{button}</li></ol>
@@ -948,25 +970,27 @@ function FinishHint({ me, opp, now }: { me: Kombatant; opp: Kombatant; now: numb
 
 function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
   const g = view.game as KombatGame, me = g.players[viewer];
+  const [v2] = useState(() => usesKombatV2(view));
   const [moves, setMoves] = useState(false);
   const controlled = active && !!me && (g.phase === "fight" || (g.phase === "finish" && g.winner === viewer && g.phaseAt >= 0));
   // A held block must not outlast the fight (a disabled button gets no release).
   useEffect(() => { if (!controlled) io.set({ ha: false }, true); }, [controlled, io]);
   if (!me) return null;
-  if (g.phase === "select") return <FactionPick g={g} me={me} viewer={viewer} io={io} active={active} now={view.time} />;
+  if (g.phase === "select") return <FactionPick v2={v2} g={g} me={me} viewer={viewer} io={io} active={active} now={view.time} />;
   const faction = factionOf(me), superReady = me.meter >= GK.meterMax, opp = opponentOf(g, viewer);
+  const inReach = v2 && me.ground && opp?.ground && Math.abs(opp.x - me.x) <= GK.throwRange;
   const finishing = g.phase === "finish" && g.winner === viewer && g.phaseAt >= 0;
   return <>
-    {moves && <MovePanel faction={faction} onClose={() => setMoves(false)} />}
-    {finishing && opp && <FinishHint me={me} opp={opp} now={view.time} />}
+    {moves && <MovePanel v2={v2} faction={faction} onClose={() => setMoves(false)} />}
+    {finishing && opp && <FinishHint v2={v2} me={me} opp={opp} now={view.time} />}
     <FightControlsFrame disabled={!active} onMove={(x, y) => io.set({ x, y }, true)}
       aside={<button type="button" className="gk-moves-toggle" aria-expanded={moves} onClick={() => setMoves(!moves)}>Kombos</button>}>
-      <PadButton slot="main" tone="gold" label="Schlag" glyph={ICON.fist} disabled={!controlled} onDown={() => io.press("a")} />
-      <PadButton slot="left" tone="amethyst" label="Tritt" glyph={ICON.kick} disabled={!controlled} onDown={() => io.press("b")} />
-      <PadButton slot="diag" tone="glass" label="Spezial" glyph={ICON.spark} disabled={!controlled} onDown={() => io.command(GK_CMD.special)} />
+      <PadButton slot="main" tone="gold" label={v2 ? "Angriff" : "Schlag"} glyph={ICON.fist} disabled={!controlled} onDown={() => io.press("a")} />
+      <PadButton slot="left" tone={v2 ? "glass" : "amethyst"} label={v2 ? "Sprung" : "Tritt"} glyph={v2 ? ICON.jump : ICON.kick} disabled={!controlled} onDown={() => v2 ? io.command(GK_CMD.jump) : io.press("b")} />
+      <PadButton slot="diag" tone="glass" label="Spezial" glyph={ICON.spark} disabled={!controlled} onDown={() => io.command(v2 ? GK_CMD.specialV2 : GK_CMD.special)} />
       <PadButton slot="up" tone="stone" label="Block" glyph={ICON.shield} disabled={!controlled}
         onDown={() => { io.set({ ha: true }); io.command(GK_CMD.block); }} onUp={() => io.set({ ha: false }, true)} />
-      <PadButton slot="edge-up" tone="stone" label="Wurf" glyph={ICON.grab} disabled={!controlled} onDown={() => io.command(GK_CMD.throw)} />
+      <PadButton slot="edge-up" tone={inReach ? "gold" : "stone"} label="Wurf" glyph={ICON.grab} disabled={!controlled} onDown={() => io.command(GK_CMD.throw)} />
       <PadButton slot="edge-left" tone={superReady ? "gold" : "glass"} label="Super" glyph={ICON.flame} disabled={!controlled || !superReady} ready={superReady}
         charge={me.meter / GK.meterMax} onDown={() => io.command(GK_CMD.super)} />
     </FightControlsFrame>

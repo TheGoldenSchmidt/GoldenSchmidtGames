@@ -172,6 +172,15 @@ function kombatData() {
     only(`BOT_STRINGS.${f}[${i}]`, b, ["open", "dir", "rest"]);
     return `new BotString { open = ${str(b.open)}${b.dir ? `, dir = ${int(b.dir, `BOT_STRINGS.${f}[${i}].dir`)}` : ""}, rest = new[] { ${b.rest.map(str).join(", ")} } }`;
   }).join(", ")} }`]);
+  // The Unity font doesn't cover diagonal arrows.
+  const label = (value: string) => value.replace(/[→←↓↑↗↖↘↙]/g, arrow =>
+    ["vor", "zurück", "runter", "hoch", "vor-hoch", "zurück-hoch", "vor-runter", "zurück-runter"]["→←↓↑↗↖↘↙".indexOf(arrow)] + " ").replace(/ +/g, " ");
+  const help = (name: string, list: typeof gk.MOVE_LIST, field: "strings" | "specials") => {
+    const type = "(string input, string name, string note)[]";
+    const rows = gk.FACTIONS.map((f): [string, string] => [f, "new[] { " + list[f][field].map(e =>
+      "(" + [label(e.input), e.name, e.note].map(str).join(", ") + ")").join(", ") + " }"]);
+    return "public static readonly Dictionary<string, " + type + "> " + name + " = " + dictionary(type, rows) + ";";
+  };
   return file("shared/matches/goldenKombat.ts", "GSG.Kombat", "KombatSim", [
     `public const int StepMs = ${int(MATCH_STEP, "MATCH_STEP")};`,
     ...constants(gk.GK, new Set(["substeps", "wins", "maxRounds"])),
@@ -180,6 +189,11 @@ function kombatData() {
     "",
     "/// <summary>Commands carried in MatchInput.n (GK_CMD).</summary>",
     ...Object.entries(gk.GK_CMD).map(([k, v]) => `public const int Cmd${pascal(k)} = ${int(v, `GK_CMD.${k}`)};`),
+    help("Strings", gk.MOVE_LIST, "strings"),
+    help("DirectionalStrings", gk.V2_MOVE_LIST, "strings"),
+    help("Specials", gk.MOVE_LIST, "specials"),
+    `public static readonly string[] AttackSlots = { ${gk.ATTACK_SLOTS.map(str).join(", ")} };`,
+    `public static readonly string[] AirSlots = { ${gk.AIR_SLOTS.map(str).join(", ")} };`,
     `public static readonly string[] Factions = { ${gk.FACTIONS.map(str).join(", ")} };`,
     `public static readonly Dictionary<string, string> FactionNames = ${dictionary("string", gk.FACTIONS.map(f => [f, str(gk.FACTION_INFO[f].name)]))};`,
     `public static readonly Dictionary<string, FatalityDef> Fatalities = ${dictionary("FatalityDef", fatalities)};`,

@@ -67,7 +67,7 @@ test("Kampftraining im Web: Trainingspartner, Trefferbild, Werte, Pause, Einzels
   await page.getByRole("button", { name: "Training starten" }).tap();
   await expect(page.locator(".match-game--goldenkombat")).toBeVisible();
   await expect(stage(page)).toHaveAttribute("data-last", "partner:Treffer", { timeout: 15000 });
-  await page.getByRole("button", { name: "Schlag" }).tap();
+  await page.getByRole("button", { name: "Angriff", exact: true }).tap();
   await page.waitForTimeout(200); await page.screenshot({ path: info.outputPath("golden-kombat-training.png") });
   await (await openMenu(page)).getByRole("button", { name: "Trefferbild aus" }).tap();
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();

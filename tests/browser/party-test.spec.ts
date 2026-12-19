@@ -93,6 +93,41 @@ test("Lokal spielen: Partymodi allein mit Bots, auch ohne Internet",async({page,
 });
 
 
+test("Golden Kombat läuft nach Offline-Neuladen mit neuer Belegung gegen einen Bot", async ({ page, context }, info) => {
+  test.setTimeout(90000);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30000 }).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole("button", { name: /Lokal spielen/ }).tap();
+  await page.getByRole("button", { name: /^Golden Kombat 1 Bot/ }).tap();
+  await page.getByLabel("Deine Spielfigur").selectOption("rig_sonnenschmied");
+  await page.getByRole("button", { name: "Testpartie mit Bots erstellen" }).tap();
+  await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+  const intro = page.locator(".party-mini-intro");
+  // The Unity build is loaded on demand. The web renderer is in the offline cache.
+  await intro.getByRole("button", { name: "Web", exact: true }).tap();
+  await expect(intro.getByRole("button", { name: "Web", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20000 });
+  await intro.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+  const fight = page.locator(".match-game--goldenkombat");
+  await expect(fight.locator(".match-standings li")).toHaveCount(2, { timeout: 15000 });
+  await fight.getByRole("button", { name: "Schattenklan", exact: true }).tap();
+  const jump = fight.getByRole("button", { name: "Sprung", exact: true });
+  await expect(jump).toBeEnabled({ timeout: 15000 });
+  await jump.tap();
+  await fight.getByRole("button", { name: "Angriff", exact: true }).tap();
+  await fight.getByRole("button", { name: "Kombos", exact: true }).tap();
+  await expect(fight.locator(".gk-moves")).toContainText("A · →A · A · A");
+  const sickle = fight.locator(".gk-moves li").filter({ hasText: "Nachtsichel" });
+  await expect(sickle.getByRole("img", { name: "hoch zurück" })).toBeVisible();
+  await expect(fight.locator(".gk-moves")).toContainText("zurück · runter · zurück + Spezial");
+  await page.screenshot({ path: info.outputPath("kombat-offline.png") });
+  expect(errors).toEqual([]);
+});
+
 test("Super Schulterkampf startet nach Offline-Neuladen mit Bots und animierten Figuren", async ({ page, context }, info) => {
   test.setTimeout(150000);
   await page.emulateMedia({ reducedMotion: "reduce" });

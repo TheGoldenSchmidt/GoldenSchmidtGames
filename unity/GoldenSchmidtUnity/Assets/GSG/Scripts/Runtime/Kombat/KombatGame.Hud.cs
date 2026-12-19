@@ -35,24 +35,9 @@ namespace GSG.Kombat
 
         static readonly Color Plum = Palette.KombatPlum, Amethyst = Palette.Hold, Ember = Palette.KombatEmber;
 
-        static readonly Dictionary<string, (string input, string name, string note)[]> Strings = new()
-        {
-            ["garde"] = new[] {
-                ("Schlag · Schlag · Tritt", "Goldkette", "3 Treffer, stößt weg"), ("Tritt · Tritt · Schlag", "Kronenbrecher", "3 Treffer, schleudert hoch"),
-                ("vor + Schlag · Schlag", "Hammerfaust", "Überkopf, dann Stoß"), ("runter + Schlag", "Aufwärtshaken", "schleudert hoch"), ("runter + Tritt", "Fußfeger", "tief, wirft um") },
-            ["schatten"] = new[] {
-                ("Schlag · Tritt · Schlag · Tritt", "Schattenwirbel", "4 Treffer, schleudert hoch"), ("Schlag · Schlag · Schlag", "Rauchstoß", "3 Treffer, stößt weg"),
-                ("zurück + Tritt · Tritt", "Nachtsichel", "zweiter Tritt Überkopf"), ("runter + Schlag", "Aufwärtshaken", "schleudert hoch"), ("runter + Tritt", "Schienbeintritt", "tief und schnell") }
-        };
-        static readonly Dictionary<string, (string input, string name, string note)[]> Specials = new()
-        {
-            ["garde"] = new[] {
-                ("Spezial", "Goldtaler", "Münzwurf"), ("runter + Spezial", "Kronensturz", "steigender Haken, kurz unverwundbar"),
-                ("zurück + Spezial", "Goldschild", "fängt einen Treffer und kontert"), ("Super (volle Leiste)", "Goldene Faust", "3 Treffer") },
-            ["schatten"] = new[] {
-                ("Spezial", "Schattenklinge", "schnelle Wurfklinge"), ("runter + Spezial", "Schattenschritt", "Teleport hinter den Gegner"),
-                ("zurück + Spezial", "Sichelrutsch", "tiefer Rutschtritt"), ("Super (volle Leiste)", "Tausend Schatten", "4 Treffer") }
-        };
+        Dictionary<string, (string input, string name, string note)[]> Strings => V2 ? KombatSim.DirectionalStrings : KombatSim.Strings;
+        string FinishButton(string button) => V2 ? (button == "a" ? "Angriff" : "Spezial") : (button == "a" ? "Schlag" : "Tritt");
+
         static readonly Dictionary<string, string> FactionTexts = new()
         {
             ["garde"] = "Schwere Rüstung, harte Treffer, Goldtaler und Konter mit dem Goldschild.",
@@ -108,8 +93,8 @@ namespace GSG.Kombat
             // Compact fight controls as in the web view: Schlag in the corner, Tritt, Spezial and Block around it,
             // Wurf on the right edge, Super on the bottom edge; joystick or direction keys on the left.
             hud.UseFightControls();
-            hud.AddFightAction("a", Hud.Icon.Fist, "Schlag", Hud.Tone.Gold, Hud.FightSlot.Main);
-            hud.AddFightAction("b", Hud.Icon.Kick, "Tritt", Hud.Tone.Pink, Hud.FightSlot.Left);
+            hud.AddFightAction("a", Hud.Icon.Fist, V2 ? "Angriff" : "Schlag", Hud.Tone.Gold, Hud.FightSlot.Main);
+            hud.AddFightAction("b", V2 ? Hud.Icon.Jump : Hud.Icon.Kick, V2 ? "Sprung" : "Tritt", V2 ? Hud.Tone.Cyan : Hud.Tone.Pink, Hud.FightSlot.Left);
             hud.AddFightAction("sp", Hud.Icon.Spark, "Spezial", Hud.Tone.Cyan, Hud.FightSlot.Diag);
             hud.AddFightAction("bl", Hud.Icon.Shield, "Block", Hud.Tone.Stone, Hud.FightSlot.Up);
             hud.AddFightAction("th", Hud.Icon.Grab, "Wurf", Hud.Tone.Stone, Hud.FightSlot.EdgeUp);
@@ -402,7 +387,7 @@ namespace GSG.Kombat
             Text(close, "Schließen", 13, Palette.Ink);
             head.Add(close);
             hud.Tap(close, () => { Sfx.Play("click"); ShowMoves(false); });
-            Text(moves, "„vor“ heißt zum Gegenüber, „zurück“ weg. Tasten im Takt drücken.", 11, Palette.Stone2);
+            Text(moves, (V2 ? "A = Angriff. " : "") + "„vor“ heißt zum Gegenüber, „zurück“ weg. Tasten im Takt drücken.", 11, Palette.Stone2);
             var cols = Div(moves);
             cols.style.flexDirection = FlexDirection.Row; cols.style.flexGrow = 1; cols.style.marginTop = 4;
             var a = Div(cols); a.style.flexGrow = 1; a.style.flexBasis = 0; a.style.marginRight = 12;
@@ -419,10 +404,10 @@ namespace GSG.Kombat
             Heading(a, "Kombos");
             foreach (var e in Strings[faction]) Row(a, e.input, e.name, e.note);
             Heading(b, "Spezial");
-            foreach (var e in Specials[faction]) Row(b, e.input, e.name, e.note);
+            foreach (var e in KombatSim.Specials[faction]) Row(b, e.input, e.name, e.note);
             var fat = KombatSim.Fatalities[faction];
             Heading(b, "Fatality");
-            Row(b, string.Join(" · ", fat.seq.Select(d => DirNames[d])) + " + " + (fat.button == "a" ? "Schlag" : "Tritt"), fat.name,
+            Row(b, string.Join(" · ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
                 (fat.range == "nah" ? "nah dran" : "mit mindestens drei Metern Abstand") + ", nach FINISH IT!");
             Heading(b, "Allgemein");
             Row(b, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
@@ -467,7 +452,7 @@ namespace GSG.Kombat
                 text.style.unityTextAlign = TextAnchor.MiddleCenter; text.style.marginTop = 2;
                 var list = Div(card);
                 list.style.marginTop = 6; list.style.alignSelf = Align.Stretch;
-                foreach (var e in Strings[faction].Take(2).Concat(Specials[faction].Take(2)))
+                foreach (var e in Strings[faction].Take(2).Concat(KombatSim.Specials[faction].Take(2)))
                 {
                     var l = Text(list, $"<b>{e.name}</b>  {e.input}", 11, ink);
                     l.enableRichText = true;
@@ -569,7 +554,7 @@ namespace GSG.Kombat
                 float angle = d == 3 ? 90f : d == 4 ? -90f : (d == 1) == (b.face == 1) ? 0f : 180f;
                 key.generateVisualContent += ctx => DrawArrow(ctx, key.contentRect, angle, key.userData is bool done && done ? Palette.Ink : Palette.Gold);
             }
-            var button = Text(finishArrows, "+ " + (def.button == "a" ? "Schlag" : "Tritt"), 15, Palette.Paper, true);
+            var button = Text(finishArrows, "+ " + FinishButton(def.button), 15, Palette.Paper, true);
             button.style.marginLeft = 8;
             finishFaction = b.Faction;
             lastFace = b.face;
@@ -659,6 +644,10 @@ namespace GSG.Kombat
             foreach (var id in new[] { "a", "b", "bl", "sp", "th" }) hud.SetActionEnabled(id, controlled);
             if (own != null)
             {
+                var opponent = sim.players[1 - me];
+                bool close = V2 && controlled && own.ground && opponent.ground && System.Math.Abs(own.x - opponent.x) <= KombatSim.ThrowRange;
+                var grab = hud.Root.Q("btn-th");
+                if (grab != null) { grab.EnableInClassList("gsg-action--gold", close); grab.EnableInClassList("gsg-action--stone", !close); }
                 float charge = Mathf.Clamp01((float)(own.meter / KombatSim.MeterMax));
                 bool ready = charge >= 1f;
                 hud.SetActionEnabled("su", controlled && ready);

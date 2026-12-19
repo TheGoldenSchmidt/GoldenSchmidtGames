@@ -2,6 +2,7 @@
  * Fight training (developer view): the partner's modes, the training rules, the tools and the overlay
  * data, driven through the same functions as the developer view (src/matches/fightTraining.ts).
  */
+import "./kombat-matrix-test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createMatch, publicMatch } from "../shared/matches/framework";

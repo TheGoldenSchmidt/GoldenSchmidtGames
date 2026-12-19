@@ -33,7 +33,7 @@ namespace GSG.Kombat
             public SnapFighter[] fighters; public SnapShot[] shots; public OnlineEvent[] events;
         }
 
-        class Tap { public float at; public string kind; public int value, number; public double x, y; public bool ha; }
+        class Tap { public float at; public string kind; public int value, number; public double x, y; public bool ha, hb; }
 
         readonly List<(float at, KombatInput input)> inputLog = new();
         readonly List<Tap> taps = new();
@@ -49,12 +49,12 @@ namespace GSG.Kombat
             float now = Time.unscaledTime;
             inputLog.Add((now, input));
             while (inputLog.Count > 0 && now - inputLog[0].at > 2f) inputLog.RemoveAt(0);
-            MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, false);
+            MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, input.hb);
             if (me >= 0) sim.inputs[me] = input;
             if (hud.Pressed("a")) Send("a", 0, input);
-            if (hud.Pressed("b")) Send("b", 0, input);
+            if (hud.Pressed("b")) Send(V2 ? "n" : "b", V2 ? KombatSim.CmdJump : 0, input);
             if (hud.Pressed("bl")) Send("n", KombatSim.CmdBlock, input);
-            if (hud.Pressed("sp")) Send("n", KombatSim.CmdSpecial, input);
+            if (hud.Pressed("sp")) Send("n", V2 ? KombatSim.CmdSpecialV2 : KombatSim.CmdSpecial, input);
             if (hud.Pressed("su")) Send("n", KombatSim.CmdSuper, input);
             if (hud.Pressed("th")) Send("n", KombatSim.CmdThrow, input);
         }
@@ -62,11 +62,11 @@ namespace GSG.Kombat
         /// <summary>A tap to the room (after the current stick, which the rules read at the tap) and at once to the prediction.</summary>
         void Send(string kind, int value, KombatInput input)
         {
-            MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, false, now: true);
+            MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, input.hb, now: true);
             if (kind == "n") MatchBridge.Command(value); else MatchBridge.Press(kind);
             if (training) return;
             int number = kind == "a" ? ++sentA : kind == "b" ? ++sentB : ++sentN;
-            taps.Add(new Tap { at = Time.unscaledTime, kind = kind, value = value, number = number, x = input.x, y = input.y, ha = input.ha });
+            taps.Add(new Tap { at = Time.unscaledTime, kind = kind, value = value, number = number, x = input.x, y = input.y, ha = input.ha, hb = input.hb });
             if (me >= 0) sim.Press(me, kind, value);
         }
 
@@ -189,7 +189,7 @@ namespace GSG.Kombat
                 float at = now - (steps - k) * StepTime;
                 foreach (var t in pending.Where(t => t.at <= at).ToList())
                 {
-                    sim.inputs[me] = new KombatInput { x = t.x, y = t.y, ha = t.ha };
+                    sim.inputs[me] = new KombatInput { x = t.x, y = t.y, ha = t.ha, hb = t.hb };
                     sim.Press(me, t.kind, t.value);
                     pending.Remove(t);
                 }
@@ -197,7 +197,7 @@ namespace GSG.Kombat
                 sim.Advance();
             }
             // Taps newer than the last step (or no lead yet) wait in the queue for the next step.
-            foreach (var t in pending) { sim.inputs[me] = new KombatInput { x = t.x, y = t.y, ha = t.ha }; sim.Press(me, t.kind, t.value); }
+            foreach (var t in pending) { sim.inputs[me] = new KombatInput { x = t.x, y = t.y, ha = t.ha, hb = t.hb }; sim.Press(me, t.kind, t.value); }
             sim.events.Clear();
             if (me >= 0 && inputLog.Count > 0) sim.inputs[me] = inputLog[inputLog.Count - 1].input;
         }

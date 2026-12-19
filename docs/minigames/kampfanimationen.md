@@ -19,7 +19,7 @@ Alle 41 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeo
 
 Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken. Die Werte in `FightMotion.json` bezeichnen das erste, das treffende und das letzte Bild bei 30 Bildern pro Sekunde. Die Webansicht verwendet weiterhin die ursprüngliche Zeitaufteilung der Waffenclips. Der Zauberstab und der Trank sitzen links, der gemeinsame Wurf beginnt rechts. Das Aufheben greift auf Tischhöhe und bleibt bei Bodenobjekten ein Kompromiss.
 
-Für Golden Kombat bleiben fünf Prüfpositionen bis K09–K11 offen. Die Garde verwendet für die Hammerfaust `gFS` den Holzschlag und für den Fußfeger `gDT` den tiefen Tritt. Beide Würfe nutzen `throw` und `airHit`. Unity legt die Wurfpose auf 110 ms. Die beiden Figuren haben weiterhin keine gemeinsamen Griffposen. Die Garde wirft nach hinten, der Schattenklan nach vorn. Für den aktiven Kombo-Ausbruch `breaker` läuft bisher der erlittene Schildbruch. Ob beide Wurfrichtungen gemeinsame Rollen nutzen können, ist offen.
+K10 ändert in Golden Kombat die Eingaben. Aktionskennungen und Kontaktzeiten bleiben gleich. Fünf Prüfpositionen sind für K11 offen. Die Garde verwendet für die Hammerfaust `gFS` den Holzschlag und für den Fußfeger `gDT` den tiefen Tritt. Beide Würfe nutzen `throw` und `airHit`. Unity legt die Wurfpose auf 110 ms. Die beiden Figuren haben weiterhin keine gemeinsamen Griffposen. Die Garde wirft nach hinten, der Schattenklan nach vorn. Für den aktiven Kombo-Ausbruch `breaker` läuft bisher der erlittene Schildbruch. Ob beide Wurfrichtungen gemeinsame Rollen nutzen können, ist offen.
 
 ## Bewegungsbedarf und Bestand
 
@@ -144,13 +144,14 @@ Außerhalb der Kampfphase (Fraktionswahl, Ansage, Rundenende) verfallen Tasten s
 | --- | --- | --- | --- |
 | Treffer- oder Luftstarre in der Kampfphase, mindestens halbe Leiste | Block | Ausbrecher; in jedem anderen Zustand verfällt die Taste | `gk-ausbrecher`, `gk-ausbrecher-ohne-leiste` |
 | Starre jeder Art (Treffer, Block, Luft, am Boden) | jede andere | Wartet | `gk-starre-wartet` |
-| Kettenglied ab seinem Kettenfenster | Schlag oder Tritt, der die Kette fortsetzt | Nächstes Glied sofort, auch ins Leere oder in den Block | `gk-goldkette`, `gk-schattenwirbel`, `gk-kette-ins-leere` |
+| Kettenglied ab seinem Kettenfenster | Angriff, nach dem ersten neutralen Schlag vor + Angriff für den Trittzweig (klassisch Schlag oder Tritt) | Nächstes Glied sofort, auch ins Leere oder in den Block | `gk-v2-mischung`, `gk-v2-nachtsichel`, `gk-goldkette`, `gk-schattenwirbel`, `gk-kette-ins-leere` |
 | Normaler Angriff am Boden, der getroffen hat oder geblockt wurde | Spezial oder Super | Bricht ab und startet sofort | `gk-abbruch` |
 | Jede andere laufende Bewegung, auch Spezialattacken, Würfe und Angriffe ins Leere | jede | Wartet auf ihr Ende; Sprungangriffe enden erst bei der Landung | `gk-kein-abbruch-ins-leere`, `gk-kein-abbruch-aus-spezial`, `gk-sprungangriff` |
-| Frei in der Luft | Schlag oder Tritt | Ein Sprungangriff je Sprung | `gk-sprungangriff` |
-| Frei in der Luft | Spezial, Super, Wurf | Verfällt | `gk-sprungangriff` |
-| Finish, als Sieger | Schlag oder Tritt | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
-| Frei am Boden | Schlag oder Tritt | Angriff nach Richtung: neutral, vor, zurück oder unten | `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
+| Frei in der Luft | Angriff, mit Abwärtsrichtung Tritt (klassisch Schlag oder Tritt) | Ein Sprungangriff je Sprung | `gk-v2-sprung`, `gk-sprungangriff` |
+| Frei in der Luft | Sprung, Spezial, Super, Wurf | Verfällt | `gk-sprungangriff` |
+| Finish, als Sieger | Angriff für die Garde, Spezial für den Klan (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
+| Frei am Boden, ohne Deckung | Sprung (klassisch Stick hoch) | Einmal springen, mit seitlichem Stick in Stickrichtung | `gk-v2-sprung`, `gk-v2-haken` |
+| Frei am Boden | Angriff (klassisch Schlag oder Tritt) | [Neutral oder acht Richtungen](kampfsystem-plan.md#anhang-b--golden-kombat), klassisch neutral, vor, zurück oder unten | `gk-v2-haken`, `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
 | Frei am Boden | Wurf | Wurf | `gk-wurf-gegen-block`, `gk-wurf-ausser-reichweite` |
 | Frei am Boden | Super | Nur mit voller Leiste, sonst verfällt er | `gk-super`, `gk-super-ohne-leiste` |
 | Frei am Boden | Spezial | Unten und zurück je eine Spezialattacke, sonst das Geschoss; das Geschoss nur, solange kein eigenes fliegt | `gk-taler`, `gk-sturz`, `gk-schild-konter`, `gk-rutsch`, `gk-taler-nur-einer` |

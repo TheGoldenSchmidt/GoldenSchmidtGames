@@ -53,7 +53,7 @@ foreach (var trace in doc.RootElement.EnumerateArray())
         foreach (var input in step.GetProperty("inputs").EnumerateArray())
         {
             // As setMatchControl: the held input of a player first, then that player's taps.
-            sim.inputs[i] = new KombatInput { x = input[0].GetDouble(), y = input[1].GetDouble(), ha = input[2].GetBoolean() };
+            sim.inputs[i] = new KombatInput { x = input[0].GetDouble(), y = input[1].GetDouble(), ha = input[2].GetBoolean(), hb = input[3].GetBoolean() };
             foreach (var press in presses.Where(p => p[0].GetInt32() == i)) sim.Press(i, press[1].GetString(), press[2].GetInt32());
             i++;
         }

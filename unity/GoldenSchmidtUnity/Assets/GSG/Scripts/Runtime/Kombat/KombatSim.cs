@@ -6,10 +6,10 @@ using System.Linq;
 namespace GSG.Kombat
 {
     /// <summary>Held input of one fighter: stick (x right, y down as on every device) and the held block button.</summary>
-    public struct KombatInput { public double x, y; public bool ha; }
+    public struct KombatInput { public double x, y; public bool ha, hb; }
 
     /// <summary>A bot's wish for the next step (port of BotIntent).</summary>
-    public struct KombatIntent { public double x, y; public bool ha, pressA, pressB; public int command; }
+    public struct KombatIntent { public double x, y; public bool ha, hb, pressA, pressB; public int command; }
 
     public sealed class KombatEvent { public int seq; public double at; public string kind, text; public string[] ids; }
 
@@ -131,6 +131,13 @@ namespace GSG.Kombat
         static double Round(double v) => Math.Floor(v + .5);
 
         /// <summary>Stick to a relative direction (profile „Duell“: 1 forward, 2 back, 3 down, 4 up): the dominant axis wins, a light touch is neutral.</summary>
+        public static int AttackDirection(double x, double y, int face)
+        {
+            int dir = DirOf(x, y, face);
+            if (dir == 0 || !CombatKit.PlatformHigh(x, -Math.Abs(y))) return dir;
+            return (y < 0 ? 5 : 7) + (x * face < 0 ? 1 : 0);
+        }
+
         public static int DirOf(double x, double y, int face) => CombatKit.DuelDir(x, y, face);
 
         static Kombatant NewFighter(string id, int slot) => new Kombatant
@@ -289,12 +296,15 @@ namespace GSG.Kombat
                 var def = MoveOf(me.act); double t = now - me.actAt;
                 // Strings: the next button inside the chain window continues the move (also on whiff or block).
                 string next = def == null ? null : q.k == "a" ? def.nextA : q.k == "b" ? def.nextB : null;
-                if ((q.k == "a" || q.k == "b") && next != null && t >= def.nextFrom)
+                if (q.k == "attack" && def != null)
+                    next = def.nextA != null && def.nextB != null && AttackDirection(q.x, q.y, me.face) == 1
+                        ? def.nextB : def.nextA ?? def.nextB;
+                if (next != null && t >= def.nextFrom)
                 {
                     me.queue.RemoveAt(0); StartAct(me, next, now); continue;
                 }
                 // Specials and the super cancel a normal that connected.
-                bool cancel = (q.k == "sp" || q.k == "su") && def != null && !def.special && !def.air && me.act != "gThrow" && me.act != "sThrow" && me.landed + me.blocked > 0;
+                bool cancel = (q.k == "sp" || q.k == "sp2" || q.k == "su") && def != null && !def.special && !def.air && me.act != "gThrow" && me.act != "sThrow" && me.landed + me.blocked > 0;
                 if (me.act != "" && !cancel) return;
                 me.queue.RemoveAt(0);
                 if (cancel) EndAct(me);
@@ -304,6 +314,22 @@ namespace GSG.Kombat
 
         void StartPress(Kombatant me, Kombatant opp, KombatQueued q, int dir, double now)
         {
+            if (q.k == "jump")
+            {
+                if (me.ground && !me.guard) Jump(me, q.x);
+                return;
+            }
+            if (phase == "finish" && winner == me.id && phaseAt >= 0 && (q.k == "attack" || q.k == "sp2")
+                && TryFatality(me, opp, q.k == "attack" ? "a" : "b", now)) return;
+            if (q.k == "attack")
+            {
+                if (!me.ground && me.airUsed) return;
+                string slot = (me.ground ? AttackSlots : AirSlots)[AttackDirection(q.x, q.y, me.face)];
+                if (!me.ground) me.airUsed = true;
+                me.crouch = slot == "DS" || slot == "DT";
+                StartAct(me, SlotAct(me, slot), now);
+                return;
+            }
             if (q.k == "a" || q.k == "b")
             {
                 if (phase == "finish" && winner == me.id && phaseAt >= 0 && TryFatality(me, opp, q.k, now)) return;
@@ -343,6 +369,12 @@ namespace GSG.Kombat
             SetPhase("fatality", now);
             Emit("fatality", "", me.id, opp.id);
             return true;
+        }
+
+        static void Jump(Kombatant me, double x)
+        {
+            me.ground = false; me.vy = JumpVy; me.airUsed = false; me.crouch = false; me.guard = false;
+            me.vx = Math.Abs(x) > .3 ? Sign(x) * JumpVx : 0;
         }
 
         void Breaker(Kombatant me, Kombatant opp, double now)
@@ -405,12 +437,7 @@ namespace GSG.Kombat
                 }
                 else if (d?.step != null && CombatKit.InWindow(t, d.step[0], d.step[1])) me.vx = me.face * d.step[2];
                 else me.vx = Approach(me.vx, 0, Friction * h);
-                // Jump: stick up from a free stance.
-                if (Free(me) && controlled && !me.guard && input.y < -.55)
-                {
-                    me.ground = false; me.vy = JumpVy; me.airUsed = false; me.crouch = false; me.guard = false;
-                    me.vx = Math.Abs(input.x) > .3 ? Sign(input.x) * JumpVx : 0;
-                }
+                if (Free(me) && controlled && !me.guard && !input.hb && input.y < -.55) Jump(me, input.x);
             }
             // Rising uppercut.
             if (d?.rise != null && me.ground && t >= d.rise[0] && t < d.rise[0] + 30) { me.ground = false; me.vy = d.rise[1]; me.airUsed = true; }
@@ -737,7 +764,8 @@ namespace GSG.Kombat
                 if (phase == "select" && me.faction == "") { me.faction = value == CmdGarde ? "garde" : "schatten"; Emit("pick", "", me.id); }
                 return;
             }
-            string k = kind == "a" ? "a" : kind == "b" ? "b"
+            string k = kind == "a" ? (inputs[index].hb ? "attack" : "a") : kind == "b" ? "b"
+                : value == CmdJump ? "jump" : value == CmdSpecialV2 ? "sp2"
                 : value == CmdSpecial ? "sp" : value == CmdSuper ? "su" : value == CmdThrow ? "th" : value == CmdBlock ? "bl" : null;
             if (k == null || !Fighting || me.queue.Count >= CombatKit.PressMax) return;
             me.queue.Add(new KombatQueued { k = k, x = inputs[index].x, y = inputs[index].y, at = time });
@@ -764,7 +792,7 @@ namespace GSG.Kombat
         public void ApplyBot(int index, KombatIntent intent)
         {
             double n = Math.Max(1, Math.Sqrt(intent.x * intent.x + intent.y * intent.y));
-            inputs[index] = new KombatInput { x = intent.x / n, y = intent.y / n, ha = intent.ha };
+            inputs[index] = new KombatInput { x = intent.x / n, y = intent.y / n, ha = intent.ha, hb = intent.hb };
             if (intent.pressA) Press(index, "a");
             if (intent.pressB) Press(index, "b");
             if (intent.command != 0) Press(index, "n", intent.command);
@@ -775,6 +803,31 @@ namespace GSG.Kombat
 
         /// <summary>Port of botIntent (the room's bots see a public view with seed 0, so the faction pick uses ":0").</summary>
         public KombatIntent Bot(int index)
+        {
+            var intent = ChooseMove(index);
+            var me = players[index];
+            if (phase == "finish" && intent.pressB) return new KombatIntent { command = CmdSpecialV2 };
+            if (intent.command == CmdSpecial) { intent.command = CmdSpecialV2; return intent; }
+            if (intent.pressA || intent.pressB)
+            {
+                var def = MoveOf(me.act);
+                var attack = new KombatIntent { pressA = true, hb = true };
+                if (def != null && (def.nextA != null || def.nextB != null))
+                    attack.x = def.nextA != null && def.nextB != null && intent.pressB ? me.face : 0;
+                else if (intent.y == 1) attack.y = intent.pressB ? 1 : -1;
+                else if (intent.pressB)
+                {
+                    attack.x = intent.x != 0 ? intent.x : me.face;
+                    attack.y = intent.x != 0 ? -1 : 1;
+                }
+                else attack.x = intent.x;
+                return attack;
+            }
+            if (intent.y == -1) return new KombatIntent { command = CmdJump, x = intent.x };
+            return intent;
+        }
+
+        KombatIntent ChooseMove(int index)
         {
             var me = players[index]; var opp = OpponentOf(me.id);
             if (gone[index] || opp == null || done) return default;

@@ -9,7 +9,7 @@ import type { ParcoursGame } from "../shared/matches/parcours";
 import type { FightGame } from "../shared/matches/schulterkampf";
 import type { KombatGame } from "../shared/matches/goldenKombat";
 import { matchModule } from "../shared/matches/framework";
-import { loadFightControls } from "./matches/fightControls";
+import { loadFightControls, usesKombatV2 } from "./matches/fightControls";
 
 /**
  * Unity as the rendering of a room's match: the room authority keeps computing with the rules
@@ -95,7 +95,7 @@ export const isUnityHost = (s: MatchState, viewer: string) => s.id === "lavahost
 export function unityMatchSetup(s: MatchState, viewer: string, view: string, reduced: boolean, names: Record<string, string>, characters: Record<string, string | undefined>, startIn = 0, sound = true) {
   const host = isUnityHost(s, viewer), snap = s.id === "lavahost" ? (s.game as LavaHostGame).snap : undefined;
   return {
-    type: "setup", game: UNITY_MATCH_SCENES[s.id], view, viewer, reduced, startIn: Math.round(startIn), sound, ...loadFightControls(),
+    type: "setup", game: UNITY_MATCH_SCENES[s.id], view, viewer, reduced, startIn: Math.round(startIn), sound, ...loadFightControls(), ...(s.id === "goldenkombat" && { duelV2: usesKombatV2(s) }),
     role: host ? "host" : "view", resume: host && snap ? JSON.stringify(snap) : "",
     players: s.players.map(p => ({ id: p.id, slot: p.style, name: names[p.id] ?? "", figure: characters[p.id] ?? "", bot: !!p.bot }))
   };

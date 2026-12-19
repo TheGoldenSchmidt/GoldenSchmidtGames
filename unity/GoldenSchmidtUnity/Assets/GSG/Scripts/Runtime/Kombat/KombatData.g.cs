@@ -57,8 +57,27 @@ namespace GSG.Kombat
         public const int CmdSuper = 2;
         public const int CmdThrow = 3;
         public const int CmdBlock = 4;
+        public const int CmdSpecialV2 = 5;
+        public const int CmdJump = 6;
         public const int CmdGarde = 10;
         public const int CmdSchatten = 11;
+        public static readonly Dictionary<string, (string input, string name, string note)[]> Strings = new Dictionary<string, (string input, string name, string note)[]>
+        {
+            ["garde"] = new[] { ("Schlag · Schlag · Tritt", "Goldkette", "3 Treffer, stößt weg"), ("Tritt · Tritt · Schlag", "Kronenbrecher", "3 Treffer, schleudert hoch"), ("vor Schlag · Schlag", "Hammerfaust", "Überkopf, dann Stoß"), ("runter Schlag", "Aufwärtshaken", "schleudert hoch"), ("runter Tritt", "Fußfeger", "tief, wirft um") },
+            ["schatten"] = new[] { ("Schlag · Tritt · Schlag · Tritt", "Schattenwirbel", "4 Treffer, schleudert hoch"), ("Schlag · Schlag · Schlag", "Rauchstoß", "3 Treffer, stößt weg"), ("zurück Tritt · Tritt", "Nachtsichel", "zweiter Tritt Überkopf"), ("runter Schlag", "Aufwärtshaken", "schleudert hoch"), ("runter Tritt", "Schienbeintritt", "tief und schnell") }
+        };
+        public static readonly Dictionary<string, (string input, string name, string note)[]> DirectionalStrings = new Dictionary<string, (string input, string name, string note)[]>
+        {
+            ["garde"] = new[] { ("A · A · A", "Goldkette", "3 Treffer, stößt weg"), ("vor-runter A · A · A", "Kronenbrecher", "3 Treffer, schleudert hoch"), ("vor A · A", "Hammerfaust", "Überkopf, dann Stoß"), ("hoch A", "Aufwärtshaken", "schleudert hoch"), ("runter A / zurück-runter A", "Fußfeger", "tief, wirft um"), ("A · vor A · A", "Kronenbrecher", "3 Treffer, schleudert hoch"), ("zurück A", "Rückwärtsschlag", "vom Gegner weg"), ("vor-hoch A / zurück-hoch A", "Tritt", "vorwärts / rückwärts"), ("A / runter A", "In der Luft", "Schlag / Tritt, einmal pro Sprung") },
+            ["schatten"] = new[] { ("A · vor A · A · A", "Schattenwirbel", "4 Treffer, schleudert hoch"), ("A · A · A", "Rauchstoß", "3 Treffer, stößt weg"), ("zurück-hoch A · A", "Nachtsichel", "zweiter Tritt Überkopf"), ("hoch A", "Aufwärtshaken", "schleudert hoch"), ("runter A / zurück-runter A", "Schienbeintritt", "tief und schnell"), ("zurück A", "Rückwärtsschlag", "vom Gegner weg"), ("vor-hoch A / zurück-hoch A", "Tritt", "vorwärts / rückwärts"), ("A / runter A", "In der Luft", "Schlag / Tritt, einmal pro Sprung"), ("vor A / vor-runter A", "Vorwärts", "Schlag / Tritt") }
+        };
+        public static readonly Dictionary<string, (string input, string name, string note)[]> Specials = new Dictionary<string, (string input, string name, string note)[]>
+        {
+            ["garde"] = new[] { ("Spezial", "Goldtaler", "Münzwurf"), ("runter Spezial", "Kronensturz", "steigender Haken, kurz unverwundbar"), ("zurück Spezial", "Goldschild", "fängt einen Treffer und kontert"), ("Super (volle Leiste)", "Goldene Faust", "3 Treffer") },
+            ["schatten"] = new[] { ("Spezial", "Schattenklinge", "schnelle Wurfklinge"), ("runter Spezial", "Schattenschritt", "Teleport hinter den Gegner"), ("zurück Spezial", "Sichelrutsch", "tiefer Rutschtritt"), ("Super (volle Leiste)", "Tausend Schatten", "4 Treffer") }
+        };
+        public static readonly string[] AttackSlots = { "S1", "FS", "BS", "DT", "DS", "FT", "BT", "T1", "DT" };
+        public static readonly string[] AirSlots = { "JS", "JS", "JS", "JT", "JS", "JS", "JS", "JT", "JT" };
         public static readonly string[] Factions = { "garde", "schatten" };
         public static readonly Dictionary<string, string> FactionNames = new Dictionary<string, string>
         {
