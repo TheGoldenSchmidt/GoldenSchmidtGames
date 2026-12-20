@@ -17,8 +17,10 @@ test("Kampftraining im Web: Trainingspartner, Trefferbild, Werte, Pause, Einzels
   await page.goto("/"); await page.getByRole("button", { name: /Lokal spielen/ }).tap();
   await page.getByRole("button", { name: /^Unity-Minispiele/ }).tap();
   await page.getByRole("button", { name: /Kampftraining/ }).tap();
-  // Works without a connection: everything runs on this device.
+  // The 3D module and fight clips load on demand. Wait for the first install to cache them.
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30000 }).toBe(true);
   await page.context().setOffline(true);
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
   await page.getByRole("radio", { name: /^Web/ }).check();
   await page.getByRole("radio", { name: "Blockt hoch" }).check();
   await page.getByRole("button", { name: "Training starten" }).tap();
