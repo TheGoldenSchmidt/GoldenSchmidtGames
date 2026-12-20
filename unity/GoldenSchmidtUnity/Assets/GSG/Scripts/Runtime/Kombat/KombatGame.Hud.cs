@@ -7,9 +7,9 @@ namespace GSG.Kombat
 {
     /// <summary>
     /// Golden Kombat's own HUD on top of the shared one (held sideways): health and super bars with
-    /// round marks left and right of the round clock, the thumb arc (Schlag, Tritt, Block held,
+    /// round marks left and right of the round clock, the thumb arc (Angriff, Sprung, Block held,
     /// Spezial, Super, Wurf), the faction pick, the VS cards, the move list, the fatality hint and the
-    /// announcer ("Runde 1", "FIGHT!", "K.O.", "FINISH IT!", "FATALITY"). Texts as in the web view.
+    /// announcer ("Runde 1", "Los!", "K.O.", "FINISH IT!", "FATALITY"). Texts as in the web view.
     /// </summary>
     public partial class KombatGame
     {
@@ -90,7 +90,7 @@ namespace GSG.Kombat
         void BuildHud()
         {
             titleFont = Resources.Load<Font>("GSG/Fonts/LilitaOne-Regular");
-            // Compact fight controls as in the web view: Schlag in the corner, Tritt, Spezial and Block around it,
+            // Same positions for both layouts. The two primary buttons change with the layout,
             // Wurf on the right edge, Super on the bottom edge; joystick or direction keys on the left.
             hud.UseFightControls();
             hud.AddFightAction("a", Hud.Icon.Fist, V2 ? "Angriff" : "Schlag", Hud.Tone.Gold, Hud.FightSlot.Main);
@@ -268,12 +268,12 @@ namespace GSG.Kombat
         void BuildAnnouncer()
         {
             var layer = Div(null, "kombat-announce");
-            layer.style.position = Position.Absolute; layer.style.left = 0; layer.style.right = 0; layer.style.top = Length.Percent(26);
+            layer.style.position = Position.Absolute; layer.style.left = 0; layer.style.right = 0; layer.style.top = 61;
             layer.style.alignItems = Align.Center;
             AddLayer(layer);
-            announce = Text(layer, "", 56, Palette.Paper, true);
+            announce = Text(layer, "", 27, Palette.Paper, true);
             announce.style.unityTextAlign = TextAnchor.MiddleCenter;
-            announce.style.unityTextOutlineWidth = 3f; announce.style.unityTextOutlineColor = Plum;
+            announce.style.unityTextOutlineWidth = 2f; announce.style.unityTextOutlineColor = Plum;
             announce.style.whiteSpace = WhiteSpace.NoWrap;
             announceSub = Text(layer, "", 14, Palette.Paper);
             announceSub.style.backgroundColor = Palette.Glass; Round(announceSub, 12);
@@ -311,17 +311,17 @@ namespace GSG.Kombat
                 case "intro":
                     bool last = sim.players.All(p => p.rounds == KombatSim.Wins - 1);
                     if (age < KombatSim.FightCall) text = last ? "Letzte Runde" : $"Runde {sim.round}";
-                    else { text = "FIGHT!"; color = Palette.Gold; }
+                    else if (age >= KombatSim.IntroMs - 400) { text = "Los!"; color = Palette.Gold; }
                     break;
-                case "fight": if (age < 450) { text = "FIGHT!"; color = Palette.Gold; } break;
+                case "fight": break; // The field is clear from the first controllable frame.
                 case "ko":
-                    text = sim.roundEnd == "time" ? "Zeit!" : "K.O."; color = Ember;
-                    if (age > 800) sub = string.IsNullOrEmpty(sim.roundWinner) ? "Unentschieden"
+                    if (age < 700) { text = sim.roundEnd == "time" ? "Zeit!" : "K.O."; color = Ember; }
+                    if (age >= 700) sub = string.IsNullOrEmpty(sim.roundWinner) ? "Unentschieden"
                         : $"{Who(sim.roundWinner)} {(Seat(sim.roundWinner) == me ? "gewinnst" : "gewinnt")} die Runde{(sim.flawless ? " · makellos" : "")}";
                     break;
                 case "finish":
                     if (sim.phaseAt < 0) { text = sim.roundEnd == "time" ? "Zeit!" : "K.O."; color = Ember; }
-                    else { text = "FINISH IT!"; color = Ember; if (age >= 1600) text = ""; }
+                    else if (age < 800 && Own?.id != sim.winner) { text = "FINISH IT!"; color = Ember; }
                     break;
                 case "fatality":
                 {
@@ -336,8 +336,7 @@ namespace GSG.Kombat
                     sub = sim.winner != null ? $"{Who(sim.winner)} {(Seat(sim.winner) == me ? "gewinnst" : "gewinnt")} den Kampf" : "Unentschieden";
                     break;
             }
-            // During "FINISH IT!" the call shrinks to a line under the bars after its first moment.
-            if (sim.phase == "finish" && sim.phaseAt >= 0 && age >= 1600) { text = ""; if (note.style.opacity.value < 0.5f || Time.unscaledTime > noteUntil) { note.text = "FINISH IT!"; note.style.color = Ember; note.style.opacity = 1f; noteUntil = Time.unscaledTime + 0.2f; } }
+            if (sim.phase != "fight" || text != "") note.style.opacity = 0f;
             key = text + "|" + sub;
             if (key != announceKey)
             {
@@ -345,7 +344,7 @@ namespace GSG.Kombat
                 announceKey = key;
                 announce.text = text; announce.style.color = color;
                 announceSub.text = sub; announceSub.style.display = sub == "" ? DisplayStyle.None : DisplayStyle.Flex;
-                if (popped && !Fx.Reduced) StartCoroutine(Ease.Tween(0.3f, k => announce.style.scale = new Scale(Vector3.one * Mathf.LerpUnclamped(1.6f, 1f, k)), Ease.OutBack));
+                if (popped && !Fx.Reduced) StartCoroutine(Ease.Tween(0.3f, k => announce.style.scale = new Scale(Vector3.one * Mathf.LerpUnclamped(1.12f, 1f, k)), Ease.OutBack));
                 else announce.style.scale = new Scale(Vector3.one);
             }
             if (Time.unscaledTime > noteUntil && note.style.opacity.value > 0f) note.style.opacity = Mathf.Max(0f, note.style.opacity.value - Time.unscaledDeltaTime * 4f);
@@ -520,7 +519,7 @@ namespace GSG.Kombat
         void BuildFinishHint()
         {
             finishHint = Div(null, "kombat-finish");
-            finishHint.style.position = Position.Absolute; finishHint.style.left = 8; finishHint.style.right = 236; finishHint.style.top = 100; // clear of the thumb arc
+            finishHint.style.position = Position.Absolute; finishHint.style.left = finishHint.style.right = 8; finishHint.style.top = 63;
             finishHint.style.alignItems = Align.Center;
             var card = Div(finishHint);
             card.style.backgroundColor = Palette.Glass; Round(card, 14); Border(card, 2, Palette.Gold);
@@ -542,7 +541,9 @@ namespace GSG.Kombat
         {
             finishArrows.Clear();
             var def = KombatSim.Fatalities[b.Faction];
-            Text(finishArrows, def.name, 16, Palette.Gold, true).style.marginRight = 10;
+            // The winner gets a single line with the sequence, never a second call over it.
+            Text(finishArrows, "FINISH IT!", 14, Ember, true).style.marginRight = 8;
+            Text(finishArrows, def.name, 14, Palette.Gold, true).style.marginRight = 8;
             for (int i = 0; i < def.seq.Length; i++)
             {
                 int d = def.seq[i];

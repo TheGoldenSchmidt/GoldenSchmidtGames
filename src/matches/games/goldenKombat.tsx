@@ -5,6 +5,7 @@ import {
 } from "../../../shared/matches/goldenKombat";
 import { usesKombatV2 } from "../fightControls";
 import { trainingDirName } from "../fightTraining";
+import { CATCH_UP_MS, drawHitSparks, hitClassOf, hitSound, poseStop } from "./hitFeedback";
 import { drawCombatDebug } from "./combatDebug";
 import type { MatchState } from "../../../shared/matches/types";
 import { FightControlSettings, FightControlsFrame } from "../fightPad";
@@ -685,6 +686,10 @@ function drawVs(ctx: CanvasRenderingContext2D, v: View, f: MatchFrame, list: Kom
 
 // ---- frame ---------------------------------------------------------------------------------------
 
+interface HeldPose { seq: number; x: number; y: number; pose: Pose; overShoulder: boolean }
+// One cache per mounted stage. Never write presentation state into a match snapshot.
+const holds = new WeakMap<MatchFrame["local"], Map<string, HeldPose>>();
+
 let fontsAsked = false;
 
 function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
@@ -697,7 +702,27 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     const b = prev.players?.[me.id], jump = !b || Math.abs(b.x - me.x) > 1.5;
     return { x: jump ? me.x : lerp(b.x, me.x, f.alpha), y: jump ? me.y : lerp(b.y, me.y, f.alpha) };
   };
-  const at = list.map(pos);
+  let held = holds.get(f.local);
+  if (!held) { held = new Map(); holds.set(f.local, held); }
+  const at = list.map(me => {
+    const current = pos(me);
+    const stop = g.phase === "fight" || g.phase === "ko" || g.phase === "finish" ? poseStop(s0.events, me.id, now, true) : undefined;
+    if (!stop) { held.delete(me.id); return { ...current, pose: undefined }; }
+    let hold = held.get(me.id);
+    if (now < stop.until && hold?.seq !== stop.seq) {
+      const event = s0.events.find(e => e.seq === stop.seq)!;
+      const base = basePose(me, event.at, g.phaseAt);
+      const old = prev.players[me.id];
+      const overShoulder = event.hit?.move === "gThrow" && event.ids[0] === me.id && !!old;
+      const pose = me.stun ? base : actPose(me, Math.max(0, event.at - me.actAt), base);
+      hold = { seq: stop.seq, x: overShoulder ? old.x : current.x, y: overShoulder ? old.y : current.y, pose, overShoulder };
+      held.set(me.id, hold);
+    }
+    const blend = clamp01((now - stop.until) / (hold?.overShoulder ? 140 : CATCH_UP_MS));
+    if (!hold || hold.seq !== stop.seq || blend >= 1) return { ...current, pose: undefined };
+    const arc = hold.overShoulder && !f.reduced ? 1.3 * 4 * blend * (1 - blend) : 0;
+    return { x: lerp(hold.x, current.x, blend), y: lerp(hold.y, current.y, blend) + arc, pose: hold.pose, blend };
+  });
   // Camera: zooms out as the fighters part (like the genre), centred left of the middle so both stand
   // between the stick and the attack buttons; rises with high jumps; the HUD plates stay clear.
   const hudBottom = top + 60, floorY = h - Math.max(22, Math.round(h * .07));
@@ -711,7 +736,8 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
   // Screen shake for heavy hits (not with reduced motion).
   let shake = 0;
   if (!f.reduced) for (const e of s0.events) {
-    const age = now - e.at, amp = e.kind === "bighit" ? 5 : e.kind === "throw" || e.kind === "ko" ? 7 : e.kind === "finished" ? 8 : 0;
+    const cls = hitClassOf(e);
+    const age = now - e.at, amp = cls ? (cls === "heavy" ? 5 : 0) : e.kind === "bighit" ? 5 : e.kind === "throw" || e.kind === "ko" ? 7 : e.kind === "finished" ? 8 : 0;
     if (amp && age >= 0 && age < 220) shake = Math.max(shake, amp * (1 - age / 220));
   }
   const shakeX = shake ? Math.sin(f.t / 18) * shake : 0, shakeY = shake ? Math.cos(f.t / 23) * shake * .6 : 0;
@@ -738,7 +764,8 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
   for (const { me, i } of order) {
     const { x, y } = at[i], faction = me.faction, look = lookOf(g, me), t = now - me.actAt;
     const base = basePose(me, now, g.phaseAt), p = me.stun === "" || me.act === "getup" ? actPose(me, t, base) : base;
-    const sk = skeleton(p);
+    const drawn = at[i];
+    const sk = skeleton(drawn.pose ? mix(drawn.pose, p, drawn.blend) : p);
     // Special glow behind the body while a special move or the super runs.
     const def = me.act ? MOVES[me.act] as Move : undefined;
     if (def?.special || me.act === "breaker" || me.act === "fatality") {
@@ -793,8 +820,10 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     const b = prev.shots?.find(o => o.id === shot.id), x = b ? lerp(b.x, shot.x, f.alpha) : shot.x;
     drawShot(ctx, v, shot.kind, x, shot.y, Math.sign(shot.vx) || 1, f.reduced ? 0 : now);
   }
-  // Sparks for hits, blocks, parries and clashes.
+  drawHitSparks(ctx, s0.events, now, v.X, v.Y, s, f.reduced);
+  // Clashes and saved contacts from before the optional hit metadata.
   for (const e of s0.events) {
+    if (hitClassOf(e)) continue;
     const age = now - e.at;
     if (age < 0 || age > 240) continue;
     const o = g.players[e.ids[0]];
@@ -817,7 +846,7 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
   }
   // HUD and announcer (no shake).
   drawHud(ctx, f, g, list, top);
-  const cy = hudBottom + (floorY - hudBottom) * .36, big = Math.min(92, h * .2), age = now - g.phaseAt;
+  const big = Math.min(32, h * .08), cy = hudBottom + big * .56 + 4, age = now - g.phaseAt;
   const name = (id?: string) => id ? (id === f.viewer ? "Du" : (f.names[id] ?? "?").slice(0, 14)) : "";
   switch (g.phase) {
     case "select": ctx.fillStyle = "#110b1d99"; ctx.fillRect(0, 0, w, h); break;
@@ -825,32 +854,31 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     case "intro": {
       const last = list.every(me => me.rounds === GK.wins - 1);
       if (age < GK.fightCall) callout(ctx, v, last ? "Letzte Runde" : `Runde ${g.round}`, w / 2, cy, big * .8, age);
-      else callout(ctx, v, "FIGHT!", w / 2, cy, big, age - GK.fightCall, [PAPER, GOLD_HI]);
+      else if (age >= GK.introMs - 400) callout(ctx, v, "Los!", w / 2, cy, big, age - (GK.introMs - 400), [PAPER, GOLD_HI]);
       break;
     }
-    case "fight": if (age < 450) callout(ctx, v, "FIGHT!", w / 2, cy, big, 999, [PAPER, GOLD_HI]); break;
+    case "fight": break;
     case "ko": {
-      callout(ctx, v, g.roundEnd === "time" ? "Zeit!" : "K.O.", w / 2, cy, big, age, [PAPER, EMBER]);
-      if (age > 800) pill(ctx, g.roundWinner ? `${name(g.roundWinner)} ${g.roundWinner === f.viewer ? "gewinnst" : "gewinnt"} die Runde${g.flawless ? " · makellos" : ""}` : "Unentschieden", w / 2, cy + big * .7, 15);
+      if (age < 700) callout(ctx, v, g.roundEnd === "time" ? "Zeit!" : "K.O.", w / 2, cy, big, age, [PAPER, EMBER]);
+      else pill(ctx, g.roundWinner ? `${name(g.roundWinner)} ${g.roundWinner === f.viewer ? "gewinnst" : "gewinnt"} die Runde${g.flawless ? " · makellos" : ""}` : "Unentschieden", w / 2, cy + big, 14);
       break;
     }
     case "finish":
       if (g.phaseAt < 0) callout(ctx, v, g.roundEnd === "time" ? "Zeit!" : "K.O.", w / 2, cy, big, now - (s0.events.find(e => e.kind === "ko" || e.kind === "time")?.at ?? now), [PAPER, EMBER]);
-      else if (age < 1600) callout(ctx, v, "FINISH IT!", w / 2, cy, big * .9, age, [PAPER, EMBER]);
-      else callout(ctx, v, "FINISH IT!", w / 2, hudBottom + 22, big * .4, 999, [PAPER, EMBER]);
+      else if (age < 800 && g.winner !== f.viewer) callout(ctx, v, "FINISH IT!", w / 2, cy, big * .9, age, [PAPER, EMBER]);
       break;
     case "fatality": {
       const show = scene ? (scene.faction === "garde" ? STATUE_AT - 200 : 2700) : 0;
       if (scene && (scene.age >= show || f.reduced)) {
         callout(ctx, v, "FATALITY", w / 2, cy, big, scene.age - show, [GOLD_HI, EMBER]);
-        pill(ctx, FATALITIES[scene.faction].name, w / 2, cy + big * .7, 15);
+        pill(ctx, FATALITIES[scene.faction].name, w / 2, cy + big, 14);
       }
       break;
     }
     case "end": {
       if (g.finisher === "fatality") callout(ctx, v, "FATALITY", w / 2, cy, big, 999, [GOLD_HI, EMBER]);
       else if (g.winner) callout(ctx, v, g.finisher === "hit" ? "Erledigt!" : "Sieg", w / 2, cy, big * .8, age);
-      pill(ctx, g.winner ? `${name(g.winner)} ${g.winner === f.viewer ? "gewinnst" : "gewinnt"} den Kampf` : "Unentschieden", w / 2, cy + big * .7, 15);
+      pill(ctx, g.winner ? `${name(g.winner)} ${g.winner === f.viewer ? "gewinnst" : "gewinnt"} den Kampf` : "Unentschieden", w / 2, cy + big, 14);
       break;
     }
   }
@@ -962,7 +990,7 @@ function FinishHint({ v2, me, opp, now }: { v2: boolean; me: Kombatant; opp: Kom
   for (let k = Math.min(def.seq.length, recent.length); k > 0; k--) if (def.seq.slice(0, k).every((d, i) => recent[recent.length - k + i] === d)) { done = k; break; }
   const dist = Math.abs(opp.x - me.x), inRange = dist >= def.min && dist <= def.max, button = finishButton(def.button, v2);
   return <div className="gk-finish" role="status" aria-label={`Fatality ${def.name}: ${def.seq.map(d => DIR_NAMES[d]).join(", ")}, dann ${button}`}>
-    <b>{def.name}</b>
+    <b>FINISH IT! · {def.name}</b>
     <ol>{arrows.map((a, i) => <li key={i} className={i < done ? "is-done" : ""}>{a}</li>)}<li className="gk-finish__key">{button}</li></ol>
     <span className={inRange ? "is-ok" : ""}>{inRange ? "Abstand passt ✓" : def.range === "nah" ? "Näher heran" : "Mehr Abstand"}</span>
   </div>;
@@ -1026,6 +1054,7 @@ export const goldenKombatClient: MatchClient = {
   Settings: () => <FightControlSettings compact />,
   status,
   sound(event, viewer) {
+    if (event.kind !== "breaker" && hitClassOf(event)) return hitSound(event, viewer);
     switch (event.kind) {
       case "hit": case "bighit": return event.ids[0] === viewer ? "fail" : "hit";
       case "block": case "clash": return "bounce";

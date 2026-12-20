@@ -51,7 +51,8 @@
 .gk-moves li span { grid-column:1 / -1; color:#4a3f63; }
 
 /* FINISH IT!: Eingabe der Fatality mit Fortschritt und Abstand. */
-.gk-finish { position:absolute; left:50%; top:calc(var(--match-top) + 112px); transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:6px 12px;
+.gk-finish { position:absolute; left:50%; top:calc(var(--match-top) + 64px); transform:translateX(-50%); display:flex; align-items:center; justify-content:center;
+  width:max-content; max-width:calc(100% - 24px); flex-wrap:wrap; gap:4px 10px; padding:4px 12px;
   border-radius:999px; background:#1f1c54e6; border:2px solid #ffd777; color:#fff8ea; font:600 .78rem var(--iw-font-ui); white-space:nowrap; pointer-events:none; }
 .gk-finish b { font:400 .95rem var(--iw-font-display); color:#ffd777; }
 .gk-finish ol { display:flex; gap:4px; margin:0; padding:0; list-style:none; }

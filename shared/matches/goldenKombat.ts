@@ -1,7 +1,8 @@
+import { contactPoint, type HitClass } from "./combat/feedback";
 import { byId, inWindow } from "./combat/contact";
 import { duelDir, platformHigh, freshPresses, queuePress, type DuelDir } from "./combat/input";
 import { circleTouchesBox, movePhase, trainingModeAt, type Box, type Circle, type CombatDebug, type CombatTraining, type TrainingMode } from "./combat/training";
-import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
+import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchHit, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
 
 /**
  * Golden Kombat – a one-on-one fighting game seen from the side. Each fighter picks a
@@ -511,7 +512,7 @@ function breaker(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
   // The attacker is knocked back and loses the rest of the string.
   endAct(opp); opp.queue = [];
   opp.vx = away * 9; opp.stun = "hit"; opp.stunUntil = now + 450;
-  emit(s, "breaker", "", [me.id]);
+  emit(s, "breaker", "", [me.id], impact(me, me, "breaker", "break", me.x, me.y + 1));
 }
 
 function jump(me: Kombatant, x: number) {
@@ -616,11 +617,17 @@ function damage(s: KombatState, by: Kombatant, o: Kombatant, amount: number, now
   o.meter = Math.min(GK.meterMax, o.meter + amount * .6);
 }
 
+// Capture points before any fighter is moved by a simultaneous contact.
+// Weight is independent of combo scaling and the target's remaining HP.
+function impact(by: Kombatant, target: Kombatant, move: string, cls: HitClass, x: number, y: number): MatchHit {
+  return { by: by.id, move, cls, ...contactPoint(x, y, bodyBox(target)) };
+}
+
 /** Combo scaling: full damage for two hits, then −10 % per hit down to half. */
 const scaleOf = (combo: number) => combo < 2 ? 1 : Math.max(.5, 1 - (combo - 1) * .1);
 
 /** A hit box or projectile touching the opponent in this sub-step, with the attacker's move at that moment. */
-interface Contact { by: Kombatant; o: Kombatant; h: Hit; dirX: 1 | -1; projectile: boolean; act: Act; name?: string; at: Circle }
+interface Contact { by: Kombatant; o: Kombatant; h: Hit; dirX: 1 | -1; projectile: boolean; shot?: ShotKind; act: Act; name?: string; at: Circle }
 /** Contacts of a sub-step in canonical order: attackers by id, then projectiles by id; "clash" marks two projectiles cancelling. */
 type Touch = Contact | "clash";
 
@@ -631,19 +638,21 @@ type Touch = Contact | "clash";
  * the Schattenklan kicks away.
  */
 function resolveThrows(s: KombatState, order: MatchPlayer[], now: number) {
-  const g = s.game, grabs: { me: Kombatant; opp: Kombatant; x: number; face: 1 | -1; act: Act }[] = [];
+  const g = s.game, grabs: { me: Kombatant; opp: Kombatant; x: number; face: 1 | -1; act: Act; hit: MatchHit }[] = [];
   for (const p of order) {
     const me = g.players[p.id];
     if (p.gone || me.stun === "ko" || me.stun === "fatal" || (me.act !== "gThrow" && me.act !== "sThrow") || me.fired || now - me.actAt < GK.throwAt) continue;
     me.fired = true;
     const opp = opponentOf(g, p.id)!;
     const reach = Math.abs(opp.x - me.x) <= GK.throwRange && opp.ground && Math.abs(opp.y - me.y) < .3;
-    if (reach && !invulnerable(opp, now) && (opp.stun === "" || opp.stun === "block")) grabs.push({ me, opp, x: me.x, face: me.face, act: me.act });
+    if (reach && !invulnerable(opp, now) && (opp.stun === "" || opp.stun === "block")) grabs.push({
+      me, opp, x: me.x, face: me.face, act: me.act, hit: impact(me, opp, me.act, "heavy", me.x, me.y + 1.15)
+    });
   }
   if (!grabs.length) return;
   const last = grabs[grabs.length - 1];
   if (g.training) g.training.last = { at: now, by: last.me.id, o: last.opp.id, act: last.act, body: bodyBox(last.opp), outcome: "Treffer", dmg: last.act === "gThrow" ? 12 : 11 };
-  for (const { me, opp, x, face, act } of grabs) {
+  for (const { me, opp, x, face, act, hit } of grabs) {
     endAct(opp); opp.queue = []; opp.guard = false; opp.crouch = false;
     const over = act === "gThrow";
     if (over) { opp.x = Math.max(GK.arena.x0 + GK.halfW, Math.min(GK.arena.x1 - GK.halfW, x - face * 1.1)); }
@@ -651,7 +660,7 @@ function resolveThrows(s: KombatState, order: MatchPlayer[], now: number) {
     damage(s, me, opp, dmg, now, act);
     opp.combo++;
     opp.ground = false; opp.y = .05; opp.vy = over ? 7 : 6; opp.vx = (over ? -face : face) * (over ? 3 : 5); opp.stun = "air"; opp.juggle = 3;
-    emit(s, "throw", "", [opp.id]);
+    emit(s, "throw", "", [opp.id], hit);
   }
   checkKo(s, now);
 }
@@ -684,7 +693,7 @@ function moveShots(s: KombatState, now: number, h: number, out: Touch[]) {
     const def = SHOTS[shot.kind];
     if (o && owner && fighting(g) && !invulnerable(o, now) && o.stun !== "ko" && o.stun !== "fatal" && !(g.phase === "finish" && o.stun !== "dizzy") && touches(o, shot.x, shot.y, def.r)) {
       gone.add(shot);
-      out.push({ by: owner, o, h: def.hit, dirX: sign(shot.vx), projectile: true, act: owner.act, at: { x: shot.x, y: shot.y, r: def.r } });
+      out.push({ by: owner, o, h: def.hit, dirX: sign(shot.vx), projectile: true, shot: shot.kind, act: owner.act, at: { x: shot.x, y: shot.y, r: def.r } });
     }
   }
   g.shots = g.shots.filter(shot => !gone.has(shot));
@@ -706,6 +715,12 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
     if (o.stun === "dizzy") return "finish";
     const stands = !ducking(o);
     return o.guard && o.ground && (h.level === "high" || h.level === "mid" || (h.level === "low" && !stands) || (h.level === "over" && stands)) ? "block" : "hit";
+  });
+  const impacts = list.map((c, i) => {
+    if (c === "clash") return;
+    const cls = outcome[i] === "parry" ? "parry" : outcome[i] === "block" ? "block"
+      : outcome[i] === "finish" || c.h.launch || c.h.dmg >= 10 ? "heavy" : c.h.dmg <= 5 ? "light" : "medium";
+    return impact(c.by, c.o, c.shot ?? c.act, cls, c.at.x, c.at.y);
   });
   // Training: the last contact of the sub-step for the overlay, judged like all others.
   let lastAt = list.length - 1;
@@ -732,12 +747,12 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
       // Goldschild: catches the hit and counters a close attacker.
       startAct(o, "gKonter", now);
       o.meter = Math.min(GK.meterMax, o.meter + 5);
-      emit(s, "parry", "", [o.id]);
+      emit(s, "parry", "", [o.id], impacts[i]);
       if (!c.projectile) {
         endAct(by); by.queue = [];
         damage(s, o, by, 12, now); by.combo = 1;
         by.ground = false; by.y = Math.max(by.y, .05); by.vy = 9; by.vx = -dirX * 4; by.stun = "air"; by.juggle = 2;
-        emit(s, "hit", "", [by.id]);
+        emit(s, "hit", "", [by.id], impact(o, by, "gKonter", "heavy", o.x, o.y + 1.25));
       }
       continue;
     }
@@ -746,7 +761,7 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
       o.stun = "air"; o.ground = false; o.y = .05; o.vy = 7; o.vx = dirX * 5; o.hurtAt = now; o.hp = 0;
       g.finisher = "hit";
       setPhase(s, "end", now);
-      emit(s, "finished", "", [by.id, o.id]);
+      emit(s, "finished", "", [by.id, o.id], impacts[i]);
       if (c.name && o.combo >= 3) emit(s, "combo", c.name, [by.id]);
       return;
     }
@@ -754,7 +769,7 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
       o.stun = "block"; o.stunUntil = now + h.block; o.vx = dirX * h.push * .7;
       if (h.chip) { const chip = Math.max(1, Math.round(h.dmg * h.chip)); o.hp = Math.max(1, o.hp - chip); o.hurtAt = now; }
       o.meter = Math.min(GK.meterMax, o.meter + 3); by.meter = Math.min(GK.meterMax, by.meter + 2);
-      emit(s, "block", "", [o.id]);
+      emit(s, "block", "", [o.id], impacts[i]);
       continue;
     }
     const dmg = Math.max(1, Math.round(h.dmg * scaleOf(o.combo)));
@@ -769,7 +784,7 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
     } else {
       o.stun = "hit"; o.stunUntil = now + h.stun; o.vx = dirX * h.push;
     }
-    emit(s, dmg >= 10 ? "bighit" : "hit", "", [o.id]);
+    emit(s, dmg >= 10 ? "bighit" : "hit", "", [o.id], impacts[i]);
     if (c.name && o.combo >= 3) emit(s, "combo", c.name, [by.id]);
   }
   checkKo(s, now);

@@ -20,6 +20,9 @@ namespace GSG.Kombat
             public Transform root, body, ring, marker, guard, parry, stars;
             public Figure figure;
             public CombatPose blend;
+            public float stopUntil = -1;
+            public Vector3 contactPosition;
+            public bool overShoulder;
             public bool linked;
             public Transform spine, handR, head;
             public bool bound;
@@ -42,6 +45,36 @@ namespace GSG.Kombat
 
         static Dictionary<string, KombatMotion[]> motions;
         static Dictionary<string, KombatMotion[]> Motions => motions ??= KombatMotion.Bind(CombatClips.All);
+
+        // Sample the contact once. The simulation, projectiles and the other inputs keep running.
+        void HoldContact(int index, float until, string cls, string move)
+        {
+            var v = views[index]; var b = sim.players[index];
+            if (move != null && (b.stun != "" || b.act != move)) return;
+            if (Time.unscaledTime >= v.stopUntil) v.contactPosition = v.root.position;
+            v.stopUntil = Mathf.Max(v.stopUntil, until);
+            v.overShoulder = move == null && b.stun == "air" && sim.players[1 - index].act == "gThrow";
+            v.blend.Cancel(); v.blend.ClearContact();
+            if (move != null)
+            {
+                var steps = Motions[move];
+                int n = steps.Length - 1;
+                while (n > 0 && !steps[n].Connected(b.hitIds)) n--;
+                var strike = steps[n];
+                v.figure.Sample(strike.State, strike.Peak);
+                var box = KombatSim.MoveOf(move).hits?[n];
+                if (box != null) v.blend.Contact(move, b.face, box.x, box.y, 0);
+                v.lastAct = move; v.lastActAt = b.actAt; v.superStep = n;
+            }
+            else
+            {
+                if (cls == "parry") v.figure.Sample("k_parry", CombatClips.All["parry"].peak);
+                else if (cls == "block") v.figure.Sample(b.crouch ? "k_blockLowHit" : "k_blockHit", .16f);
+                else v.figure.Sample(b.stun == "air" ? "k_airHit" : cls == "heavy" ? "k_hit" : "k_hitLight", .14f);
+                v.lastStun = b.stun; v.lastStunUntil = b.stunUntil; v.stunAt = sim.time - 45;
+            }
+            v.figure.Pause();
+        }
 
         void Strike(View v, Kombatant b, KombatMotion[] steps, double t)
         {
@@ -125,6 +158,7 @@ namespace GSG.Kombat
                 var v = views[i]; var b = sim.players[i];
                 v.prevX = v.curX = b.x; v.prevY = v.curY = b.y; v.offset = Vector2.zero;
                 v.yaw = b.face * 100f; v.lastAct = ""; v.lastActAt = -1; v.victoryAt = -1; v.lastStun = "";
+                v.stopUntil = -1; v.overShoulder = false;
                 v.wasGround = b.ground; v.takeOff = -10000;
                 v.sink = 0f; v.frozen = v.hidden = v.statueBurst = false; v.superStep = -1;
                 v.figure.gameObject.SetActive(true);
@@ -260,16 +294,23 @@ namespace GSG.Kombat
                 // Between two rules steps; online plus the fading correction of the last snapshot.
                 double x = CombatKit.TrainingPosition(v.prevX, v.curX, alpha, trainingPaused);
                 double y = CombatKit.TrainingPosition(v.prevY, v.curY, alpha, trainingPaused);
-                if (training) hitView?.Follow(ids[i], (float)(x - b.x), (float)(y - b.y));
                 v.offset *= Mathf.Exp(-14f * dt);
-                v.root.position = W(x, y + Half) + (Vector3)v.offset + Vector3.down * v.sink;
+                var pos = W(x, y + Half) + (Vector3)v.offset + Vector3.down * v.sink;
+                if (trainingPaused || sim.phase is "intro" or "fatality" or "end") v.stopUntil = -1;
+                float since = Time.unscaledTime - v.stopUntil;
+                float blend = Mathf.Clamp01(since / (v.overShoulder ? .14f : .08f));
+                v.root.position = Vector3.Lerp(v.contactPosition, pos, blend);
+                // The Garde changes sides in one rules step. Draw the path over the shoulder.
+                if (v.overShoulder && blend < 1f) v.root.position += Vector3.up * (1.3f * 4f * blend * (1f - blend));
+                if (training) hitView?.Follow(ids[i], v.root.position.x - (float)b.x, v.root.position.y - Half - (float)b.y);
                 v.ring.position = new Vector3(v.root.position.x, 0.02f, 0f);
                 float k = Mathf.Clamp01(1f - (float)y / 3f);
                 v.ring.localScale = new Vector3(k, 1f, k);
                 v.ring.gameObject.SetActive(!v.hidden && v.sink < 0.3f);
+                v.blend.Restore();
+                if (since < 0f) continue;
                 if (!v.frozen) v.figure.Resume();
                 Animate(v, b, now, dt);
-                v.blend.Restore();
                 if (trainingPaused) v.figure.Pause();
             }
             DrawFatality(dt);

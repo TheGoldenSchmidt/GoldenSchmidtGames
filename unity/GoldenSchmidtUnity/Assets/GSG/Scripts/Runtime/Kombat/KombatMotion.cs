@@ -11,7 +11,7 @@ namespace GSG.Kombat
         {
             ["gS1"] = new[] { "punch" }, ["gS2"] = new[] { "cross" }, ["gK3"] = new[] { "kickFront" },
             ["gT1"] = new[] { "kickFront" }, ["gT2"] = new[] { "kickHigh" }, ["gS3"] = new[] { "uppercut" },
-            ["gFS"] = new[] { "hammer" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
+            ["gFS"] = new[] { "superPunch" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
             ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "kickLow" },
             ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" },
             ["gSuper"] = new[] { "punch", "cross", "uppercut" },
@@ -58,10 +58,9 @@ namespace GSG.Kombat
                         var hit = hits[i];
                         m.Contact = (hit.from + hit.to) / 2;
                         if (move.nextFrom > 0) m.Contact = Math.Min(move.nextFrom, m.Contact);
-                        if (m.Contact < hit.from || m.Contact > hit.to || m.Contact <= start || m.Contact >= end)
+                        if (m.Contact < hit.from || m.Contact >= hit.to || m.Contact <= start || m.Contact >= end)
                             throw new InvalidOperationException("Ungültiges Kontaktfenster: " + act);
-                        if (act == "gFS") { m.State = "k_hammer"; m.Peak = 4f / 29; m.Last = 18f / 29; }
-                        else if (act == "sRutsch") { m.State = "k_slide"; m.Peak = 13f / 25; }
+                        if (act == "sRutsch") { m.State = "k_slide"; m.Peak = 13f / 25; }
                         else
                         {
                             var clip = clips[Strikes[act][i]];
@@ -81,13 +80,13 @@ namespace GSG.Kombat
                     {
                         var id = act switch
                         {
-                            "land" => "land", "getup" => "getUp", "breaker" => "shieldBreak",
+                            "land" => "land", "getup" => "getUp", "breaker" => "sunPulse",
                             "gSchild" => "parry", "gKonter" => "hook",
                             _ => throw new InvalidOperationException("Fehlender Zug: " + act)
                         };
                         var clip = clips[id];
                         m.State = clip.State; m.Peak = clip.peak;
-                        m.Contact = act == "gSchild" ? KombatSim.ParryFrom : act == "gKonter" ? 0 : -1;
+                        m.Contact = act == "gSchild" ? KombatSim.ParryFrom : act == "gKonter" || act == "breaker" ? 0 : -1;
                         if (act == "land") { m.First = clip.linkIn; m.Last = clip.linkOut; }
                     }
                 }

@@ -19,7 +19,7 @@ Alle 41 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeo
 
 Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken. Die Werte in `FightMotion.json` bezeichnen das erste, das treffende und das letzte Bild bei 30 Bildern pro Sekunde. Die Webansicht verwendet weiterhin die ursprüngliche Zeitaufteilung der Waffenclips. Der Zauberstab und der Trank sitzen links, der gemeinsame Wurf beginnt rechts. Das Aufheben greift auf Tischhöhe und bleibt bei Bodenobjekten ein Kompromiss.
 
-K10 ändert in Golden Kombat die Eingaben. Aktionskennungen und Kontaktzeiten bleiben gleich. Fünf Prüfpositionen sind für K11 offen. Die Garde verwendet für die Hammerfaust `gFS` den Holzschlag und für den Fußfeger `gDT` den tiefen Tritt. Beide Würfe nutzen `throw` und `airHit`. Unity legt die Wurfpose auf 110 ms. Die beiden Figuren haben weiterhin keine gemeinsamen Griffposen. Die Garde wirft nach hinten, der Schattenklan nach vorn. Für den aktiven Kombo-Ausbruch `breaker` läuft bisher der erlittene Schildbruch. Ob beide Wurfrichtungen gemeinsame Rollen nutzen können, ist offen.
+Golden Kombat nutzt in Unity für die Hammerfaust `gFS` die Kontaktmarke von `superPunch` und für den Fußfeger `gDT` den tiefen Tritt. Beide Würfe zeigen `throw` bei 110 ms und `airHit` am Gegner. Die Garde wirft über die Schulter nach hinten, der Schattenklan nach vorn. Die Rollen haben keine paarweise abgestimmten Griffposen. Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein. K11 verwendet ausschließlich vorhandene Clips.
 
 ## Bewegungsbedarf und Bestand
 
@@ -110,6 +110,8 @@ Weitere Übergänge sind Aufladen bis 800 ms, Block 450 ms, Blockbruch 1.400 ms,
 | `block` | 50 | 8 | – |
 | `parry` | 70 | 14 | – |
 | `break` | 90 | 18 | – |
+
+Golden Kombat teilt nach Grundschaden vor der Komboabschwächung ein. Bis 5 Punkte zählen als leicht, 6 bis 9 als mittel und ab 10 als schwer. Hochschleudern, Würfe, Schildkonter und Abschlusstreffer zählen immer als schwer. Block, Parade und Ausbruch haben eigene Klassen. Taler und Klinge halten nur das Ziel an, damit der Schütze die nächste Bewegung fortsetzen kann. Beim Gardewurf folgt das Ziel dem Seitenwechsel in 140 ms.
 
 Beim Posen-Stopp halten Ziel und Angreifer Pose und Ort, während die Regeln weiterlaufen; danach holt die Figur ihren Regelort in 80 ms ein. Das Web zählt den Stopp auf der Simulationsuhr, Unity ab Eintreffen des Ereignisses; beides offline und online gleich, ohne Einfluss auf Regeln und Wertung. Funken sitzen am Kontaktpunkt, der Ton folgt der Klasse (eigener Treffer, fremder Treffer, Block oder Parade nur für Beteiligte). Mit reduzierter Bewegung entfällt der Kamerastoß und Funken verblassen am Ort.
 

@@ -49,7 +49,7 @@ static class MotionTests
                 if (def.hits != null)
                 {
                     var h = def.hits[i];
-                    Check(m.Start <= h.from && h.to <= m.End && h.from <= m.Contact && m.Contact <= h.to, act + " Fenster");
+                    Check(m.Start <= h.from && h.to <= m.End && h.from <= m.Contact && m.Contact < h.to, act + " Fenster");
                     Check(def.nextFrom == 0 || m.Contact <= def.nextFrom, act + " frühester Wechsel");
                     Check(m.Peak > 0 && m.Peak < 1 && m.Phase(h.from, true, true) == m.Peak, act + " früher Treffer");
                     contacts++;
@@ -76,6 +76,9 @@ static class MotionTests
                 chains++;
             }
         }
+        Check(all["gFS"][0].State == clips["superPunch"].State && all["gFS"][0].Peak == clips["superPunch"].peak, "Hammerfaust");
+        Check(all["gDT"][0].State == clips["kickLow"].State && all["gDT"][0].Peak == clips["kickLow"].peak, "Fußfeger");
+        Check(all["breaker"][0].State == clips["sunPulse"].State && all["breaker"][0].Phase(0, false, false) == clips["sunPulse"].peak, "Ausbrecher");
         Check(all["gSchild"][0].Phase(KombatSim.ParryTo, false, false) == clips["parry"].peak, "Parade");
         Console.WriteLine($"ok  {all.Count} Züge vor dem Finisher, {contacts} Nahkampfkontakte und {chains} Übergänge");
     }
