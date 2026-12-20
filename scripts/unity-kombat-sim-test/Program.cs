@@ -59,6 +59,11 @@ foreach (var trace in doc.RootElement.EnumerateArray())
         }
         sim.Advance();
         hits += sim.events.Count(e => e.kind == "hit" || e.kind == "bighit");
+        var contacts = sim.events.Where(e => e.hit != null).Select(e => new object[] { e.kind }.Concat(e.ids)
+            .Concat(new object[] { e.hit.by, e.hit.move, e.hit.cls, e.hit.x, e.hit.y })).ToArray();
+        var expectedContacts = step.GetProperty("contacts").GetRawText();
+        if (JsonSerializer.Serialize(contacts) != expectedContacts)
+            throw new InvalidOperationException($"{scenario} Schritt {n}: {JsonSerializer.Serialize(contacts)} statt {expectedContacts}");
         sim.events.Clear();
         string where = $"{scenario ?? string.Join("/", ids)}, Schritt {n} ({sim.time} ms, {sim.phase})";
         int k = 0;

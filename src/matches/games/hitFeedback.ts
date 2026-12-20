@@ -40,11 +40,15 @@ export function fightCombo(events: readonly MatchEvent[], player: string, now: n
 }
 
 /** The pose stop of fighter `id` at `now`: the latest contact naming it as target or attacker, with its end. */
-export function poseStop(events: readonly MatchEvent[], id: string, now: number): { cls: HitClass; seq: number; until: number } | undefined {
+export function poseStop(events: readonly MatchEvent[], id: string, now: number, duel = false): { cls: HitClass; seq: number; until: number } | undefined {
   let out: { cls: HitClass; seq: number; until: number } | undefined;
   for (const e of events) {
     const cls = hitClassOf(e);
-    if (!cls || (e.ids[0] !== id && e.hit!.by !== id)) continue;
+    if (!cls) continue;
+    // The breaker names the escaping fighter and pushes the opponent away.
+    // A projectile can land during its owner's next attack. Only the target stops then.
+    const attacker = e.hit!.by === id && !(duel && (e.hit!.move === "taler" || e.hit!.move === "klinge"));
+    if (!attacker && e.ids[0] !== id && !(duel && e.kind === "breaker")) continue;
     const until = e.at + HIT_FEEL[cls].stop;
     if (now >= e.at && (!out || until > out.until)) out = { cls, seq: e.seq, until };
   }

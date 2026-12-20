@@ -1,5 +1,5 @@
 /**
- * Hit feedback of Super Schulterkampf (K06): every contact event names attacker, move, contact point and
+ * Hit feedback of Super Schulterkampf (K06) and Golden Kombat (K11): every contact event names attacker, move, contact point and
  * strength class, the classes follow the move data and launches, and the feedback table stays in its
  * bounds. The rules never read the table; the golden digests prove that the matches did not change.
  *
@@ -10,6 +10,7 @@ import { HIT_CLASSES, HIT_FEEL, contactPoint } from "../shared/matches/combat/fe
 import { SK } from "../shared/matches/schulterkampf";
 import { runScenario, type Run } from "./fight-scenarios/runner";
 import { SCHULTERKAMPF_SCENARIOS } from "./fight-scenarios/schulterkampf";
+import { GOLDEN_KOMBAT_SCENARIOS } from "./fight-scenarios/goldenKombat";
 import { eventsOf } from "./fight-scenarios/helpers";
 
 const run = (id: string) => {
@@ -87,6 +88,26 @@ const nearBody = (hit: { x: number; y: number }, r: Run, target: number) => {
 assert.deepEqual(contactPoint(2, 1, { x0: 0, x1: 1, y0: 0, y1: 2 }), { x: 1, y: 1 });
 assert.deepEqual(contactPoint(.5, 3, { x0: 0, x1: 1, y0: 0, y1: 2 }), { x: .5, y: 2 });
 assert.deepEqual(contactPoint(.123456, .5, { x0: 0, x1: 1, y0: 0, y1: 2 }), { x: .12, y: .5 });
+
+// Duel contacts use the same presentation table, even when damage is scaled during a combo.
+const seen = new Set<string>();
+for (const sc of GOLDEN_KOMBAT_SCENARIOS) {
+  const { events, ids } = runScenario(sc);
+  for (const e of events) {
+    if (!["hit", "bighit", "throw", "block", "parry", "breaker", "finished"].includes(e.kind)) continue;
+    assert.ok(e.hit, sc.id + ": " + e.kind);
+    const { by, x, y, cls, move } = e.hit;
+    assert.ok(ids.includes(by) && move && Object.hasOwn(HIT_FEEL, cls));
+    assert.ok(Number.isFinite(x) && Number.isFinite(y) && y >= 0);
+    assert.equal(+x.toFixed(2), x);
+    assert.equal(+y.toFixed(2), y);
+    if (e.kind === "hit" || e.kind === "bighit") assert.ok(!e.ids.includes(by));
+    seen.add([e.kind, move, cls].join("/"));
+  }
+}
+for (const entry of ["hit/gS1/light", "hit/gT2/medium", "hit/gDT/heavy", "block/gDT/block",
+  "throw/gThrow/heavy", "breaker/breaker/break", "hit/taler/medium", "parry/klinge/parry",
+  "hit/gKonter/heavy", "finished/gS1/heavy"]) assert.ok(seen.has(entry), entry);
 
 // Feedback table: every class, pose stop 40–90 ms, a camera impulse only for heavy hits.
 assert.deepEqual(Object.keys(HIT_FEEL).sort(), [...HIT_CLASSES].sort());

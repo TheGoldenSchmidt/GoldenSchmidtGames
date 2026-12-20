@@ -91,8 +91,8 @@ export async function checkUnityCombatClips() {
     if (!("hits" in move)) continue;
     const steps = strikes.get(act);
     assert.equal(steps?.length, move.hits.length, act);
-    if (act === "gFS") assert.deepEqual(steps, ["hammer"]);
-    else if (act === "sRutsch") assert.deepEqual(steps, ["slideStart"]);
+    if (act === "gFS") assert.deepEqual(steps, ["superPunch"]);
+    if (act === "sRutsch") assert.deepEqual(steps, ["slideStart"]);
     else for (const id of steps!) assert.ok(clips.find(c => c.id === id)?.peak, act + " / " + id);
   }
   console.log("Unity-Kampfclips: beide Skelette, alle Pilotspuren und Kontaktmarken, Kampffolgen geprüft.");

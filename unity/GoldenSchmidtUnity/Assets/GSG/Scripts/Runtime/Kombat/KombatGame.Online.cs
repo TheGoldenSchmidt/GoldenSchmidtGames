@@ -211,7 +211,10 @@ namespace GSG.Kombat
             {
                 if (e.seq <= lastEvent) continue;
                 lastEvent = e.seq;
-                OnEvent(e.kind, e.text, (e.ids ?? new string[0]).Select(Seat).ToArray());
+                var hit = e.hit;
+                OnEvent(e.kind, e.text, (e.ids ?? new string[0]).Select(Seat).ToArray(),
+                    hit == null || string.IsNullOrEmpty(hit.cls) ? null :
+                    new KombatImpact { by = hit.by, move = hit.move, cls = hit.cls, x = hit.x, y = hit.y });
             }
         }
 
