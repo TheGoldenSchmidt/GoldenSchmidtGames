@@ -443,7 +443,7 @@ namespace GSG.EditorTools
         }
 
         // A clip name alone is insufficient. glTFast binds transforms by full path from the animator.
-        static void ValidateCombatRig(string id)
+        internal static void ValidateCombatRig(string id)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Res}/Figures/{id}.prefab");
             var animator = prefab.GetComponent<Figure>().animator;

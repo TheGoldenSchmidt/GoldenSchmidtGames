@@ -1,2 +1,7 @@
 # Preserve the approved workshop originals byte for byte for provenance checks.
 src/figures/data/figures/alpha_*.json -text whitespace=cr-at-eol
+
+# These files are checked against LF-delimited text by the combat tests on Windows.
+docs/minigames/kampfanimationen.md text eol=lf
+unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightData.g.cs text eol=lf
+unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatData.g.cs text eol=lf

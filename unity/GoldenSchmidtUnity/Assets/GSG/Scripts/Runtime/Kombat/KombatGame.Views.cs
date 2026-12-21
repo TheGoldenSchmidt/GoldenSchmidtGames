@@ -128,7 +128,8 @@ namespace GSG.Kombat
                 v.ring.SetParent(null, true);
                 if (seat.isPlayer)
                 {
-                    var arrow = Part(v.root, "Marke", Cone(3), Toon(Palette.Own, 0.8f, 0.2f, Palette.Own * 0.5f), new Vector3(0f, Half + 0.45f, 0f), new Vector3(0.16f, 0.22f, 0.16f), false);
+                    var markerColor = OnTV ? color : Palette.Own;
+                    var arrow = Part(v.root, "Marke", Cone(3), Toon(markerColor, 0.8f, 0.2f, markerColor * 0.5f), new Vector3(0f, Half + 0.45f, 0f), new Vector3(0.16f, 0.22f, 0.16f), false);
                     arrow.transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
                     v.marker = arrow.transform;
                 }
@@ -225,6 +226,8 @@ namespace GSG.Kombat
         {
             if (v.faction == faction) return;
             v.faction = faction;
+            // Keep the original helmet, robe and arm silhouette on the two console rigs.
+            if (OnTV) return;
             foreach (var g in v.armour) Destroy(g);
             v.armour.Clear();
             var outfit = faction == "garde" ? Palette.KombatCrimson : faction == "schatten" ? Palette.KombatShadow : v.seat.Color;
@@ -331,7 +334,7 @@ namespace GSG.Kombat
                 v.superStep = -1; v.blend.Cancel();
                 if (b.act == "fatality") v.figure.Shot(b.Faction == "garde" ? "k_aimUp" : "k_spellShoot", 4f, 0.1f, 0.8f);
                 else v.figure.EndShot();
-                if (KombatSim.MoveOf(b.act)?.hits != null || b.act.EndsWith("Throw")) Sfx.Play("shove", views.IndexOf(v) == me ? 0.45f : 0.25f, Random.Range(1.15f, 1.45f));
+                if (KombatSim.MoveOf(b.act)?.hits != null || b.act.EndsWith("Throw")) Sfx.Play("shove", OnTV || views.IndexOf(v) == me ? 0.45f : 0.25f, Random.Range(1.15f, 1.45f));
                 if (b.act == "land") { v.figure.Squash(); Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 6); }
                 if (b.act == "sRutsch") Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 10);
             }
@@ -500,11 +503,11 @@ namespace GSG.Kombat
             // The Fatality runs without controls: closer and centred on both fighters.
             bool close = sim.phase == "fatality" || sim.phase == "end";
             float aspect = Mathf.Max(1f, cam.aspect);
-            float width = close ? Mathf.Clamp(maxX - minX + 4.4f, 6.4f, 19f) : Mathf.Clamp((maxX - minX + 3.4f) / 0.66f, 8.5f, 19f);
+            float width = close ? Mathf.Clamp(maxX - minX + 4.4f, 6.4f, 19f) : Mathf.Clamp((maxX - minX + 3.4f) / (OnTV ? 0.92f : 0.66f), 8.5f, 19f);
             height = Mathf.Max(width / aspect, (maxY + 2.3f) / (1f - CamTop - CamFloor), close ? 3.2f : 3.9f);
             float centerY = height * (0.5f - CamFloor);
             // Both fighters sit a little left of the middle (the right thumb arc is the bigger one).
-            float centerX = (minX + maxX) / 2f + (close ? 0f : width * 0.04f);
+            float centerX = (minX + maxX) / 2f + (close || OnTV ? 0f : width * 0.04f);
             float edge = 10.5f - height * aspect / 2f;
             centerX = edge > 0f ? Mathf.Clamp(centerX, -edge, edge) : 0f;
             return new Vector3(centerX, centerY, 0f);
