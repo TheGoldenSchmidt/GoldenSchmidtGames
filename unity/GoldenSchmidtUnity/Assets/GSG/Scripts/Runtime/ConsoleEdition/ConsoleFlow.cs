@@ -163,7 +163,12 @@ namespace GSG.ConsoleEdition
                     int seat = former >= 0 && devices[former] < 0 ? former : Missing;
                     devices[seat] = device;
                     disconnected[seat] = -1;
-                    if (Missing < 0) Show(Match.done ? Page.Result : Page.Pause);
+                    if (Missing < 0)
+                    {
+                        // The rejoining player confirms resume even after a cancelled exit by the other seat.
+                        Owner = Match.done ? 0 : seat;
+                        Show(Match.done ? Page.Result : Page.Pause);
+                    }
                 }
                 return;
             }

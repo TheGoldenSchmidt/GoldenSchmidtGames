@@ -22,6 +22,7 @@ namespace GSG.EditorTools
         {
             EditorSceneManager.OpenScene("Assets/GSG/Scenes/GoldenKombat.unity");
             SessionState.SetInt(State, 1);
+            Init(); // Also when the project skips domain reload on play.
             EditorApplication.EnterPlaymode();
         }
 
@@ -30,6 +31,7 @@ namespace GSG.EditorTools
         {
             if (SessionState.GetInt(State, 0) == 0) return;
             started = EditorApplication.timeSinceStartup;
+            EditorApplication.update -= Check;
             EditorApplication.update += Check;
         }
 

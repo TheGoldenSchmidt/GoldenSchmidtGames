@@ -20,6 +20,7 @@ namespace GSG.ConsoleEdition
         PanelSettings panel;
         int changedFrame = -1;
         bool focused = true;
+        bool checking;
 
         void Awake()
         {
@@ -51,8 +52,12 @@ namespace GSG.ConsoleEdition
             InputSystem.onDeviceChange += DeviceChanged;
             SceneManager.sceneLoaded += Loaded;
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-            if (Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-gsgCheck") >= 0)
-                StartCoroutine(new ConsoleCheck(Flow).Run());
+            checking = Array.IndexOf(Environment.GetCommandLineArgs(), "-gsgCheck") >= 0;
+            if (checking)
+            {
+                var check = new ConsoleCheck(Flow, panel);
+                StartCoroutine(Array.IndexOf(Environment.GetCommandLineArgs(), "-gsgMeasure") >= 0 ? check.Measure() : check.Run());
+            }
 #endif
         }
 
@@ -110,7 +115,7 @@ namespace GSG.ConsoleEdition
 
         void OnApplicationFocus(bool value)
         {
-            focused = value || Application.isBatchMode;
+            focused = value || checking;
             if (!focused) Flow.LostFocus();
         }
 
@@ -130,6 +135,7 @@ namespace GSG.ConsoleEdition
                 Freeze(false);
                 SceneManager.LoadScene(request == Request.Start ? "GoldenKombat" : "ConsoleStart");
             }
+            if (!focused && Flow.Screen == Page.Duel) Flow.LostFocus();
             if (Fx.Paused != Flow.Frozen) Freeze(Flow.Frozen);
             foreach (var pad in Gamepad.all)
                 Flow.Hold(Flow.Slot(pad.deviceId), Read(pad));

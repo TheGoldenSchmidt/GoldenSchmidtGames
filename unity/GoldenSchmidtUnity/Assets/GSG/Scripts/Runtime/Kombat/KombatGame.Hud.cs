@@ -153,7 +153,14 @@ namespace GSG.Kombat
                 plate.root.style.alignItems = right ? Align.FlexEnd : Align.FlexStart;
                 var row = Div(plate.root);
                 row.style.flexDirection = right ? FlexDirection.RowReverse : FlexDirection.Row; row.style.alignItems = Align.Center;
-                row.style.height = 18;
+                row.style.height = OnTV ? 22 : 18;
+                if (OnTV)
+                {
+                    // Keep the names legible as the camera moves past the bright banners.
+                    row.style.backgroundColor = Palette.WithAlpha(Plum, .91f);
+                    row.style.paddingLeft = row.style.paddingRight = 7;
+                    Round(row, 6);
+                }
                 plate.emblem = Div(row);
                 plate.emblem.style.width = 18; plate.emblem.style.height = 18;
                 int seat = i;

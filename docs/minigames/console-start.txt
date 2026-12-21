@@ -25,6 +25,9 @@ Revanche behält Figuren und Fraktionen. Über „Fraktionen ändern“ könnt i
 Zurück über Spielauswahl und Kreis zum Startbild, dann Beenden bestätigen. Alt+F4 schließt das Fenster.
 
 Bei Verbindungsabbruch am freien Controller Kreuz drücken und Weiter bestätigen.
+Bei Verlust von P1 kann P2 mit Kreis zur Spielauswahl zurückkehren.
 Bei Doppelbelegung Controller-Mapper beenden und die Windows-Geräte prüfen.
+Reagiert kein Pad, die Verbindung in Windows prüfen und das Spiel wieder in den Vordergrund holen.
+Alt+Eingabe wechselt zwischen Fenster und Vollbild. Für weniger Bewegung mit -gsgReduced starten.
 Wenn das Spiel auf dem falschen Bildschirm erscheint, das Fenster mit Windows+Umschalt+Pfeiltaste verschieben.
 Fehlende DLL oder Daten? ZIP erneut vollständig in einen leeren Ordner entpacken.

@@ -5,6 +5,8 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering;
+using UnityEngine.UIElements;
 using static UnityEngine.InputSystem.LowLevel.GamepadButton;
 
 namespace GSG.ConsoleEdition
@@ -15,7 +17,51 @@ namespace GSG.ConsoleEdition
         readonly ConsoleFlow flow;
         readonly string output = Path.GetFullPath("Pruefung");
         Gamepad a, b;
-        public ConsoleCheck(ConsoleFlow flow) { this.flow = flow; }
+        readonly RenderTexture world = new(Screen.width, Screen.height, 24);
+        readonly RenderTexture overlay = new(Screen.width, Screen.height, 24);
+        readonly Texture2D pixels = new(Screen.width, Screen.height, TextureFormat.RGBA32, false);
+
+        public ConsoleCheck(ConsoleFlow flow, PanelSettings panel)
+        {
+            this.flow = flow;
+            // A hidden window has no usable swap chain. Render the same camera and panel offscreen.
+            world.Create();
+            overlay.Create();
+            panel.clearColor = true;
+            panel.colorClearValue = Color.clear;
+            panel.targetTexture = overlay;
+            Debug.Log($"[Console] Renderziel {world.width}x{world.height}, {SystemInfo.graphicsDeviceType}");
+        }
+
+        void RenderWorld() => RenderPipeline.SubmitRenderRequest(Camera.main,
+            new RenderPipeline.StandardRequest { destination = world });
+
+        void Capture(string name)
+        {
+            RenderWorld();
+            var old = RenderTexture.active;
+            var rect = new Rect(0, 0, world.width, world.height);
+            RenderTexture.active = world;
+            pixels.ReadPixels(rect, 0, 0, false);
+            var background = pixels.GetPixels32();
+            RenderTexture.active = overlay;
+            pixels.ReadPixels(rect, 0, 0, false);
+            RenderTexture.active = old;
+            if (name.EndsWith("-Kampf"))
+                Require(background.Any(p => p.r > 30 && p.g > 30), "Arena gerendert");
+            var ui = pixels.GetRawTextureData<Color32>();
+            // The UI Toolkit target uses premultiplied alpha.
+            for (int i = 0; i < background.Length; i++)
+            {
+                var p = ui[i];
+                var bg = background[i];
+                int opacity = 255 - p.a;
+                ui[i] = new Color32((byte)Mathf.Min(255, p.r + bg.r * opacity / 255),
+                    (byte)Mathf.Min(255, p.g + bg.g * opacity / 255),
+                    (byte)Mathf.Min(255, p.b + bg.b * opacity / 255), 255);
+            }
+            File.WriteAllBytes(Path.Combine(output, name + ".png"), pixels.EncodeToPNG());
+        }
 
         void Require(bool ok, string action)
         {
@@ -41,7 +87,7 @@ namespace GSG.ConsoleEdition
         {
             yield return null;
             yield return null;
-            ScreenCapture.CaptureScreenshot(Path.Combine(output, name + ".png"));
+            Capture(name);
             yield return null;
         }
 
@@ -77,6 +123,7 @@ namespace GSG.ConsoleEdition
             yield return Tap(b, DpadLeft);
             yield return Tap(b, South);
             yield return Tap(a, South);
+            for (int i = 0; i < 10; i++) yield return null;
             yield return Shot("05-VS");
             yield return Tap(b, Start);
             Require(flow.Owner == 1 && flow.Frozen, "Pause P2");
@@ -120,6 +167,12 @@ namespace GSG.ConsoleEdition
                 if (flow.Swap || duo) yield return Tap(a, DpadRight);
                 yield return Tap(a, South);
                 yield return Fight(0, duo ? "10" : flow.Swap ? "11" : "12");
+                if (duo)
+                {
+                    yield return Tap(a, South);
+                    yield return AwaitPage(Page.Duel);
+                    yield return Fight(1, "10b");
+                }
                 yield return Tap(a, East);
                 yield return AwaitPage(Page.Games);
             }
@@ -127,7 +180,7 @@ namespace GSG.ConsoleEdition
             yield return Tap(a, DpadDown);
             yield return Tap(a, South);
             yield return Tap(a, DpadDown);
-            Require(flow.Screen == Page.Confirm && flow.Focus == 1, "PASS · fünf Duelle und Rückkehr");
+            Require(flow.Screen == Page.Confirm && flow.Focus == 1, "PASS · sechs Duelle und Rückkehr");
             yield return Tap(a, South);
         }
 
@@ -161,13 +214,52 @@ namespace GSG.ConsoleEdition
                 if (kick) input = input.WithButton(DpadDown);
                 InputSystem.QueueStateEvent(a, kick ? input.WithButton(DpadRight) : input);
                 InputSystem.QueueStateEvent(b, kick ? input.WithButton(DpadLeft) : input);
-                if (button == South) for (int i = 0; i < 5; i++) yield return null;
-                yield return Shot(prefix + "-" + (kick ? "Tritt" : button.ToString()));
+                if (button == West)
+                {
+                    var sim = flow.Match;
+                    var fighter = sim.players[0];
+                    for (int i = 0; i < 12; i++)
+                    {
+                        yield return null;
+                        var hit = Kombat.KombatSim.MoveOf(fighter.act)?.hits?.FirstOrDefault();
+                        if (hit != null && sim.time - fighter.actAt >= hit.from) break;
+                    }
+                    var window = Kombat.KombatSim.MoveOf(fighter.act)?.hits?.FirstOrDefault();
+                    double age = sim.time - fighter.actAt;
+                    Require(window != null && age >= window.from && age <= window.to, $"{fighter.act} nach {age} ms");
+                    yield return null; // include the contact correction from LateUpdate
+                    Capture(prefix + (kick ? "-Tritt" : "-Schlag"));
+                }
+                else
+                {
+                    for (int i = 0; i < (button == South ? 5 : 3); i++) yield return null;
+                    yield return Shot(prefix + (button == South ? "-Sprung" : button == North ? "-Spezial" : "-Block"));
+                }
                 InputSystem.QueueStateEvent(a, default(GamepadState));
                 InputSystem.QueueStateEvent(b, default(GamepadState));
                 for (int i = 0; i < 22; i++) yield return null;
                 if (button == West) kicked = true;
             }
+        }
+
+        IEnumerator Melee(int seat, Gamepad pad, string prefix)
+        {
+            var sim = flow.Match;
+            var player = sim.players[seat];
+            var other = sim.players[1-seat];
+            for (int i = 0; i < 90 && System.Math.Abs(player.x - other.x) > 1.05; i++)
+            {
+                InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = Vector2.right * player.face });
+                yield return null;
+            }
+            InputSystem.QueueStateEvent(pad, default(GamepadState));
+            for (int i = 0; i < 4; i++) yield return null;
+            double hp = other.hp;
+            yield return Tap(pad, West);
+            for (int i = 0; i < 8 && other.hp == hp; i++) yield return null;
+            Require(other.hp < hp, "Nahkampf " + flow.Name(seat));
+            yield return null;
+            Capture(prefix + "-Kontakt");
         }
 
         IEnumerator Finish(int seat, Gamepad pad, string prefix)
@@ -203,12 +295,25 @@ namespace GSG.ConsoleEdition
                 Enumerable.Range(0, 2).All(i => figures.Any(x => x.animator && x.gameObject.name == "Figur " + flow.FigureId(i))),
                 $"{flow.Name(0)} gegen {flow.Name(1)}");
             yield return Shot(prefix + "-Kampf");
-            if (flow.Two && prefix != "09") yield return Poses(prefix);
+            bool poses = prefix == "07" || prefix == "10";
+            if (poses) yield return Poses(prefix);
+            if (flow.Two) yield return Melee(attacker, pad, prefix);
             Time.captureDeltaTime = .15f;
+            bool hit = false, ko = false;
             for (int i = 0; i < 3200 && !sim.done; i++)
             {
                 var state = new GamepadState();
-                if (flow.Two && prefix != "09" && sim.phase == "finish" && sim.phaseAt >= 0)
+                if (!hit && sim.phase == "fight" && sim.players[1-attacker].stun == "hit")
+                {
+                    Capture(prefix + "-Treffer");
+                    hit = true;
+                }
+                if (!ko && sim.phase == "ko" && sim.time - sim.phaseAt >= 500)
+                {
+                    Capture(prefix + "-KO");
+                    ko = true;
+                }
+                if (poses && sim.phase == "finish" && sim.phaseAt >= 0)
                     yield return Finish(attacker, pad, prefix);
                 if (sim.phase == "fight")
                 {
@@ -225,6 +330,59 @@ namespace GSG.ConsoleEdition
                 (flow.Two ? flow.BotSteps == 0 && sim.winner == sim.players[attacker].id : flow.BotSteps > 0),
                 $"Ergebnis {sim.winner} {sim.players[0].rounds}:{sim.players[1].rounds}, KI {flow.BotSteps}");
             yield return Shot(prefix + "-Ergebnis");
+        }
+
+        // Dedicated real-time run without screenshots or accelerated steps.
+        public IEnumerator Measure()
+        {
+            Application.runInBackground = true;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            yield return null;
+            a = InputSystem.AddDevice<Gamepad>();
+            yield return Tap(a, South);
+            yield return Tap(a, South);
+            yield return Tap(a, South);
+            yield return AwaitPage(Page.Duel);
+            yield return Tap(a, South);
+            while (flow.Match.phase != "fight") yield return null;
+            var durations = new System.Collections.Generic.List<double>();
+            int moves = 0;
+            double start = Time.realtimeSinceStartupAsDouble, last = start, nextMove = start;
+            while (last - start < 60)
+            {
+                if (flow.Match.done)
+                {
+                    yield return Tap(a, South);
+                    yield return AwaitPage(Page.Duel);
+                    while (flow.Match.phase != "fight") yield return null;
+                    double resume = Time.realtimeSinceStartupAsDouble;
+                    start += resume - last; // exclude loading and the VS screen
+                    last = resume;
+                }
+                var sim = flow.Match;
+                var input = new GamepadState();
+                if (sim.phase == "fight")
+                {
+                    double gap = sim.players[1].x - sim.players[0].x;
+                    if (System.Math.Abs(gap) > 1.2) input.leftStick = Vector2.right * System.Math.Sign(gap);
+                    if (last >= nextMove)
+                    {
+                        input = input.WithButton(moves++ % 3 == 0 ? North : West);
+                        nextMove = last + .44;
+                    }
+                }
+                InputSystem.QueueStateEvent(a, input);
+                yield return null;
+                RenderWorld();
+                double now = Time.realtimeSinceStartupAsDouble;
+                durations.Add((now - last) * 1000);
+                last = now;
+            }
+            durations.Sort();
+            Require(last - start >= 60, $"{world.width}x{world.height} {last-start:F2}s, {moves} Angriffe, " +
+                $"{durations.Count/(last-start):F2} FPS, p95 {durations[durations.Count*95/100]:F2} ms, " +
+                $"max {durations.Last():F2} ms, {durations.Count(d => d > 33.4)} über 33,4 ms");
+            Application.Quit();
         }
     }
 }

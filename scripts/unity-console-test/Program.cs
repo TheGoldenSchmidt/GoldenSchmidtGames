@@ -97,6 +97,27 @@ foreach (bool swap in new[] { false, true })
     for (int i = 0; i < 6; i++) f.Match.Advance();
     Check(f.Match.players[0].queue.Count == 0, "A3 kein Wiederholen bei sechs Schritten");
 }
+{
+    var f = Start(true, true);
+    f.LostFocus();
+    Check(f.Frozen && f.Match.time == 0 && f.Screen == Page.Pause, "A6 Fokusverlust während der Wahl");
+    f.Press(31, Circle);
+    f.Press(31, Right); f.Press(31, Cross); f.Press(8, Cross);
+    Until(f, () => f.Match.phase == "fight");
+    f.Press(8, Options); f.Press(8, Down); f.Press(8, Down); f.Press(8, Cross);
+    f.Press(8, Cross);
+    Check(f.Screen == Page.Pause && f.Pending == Request.None && f.Focus == 2, "A6 Abbruch ist Standard");
+    f.Press(8, Cross); f.Press(8, Down); f.Press(8, Cross);
+    Check(f.TakeRequest() == Request.Start && f.Match == null && !f.Frozen, "A6 bestätigter Neustart");
+    f.Attach(new KombatSim(new[] { "p0", "p1" }, 11));
+    Until(f, () => f.Match.phase == "fight");
+    Check(f.Match.players.All(p => p.faction == "schatten" && p.rounds == 0) && f.Device(0) == 31 &&
+        f.Device(1) == 8 && f.Swap, "A6/A9 Neustart mit denselben Plätzen, Figuren und Fraktionen");
+    f.Disconnect(31); f.Press(8, Circle); f.Press(8, Circle);
+    Check(f.Screen == Page.Missing && f.Frozen, "A7 Abbruch bei fehlendem P1");
+    f.Press(7, Cross); f.Press(7, Cross);
+    Check(f.Screen == Page.Duel && f.Device(0) == 7 && f.Device(1) == 8 && f.Swap, "A7/A9 freier Ersatz für P1");
+}
 foreach (int seat in new[] { 0, 1 })
 foreach (bool timeout in new[] { false, true })
 {

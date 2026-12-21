@@ -139,7 +139,9 @@ namespace GSG.ConsoleEdition
                     Text(board, "GSG", 75, Gold, true);
                     Text(board, "Console Edition", 40, Paper, true).style.marginBottom = 12;
                     Button(board, "Spielen", 0); Button(board, "Beenden", 1);
-                    Box(home, 462, 462, Color.clear).style.backgroundImage = island;
+                    var cover = Box(home, 446, 446, Color.clear, 30);
+                    cover.style.backgroundImage = island;
+                    Outline(cover, Palette.WithAlpha(Gold, .8f), 2);
                     Foot(f.Device(0) < 0 ? $"Controller verbinden und {Cross} drücken" : Nav);
                     break;
                 case Page.Games:
