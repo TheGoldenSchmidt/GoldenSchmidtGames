@@ -225,7 +225,7 @@ namespace GSG
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
-        void OnApplicationFocus(bool focused)
+        protected virtual void OnApplicationFocus(bool focused)
         {
             if (!focused && !Online && (phase == Phase.Play || phase == Phase.Countdown)) Pause();
         }

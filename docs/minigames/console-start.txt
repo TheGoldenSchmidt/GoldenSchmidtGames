@@ -1,0 +1,30 @@
+GSG Console Edition 0.1 für Windows x64
+Golden Kombat · privater Spieltest
+
+1. Das ganze ZIP mit „Alle extrahieren“ entpacken. Alle Dateien zusammenlassen.
+2. Fernseher über HDMI als Bildschirm auswählen und bei Bedarf den Spielmodus aktivieren.
+3. Einen oder zwei Controller per USB oder über die Windows-Bluetooth-Einstellungen verbinden.
+4. Im entpackten Ordner GSGConsole die GSGConsole.exe öffnen. Internet ist zum Spielen nicht erforderlich.
+
+Kreuz bestätigt, Kreis geht zurück. Das erste bestätigende Pad wird P1.
+Steuerkreuz oder linker Stick navigiert. Spielen > Golden Kombat > Gegen Bot oder Zu zweit.
+Links/rechts vertauscht Wikinger Max und TheGoldenSchmidt. Im Modus Zu zweit drückt das zweite Pad Kreuz.
+Beide Plätze wählen mit links/rechts eine Fraktion und bestätigen mit Kreuz. Nach Ablauf der Frist entscheidet der Zufall.
+
+Steuerkreuz / linker Stick   Bewegen, ducken und Angriffsrichtung
+Quadrat                     Angriff
+Dreieck                     Spezial
+Kreuz                       Springen
+Kreis                       Wurf
+R1                          Block halten oder in einer gegnerischen Kombo ausbrechen
+R2                          Super bei voller Leiste
+Options                     Pause, Steuerung & Kombos, Neustart, Spielauswahl
+
+Zwei Rundensiege entscheiden das Duell. Nach dem letzten K. o. erscheint die Eingabe für den Abschluss.
+Revanche behält Figuren und Fraktionen. Über „Fraktionen ändern“ könnt ihr neu wählen.
+Zurück über Spielauswahl und Kreis zum Startbild, dann Beenden bestätigen. Alt+F4 schließt das Fenster.
+
+Bei Verbindungsabbruch am freien Controller Kreuz drücken und Weiter bestätigen.
+Bei Doppelbelegung Controller-Mapper beenden und die Windows-Geräte prüfen.
+Wenn das Spiel auf dem falschen Bildschirm erscheint, das Fenster mit Windows+Umschalt+Pfeiltaste verschieben.
+Fehlende DLL oder Daten? ZIP erneut vollständig in einen leeren Ordner entpacken.

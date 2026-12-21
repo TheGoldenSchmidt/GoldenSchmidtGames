@@ -117,6 +117,10 @@ Im Training übernehmen beide Unity-Szenen die lokalen Schritte direkt. Pause un
 
 ## Bauen und ausliefern
 
+### GSG Console Edition für Windows
+
+Die [lokale Testversion von Golden Kombat](docs/minigames/console-edition.md) verwendet dasselbe Projekt und dieselbe Kampfsimulation. Nur der Einstieg über `ConsoleStart` aktiviert Gamepads und TV-Menüs. Die Smartphone-Vorgaben für die App und die WebGL-Szenenliste bleiben bestehen. Der Windows-Build landet unter `Builds/Console/` und wird weder nach `public/` kopiert noch eingecheckt.
+
 ### Sonnenschmied in den gemeinsamen Build aufnehmen
 
 Im Repository-Stamm mit geschlossenem Projekt, lizenziertem Unity 6000.6.10f1 und WebGL-Modul ausführen. Die GLB ist bereits exportiert. Bei abweichendem Installationsort `UNITY_EDITOR` auf die Editor-Datei setzen. Der erste Befehl prüft ohne Unity die GLB-Kopien und die Szenenliste.

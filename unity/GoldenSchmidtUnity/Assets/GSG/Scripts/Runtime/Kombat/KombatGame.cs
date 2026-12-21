@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using GSG.ConsoleEdition;
 
 namespace GSG.Kombat
 {
@@ -43,16 +44,50 @@ namespace GSG.Kombat
         /// <summary>Whether the own fighter takes input now (as the rules' <c>controlled</c>).</summary>
         bool Controlled => Own != null && (sim.phase == "fight" || (sim.phase == "finish" && sim.winner == Own.id && sim.phaseAt >= 0));
 
+        ConsoleStart console;
+        bool OnTV => console != null;
+
+        protected override void Start()
+        {
+            console = ConsoleStart.Current;
+            if (!OnTV) { base.Start(); return; }
+            var flow = console.Flow;
+            try
+            {
+                ConsoleFlow.Validate(flow.FigureId(0), flow.FigureId(1), id => ConsoleAssets.Require(id));
+                seats = new List<Seat>();
+                for (int i = 0; i < 2; i++)
+                    seats.Add(new Seat { slot = i, index = i, isPlayer = flow.Human(i), figureId = flow.FigureId(i), name = flow.Name(i) });
+                Sfx.Ensure();
+                Fx.Ensure();
+                Setup();
+                flow.Attach(sim);
+                phase = Phase.Play;
+                Sfx.Instance.StartLoops();
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogException(ex);
+                flow.Fail(ex.Message);
+                enabled = false;
+            }
+        }
+
+        protected override void OnApplicationFocus(bool focused)
+        {
+            if (!OnTV) base.OnApplicationFocus(focused);
+        }
+
         protected override void Setup()
         {
-            me = seats.FindIndex(s => s.isPlayer);
+            me = OnTV ? -1 : seats.FindIndex(s => s.isPlayer);
             ids = seats.Select(s => Online ? MatchBridge.Setup.players[s.index].id : "p" + s.index).ToArray();
-            hud.Root.AddToClassList("gsg-root--wide");
+            if (!OnTV) hud.Root.AddToClassList("gsg-root--wide");
             BuildArena();
             BuildCamera();
             NewSim();
             BuildViews();
-            V2 = Online ? MatchBridge.Setup.duelV2 : AppLink.Param("layout") != "legacy";
+            V2 = OnTV || (Online ? MatchBridge.Setup.duelV2 : AppLink.Param("layout") != "legacy");
             BuildHud();
             if (Online) { hud.SetControlsVisible(false); MatchBridge.Register(this); }
         }
@@ -74,7 +109,7 @@ namespace GSG.Kombat
 
         void Update()
         {
-            if (sim == null) return;
+            if (sim == null || (OnTV && console.Flow.Screen != Page.Duel)) return;
             float dt = Time.deltaTime;
             if (Online)
             {
@@ -84,18 +119,23 @@ namespace GSG.Kombat
             }
             else if (phase == Phase.Play)
             {
-                LocalControls();
+                if (!OnTV) LocalControls();
                 acc += dt;
                 int guard = 0;
                 while (acc >= StepTime && !sim.done && guard++ < 6)
                 {
                     acc -= StepTime;
-                    for (int i = 0; i < sim.players.Count; i++) if (i != me) sim.ApplyBot(i, sim.Bot(i));
+                    if (OnTV) console.Flow.StepBot();
+                    else for (int i = 0; i < sim.players.Count; i++) if (i != me) sim.ApplyBot(i, sim.Bot(i));
                     Advance();
                     foreach (var e in sim.events) OnEvent(e.kind, e.text, e.ids.Select(Seat).ToArray(), e.hit);
                     sim.events.Clear();
                 }
-                if (sim.done) Finish();
+                if (sim.done)
+                {
+                    if (OnTV) { phase = Phase.Ended; console.Flow.Result(); }
+                    else Finish();
+                }
             }
             Draw(trainingPaused ? 0f : dt, Mathf.Clamp01(acc / StepTime));
             UpdateHud(dt);
@@ -176,7 +216,7 @@ namespace GSG.Kombat
         void OnEvent(string kind, string text, int[] who, KombatImpact hit)
         {
             int a = who.Length > 0 ? who[0] : -1;
-            bool mine = a >= 0 && a == me;
+            bool mine = a >= 0 && (OnTV || a == me);
             switch (kind)
             {
                 case "hit": case "bighit": case "block": case "parry":
@@ -239,7 +279,7 @@ namespace GSG.Kombat
                     break;
                 case "win":
                     Sfx.Play(a == me || me < 0 ? "fanfare" : "lose", 0.8f);
-                    if (a >= 0 && !(sim.finisher == "fatality" && a != me)) Fx.Confetti(Center(a) + Vector3.up, 40);
+                    if (a >= 0 && (OnTV || !(sim.finisher == "fatality" && a != me))) Fx.Confetti(Center(a) + Vector3.up, 40);
                     break;
             }
         }

@@ -82,6 +82,7 @@ namespace GSG.Kombat
         /// <summary>Our layer of the HUD: under the toasts and dialogs of the shared one.</summary>
         void AddLayer(VisualElement e)
         {
+            if (OnTV) { console.FightLayer.Add(e); return; }
             var toast = hud.Root.Q(className: "gsg-toast");
             int at = toast != null ? hud.Root.IndexOf(toast) : hud.Root.childCount;
             hud.Root.Insert(at, e);
@@ -90,6 +91,16 @@ namespace GSG.Kombat
         void BuildHud()
         {
             titleFont = Resources.Load<Font>("GSG/Fonts/LilitaOne-Regular");
+            if (!OnTV) BuildTouch();
+            BuildPlates();
+            BuildAnnouncer();
+            if (!OnTV) { BuildMovesButton(); BuildPick(); }
+            BuildVs();
+            BuildFinishHint();
+        }
+
+        void BuildTouch()
+        {
             // Same positions for both layouts. The two primary buttons change with the layout,
             // Wurf on the right edge, Super on the bottom edge; joystick or direction keys on the left.
             hud.UseFightControls();
@@ -108,12 +119,6 @@ namespace GSG.Kombat
                 superRing.style.left = superRing.style.top = superRing.style.right = superRing.style.bottom = -7;
                 superRing.generateVisualContent += DrawSuperRing;
             }
-            BuildPlates();
-            BuildAnnouncer();
-            BuildMovesButton();
-            BuildPick();
-            BuildVs();
-            BuildFinishHint();
         }
 
         void DrawSuperRing(MeshGenerationContext ctx)
@@ -137,7 +142,7 @@ namespace GSG.Kombat
             top = Div(null, "kombat-top");
             top.style.position = Position.Absolute;
             // Both sides clear: the pause button on the left, the app's sound and menu buttons on the right.
-            top.style.left = 100; top.style.right = 100; top.style.top = 6;
+            top.style.left = top.style.right = OnTV ? 50 : 100; top.style.top = OnTV ? 27 : 6;
             top.style.flexDirection = FlexDirection.Row; top.style.alignItems = Align.FlexStart;
             AddLayer(top);
             for (int i = 0; i < 2; i++)
@@ -153,17 +158,17 @@ namespace GSG.Kombat
                 plate.emblem.style.width = 18; plate.emblem.style.height = 18;
                 int seat = i;
                 plate.emblem.generateVisualContent += ctx => DrawEmblem(ctx, plates[seat].faction, plates[seat].emblem.contentRect, plates[seat].faction == "schatten" ? Amethyst : Palette.Gold);
-                var seatName = i < seats.Count ? (seats[i].isPlayer ? "Du" : seats[i].name) : "";
-                plate.name = Text(row, seatName, 12, Palette.Paper);
+                var seatName = OnTV ? console.Flow.Label(i) + " · " + seats[i].name : i < seats.Count ? (seats[i].isPlayer ? "Du" : seats[i].name) : "";
+                plate.name = Text(row, seatName, OnTV ? 15 : 12, Palette.Paper);
                 plate.name.style.marginLeft = plate.name.style.marginRight = 5;
-                plate.name.style.whiteSpace = WhiteSpace.NoWrap; plate.name.style.overflow = Overflow.Hidden; plate.name.style.maxWidth = 130;
+                plate.name.style.whiteSpace = WhiteSpace.NoWrap; plate.name.style.overflow = Overflow.Hidden; plate.name.style.maxWidth = OnTV ? 265 : 130;
                 plate.name.style.unityTextOutlineWidth = 1f; plate.name.style.unityTextOutlineColor = Plum;
                 plate.dots = Div(row);
                 plate.dots.style.flexDirection = FlexDirection.Row;
                 // Health: a stone frame, the gold fill (ember when low) and a light trail of the damage that catches up.
                 var bar = Div(plate.root);
                 bar.style.height = 16; bar.style.width = Length.Percent(100); bar.style.marginTop = 2;
-                bar.style.backgroundColor = Plum; Round(bar, 4); Border(bar, 2, i < seats.Count && seats[i].isPlayer ? Palette.Own : Palette.Stone2);
+                bar.style.backgroundColor = Plum; Round(bar, 4); Border(bar, 2, OnTV ? seats[i].Color : i < seats.Count && seats[i].isPlayer ? Palette.Own : Palette.Stone2);
                 bar.style.overflow = Overflow.Hidden;
                 plate.trail = Div(bar);
                 plate.fill = Div(bar);
@@ -260,7 +265,7 @@ namespace GSG.Kombat
             if (left >= 0) clock.text = left.ToString();
             clock.style.color = sim.phase == "fight" && left <= 10 ? Ember : Palette.Gold;
             roundLabel.text = sim.phase == "select" ? "Wahl" : sim.round > 0 ? $"Runde {sim.round}" : "";
-            top.style.display = hud.HasOverlay ? DisplayStyle.None : DisplayStyle.Flex;
+            top.style.display = !OnTV && hud.HasOverlay ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         // ---- announcer and short notes ------------------------------------------------------------
@@ -268,7 +273,7 @@ namespace GSG.Kombat
         void BuildAnnouncer()
         {
             var layer = Div(null, "kombat-announce");
-            layer.style.position = Position.Absolute; layer.style.left = 0; layer.style.right = 0; layer.style.top = 61;
+            layer.style.position = Position.Absolute; layer.style.left = 0; layer.style.right = 0; layer.style.top = OnTV ? 89 : 61;
             layer.style.alignItems = Align.Center;
             AddLayer(layer);
             announce = Text(layer, "", 27, Palette.Paper, true);
@@ -281,7 +286,7 @@ namespace GSG.Kombat
             announceSub.style.marginTop = 6; announceSub.style.unityTextAlign = TextAnchor.MiddleCenter;
             announceSub.style.display = DisplayStyle.None;
             var notes = Div(null, "kombat-note");
-            notes.style.position = Position.Absolute; notes.style.left = 0; notes.style.right = 0; notes.style.top = 76;
+            notes.style.position = Position.Absolute; notes.style.left = 0; notes.style.right = 0; notes.style.top = OnTV ? 96 : 76;
             notes.style.alignItems = Align.Center;
             AddLayer(notes);
             note = Text(notes, "", 18, Palette.Gold, true);
@@ -321,7 +326,7 @@ namespace GSG.Kombat
                     break;
                 case "finish":
                     if (sim.phaseAt < 0) { text = sim.roundEnd == "time" ? "Zeit!" : "K.O."; color = Ember; }
-                    else if (age < 800 && Own?.id != sim.winner) { text = "FINISH IT!"; color = Ember; }
+                    else if (age < 800 && !OnTV && Own?.id != sim.winner) { text = "FINISH IT!"; color = Ember; }
                     break;
                 case "fatality":
                 {
@@ -500,7 +505,8 @@ namespace GSG.Kombat
                 string faction = b.Faction;
                 emblem.generateVisualContent += ctx => DrawEmblem(ctx, faction, emblem.contentRect, garde ? Palette.KombatBronze : Amethyst);
                 Text(half, KombatSim.FactionNames[b.Faction], 30, garde ? Palette.Ink : Palette.Paper, true);
-                Text(half, i < seats.Count ? (seats[i].isPlayer ? "Du" : seats[i].name) : "", 15, garde ? Palette.Ink : Palette.Paper);
+                Text(half, OnTV ? console.Flow.Label(i) + " · " + seats[i].name :
+                    i < seats.Count ? (seats[i].isPlayer ? "Du" : seats[i].name) : "", OnTV ? 21 : 15, garde ? Palette.Ink : Palette.Paper);
                 if (!Fx.Reduced)
                 {
                     float from = i == 0 ? -1f : 1f;
@@ -519,7 +525,7 @@ namespace GSG.Kombat
         void BuildFinishHint()
         {
             finishHint = Div(null, "kombat-finish");
-            finishHint.style.position = Position.Absolute; finishHint.style.left = finishHint.style.right = 8; finishHint.style.top = 63;
+            finishHint.style.position = Position.Absolute; finishHint.style.left = finishHint.style.right = 8; finishHint.style.top = OnTV ? 89 : 63;
             finishHint.style.alignItems = Align.Center;
             var card = Div(finishHint);
             card.style.backgroundColor = Palette.Glass; Round(card, 14); Border(card, 2, Palette.Gold);
@@ -542,7 +548,7 @@ namespace GSG.Kombat
             finishArrows.Clear();
             var def = KombatSim.Fatalities[b.Faction];
             // The winner gets a single line with the sequence, never a second call over it.
-            Text(finishArrows, "FINISH IT!", 14, Ember, true).style.marginRight = 8;
+            Text(finishArrows, OnTV ? console.Flow.Label(b.slot) + " · FINISH IT!" : "FINISH IT!", 14, Ember, true).style.marginRight = 8;
             Text(finishArrows, def.name, 14, Palette.Gold, true).style.marginRight = 8;
             for (int i = 0; i < def.seq.Length; i++)
             {
@@ -555,7 +561,8 @@ namespace GSG.Kombat
                 float angle = d == 3 ? 90f : d == 4 ? -90f : (d == 1) == (b.face == 1) ? 0f : 180f;
                 key.generateVisualContent += ctx => DrawArrow(ctx, key.contentRect, angle, key.userData is bool done && done ? Palette.Ink : Palette.Gold);
             }
-            var button = Text(finishArrows, "+ " + FinishButton(def.button), 15, Palette.Paper, true);
+            var label = OnTV ? ConsoleEdition.PadMap.Label(def.button == "a" ? ConsoleEdition.Key.Square : ConsoleEdition.Key.Triangle) : FinishButton(def.button);
+            var button = Text(finishArrows, "+ " + label, 15, Palette.Paper, true);
             button.style.marginLeft = 8;
             finishFaction = b.Faction;
             lastFace = b.face;
@@ -575,7 +582,7 @@ namespace GSG.Kombat
 
         void UpdateFinishHint()
         {
-            var own = Own;
+            var own = OnTV ? sim.ById(sim.winner) : Own;
             bool on = own != null && sim.phase == "finish" && sim.winner == own.id && sim.phaseAt >= 0;
             finishHint.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             if (!on) return;
@@ -604,7 +611,7 @@ namespace GSG.Kombat
             }
             double dist = opp != null ? System.Math.Abs(opp.x - own.x) : 0;
             bool inRange = dist >= def.min && dist <= def.max;
-            finishRange.text = inRange ? "Abstand passt ✓" : def.range == "nah" ? "Näher heran" : "Mehr Abstand";
+            finishRange.text = inRange ? (OnTV ? "Abstand passt" : "Abstand passt ✓") : def.range == "nah" ? "Näher heran" : "Mehr Abstand";
             finishRange.style.color = inRange ? Palette.TileSafe : Palette.Paper;
         }
 
@@ -615,6 +622,15 @@ namespace GSG.Kombat
             UpdatePlates(dt);
             UpdateAnnouncer();
             UpdateFinishHint();
+            bool showVs = sim.phase == "vs";
+            if (showVs && vsShown < 0f) { FillVs(); vsShown = Time.unscaledTime; }
+            if (!showVs) vsShown = -1f;
+            vs.style.display = showVs && (OnTV || !hud.HasOverlay) ? DisplayStyle.Flex : DisplayStyle.None;
+            if (OnTV)
+            {
+                top.style.display = showVs || sim.phase == "select" ? DisplayStyle.None : DisplayStyle.Flex;
+                return;
+            }
             var own = Own;
             // Faction pick: the cards while the pick runs; the own choice is marked, the other one dims.
             bool picking = sim.phase == "select" && me >= 0 && (phase == Phase.Play || Online);
@@ -632,10 +648,6 @@ namespace GSG.Kombat
                 int left = Mathf.Max(0, Mathf.CeilToInt((float)((KombatSim.SelectMs - (sim.time - sim.phaseAt)) / 1000.0)));
                 pickStatus.text = (other != null && other.faction != "" ? $"Gegenüber: {KombatSim.FactionNames[other.faction]}" : "Dein Gegenüber wählt noch …") + $" · noch {left} s, danach entscheidet der Zufall";
             }
-            bool showVs = sim.phase == "vs";
-            if (showVs && vsShown < 0f) { FillVs(); vsShown = Time.unscaledTime; }
-            if (!showVs) vsShown = -1f;
-            vs.style.display = showVs && !hud.HasOverlay ? DisplayStyle.Flex : DisplayStyle.None;
             // The pick cards and the VS board take the whole frame; the plates come back with the first round.
             top.style.display = (picking || showVs) && !hud.HasOverlay ? DisplayStyle.None : DisplayStyle.Flex;
 
