@@ -48,6 +48,19 @@ Produktion: `npm run build`, danach `npm start`.
 Zwischenstände gemeinsam auf Handys prüfen, bevor sie nach `main` kommen: [separate Testadresse einrichten](DEPLOYMENT.md#zwischenstände-testen-ohne-main).
 Für Browserprüfungen einmal `npx playwright install chromium`; Standardprojekt ist `phone`. Prüfungen und Build-Reihenfolge: [AGENTS.md](AGENTS.md#passende-prüfungen).
 
+## Dateigröße und Builds
+
+`node scripts/check-repo-size.mjs` prüft den Git-Index nach `git add` und läuft auch
+vor `npm run test:rules`. Über 10 MiB pro Datei oder 200 MiB insgesamt gibt es einen
+Hinweis. Die Prüfung meldet fehlende oder überzählige WebGL-Build-Dateien und
+versehentlich vorgemerkte lokale Player als Fehler. Die gemeldete Größe umfasst
+den vorgesehenen Dateistand ohne Git-Historie.
+
+Nur den [aktiven WebGL-Build](UnityGames.md) unter `public/unity/spiele/` halten.
+Lokale Windows-Player und Testpakete in `unity/GoldenSchmidtUnity/Builds/Console/`
+ablegen. Die [Quellen der Figuren](docs/minigames/figuren-rigged.md) lassen sich
+bei Bedarf separat archivieren.
+
 ## Mitarbeiten
 
 Die [Regeln für Zusammenarbeit und Auslieferung](AGENTS.md#zusammenarbeit-und-auslieferung) legen für Menschen und Agenten fest, welche Prüfungen und Freigaben ein PR braucht. `main` ist für die Live-Auslieferung vorgesehen. Richs Arbeitsablauf steht in [seiner Anleitung](src/richs-universe/README.md#zusammenarbeit-über-git). Claude Code lädt dieselben Regeln über `CLAUDE.md`.
