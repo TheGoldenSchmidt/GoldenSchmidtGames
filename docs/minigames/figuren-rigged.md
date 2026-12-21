@@ -6,8 +6,20 @@ Die [Kampfanimationen](kampfanimationen.md) umfassen 42 Bewegungen je Skelett. S
 
 ## Quellen (Quaternius, CC0)
 
-Die Originale liegen in `src/3DModels/` (≈ 257 MB, nur Quelle, wird nicht
-ausgeliefert und nicht gebündelt):
+In `src/3DModels/` liegen die benötigten Quaternius-Quelldaten. Für die Körper und Frisuren
+verwenden die Generatoren glTF mit den zugehörigen Binärdateien, für die Texturen
+`Base Characters/Textures` und für die Animationen die beiden GLBs ohne Root Motion
+(`UAL1_Standard.glb`, `UAL2_Standard.glb`). Der Webserver braucht diese Rohdaten
+nicht im Docker-Build. Die fertigen Web- und Unity-Modelle bleiben im Projekt.
+
+Weitere Exportvarianten wie die UAL-FBX, Root-Motion-Dateien, die Beispielpuppe
+und Frisuren ohne Kopfbindung sind im [vollständigen Quellstand](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/tree/acbcde5c7f9cd124212d1c1c406ffe15ef74f665/src/3DModels)
+wiederzufinden. Bei Bedarf aus einem vollständigen Klon in ein separates Archiv
+exportieren. Vor einer späteren Bereinigung der Git-Historie dieses Archiv extern sichern.
+
+```sh
+git archive --format=zip --output=../GSG-Quaternius-acbcde5.zip acbcde5c7f9cd124212d1c1c406ffe15ef74f665 -- "src/3DModels/Universal*"
+```
 
 | Paket | genutzt |
 | --- | --- |
