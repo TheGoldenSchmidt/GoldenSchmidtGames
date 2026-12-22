@@ -45,3 +45,21 @@ export function duelDir(x: number, y: number, face: 1 | -1): DuelDir {
   if (Math.abs(y) >= Math.abs(x)) return y > .5 ? 3 : y < -.5 ? 4 : 0;
   return x * face > .5 ? 1 : x * face < -.5 ? 2 : 0;
 }
+
+/** A tap without a direction still takes a direction let go at most this many ms earlier (profile „Duell“). */
+export const AIM_MEMORY = 100;
+
+/** The last direction of one thumb; `at` is when it was let go (C#: `CombatKit.AimMemory`). */
+export interface AimMemory { x: number; y: number; at: number; held: boolean }
+export const newAim = (): AimMemory => ({ x: 0, y: 0, at: -Infinity, held: false });
+
+/** Follows the stick: a direction is kept while held, letting go notes the time. */
+export function trackAim(aim: AimMemory, x: number, y: number, now: number) {
+  if (duelDir(x, y, 1)) { aim.x = x; aim.y = y; aim.held = true; }
+  else if (aim.held) { aim.held = false; aim.at = now; }
+}
+
+/** The stick a tap carries: its own direction, else one let go at most `AIM_MEMORY` ms before (two thumbs are rarely exact). */
+export function aimAtTap(aim: AimMemory, x: number, y: number, now: number) {
+  return duelDir(x, y, 1) || aim.held || now - aim.at > AIM_MEMORY ? { x, y } : { x: aim.x, y: aim.y };
+}

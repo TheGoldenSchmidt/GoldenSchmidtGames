@@ -45,6 +45,26 @@ namespace GSG
             return x * face > .5 ? 1 : x * face < -.5 ? 2 : 0;
         }
 
+        /// <summary>A tap without a direction still takes a direction let go at most this many ms earlier (AIM_MEMORY).</summary>
+        public const double AimMemoryMs = 100;
+
+        /// <summary>The last direction of one thumb; <c>at</c> is when it was let go (input.ts: trackAim, aimAtTap).</summary>
+        public sealed class AimMemory
+        {
+            public double x, y, at = double.NegativeInfinity; public bool held;
+
+            /// <summary>Follows the stick: a direction is kept while held, letting go notes the time.</summary>
+            public void Track(double sx, double sy, double now)
+            {
+                if (DuelDir(sx, sy, 1) != 0) { x = sx; y = sy; held = true; }
+                else if (held) { held = false; at = now; }
+            }
+
+            /// <summary>The stick a tap carries: its own direction, else one let go at most AimMemoryMs before.</summary>
+            public (double x, double y) AtTap(double sx, double sy, double now)
+                => DuelDir(sx, sy, 1) != 0 || held || now - at > AimMemoryMs ? (sx, sy) : (x, y);
+        }
+
         /// <summary>Frame windows are half open: active from <paramref name="from"/> up to, not including, <paramref name="to"/> (inWindow).</summary>
         public static bool InWindow(double t, double from, double to) => t >= from && t < to;
 

@@ -45,6 +45,12 @@ export const GK = {
   meterMax: 100, breakerCost: 50, breakerInv: 450,
   downMs: 650, getupMs: 320, landMs: 80,
   throwRange: 1.3, throwAt: 110,
+  /** A throw holds both fighters this long after the grip; the held fighter's throw button frees them. */
+  grabMs: 300,
+  /** An escaped throw pushes both apart; they slide this long. */
+  escapeMs: 260,
+  /** A neutral opener still becomes the move of a direction that comes this many ms after the tap. */
+  lateAim: 50,
   /** Goldschild: a hit inside this window (ms into the move) is caught and countered. */
   parry: [70, 520] as const,
   /** Direction inputs older than this do not count towards a fatality. */
@@ -224,8 +230,8 @@ export const V2_MOVE_LIST: typeof MOVE_LIST = {
   schatten: directionalList("schatten", ["A · →A · A · A", "A · A · A", "↖A · A", "↑A", "↓A / ↙A"])
 };
 
-/** Stun states: hit/block slide on the ground, air = launched, down = knocked down, dizzy = waiting for the finisher, ko/fatal = out. */
-export type Stun = "" | "hit" | "block" | "air" | "down" | "dizzy" | "ko" | "fatal";
+/** Stun states: hit/block slide on the ground, held = in a throw's grip, air = launched, down = knocked down, dizzy = waiting for the finisher, ko/fatal = out. */
+export type Stun = "" | "hit" | "block" | "held" | "air" | "down" | "dizzy" | "ko" | "fatal";
 interface Queued { k: "a" | "b" | "attack" | "jump" | "sp2" | "sp" | "su" | "th" | "bl"; x: number; y: number; at: number }
 
 export interface Kombatant {
@@ -271,6 +277,7 @@ const sign = (v: number): 1 | -1 => v < 0 ? -1 : 1;
 const approach = (v: number, target: number, delta: number) => v < target ? Math.min(target, v + delta) : Math.max(target, v - delta);
 const fighting = (g: KombatGame) => g.phase === "fight" || g.phase === "finish";
 const free = (me: Kombatant) => me.act === "" && me.stun === "";
+const isThrow = (act: Act) => act === "gThrow" || act === "sThrow";
 export const factionOf = (me: Kombatant): Faction => me.faction || "garde";
 export const opponentOf = (g: KombatGame, id: string) => Object.values(g.players).find(o => o.id !== id);
 export const fatalityOf = (me: Kombatant) => FATALITIES[factionOf(me)];
@@ -426,6 +433,9 @@ function slotAct(me: Kombatant, slot: Slot): Act { return actFor(factionOf(me), 
 function handleQueue(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
   const g = s.game;
   me.queue = freshPresses(me.queue, now, GK.buffer);
+  // Throw escape: in a grip the throw button frees both, wherever it waits in the queue.
+  const escape = me.stun === "held" ? me.queue.findIndex(q => q.k === "th") : -1;
+  if (escape >= 0) { me.queue.splice(escape, 1); escapeThrow(s, opp, me, now); }
   while (me.queue.length) {
     const q = me.queue[0], dir = dirOf(q.x, q.y, me.face);
     // Breaker: block tap while taking a combo, paid with half the meter.
@@ -492,6 +502,22 @@ function startPress(s: KombatState, me: Kombatant, opp: Kombatant, q: Queued, di
   startAct(me, slotAct(me, slot), now);
 }
 
+/**
+ * A neutral opener whose direction came a moment after the tap (two thumbs are rarely exact): within
+ * `GK.lateAim` ms and before any hit it becomes the move of that direction, from the same start.
+ * Only with the attack button of the new layout (`hb`); the old A and B buttons keep their move.
+ */
+function lateAim(s: KombatState, me: Kombatant, x: number, y: number, now: number) {
+  if (s.game.controlsVersion !== 2 || me.stun !== "" || now - me.actAt > GK.lateAim || me.hitIds.length) return;
+  const ground = me.ground && me.act === slotAct(me, "S1"), air = !me.ground && me.act === slotAct(me, "JS");
+  const d = ground || air ? attackDirection(x, y, me.face) : 0;
+  if (!d) return;
+  const slot = (ground ? ATTACK_SLOTS : AIR_SLOTS)[d], act = slotAct(me, slot);
+  if (act === me.act) return;
+  me.act = act;
+  if (ground) me.crouch = slot === "DS" || slot === "DT";
+}
+
 function tryFatality(s: KombatState, me: Kombatant, opp: Kombatant, button: "a" | "b", now: number) {
   const def = fatalityOf(me), dist = Math.abs(opp.x - me.x);
   if (button !== def.button || dist < def.min || dist > def.max) return false;
@@ -528,6 +554,8 @@ function moveFighter(s: KombatState, p: MatchPlayer, me: Kombatant, opp: Kombata
   if ((me.stun === "hit" || me.stun === "block") && now >= me.stunUntil) { me.stun = ""; }
   if (me.stun === "down" && now >= me.stunUntil) { me.stun = ""; startAct(me, "getup", now); }
   if (me.stun === "" && !me.act) me.combo = 0;
+  // A grip stops the thrower's move clock until the throw lands or is escaped.
+  if (opp.stun === "held" && isThrow(me.act) && me.fired) me.actAt += h * 1000;
   // Moves end (jump attacks on landing).
   const def = move(me.act);
   if (def && now - me.actAt >= def.ms && !(def.air && !me.ground)) endAct(me);
@@ -542,7 +570,7 @@ function moveFighter(s: KombatState, p: MatchPlayer, me: Kombatant, opp: Kombata
   else me.guard = false;
   if (free(me) && me.ground && Math.abs(opp.x - me.x) > .05) me.face = sign(opp.x - me.x);
 
-  if (controlled) handleQueue(s, me, opp, now);
+  if (controlled) { handleQueue(s, me, opp, now); if (input.hb) lateAim(s, me, input.x, input.y, now); }
   else me.queue = [];
   actEffects(s, me, opp, now);
 
@@ -632,37 +660,68 @@ interface Contact { by: Kombatant; o: Kombatant; h: Hit; dirX: 1 | -1; projectil
 type Touch = Contact | "clash";
 
 /**
- * Throws whose moment came, judged together against the state before any of them (a mutual throw trades;
- * a throw beats a strike of the same sub-step, which it ends before the hits). Only a free or blocking
- * opponent can be grabbed; throws beat blocks and the Goldschild. The Garde throws over the shoulder,
- * the Schattenklan kicks away.
+ * Throws whose moment came, judged together against the state before any of them. Only a free or blocking
+ * opponent can be grabbed; throws beat blocks and the Goldschild, and a throw ends a strike of the same
+ * sub-step before the hits. The grip holds both for `GK.grabMs`, then the throw lands: the Garde throws
+ * over the shoulder, the Schattenklan kicks away. A throw meeting a throw is escaped at once: both grabbed
+ * each other, or the grabbed fighter was starting a throw or had pressed it a moment ago.
  */
 function resolveThrows(s: KombatState, order: MatchPlayer[], now: number) {
-  const g = s.game, grabs: { me: Kombatant; opp: Kombatant; x: number; face: 1 | -1; act: Act; hit: MatchHit }[] = [];
+  const g = s.game;
+  // Grips whose time ran out.
+  for (const p of order) {
+    const held = g.players[p.id];
+    if (!p.gone && held.stun === "held" && now >= held.stunUntil) landThrow(s, opponentOf(g, p.id)!, held, now);
+  }
+  const grabs: { me: Kombatant; opp: Kombatant }[] = [];
   for (const p of order) {
     const me = g.players[p.id];
-    if (p.gone || me.stun === "ko" || me.stun === "fatal" || (me.act !== "gThrow" && me.act !== "sThrow") || me.fired || now - me.actAt < GK.throwAt) continue;
+    if (p.gone || me.stun === "ko" || me.stun === "fatal" || !isThrow(me.act) || me.fired || now - me.actAt < GK.throwAt) continue;
     me.fired = true;
     const opp = opponentOf(g, p.id)!;
     const reach = Math.abs(opp.x - me.x) <= GK.throwRange && opp.ground && Math.abs(opp.y - me.y) < .3;
-    if (reach && !invulnerable(opp, now) && (opp.stun === "" || opp.stun === "block")) grabs.push({
-      me, opp, x: me.x, face: me.face, act: me.act, hit: impact(me, opp, me.act, "heavy", me.x, me.y + 1.15)
-    });
+    if (reach && !invulnerable(opp, now) && (opp.stun === "" || opp.stun === "block")) grabs.push({ me, opp });
   }
-  if (!grabs.length) return;
-  const last = grabs[grabs.length - 1];
-  if (g.training) g.training.last = { at: now, by: last.me.id, o: last.opp.id, act: last.act, body: bodyBox(last.opp), outcome: "Treffer", dmg: last.act === "gThrow" ? 12 : 11 };
-  for (const { me, opp, x, face, act, hit } of grabs) {
-    endAct(opp); opp.queue = []; opp.guard = false; opp.crouch = false;
-    const over = act === "gThrow";
-    if (over) { opp.x = Math.max(GK.arena.x0 + GK.halfW, Math.min(GK.arena.x1 - GK.halfW, x - face * 1.1)); }
-    const dmg = over ? 12 : 11;
-    damage(s, me, opp, dmg, now, act);
-    opp.combo++;
-    opp.ground = false; opp.y = .05; opp.vy = over ? 7 : 6; opp.vx = (over ? -face : face) * (over ? 3 : 5); opp.stun = "air"; opp.juggle = 3;
-    emit(s, "throw", "", [opp.id], hit);
+  for (const { me, opp } of grabs) {
+    const mutual = grabs.some(other => other.me === opp);
+    if (mutual && me.id > opp.id) continue;
+    if (mutual || (isThrow(opp.act) && !opp.fired) || opp.queue.some(q => q.k === "th")) escapeThrow(s, me, opp, now);
+    else grip(s, me, opp, now);
   }
+}
+
+/** The grip: the grabbed fighter is held, nothing else touches either of them until the throw lands or is escaped. */
+function grip(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
+  endAct(opp); opp.queue = []; opp.guard = false; opp.crouch = false; opp.vx = 0; me.vx = 0;
+  opp.stun = "held"; opp.stunUntil = now + GK.grabMs;
+  me.invUntil = opp.invUntil = now + GK.grabMs;
+  emit(s, "grab", "", [opp.id, me.id]);
+}
+
+function landThrow(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
+  const g = s.game, act = me.act;
+  opp.stun = "";
+  if (!fighting(g) || !isThrow(act)) return;
+  const face = me.face, over = act === "gThrow", hit = impact(me, opp, act, "heavy", me.x, me.y + 1.15);
+  if (g.training) g.training.last = { at: now, by: me.id, o: opp.id, act, body: bodyBox(opp), outcome: "Treffer", dmg: over ? 12 : 11 };
+  if (over) opp.x = Math.max(GK.arena.x0 + GK.halfW, Math.min(GK.arena.x1 - GK.halfW, me.x - face * 1.1));
+  damage(s, me, opp, over ? 12 : 11, now, act);
+  opp.combo++;
+  opp.ground = false; opp.y = .05; opp.vy = over ? 7 : 6; opp.vx = (over ? -face : face) * (over ? 3 : 5); opp.stun = "air"; opp.juggle = 3;
+  emit(s, "throw", "", [opp.id], hit);
   checkKo(s, now);
+}
+
+/** An escaped throw: both let go and slide apart; `me` threw, `opp` was grabbed. */
+function escapeThrow(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
+  const g = s.game, hit = impact(me, opp, me.act, "break", me.x, me.y + 1.15), face = me.face;
+  if (g.training) g.training.last = { at: now, by: me.id, o: opp.id, act: me.act, body: bodyBox(opp), outcome: "Gelöst", dmg: 0 };
+  for (const f of [me, opp]) {
+    endAct(f); f.queue = []; f.guard = false; f.crouch = false;
+    f.stun = "block"; f.stunUntil = now + GK.escapeMs; f.invUntil = now;
+  }
+  me.vx = -face * 6; opp.vx = face * 6;
+  emit(s, "escape", "Wurf gelöst", [opp.id, me.id], hit);
 }
 
 /** Collects the active hit boxes touching the opponent; each box hits once per move (`hitIds`), link hits only after a landed one. */
@@ -913,6 +972,8 @@ function chooseMove(s: KombatState, id: string): BotIntent {
   if (g.training) return trainingIntent(s, me, opp, g.training);
   // Breaker when a combo hurts and the meter allows it.
   if (me.stun === "hit" && me.meter >= GK.breakerCost && me.combo >= 3 && roll < .3) return { command: GK_CMD.block, ha: true };
+  // Throw escape after a human-like reaction, in about two of five grips.
+  if (me.stun === "held") return s.time - (me.stunUntil - GK.grabMs) >= 150 && roll < .3 ? { command: GK_CMD.throw } : {};
   if (me.stun === "air" || me.stun === "down") return {};
   const oppDef = move(opp.act), oppT = s.time - opp.actAt;
   // Defence: block a coming attack (crouching against lows), sometimes too late.
@@ -950,6 +1011,8 @@ function chooseMove(s: KombatState, id: string): BotIntent {
   }
   if (!beat) return roll < .2 ? { x: -fwd * .6 } : {};
   if (opp.guard && roll < .35) return { command: GK_CMD.throw };
+  // Now and then a throw at close range, also against a fighter who does not guard.
+  if (dx < GK.throwRange - .1 && roll > .9) return { command: GK_CMD.throw };
   if (roll < .14) return { y: 1, pressB: true };
   if (roll < .22) return { y: 1, pressA: true };
   const plan = BOT_STRINGS[factionOf(me)][salt % 3];
@@ -974,7 +1037,9 @@ function trainingIntent(s: KombatState, me: Kombatant, opp: Kombatant, training:
     return next === "a" ? { pressA: true } : next === "b" ? { pressB: true } : {};
   }
   if (dx > 1.5) return { x: fwd };
-  return (Math.floor(s.time / 50) + hash(me.id)) % 3 === 0 ? { pressA: true } : {};
+  if ((Math.floor(s.time / 50) + hash(me.id)) % 3 !== 0) return {};
+  // Every third opening is a throw, so the throw escape can be practised.
+  return dx < GK.throwRange - .1 && Math.floor(s.time / 600) % 3 === 2 ? { command: GK_CMD.throw } : { pressA: true };
 }
 
 // ---- training (developers) ---------------------------------------------------------------------
