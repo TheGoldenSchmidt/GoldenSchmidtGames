@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, SHOTS, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
-  type Act, type Faction, type KombatGame, type KombatState, type Kombatant, type Move
+  type Act, type Faction, type KombatGame, type KombatState, type Kombatant, type Move, type ShotKind
 } from "../../../shared/matches/goldenKombat";
 import { usesKombatV2 } from "../fightControls";
 import { trainingDirName } from "../fightTraining";
@@ -123,13 +123,15 @@ const ACT_POSE: Partial<Record<Exclude<Act, "">, ActPose>> = {
   gDT: { strike: S.sweep, wind: P.crouch }, gJS: { strike: S.airPunch }, gJT: { strike: S.airKick },
   gThrow: { strike: S.grab, after: S.lift, at: [50, GK.throwAt] }, gTaler: { strike: S.coin, wind: S.coinWind },
   gSturz: { strike: S.rise, wind: S.upperWind }, gSchild: { strike: S.shield, at: GK.parry }, gKonter: { strike: S.cross, at: [90, 260] },
+  gBann: { strike: S.coin, wind: S.coinWind }, gStatue: { strike: S.raise, wind: S.coinWind }, gDive: { strike: S.airKick },
   gSuper: { seq: [S.cross, S.jab, S.upper] },
   sS1: { strike: S.jab }, sS2: { strike: S.cross }, sS3: { strike: S.palm, wind: S.hookWind }, sK2: { strike: S.kick, wind: S.chamber },
   sS4: { strike: S.jab }, sK5: { strike: S.high, wind: S.chamber }, sT1: { strike: S.kick, wind: S.chamber }, sFS: { strike: S.palm },
   sFT: { strike: S.axe, wind: S.axeWind }, sBS: { strike: S.cross }, sBT: { strike: S.kick, wind: S.chamber }, sBT2: { strike: S.axe, wind: S.axeWind },
   sDS: { strike: S.upper, wind: S.upperWind }, sDT: { strike: S.poke, wind: P.crouch }, sJS: { strike: S.airPunch }, sJT: { strike: S.airKick },
   sThrow: { strike: S.grab, after: S.push, at: [50, GK.throwAt] }, sKlinge: { strike: S.blade, wind: S.bladeWind },
-  sSchritt: { strike: S.palm, at: [380, 460] }, sRutsch: { strike: S.slide, wind: P.crouch }, sSuper: { seq: [S.jab, S.kick, S.cross, S.high] },
+  sSchritt: { strike: S.palm, at: [380, 460] }, sRutsch: { strike: S.slide, wind: P.crouch },
+  sKette: { strike: S.blade, wind: S.bladeWind }, sFontaene: { strike: S.cast, wind: P.crouch }, sPort: { strike: S.airKick }, sSuper: { seq: [S.jab, S.kick, S.cross, S.high] },
   breaker: { strike: S.breaker, at: [0, 260] }
 };
 
@@ -454,20 +456,60 @@ function sparkAt(ctx: CanvasRenderingContext2D, x: number, y: number, age: numbe
   ctx.globalAlpha = 1;
 }
 
-function drawShot(ctx: CanvasRenderingContext2D, v: View, kind: "taler" | "klinge", x: number, y: number, dir: number, t: number) {
+function drawShot(ctx: CanvasRenderingContext2D, v: View, kind: ShotKind, x: number, y: number, dir: number, t: number, age: number, fromX: number) {
   const s = v.s, r = SHOTS[kind].r * s, sx = v.X(x), sy = v.Y(y);
+  if (kind === "statue") {
+    // Goldstatue: a small golden guardian on a plinth; fades at the end of its life.
+    ctx.globalAlpha = clamp01((1500 - age) / 200) * clamp01(age / 80 + .3);
+    const base = v.Y(0), top = v.Y(1.75), w = .32 * s, grad = ctx.createLinearGradient(sx - w, 0, sx + w, 0);
+    grad.addColorStop(0, GOLD_LO); grad.addColorStop(.45, GOLD_HI); grad.addColorStop(1, GOLD_LO);
+    ctx.fillStyle = grad; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(sx - w * 1.2, base - .18 * s, w * 2.4, .18 * s, 3); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx - w, base - .18 * s); ctx.lineTo(sx - w * .7, top + .4 * s); ctx.lineTo(sx + w * .7, top + .4 * s); ctx.lineTo(sx + w, base - .18 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx, top + .22 * s, .2 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    factionMark(ctx, "garde", sx, v.Y(1), .1 * s, "#fff8ea");
+    ctx.globalAlpha = 1;
+    return;
+  }
+  if (kind === "fontaene") {
+    // Schattenfontäne: a violet pillar shooting up from the ground under the opponent.
+    const rise = clamp01(age / 90), h = 2.4 * rise * s, w = r * 1.1, base = v.Y(0);
+    const grad = ctx.createLinearGradient(0, base, 0, base - h);
+    grad.addColorStop(0, AME_LO); grad.addColorStop(1, "#d9c6ff00");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.moveTo(sx - w, base); ctx.quadraticCurveTo(sx - w * .3, base - h * .6, sx, base - h); ctx.quadraticCurveTo(sx + w * .3, base - h * .6, sx + w, base); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = AME_HI; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(sx, base, w * 1.2, .1 * s, 0, 0, Math.PI * 2); ctx.stroke();
+    return;
+  }
+  if (kind === "kette") {
+    // Schattenkette: a chain from the thrower's hand to the sickle.
+    ctx.strokeStyle = "#5b5470"; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(v.X(fromX), sy); ctx.lineTo(sx, sy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.save(); ctx.translate(sx, sy); ctx.scale(dir, 1);
+    ctx.fillStyle = AME_HI; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-r * .2, 0); ctx.quadraticCurveTo(r * 1.1, -r * 1.2, r * .2, -r * 1.3); ctx.quadraticCurveTo(r * .7, -r * .6, -r * .2, 0); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    return;
+  }
   for (let i = 1; i <= 3; i++) {
     ctx.globalAlpha = .25 / i;
     ctx.fillStyle = kind === "taler" ? GOLD_HI : AME_LO;
     ctx.beginPath(); ctx.arc(sx - dir * i * r * .9, sy, r * (1 - i * .15), 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  if (kind === "taler") {
+  if (kind === "taler" || kind === "bann") {
     const wobble = Math.max(.25, Math.abs(Math.cos(t / 60))), grad = ctx.createLinearGradient(sx, sy - r, sx, sy + r);
     grad.addColorStop(0, GOLD_HI); grad.addColorStop(1, GOLD_LO);
     ctx.fillStyle = grad; ctx.strokeStyle = INK; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(sx, sy, r * wobble, r, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = "#c9852f"; ctx.beginPath(); ctx.ellipse(sx, sy, r * wobble * .6, r * .6, 0, 0, Math.PI * 2); ctx.stroke();
+    if (kind === "bann") {
+      // Goldbann: a binding ring around the coin.
+      ctx.strokeStyle = GOLD_HI; ctx.lineWidth = 2; ctx.globalAlpha = .7;
+      ctx.beginPath(); ctx.ellipse(sx, sy, r * 1.5, r * .5, t / 300, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
   } else {
     ctx.save(); ctx.translate(sx, sy); ctx.rotate((t / 45) * dir);
     ctx.fillStyle = AME_HI; ctx.strokeStyle = INK; ctx.lineWidth = 2;
@@ -776,6 +818,7 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     }
     let alpha = 1;
     if (me.act === "sSchritt") alpha = t < 260 ? 1 - clamp01(t / 220) : clamp01((t - 260) / 120);
+    if (me.act === "sPort") alpha = t < 150 ? 1 - clamp01(t / 130) : clamp01((t - 150) / 100);
     if (scene && me === loser) {
       if (scene.faction === "garde") {
         if (scene.age >= STATUE_AT) continue;
@@ -818,7 +861,8 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
   // Projectiles.
   for (const shot of g.shots) {
     const b = prev.shots?.find(o => o.id === shot.id), x = b ? lerp(b.x, shot.x, f.alpha) : shot.x;
-    drawShot(ctx, v, shot.kind, x, shot.y, Math.sign(shot.vx) || 1, f.reduced ? 0 : now);
+    const owner = g.players[shot.owner], from = owner ? lerp(prev.players[owner.id]?.x ?? owner.x, owner.x, f.alpha) + owner.face * .5 : x;
+    drawShot(ctx, v, shot.kind, x, shot.y, Math.sign(shot.vx) || owner?.face || 1, f.reduced ? 0 : now, now - shot.born, from);
   }
   drawHitSparks(ctx, s0.events, now, v.X, v.Y, s, f.reduced);
   // Clashes and saved contacts from before the optional hit metadata.

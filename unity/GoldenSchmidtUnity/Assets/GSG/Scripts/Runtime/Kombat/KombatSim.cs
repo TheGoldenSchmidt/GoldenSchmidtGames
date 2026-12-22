@@ -31,11 +31,18 @@ namespace GSG.Kombat
         public string nextA, nextB; public double nextFrom;
         public string name;
         public double[] step, inv, rise;
+        /// <summary>Air specials: dive speed along the facing and vertically; teleport above the opponent at <see cref="port"/> ms (-1: none).</summary>
+        public double[] dive; public double port = -1;
         public bool low, air, special;
         public string shotKind; public double shotAt;
     }
 
-    public sealed class KombatShotDef { public double speed, r, y; public KombatHit hit; }
+    /// <summary>A projectile (SHOTS in the rules). life/arm 0: none; spawn 0: 0.7 m in front; pull -1: no pull.</summary>
+    public sealed class KombatShotDef
+    {
+        public double speed, r, y; public KombatHit hit;
+        public double life, spawn, arm, pull = -1; public bool target;
+    }
 
     public sealed class KombatQueued { public string k; public double x, y, at; }
     public sealed class KombatDirAt { public int d; public double at; }
@@ -369,7 +376,12 @@ namespace GSG.Kombat
                 StartAct(me, SlotAct(me, slot), now);
                 return;
             }
-            if (!me.ground) return;
+            if (!me.ground)
+            {
+                // Spezial in the air: one air action per jump, like a jump attack.
+                if ((q.k == "sp" || q.k == "sp2") && !me.airUsed) { me.airUsed = true; StartAct(me, SlotAct(me, "Air"), now); }
+                return;
+            }
             me.crouch = false;
             if (q.k == "th") { StartAct(me, SlotAct(me, "Throw"), now); return; }
             if (q.k == "su")
@@ -379,10 +391,11 @@ namespace GSG.Kombat
                 Emit("super", "", me.id);
                 return;
             }
-            // Spezial: direction picks one of three.
-            string special = dir == 3 ? "Down" : dir == 2 ? "Back" : "Shot";
-            if (special == "Shot" && shots.Any(shot => shot.owner == me.id)) return;
-            StartAct(me, SlotAct(me, special), now);
+            // Spezial: the direction picks one of five; a projectile only while none of one's own flies.
+            string special = dir == 1 ? "Fwd" : dir == 2 ? "Back" : dir == 3 ? "Down" : dir == 4 ? "Up" : "Shot";
+            string act = SlotAct(me, special);
+            if (MoveOf(act)?.shotKind != null && shots.Any(shot => shot.owner == me.id)) return;
+            StartAct(me, act, now);
         }
 
         bool TryFatality(Kombatant me, Kombatant opp, string button, double now)
@@ -513,8 +526,24 @@ namespace GSG.Kombat
             {
                 me.fired = true;
                 var shot = Shots[def.shotKind];
-                shots.Add(new KombatShot { id = nextId++, kind = def.shotKind, owner = me.id, x = me.x + me.face * .7, y = shot.y, vx = me.face * shot.speed, born = now });
+                double lo = ArenaX0 + .3, hi = ArenaX1 - .3, ahead = me.x + me.face * (shot.spawn > 0 ? shot.spawn : .7);
+                double x = shot.target ? opp.x : shot.speed != 0 ? ahead : Math.Max(lo, Math.Min(hi, ahead));
+                shots.Add(new KombatShot { id = nextId++, kind = def.shotKind, owner = me.id, x = x, y = shot.y, vx = me.face * shot.speed, born = now });
                 Emit("shot", "", me.id);
+            }
+            else if (def.dive != null)
+            {
+                me.fired = true;
+                me.vx = me.face * def.dive[0]; me.vy = def.dive[1];
+            }
+            else if (def.port >= 0 && t >= def.port)
+            {
+                me.fired = true;
+                // Appear above the opponent, a little on one's own side, and drop.
+                int side = Sign(opp.x - me.x); double lo = ArenaX0 + HalfW, hi = ArenaX1 - HalfW;
+                me.x = Math.Max(lo, Math.Min(hi, opp.x - side * .35)); me.y = Math.Max(me.y, 2.6); me.vy = -1; me.vx = 0; me.ground = false;
+                me.face = Sign(opp.x - me.x);
+                Emit("teleport", "", me.id);
             }
             else if (me.act == "sSchritt" && t >= 260)
             {
@@ -644,14 +673,18 @@ namespace GSG.Kombat
             foreach (var shot in list)
             {
                 if (removed.Contains(shot)) continue;
-                if (shot.x < ArenaX0 - .5 || shot.x > ArenaX1 + .5) { removed.Add(shot); continue; }
-                var clash = list.Find(o => o != shot && !removed.Contains(o) && o.owner != shot.owner && Math.Abs(o.x - shot.x) < Shots[o.kind].r + Shots[shot.kind].r);
+                var def = Shots[shot.kind];
+                if (shot.x < ArenaX0 - .5 || shot.x > ArenaX1 + .5 || (def.life > 0 && now - shot.born >= def.life)) { removed.Add(shot); continue; }
+                if (def.arm > 0 && now - shot.born < def.arm) continue;
+                var clash = def.target ? null : list.Find(o => o != shot && !removed.Contains(o) && o.owner != shot.owner && !Shots[o.kind].target && Math.Abs(o.x - shot.x) < Shots[o.kind].r + def.r);
                 if (clash != null) { removed.Add(shot); removed.Add(clash); contacts.Add(new Contact()); continue; }
-                var owner = ById(shot.owner); var o = OpponentOf(shot.owner); var def = Shots[shot.kind];
+                var owner = ById(shot.owner); var o = OpponentOf(shot.owner);
                 if (o != null && owner != null && Fighting && !Invulnerable(o, now) && o.stun != "ko" && o.stun != "fatal" && !(phase == "finish" && o.stun != "dizzy") && Touches(o, shot.x, shot.y, def.r))
                 {
                     removed.Add(shot);
-                    contacts.Add(new Contact { by = owner, o = o, h = def.hit, dirX = Sign(shot.vx), projectile = true, act = owner.act, shot = shot.kind, x = shot.x, y = shot.y });
+                    // A standing shot pushes away from where it stands.
+                    int dirX = shot.vx > 0 ? 1 : shot.vx < 0 ? -1 : o.x >= shot.x ? 1 : -1;
+                    contacts.Add(new Contact { by = owner, o = o, h = def.hit, dirX = dirX, projectile = true, act = owner.act, shot = shot.kind, x = shot.x, y = shot.y });
                 }
             }
             shots = shots.Where(shot => !removed.Contains(shot)).ToList();
@@ -746,6 +779,8 @@ namespace GSG.Kombat
                 {
                     o.stun = "hit"; o.stunUntil = now + h.stun; o.vx = dirX * h.push;
                 }
+                // Schattenkette: the hit pulls the target in front of the thrower.
+                if (c.shot != null && Shots[c.shot].pull >= 0 && o.stun == "hit") o.x = Math.Max(ArenaX0 + HalfW, Math.Min(ArenaX1 - HalfW, by.x + dirX * Shots[c.shot].pull));
                 Emit(dmg >= 10 ? "bighit" : "hit", "", c.impact, o.id);
                 if (c.name != null && o.combo >= 3) Emit("combo", c.name, by.id);
             }
@@ -877,7 +912,7 @@ namespace GSG.Kombat
             var intent = ChooseMove(index);
             var me = players[index];
             if (phase == "finish" && intent.pressB) return new KombatIntent { command = CmdSpecialV2 };
-            if (intent.command == CmdSpecial) { intent.command = CmdSpecialV2; return intent; }
+            if (intent.command == CmdSpecial) { intent.command = CmdSpecialV2; intent.hb = true; return intent; }
             if (intent.pressA || intent.pressB)
             {
                 var def = MoveOf(me.act);
@@ -952,22 +987,26 @@ namespace GSG.Kombat
                     if (next != null && roll < .9) return next == "a" ? new KombatIntent { pressA = true } : new KombatIntent { pressB = true };
                 }
                 // Cancel a landed normal into a special now and then.
-                if (def != null && !def.special && me.landed > 0 && roll > .82 && def.nextA == null && def.nextB == null) return new KombatIntent { command = CmdSpecial, x = fwd };
+                if (def != null && !def.special && me.landed > 0 && roll > .82 && def.nextA == null && def.nextB == null) return roll > .91 ? new KombatIntent { command = CmdSpecial, x = fwd } : new KombatIntent { command = CmdSpecial };
                 return default;
             }
             if (me.stun != "") return default;
             // Presses on the bot's own beat (every 150 ms), walking in between.
-            bool beat = ((long)Math.Floor(time / 50) + Hash(id)) % 3 == 0;
+            bool beat = ((long)Math.Floor(time / 50) + Hash(id)) % 3 == 0, shooting = shots.Any(shot => shot.owner == id);
+            // Jump-in: the air special when above or close to the opponent.
+            if (!me.ground && !me.airUsed && dx < 2.4 && roll > .55) return new KombatIntent { command = CmdSpecial };
             if (me.meter >= MeterMax && dx < 2.2 && beat) return new KombatIntent { command = CmdSuper };
             if (dx > 4.2)
             {
-                if (beat && roll < .18 && !shots.Any(shot => shot.owner == id)) return new KombatIntent { command = CmdSpecial };
+                if (beat && roll < .18 && !shooting) return new KombatIntent { command = CmdSpecial };
+                if (beat && roll < .25 && !shooting) return new KombatIntent { command = CmdSpecial, x = fwd };
                 if (me.Faction == "schatten" && beat && roll > .93) return new KombatIntent { command = CmdSpecial, y = 1 };
                 return new KombatIntent { x = fwd };
             }
             if (dx > 1.5)
             {
                 if (beat && roll < .1) return new KombatIntent { command = CmdSpecial, x = -fwd };
+                if (beat && roll < .15 && !shooting) return new KombatIntent { command = CmdSpecial, y = -1 };
                 if (beat && roll > .92) return new KombatIntent { x = fwd, y = -1 };
                 return new KombatIntent { x = fwd };
             }
