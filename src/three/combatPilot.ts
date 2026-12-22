@@ -3,6 +3,8 @@ import { SceneKit } from "./sceneKit";
 import { characterKit, riggedFigure, type FigureId } from "./riggedFigure";
 import { combatFile } from "./animationStyles";
 import { comboSpacing, type Hit, type Limb, type Spacing } from "./bodyContact";
+import { createFatality, createSlam, type PairSpec } from "./fatality";
+import type { Effect } from "./impactEffects";
 
 /**
  * Stage of the combat animation pilot (docs/minigames/kampfanimationen-pilot.md): the new clips
@@ -10,8 +12,8 @@ import { comboSpacing, type Hit, type Limb, type Spacing } from "./bodyContact";
  * figure gallery. The game packs are baked separately from the selected poses.
  */
 
-/** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end, 3 the moves that still borrow a clip. */
-export type PilotTier = 1 | 2 | 3;
+/** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end, 3 the moves that still borrow a clip, 4 a second go at three attacks, a special attack and a fatality. */
+export type PilotTier = 1 | 2 | 3 | 4;
 /** The pilot pack of a figure's skeleton and stage (next to the existing combat pack, outside the PWA cache). */
 export const pilotFile = (id: FigureId, tier: PilotTier = 1) => combatFile(id)?.replace("combat.", `lab/combat-pilot${tier === 1 ? "" : tier}.`);
 
@@ -27,6 +29,8 @@ export interface PilotFigure {
   rate?: number; loop?: boolean;
   /** Position along the facing axis and direction: 1 faces +Z (to the right in the side view), -1 faces back. */
   z?: number; facing?: 1 | -1;
+  /** Way of the figure per frame of 1/30 s: along its facing and up (m), added to its place (jumps, sinking into the ground). */
+  path?: readonly (readonly number[])[];
   /** Viewport: with `split`, pane 0 shows the old clip and pane 1 the new one. */
   pane?: 0 | 1;
 }
@@ -41,9 +45,13 @@ export interface PilotScene {
    * so each hit just reaches it, and slides back after it (see comboSpacing); its `z` is the fallback.
    */
   spacing?: { attacker: number; target: number; hits: Hit[] };
+  /** Height the camera keeps in view (m), or its course as [time (s), height]; default is a standing figure. */
+  top?: number | [number, number][];
+  /** Ground breaking, drops and the like: `pair` for a fatality of figures 0 and 1, `slam` for a blow into the ground at that time (s). */
+  effects?: { pair: PairSpec } | { slam: number };
 }
 export type PilotCamera = "side" | "mirror" | "angle" | "front";
-export interface PilotView { paused: boolean; speed: number; repeat: boolean; camera: PilotCamera; grid: boolean }
+export interface PilotView { paused: boolean; speed: number; repeat: boolean; camera: PilotCamera; grid: boolean; effects: boolean }
 export type PilotLayout = "single" | "rows" | "cols";
 
 /** A segment of a baked sequence: `clip` from its time `from`, starting at `start` of the sequence and blending in over `blend`. */
@@ -179,17 +187,28 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
 
   const figures = new Map<string, { figure: ReturnType<typeof riggedFigure>; clip?: T.AnimationClip }>();
   let scene: PilotScene | undefined, time = 0, last = performance.now(), frame = 0, sent = 0, ended = false, layout: PilotLayout = "single";
-  let spacing: Spacing | undefined;
+  let spacing: Spacing | undefined, effect: Effect | undefined, posed = 0, sink = 1;
+  const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PATH_FPS = 30, at = (path: NonNullable<PilotFigure["path"]>, t: number, k: number) => {
+    const f = Math.min(path.length - 1, Math.max(0, t * PATH_FPS)), i = Math.floor(f), a = path[i][k], b = path[Math.min(path.length - 1, i + 1)][k];
+    return a + (b - a) * (f - i);
+  };
   const keyOf = (f: PilotFigure) => `${f.pane ?? 0}/${f.id}/${f.color}`;
 
-  /** Samples every figure at the timeline position `t`; the combo target stands where the spacing puts it. */
+  /** Samples every figure at the timeline position `t`; the combo target stands where the spacing puts it. Cloth swings on while time runs forward. */
   function pose(t = time) {
+    const passed = t - posed, dt = passed > 0 && passed < .1 ? passed : 0;
+    posed = t;
     scene?.figures.forEach((f, i) => {
       const entry = figures.get(keyOf(f));
       if (!entry) return;
-      const d = f.clip.duration, at = t * (f.rate ?? 1);
-      const local = f.loop ? at % d : Math.min(at, d);
-      entry.figure.update(0, Math.min(local, d - 1e-4) / d);
+      const d = f.clip.duration, own = t * (f.rate ?? 1);
+      const local = f.loop ? own % d : Math.min(own, d), group = entry.figure.group;
+      if (f.path) {
+        const up = at(f.path, local, 1);
+        group.position.set(0, up < 0 ? up * sink : up, (f.z ?? 0) + (f.facing ?? 1) * at(f.path, local, 0));
+      }
+      entry.figure.update(dt, Math.min(local, d - 1e-4) / d);
       if (spacing && i === scene!.spacing!.target) entry.figure.group.position.z = spacing.target(t);
       if (spacing && i === scene!.spacing!.attacker) entry.figure.group.position.z = spacing.attacker(t);
     });
@@ -202,6 +221,20 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     target.figure.group.position.z = 0; attacker.figure.group.position.z = 0;
     spacing = comboSpacing(plan.hits, t => pose(t), attacker.figure.group, target.figure.group, FIGURE_HEIGHT);
     if (!spacing) target.figure.group.position.z = next.figures[plan.target].z ?? 0;
+  }
+  /** Effects of a special attack or a fatality, measured on the figures as shown. */
+  function dress(next: PilotScene) {
+    sink = 1;
+    const of = (i: number) => figures.get(keyOf(next.figures[i]))?.figure.group, sample = (t: number) => { pose(t); kit.scene.updateMatrixWorld(true); };
+    if (!next.effects) return;
+    if ("slam" in next.effects) { const own = of(next.figures.length - 1); if (own) effect = createSlam(kit.scene, own, next.effects.slam, sample, calm); return; }
+    const spec = next.effects.pair, attacker = of(0), victim = of(1);
+    if (!attacker || !victim) return;
+    // Depths in the loser's path are meant for one hip height; other legs sink as far in proportion.
+    sample((spec.holes.at(-1)! + 200) / 1000);
+    const hips = victim.getObjectByName("Hips") ?? victim.getObjectByName("pelvis");
+    if (hips) sink = (hips.getWorldPosition(new T.Vector3()).y - victim.position.y) / spec.hipHeight;
+    effect = createFatality(kit.scene, attacker, { group: victim, id: next.figures[1].id }, spec, sample, calm);
   }
   function report(force = false) {
     const now = performance.now();
@@ -220,6 +253,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       report();
     }
     pose();
+    if (effect) { kit.scene.updateMatrixWorld(true); effect.update(time); }
     grid.visible = view.grid;
     const { width, height } = host.getBoundingClientRect();
     const split = Boolean(scene?.split), next: PilotLayout = !split ? "single" : width > height * 1.1 ? "cols" : "rows";
@@ -242,6 +276,13 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     frame = requestAnimationFrame(render);
   }
 
+  function topAt() {
+    const top = scene?.top;
+    if (!Array.isArray(top)) return top;
+    let height = top[0][1];
+    for (let i = 1; i < top.length; i++) height += (top[i][1] - top[i - 1][1]) * T.MathUtils.smoothstep(time, top[i - 1][0], top[i][0]);
+    return height;
+  }
   /** Frames the figure height and the action's width along the facing axis from the chosen side. */
   function frameCamera(camera: PilotCamera, aspect: number) {
     const tan = Math.tan(T.MathUtils.degToRad(kit.camera.fov / 2));
@@ -249,16 +290,18 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     const [dx, dz] = DIRECTIONS[camera];
     // Seen from the front the action is narrow, from the side it spans `width`.
     const across = Math.abs(dx) * width + Math.abs(dz) * 1.4;
-    const distance = Math.max(FRAME_HEIGHT / 2 / tan, across / 2 / (tan * aspect)) + .4;
+    const top = topAt(), high = top ? top + .14 : FRAME_HEIGHT, look = top ? (top - .14) / 2 : LOOK_Y;
+    const distance = Math.max(high / 2 / tan, across / 2 / (tan * aspect)) + .4;
     kit.camera.aspect = aspect; kit.camera.updateProjectionMatrix();
-    kit.camera.position.set(dx * distance, LOOK_Y + .12, center + dz * distance);
-    kit.camera.lookAt(0, LOOK_Y, center);
+    kit.camera.position.set(dx * distance, look + .12, center + dz * distance);
+    kit.camera.lookAt(0, look, center);
   }
 
   frame = requestAnimationFrame(render);
   return {
     /** Shows a scene from the start of its timeline; figures of the previous scene are reused where they stay. */
     show(next: PilotScene) {
+      effect?.dispose(); effect = undefined;
       const wanted = new Set(next.figures.map(keyOf));
       for (const [key, entry] of figures) if (!wanted.has(key)) { kit.scene.remove(entry.figure.group); entry.figure.dispose(); figures.delete(key); }
       for (const f of next.figures) {
@@ -266,6 +309,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
         if (!entry) {
           entry = { figure: riggedFigure(characterKit(), f.id, 0, f.color, FIGURE_HEIGHT) };
           entry.figure.group.traverse(o => { if ((o as T.Mesh).isMesh) o.castShadow = true; });
+          entry.figure.group.userData.floor = 0;
           figures.set(keyOf(f), entry); kit.scene.add(entry.figure.group);
         }
         if (entry.clip !== f.clip) { entry.figure.preview(f.clip); entry.clip = f.clip; }
@@ -274,6 +318,11 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       }
       scene = next; time = 0; ended = false;
       space(next);
+      if (read().effects) {
+        for (const entry of figures.values()) entry.figure.group.userData.measuring = true;
+        dress(next);
+        for (const entry of figures.values()) entry.figure.group.userData.measuring = false;
+      }
       host.dataset.figures = next.figures.map(f => `${f.id}:${f.clip.name}`).join(" ");
       if (spacing) host.dataset.spacing = spacing.hits.map(h => (h.target - h.attacker).toFixed(3)).join(" "); else delete host.dataset.spacing;
       pose(); report(true);
@@ -285,7 +334,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       pose(); report(true);
     },
     dispose() {
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(frame); effect?.dispose();
       for (const entry of figures.values()) entry.figure.dispose();
       figures.clear(); kit.dispose();
       for (const name of ["figures", "layout", "spacing"]) delete host.dataset[name];

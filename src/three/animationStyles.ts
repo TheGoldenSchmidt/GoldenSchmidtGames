@@ -1,5 +1,5 @@
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { FIGURE_SPECS, withStand, type ClipSet, type FigureId } from "./riggedFigure";
+import { FIGURE_SPECS, FORGE_FIGURES, withStand, type ClipSet, type FigureId } from "./riggedFigure";
 
 /**
  * Animation styles of a prototype figure, compared in the developer gallery. The first one is
@@ -60,5 +60,5 @@ export function loadClipUrl(file: string, style?: AnimationStyle): Promise<ClipS
 /** Only rigs for which we have a combat pack. Never bind Max tracks to an A-pose draft. */
 export function combatFile(id: FigureId) {
   if (FIGURE_SPECS[id].kind !== "own") return "combat.kit.glb";
-  if (id === "rig_max" || id === "rig_sonnenschmied" || id === "lab_max_claude" || id === "lab_max_q") return "combat.max.glb";
+  if (id === "rig_max" || id === "rig_sonnenschmied" || id === "lab_max_claude" || id === "lab_max_q" || (FORGE_FIGURES as readonly FigureId[]).includes(id)) return "combat.max.glb";
 }

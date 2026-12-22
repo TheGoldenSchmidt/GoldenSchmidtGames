@@ -4,6 +4,7 @@ import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "t
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ADMIN_CHARACTERS, isAdminCharacter, isRiggedCharacter, RIGGED_CHARACTERS, type RiggedCharacterId } from "../../shared/characters";
+import { clothChains } from "./clothChains";
 import { clothing, clothSurface, type Garment } from "./garments";
 
 /**
@@ -54,9 +55,10 @@ interface Built { kind: "robot" | "monster" }
  * Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png,
  * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares,
  * `rig` describes an own rig in one line; `parts` names pieces taken from elsewhere, with their licence.
- * `textured`: its own materials and textures inside the file (no palette).
+ * `textured`: its own materials and textures inside the file (no palette). `tint`: its material of that name
+ * takes the player colour.
  */
-interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string; textured?: boolean }
+interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string; textured?: boolean; tint?: boolean }
 type Spec = Human | Built | Own;
 
 export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
@@ -90,6 +92,10 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
  * Files in models/lab/, not precached.
  */
 export const LAB_FIGURES = [
+  { id: "lab_schmidt_forge", name: "TheGoldenSchmidt (Claude)" },
+  { id: "lab_max_forge", name: "Wikinger Max (Claude, neu)" },
+  { id: "lab_lil_forge", name: "Lil Schmidt (Claude)" },
+  { id: "lab_kroesus", name: "Krösus" },
   { id: "lab_max_claude", name: "Wikinger Max (Claude)" },
   { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" },
   ...ADMIN_CHARACTERS
@@ -97,10 +103,20 @@ export const LAB_FIGURES = [
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
+/** Figures of the forge (scripts/assets/forge): modelled in Python with Blender, painted from baked maps, on Max' skeleton. */
+export const FORGE_FIGURES: readonly LabFigureId[] = ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus"];
 /** Design variants only admins see, in the gallery (developers do not) and in the figure choice. */
 export const ADMIN_ONLY: readonly LabFigureId[] = ADMIN_CHARACTERS.map(c => c.id);
+const FORGE_HEAD = "Kopf nach Universal Base Characters von Quaternius (CC0), umgeformt; Körper, Kleidung und Texturen eigene Formen";
 export const FIGURE_SPECS: Record<FigureId, Spec> = {
   ...RIGGED_SPECS,
+  // The forge figures stand on Max' skeleton, so all clips for it fit; a cape hangs on bone chains of its own (`clothChains`).
+  lab_schmidt_forge: { kind: "own", file: "lab/schmidt_forge", source: "scripts/assets/forge/schmidt.py", by: "Claude", textured: true,
+    rig: "Skelett von Wikinger Max plus Schulterplatte und zwölf Umhangknochen", parts: FORGE_HEAD },
+  lab_max_forge: { kind: "own", file: "lab/wikinger_forge", source: "scripts/assets/forge/wikinger.py", by: "Claude", textured: true, skeleton: "Wikinger Max", parts: FORGE_HEAD },
+  lab_lil_forge: { kind: "own", file: "lab/lil_forge", source: "scripts/assets/forge/lil.py", by: "Claude", textured: true, tint: true, skeleton: "Wikinger Max", parts: FORGE_HEAD },
+  lab_kroesus: { kind: "own", file: "lab/kroesus", source: "scripts/assets/forge/kroesus.py", by: "Claude", textured: true,
+    rig: "Skelett von Wikinger Max plus Schulterplatte und zwölf Umhangknochen", parts: FORGE_HEAD },
   // Viking Max modelled independently from the photo by Claude, on the rig of rig_max (same clips).
   lab_max_claude: { kind: "own", file: "lab/max_claude", source: "scripts/assets/build-max-claude.mjs", by: "Claude", skeleton: "Wikinger Max" },
   // The same, but with the head of Quaternius' base character, reshaped and repainted after the photos.
@@ -800,8 +816,8 @@ function buildParts(kit: CharacterKit, kind: Built["kind"], player: number, mate
   return { model, pelvis };
 }
 
-/** Own model: a copy of the loaded scene with the shared palette materials (fixed colours), or the file's own ones (`textured`); `face` sets its expression. */
-function buildOwn(own: OwnModel, spec: Own) {
+/** Own model: a copy of the loaded scene with the shared palette materials (fixed colours), or the file's own ones (`textured`, with a material `tint` in the player colour); `face` sets its expression. */
+function buildOwn(own: OwnModel, spec: Own, color: number, materials: T.Material[]) {
   const model = cloneSkinned(own.scene) as T.Object3D;
   // SkeletonUtils clones a skeleton for each mesh. Parts using the same skin can upload
   // one bone texture per character. Separate instances still have independent poses.
@@ -813,6 +829,10 @@ function buildOwn(own: OwnModel, spec: Own) {
       const skin = mesh.skeleton, shared = skins.get(skin.boneInverses);
       if (shared && shared.bones.length === skin.bones.length && shared.bones.every((b, i) => b === skin.bones[i])) mesh.skeleton = shared;
       else skins.set(skin.boneInverses, skin);
+    }
+    if (spec.tint && (mesh.material as T.Material).name === "tint") {
+      const material = (mesh.material as T.MeshStandardMaterial).clone();
+      material.color.set(color); materials.push(material); mesh.material = material;
     }
     if (!own.textured) mesh.material = own.materials[(mesh.material as T.Material).name] ?? own.materials.fabric;
     mesh.castShadow = true; mesh.frustumCulled = false;
@@ -883,7 +903,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
   if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = FIGURE_SPECS[id]; }
   const group = new T.Group(), materials: T.Material[] = [], textures: T.Texture[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
-  const { model, pelvis } = own ? buildOwn(own, spec as Own) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
+  const { model, pelvis } = own ? buildOwn(own, spec as Own, color, materials) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
   mergeStatic(model);
   group.add(model); group.userData.characterId = id;
   // Own models with looks start with the first of each.
@@ -918,7 +938,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   if (measure !== loopAction("idle")) { measure.stop(); mixer.uncacheAction(measure.getClip()); }
   loopAction("idle").play(); mark();
   // Breasts swing along (decoration: rigid with reduced motion, the body animation stays); helper bones follow always.
-  const springs = reducedMotion() ? undefined : breastSprings(model), follow = followers(model);
+  const springs = reducedMotion() ? undefined : breastSprings(model), follow = followers(model), cloth = clothChains(model, { calm: reducedMotion() });
 
   const fadeTo = (next: T.AnimationAction, from?: T.AnimationAction) => { next.reset().setEffectiveWeight(1).fadeIn(FADE).play(); if (from && from !== next) from.fadeOut(FADE); };
   mixer.addEventListener("finished", event => {
@@ -970,7 +990,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
         mixer.clipAction(previewClip).time = phase * previewClip.duration;
         mixer.update(0);
       } else mixer.update(dt);
-      follow?.(); springs?.(dt);
+      follow?.(); springs?.(dt); cloth?.(dt);
     },
     setLook(choice) { look?.(choice); },
     dispose() { mixer.stopAllAction(); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); }

@@ -11,9 +11,11 @@
  * the packs also carry the stage-1 clips the sequences and checks need (`support`).
  * Stage 3 (combat-pilot3-poses.mjs, --stage=3): combat-pilot3.{kit,max}.glb and combatPilot3.json,
  * the moves that still borrow another clip in the games.
+ * Stage 4 (combat-pilot4-poses.mjs, --stage=4): combat-pilot4.{kit,max}.glb and combatPilot4.json,
+ * second versions of three stage-1 clips, a special and a fatality for two figures (`path`, `pairs`).
  *
  * --codex selects only the alternative poses and writes separate lab packs and catalogues.
- * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2|3] [--probe] [--only=id,id]
+ * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2|3|4] [--probe] [--only=id,id]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
@@ -24,6 +26,8 @@ import { bakeCombat, FPS } from "./bake-combat.mjs";
 import { CATEGORIES, COMBOS, PILOT } from "./combat-pilot-poses.mjs";
 import { CATEGORIES as CATEGORIES2, SEQUENCES, STAGE2, SUPPORT } from "./combat-pilot2-poses.mjs";
 import { CATEGORIES as CATEGORIES3, SEQUENCES as SEQUENCES3, STAGE3, SUPPORT as SUPPORT3 } from "./combat-pilot3-poses.mjs";
+import { CATEGORIES as CATEGORIES4, PAIRS, SEQUENCES as SEQUENCES4, STAGE4, SUPPORT as SUPPORT4 } from "./combat-pilot4-poses.mjs";
+import { EASE } from "./combat-pilot-timeline.mjs";
 
 globalThis.self = globalThis;
 globalThis.FileReader = class { async readAsArrayBuffer(blob) { this.result = await blob.arrayBuffer(); this.onloadend(); } };
@@ -34,7 +38,8 @@ const stage = Number(args.find(a => a.startsWith("--stage="))?.slice(8) ?? 1);
 const STAGES = {
   1: { clips: PILOT, support: [], categories: CATEGORIES, combos: COMBOS, pack: "combat-pilot", catalogue: "combatPilot.json", poses: "combat-pilot-poses.mjs" },
   2: { clips: STAGE2, support: SUPPORT, categories: CATEGORIES2, combos: SEQUENCES, pack: "combat-pilot2", catalogue: "combatPilot2.json", poses: "combat-pilot2-poses.mjs" },
-  3: { clips: STAGE3, support: SUPPORT3, categories: CATEGORIES3, combos: SEQUENCES3, pack: "combat-pilot3", catalogue: "combatPilot3.json", poses: "combat-pilot3-poses.mjs" }
+  3: { clips: STAGE3, support: SUPPORT3, categories: CATEGORIES3, combos: SEQUENCES3, pack: "combat-pilot3", catalogue: "combatPilot3.json", poses: "combat-pilot3-poses.mjs" },
+  4: { clips: STAGE4, support: SUPPORT4, categories: CATEGORIES4, combos: SEQUENCES4, pairs: PAIRS, pack: "combat-pilot4", catalogue: "combatPilot4.json", poses: "combat-pilot4-poses.mjs" }
 };
 const base = STAGES[stage];
 if (!base) throw new Error(`Unbekannte Stufe ${stage}`);
@@ -44,6 +49,8 @@ const S = codex ? {
   pack: base.pack + "-codex", catalogue: base.catalogue.replace(".json", "Codex.json"), poses: base.poses
 } : base;
 const ALL = [...S.clips, ...S.support.map(id => PILOT.find(e => e.id === id))];
+
+const ms = t => Math.round(t * 1000);
 
 const kit = await load("public/models/anims.glb");
 const fist = (await load("src/3DModels/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb")).animations.find(c => c.name === "Punch_Cross");
@@ -70,6 +77,16 @@ if (probe) {
   }
 }
 
+/** Root path of a clip, one [z, y] in metres per frame, from its keys [t, z, y, ease]. */
+function pathOf(keys, duration) {
+  return Array.from({ length: Math.round(duration * FPS) + 1 }, (_, f) => {
+    const t = Math.min(f / FPS, keys.at(-1)[0]), i = Math.max(1, keys.findIndex(k => k[0] >= t - 1e-6)), [a, b] = [keys[i - 1], keys[i]];
+    const u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))), e = EASE[b[3] ?? "linear"](u);
+    // Forward at an even pace, up and down with the easing: a leap draws a parabola.
+    return [a[1] + (b[1] - a[1]) * (b[2] === a[2] ? e : u), a[2] + (b[2] - a[2]) * e].map(v => Math.round(v * 1000) / 1000 + 0);
+  });
+}
+
 async function write(file, scene, clips) {
   const glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations: clips });
   writeFileSync(`public/models/lab/${file}`, Buffer.from(glb));
@@ -89,11 +106,14 @@ if (!only) {
       for (const v of Object.values(markers).flat()) if (v.ms < 0 || v.ms > Math.round(duration * 1000)) throw new Error(`Marke außerhalb: ${e.id}`);
       return { id: e.id, name: e.name, category: e.category, status: e.status, old: e.old, version: e.status === "behalten" ? 1 : 2,
         ms: Math.round(duration * 1000), loop: Boolean(e.loop), start: e.start, end: e.end, limb: e.limb, source: e.source ?? `Eigene Posen (${S.poses})`,
-        note: e.note ?? "", markers, chain: e.chain ? { out: at(e.chain.out), in: at(e.chain.in) } : undefined };
+        ...(e.oldStage ? { oldStage: e.oldStage } : {}), ...(e.path ? { path: pathOf(e.path, duration) } : {}), ...(e.ground ? { ground: true } : {}), note: e.note ?? "", markers, chain: e.chain ? { out: at(e.chain.out), in: at(e.chain.in) } : undefined };
     }),
     combos: S.combos,
-    ...(S.support.length ? { support: S.support } : {})
+    ...(S.support.length ? { support: S.support } : {}),
+    ...(S.pairs ? { pairs: S.pairs.map(p => ({ ...p, holes: p.holes.map(ms), headOff: ms(p.headOff), headCaught: ms(p.headCaught) })) } : {})
   };
-  writeFileSync(`src/figures/${S.catalogue}`, JSON.stringify(catalogue, null, 2) + "\n");
+  // Paths stay one line per clip.
+  const text = JSON.stringify(catalogue, null, 2).replace(/"path": \[[^"]*?\n {6}\]/g, block => block.replace(/\s+/g, " "));
+  writeFileSync(`src/figures/${S.catalogue}`, text + "\n");
   console.log(`src/figures/${S.catalogue}`, catalogue.clips.length, "Einträge,", catalogue.combos.length, "Kombos");
 }

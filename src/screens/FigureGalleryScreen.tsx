@@ -48,7 +48,7 @@ function construction(id: FigureId): [string, string][] {
   const spec = FIGURE_SPECS[id];
   if (spec.kind === "own") return [
     ["Grundlage", spec.skeleton ? `Eigenes Modell auf dem Skelett von ${spec.skeleton}, dieselben Animationen` : spec.rig ? `Eigenes Modell: ${spec.rig}` : "Eigenes Modell mit eigenem Skelett und eigenen Animationen"],
-    ["Farben", spec.textured ? "Eigene Materialien und Texturen aus der Datei, keine Spielerfarbe" : "Feste Farbpalette, keine Spielerfarbe"],
+    ["Farben", spec.tint ? "Eigene Texturen aus der Datei, Akzente in Spielerfarbe" : spec.textured ? "Eigene Materialien und Texturen aus der Datei, keine Spielerfarbe" : "Feste Farbpalette, keine Spielerfarbe"],
     ["Herkunft", `Eigener Entwurf${spec.by ? ` von ${spec.by}` : ""}${spec.parts ? `; ${spec.parts}` : ""}. Quelle ${spec.source}`],
     ...(isLabFigure(id) ? [["Verwendung", ADMIN_ONLY.includes(id) ? "Nur für Admins: in dieser Galerie und in der Figurenwahl der Spiele, auch in Unity" : "Nur in dieser Galerie, im Spiel nicht wählbar"] as [string, string]] : [])
   ];
