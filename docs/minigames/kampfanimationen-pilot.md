@@ -6,18 +6,20 @@
 
 **[Stufe 3](#stufe-3-bisher-geliehene-züge)** (7 Clips, seit U4a im Spiel): Züge, für die beide Spiele vorher einen fremden Clip abspielten.
 
-**[Stufe 4](#stufe-4-zweite-fassungen-spezialattacke-und-fatality)** (6 Clips, **Entwurf, nicht im Spiel**): zweite Fassungen von drei Clips aus Stufe 1, eine Spezialattacke und eine Fatality für zwei Figuren.
+**[Stufe 4](#stufe-4-zweite-fassungen-spezialattacke-und-fatality)** (6 Clips): zweite Fassungen von drei Clips aus Stufe 1, die Stufe 5 ins Spiel übernimmt. Spezialattacke und Fatality sind **Entwürfe, nicht im Spiel**.
+
+**[Stufe 5](#stufe-5-haltung-schläge-und-würfe-des-spiels)** (12 Clips): die Fassung, die das Spiel lädt, mit neuer Kampfhaltung, sauberen Schlägen und Würfen mit gemeinsamem Griff. **[The Hot Mili](#the-hot-mili-eigene-haltung-und-schläge)** hat alle Kampfclips in eigener Haltung, zwölf davon als eigene Bewegungen. Beides läuft im Web; der Unity-Quellcode ist fertig, der WebGL-Build steht aus.
 
 Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Die Spielansichten verwenden gemeinsame Kampfpakete.
 
-**Abnahme:** TheGoldenSchmidt hat Stufe 1, 2 und 3 zur Übernahme ins Spiel freigegeben, Stufe 4 wartet auf die Bewertung; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
+**Abnahme:** TheGoldenSchmidt hat Stufe 1, 2 und 3 zur Übernahme ins Spiel freigegeben und Stufe 5 sowie Milis Clips fürs Spiel beauftragt; Meteorhammer und Fatality warten auf die Bewertung; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
 
 ## Vorschau öffnen
 
 Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Pilotdateien laden erst dort.
 
-- **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1* bis *Stufe 4*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl. Stufe 3 hat keine Codex-Varianten; der Vergleich *Bisher* zeigt dort den Clip, den das Spiel vorher auslieh. Stufe 4 vergleicht mit der Fassung aus Stufe 1.
-- **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt), davor die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren); diese laden erst beim Antippen. Zur Fatality wählt *Gegner* die zweite Figur.
+- **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1* bis *Stufe 5*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl. Stufe 3 hat keine Codex-Varianten; der Vergleich *Bisher* zeigt dort den Clip, den das Spiel vorher auslieh. Die Stufen 4 und 5 vergleichen mit der Fassung aus der Stufe, die sie ersetzen. Mit The Hot Mili (nur Admins) zeigt die Karte statt der Stufen ihre eigenen Clips.
+- **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt), davor die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren); diese laden erst beim Antippen. Zur Fatality und zu den Würfen wählt *Gegner* die zweite Figur.
 - **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
 - **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1×, 80 % und ¼×.
 - **Kamera:** standardmäßig die Spielperspektive von der Seite, außerdem Gegenseite, schräg und vorne.
@@ -249,7 +251,7 @@ Trefferfenster und Dauern stammen aus den Regelmodulen (nur gelesen): `jabRun` 1
 
 ## Stufe 4: zweite Fassungen, Spezialattacke und Fatality
 
-Entwurf zur Bewertung; Spiele, Trefferfenster und Zugtabellen sind unverändert. Spalten wie in Stufe 1.
+Haken, Aufwärtshaken und Körpercheck stehen über Stufe 5 im Spiel, Meteorhammer und Fatality sind Entwürfe zur Bewertung. Trefferfenster und Zugtabellen sind unverändert. Spalten wie in Stufe 1.
 
 | Clip | Kennung | Stufe 1 | Neu | Start → Ende | Kontakt | Kette |
 | --- | --- | ---: | ---: | --- | ---: | --- |
@@ -262,11 +264,11 @@ Entwurf zur Bewertung; Spiele, Trefferfenster und Zugtabellen sind unverändert.
 
 **Warum diese drei:** Sie waren aus der Spielperspektive am schwächsten zu lesen. Gemessen am Kit-Skelett (Max ähnlich):
 
-- **Aufwärtshaken:** Die Faust blieb auf Kinnhöhe, der Arm gebeugt, beide Füße standen. Jetzt geht sie durch das Kinn nach oben und endet 0,31 statt 0,12 Kopfhöhen über dem Kopf (Codex-Fassung im Spiel: 0,13); vorderer Fuß auf den Zehen, hinteres Knie zieht hoch. Der Kontakt liegt ein Bild früher und damit im Trefferfenster von `up` (125–250 ms).
-- **Haken:** Der Rumpf drehte, die Faust blieb vor dem Gesicht. Jetzt lädt der Ellenbogen hinter dem Körper, und die Schultern drehen über 177° statt 89° (Codex-Fassung im Spiel: 105°).
+- **Aufwärtshaken:** Die Faust blieb auf Kinnhöhe, der Arm gebeugt, beide Füße standen. Jetzt geht sie durch das Kinn nach oben und endet 0,31 statt 0,12 Kopfhöhen über dem Kopf (vorherige Spielfassung von Codex: 0,13); vorderer Fuß auf den Zehen, hinteres Knie zieht hoch. Der Kontakt liegt ein Bild früher und damit im Trefferfenster von `up` (125–250 ms).
+- **Haken:** Der Rumpf drehte, die Faust blieb vor dem Gesicht. Jetzt lädt der Ellenbogen hinter dem Körper, und die Schultern drehen über 177° statt 89° (vorherige Spielfassung: 105°).
 - **Körpercheck:** Brust und Kinn voran, die Arme hinter dem Rücken. Jetzt trifft die Schulter: Der Oberkörper steht im Kontakt 113° statt 4° quer, in tiefem, breitem Stand.
 
-Dauer, Kettenpunkte und Übergangsposen gleichen Stufe 1, die Clips lassen sich also einzeln austauschen. Das Spiel nutzt für `uppercut` und `hook` die Codex-Fassungen; sie sind 33 und 66 ms länger, `build-fight-anims.mjs` schreibt die Marken beim Tausch neu.
+Dauer, Kettenpunkte und Übergangsposen gleichen Stufe 1, die Clips lassen sich also einzeln austauschen.
 
 **Meteorhammer** (Spezialattacke): Sprung, Überschlag vorwärts, dann schlagen beide Fäuste mit dem Knie am Boden ein. Die Wurzel wandert 92 cm vor und bis 74 cm hoch.
 
@@ -276,15 +278,55 @@ Dauer, Kettenpunkte und Übergangsposen gleichen Stufe 1, die Clips lassen sich 
 - **`pairs`**: Abstand der beiden Figuren, Zeitpunkte der Bodentreffer, des Abtrennens und des Fangens, dazu `contacts`: welche Hand wann welchen Körperteil trifft (für [Feste Körper](#feste-körper)). `hipHeight` skaliert die Tiefe im Boden auf die Hüfthöhe des Verlierers.
 - **Effekte** berechnet die Vorschau aus der Zeitleiste, sie laufen deshalb auch rückwärts und in Einzelbildern: `src/three/fatality.ts` (Ablauf), `severedHead.ts` (trennt die Kopfdreiecke zur Laufzeit ab und schließt beide Schnitte), `impactEffects.ts` (Krater, Tropfen, Feuerschweif). Krösus verliert flüssiges Gold, Bolt Öl, Glubschi Schleim. Bei reduzierter Bewegung entfallen Schweif und die meisten Tropfen.
 
+## Stufe 5: Haltung, Schläge und Würfe des Spiels
+
+Grundlage der Spielpakete. Zwölf Clips sind neu gezeichnet oder aus Stufe 4 übernommen, alle übrigen behalten ihre Bewegung und bekommen die neue Haltung. Trefferfenster und Zugtabellen sind unverändert.
+
+| Clip | Kennung | Dauer | Start → Ende | Kontakt | Kette | Was sich ändert |
+| --- | --- | ---: | --- | ---: | --- | --- |
+| Kampfhaltung | `fightIdle` | 1.000 | GUARD, Schleife | — | — | Hintere Faust neben dem Kinn, Ellenbogen vor den Rippen; vorher lag der rechte Unterarm bei zehn von zwölf Figuren im Rumpf |
+| Aufladen | `charge` | 800 | CHARGE, Schleife | — | — | Gespannter Bogen: Zielarm vorn, Faust hinter dem Ohr, der Körper schraubt sich ein und zittert (Weg der Gelenke 23 statt 8 cm) |
+| Gerade | `cross` | 567 | GUARD → GUARD | 167 | 33 / 233 | Hüfte, Rumpf, Faust nacheinander; Deckungshand an der Wange statt 9 cm in den Rippen |
+| Rempler | `shoulder` | 667 | GUARD → GUARD | 267 | 33 / 500 | Ellenbogen und Schulter als Rammbock, der Körper dreht sich quer |
+| Superschlag | `superPunch` | 767 | GUARD → GUARD | 367 | 200 / 633 | Der Bogen schnellt los, die vordere Faust reißt als Gegengewicht zurück |
+| Aufwärtshaken, Haken, Körpercheck | `uppercut`, `hook`, `bodyCheck` | 667, 567, 633 | GUARD → GUARD | 233, 200, 300 | wie [Stufe 4](#stufe-4-zweite-fassungen-spezialattacke-und-fatality) | aus Stufe 4 in der neuen Haltung |
+| Wurf über die Schulter | `throwOver`, `thrown` | 733, 600 | GUARD → GUARD, GRIP → BACKFALL | Griff 100, loslassen 400 | 0 / 533 | Griff an beiden Oberarmen, unterlaufen, der ganze Körper hebt; der Geworfene fliegt kopfüber hinter den Werfer |
+| Wurf nach vorn | `throwPush`, `thrownPush` | 700, 567 | GUARD → GUARD, GRIP → BACKFALL | Griff 100, Knie 233, loslassen 367 | 0 / 533 | Heranziehen, Knie in den Bauch, wegstoßen; eigene Reaktion statt der des Schulterwurfs |
+
+- **Neue Haltung für alle:** `reguard` (`combat-pilot5-poses.mjs`) schiebt die Arme jeder Pose, die nahe an der alten Haltung liegt, um denselben Schritt mit. Weit entfernte Posen (Schläge in der Streckung) bleiben. So passen alle Clips weiter ohne Sprung aneinander.
+- **Würfe zu zweit:** `pairs` nennt Abstand (78 cm), Griff und Loslassen; `path` des Geworfenen ist sein Weg je Bild ab dem Griff, [zum Werfer hin, hoch] in Metern. Beide Clips lassen im selben Bild los. Danach übernimmt das Spiel die Flugbahn der Regeln.
+- **Folgen:** Jab → Gerade → Haken, Gerade → Aufwärtshaken, Haken → Rempler.
+
+## The Hot Mili: eigene Haltung und Schläge
+
+Ihr Thema ist Feuer. Sie steht aufrecht und leicht auf den Füßen, die Hände offen, und kämpft aus der Drehung. `lab/mili.fight.glb` enthält alle 50 Kampfclips des Spiels auf ihrem Skelett (31 Knochen, andere Ruhelage) und 27 Waffen-, Gegenstands- und Bewegungsclips. **Dauer, Kontakt und Kettenpunkte sind bei allen gleich**: Sie sieht anders aus, trifft aber wie jede andere Figur.
+
+| Clip | Kennung | Idee |
+| --- | --- | --- |
+| Glutstand | `fightIdle` | aufrecht, halb seitlich, offene Hände |
+| Glut sammeln | `charge` | tief im Stand, die Handflächen kreisen um eine wachsende Glut an der hinteren Hüfte |
+| Streichholz | `cheer` | reißt ein Streichholz an, bläst es am Finger aus |
+| Funkenschlag | `punch` | peitschender Handrücken mit der vorderen Hand |
+| Glutstoß | `cross` | Handballen aus der Hüfte |
+| Backpfeife | `hook` | flache Hand im weiten Bogen |
+| Stichflamme | `uppercut` | steigt mit gestrecktem Arm senkrecht auf |
+| Absatzstoß | `kickFront` | gerader Tritt mit der Ferse |
+| Flammenrad | `roundhouseKick` | ganze Drehung auf dem Ballen in den Fersentritt |
+| Hitzewelle | `shoulder` | stößt mit beiden Handflächen statt mit der Schulter |
+| Supernova | `superPunch` | schleudert die gesammelte Glut mit beiden Händen |
+| Feuerring | `sunPulse` | Pirouette wickelt den Ring über dem Kopf auf, beide Hände treiben ihn auseinander |
+
+Die übrigen 38 Kampfclips überträgt `restance` (`mili-fight-poses.mjs`) aus der gemeinsamen Haltung in ihre; außer beim Schlagen bleiben die Hände offen. Folgen: Funkenschlag → Glutstoß → Backpfeife, Glutstoß → Stichflamme, Backpfeife → Flammenrad. Effekte wie Funken oder Flammen gehören nicht zu den Clips.
+
 ## Feste Körper
 
-Ein Clip kennt nur den Körper, für den er gezeichnet ist. Auf breiteren, kleineren oder gerüsteten Figuren stecken Hände im Rumpf, zu zweit stehen Körper ineinander. Die Vorschau korrigiert das für jede Figur, jeden Clip und jedes Paar, ohne die Clips zu ändern:
+Ein Clip kennt nur den Körper, für den er gezeichnet ist. Auf breiteren, kleineren oder gerüsteten Figuren stecken Hände im Rumpf, zu zweit stehen Körper ineinander. Die Vorschau korrigiert das für jede Figur, jeden Clip und jedes Paar, ohne die Clips zu ändern; die [Spielpakete](#spielpakete) haben die Korrektur eingerechnet:
 
 1. **Körper messen** (`src/three/bodySolver.ts`, `Body.of`): Jede Figur bekommt aus ihrem eigenen Mesh einen Umriss je Körperteil, samt Kleidung, Rüstung und Kopfbedeckung. Haare und Umhänge zählen nicht.
 2. **Abstand** (`src/three/pairFit.ts`, nur zu zweit): Der Angreifer steht so, dass seine Treffer die Oberfläche erreichen und sich Köpfe und Rümpfe nie überschneiden. In den Kombos weicht stattdessen das Ziel.
 3. **Glieder** (`solveTrack`): Arme und Beine weichen dem eigenen und dem fremden Körper aus, Knochenlängen und Schultern bleiben. Hammerfäuste landen auf dem höchsten Punkt des Kopfs. Der ganze Clip wird einmal vorab mit 60 Schritten je Sekunde gelöst und über die Zeit geglättet, damit keine Hand springt; beim Abspielen wird die Korrektur nur noch angewendet.
 
-Gemessen an den echten Dreiecken (`scripts/body-overlap.ts`), jedes Bild aller 55 Clips. Als Überschneidung zählt alles über 1,2 cm:
+Gemessen an den echten Dreiecken (`scripts/body-overlap.ts`), jedes Bild der 55 Clips aus Stufe 1 bis 4. Als Überschneidung zählt alles über 1,2 cm:
 
 | Figur | Bilder vorher | Bilder jetzt | tiefste Stelle jetzt |
 | --- | ---: | ---: | ---: |
@@ -303,7 +345,22 @@ Gemessen an den echten Dreiecken (`scripts/body-overlap.ts`), jedes Bild aller 5
 
 Die Fatality überschnitt sich auf vier gemessenen Paaren in 20 bis 33 % der Bilder, bis 11 cm tief. Jetzt sind es auf 34 Paaren (jede Figur je zweimal Sieger und Verlierer) höchstens 2 von 92 geprüften Bildern, bis 2,9 cm tief.
 
-**Grenzen:** Nur Vorschau; Web-Kampf und Unity spielen die Clips weiter unkorrigiert. Rumpf und Kopf bleiben, wie der Clip sie stellt. Umhänge weichen dem Gegner nicht aus. Gegen Glubschi verfehlt Wikinger Max (Claude) den Bauch um etwa 6 cm, weil Glubschis Arme davor liegen. Das Vorabrechnen dauert im Container bis etwa 0,7 s je Paar; auf echten Handys ist es nicht gemessen.
+### Spielpakete
+
+Web und Unity lösen nicht zur Laufzeit. `scripts/assets/solid-clips.ts` rechnet die Korrektur beim Bauen in Arme und Beine der Clips ein, über mehrere Körper desselben Skeletts nacheinander (Kit: Jonas, Lena, Kiki Komet; Max: Wikinger Max alt und neu, beide TheGoldenSchmidt, Krösus). Tiefste Stelle in allen Clips der Pakete:
+
+| Figur | tiefste Stelle |
+| --- | ---: |
+| TheGoldenSchmidt (neu), Wikinger Max, Lena | 0 cm |
+| The Hot Mili, TheGoldenSchmidt | 0,1 / 0,2 cm |
+| Wikinger Max (neu), Kiki Komet, Jonas | 0,5 / 0,6 / 0,8 cm |
+| Krösus | 1,8 cm |
+| Lil Schmidt, MC Goldie, Bolt | 7,5 / 7,7 / 9,0 cm |
+| Glubschi | 26,8 cm |
+
+Die vier letzten sind breiter als die Körper, nach denen das Kit-Paket gerechnet ist. Sie bräuchten ein eigenes Paket.
+
+**Grenzen:** Im freien Kampf trennt nur der Abstand der Regeln die beiden Körper. Rumpf und Kopf bleiben, wie der Clip sie stellt. Umhänge weichen dem Gegner nicht aus. Gegen Glubschi verfehlt Wikinger Max (Claude) den Bauch um etwa 6 cm, weil Glubschis Arme davor liegen. Das Vorabrechnen dauert im Container bis etwa 0,7 s je Paar; auf echten Handys ist es nicht gemessen.
 
 ## Methode
 
@@ -440,9 +497,12 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 | [combat-pilot3.max.glb](../../public/models/lab/combat-pilot3.max.glb) | dasselbe, Max-Skelett | 241.780 B |
 | [combat-pilot4.kit.glb](../../public/models/lab/combat-pilot4.kit.glb) | 6 Clips der Stufe 4 und 5 Hilfsclips (`fightIdle`, `punch`, `cross`, `hitLight`, `hit`), Kit-Skelett | 462.708 B |
 | [combat-pilot4.max.glb](../../public/models/lab/combat-pilot4.max.glb) | dasselbe, Max-Skelett | 280.920 B |
+| [combat-pilot5.kit.glb](../../public/models/lab/combat-pilot5.kit.glb) | 12 Clips der Stufe 5 und 4 Hilfsclips (`punch`, `hitLight`, `hit`, `knockdown`), Kit-Skelett | 525.336 B |
+| [combat-pilot5.max.glb](../../public/models/lab/combat-pilot5.max.glb) | dasselbe, Max-Skelett | 334.660 B |
+| [mili.fight.glb](../../public/models/lab/mili.fight.glb) | 77 Clips auf dem Skelett von The Hot Mili, für Galerie, Web und Unity | 1.827.540 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
-Die Pakete und Kataloge der Stufen 1 bis 3 samt Codex bleiben mit Stufe 4 bytegleich. Die vier Codex-Pakete setzen sich wie folgt zusammen.
+Die Pakete und Kataloge der Stufen 1 bis 4 samt Codex bleiben mit Stufe 5 bytegleich. Die vier Codex-Pakete setzen sich wie folgt zusammen.
 
 | Datei | Inhalt | Vorher | Jetzt |
 | --- | --- | ---: | ---: |
@@ -457,8 +517,9 @@ Die Quellen sind versioniert:
 
 - [Posen und Katalogeinträge](../../scripts/assets/combat-pilot-poses.mjs)
 - [Zeitverlauf](../../scripts/assets/combat-pilot-timeline.mjs)
-- [Posen und Katalogeinträge Stufe 2](../../scripts/assets/combat-pilot2-poses.mjs), [Stufe 3](../../scripts/assets/combat-pilot3-poses.mjs) und [Stufe 4](../../scripts/assets/combat-pilot4-poses.mjs)
-- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` bis `--stage=4` `combatPilot2.json` bis `combatPilot4.json`
+- [Posen und Katalogeinträge Stufe 2](../../scripts/assets/combat-pilot2-poses.mjs), [Stufe 3](../../scripts/assets/combat-pilot3-poses.mjs), [Stufe 4](../../scripts/assets/combat-pilot4-poses.mjs), [Stufe 5](../../scripts/assets/combat-pilot5-poses.mjs) und [The Hot Mili](../../scripts/assets/mili-fight-poses.mjs)
+- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` bis `--stage=5` `combatPilot2.json` bis `combatPilot5.json`
+- [Spielpakete](../../scripts/assets/build-fight-anims.mjs) für Web und Unity samt `CombatClips.json`, [Milis Paket](../../scripts/assets/build-mili-fight.mjs) samt `combatPilotMili.json`; beide mit [festen Körpern](../../scripts/assets/solid-clips.ts)
 - [Kontaktbögen](../../scripts/assets/render-combat-sheets.mjs): rendert Clips auf Galeriefiguren in Chromium, ohne App-Build; Optionen im Dateikopf
 
 Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`; Körpermodell der Tests und Kombo-Abstand: `src/three/bodyContact.ts`; Korrektur der Überschneidungen: `src/three/bodySolver.ts` und `src/three/pairFit.ts`.
@@ -480,7 +541,13 @@ npx tsx scripts/combat-pilot3-test.ts                 # PILOT_DEBUG=1: Streckung
 node scripts/assets/build-combat-pilot.mjs --stage=4
 node scripts/assets/render-combat-sheets.mjs --stage=4 --figures=rig_jonas,lab_schmidt_forge --old
 npx tsx scripts/combat-pilot4-test.ts                 # PILOT_DEBUG=1: Silhouetten, Treffer der Fatality
+node scripts/assets/build-combat-pilot.mjs --stage=5
+npx tsx scripts/assets/build-fight-anims.mjs          # Spielpakete, nach jeder Änderung an Posen
+npx tsx scripts/assets/build-mili-fight.mjs           # The Hot Mili, ebenso
+npx tsx scripts/combat-pilot5-test.ts                 # PILOT_DEBUG=1: tiefste Stelle im Rumpf, vorher und jetzt
+npx tsx scripts/mili-fight-test.ts
 npx tsx scripts/combat-solid-test.ts rig_max:rig_jonas # Überschneidung; ohne Angabe alle, PILOT_DEBUG=1 nennt die Stellen
+npx tsx scripts/combat-solid-test.ts rig_max@          # dasselbe im Spielpaket
 npm run test:rules
 npm run build
 npm run test:screens
@@ -489,19 +556,20 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 
 ## Bekannte Einschränkungen
 
-- **Spielpakete** vor der WebGL-Kompression mit allen Schlüsseln der Waffenangriffe und Zauberhaltung. `fight_anims.glb` wächst von 2.210.780 auf 2.252.796 Bytes, `max_fight.glb` von 1.483.200 auf 1.588.164 Bytes. Mit Stufe 3 sind es 2.500.392 und 1.725.692 Bytes. Vite übernimmt die Dateien unverändert.
+- **Spielpakete** vor der WebGL-Kompression mit allen Schlüsseln der Waffenangriffe und Zauberhaltung. `fight_anims.glb` wächst von 2.210.780 auf 2.252.796 Bytes, `max_fight.glb` von 1.483.200 auf 1.588.164 Bytes. Mit Stufe 5 sind es 2.520.788 und 1.818.804 Bytes. Vite übernimmt die Dateien unverändert.
 - **Sonnenschmied:** Sein Tuch folgt dem Körper ohne eigene Nachbewegung.
 - **Starker Treffer:** `hit` ist ein stehender Taumel. Für Niederschlag und Umfallen im Plattformkampf passt weiterhin die bisherige Fassung.
 - **Sprungkick:** `jumpKick` enthält nur die Luftphase. Absprung und Landung kommen aus `jumpStart` und `land`.
 - **Geräte:** Bewertet wurde nur in Software-Rendering und Emulation. Flüssigkeit auf echten Handys ist nicht belegt.
 - **Gestaltungsgrenze:** Die Clips nutzen keine Finger- oder Gesichtsanimation und keine Root Motion.
-- **Rohclips überschneiden sich:** Ohne [Feste Körper](#feste-körper) stecken Arme im eigenen Rumpf, so auch im Spiel. Tiefste Stelle je Clip, gemittelt über zwölf Figuren, in den Spielpaketen: `cross` 9,0 cm, `charge` 8,7 cm, `jumpStart` 8,2 cm, `superPunch` 7,9 cm, `shoulder` 7,7 cm. Schon in der Kampfhaltung `fightIdle` liegt der rechte Unterarm auf zehn der zwölf Figuren 2 bis 10 cm im Rumpf (Glubschi 23 cm) und damit in fast jedem Clip. Von Stufe 4 ist der Aufwärtshaken mit 8,8 cm ebenso betroffen.
+- **Rohclips der Stufen 1 bis 4 überschneiden sich:** Ohne [Feste Körper](#feste-körper) stecken Arme im eigenen Rumpf, bei `cross` im Mittel 9 cm. Die Posen der Stufe 5 liegen auch ohne Korrektur höchstens 3 cm an; im Spiel gelten die [Spielpakete](#spielpakete).
 - **Nachrücken:** Wo ein Schlag zu kurz ist, gleitet der Angreifer in der Vorschau ohne Schritt nach, bei breiten Figuren bis etwa 14 cm. In der Folge *Tief, dann hoch* gleitet stattdessen das Ziel aus der Kampfhaltung vor.
 - **Stufe 2, Sonnenschmied:** Sein Tuch verdeckt ihn mitten in der Rolle teilweise.
 - **Stufe 2, Dauern:** Superschlag, Tritte, Rolle und Stampfer-Aufprall weichen um 17–80 ms von den Zügen in Super Schulterkampf ab, die Kontakte liegen aber in den Fenstern.
 - **Stufe 2, Pause:** In *Tief, dann hoch* hält der Angreifer zwischen den Tritten 250 ms die Kampfhaltung; das ist eine Einstellung der Folge, nicht des Clips.
 - **Stufe 3, Schritt in der Vorschau:** Die Vorschau bewegt die Wurzel nicht; der Standfuß von Laufschlag und Hammerfaust gleitet dort sichtbar zurück. Im Spiel steht er.
-- **Stufe 3, Würfe:** Ohne gemeinsame Griffposen berühren sich die Hände des Werfers und der Körper des Geworfenen nur ungefähr. Der Geworfene dreht sich um die Hüfte; ohne die Flugbahn des Spiels kommt der Kopf in der Vorschau dem Boden nahe.
+- **Stufe 5, Würfe im Spiel:** Der Griff sitzt auf Figuren üblicher Breite. Auf Krösus greift der Schulterwurf 14 cm neben die Armachse, weil seine Arme dicker sind.
+- **The Hot Mili:** Die Finger bewegen sich nicht einzeln. Ihr Kleid folgt den Beinen ohne eigene Nachbewegung.
 - **Stufe 3, Schwerthiebe in der Luft:** `swordAir` und `swordAirDown` fehlen noch; sie brauchen eine Schwert-Requisite in der Vorschau.
 - **Stufe 4, Umhänge:** Der Umhang der Schmiede-Figuren reagiert auf Körper und Boden, nicht auf den Gegner.
 
@@ -510,7 +578,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 [Unity-Build und Prüfung](../../UnityGames.md#kampfanimationen-für-unity). Kampfregeln und Move-Tabellen bleiben unverändert. `FightMotion.json` enthält die gemeinsamen Zuordnungen. Die Kontaktmarken der Spielauswahl stehen in `CombatClips.json`.
 
 - **Kennungen** werden über `CombatClip.cs` auf Animator-Zustände abgebildet. Für `punch` gilt `k_jab`, für `cheer` gilt `k_victory`.
-- **Auswahl** je Skelett in `build-fight-anims.mjs` umfasst alle 17 Codex-Varianten, die übrigen 25 Pilotclips der Stufen 1 und 2 und die 7 Clips aus Stufe 3. Galerie und Unity nutzen denselben Generator `bake-combat.mjs`.
+- **Auswahl** je Skelett in `build-fight-anims.mjs` (`GAME` in `combat-pilot5-poses.mjs`): die 12 Clips der Stufe 5, sonst die Codex-Varianten und Pilotclips der Stufen 1 bis 3 in der neuen Haltung. Galerie und Unity nutzen denselben Generator `bake-combat.mjs`.
 - **Unity-Ausdünnung:** Die Waffenangriffe, der Wurf und die Pilotclips behalten ihre Schlüssel. Das erhält auch kurze Kontaktposen.
 - **Kontaktmarken:** Die Marken stellen Kontaktposen dar und legen keine Trefferfenster fest. Bei Abweichungen werden Marken oder Zeitwerte angepasst; die Hitbox wird nicht an die Animation gekoppelt.
 - **Ketten in Unity** verwenden die Übergangsmarken `linkIn` und `linkOut` aus `chain.in` und `chain.out`. `CombatPose` blendet von der zuletzt gezeigten Körperhaltung in den Folgeschlag. Die Überblendung dauert im Schulterkampf höchstens 55 ms und in Golden Kombat höchstens 50 ms. Sie endet vor dem Kontakt. Mehrfachtreffer teilen die Bewegung in der Pause zwischen zwei Trefferfenstern.
@@ -519,7 +587,9 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Superschlag** steigt nach dem Aufladen bei `chain.in` ein. Ohne vorher sichtbare Ladehaltung beginnt er bei Bild 0. Beide Wege erreichen die Streckung im [Trefferfenster](kampfanimationen.md#treffer-und-darstellung).
 - **Stufe 2, Halten und Folgen:** Siehe Abspielhinweise in [Stufe 2](#stufe-2-bewegung-abwehr-reaktionen). Liegen und Aufstehen setzen voraus, dass das Spiel die Wurzel am Boden hält; die Clips enthalten keine Root Motion.
 - **Stufe 2, Rückstoß:** Die Werte der Vorschau (5, 30 und 12 cm) sind Anhaltspunkte für Pushbox und Rückstoß, keine Regelwerte.
-- **Stufe 3:** `FightMotion.json` ordnet `jabRun` und `airUp` ihren Clips zu. `KombatMotion.cs` spielt `hammerFist` für `gFS`, `sweep` für `gDT`, `throwOver` für `gThrow` und `throwPush` für `sThrow`; der Griff liegt beim Wurfzeitpunkt der Regeln. Die geworfene Figur spielt `thrown` und bleibt danach in der Endhaltung, bis sie landet; ein Treffer in der Luft wechselt zu `airHit`. `gFS2` und `sDT` behalten Gerade und tiefen Tritt. Offen: gemeinsame Griffposen und die Ausrichtung des Geworfenen zum Werfer.
-- **Stufe 4 (Entwurf):** Die drei zweiten Fassungen tauschen nur Posen und passen in die bestehenden Zuordnungen. Für den Meteorhammer gibt es noch keinen Zug: Er braucht Regeln (Trefferfenster um 733 ms, Weg aus `path`, Unverwundbarkeit im Überschlag offen) und in Golden Kombat einen Platz unter den Spezialattacken. Die Fatality braucht beide Figuren auf festem Abstand (`pairs.distance`), eine Kamera, die den Kopf im Bild hält, und in Unity eigene Fassungen von Kopftrennung, Krater und Tropfen. Unity kennt die Schmiede-Figuren nicht.
-- **Überschneidung:** Die Korrektur aus [Feste Körper](#feste-körper) lässt sich je Figur fertig in die Clips backen; Unity bräuchte dafür keinen eigenen Löser. Zu zweit gilt sie nur bei festem Abstand (Würfe, Fatality). Im freien Kampf muss die Pushbox der Regeln die Rümpfe trennen.
+- **Stufe 3:** `FightMotion.json` ordnet `jabRun` und `airUp` ihren Clips zu. `KombatMotion.cs` spielt `hammerFist` für `gFS`, `sweep` für `gDT`, `throwOver` für `gThrow` und `throwPush` für `sThrow`; der Griff liegt beim Wurfzeitpunkt der Regeln. Ein Treffer in der Luft wechselt zu `airHit`. `gFS2` und `sDT` behalten Gerade und tiefen Tritt.
+- **Stufe 5, Würfe in Golden Kombat:** `CombatClips.json` enthält `release`, `grip` und `path`. Bis zum Loslassen führt `KombatGame.Views` den Geworfenen auf seinem Weg am Werfer, zum Werfer gedreht (`thrown` bei `gThrow`, `thrownPush` bei `sThrow`); danach geht er in die Flugbahn der Regeln über und landet auf dem Rücken. Der Trefferstopp liegt im Bild des Loslassens.
+- **The Hot Mili im Spiel:** `fightWorld.ts` lädt `lab/mili.fight.glb` statt des Pakets nach Skelett, Unity dieselbe Datei zur Laufzeit (`LabFigures.cs`, `Spec.fight`). Die Marken kommen für alle aus `CombatClips.json`.
+- **Stufe 4 (Entwurf):** Für den Meteorhammer gibt es noch keinen Zug: Er braucht Regeln (Trefferfenster um 733 ms, Weg aus `path`, Unverwundbarkeit im Überschlag offen) und in Golden Kombat einen Platz unter den Spezialattacken. Die Fatality braucht beide Figuren auf festem Abstand (`pairs.distance`), eine Kamera, die den Kopf im Bild hält, und in Unity eigene Fassungen von Kopftrennung, Krater und Tropfen.
+- **Überschneidung:** Die Korrektur aus [Feste Körper](#feste-körper) steckt fertig in den [Spielpaketen](#spielpakete); Web und Unity brauchen keinen eigenen Löser. Zu zweit gilt sie nur bei festem Abstand (Würfe, Fatality). Im freien Kampf muss die Pushbox der Regeln die Rümpfe trennen.
 - **Trefferstopp:** Er friert das Kontaktbild ein und macht jede Überschneidung länger sichtbar. Er setzt deshalb die durchdringungsfreien Kontaktposen voraus, ändert sie aber nicht.

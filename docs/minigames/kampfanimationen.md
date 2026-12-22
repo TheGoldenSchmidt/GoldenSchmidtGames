@@ -2,7 +2,7 @@
 
 **Galerie „Kampf“ mit 42 Vergleichsclips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
 
-Überarbeitete Fassungen von 49 Clips in drei Stufen mit Kontaktmarken, zwei Kombos und vier Folgen sind als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) abgenommen. Das Spiel verwendet 32 Pilotclips und für 17 Clips die [Codex-Varianten](kampfanimationen-pilot.md#codex-varianten-beider-stufen); deren Spielfreigabe ist offen ([B11](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Galerie bietet den Vergleich über **Kampf-Pilot öffnen**. Super Schulterkampf nutzt in Web und Unity dieselbe Auswahl. Golden Kombat verwendet im Web weiterhin eigene 2D-Posen.
+Überarbeitete Fassungen mit Kontaktmarken, Kombos und Folgen stehen im [Kampfanimationen-Pilot](kampfanimationen-pilot.md). Das Spiel verwendet die 12 Clips der [Stufe 5](kampfanimationen-pilot.md#stufe-5-haltung-schläge-und-würfe-des-spiels) und die übrigen aus den Stufen 1 bis 3 in deren neuer Haltung, wo vorhanden als [Codex-Variante](kampfanimationen-pilot.md#codex-varianten-beider-stufen) ([B11](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Galerie bietet den Vergleich über **Kampf-Pilot öffnen**. Super Schulterkampf nutzt in Web und Unity dieselbe Auswahl. Golden Kombat verwendet im Web weiterhin eigene 2D-Posen.
 
 Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben und Trefferfenster. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
 
@@ -196,12 +196,13 @@ Die Spezialbewegungen sind eigenständige Körperanimationen. Licht, Druckwelle,
 | [combat.kit.glb](../../public/models/combat.kit.glb) | Sechs Basismenschen, MC Goldie, Lil Schmidt, Kiki Komet, Bolt und Glubschi |
 | [combat.max.glb](../../public/models/combat.max.glb) | Wikinger Max, TheGoldenSchmidt und die beiden Max-Entwürfe |
 
-Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die PWA speichert beide Pakete beim ersten vollständigen Laden für den Offline-Betrieb. Die Galerie liest das passende Paket bei Auswahl von **Kampf**. Das Spiel lädt die ausgewählten [Kampfpakete](../../UnityGames.md#kampfanimationen-für-unity). Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Der Mili-Entwurf hat eine abweichende Ruhepose und benötigt eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
+Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die PWA speichert beide Pakete beim ersten vollständigen Laden für den Offline-Betrieb. Die Galerie liest das passende Paket bei Auswahl von **Kampf**. Das Spiel lädt die ausgewählten [Kampfpakete](../../UnityGames.md#kampfanimationen-für-unity). Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. The Hot Mili hat eine andere Ruhelage und deshalb ein [eigenes Paket](kampfanimationen-pilot.md#the-hot-mili-eigene-haltung-und-schläge), das Galerie und Spiele laden. Die klassischen Figuren haben kein passendes Skelett.
 
 Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihenfolge fest. Die [Posen](../../scripts/assets/combat-poses.mjs) werden mit etwa 30 Bildern pro Sekunde für beide Skelette einzeln gelöst. Die Webpakete beziehen ihre CC0-Clips aus `anims.glb` und den ursprünglichen Quaternius-Bibliotheken. Die [Unity-Pakete](../../UnityGames.md#kampfanimationen-für-unity) lassen sich unabhängig davon neu erzeugen.
 
 ```sh
-node scripts/assets/build-fight-anims.mjs
+npx tsx scripts/assets/build-fight-anims.mjs
+npx tsx scripts/assets/build-mili-fight.mjs
 node scripts/assets/build-combat-library.mjs
 npm run test:rules
 npm run build

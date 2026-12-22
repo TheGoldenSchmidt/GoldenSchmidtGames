@@ -35,7 +35,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(picks).toHaveCount(20);
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
-  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["TheGoldenSchmidt (Claude)", "Wikinger Max (Claude, neu)", "Lil Schmidt (Claude)", "Krösus", "Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)", "The Hot Mili"]);
+  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["TheGoldenSchmidt (neu)", "Wikinger Max (neu)", "Krösus", "Lil Schmidt (Claude)", "Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)", "The Hot Mili"]);
   await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", {name: "TheGoldenSchmidt", exact: true}).tap();
@@ -308,7 +308,7 @@ test("Figurengalerie: Entwickler sehen keine Admin-Entwürfe", async ({ page }, 
   await expect(page.getByRole("heading", { name: "Figurengalerie", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Figur wählen" }).getByRole("button")).toHaveCount(19);
   await expect(page.getByRole("button", { name: "TheGoldenSchmidt", exact: true })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["TheGoldenSchmidt (Claude)", "Wikinger Max (Claude, neu)", "Lil Schmidt (Claude)", "Krösus", "Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
+  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["TheGoldenSchmidt (neu)", "Wikinger Max (neu)", "Krösus", "Lil Schmidt (Claude)", "Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
   await expect(page.getByRole("button", { name: /Hot Mili/ })).toHaveCount(0);
 });
 
@@ -581,7 +581,7 @@ test("Kampf-Pilot Stufe 4: zweite Fassungen gegen Stufe 1, Spezialattacke, Fatal
   await button(/^Nägel mit Köpfen nailStrike \+ nailVictim/).tap();
   await expect(stage).toHaveAttribute("data-figures", /^\S+:\S+ rig_malik:\S+$/);
   expect(requests.filter(f => /forge|kroesus/.test(f))).toEqual([]);
-  await page.getByRole("group", { name: "Entwürfe" }).getByRole("button", { name: "TheGoldenSchmidt (Claude)" }).tap();
+  await page.getByRole("group", { name: "Entwürfe" }).getByRole("button", { name: "TheGoldenSchmidt (neu)" }).tap();
   await page.getByRole("group", { name: "Gegner" }).getByRole("button", { name: "Krösus" }).tap();
   await expect(stage).toHaveAttribute("data-figures", /^lab_schmidt_forge:\S+ lab_kroesus:\S+$/, { timeout: 30000 });
   expect(new Set(requests.filter(f => /forge|kroesus/.test(f)))).toEqual(new Set(["lab/schmidt_forge.glb", "lab/kroesus.glb"]));
@@ -593,6 +593,59 @@ test("Kampf-Pilot Stufe 4: zweite Fassungen gegen Stufe 1, Spezialattacke, Fatal
   }
   await button("Note 4 von 5").tap();
   await expect(page.getByText(/^1 von 9 bewertet/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Kampf-Pilot Stufe 5 und The Hot Mili: Spielfassung mit Würfen zu zweit, eigene Haltung und Schläge nur bei ihr", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const requests: string[] = [], errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
+  page.on("request", r => { if (/\/models\/lab\//.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
+  await loginTestOwner(page.request);
+  await page.goto("/");
+  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
+  const stage = page.getByRole("img", { name: /^3D-Ansicht/ }), pilot = page.locator(".combat-pilot"), clips = page.locator(".combat-pilot__clip");
+  await button("Figurengalerie öffnen").tap();
+  await button(/^Kampf-Pilot öffnen/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
+  await button(/^Stufe 5/).tap();
+  await expect(pilot).toHaveAttribute("data-tier", "5");
+  // Twelve clips, both throws with their victim, three combos.
+  await expect(clips).toHaveCount(17);
+  await page.getByRole("group", { name: "Entwürfe" }).getByRole("button", { name: "TheGoldenSchmidt (neu)" }).tap();
+  await button(/^Wurf über die Schulter throwOver \+ thrown/).tap();
+  await page.getByRole("group", { name: "Gegner" }).getByRole("button", { name: "Krösus" }).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^lab_schmidt_forge:\S+ lab_kroesus:\S+$/, { timeout: 30000 });
+  await button("Pause").tap();
+  await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("10");
+  await page.screenshot({ path: info.outputPath("pilot5-wurf.png") });
+  expect(requests).not.toContain("lab/mili.fight.glb");
+
+  // Her stage opens with her and closes with the next figure: no other skeleton plays her clips.
+  await button("The Hot Mili").tap();
+  await expect(pilot).toHaveAttribute("data-tier", "6");
+  await expect(page.locator(".combat-pilot__tiers button")).toHaveText([/^The Hot Mili/]);
+  await expect(clips).toHaveCount(15);
+  await button(/^Flammenrad/).tap();
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:roundhouseKick", { timeout: 30000 });
+  expect(requests).toContain("lab/mili.fight.glb");
+  await button("Pause").tap();
+  await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("11");
+  await page.screenshot({ path: info.outputPath("mili-flammenrad.png") });
+  await button(/^Glutstoß → Stichflamme/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^lab_mili:kombo:flamme \S+:ziel:flamme$/);
+  await button(/^Backpfeife → Flammenrad/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^lab_mili:kombo:rad \S+:ziel:rad$/);
+  await button("Wikinger Max").tap();
+  await expect(pilot).toHaveAttribute("data-tier", "5");
+  await expect(clips).toHaveCount(17);
+
+  // From her page in the gallery the pilot opens with her at once.
+  await page.goBack();
+  await button("The Hot Mili").tap();
+  await button(/^Kampf-Pilot öffnen/).tap();
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:fightIdle", { timeout: 30000 });
   expect(errors).toEqual([]);
 });
 

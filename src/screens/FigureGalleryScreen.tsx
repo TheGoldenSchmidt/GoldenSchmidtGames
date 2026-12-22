@@ -240,7 +240,7 @@ function Gallery({ onBack, admin, onPilot }: { onBack: () => void; admin: boolea
             <button className="figure-style" disabled={!live} aria-pressed={!combat} onClick={() => setCombat(false)}>Spiel</button>
             <button className="figure-style" disabled={!live} aria-pressed={combat} onClick={() => { setFailedFile(undefined); setCombat(true); }}>Kampf</button>
           </div>}
-          {file && <button className="figure-style combat-pilot-open" disabled={!live} onClick={() => onPilot(id)}>Kampf-Pilot öffnen<small>49 neue Kampfanimationen in 3 Stufen, mit Vergleich</small></button>}
+          {(file || id === "lab_mili") && <button className="figure-style combat-pilot-open" disabled={!live} onClick={() => onPilot(id)}>Kampf-Pilot öffnen<small>{file ? "Neue Kampfanimationen in 5 Stufen, mit Vergleich" : "Eigene Haltung und Schläge"}</small></button>}
           {combat ? <>
             {failedFile === file ? <p className="figure-style__note" role="alert">Laden fehlgeschlagen. Tippe erneut auf Kampf.</p>
               : !pack ? <p className="figure-style__note" role="status">Kampfanimationen laden …</p>

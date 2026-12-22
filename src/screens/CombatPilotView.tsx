@@ -124,13 +124,14 @@ function readRatings(key: string): Record<string, Rating> {
 
 export function CombatPilotView({ onBack, initial, admin = false }: { onBack: () => void; initial?: FigureId; admin?: boolean }) {
   useBackStep(onBack);
-  const [figure, setFigure] = useState<FigureId>(() => FIGURES.find(f => f === initial) ?? "rig_jonas");
+  // Opened from a draft, the pilot starts with it (loaded already); her stage is part of the choice.
+  const [figure, setFigure] = useState<FigureId>(() => [...FIGURES, ...DRAFTS, ...(admin ? [MILI] : [])].find(f => f === initial) ?? "rig_jonas");
   const [rival, setRival] = useState<FigureId>("rig_malik");
   // Drafts load on first pick (not precached); until then the previous figure stays.
   const [draft, setDraft] = useState<{ id: FigureId; failed: boolean }>();
   const wantedFigure = useRef<Record<"figure" | "rival", FigureId | undefined>>({ figure: undefined, rival: undefined });
   const [effects, setEffects] = useState(true), [solid, setSolid] = useState(true);
-  const [tier, setTier] = useState<PilotTier>(1);
+  const [tier, setTier] = useState<PilotTier>(figure === MILI ? MILI_TIER : 1);
   // Each stage keeps its own selection while the other is shown.
   const [selections, setSelections] = useState<Record<PilotTier, Selection>>(() => byTier(t => ({ kind: "clip", id: t === 1 ? "punch" : TIERS[t].entries[0].id })));
   const [codex, setCodex] = useState(false);
@@ -186,7 +187,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
   useEffect(() => {
     let cancelled = false;
     const fail = () => { if (!cancelled) setMode("flat"); };
-    void loadCharacterKit(FIGURES).then(() => {
+    void loadCharacterKit([...FIGURES, figure], { lab: true }).then(() => {
       if (cancelled || !host.current) return;
       try {
         stage.current = createCombatPilotStage(host.current, () => view.current, { onTime: (t, ended) => setClock({ t, ended }), onLayout: setLayout, onError: fail });
@@ -245,8 +246,6 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
     setDraft({ id, failed: false });
     loadCharacterKit([id], { lab: true }).then(() => { if (wantedFigure.current[role] === id) { show(id); setDraft(undefined); } }, () => { if (wantedFigure.current[role] === id) setDraft({ id, failed: true }); });
   };
-
-  useEffect(() => { if (admin && initial === MILI) pick(MILI, "figure"); }, []);
 
   const live = mode === "ready" && Boolean(scene);
   const length = scene?.duration ?? 1, t = entry?.loop ? clock.t % length : Math.min(clock.t, length);
