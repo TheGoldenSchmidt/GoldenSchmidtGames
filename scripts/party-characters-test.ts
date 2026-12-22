@@ -134,8 +134,8 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   for(const [state,{clip}] of Object.entries(OWN_LOOPS))assert.equal(clip,state==="jog"||state==="sprint"?"run":state==="air"?"air":"idle",`${id}: ${state}`);
   assert.deepEqual(Object.keys(OWN_SHOTS).sort(),["jump","jumpStart","land","punch","taunt"]);
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
-  // Schmiede-Figuren: eine gebackene Textur für alles, dazu Glas und, wo die Spielerfarbe wirkt, "tint".
-  if(forge)assert.deepEqual([...materials].sort(),["glass","main",...(spec.tint?["tint"]:[])],`${id}: Materialien`);
+  // Schmiede-Figuren: eine gebackene Textur für alles, dazu Glas (Brille) und, wo die Spielerfarbe wirkt, "tint".
+  if(forge)assert.deepEqual([...materials].filter(n=>n!=="glass").sort(),["main",...(spec.tint?["tint"]:[])],`${id}: Materialien`);
   else if(spec.textured)assert.ok(materials.size>5&&![...materials].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
   else assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
   // Handytauglich: höchstens 45 000 sichtbare Dreiecke, bei Aussehen, das Netze ein- und ausblendet, in jeder Zusammenstellung.

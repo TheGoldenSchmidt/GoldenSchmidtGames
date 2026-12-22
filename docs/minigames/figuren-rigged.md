@@ -154,6 +154,27 @@ node scripts/assets/build-max-claude.mjs --quaternius-kopf  # public/models/lab/
 node scripts/assets/build-mili.mjs                          # public/models/lab/mili.glb und mili.quaternius.glb
 ```
 
+#### Schmiede-Figuren
+
+Vier Entwürfe von Claude zum Vergleich mit den Figuren im Spiel, nicht wählbar und nicht in Unity (`FORGE_FIGURES` in `riggedFigure.ts`):
+
+| Kennung | Figur | Dreiecke | Datei | Knochen |
+| --- | --- | ---: | ---: | ---: |
+| `lab_schmidt_forge` | TheGoldenSchmidt: Sonnenschmied mit Lederschürze, Schulterplatte, glühendem Schmiedearm und Umhang | 43.673 | 4,7 MB | 40 |
+| `lab_max_forge` | Wikinger Max: gesteppte Jacke mit Fellkragen, Kapuze unter dem Hornhelm, Wadenwickel | 41.221 | 4,8 MB | 27 |
+| `lab_lil_forge` | Lil Schmidt: Strickmütze, Kapuzenpullover, Goldkette; Mütze und Hose in Spielerfarbe | 43.407 | 4,3 MB | 27 |
+| `lab_kroesus` | Krösus, neue Figur: König aus erkaltender Lava, dessen Berührung zu Gold wird; glühende Risse, Krone, versengter Umhang | 44.251 | 6,4 MB | 40 |
+
+- **Entstehung:** `scripts/assets/forge/` baut jede Figur in Python: Formen als Abstandsfelder und Flächen (`shapes.py`, `anatomy.py`, `garments.py`), ein feines Modell mit bis zu 1,5 Mio. Dreiecken, daraus ein vereinfachtes mit gebackener Normal- und Verdeckungskarte (`forge.py`, Blender als `bpy`), Farbe, Rauheit und Metall gemalt auf die gebackenen Karten (`paint.py`). Der Kopf geht auf die CC0-Grundfigur von Quaternius zurück und ist je Figur umgeformt.
+- **Skelett:** Max' 27 Knochen, dadurch passen seine Clips, Stile und Kampfpakete. Schmidt und Krösus haben zusätzlich `PauldronR` und zwölf `Cape`-Knochen in vier Ketten am oberen Rückenknochen.
+- **Umhang:** `clothChains.ts` bewegt die Ketten mit Trägheit, Schwerkraft, Körper- und Bodenkontakt. In Standbildern und bei reduzierter Bewegung hängt er ruhig.
+- **Materialien:** eine Textur je Karte für die ganze Figur (`main`), Brillengläser (`glass`) und bei Lil ein Material `tint`, das die Spielerfarbe annimmt.
+
+```bash
+python3 -m venv /tmp/forge-venv && /tmp/forge-venv/bin/pip install bpy numpy scipy scikit-image pillow   # nicht im Projekt
+/tmp/forge-venv/bin/python -B scripts/assets/forge/build.py schmidt   # auch wikinger, lil, kroesus; je knapp 2 Minuten
+```
+
 Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben Bühne wie die Auswahlporträts (`CharacterPreview`); `render-rigged-portraits.mjs` erreicht Entwürfe nicht; Admin-Entwürfe nutzen dieselben Porträts auch in der Figurenwahl (`characterPortrait`).
 
 ## Sonnenschmied
@@ -166,7 +187,7 @@ Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben 
 
 Entwickler und Admins öffnen sie über die Schatztruhe im Startbild (`HomeScreen.tsx`, Tippfläche `.expedition-chest` folgt der gemalten Truhe bei jeder Bildschirmgröße). Für Spieler und Gäste ist die Truhe nur Bild. Ansicht `src/screens/FigureGalleryScreen.tsx`, Bühne `src/three/figureGallery.ts` (eine WebGL-Fläche, Figur auf kleiner schwebender Insel).
 
-- Alle zwölf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die Entwürfe (siehe oben; `ADMIN_ONLY` nur für Admins), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
+- Alle Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die Entwürfe (siehe oben; `ADMIN_ONLY` nur für Admins), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
 - Die Clips der Figur mit deutschem Namen, Kennung und Länge: aus `anims.glb` alle 23, bei eigenen Modellen deren eigene (Max: Stehen, Laufen, In der Luft, Springen, Absprung, Landung, Schlagen; „Hintern zeigen“ ist ausgegraut, solange der Stil keinen Clip dafür hat). Bei Max und seinen Entwürfen wählt „Animationsstil“ zwischen Codex, Claude und Quaternius (siehe oben), bei The Hot Mili zwischen Claude und Quaternius. Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
 - Bei Figuren mit Kampfpaket öffnet **Kampf-Pilot öffnen** die Abnahmeansicht der überarbeiteten Kampfclips mit Alt/Neu-Vergleich ([Kampfanimationen-Pilot](kampfanimationen-pilot.md)).
 - Pause, Tempo 1×/½×/¼×, Drehen (auch durch seitliches Ziehen), Spielerfarbe. Die Kamera hebt sich mit der Hüfte, damit Hochziehen im Bild bleibt.
@@ -188,7 +209,7 @@ Laufen, Sprung mit Landung, ein Schlag) in `approved-characters.spec.ts`, im Pro
 `practice-world.spec.ts`. `scripts/party-characters-test.ts` prüft eigene Modelle (Clips,
 Materialien, Größe, Blickrichtung, Sprungteile ohne Hüfthub) und ihre Animationsstile (Spuren
 treffen Knochen, vollständige Clips, gleiche Größe, fehlende Zustände stehen), bei Entwürfen
-zusätzlich die Einschränkungen für Unity und die Figurenwahl; für Mili, dass Unity dieselbe Datei lädt und eine gespeicherte Wahl der früheren zweiten Fassung (`lab_mili_codex`) zu ihr wird. Die Tests prüfen Admin-Zugang,
+zusätzlich die Einschränkungen für Unity und die Figurenwahl, bei Schmiede-Figuren Max' Skelett samt Umhangknochen und ihre Materialien; für Mili, dass Unity dieselbe Datei lädt und eine gespeicherte Wahl der früheren zweiten Fassung (`lab_mili_codex`) zu ihr wird. Die Tests prüfen Admin-Zugang,
 höchstens 45 000 sichtbare Dreiecke und die Brustfedern beim Joggen, im Stand und mit
 reduzierter Bewegung. Sie vergleichen die Gewichte von Haut und Stoff sowie die Gesäßkontur, dazu das
 Prototyp-Skelett, die Netze und die Farben des Kleids.

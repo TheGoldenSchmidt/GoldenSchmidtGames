@@ -32,10 +32,10 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
   const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
   // The test owner is an admin: the drafts include The Hot Mili (developers do not see her, see below).
-  await expect(picks).toHaveCount(16);
+  await expect(picks).toHaveCount(20);
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
-  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)", "The Hot Mili"]);
+  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["TheGoldenSchmidt (Claude)", "Wikinger Max (Claude, neu)", "Lil Schmidt (Claude)", "Krösus", "Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)", "The Hot Mili"]);
   await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", {name: "TheGoldenSchmidt", exact: true}).tap();
@@ -79,7 +79,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: info.outputPath("galerie-mc-goldie.png") });
 
-  await page.getByRole("button", { name: "Lil Schmidt" }).tap();
+  await page.getByRole("button", { name: "Lil Schmidt", exact: true }).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_lil_schmidt");
   await expect(page.locator(".figure-facts")).toContainText("Goldkette mit £");
   await page.getByRole("button", { name: /^Tanzen/ }).tap();
@@ -306,9 +306,9 @@ test("Figurengalerie: Entwickler sehen keine Admin-Entwürfe", async ({ page }, 
   await page.goto("/");
   await page.getByRole("button", { name: "Figurengalerie öffnen" }).tap();
   await expect(page.getByRole("heading", { name: "Figurengalerie", exact: true })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Figur wählen" }).getByRole("button")).toHaveCount(15);
+  await expect(page.getByRole("group", { name: "Figur wählen" }).getByRole("button")).toHaveCount(19);
   await expect(page.getByRole("button", { name: "TheGoldenSchmidt", exact: true })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
+  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["TheGoldenSchmidt (Claude)", "Wikinger Max (Claude, neu)", "Lil Schmidt (Claude)", "Krösus", "Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
   await expect(page.getByRole("button", { name: /Hot Mili/ })).toHaveCount(0);
 });
 
@@ -543,6 +543,50 @@ test("Kampf-Pilot Stufe 3: geliehene Züge gegen den bisherigen Clip, ohne Codex
 
   expect(new Set(requests)).toEqual(new Set(["lab/combat-pilot.kit.glb", "combat.kit.glb", "lab/combat-pilot-codex.kit.glb", "lab/combat-pilot3.kit.glb",
     "lab/combat-pilot3.max.glb", "combat.max.glb", "lab/combat-pilot2.max.glb"]));
+  expect(errors).toEqual([]);
+});
+
+test("Kampf-Pilot Stufe 4: zweite Fassungen gegen Stufe 1, Spezialattacke, Fatality zu zweit und Entwürfe auf Wahl", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const requests: string[] = [], errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
+  page.on("request", r => { if (/\/models\/lab\//.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
+  await loginTestOwner(page.request);
+  await page.goto("/");
+  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
+  const stage = page.getByRole("img", { name: /^3D-Ansicht/ });
+  await button("Figurengalerie öffnen").tap();
+  await button(/^Kampf-Pilot öffnen/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
+  await button(/^Stufe 4/).tap();
+  await expect(page.locator(".combat-pilot")).toHaveAttribute("data-tier", "4");
+  // Six clips, the fatality of two of them together, two combos.
+  await expect(page.locator(".combat-pilot__clip")).toHaveCount(9);
+  // The second version stands beside the stage-1 clip it replaces, not beside the old one of the game.
+  await button("Beide").tap();
+  await expect(stage).toHaveAttribute("data-figures", /^(\S+):uppercut \1:neu:uppercut$/);
+  expect(requests).toContain("lab/combat-pilot.kit.glb");
+  await button(/^Meteorhammer/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:meteorHammer$/);
+  await expect(button("Effekte")).toHaveAttribute("aria-pressed", "true");
+
+  // The fatality: two figures. Drafts load only once chosen, as attacker or as opponent.
+  await button(/^Nägel mit Köpfen nailStrike \+ nailVictim/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:\S+ rig_malik:\S+$/);
+  expect(requests.filter(f => /forge|kroesus/.test(f))).toEqual([]);
+  await page.getByRole("group", { name: "Entwürfe" }).getByRole("button", { name: "TheGoldenSchmidt (Claude)" }).tap();
+  await page.getByRole("group", { name: "Gegner" }).getByRole("button", { name: "Krösus" }).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^lab_schmidt_forge:\S+ lab_kroesus:\S+$/, { timeout: 30000 });
+  expect(new Set(requests.filter(f => /forge|kroesus/.test(f)))).toEqual(new Set(["lab/schmidt_forge.glb", "lab/kroesus.glb"]));
+  await button("Pause").tap();
+  const slider = page.getByRole("slider", { name: "Zeitpunkt in Bildern" });
+  for (const [frame, name] of [["52", "hammer"], ["104", "kopf"], ["138", "trophaee"]]) {
+    await slider.fill(frame);
+    await page.screenshot({ path: info.outputPath(`pilot4-${name}.png`) });
+  }
+  await button("Note 4 von 5").tap();
+  await expect(page.getByText(/^1 von 9 bewertet/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

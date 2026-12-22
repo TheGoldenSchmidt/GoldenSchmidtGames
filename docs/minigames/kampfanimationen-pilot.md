@@ -6,20 +6,22 @@
 
 **[Stufe 3](#stufe-3-bisher-geliehene-züge)** (7 Clips, seit U4a im Spiel): Züge, für die beide Spiele vorher einen fremden Clip abspielten.
 
+**[Stufe 4](#stufe-4-zweite-fassungen-spezialattacke-und-fatality)** (6 Clips, **Entwurf, nicht im Spiel**): zweite Fassungen von drei Clips aus Stufe 1, eine Spezialattacke und eine Fatality für zwei Figuren.
+
 Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Die Spielansichten verwenden gemeinsame Kampfpakete.
 
-**Abnahme:** TheGoldenSchmidt hat Stufe 1, 2 und 3 zur Übernahme ins Spiel freigegeben; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
+**Abnahme:** TheGoldenSchmidt hat Stufe 1, 2 und 3 zur Übernahme ins Spiel freigegeben, Stufe 4 wartet auf die Bewertung; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
 
 ## Vorschau öffnen
 
 Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Pilotdateien laden erst dort.
 
-- **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1*, *Stufe 2* oder *Stufe 3*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl. Stufe 3 hat keine Codex-Varianten; der Vergleich *Bisher* zeigt dort den Clip, den das Spiel heute ausleiht.
-- **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt).
+- **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1* bis *Stufe 4*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl. Stufe 3 hat keine Codex-Varianten; der Vergleich *Bisher* zeigt dort den Clip, den das Spiel vorher auslieh. Stufe 4 vergleicht mit der Fassung aus Stufe 1.
+- **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt), davor die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren); diese laden erst beim Antippen. Zur Fatality wählt *Gegner* die zweite Figur.
 - **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
 - **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1×, 80 % und ¼×.
 - **Kamera:** standardmäßig die Spielperspektive von der Seite, außerdem Gegenseite, schräg und vorne.
-- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos, das bei jedem Kontakt reagiert und zurückrutscht. Effekte, Kamerawackeln und Trefferstopp gibt es bewusst nicht.
+- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos, das bei jedem Kontakt reagiert und zurückrutscht. Kamerawackeln und Trefferstopp gibt es bewusst nicht. Effekte zeigt nur Stufe 4 (Krater, Feuerschweif, Kopf, Tropfen), abschaltbar mit *Effekte*.
 - **Bewertung:** Für jeden Clip und jede Kombo oder Folge eine Note von 1 bis 5 und eine Anmerkung, getrennt je Stufe. Beides wird nur auf dem Gerät gespeichert. *Bewertungen kopieren* legt eine Markdown-Tabelle der gewählten Stufe in die Zwischenablage.
 
 Lokal: `npm ci`, `npm run build`, dann den Server mit einem eigenen `GSG_ADMIN_INVITE` starten (siehe [Deployment](../../DEPLOYMENT.md#einrichtung-durch-den-betreiber)) und mit dem Betreiberkonto anmelden.
@@ -245,13 +247,42 @@ Trefferfenster und Dauern stammen aus den Regelmodulen (nur gelesen): `jabRun` 1
 
 **Folgen** mit Stufe-1-Clips, die das Spiel dort anschließt: *Laufschlag → Gerade* (Ziel `hitLight`, dann `hit`) und *Hammerfaust gegen Ziel* (`hit`). Die Überkopf-Hammerfaust trifft die erhobene Deckung weiter vorn, als die Gerade reicht; im Spiel schließt der größere Trefferkreis von `gFS2` diese Lücke, deshalb zeigt die Vorschau den Eröffner allein.
 
+## Stufe 4: zweite Fassungen, Spezialattacke und Fatality
+
+Entwurf zur Bewertung; Spiele, Trefferfenster und Zugtabellen sind unverändert. Spalten wie in Stufe 1.
+
+| Clip | Kennung | Stufe 1 | Neu | Start → Ende | Kontakt | Kette |
+| --- | --- | ---: | ---: | --- | ---: | --- |
+| Aufwärtshaken | `uppercut` | 667 | 667 | GUARD → GUARD | 233 (vorher 267) | 33 / 400 |
+| Haken | `hook` | 567 | 567 | GUARD → GUARD | 200 | 33 / 300 |
+| Körpercheck | `bodyCheck` | 633 | 633 | GUARD → GUARD | 300 | 33 / 467 |
+| Meteorhammer | `meteorHammer` | — | 1.400 | GUARD → GUARD | 733 | 0 / 1.167 |
+| Nägel mit Köpfen, Sieger | `nailStrike` | — | 4.600 | GUARD → Trophäe | 267, 1.067, 1.733, 3.300 | — |
+| Nägel mit Köpfen, Verlierer | `nailVictim` | — | 4.600 | DIZZY → im Boden | — | — |
+
+**Warum diese drei:** Sie waren aus der Spielperspektive am schwächsten zu lesen. Gemessen am Kit-Skelett (Max ähnlich):
+
+- **Aufwärtshaken:** Die Faust blieb auf Kinnhöhe, der Arm gebeugt, beide Füße standen. Jetzt geht sie durch das Kinn nach oben und endet 0,31 statt 0,12 Kopfhöhen über dem Kopf; vorderer Fuß auf den Zehen, hinteres Knie zieht hoch. Der Kontakt liegt ein Bild früher und damit im Trefferfenster von `up` (125–250 ms).
+- **Haken:** Der Rumpf drehte, die Faust blieb vor dem Gesicht. Jetzt lädt der Ellenbogen hinter dem Körper, und die Schultern drehen über 177° statt 89°.
+- **Körpercheck:** Brust und Kinn voran, die Arme hinter dem Rücken. Jetzt trifft die Schulter: Der Oberkörper steht im Kontakt 113° statt 4° quer, in tiefem, breitem Stand.
+
+Dauer, Kettenpunkte und Übergangsposen gleichen Stufe 1, die Clips lassen sich also einzeln austauschen.
+
+**Meteorhammer** (Spezialattacke): Sprung, Überschlag vorwärts, dann schlagen beide Fäuste mit dem Knie am Boden ein. Die Wurzel wandert 92 cm vor und bis 74 cm hoch.
+
+**Nägel mit Köpfen** (Fatality): Schlag in den Magen, zwei Hammerschläge mit verschränkten Fäusten treiben den Verlierer erst bis zu den Knien, dann bis zur Hüfte in den Boden. Der Sieger misst mit der Faust nach, holt aus, schlägt den Kopf ab, fängt ihn und hält ihn hoch; der Körper kippt um. Funktioniert mit jeder Figur mit Kampfpaket als Sieger und Verlierer.
+
+- **`path`** je Clip im Katalog: Weg der Wurzel je Bild als [vor, hoch] in Metern für eine 1,65 m große Figur. Die Vorschau bewegt die Figur damit, das Spiel müsste es ebenso tun.
+- **`pairs`**: Abstand der beiden Figuren, Zeitpunkte der Bodentreffer, des Abtrennens und des Fangens. `hipHeight` skaliert die Tiefe im Boden auf die Hüfthöhe des Verlierers.
+- **Effekte** berechnet die Vorschau aus der Zeitleiste, sie laufen deshalb auch rückwärts und in Einzelbildern: `src/three/fatality.ts` (Ablauf), `severedHead.ts` (trennt die Kopfdreiecke zur Laufzeit ab und schließt beide Schnitte), `impactEffects.ts` (Krater, Tropfen, Feuerschweif). Krösus verliert flüssiges Gold, Bolt Öl, Glubschi Schleim. Bei reduzierter Bewegung entfallen Schweif und die meisten Tropfen.
+
 ## Methode
 
 Geprüft wurden vier Wege:
 
 - **CC0-Bibliotheken:** passen nur teilweise. Es fehlen Tritte, die Grundhaltung weicht ab und die Ausläufe sind lang.
 - **Motion-Capture-Daten:** aus Netz-, Lizenz- und Retargeting-Gründen nicht nutzbar.
-- **Blender:** steht in der Arbeitsumgebung nicht zur Verfügung.
+- **Blender:** als Python-Paket `bpy` von PyPI installierbar, für Clips aber nicht nötig; genutzt wird es für die [Schmiede-Figuren](figuren-rigged.md#schmiede-figuren).
 - **Eigene Posen mit verbessertem Zeitverlauf:** gewählt.
 
 Der Generator übernimmt das bewährte Posensystem aus `max-animation-styles.mjs`: Rotationen relativ zum Elternknochen, Bein-IK mit festen Füßen, Lösung pro Skelett. Neu ist der Zeitverlauf in `combat-pilot-timeline.mjs`:
@@ -342,6 +373,14 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 - Silhouetten: Fußfeger auf Knöchelhöhe aus der Hocke, Luft-Kinnhaken über den Kopf, Hammerfaust von über dem Kopf, Schulterwurf mit beiden Händen über dem Kopf, Stoßwurf mit beiden Händen voran, Geworfener kopfüber
 - Folgen: Nach einem Zug mit Schritt darf der Angreifer um den Weg nachrücken, den das Spiel ihn nach dem Kontakt noch schiebt (Laufschlag: 16 cm bei 1,65 m)
 
+[combat-pilot4-test.ts](../../scripts/combat-pilot4-test.ts) prüft Stufe 4 mit denselben Grenzwerten für Selbstberührung und Boden, dazu:
+
+- Dauer, Kettenpunkte und Übergangsposen wie Stufe 1, Aufwärtshaken im Trefferfenster von `up`
+- Silhouetten gegen Stufe 1 (Werte oben), Bindung an alle Figuren mit Max-Skelett samt Schmiede-Figuren
+- Fatality: gleiche Länge, Reihenfolge, Hammerfäuste über dem Kopf, der Schwung dringt in den Kopf ein, Fang über Kopfhöhe; beim Abtrennen geht kein Dreieck verloren, und die Figur lässt sich wieder zusammensetzen
+
+Der Fall *Kampf-Pilot Stufe 4* prüft den Vergleich mit Stufe 1, die Spezialattacke, die Fatality mit gewähltem Gegner und das Nachladen der Entwürfe erst auf Wahl.
+
 Der Fall *Kampf-Pilot Stufe 2* prüft das eigene Paket, den Vergleich, die Phase *Bodenkontakt*, beide Folgen mit Ziel und Abstand, das Max-Skelett und die getrennte Bewertung beim Wechsel zwischen den Stufen. Der Fall *Kampf-Pilot Stufe 3* prüft das eigene Paket, den Vergleich mit dem geliehenen Clip, *Neu, ohne Vorgänger*, das Abschalten der Codex-Ansicht, die Folge mit der Stufe-1-Geraden, das Max-Skelett und die getrennte Bewertung.
 
 Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombination aus Pilot und Codex mit denselben Grenzwerten. Ein [gemeinsamer Testhelfer](../../scripts/combat-codex-check.ts) prüft zusätzlich die Zuordnung, Übergänge und Abweichung der Spuren. Der Smartphone-Test für Codex prüft das Nachladen, den Vergleich mit 80 %, die getrennten Noten mit Tabellenexport und den Wechsel einer Folge samt Ziel zwischen beiden Fassungen.
@@ -362,11 +401,13 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 | [combat-pilot.max.glb](../../public/models/lab/combat-pilot.max.glb) | 21 Clips, Max-Skelett | 436.904 B |
 | [combat-pilot2.kit.glb](../../public/models/lab/combat-pilot2.kit.glb) | 21 Clips der Stufe 2 und 3 Hilfsclips (`fightIdle`, `blockHigh`, `jumpStart`), Kit-Skelett | 866.516 B |
 | [combat-pilot2.max.glb](../../public/models/lab/combat-pilot2.max.glb) | dasselbe, Max-Skelett | 481.156 B |
-| [combat-pilot3.kit.glb](../../public/models/lab/combat-pilot3.kit.glb) | 7 Clips der Stufe 3 und 5 Hilfsclips (`fightIdle`, `jumpStart`, `cross`, `hitLight`, `hit`), Kit-Skelett, neu | 439.880 B |
-| [combat-pilot3.max.glb](../../public/models/lab/combat-pilot3.max.glb) | dasselbe, Max-Skelett, neu | 241.780 B |
+| [combat-pilot3.kit.glb](../../public/models/lab/combat-pilot3.kit.glb) | 7 Clips der Stufe 3 und 5 Hilfsclips (`fightIdle`, `jumpStart`, `cross`, `hitLight`, `hit`), Kit-Skelett | 439.880 B |
+| [combat-pilot3.max.glb](../../public/models/lab/combat-pilot3.max.glb) | dasselbe, Max-Skelett | 241.780 B |
+| [combat-pilot4.kit.glb](../../public/models/lab/combat-pilot4.kit.glb) | 6 Clips der Stufe 4 und 5 Hilfsclips (`fightIdle`, `punch`, `cross`, `hitLight`, `hit`), Kit-Skelett | 462.948 B |
+| [combat-pilot4.max.glb](../../public/models/lab/combat-pilot4.max.glb) | dasselbe, Max-Skelett | 281.148 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
-Die Pakete und Kataloge der Stufen 1 und 2 samt Codex bleiben mit Stufe 3 bytegleich. Die vier Codex-Pakete setzen sich wie folgt zusammen.
+Die Pakete und Kataloge der Stufen 1 bis 3 samt Codex bleiben mit Stufe 4 bytegleich. Die vier Codex-Pakete setzen sich wie folgt zusammen.
 
 | Datei | Inhalt | Vorher | Jetzt |
 | --- | --- | ---: | ---: |
@@ -381,8 +422,8 @@ Die Quellen sind versioniert:
 
 - [Posen und Katalogeinträge](../../scripts/assets/combat-pilot-poses.mjs)
 - [Zeitverlauf](../../scripts/assets/combat-pilot-timeline.mjs)
-- [Posen und Katalogeinträge Stufe 2](../../scripts/assets/combat-pilot2-poses.mjs) und [Stufe 3](../../scripts/assets/combat-pilot3-poses.mjs)
-- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` oder `--stage=3` `combatPilot2.json` und `combatPilot3.json`
+- [Posen und Katalogeinträge Stufe 2](../../scripts/assets/combat-pilot2-poses.mjs), [Stufe 3](../../scripts/assets/combat-pilot3-poses.mjs) und [Stufe 4](../../scripts/assets/combat-pilot4-poses.mjs)
+- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` bis `--stage=4` `combatPilot2.json` bis `combatPilot4.json`
 - [Kontaktbögen](../../scripts/assets/render-combat-sheets.mjs): rendert Clips auf Galeriefiguren in Chromium, ohne App-Build; Optionen im Dateikopf
 
 Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`; Körpermodell, Durchdringung und Kombo-Abstand: `src/three/bodyContact.ts`.
@@ -401,6 +442,9 @@ npx tsx scripts/combat-pilot2-test.ts                 # PILOT_DEBUG=1 für Messw
 node scripts/assets/build-combat-pilot.mjs --stage=3
 node scripts/assets/render-combat-sheets.mjs --stage=3 --figures=rig_jonas,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old
 npx tsx scripts/combat-pilot3-test.ts                 # PILOT_DEBUG=1: Streckung, Standfuß, Abstand
+node scripts/assets/build-combat-pilot.mjs --stage=4
+node scripts/assets/render-combat-sheets.mjs --stage=4 --figures=rig_jonas,lab_schmidt_forge --old
+npx tsx scripts/combat-pilot4-test.ts                 # PILOT_DEBUG=1: Silhouetten, Treffer der Fatality
 npm run test:rules
 npm run build
 npm run test:screens
@@ -423,6 +467,8 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Stufe 3, Schritt in der Vorschau:** Die Vorschau bewegt die Wurzel nicht; der Standfuß von Laufschlag und Hammerfaust gleitet dort sichtbar zurück. Im Spiel steht er.
 - **Stufe 3, Würfe:** Ohne gemeinsame Griffposen berühren sich die Hände des Werfers und der Körper des Geworfenen nur ungefähr. Der Geworfene dreht sich um die Hüfte; ohne die Flugbahn des Spiels kommt der Kopf in der Vorschau dem Boden nahe.
 - **Stufe 3, Schwerthiebe in der Luft:** `swordAir` und `swordAirDown` fehlen noch; sie brauchen eine Schwert-Requisite in der Vorschau.
+- **Stufe 4, breite und große Köpfe:** Abstände und Fausthöhen sind auf die Referenzkörper abgestimmt. Bei hohen Helmen und Kronen stecken die Hammerfäuste teilweise darin.
+- **Stufe 4, Umhänge:** Der Umhang der Schmiede-Figuren reagiert auf Körper und Boden, nicht auf den Gegner.
 
 ## Integrationshinweise für das Kampfsystem
 
@@ -439,4 +485,5 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Stufe 2, Halten und Folgen:** Siehe Abspielhinweise in [Stufe 2](#stufe-2-bewegung-abwehr-reaktionen). Liegen und Aufstehen setzen voraus, dass das Spiel die Wurzel am Boden hält; die Clips enthalten keine Root Motion.
 - **Stufe 2, Rückstoß:** Die Werte der Vorschau (5, 30 und 12 cm) sind Anhaltspunkte für Pushbox und Rückstoß, keine Regelwerte.
 - **Stufe 3:** `FightMotion.json` ordnet `jabRun` und `airUp` ihren Clips zu. `KombatMotion.cs` spielt `hammerFist` für `gFS`, `sweep` für `gDT`, `throwOver` für `gThrow` und `throwPush` für `sThrow`; der Griff liegt beim Wurfzeitpunkt der Regeln. Die geworfene Figur spielt `thrown` und bleibt danach in der Endhaltung, bis sie landet; ein Treffer in der Luft wechselt zu `airHit`. `gFS2` und `sDT` behalten Gerade und tiefen Tritt. Offen: gemeinsame Griffposen und die Ausrichtung des Geworfenen zum Werfer.
+- **Stufe 4 (Entwurf):** Die drei zweiten Fassungen tauschen nur Posen und passen in die bestehenden Zuordnungen. Für den Meteorhammer gibt es noch keinen Zug: Er braucht Regeln (Trefferfenster um 733 ms, Weg aus `path`, Unverwundbarkeit im Überschlag offen) und in Golden Kombat einen Platz unter den Spezialattacken. Die Fatality braucht beide Figuren auf festem Abstand (`pairs.distance`), eine Kamera, die den Kopf im Bild hält, und in Unity eigene Fassungen von Kopftrennung, Krater und Tropfen. Unity kennt die Schmiede-Figuren nicht.
 - **Trefferstopp:** Er friert das Kontaktbild ein und macht jede Überschneidung länger sichtbar. Er setzt deshalb die durchdringungsfreien Kontaktposen voraus, ändert sie aber nicht.
