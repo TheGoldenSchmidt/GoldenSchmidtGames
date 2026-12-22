@@ -265,7 +265,8 @@ export function finishPhoto(piece, { weldedNormals, neckTop }) {
   }
   let head = pick(piece, keep);
   const mouth = ([x, y, z]) => abs(x) < 29.5 && y > MOUTH.bottom(x) - 4 && y < MOUTH.top(x) + 2.5 && z > 97 - .011 * x * x, lids = ([x, y, z]) => { const a = abs(x); return a > 19.5 && a < 52 && z > 66 && y < lidLine(a, true) + 2.6 && y > lidLine(a, false) - 1.2; };
-  head = refine(head, (a, b) => mouth(a) && mouth(b) || lids(a) && lids(b));
+  const neck = ([, y, z]) => y < -52 && z < 46;
+  head = refine(head, (a, b) => mouth(a) && mouth(b) || lids(a) && lids(b) || neck(a) && neck(b) && hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 7);
   const n = head.position.length / 3, kind = Array.from({ length: n }, (_, i) => isleOf(head, i));
   let p = Array.from({ length: n }, (_, i) => toMm(head.position, i));
   const keyOf = q => q.map(v => Math.round(v * 50)).join(), first = new Map(), root = p.map((q, i) => { const k = keyOf(q); if (!first.has(k)) first.set(k, i); return first.get(k); });

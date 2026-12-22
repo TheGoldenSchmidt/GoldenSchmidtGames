@@ -181,15 +181,18 @@ function painter() {
       const lip = ease(-.35, .35, edge) * inside;
       if (lip > 0) {
         const grain = .05 * noise(x0 * 1.25 + 2.2 * noise(x0 / 5, y / 5, 8), y * .12, 9) + .03 * noise(x0 * 2.6, y * .2, 10);
-        tint([188, 96, 92], lip);
+        tint([190, 95, 96], lip);
         tint([150, 64, 66], lip * .62 * (1 - ease(.2, 2.6, edge)));
         tint([128, 48, 52], lip * .55 * (1 - ease(0, .24, h)));
         tint([150, 66, 68], lip * .45 * ease(17, 27, x));
-        tint(upper ? [214, 118, 112] : [226, 130, 122], lip * .62 * bell((h - (upper ? .58 : .5)) / .24) * bell(x / 15));
+        tint(upper ? [218, 121, 120] : [230, 133, 130], lip * .62 * bell((h - (upper ? .58 : .5)) / .24) * bell(x / 15));
         light(1 + lip * grain * ease(.05, .3, h));
         // The wet gleam.
         const gleam = upper ? .5 * spot(x, y, [6.6, -7.4], [4.4, 1], -.32) : .62 * spot(x, y, [4.5, -26.3], [6.5, 1.15], .1);
         tint([250, 196, 188], lip * gleam * (.72 + .55 * noise(x0 * 1.5, y * .5, 12)));
+        // Gloss with fine sparkle: small bright points, densest where the light lies on the lips.
+        const lit = upper ? bell((h - .5) / .26) * bell((x - 8) / 8.5) : bell((h - .42) / .2) * bell(x / 13);
+        tint([255, 226, 220], lip * lit * .62 * max(ease(.52, .8, noise(x0 * 1.3, y * 1.5, 31)), .75 * ease(.5, .8, noise(x0 * 2.3, y * 2.3, 32))));
       }
       tint([98, 40, 37], .7 * spot(x, y, [MOUTH.corner - .5, MOUTH.line(28) - .2], [2.4, 1.1]));
     }
