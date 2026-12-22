@@ -8,6 +8,7 @@ import codex1 from "../figures/combatPilotCodex.json";
 import codex2 from "../figures/combatPilot2Codex.json";
 import catalog1 from "../figures/combatPilot.json";
 import catalog2 from "../figures/combatPilot2.json";
+import catalog3 from "../figures/combatPilot3.json";
 import { combatFile, loadClips } from "../three/animationStyles";
 import { BASE_HUMANS, loadCharacterKit, type ClipSet, type FigureId } from "../three/riggedFigure";
 import { PLAYER_COLORS } from "../three/sceneKit";
@@ -30,12 +31,13 @@ interface Entry {
 }
 interface Combo extends ComboSpec { id: string; name: string }
 interface Tier { entries: Entry[]; combos: Combo[]; categories: string[]; ratingsKey: string }
-/** Stage 1: the attacks with their combos; stage 2: movement, defence, reactions and round end with test sequences. */
+/** Stage 1: the attacks with their combos; stage 2: movement, defence, reactions and round end with test sequences; stage 3: the moves the games still borrow a clip for. */
 const TIERS: Record<PilotTier, Tier> = {
   1: { entries: catalog1.clips as unknown as Entry[], combos: catalog1.combos as Combo[], categories: catalog1.categories, ratingsKey: "gsg-combat-pilot-ratings" },
-  2: { entries: catalog2.clips as unknown as Entry[], combos: catalog2.combos as Combo[], categories: catalog2.categories, ratingsKey: "gsg-combat-pilot2-ratings" }
+  2: { entries: catalog2.clips as unknown as Entry[], combos: catalog2.combos as Combo[], categories: catalog2.categories, ratingsKey: "gsg-combat-pilot2-ratings" },
+  3: { entries: catalog3.clips as unknown as Entry[], combos: catalog3.combos as Combo[], categories: catalog3.categories, ratingsKey: "gsg-combat-pilot3-ratings" }
 };
-const CODEX: Record<PilotTier, Entry[]> = { 1: codex1.clips as unknown as Entry[], 2: codex2.clips as unknown as Entry[] };
+const CODEX: Record<PilotTier, Entry[]> = { 1: codex1.clips as unknown as Entry[], 2: codex2.clips as unknown as Entry[], 3: [] };
 const FPS = catalog1.fps;
 /** Clips a sequence's target plays that are not pilot entries themselves. */
 const SUPPORT_NAMES: Record<string, string> = { fightIdle: "Kampfhaltung", blockHigh: "Deckung oben", jumpStart: "Absprung" };
@@ -102,7 +104,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   const [figure, setFigure] = useState<RiggedCharacterId>(() => FIGURES.find(f => f === initial) ?? "rig_jonas");
   const [tier, setTier] = useState<PilotTier>(1);
   // Each stage keeps its own selection while the other is shown.
-  const [selections, setSelections] = useState<Record<PilotTier, Selection>>({ 1: { kind: "clip", id: "punch" }, 2: { kind: "clip", id: TIERS[2].entries[0].id } });
+  const [selections, setSelections] = useState<Record<PilotTier, Selection>>({ 1: { kind: "clip", id: "punch" }, 2: { kind: "clip", id: TIERS[2].entries[0].id }, 3: { kind: "clip", id: TIERS[3].entries[0].id } });
   const [codex, setCodex] = useState(false);
   const [ratePilot, setRatePilot] = useState(false);
   const picked = selections[tier], setSelection = (next: Selection) => setSelections(all => ({ ...all, [tier]: next }));
@@ -120,7 +122,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   const [mode, setMode] = useState<"loading" | "ready" | "flat">("loading");
   const [clock, setClock] = useState({ t: 0, ended: false });
   const [layout, setLayout] = useState<PilotLayout>("single");
-  const [allRatings, setAllRatings] = useState<Record<PilotTier, Record<string, Rating>>>(() => ({ 1: readRatings(TIERS[1].ratingsKey), 2: readRatings(TIERS[2].ratingsKey) }));
+  const [allRatings, setAllRatings] = useState<Record<PilotTier, Record<string, Rating>>>(() => ({ 1: readRatings(TIERS[1].ratingsKey), 2: readRatings(TIERS[2].ratingsKey), 3: readRatings(TIERS[3].ratingsKey) }));
   const [copied, setCopied] = useState<"ok" | "failed">();
   const host = useRef<HTMLDivElement>(null), stage = useRef<ReturnType<typeof createCombatPilotStage>>(undefined);
   const view = useRef<PilotView>({ paused, speed, repeat, camera, grid });
@@ -169,7 +171,8 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
     const fresh = sets[newFile];
     if (!fresh || missing.length) return undefined;
     if (combo) {
-      const entryOf = (id: string) => (useVariant && CODEX[tier].find(e => e.id === id)) || pilotEntries.find(e => e.id === id)!;
+      // Stage-3 sequences continue with stage-1 clips the games play there.
+      const entryOf = (id: string) => (useVariant && CODEX[tier].find(e => e.id === id)) || pilotEntries.find(e => e.id === id) || TIERS[1].entries.find(e => e.id === id)!;
       const pack = (file: string) => useVariant
         ? { ...sets[file], clips: withVariants(sets[file].clips, sets[codexFile(file)].clips) } : sets[file];
       const plan = comboPlan(combo, entryOf, pack(baseFile), target ? pack(kitPilot) : undefined, figure, useVariant);
@@ -253,9 +256,11 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   const title = combo?.name ?? entry?.name ?? "";
   const frames = Math.floor(length * FPS + 1e-6), frameNow = Math.min(frames, Math.round(t * FPS));
   const categories = CATEGORIES.map(name => ({ name, entries: ENTRIES.filter(e => e.category === name) })).filter(c => c.entries.length);
-  const sequences = tier === 2;
+  const sequences = tier !== 1;
   const chooseTier = (next: PilotTier) => {
     if (next === tier) return;
+    // Stage 3 has no alternatives: its comparison is the clip the games borrow today.
+    if (!CODEX[next].length) setCodex(false);
     setTier(next); setCopied(undefined);
   };
 
@@ -310,7 +315,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
           <h2 className="iw-plank iw-card__title">Ansicht</h2>
           <h3 id="pilot-versions">Fassungen</h3>
           <div className="figure-styles figure-styles--mode" role="group" aria-labelledby="pilot-versions">
-            {[false, true].map(v => <button key={String(v)} className="figure-style" aria-pressed={codex === v} onClick={() => {
+            {[false, true].map(v => <button key={String(v)} className="figure-style" disabled={v && !CODEX[tier].length} aria-pressed={codex === v} onClick={() => {
               if (v !== codex) { setCodex(v); setCompare("beide"); setRatePilot(false); setCopied(undefined); }
             }}>{v ? "Codex-Varianten" : "Spiel & Pilot"}<small>{v ? `${CODEX[tier].length} im Vergleich zum Pilot` : "Alle Pilotclips"}</small></button>)}
           </div>
@@ -350,6 +355,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
           <div className="figure-styles figure-styles--mode combat-pilot__tiers" role="group" aria-labelledby="pilot-tier">
             <button className="figure-style" aria-pressed={tier === 1} onClick={() => chooseTier(1)}>Stufe 1<small>Angriffe und Kombos</small></button>
             <button className="figure-style" aria-pressed={tier === 2} onClick={() => chooseTier(2)}>Stufe 2<small>Bewegung, Abwehr, Reaktionen</small></button>
+            <button className="figure-style" aria-pressed={tier === 3} onClick={() => chooseTier(3)}>Stufe 3<small>Bisher geliehene Züge</small></button>
           </div>
           <p className="iw-card__lead">{ENTRIES.length} {codex ? "Codex-Varianten" : "Clips"} für beide Skelette. Die Spiellogik übernimmt die Fortbewegung.</p>
           {categories.map(c => <div className="figure-combat" key={c.name}>

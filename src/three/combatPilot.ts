@@ -10,10 +10,10 @@ import { comboSpacing, type Hit, type Limb, type Spacing } from "./bodyContact";
  * figure gallery. The game packs are baked separately from the selected poses.
  */
 
-/** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end. */
-export type PilotTier = 1 | 2;
+/** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end, 3 the moves that still borrow a clip. */
+export type PilotTier = 1 | 2 | 3;
 /** The pilot pack of a figure's skeleton and stage (next to the existing combat pack, outside the PWA cache). */
-export const pilotFile = (id: FigureId, tier: PilotTier = 1) => combatFile(id)?.replace("combat.", `lab/combat-pilot${tier === 2 ? "2" : ""}.`);
+export const pilotFile = (id: FigureId, tier: PilotTier = 1) => combatFile(id)?.replace("combat.", `lab/combat-pilot${tier === 1 ? "" : tier}.`);
 
 /** A small, separately loaded pack contains only clips with an alternative. */
 export const codexFile = (pilot: string) => pilot.replace(/\.(kit|max)\.glb$/, "-codex.$1.glb");

@@ -5,7 +5,7 @@
  *
  *   node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp,roll --figures=rig_jonas,rig_max
  *
- * --stage=1|2         pilot stage (default 1)
+ * --stage=1|2|3       pilot stage (default 1)
  * --clips=a,b|all     clip ids of the stage (default all)
  * --figures=a,b       figure ids (default rig_jonas,rig_max); Kit and Max skeleton both covered
  * --views=side,front  side, mirror, angle, front (default side; side is the game's view)
@@ -28,8 +28,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)), repo = resolve(here, "../..");
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, "").split("="); return [k, v ?? "true"]; }));
 const stage = Number(args.stage ?? 1);
-if (stage !== 1 && stage !== 2) throw new Error("--stage=1 oder --stage=2");
-const catalogueOf = suffix => JSON.parse(readFileSync(join(repo, "src/figures", `combatPilot${stage === 2 ? "2" : ""}${suffix}.json`), "utf8"));
+if (![1, 2, 3].includes(stage)) throw new Error("--stage=1, 2 oder 3");
+const catalogueOf = suffix => JSON.parse(readFileSync(join(repo, "src/figures", `combatPilot${stage === 1 ? "" : stage}${suffix}.json`), "utf8"));
 const pilot = catalogueOf(""), catalogue = args.codex ? catalogueOf("Codex") : pilot;
 const FPS = catalogue.fps;
 const ids = !args.clips || args.clips === "all" ? catalogue.clips.map(c => c.id) : args.clips.split(",");
