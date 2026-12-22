@@ -13,7 +13,7 @@ namespace GSG.Kombat
             ["gT1"] = new[] { "kickFront" }, ["gT2"] = new[] { "kickHigh" }, ["gS3"] = new[] { "uppercut" },
             ["gFS"] = new[] { "hammerFist" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
             ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "sweep" },
-            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" },
+            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" }, ["gDive"] = new[] { "airSlam" },
             ["gSuper"] = new[] { "punch", "cross", "uppercut" },
             ["sS1"] = new[] { "punch" }, ["sS2"] = new[] { "cross" }, ["sS3"] = new[] { "bodyCheck" },
             ["sK2"] = new[] { "kickFront" }, ["sS4"] = new[] { "punch" }, ["sK5"] = new[] { "roundhouseKick" },
@@ -21,8 +21,11 @@ namespace GSG.Kombat
             ["sBS"] = new[] { "hook" }, ["sBT"] = new[] { "kickFront" }, ["sBT2"] = new[] { "roundhouseKick" },
             ["sDS"] = new[] { "uppercut" }, ["sDT"] = new[] { "kickLow" },
             ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "cross" },
-            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }
+            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }, ["sPort"] = new[] { "stomp" }
         };
+
+        // Projectile specials with their own casting clip; the others throw (k_throw).
+        static readonly Dictionary<string, string> Casts = new() { ["gStatue"] = "sunPulse", ["sFontaene"] = "sunQuake" };
 
         public string State;
         string hitSuffix;
@@ -49,7 +52,8 @@ namespace GSG.Kombat
                 var seq = result[act] = new KombatMotion[hits?.Length ?? 1];
                 for (int i = 0; i < seq.Length; i++)
                 {
-                    double start = i > 0 ? (hits[i - 1].to + hits[i].from) / 2 : act == "sSchritt" ? 280 : 0;
+                    // Teleports: the blow starts where the fighter appears.
+                    double start = i > 0 ? (hits[i - 1].to + hits[i].from) / 2 : act == "sSchritt" ? 280 : move.port >= 0 ? move.port : 0;
                     double end = i + 1 < seq.Length ? (hits[i].to + hits[i + 1].from) / 2 : move.ms;
                     var m = seq[i] = new KombatMotion { Start = start, End = end, Last = 1 };
                     if (hits != null)
@@ -76,6 +80,11 @@ namespace GSG.Kombat
                         // The Garde throws over the shoulder, the Schattenklan pushes away; the grab lands at the throw moment.
                         var clip = clips[act == "gThrow" ? "throwOver" : "throwPush"];
                         m.State = clip.State; m.Peak = clip.peak; m.Contact = KombatSim.ThrowAt;
+                    }
+                    else if (move.shotKind != null && Casts.TryGetValue(act, out var cast))
+                    {
+                        var clip = clips[cast];
+                        m.State = clip.State; m.Peak = clip.peak; m.Contact = move.shotAt;
                     }
                     else if (move.shotKind != null)
                     {

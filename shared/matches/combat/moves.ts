@@ -41,6 +41,10 @@ export interface CombatMove {
   inv?: readonly [number, number];
   /** Rises from `at` ms with `vy` m/s (rising uppercut). */
   rise?: { at: number; vy: number };
+  /** Air special: dives from the start with `vx` along the facing and `vy` m/s. */
+  dive?: { vx: number; vy: number };
+  /** Air special: appears above the opponent at this ms and drops. */
+  port?: number;
   /** Fires a projectile of `kind` at `at` ms. */
   shot?: { at: number; kind: string };
   /** Air move (landing ends it), low profile, special move, charged special. */

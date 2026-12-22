@@ -122,11 +122,12 @@ for (const [act, { next }] of Object.entries(moves)) {
 }
 same(edges, expectedEdges, "Alle Kettenübergänge");
 
-const air = (slot: string) => slot === "JS" || slot === "JT";
+const air = (slot: string) => slot === "JS" || slot === "JT" || slot === "Air";
 const key = (slot: string, button: string) => (air(slot) ? "Luft/" : "Boden/") + button;
 const legacy: Record<Slot, string> = {
   S1: "F", T1: "T", FS: "→F", FT: "→T", BS: "←F", BT: "←T", DS: "↓F", DT: "↓T",
-  JS: "Luft F", JT: "Luft T", Shot: "Spezial", Down: "↓Spezial", Back: "←Spezial", Throw: "Wurf", Super: "Super"
+  JS: "Luft F", JT: "Luft T", Shot: "Spezial", Fwd: "→Spezial", Down: "↓Spezial", Back: "←Spezial", Up: "↑Spezial",
+  Air: "Luft Spezial", Throw: "Wurf", Super: "Super"
 };
 const visited = new Set<string>();
 for (const faction of FACTIONS) {
@@ -149,7 +150,7 @@ for (const faction of FACTIONS) {
   }
   same([...start.keys()], [
     ...arrows.flatMap(d => [`Boden/${d}A`, `Luft/${d}A`]),
-    ...cardinal.map(d => `Boden/${d}S`), "Boden/X", "Boden/Super"
+    ...cardinal.map(d => `Boden/${d}S`), "Luft/S", "Boden/X", "Boden/Super"
   ], `${faction} Startbelegung`);
 
   const help = MOVE_LIST[faction];
@@ -184,8 +185,8 @@ for (const faction of FACTIONS) {
     assert.equal(moves[acts.at(-1)!].name, name.replace(/ gemischt$/, ""), name);
   }
   for (const item of [...help.strings, ...help.specials]) {
-    const old = item.input.replace(" (volle Leiste)", "").replaceAll(" · ", " ")
-      .replace(/([→←↓]) /g, "$1").replaceAll("Schlag", "F").replaceAll("Tritt", "T");
+    const old = item.input.replace(" (volle Leiste)", "").replace(/^(.+) in der Luft$/, "Luft $1").replaceAll(" · ", " ")
+      .replace(/([→←↓↑]) /g, "$1").replaceAll("Schlag", "F").replaceAll("Tritt", "T");
     assert.ok(original.has(old) || factionRoutes.some(row => row[0] === item.name && row[1] === old), item.name);
   }
 }

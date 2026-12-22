@@ -1,10 +1,10 @@
 /** Golden Kombat scenarios: one family per rule area. */
 import assert from "node:assert/strict";
 import { GK, GK_CMD, type Faction } from "../../shared/matches/goldenKombat";
-import { DOWN, LEFT, NEUTRAL, RIGHT, UP, actsOf, command, eventsOf, final, hold, most, series, tapA, tapB } from "./helpers";
+import { DOWN, LEFT, NEUTRAL, RIGHT, UP, actsOf, command, eventsOf, final, hold, least, most, series, tapA, tapB } from "./helpers";
 import type { PutValue, Scenario } from "./runner";
 
-const { special: SPECIAL, super: SUPER, throw: THROW, block: BLOCK, garde: GARDE, schatten: SCHATTEN } = GK_CMD;
+const { special: SPECIAL, specialV2: SPECIAL_V2, super: SUPER, throw: THROW, block: BLOCK, garde: GARDE, schatten: SCHATTEN } = GK_CMD;
 /** Both on the floor: p0 at x0 looking right, p1 at x1 looking left. */
 const at = (x0: number, x1: number, a: Record<string, PutValue> = {}, b: Record<string, PutValue> = {}) => ({ 0: { x: x0, face: 1, ...a }, 1: { x: x1, face: -1, ...b } });
 const GG: [Faction, Faction] = ["garde", "garde"], GS: [Faction, Faction] = ["garde", "schatten"], SG: [Faction, Faction] = ["schatten", "garde"];
@@ -149,6 +149,42 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
     check: r => { assert.equal(eventsOf(r, "teleport", 0).length, 1); assert.ok(series(r, 0).some((me, i) => me.x > series(r, 1)[i].x)); assert.equal(hp(r, 1), 91); } }),
   gk({ id: "gk-rutsch", family: "spezial", title: "Sichelrutsch: tiefer Rutschtritt", factions: SG, put: at(0, 2.5), cues: [command(0, 0, SPECIAL, LEFT)], ms: 1200,
     check: r => { assert.deepEqual(actsOf(r, 0), ["sRutsch"]); assert.equal(hp(r, 1), 92); } }),
+  // Spezial in jede Richtung (V2: Stick und Spezialtaste); schräg zählt die nächste Hauptrichtung.
+  gk({ id: "gk-bann", family: "spezial", title: "Goldbann hält fest, die Goldkette folgt", put: at(-1, 1.2),
+    cues: [command(0, 0, SPECIAL_V2, { ...RIGHT, hb: true }), hold(700, 0, RIGHT), hold(1000, 0, NEUTRAL), tapA(1050, 0), tapA(1200, 0), tapB(1350, 0)], ms: 2200,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gBann", "gS1", "gS2", "gK3"]); assert.equal(eventsOf(r, "combo", 0)[0]?.text, "Goldkette"); assert.ok(most(r, 1, "combo") >= 4); } }),
+  gk({ id: "gk-kette", family: "spezial", title: "Schattenkette zieht heran, der Rauchstoß folgt", factions: SG, put: at(-3, 2),
+    cues: [command(0, 0, SPECIAL_V2, { ...RIGHT, hb: true }), tapA(800, 0), tapA(900, 0), tapA(1050, 0)], ms: 1800,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["sKette", "sS1", "sS2", "sS3"]); assert.ok(least(r, 1, "x") < -1.5); assert.equal(eventsOf(r, "combo", 0)[0]?.text, "Rauchstoß"); } }),
+  gk({ id: "gk-kette-reichweite", family: "spezial", title: "Die Schattenkette reicht nicht über die ganze Arena", factions: SG, put: at(-6, 5),
+    cues: [command(0, 0, SPECIAL_V2, { ...RIGHT, hb: true })], ms: 1200,
+    check: r => { assert.equal(hp(r, 1), 100); assert.equal(r.s.game.shots.length, 0); } }),
+  gk({ id: "gk-statue-faengt", family: "spezial", title: "Goldstatue fängt die Schattenklinge", factions: GS, put: at(0, 4),
+    cues: [command(0, 0, SPECIAL_V2, { ...UP, hb: true }), command(0, 1, SPECIAL)], ms: 1000,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gStatue"]); assert.equal(eventsOf(r, "clash").length, 1); assert.equal(hp(r, 0), 100); assert.equal(hp(r, 1), 100); assert.equal(most(r, 0, "y"), 0); } }),
+  gk({ id: "gk-statue-haelt", family: "spezial", title: "Wer in die Goldstatue läuft, wird festgehalten", factions: GS, put: at(0, 2.3),
+    cues: [command(0, 0, SPECIAL_V2, { ...UP, hb: true }), hold(300, 1, LEFT)], ms: 900,
+    check: r => { assert.equal(hp(r, 1), 96); assert.ok(series(r, 1).some(me => me.stun === "hit")); } }),
+  gk({ id: "gk-statue-verfaellt", family: "spezial", title: "Die Goldstatue vergeht nach 1,2 s", put: at(0, 5), cues: [command(0, 0, SPECIAL_V2, { ...UP, hb: true })], ms: 1600,
+    check: r => { assert.equal(r.s.game.shots.length, 0); assert.equal(hp(r, 1), 100); } }),
+  gk({ id: "gk-fontaene", family: "spezial", title: "Schattenfontäne steigt unter dem Gegner auf und schleudert hoch", factions: SG, put: at(-2, 2),
+    cues: [command(0, 0, SPECIAL_V2, { ...UP, hb: true })], ms: 1300,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["sFontaene"]); assert.equal(hp(r, 1), 91); assert.ok(most(r, 1, "y") > 1.2); } }),
+  gk({ id: "gk-fontaene-sprung", family: "spezial", title: "Über die Vorwarnung der Fontäne springt man hinweg", factions: SG, put: at(-2, 2),
+    cues: [command(0, 0, SPECIAL_V2, { ...UP, hb: true }), command(300, 1, GK_CMD.jump, NEUTRAL)], ms: 1300,
+    check: r => assert.equal(hp(r, 1), 100) }),
+  gk({ id: "gk-fontaene-block", family: "spezial", title: "Die Fontäne lässt sich blocken", factions: SG, put: at(-2, 2),
+    cues: [command(0, 0, SPECIAL_V2, { ...UP, hb: true }), hold(0, 1, { ha: true })], ms: 1300,
+    check: r => { assert.equal(eventsOf(r, "block", 1).length, 1); assert.ok(hp(r, 1) >= 98); assert.equal(most(r, 1, "y"), 0); } }),
+  gk({ id: "gk-goldsturz", family: "spezial", title: "Goldsturz: Spezial in der Luft stürzt schräg auf den Gegner", put: at(0, 2.6),
+    cues: [command(0, 0, GK_CMD.jump, RIGHT), command(250, 0, SPECIAL_V2, { hb: true })], ms: 1300,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gDive", "land"]); assert.equal(hp(r, 1), 91); } }),
+  gk({ id: "gk-schattensprung", family: "spezial", title: "Schattensprung: Teleport über den Gegner, Tritt von oben", factions: SG, put: at(-1, 3),
+    cues: [command(0, 0, GK_CMD.jump, NEUTRAL), command(100, 0, SPECIAL_V2, { hb: true })], ms: 1500,
+    check: r => { assert.equal(eventsOf(r, "teleport", 0).length, 1); assert.deepEqual(actsOf(r, 0), ["sPort", "land"]); assert.equal(hp(r, 1), 90); } }),
+  gk({ id: "gk-spezial-schraeg", family: "spezial", title: "Schräg zählt die nähere Hauptrichtung", factions: GG, put: at(-2, 4),
+    cues: [command(0, 0, SPECIAL_V2, { x: .6, y: -.8, hb: true }), command(0, 1, SPECIAL_V2, { x: -.8, y: .6, hb: true })], ms: 300,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gStatue"]); assert.deepEqual(actsOf(r, 1), ["gBann"]); } }),
   gk({ id: "gk-abbruch", family: "spezial", title: "Getroffener Schlag lässt sich in den Taler abbrechen", put: at(0, 1), cues: [tapA(0, 0), command(100, 0, SPECIAL)], ms: 1000,
     check: r => assert.deepEqual(actsOf(r, 0), ["gS1", "gTaler"]) }),
   gk({ id: "gk-kein-abbruch-ins-leere", family: "spezial", title: "Ins Leere: der Taler wartet auf das Ende des Schlags", put: at(0, 3), cues: [tapA(0, 0), command(100, 0, SPECIAL)], ms: 1000,
@@ -165,8 +201,8 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
   gk({ id: "gk-kein-abbruch-aus-spezial", family: "eingabe", title: "Eine getroffene Spezialattacke lässt sich nicht in den Super abbrechen", factions: SG, put: at(0, 1.5, { meter: GK.meterMax }),
     cues: [command(0, 0, SPECIAL, LEFT), command(200, 0, SUPER)], ms: 1200,
     check: r => { assert.deepEqual(actsOf(r, 0), ["sRutsch"]); assert.ok(hp(r, 1) < GK.hp, "der Rutsch trifft"); assert.equal(eventsOf(r, "super").length, 0); assert.equal(final(r, 0).meter, GK.meterMax); } }),
-  gk({ id: "gk-sprungangriff", family: "eingabe", title: "In der Luft: ein Sprungangriff je Sprung, Spezial verfällt", put: at(0, 3),
-    cues: [hold(0, 0, UP), hold(50, 0, NEUTRAL), command(100, 0, SPECIAL), tapA(200, 0), tapA(300, 0)], ms: 1200,
+  gk({ id: "gk-sprungangriff", family: "eingabe", title: "In der Luft: eine Luftaktion je Sprung, danach verfallen Angriff und Spezial", put: at(0, 3),
+    cues: [hold(0, 0, UP), hold(50, 0, NEUTRAL), tapA(100, 0), command(200, 0, SPECIAL), tapA(300, 0)], ms: 1200,
     check: r => { assert.deepEqual(actsOf(r, 0), ["gJS", "land"]); assert.equal(eventsOf(r, "shot").length, 0); } }),
 
   // ---- Gleichzeitigkeit: alle Kontakte eines Teilschritts gegen den Zustand davor, dann zusammen

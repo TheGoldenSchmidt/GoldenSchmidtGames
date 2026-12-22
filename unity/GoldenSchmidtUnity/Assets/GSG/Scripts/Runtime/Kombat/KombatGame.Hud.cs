@@ -40,8 +40,8 @@ namespace GSG.Kombat
 
         static readonly Dictionary<string, string> FactionTexts = new()
         {
-            ["garde"] = "Schwere Rüstung, harte Treffer, Goldtaler und Konter mit dem Goldschild.",
-            ["schatten"] = "Schnell, lange Kombos, Wurfklinge, Teleport und Rutschtritt."
+            ["garde"] = "Schwere Rüstung, harte Treffer, Goldmünzen, Goldstatue und Konter mit dem Goldschild.",
+            ["schatten"] = "Schnell, lange Kombos, Wurfklinge, Sichelkette, Teleport und Rutschtritt."
         };
         static readonly Dictionary<int, string> DirNames = new() { [1] = "vor", [2] = "zurück", [3] = "runter", [4] = "hoch" };
 
