@@ -1,30 +1,26 @@
 /**
- * "hot Mili (Claude)": Codex' Mili (original v4 from src/3DModels/Mili Codex/, independent of the gallery portrait:
- * body, face, eyes and teeth from MakeHuman, CC0; dress and jewellery; hair after "Hazel Hair" by Elvaerwyn,
- * CC BY 4.0), reworked by Claude:
+ * "The Hot Mili": the body, dress and jewellery of Codex' Mili (original v4 from src/3DModels/Mili Codex/; body, head
+ * topology and teeth from MakeHuman, CC0), reworked by Claude:
  *
  * - on the prototype skeleton of Wikinger Max (rest rotations identity, at Codex' joints, so the arms rest
  *   in his A-pose) plus BreastL/BreastR, which the app swings with a spring (riggedFigure.ts `breastSprings`);
  *   skin and dress carry them alike, by place;
- * - rounder breasts that stand less forward, a bigger, rounder bottom, a fuller upper lip, the smile of
- *   Codex' own presentation baked in (no morph targets);
+ * - rounder breasts that stand less forward, a bigger, rounder bottom;
+ * - her face after a photo (shape mili-photo.mjs; pictures, lashes and the ring in her left nostril
+ *   mili-photo-paint.mjs) and its brown bob with a fringe (mili-bob.mjs, modelled here). Measured from the photo,
+ *   nothing of it is in the files;
  * - the neck seam closed: where head and body meet, both share their normals and the body's skin darkens
  *   towards the face's tone;
- * - Codex' hair on the head, its ends below the jaw on the spine;
- * - the nose ring in her left nostril, nearer the tip than Codex' ring;
  * - standing: Codex' idle; the other clips are Claude's (max-animation-styles.mjs), keyed on a copy of the
  *   skeleton turned into the T-pose those poses assume and lowered to his stance (knees relaxed); the
  *   Quaternius style as a file of its own;
- * - face, hairstyle and hair colour chosen apart (looks): Codex' portrait (mili-face.mjs) as a second face, his
- *   ponytail (mili-ponytail.mjs) next to the loose hair; a third face after a photo (shape mili-photo.mjs, pictures,
- *   lashes and nose ring mili-photo-paint.mjs) and its bob with a fringe (mili-bob.mjs, worn without the hoops),
- *   which she wears by default, in brown. Measured from the photo, nothing of it is in the files. Every hair
- *   colour goes with every hairstyle.
+ * - the dress in seven colours (looks).
  *
- * Writes public/models/lab/mili.glb (Codex' materials and textures embedded, glb-embed.mjs, with the hair's
- * credit) and lab/mili.quaternius.glb. Admin-only design in the developer gallery, not precached.
+ * Writes public/models/lab/mili.glb (materials and textures embedded, glb-embed.mjs) and lab/mili.quaternius.glb.
+ * Admin-only design in the developer gallery, not precached.
  * Run: node scripts/assets/build-mili.mjs [--scratch <dir>]
  */
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import * as T from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
@@ -33,12 +29,8 @@ import { PNG } from "pngjs";
 import { smoothstep } from "./sdf-model.mjs";
 import { boneScene, claudeClips, quaterniusClips } from "./max-animation-styles.mjs";
 import { readGlb, imageBytes, withoutImages, embed } from "./glb-embed.mjs";
-import { buildTorso } from "./mili-body.mjs";
-import { buildBikini } from "./mili-bikini.mjs";
-import { applyPortrait, glbEditor, readMiliSource } from "./mili-face.mjs";
-import { finishPhoto, photoEyes, sculptPhoto } from "./mili-photo.mjs";
+import { finishPhoto, photoEyes, sculptPhoto, smallerLips } from "./mili-photo.mjs";
 import { eyePicture, paintPhoto, photoLashes, photoRing } from "./mili-photo-paint.mjs";
-import { ponytail, strandMap } from "./mili-ponytail.mjs";
 import { bob, bobMap } from "./mili-bob.mjs";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
@@ -49,26 +41,25 @@ const OUT = process.argv.includes("--scratch") ? process.argv[process.argv.index
 const started = Date.now();
 
 // ---------- source ----------
-const sourceBytes = readMiliSource(), source = readGlb(sourceBytes);
+/** Codex' v4 asset, unchanged (RIG.md). */
+const sourceBytes = readFileSync("src/3DModels/Mili Codex/Game/Mili_Character_Mobile.glb"), source = readGlb(sourceBytes);
+if (createHash("sha256").update(sourceBytes).digest("hex") !== "992fec0a8cd8cfe2c5eb0103f6b5b9962bef7f9598e0991f350d6000ea79be2a")
+  throw new Error("Als Quelle die unveränderte Mili-v4-GLB verwenden (siehe RIG.md).");
 const gltf = await new GLTFLoader().parseAsync(withoutImages(sourceBytes), "");
 gltf.scene.updateMatrixWorld(true);
 /** Codex' bones by name, at rest. */
 const codex = {};
 gltf.scene.traverse(o => { if (o.isBone) codex[o.name] = o; });
 const at = name => codex[name].getWorldPosition(new T.Vector3()).toArray();
-/** The smile Codex shows his Mili with (RIG.md), baked into the face. */
-const SMILE = { Smile_L: .5, Smile_R: .66 };
 
-/** Codex' meshes: bind-pose arrays with the `smile` baked in, Codex' bone names per influence. */
-const piecesOf = (scene, smile) => { const pieces = []; scene.traverse(o => {
-  if (!o.isSkinnedMesh) return;
+/** Codex' meshes she keeps (by material): bind-pose arrays, Codex' bone names per influence. */
+const KEPT = ["Satin and skin", "Tangerine jersey", "Lacquer", "Jewelry", "Skin | warm rose", "Enamel"], pieces = [];
+gltf.scene.traverse(o => {
+  if (!o.isSkinnedMesh || !KEPT.includes(o.material.name)) return;
   const g = o.geometry, n = g.attributes.position.count, position = new Float64Array(n * 3), normal = new Float64Array(n * 3);
   const p = new T.Vector3(), q = new T.Vector3(), normalMatrix = new T.Matrix3().getNormalMatrix(o.matrixWorld);
-  const morphs = Object.entries(smile).flatMap(([key, w]) => o.morphTargetDictionary?.[key] === undefined ? [] : [[g.morphAttributes.position[o.morphTargetDictionary[key]], w]]);
   for (let i = 0; i < n; i++) {
-    p.fromBufferAttribute(g.attributes.position, i);
-    for (const [delta, w] of morphs) p.addScaledVector(q.fromBufferAttribute(delta, i), w);
-    p.applyMatrix4(o.matrixWorld).toArray(position, 3 * i);
+    p.fromBufferAttribute(g.attributes.position, i).applyMatrix4(o.matrixWorld).toArray(position, 3 * i);
     q.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(normalMatrix).normalize().toArray(normal, 3 * i);
   }
   const names = o.skeleton.bones.map(b => b.name), weights = [];
@@ -78,35 +69,20 @@ const piecesOf = (scene, smile) => { const pieces = []; scene.traverse(o => {
     weights.push(w);
   }
   pieces.push({ name: o.name, material: o.material.name, position, normal, uv: Float32Array.from(g.attributes.uv.array), index: Array.from(g.index.array), weights });
-}); return pieces; };
-const pieces = piecesOf(gltf.scene, SMILE);
+});
 const vec = (arr, i) => [arr[3 * i], arr[3 * i + 1], arr[3 * i + 2]];
 const count = p => p.position.length / 3;
 const piece = name => { const found = pieces.find(p => p.name === name); if (!found) throw new Error(`Teil fehlt: ${name}`); return found; };
 const SKIN = piece("Arcade_Mili_|_Costume_1"), DRESS = piece("Arcade_Mili_|_Costume_4"), HEAD = piece("Head_Skin");
-/**
- * The second face: Codex' portrait with the smile his figure wears (riggedFigure.ts `face`). Its parts become meshes
- * of their own with their own materials; teeth, tongue, ears' hoops and nose ring serve both faces.
- */
-const portrait = glbEditor(readMiliSource());
-applyPortrait(portrait);
-const portraitBytes = portrait.pack(), portraitSource = readGlb(portraitBytes);
-const portraitScene = (await new GLTFLoader().parseAsync(withoutImages(portraitBytes), "")).scene;
-portraitScene.updateMatrixWorld(true);
-const FACE_PARTS = ["Head_Skin", "Eye_L_Mesh", "Eye_R_Mesh", "Eyebrows", "Eyelashes"], codexName = name => `${name} (Codex)`;
-for (const p of piecesOf(portraitScene, { Smile_L: .325, Smile_R: .43 })) {
-  if (FACE_PARTS.includes(p.name)) pieces.push({ ...p, name: codexName(p.name), material: codexName(p.material) });
-}
-/** The third face, after a photo (mili-photo.mjs): the neutral head without a smile, sculpted below, with eyes of its own. */
+/** Her head after a photo (mili-photo.mjs), from Codex' neutral head (`HEAD`, which gives it its neck), with eyes of its own. */
 const photoName = name => `${name} (Foto)`, onHead = n => Array.from({ length: n }, () => new Map([["Head", 1]]));
-pieces.push(...piecesOf(gltf.scene, {}).filter(p => p.name === "Head_Skin").map(p => ({ ...p, name: photoName(p.name), material: photoName(p.material) })));
+pieces.push({ ...HEAD, position: HEAD.position.slice(), normal: HEAD.normal.slice(), uv: HEAD.uv.slice(), name: photoName(HEAD.name), material: photoName(HEAD.material) });
 { const eyes = photoEyes(); pieces.push({ ...eyes, name: photoName("Eyes"), material: photoName("Eyes"), weights: onHead(eyes.position.length / 3) }); }
-const CODEX_HEAD = piece(codexName("Head_Skin")), PHOTO_HEAD = piece(photoName("Head_Skin")), HEADS = [HEAD, CODEX_HEAD, PHOTO_HEAD];
-// Both heads have the same points in the same order. Codex draws the neck in to his own body's narrower one; here
-// it keeps the neck of Claude's head (below NECK_TOP, where his sculpt changes nothing else), which fits this body.
+const PHOTO_HEAD = piece(photoName("Head_Skin")), HEADS = [HEAD, PHOTO_HEAD];
+// Both heads have the same points in the same order; below NECK_TOP the photo's keeps Codex' neck, which fits the body.
 const NECK_TOP = 1.52, NECK_POINTS = Array.from({ length: count(HEAD) }, (_, i) => i).filter(i => HEAD.position[3 * i + 1] < NECK_TOP);
 sculptPhoto(PHOTO_HEAD);
-for (const head of [CODEX_HEAD, PHOTO_HEAD]) for (const i of NECK_POINTS) head.position.set(vec(HEAD.position, i), 3 * i);
+for (const i of NECK_POINTS) PHOTO_HEAD.position.set(vec(HEAD.position, i), 3 * i);
 const sub = (a, b) => a.map((v, k) => v - b[k]), add = (a, b) => a.map((v, k) => v + b[k]), scale = (a, f) => a.map(v => v * f);
 const len = a => Math.hypot(...a), unit = a => scale(a, 1 / (len(a) || 1));
 
@@ -141,23 +117,6 @@ function weldedNormals(position, index) {
 
 PHOTO_HEAD.normal = weldedNormals(PHOTO_HEAD.position, PHOTO_HEAD.index);
 
-/**
- * A piece welded by place (its texture seams split points): each point's first copy (`root`), each root's
- * neighbours over the triangles, and which roots lie on a seam with `other` (a point of it at the same place).
- */
-function weldedNeighbours(piece, other) {
-  const n = piece.position.length / 3, keyOf = i => `${Math.round(piece.position[3 * i] * 2e4)},${Math.round(piece.position[3 * i + 1] * 2e4)},${Math.round(piece.position[3 * i + 2] * 2e4)}`;
-  const first = new Map(), root = Int32Array.from({ length: n }, (_, i) => { const k = keyOf(i); if (!first.has(k)) first.set(k, i); return first.get(k); });
-  const next = Array.from({ length: n }, () => new Set());
-  for (let t = 0; t < piece.index.length; t += 3) for (let a = 0; a < 3; a++) {
-    const i = root[piece.index[t + a]], j = root[piece.index[t + (a + 1) % 3]];
-    if (i !== j) { next[i].add(j); next[j].add(i); }
-  }
-  const otherKeys = new Set(Array.from({ length: other.position.length / 3 }, (_, i) => vec(other.position, i).map(v => Math.round(v * 2e4)).join()));
-  const seam = Array.from({ length: n }, (_, i) => otherKeys.has(keyOf(i)));
-  return { root, next, seam };
-}
-
 // ---------- neck seam ----------
 // Head and body meet in a ring (y 1.4925) whose points lie within 0.7 mm of each other; the neck is narrowest
 // there (up to 8 mm against the rows above and below), and each side's normals turn away from the other, so a
@@ -188,31 +147,8 @@ const NECK_PUSH = new Map(BODY_RING.map(j => {
   const up = row(HEAD, 1), down = row(SKIN, -1), straight = down.r + (up.r - down.r) * down.dy / (down.dy + up.dy);
   return [q.map(v => v.toFixed(5)).join(), Math.max(0, straight - aroundNeck(q))];
 }));
-/**
- * The neck below the jaw has islands of its own in Codex' face maps (u .32–.62, v .84–1), smeared along their
- * edges: dark and light streaks round the neck, and its lowest row (ring to the next row) maps onto a few
- * darker texels between them (sRGB 165, 108, 83), ending in a zigzag. All of it samples one clean spot of the
- * neck's skin instead (measured there: 175, 118, 89); the normal map is flat there (FLAT_NECK, at export).
- */
-const NECK_ISLANDS = [.32, .62, .84, 1], NECK_UV = [.4185, .8843], NECK_FACE = [175, 118, 89];
-for (const head of HEADS) {
-  const [u0, u1, v0, v1] = NECK_ISLANDS, inside = i => head.uv[2 * i] >= u0 && head.uv[2 * i] <= u1 && head.uv[2 * i + 1] >= v0 && head.uv[2 * i + 1] <= v1;
-  for (let t = 0; t < head.index.length; t += 3) {
-    const corners = Array.from(head.index.slice(t, t + 3));
-    if (corners.every(inside)) for (const i of corners) head.uv.set(NECK_UV, 2 * i);
-  }
-}
-/**
- * Codex' face glows faintly (the fill of his make-up map), the body does not: a line where they meet. The glow has
- * UVs of its own (`uv1`): down the neck they run along a ramp to black, painted on the islands freed above.
- */
-const GLOW = { u: .47, full: .87, none: .97, height: .04 };
-CODEX_HEAD.uv1 = CODEX_HEAD.uv.slice();
-for (let i = 0; i < count(CODEX_HEAD); i++) {
-  if (CODEX_HEAD.uv[2 * i] !== Math.fround(NECK_UV[0]) || CODEX_HEAD.uv[2 * i + 1] !== Math.fround(NECK_UV[1])) continue;
-  const t = smoothstep(RING + GLOW.height, RING, CODEX_HEAD.position[3 * i + 1]);
-  CODEX_HEAD.uv1.set([GLOW.u, GLOW.full + (GLOW.none - GLOW.full) * t], 2 * i);
-}
+/** The neck's skin in the face's colour (sRGB). */
+const NECK_FACE = [175, 118, 89];
 function neck(q) {
   if (!onRing(q)) return [0, 0, 0];
   const push = NECK_PUSH.get(q.map(v => v.toFixed(5)).join()) ?? 0, r = aroundNeck(q);
@@ -220,10 +156,9 @@ function neck(q) {
 }
 
 // ---------- shape ----------
-// Each change is a field over space or follows the skin beneath: skin, dress, jewellery and hair keep their distance.
+// Each change is a field over space or follows the skin beneath: skin, dress and jewellery keep their distance.
 const before = pieces.map(p => weldedNormals(p.position, p.index));
 const SIDES = [["L", 1], ["R", -1]];
-const isHair = p => /^Hair_/.test(p.name);
 /** Share of arm bones in a vertex: the arms hang beside breasts and bottom and stay as they are. */
 const armShareOf = weights => { let arm = 0, all = 0; for (const [bone, v] of weights) { all += v; if (/Arm|Hand|Thumb|Index|Middle|Ring|Little/.test(bone)) arm += v; } return all ? arm / all : 0; };
 const armShare = (p, i) => armShareOf(p.weights[i]);
@@ -241,10 +176,11 @@ function apexOf(position, side) {
 /**
  * Breasts: Codex' stand 11 cm out from the chest wall, with a flat front and a steep upper slope. Rounder and less
  * forward: the skin over each moves `s` of the way to a dome on the chest wall (an ellipsoid `forward` deep, fuller
- * below and outside than above and inside), most on the mound, nothing beyond it or on the arms. What lies on the
- * skin (dress, necklace, hair) moves as the skin beneath it (`followSkin`).
+ * below and outside than above and inside), most on the mound, nothing beyond it or on the arms. What lies on the skin
+ * (dress, necklace) moves as the skin beneath it (`followSkin`). Then the whole mound draws in to `size`, skin and
+ * cloth by the same smooth field (`smaller`), so that no layer passes another.
  */
-const BREAST = { wall: .07, forward: .087, out: .085, in: .07, up: .11, down: .09, s: .9 };
+const BREAST = { wall: .07, forward: .087, out: .085, in: .07, up: .11, down: .09, s: .9, size: .87 };
 const codexApex = Object.fromEntries(SIDES.map(([S, side]) => [S, apexOf(SKIN.position, side)]));
 function dome(q, side, apex) {
   const d = sub(q, [apex[0], apex[1] + .005, BREAST.wall]);
@@ -252,6 +188,16 @@ function dome(q, side, apex) {
   const e = Math.hypot(d[0] / (side * d[0] > 0 ? BREAST.out : BREAST.in), d[1] / (d[1] > 0 ? BREAST.up : BREAST.down), d[2] / BREAST.forward);
   const m = smoothstep(.15, .45, d[2] / len(d)) * (1 - smoothstep(1.35, 1.7, e));
   return scale(d, (1 / e - 1) * BREAST.s * m);
+}
+/** A point of the finished mound drawn towards the breast's middle on the chest wall, running out at its base and on the arm. */
+function smaller(q, arm) {
+  return SIDES.reduce((sum, [S, side]) => {
+    const apex = codexApex[S], d = sub(q, [apex[0], apex[1] + .005, BREAST.wall]);
+    const base = smoothstep(-.04, .06, d[2]);
+    d[2] = Math.max(0, d[2]);
+    const e = Math.hypot(d[0] / (side * d[0] > 0 ? BREAST.out : BREAST.in), d[1] / (d[1] > 0 ? BREAST.up : BREAST.down), d[2] / BREAST.forward);
+    return add(sum, scale(d, (BREAST.size - 1) * base * (1 - smoothstep(1.1, 1.7, e)) * (1 - smoothstep(.1, .4, arm))));
+  }, q);
 }
 const skinMove = new Float64Array(SKIN.position.length);
 for (let i = 0; i < count(SKIN); i++) {
@@ -261,7 +207,7 @@ for (let i = 0; i < count(SKIN); i++) {
 }
 /**
  * The move smoothed over the skin (each point half way to its neighbours' mean, a few times): the dome's edges
- * left creases between the breasts and above them, which the bikini shows.
+ * left creases between the breasts and above them.
  */
 {
   const ids = new Int32Array(count(SKIN)), keys = new Map();
@@ -286,11 +232,11 @@ function followSkin(q) {
 /**
  * Bottom: bigger and rounder. Codex' dress spans both cheeks as one mass, flat at the back from y .80 to .93.
  * Each cheek grows from a point inside it (`at`, mirrored) like a ball: most at its back and fullest height
- * (about 6 cm there), fading round it to the waist, the fold above the thighs and the hips' sides; the upper
+ * (about 4 cm there), fading round it to the waist, the fold above the thighs and the hips' sides; the upper
  * half grows upwards, the lower a little downwards (a round underside), the whole lifts a little. Both cheeks
  * together stay one mass under the dress.
  */
-const BOTTOM = { at: [.074, .872, -.035], reach: .13, above: .16, below: .11, out: .2, up: .1, down: .05, back: .62, lift: .012, round: 1.4 };
+const BOTTOM = { at: [.074, .872, -.035], reach: .13, above: .16, below: .11, out: .08, up: .05, down: .02, back: .43, lift: .01, round: 1.4 };
 function bottom([x, y, z]) {
   if (z > -.01) return [0, 0, 0];
   let out = [0, 0, 0];
@@ -304,29 +250,14 @@ function bottom([x, y, z]) {
   return out;
 }
 
-/**
- * Upper lip: Codex' lip is thin and turned inwards. Fuller: its red part (from the line where the lips meet,
- * which rises to the corners with the smile, up to its border about 7 mm higher) stretched upwards by `lift`
- * (the skin below the nose gives way), and pushed forward most a little above the line; nothing at the
- * corners, the lower lip and the nose.
- */
-const LIP = { forward: .0026, lift: .0012, seam: x => 1.5975 + .0092 * Math.min(1, Math.abs(x) / .022) ** 1.3 };
-function upperLip([x, y, z]) {
-  if (Math.abs(x) > .03 || z < .085 || y < 1.59 || y > 1.618) return [0, 0, 0];
-  const above = y - LIP.seam(x), across = 1 - smoothstep(.012, .027, Math.abs(x));
-  const f = smoothstep(-.0005, .0012, above) * (1 - smoothstep(.004, .0095, above)) * across;
-  const up = smoothstep(0, .007, above) * (1 - smoothstep(.007, .014, above)) * across;
-  return [0, up * LIP.lift - .25 * f * LIP.forward, f * LIP.forward];
-}
-
 for (const p of pieces) {
   const n = p.position.length / 3;
-  if (HEADS.includes(p)) { for (let i = 0; i < n; i++) { const q = vec(p.position, i); p.position.set(add(add(q, p === HEAD ? upperLip(q) : [0, 0, 0]), neck(q)), 3 * i); } continue; }
+  if (HEADS.includes(p)) { for (let i = 0; i < n; i++) { const q = vec(p.position, i); p.position.set(add(q, neck(q)), 3 * i); } continue; }
   for (let i = 0; i < n; i++) {
     const q = vec(p.position, i);
-    if (p === SKIN) { p.position.set(add(add(add(q, vec(skinMove, i)), armShare(p, i) > .4 ? [0, 0, 0] : bottom(q)), neck(q)), 3 * i); continue; }
-    const arm = isHair(p) ? 0 : armShare(p, i);
-    p.position.set(add(add(q, followSkin(q)), arm > .4 ? [0, 0, 0] : bottom(q)), 3 * i);
+    if (p === SKIN) { p.position.set(add(add(smaller(add(q, vec(skinMove, i)), armShare(p, i)), armShare(p, i) > .4 ? [0, 0, 0] : bottom(q)), neck(q)), 3 * i); continue; }
+    const arm = armShare(p, i);
+    p.position.set(add(smaller(add(q, followSkin(q)), arm), arm > .4 ? [0, 0, 0] : bottom(q)), 3 * i);
   }
 }
 // Normals follow the change of the surface (Codex' own normals turned by it).
@@ -341,8 +272,8 @@ pieces.forEach((p, n) => {
 /**
  * Around the ring, head and body as one surface (the snapped points weld), its normals smoothed over about a
  * centimetre: the rows next to the ring meet it in long, thin triangles whose corners disagree, which showed as
- * streaks. Full on the ring (both copies of a point get the same), fading out 1–4 cm away. Codex' head
- * and the one after the photo take them from Claude's, whose neck they have.
+ * streaks. Full on the ring (both copies of a point get the same), fading out 1–4 cm away. The
+ * photo's head takes them from Codex', whose neck it has.
  */
 {
   const headCount = count(HEAD), all = Float64Array.from([...HEAD.position, ...SKIN.position]);
@@ -361,22 +292,24 @@ pieces.forEach((p, n) => {
     const [piece, k] = i < headCount ? [HEAD, i] : [SKIN, i - headCount];
     piece.normal.set(unit(add(scale(vec(piece.normal, k), 1 - w), scale(n, w))), 3 * k);
   }
-  for (const head of [CODEX_HEAD, PHOTO_HEAD]) for (const i of NECK_POINTS) {
+  for (const i of NECK_POINTS) {
     const w = 1 - smoothstep(NECK_TOP - .015, NECK_TOP, HEAD.position[3 * i + 1]);
-    head.normal.set(unit(add(scale(vec(head.normal, i), 1 - w), scale(vec(HEAD.normal, i), w))), 3 * i);
+    PHOTO_HEAD.normal.set(unit(add(scale(vec(PHOTO_HEAD.normal, i), 1 - w), scale(vec(HEAD.normal, i), w))), 3 * i);
   }
 }
 Object.assign(PHOTO_HEAD, finishPhoto(PHOTO_HEAD, { weldedNormals, neckTop: NECK_TOP }));
 const PHOTO_PICTURES = paintPhoto(PHOTO_HEAD, PNG.sync.read(imageBytes(source, source.json.images.findIndex(im => im.name === "Face_ORM"))));
 for (const [name, part, material] of [["Lash", photoLashes(PHOTO_HEAD), photoName("Lash")], ["NoseRing", photoRing(), "Sterling"]])
-  pieces.push({ ...part, name: photoName(name), mesh: photoName(name), material, weights: onHead(part.position.length / 3) });
-// Her lips part higher than Claude's: the upper front teeth once more, further up and a little back.
+  pieces.push({ ...part, name, material, weights: onHead(part.position.length / 3) });
+smallerLips(PHOTO_HEAD, weldedNormals);
+// Behind her parted lips only the upper front teeth show: cut from Codex', further up and a little back.
 {
   const enamel = piece("Teeth_Upper"), front = [], TEETH = [0, .0066, -.0015];
   for (let t = 0; t < enamel.index.length; t += 3) { const tri = enamel.index.slice(t, t + 3); if (tri.every(i => { const [x, y, z] = vec(enamel.position, i); return Math.abs(x) < .026 && y > 1.5715 && y < 1.5815 && z > .07; })) front.push(...tri); }
   const teeth = partOf(enamel, front);
   for (let i = 0; i < count(teeth); i++) teeth.position.set(add(vec(teeth.position, i), TEETH), 3 * i);
-  pieces.push({ ...teeth, name: photoName("Enamel"), mesh: photoName("Enamel"), material: "Enamel" });
+  Object.assign(enamel, teeth, { name: "Enamel" });
+  pieces.splice(pieces.indexOf(piece("Teeth_Lower")), 1);
 }
 /**
  * The face map's neck (NECK_FACE) is darker than the body's skin cell (sRGB 204, 132, 97): the body's neck
@@ -389,149 +322,40 @@ for (let i = 0; i < count(SKIN); i++) {
   if (t > 0) SKIN.color.set(NECK_TONE.map(c => 1 + (c - 1) * t), 3 * i);
 }
 
-// ---------- body under the dress (bikini) ----------
-// Codex' skin ends where his dress covers it; the bikini needs the body there (mili-body.mjs). Its own mesh,
-// shown only without the dress.
-// The skin up the slit has a lighter shade (u) than the thigh round it, a patch that the body around would show.
+// The skin up the slit has a lighter shade (u) than the thigh round it.
 for (let i = 0; i < count(SKIN); i++) { const q = vec(SKIN.position, i); if (q[0] < -.1 && q[1] > .835 && q[1] < .9 && q[2] > .02 && SKIN.uv[2 * i] > .089 && SKIN.uv[2 * i] < .1) SKIN.uv[2 * i] = .088; }
-const TORSO = buildTorso({ skin: SKIN, dress: DRESS });
-TORSO.color = new Float32Array(TORSO.position.length).fill(1);
-pieces.push(TORSO);
+// A stray point on the upper edge of the right thigh stands 6 cm above its neighbours on that edge: down between them.
+{
+  const key = i => vec(SKIN.position, i).map(v => Math.round(v * 2e4)).join(), copies = new Map(), edges = new Map(), next = new Map();
+  for (let i = 0; i < count(SKIN); i++) copies.set(key(i), [...copies.get(key(i)) ?? [], i]);
+  for (let t = 0; t < SKIN.index.length; t += 3) for (let k = 0; k < 3; k++) {
+    const ends = [key(SKIN.index[t + k]), key(SKIN.index[t + (k + 1) % 3])].sort(), e = ends.join("|");
+    edges.set(e, { ends, uses: (edges.get(e)?.uses ?? 0) + 1 });
+  }
+  for (const { ends: [a, b], uses } of edges.values()) if (uses === 1) { next.set(a, [...next.get(a) ?? [], b]); next.set(b, [...next.get(b) ?? [], a]); }
+  const at = k => vec(SKIN.position, copies.get(k)[0]);
+  for (const [k, beside] of next) {
+    const [x, y] = at(k), heights = beside.map(b => at(b)[1]);
+    if (Math.abs(x) < .2 && y > .78 && y < .95 && heights.length === 2 && heights.every(h => y - h > .02)) for (const i of copies.get(k)) SKIN.position[3 * i + 1] = (heights[0] + heights[1]) / 2;
+  }
+}
 /** The part of a piece that the given triangles use: its points renumbered, in their order. */
 function partOf(p, index) {
   const old = [...new Set(index)].sort((a, b) => a - b), at = new Map(old.map((i, k) => [i, k]));
   const pick = (arr, size) => arr && arr.constructor.from(old.flatMap(i => Array.from(arr.subarray(size * i, size * (i + 1)))));
   return { position: pick(p.position, 3), normal: pick(p.normal, 3), uv: pick(p.uv, 2), color: pick(p.color, 3), index: index.map(i => at.get(i)), weights: old.map(i => new Map(p.weights[i])) };
 }
-/**
- * The slit. Up the slit on her right hip Codex' skin reaches 6 cm above the thigh, all of it on the thigh like his
- * dress there; a step would lift that tongue out of the hip. With the dress it stays so (`Slit`, a mesh of its own);
- * without it the body takes the patch over (a copy in TORSO), with the hip's weights below.
- */
-{
-  const above = i => { const q = vec(SKIN.position, i); return q[1] > .84 && q[1] < .92 && q[0] < -.1 && q[0] > -.22 && q[2] > 0 && armShare(SKIN, i) <= .4; }, keep = [], cut = [];
-  for (let t = 0; t < SKIN.index.length; t += 3) { const tri = SKIN.index.slice(t, t + 3); (tri.some(above) ? cut : keep).push(...tri); }
-  const slit = partOf(SKIN, cut), rest = partOf(SKIN, keep), base = count(TORSO);
-  pieces.push({ ...slit, name: "Slit", material: SKIN.material, mesh: "Slit" });
-  Object.assign(SKIN, rest);
-  for (const key of ["position", "normal", "uv", "color"]) TORSO[key] = TORSO[key].constructor.from([...TORSO[key], ...slit[key]]);
-  TORSO.index = [...TORSO.index, ...slit.index.map(i => i + base)];
-  TORSO.weights = [...TORSO.weights, ...slit.weights.map(w => new Map(w))];
-}
-/**
- * Between the legs in front the body's two halves meet in a crease (where the lofts from the crotch part towards
- * each thigh), and the bikini over it showed it. Smoothed there: `rounds` times each point half way to its
- * neighbours' mean (fully within `radius` of `at`, fading over as much again; the seams with the thighs held),
- * with the normals of the new shape.
- */
-const CROTCH_FRONT = { at: [0, .85, .06], radius: .03, rounds: 16 };
-{
-  const { root, next, seam } = weldedNeighbours(TORSO, SKIN), n = count(TORSO);
-  const share = Array.from({ length: n }, (_, i) => (root[i] !== i || seam[i] ? 0 : 1 - smoothstep(CROTCH_FRONT.radius, 2 * CROTCH_FRONT.radius, len(sub(vec(TORSO.position, i), CROTCH_FRONT.at)))));
-  for (let round = 0; round < CROTCH_FRONT.rounds; round++) {
-    const moved = share.map((f, i) => {
-      if (f <= 0 || !next[i].size) return null;
-      const mean = scale([...next[i]].reduce((m, j) => add(m, vec(TORSO.position, j)), [0, 0, 0]), 1 / next[i].size);
-      return add(vec(TORSO.position, i), scale(sub(mean, vec(TORSO.position, i)), f / 2));
-    });
-    moved.forEach((p, i) => { if (p) TORSO.position.set(p, 3 * i); });
-    for (let i = 0; i < n; i++) if (root[i] !== i) TORSO.position.set(vec(TORSO.position, root[i]), 3 * i);
-  }
-  const normals = weldedNormals(TORSO.position, TORSO.index);
-  for (let i = 0; i < n; i++) {
-    const f = share[root[i]];
-    if (f > 0) TORSO.normal.set(unit(add(scale(vec(TORSO.normal, i), 1 - f), scale(vec(normals, i), f))), 3 * i);
-  }
-}
-/**
- * Hips and bottom. The weights the body takes from the dress follow the legs (a skirt swings with them: four
- * fifths of each cheek on its thigh), so a lifted leg pulled the cheek up into a sharp fold at its top. Below the
- * waist the body passes from the pelvis to each thigh evenly downwards instead: in front over a few centimetres
- * round the groin, at the back over the whole cheek from the hip joint's height to the fold under it. Half way it
- * rests on GluteL/R, which turn two thirds as far as the thigh (`follow`, riggedFigure.ts), so a step bends the bottom
- * gently instead of folding or squashing it (pelvis (1−t)², glute 2t(1−t), thigh t²); between the legs both
- * sides share. Fading in below the waist. Then smoothed over the surface (`HIP_SMOOTH` rounds, each point half way
- * to its neighbours' mean), with the seams held: there the skin's own weights, whole thigh, also up the slit on
- * her right hip, where Codex' skin reaches to the hip; so the body passes into them without a step.
- */
-const HIP_JOINT = { at: [.099, .938, -.011], middle: .9, front: 0, half: .07, halfFront: 0 }, HIP_SMOOTH = 12;
-{
-  const n = count(TORSO), { root, next, seam } = weldedNeighbours(TORSO, SKIN);
-  // Round each leg: 0 in front, π at the back; the band's middle and half height from front (.87, 3 cm) to back (.885, 5.5 cm).
-  const legShare = ([x, y, z], side) => {
-    const c = Math.cos(Math.atan2((x - side * HIP_JOINT.at[0]) * side, z - HIP_JOINT.at[2]));
-    const middle = HIP_JOINT.middle + HIP_JOINT.front * c, half = HIP_JOINT.half + HIP_JOINT.halfFront * c;
-    return smoothstep(middle + half, middle - half, y);
-  };
-  const weights = TORSO.weights.map(w => new Map(w)), free = [];
-  for (let i = 0; i < n; i++) {
-    const q = vec(TORSO.position, i);
-    if (root[i] !== i || q[1] >= .97 || seam[i]) continue;
-    const f = 1 - smoothstep(.93, .97, q[1]), across = smoothstep(-.03, .03, q[0]), own = new Map([["Hips", 0]]), w = new Map();
-    for (const [side, S, share] of [[1, "L", across], [-1, "R", 1 - across]]) {
-      const t = legShare(q, side);
-      own.set("Hips", own.get("Hips") + share * (1 - t) ** 2); own.set(`Glute${S}`, share * 2 * t * (1 - t)); own.set(`UpperLeg${S}`, share * t * t);
-    }
-    for (const [bone, v] of weights[i]) w.set(bone, v * (1 - f));
-    for (const [bone, v] of own) if (v > 0) w.set(bone, (w.get(bone) ?? 0) + v * f);
-    weights[i] = w; free.push(i);
-  }
-  for (let round = 0; round < HIP_SMOOTH; round++) {
-    const smoothed = free.map(i => {
-      const w = new Map(); for (const [bone, v] of weights[i]) w.set(bone, v / 2);
-      for (const j of next[i]) for (const [bone, v] of weights[j]) w.set(bone, (w.get(bone) ?? 0) + v / 2 / next[i].size);
-      return w;
-    });
-    free.forEach((i, k) => { weights[i] = smoothed[k]; });
-  }
-  for (let i = 0; i < n; i++) TORSO.weights[i] = weights[root[i]];
-}
-/**
- * Skin and body as one surface near their seams (the snapped points weld): both take the normals of the joined
- * surface there, fading to their own over 3 cm, so no line shows where the body meets the thighs.
- */
-{
-  const skinCount = count(SKIN), all = Float64Array.from([...SKIN.position, ...TORSO.position]);
-  const joined = weldedNormals(all, [...SKIN.index, ...TORSO.index.map(i => i + skinCount)]);
-  const keyOf = i => vec(all, i).map(v => Math.round(v * 2e4)).join(), skinKeys = new Set();
-  for (let i = 0; i < skinCount; i++) skinKeys.add(keyOf(i));
-  const seam = [];
-  for (let i = skinCount; i < all.length / 3; i++) if (skinKeys.has(keyOf(i))) seam.push(vec(all, i));
-  const nearSeam = grid(seam, .03);
-  for (let i = 0; i < all.length / 3; i++) {
-    const q = vec(all, i), near = nearSeam(q, .03);
-    if (!near.length) continue;
-    const w = 1 - smoothstep(.008, .03, Math.sqrt(Math.min(...near.map(([, d2]) => d2))));
-    const [piece, k] = i < skinCount ? [SKIN, i] : [TORSO, i - skinCount];
-    piece.normal.set(unit(add(scale(vec(piece.normal, k), 1 - w), scale(vec(joined, i), w))), 3 * k);
-  }
-}
 
-// ---------- nose ring ----------
-// Codex' ring sits in the crease of her left nostril; moved along the rim towards the tip, a little out of the skin.
-const NOSE_RING = { move: [.0008, .0002, .0025], at: [0, 0, 0] };
-{
-  const ring = piece("NosePiercing_L"), n = ring.position.length / 3;
-  ring.name = "NoseRing";
-  for (let i = 0; i < n; i++) {
-    ring.position.set(add(vec(ring.position, i), NOSE_RING.move), 3 * i);
-    NOSE_RING.at = add(NOSE_RING.at, scale(vec(ring.position, i), 1 / n));
-  }
-}
-
-// ---------- ponytail and bob ----------
+// ---------- bob ----------
 /**
- * Codex' high ponytail, built against this body (added after the shape pass), its big locks cut a little coarser so
- * that every choice stays within the phones' 45 000 triangles, and the bob after the photo (mili-bob.mjs). Their
- * colour runs from root to tip in the texture (v is the tone, u the grain across the strands) instead of in the
- * vertices, so that a look can change it; the vertices keep the light and dark of the locks.
+ * The bob after the photo (mili-bob.mjs). Its colour runs from root to tip in the texture (v is the tone, u the grain
+ * across the strands); the vertices keep the light and dark of the locks.
  */
 const TONE_MARGIN = .04, toneV = t => (TONE_MARGIN + (1 - 2 * TONE_MARGIN) * Math.min(1, Math.max(0, t)));
-const hairPiece = (material, { pos, normal, uv, index, tones, values }) => ({ name: `Hair_${material}`, material, position: Float64Array.from(pos), normal: Float64Array.from(normal), index,
+const BOB = (({ pos, normal, uv, index, tones, values }) => ({ name: "Hair_Bob", material: "Bob", position: Float64Array.from(pos), normal: Float64Array.from(normal), index,
   uv: Float32Array.from({ length: uv.length }, (_, k) => k % 2 ? toneV(tones[(k - 1) / 2]) : uv[k]),
-  color: Float32Array.from({ length: 3 * values.length }, (_, k) => values[Math.floor(k / 3)]), weights: [] });
-const PONYTAIL = hairPiece("Ponytail", ponytail({ rows: 28, sides: 5 })), BOB = hairPiece("Bob", bob());
-pieces.push(PONYTAIL, BOB);
+  color: Float32Array.from({ length: 3 * values.length }, (_, k) => values[Math.floor(k / 3)]), weights: [] }))(bob());
+pieces.push(BOB);
 
 // ---------- breast bones ----------
 /**
@@ -555,11 +379,6 @@ function breastShare(q, S) {
   const r = Math.hypot(len(sub(across, scale(up, lift))), lift / (lift < 0 ? 1.18 : .92)), R = .088;
   return smoothstep(.004, .025, h) * (1 - smoothstep(.72 * R, 1.05 * R, r));
 }
-
-// ---------- bikini ----------
-// Cut from the body (mili-bikini.mjs); textured in the dress's cell of the palette, so the dress's colours apply to it.
-const BIKINI_UV = [.205, .3];
-pieces.push(buildBikini({ skin: SKIN, torso: TORSO, frames: FRAME, uv: BIKINI_UV, onBody: w => armShareOf(w) <= .4 }));
 
 // ---------- skeleton: the prototype bones at Codex' joints ----------
 const mean = (...ps) => ps.reduce((s, p) => add(s, scale(p, 1 / ps.length)), [0, 0, 0]);
@@ -665,9 +484,8 @@ const standing = codexIdle(), standHips = standing.tracks.find(t => t.name === "
 const clips = [standing, ...claudeClips(tPose(), { standHips }).filter(c => c.name !== "idle")];
 
 // ---------- meshes ----------
-const MATERIAL_ORDER = ["Satin and skin", "Tangerine jersey", "Lacquer", "Jewelry", "Skin | warm rose", "Eyes", "Brow", "Lash", "Enamel", "Tongue", "Gold", "Sterling", "Roots", "Waves", "Fine hair", "Ponytail", "Bob", ...["Skin | warm rose", "Eyes", "Brow", "Lash"].map(codexName), ...["Skin | warm rose", "Eyes", "Lash"].map(photoName)];
-/** One mesh per material, and the pieces with a mesh of their own (shown or hidden by the looks). */
-const MESH_ORDER = ["Satin and skin", "Slit", "Torso", "Tangerine jersey", "Bikini", ...MATERIAL_ORDER.slice(2), ...["NoseRing", "Enamel"].map(photoName)];
+/** One mesh per material. */
+const MATERIAL_ORDER = ["Satin and skin", "Tangerine jersey", "Lacquer", "Jewelry", "Enamel", "Sterling", "Bob", ...["Skin | warm rose", "Eyes", "Lash"].map(photoName)];
 /** Top four weights, quantized to 16 bits (summing to one). */
 function packWeights(w, index, skinIndex, skinWeight) {
   const top = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((s, [, v]) => s + v, 0);
@@ -676,11 +494,11 @@ function packWeights(w, index, skinIndex, skinWeight) {
 }
 function geometryOf(list, weightsOf, index) {
   const position = [], normal = [], uv = [], color = [], skinIndex = [], skinWeight = [], indices = [];
-  const colored = list.some(p => p.color), size = list.some(p => p.colorSize === 4) ? 4 : 3;
+  const colored = list.some(p => p.color);
   for (const p of list) {
     const base = position.length / 3, n = p.position.length / 3;
     position.push(...p.position); normal.push(...p.normal); uv.push(...p.uv);
-    if (colored) color.push(...(p.color ?? new Float32Array(n * size).fill(1)));
+    if (colored) color.push(...(p.color ?? new Float32Array(3 * n).fill(1)));
     for (let i = 0; i < n; i++) packWeights(weightsOf(p, i), index, skinIndex, skinWeight);
     for (const v of p.index) indices.push(base + v);
   }
@@ -688,54 +506,33 @@ function geometryOf(list, weightsOf, index) {
   g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
   g.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  if (list.every(p => p.uv1)) g.setAttribute("uv1", new T.Float32BufferAttribute(list.flatMap(p => Array.from(p.uv1)), 2));
-  if (colored) g.setAttribute("color", new T.Float32BufferAttribute(color, size));
+  if (colored) g.setAttribute("color", new T.Float32BufferAttribute(color, 3));
   g.setAttribute("skinIndex", new T.BufferAttribute(Uint8Array.from(skinIndex), 4));
   g.setAttribute("skinWeight", new T.BufferAttribute(Uint16Array.from(skinWeight), 4, true));
   g.setIndex(position.length / 3 > 65535 ? new T.Uint32BufferAttribute(indices, 1) : new T.Uint16BufferAttribute(indices, 1));
   return g;
 }
 /**
- * Codex' hair hangs from bones his clips swing. Here it follows the head, and below the jaw more and more the
- * spine under it (as its nearest body point; shoulders and breasts move too much in a punch or a jog), so its
- * ends stay on her shoulders and back when she turns her head.
+ * The dress on the breasts swings like the skin beneath it: its share comes from the nearest point of the skin, not
+ * from its own place a few millimetres further out, where the share already fades at the breast's sides (there the
+ * skin would push through the cloth). Below the breasts, where the skin ends (`SKIN_END`), its own
+ * place counts, moved in to where the body would be.
  */
-const SPINE = /^(Neck|UpperChest|Chest|Spine)$/;
-const bodyPoints = [SKIN, DRESS].flatMap(p => Array.from({ length: count(p) }, (_, i) => ({ p, i }))).filter(({ p, i }) => armShare(p, i) <= .4);
-const nearBody = grid(bodyPoints.map(({ p, i }) => vec(p.position, i)), .04);
-function hairWeights(q) {
-  if (q[1] > 1.56) return new Map([["Head", 1]]);
-  const share = smoothstep(1.56, 1.46, q[1]), w = new Map([["Head", 1 - share]]);
-  let best = null, gap = Infinity;
-  for (const [j, d2] of nearBody(q, .12)) if (d2 < gap) { gap = d2; best = bodyPoints[j]; }
-  let spine = new Map();
-  if (best) for (const [name, v] of best.p.weights[best.i]) for (const [bone, s] of targetBones(name, best.p.position[3 * best.i + 1])) if (SPINE.test(bone)) spine.set(bone, (spine.get(bone) ?? 0) + v * s);
-  const sum = [...spine.values()].reduce((a, b) => a + b, 0);
-  if (!sum) spine = new Map([["UpperChest", 1]]);
-  for (const [bone, v] of spine) w.set(bone, (w.get(bone) ?? 0) + share * v / (sum || 1));
-  return w;
-}
-/**
- * Fabric on the breasts (dress and bikini) swings like the skin beneath it: its share comes from the nearest point of
- * the body, not from its own place a few millimetres further out, where the share already fades at the breast's sides
- * (there the skin would push through the fabric).
- */
-const FABRICS = new Set(["Tangerine jersey", "Bikini"]), BODY_POINTS = [SKIN, TORSO].flatMap(p => Array.from({ length: count(p) }, (_, i) => vec(p.position, i)));
-const bodyUnder = q => {
+const BODY_POINTS = Array.from({ length: count(SKIN) }, (_, i) => vec(SKIN.position, i));
+const SKIN_END = 1.212, bodyUnder = q => {
+  if (q[1] < SKIN_END) return [q[0] * .97, q[1], q[2] - .004];
   let best = Infinity, near = q;
   for (const b of BODY_POINTS) { const d = (b[0] - q[0]) ** 2 + (b[1] - q[1]) ** 2 + (b[2] - q[2]) ** 2; if (d < best) { best = d; near = b; } }
   return near;
 };
-/** Codex' weights on the prototype bones, the breasts' by place (not on head, arms and hair); the hair by height. */
+/** Codex' weights on the prototype bones, the breasts' by place (not on head and arms); the hair by height. */
 const mapped = (p, i) => {
-  if (p === PONYTAIL) { const y = p.position[3 * i + 1], chest = .68 * smoothstep(1.61, 1.45, y); return new Map([["Head", 1 - chest], ["UpperChest", chest]]); }
   // The bob ends above the shoulders: it turns with the head, its ends a little less.
   if (p === BOB) { const neck = .3 * smoothstep(1.58, 1.51, p.position[3 * i + 1]); return new Map([["Head", 1 - neck], ["Neck", neck]]); }
-  if (isHair(p)) return hairWeights(vec(p.position, i));
   const w = new Map();
   for (const [name, v] of p.weights[i]) for (const [bone, share] of targetBones(name, p.position[3 * i + 1])) w.set(bone, (w.get(bone) ?? 0) + v * share);
   if (HEADS.includes(p) || armShare(p, i) > .4) return w;
-  const q = vec(p.position, i), at = FABRICS.has(p.material) && q[1] > 1.05 && q[1] < 1.55 && q[2] > -.02 ? bodyUnder(q) : q;
+  const q = vec(p.position, i), at = p === DRESS && q[1] > 1.05 && q[1] < 1.55 && q[2] > -.02 ? bodyUnder(q) : q;
   for (const [S] of SIDES) {
     const b = breastShare(at, S);
     if (b <= 1e-3) continue;
@@ -744,33 +541,46 @@ const mapped = (p, i) => {
   }
   return w;
 };
+/**
+ * Skin wholly under the dress, at least `MARGIN` from any skin that shows, is left out: its long flat triangles came
+ * through the cloth here and there, at rest and in motion.
+ */
+{
+  const MARGIN = .015, under = i => vec(SKIN.position, i)[1] > 1.02 && vec(SKIN.position, i)[2] > -.06 && armShare(SKIN, i) <= .05;
+  const upper = []; // the dress above the hips; the rest is far from every ray
+  for (let t = 0; t < DRESS.index.length; t += 3) if (DRESS.position[3 * DRESS.index[t] + 1] > .92) upper.push(...DRESS.index.slice(t, t + 3));
+  const cloth = new T.Mesh(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(Float32Array.from(DRESS.position), 3)).setIndex(upper), new T.MeshBasicMaterial({ side: T.DoubleSide }));
+  const ray = new T.Raycaster(), open = [], inside = [], keep = [];
+  for (let t = 0; t < SKIN.index.length; t += 3) {
+    const tri = Array.from(SKIN.index.slice(t, t + 3)), [a, b, c] = tri.map(i => vec(SKIN.position, i));
+    if (a[1] < 1 || a[1] > 1.5 || a[2] < -.08 || armShare(SKIN, tri[0]) > .6) { keep.push(...tri); continue; }
+    const out = unit(tri.reduce((n, i) => add(n, vec(SKIN.normal, i)), [0, 0, 0]));
+    const places = [a, b, c, scale(add(a, b), .5), scale(add(b, c), .5), scale(add(c, a), .5), scale(add(add(a, b), c), 1 / 3)];
+    const bare = places.filter(q => { ray.set(new T.Vector3(...sub(q, scale(out, .008))), new T.Vector3(...out)); ray.far = .035; return !ray.intersectObject(cloth).length; });
+    open.push(...bare);
+    if (bare.length || !tri.every(under)) keep.push(...tri); else inside.push({ tri, places });
+  }
+  const shows = grid(open, MARGIN);
+  for (const { tri, places } of inside) if (places.some(q => shows(q, MARGIN).length)) keep.push(...tri);
+  Object.assign(SKIN, partOf(SKIN, keep));
+}
 const model = new T.Group(); model.name = "Mili"; root.add(model);
-const skin = new T.Skeleton(bones), meshNames = {};
-for (const entry of MESH_ORDER) {
-  const list = pieces.filter(p => (p.mesh ?? p.material) === entry);
+const skin = new T.Skeleton(bones);
+for (const entry of MATERIAL_ORDER) {
+  const list = pieces.filter(p => p.material === entry);
   if (!list.length) throw new Error(`Mesh ohne Teile: ${entry}`);
-  const mesh = new T.SkinnedMesh(geometryOf(list, mapped, boneIndex), new T.MeshStandardMaterial({ name: list[0].material, vertexColors: list.some(p => p.color) }));
+  const mesh = new T.SkinnedMesh(geometryOf(list, mapped, boneIndex), new T.MeshStandardMaterial({ name: entry, vertexColors: list.some(p => p.color) }));
   mesh.name = (list.length === 1 ? list[0].name : entry).replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
-  model.add(mesh); mesh.bind(skin, new T.Matrix4()); meshNames[entry] = mesh.name;
+  model.add(mesh); mesh.bind(skin, new T.Matrix4());
 }
 root.updateMatrixWorld(true);
 
 // ---------- export ----------
-/** Codex' material definitions, textures named by image (glb-embed.mjs); `extra` adds to some. */
-const imageName = ({ json }, index) => json.images[json.textures[index].source].name;
-/** Images the second face repaints; it shares the others. */
-const REPAINTED = ["Eyes", "Lashes"];
-const named = (o, from = source) => Array.isArray(o) ? o.map(v => named(v, from)) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => {
-  if (k !== "index" || typeof v !== "number") return [k, named(v, from)];
-  const name = imageName(from, v);
-  return ["image", from === portraitSource && REPAINTED.includes(name) ? codexName(name) : name];
-})) : o;
+/** Codex' material definitions, textures named by image (glb-embed.mjs). */
+const named = o => Array.isArray(o) ? o.map(named) : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) =>
+  k === "index" && typeof v === "number" ? ["image", source.json.images[source.json.textures[v].source].name] : [k, named(v)])) : o;
 const materials = Object.fromEntries(source.json.materials.filter(m => MATERIAL_ORDER.includes(m.name)).map(m => [m.name, named(m)]));
-for (const m of portraitSource.json.materials) if (MATERIAL_ORDER.includes(codexName(m.name))) materials[codexName(m.name)] = { ...named(m, portraitSource), name: codexName(m.name) };
-// The bikini: the jersey's texture (its colours), smooth and a little shiny like swimwear, without the jersey's sheen.
-materials.Bikini = { ...materials["Tangerine jersey"], name: "Bikini", extensions: { KHR_materials_specular: { specularFactor: .55 } },
-  pbrMetallicRoughness: { ...materials["Tangerine jersey"].pbrMetallicRoughness, roughnessFactor: .4 } };
-// The face after the photo: pictures of its own (mili-photo-paint.mjs), a faint glow as the second face has.
+// The face after the photo: pictures of its own (mili-photo-paint.mjs), a faint glow.
 materials[photoName("Skin | warm rose")] = { name: photoName("Skin | warm rose"), doubleSided: true,
   pbrMetallicRoughness: { baseColorTexture: { image: photoName("Face") }, metallicFactor: 1, metallicRoughnessTexture: { image: photoName("Gloss") } },
   emissiveTexture: { image: photoName("Glow") }, emissiveFactor: [.16, .15, .15] };
@@ -781,43 +591,20 @@ const images = {};
 for (const [name, png] of [["Face", PHOTO_PICTURES.face], ["Gloss", PHOTO_PICTURES.gloss], ["Glow", PHOTO_PICTURES.glow], ["Eyes", eyePicture()]]) images[photoName(name)] = { mimeType: "image/png", bytes: PNG.sync.write(png, { colorType: 2 }) };
 JSON.stringify(materials, (k, v) => {
   if (k === "image" && !images[v]) {
-    const own = source.json.images.some(im => im.name === v), from = own ? source : portraitSource;
-    const i = from.json.images.findIndex(im => im.name === v || codexName(im.name) === v);
-    images[v] = { mimeType: from.json.images[i].mimeType, bytes: imageBytes(from, i) };
+    const i = source.json.images.findIndex(im => im.name === v);
+    images[v] = { mimeType: source.json.images[i].mimeType, bytes: imageBytes(source, i) };
   }
   return v;
 });
-/**
- * Codex' normal map is baked wrongly on the neck's islands (NECK_ISLANDS): streaks of tilted normals along
- * their edges showed as dark and light stripes round the neck. Flat there.
- */
-{
-  const png = PNG.sync.read(Buffer.from(images.Face_Normal.bytes)), [u0, u1, v0, v1] = NECK_ISLANDS;
-  for (let y = Math.floor(v0 * png.height); y < Math.min(png.height, Math.ceil(v1 * png.height)); y++)
-    for (let x = Math.floor(u0 * png.width); x < Math.ceil(u1 * png.width); x++) png.data.set([128, 128, 255, 255], 4 * (y * png.width + x));
-  images.Face_Normal.bytes = PNG.sync.write(png, { colorType: 2 });
-}
-
 const toLinear = v => { const c = v / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
 const toSrgb = v => Math.round(255 * (v <= .0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - .055));
 const luminance = rgb => .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
-// Codex' glow, fading down the neck (GLOW).
-{
-  const png = PNG.sync.read(Buffer.from(images.Gloss.bytes)), [u0, u1, v0] = NECK_ISLANDS, fill = Array.from(png.data.subarray(0, 3));
-  for (let y = Math.ceil(v0 * png.height); y < png.height; y++) for (let x = Math.ceil(u0 * png.width); x < u1 * png.width; x++) {
-    const f = Math.min(1, Math.max(0, (GLOW.none - (y + .5) / png.height) / (GLOW.none - GLOW.full)));
-    png.data.set([...fill.map(c => toSrgb(toLinear(c) * f)), 255], 4 * (y * png.width + x));
-  }
-  images.Gloss.bytes = PNG.sync.write(png, { colorType: 2 });
-  materials[codexName("Skin | warm rose")].emissiveTexture.texCoord = 1;
-}
-
-// ---------- looks: clothes, dress colours, face, hairstyle, hair colour ----------
+// ---------- looks: the dress's colours ----------
 /**
- * Dress colours. Codex' palette (8×8 cells of 64 px, each a gradient from dark to light) holds the dress in cells
- * 1–3 of row 2 (the bikini samples the first); rows 4–7 are free. Each other colour is a copy of those three cells
- * there, every pixel as light against the dress's own colour as before (Codex' gradients and darker cells), in the
- * new hue. A look moves the maps of dress and bikini onto a copy (`maps`: offset in UV).
+ * Codex' palette (8×8 cells of 64 px, each a gradient from dark to light) holds the dress in cells 1–3 of row 2; rows
+ * 4–7 are free. Each other colour is a copy of those three cells there, every pixel as light against the dress's own
+ * colour as before (Codex' gradients and darker cells), in the new hue. A look moves the dress's map onto a copy
+ * (`maps`: offset in UV).
  */
 const DRESS_COLORS = [["mandarine", "Mandarine", [212, 93, 28]], ["rot", "Rot", [170, 10, 28]], ["pink", "Pink", [228, 70, 146]],
   ["blau", "Blau", [32, 72, 198]], ["gruen", "Grün", [14, 134, 90]], ["schwarz", "Schwarz", [40, 38, 44]], ["weiss", "Weiß", [222, 218, 208]]];
@@ -839,96 +626,21 @@ const shiftOf = k => k ? [3 * Math.floor((k - 1) / 4), 2 + (k - 1) % 4] : [0, 0]
   images.Arcade_Mili_Palette.bytes = PNG.sync.write(palette, { colorType: 2 });
 }
 const swatchAt = ([u, v]) => { const o = 4 * (Math.floor(v * palette.height) * palette.width + Math.floor(u * palette.width)); return `#${[0, 1, 2].map(i => palette.data[o + i].toString(16).padStart(2, "0")).join("")}`; };
-/**
- * Hair colours, the first as in Codex' file. Loose hair: each of his hair textures (brown strands with alpha) next to
- * recoloured copies in one image (waves: below, flyaways: beside, where their strands do not reach the edges). The
- * materials show the first (KHR_texture_transform), a look moves the map to its colour. Each strand pixel's lightness
- * picks from the colour's `ramp`; transparent pixels take the strands' mean, so the edges of the strands do not
- * darken. Ponytail: from `root` to `tip`. `scalp`: the skin under the loose hair (a plain colour).
- */
-const HAIR_COLORS = [
-  { id: "braun", name: "Braun", root: [34, 18, 13], tip: [104, 58, 38], bob: { root: [39, 26, 20], length: [87, 60, 47], shine: [162, 117, 90] } },
-  { id: "blond", name: "Blond", ramp: [[0, [118, 72, 38]], [.4, [192, 126, 66]], [.72, [234, 172, 104]], [1, [250, 222, 170]]], scalp: [120, 88, 52], root: [118, 72, 38], tip: [248, 196, 108] },
-  // Codex' ponytail colours: dark roots, warm honey lengths.
-  { id: "honig", name: "Honigblond", ramp: [[0, [81, 45, 27]], [.4, [178, 112, 72]], [.72, [232, 176, 124]], [1, [255, 206, 150]]], scalp: [81, 45, 27], root: [81, 45, 27], tip: [255, 206, 150] }
-];
-const mixLinear = (a, b, f) => a.map((v, i) => toLinear(v) + (toLinear(b[i]) - toLinear(v)) * f);
-function recolour(ramp, rgb) {
-  const t = Math.min(1, Math.max(0, (luminance(rgb) - 18) / 64));
-  const k = Math.max(1, ramp.findIndex(([at]) => at >= t)), [t1, c1] = ramp[k], [t0, c0] = ramp[k - 1];
-  return mixLinear(c0, c1, (t - t0) / (t1 - t0)).map(toSrgb);
-}
-function withHairColors(name, beside) {
-  const png = PNG.sync.read(Buffer.from(images[name].bytes)), { width: w, height: h } = png, copies = HAIR_COLORS.length;
-  const out = new PNG({ width: beside ? copies * w : w, height: beside ? h : copies * h });
-  let mean = [0, 0, 0], strands = 0;
-  for (let p = 0; p < w * h; p++) if (png.data[4 * p + 3] > 127) { strands++; for (let i = 0; i < 3; i++) mean[i] += png.data[4 * p + i]; }
-  mean = mean.map(v => v / strands);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const o = 4 * (y * w + x), a = png.data[o + 3], rgb = [png.data[o], png.data[o + 1], png.data[o + 2]];
-    HAIR_COLORS.forEach(({ ramp }, k) => {
-      const p = 4 * ((beside ? y : y + k * h) * out.width + (beside ? x + k * w : x));
-      out.data.set([...(ramp ? recolour(ramp, a ? rgb : mean) : rgb), a], p);
-    });
-  }
-  images[name].bytes = PNG.sync.write(out);
-}
-withHairColors("Hair", false); withHairColors("Flyaways", true);
-const SHARE = 1 / HAIR_COLORS.length;
-materials.Waves.pbrMetallicRoughness.baseColorTexture.extensions = { KHR_texture_transform: { scale: [1, SHARE] } };
-materials["Fine hair"].pbrMetallicRoughness.baseColorTexture.extensions = { KHR_texture_transform: { scale: [SHARE, 1] } };
-/** The ponytail's texture: per colour a band from root (top) to tip, with the grain of Codex' strands across. */
+/** The bob's brown as in the photo. */
 {
-  const grain = strandMap(), w = grain.width, h = 128, out = new PNG({ width: w, height: h * HAIR_COLORS.length });
-  HAIR_COLORS.forEach(({ root, tip }, k) => {
-    for (let y = 0; y < h; y++) {
-      const tone = mixLinear(root, tip, Math.min(1, Math.max(0, ((y + .5) / h - TONE_MARGIN) / (1 - 2 * TONE_MARGIN))));
-      for (let x = 0; x < w; x++) out.data.set([...tone.map((v, i) => toSrgb(v * toLinear(grain.data[4 * x + i]))), 255], 4 * ((k * h + y) * w + x));
-    }
-  });
-  images["Ponytail"] = { mimeType: "image/png", bytes: PNG.sync.write(out, { colorType: 2 }) };
-  materials.Ponytail = { name: "Ponytail", doubleSided: true, pbrMetallicRoughness: { roughnessFactor: .55, metallicFactor: 0,
-    baseColorTexture: { image: "Ponytail", extensions: { KHR_texture_transform: { scale: [1, SHARE] } } } } };
-}
-/** The bob's own tones: brown as in the photo, the others from the loose hair's ramps. */
-{
-  const tones = HAIR_COLORS.map(({ ramp, root, bob }) => bob ?? { root, length: ramp[1][1].map((v, i) => Math.round(.25 * v + .75 * ramp[2][1][i])), shine: ramp[3][1] });
-  images["Bob"] = { mimeType: "image/png", bytes: PNG.sync.write(bobMap(tones, { margin: TONE_MARGIN, toLinear, toSrgb }), { colorType: 2 }) };
+  const brown = { root: [39, 26, 20], length: [87, 60, 47], shine: [162, 117, 90] };
+  images.Bob = { mimeType: "image/png", bytes: PNG.sync.write(bobMap(brown, { margin: TONE_MARGIN, toLinear, toSrgb }), { colorType: 2 }) };
   materials.Bob = { name: "Bob", doubleSided: true, extensions: { KHR_materials_specular: { specularFactor: .6 } }, pbrMetallicRoughness: { roughnessFactor: .52, metallicFactor: 0,
-    baseColorTexture: { image: "Bob", extensions: { KHR_texture_transform: { scale: [1, SHARE] } } } } };
+    baseColorTexture: { image: "Bob" } } };
 }
-/** The scalp under the loose hair (linear). */
-const scalpOf = ({ scalp }) => scalp ? scalp.map(toLinear).map(v => +v.toFixed(4)) : materials.Roots.pbrMetallicRoughness.baseColorFactor.slice(0, 3);
-/** Meshes of a look by the materials that name them. */
-const meshesOf = materials => materials.map(m => meshNames[m]);
-const FACE = ["Skin | warm rose", "Eyes", "Brow", "Lash"], CODEX_FACE = FACE.map(codexName), PHOTO_FACE = ["Skin | warm rose", "Eyes", "Lash", "NoseRing", "Enamel"].map(photoName), BOTH_FACES = ["Enamel", "Tongue", "Sterling"], LOOSE = ["Roots", "Waves", "Fine hair"];
-/**
- * The looks in the root's extras (riggedFigure.ts `looksOf`): per group its options, the first shown on load.
- * Clothes, face and hairstyle show or hide meshes (the bikini with the body under the dress), colours move maps, the
- * scalp's colour is set. No two groups touch the same mesh or material, so every choice goes with every other.
- */
-const dressAt = k => shiftOf(k).map(v => v / 8);
-root.userData.looks = [
-  { id: "kleidung", name: "Kleidung", options: [
-    { id: "kleid", name: "Kleid", show: [meshNames["Tangerine jersey"], meshNames.Slit], hide: [meshNames.Torso, meshNames.Bikini] },
-    { id: "bikini", name: "Bikini", show: [meshNames.Torso, meshNames.Bikini], hide: [meshNames["Tangerine jersey"], meshNames.Slit] }] },
-  { id: "farbe", name: "Farbe", options: DRESS_COLORS.map(([id, name], k) => ({ id, name, swatch: swatchAt([BIKINI_UV[0] + dressAt(k)[0], BIKINI_UV[1] + dressAt(k)[1]]), maps: { "Tangerine jersey": dressAt(k), Bikini: dressAt(k) } })) },
-  { id: "gesicht", name: "Gesicht", options: [
-    { id: "foto", name: "Foto", show: meshesOf(PHOTO_FACE), hide: meshesOf([...FACE, ...CODEX_FACE, ...BOTH_FACES]) },
-    { id: "claude", name: "Claude", show: meshesOf([...FACE, ...BOTH_FACES]), hide: meshesOf([...CODEX_FACE, ...PHOTO_FACE]) },
-    { id: "codex", name: "Codex", show: meshesOf([...CODEX_FACE, ...BOTH_FACES]), hide: meshesOf([...FACE, ...PHOTO_FACE]) }] },
-  { id: "frisur", name: "Frisur", options: [
-    { id: "bob", name: "Bob", show: meshesOf(["Bob"]), hide: meshesOf([...LOOSE, "Ponytail", "Gold"]) },
-    { id: "offen", name: "Offen", show: meshesOf([...LOOSE, "Gold"]), hide: meshesOf(["Ponytail", "Bob"]) },
-    { id: "zopf", name: "Zopf", show: meshesOf(["Ponytail", "Gold"]), hide: meshesOf([...LOOSE, "Bob"]) }] },
-  { id: "haar", name: "Haarfarbe", options: HAIR_COLORS.map((color, k) => ({ id: color.id, name: color.name,
-    maps: { Waves: [0, k * SHARE], "Fine hair": [k * SHARE, 0], Ponytail: [0, k * SHARE], Bob: [0, k * SHARE] }, colors: { Roots: scalpOf(color) } })) }
-];
+/** The looks in the root's extras (riggedFigure.ts `looksOf`): per group its options, the first shown on load. */
+const DRESS_UV = [.205, .3], dressAt = k => shiftOf(k).map(v => v / 8);
+root.userData.looks = [{ id: "farbe", name: "Farbe", options: DRESS_COLORS.map(([id, name], k) => ({ id, name, swatch: swatchAt([DRESS_UV[0] + dressAt(k)[0], DRESS_UV[1] + dressAt(k)[1]]), maps: { "Tangerine jersey": dressAt(k) } })) }];
 
 const scene = new T.Scene(); scene.add(root);
 const exported = Buffer.from(await new GLTFExporter().parseAsync(scene, { binary: true, animations: clips, onlyVisible: false }));
-const glb = embed(exported, { images, materials, sampler: source.json.samplers[0], extensionsUsed: ["KHR_materials_specular", "KHR_materials_sheen", "KHR_texture_transform"],
-  copyright: "hot Mili (Claude) / GoldenSchmidtGames, after Codex' Mili. Hazel hair by Elvaerwyn (CC BY), adapted. See src/3DModels/Mili Codex/CREDITS.md." });
+const glb = embed(exported, { images, materials, sampler: source.json.samplers[0], extensionsUsed: ["KHR_materials_specular", "KHR_materials_sheen"],
+  copyright: "The Hot Mili / GoldenSchmidtGames, after Codex' Mili. See src/3DModels/Mili Codex/CREDITS.md." });
 mkdirSync(`${OUT}/lab`, { recursive: true });
 writeFileSync(`${OUT}/lab/${FILE}.glb`, glb);
 
@@ -939,4 +651,4 @@ writeFileSync(`${OUT}/lab/${FILE}.quaternius.glb`, styleGlb);
 
 const triangles = model.children.reduce((n, m) => n + m.geometry.index.count / 3, 0);
 console.log(`${FILE}.glb ${(glb.length / 1024).toFixed(0)} KB + Stil Quaternius ${(styleGlb.length / 1024).toFixed(0)} KB; ${triangles} Dreiecke, ${bones.length} Knochen, ${((Date.now() - started) / 1000).toFixed(1)} s`);
-console.log("Clips", clips.map(c => `${c.name} ${c.duration.toFixed(2)}`).join(", "), "| Nasenring", NOSE_RING.at.map(v => v.toFixed(4)).join(" "), "| Federn", ["L", "R"].map(S => byName[`Breast${S}`].userData.spring.tip.join(" ")).join(" / "));
+console.log("Clips", clips.map(c => `${c.name} ${c.duration.toFixed(2)}`).join(", "), "| Federn", ["L", "R"].map(S => byName[`Breast${S}`].userData.spring.tip.join(" ")).join(" / "));

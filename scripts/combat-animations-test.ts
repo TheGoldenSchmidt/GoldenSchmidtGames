@@ -16,7 +16,6 @@ export async function checkCombatAnimations() {
   assert.equal(new Set(names).size, names.length);
   for (const id of Object.keys(RIGGED_SPECS) as FigureId[]) assert.ok(combatFile(id), id);
   assert.equal(combatFile("lab_mili"), undefined);
-  assert.equal(combatFile("lab_mili_codex"), undefined);
   assert.equal(combatFile("rig_sonnenschmied"), combatFile("rig_max"));
 
   for (const id of ["rig_max", "rig_mc_goldie"] as const) {

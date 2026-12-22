@@ -9,7 +9,7 @@ namespace GSG
     /// with the underwear in the player colour, or an own figure (Wikinger Max) with its own
     /// skeleton, clips and fixed palette; states it has no clip for stand. Prefabs are made by the editor setup; this component
     /// plays the clips (looping states and one-shot actions) and adds squash, lean and blink-free
-    /// procedural life on top. Admin figures (hot Mili) are not in the build: <see cref="LabFigures"/> loads the app's
+    /// procedural life on top. Admin figures (The Hot Mili) are not in the build: <see cref="LabFigures"/> loads the app's
     /// file, a base human stands in until it is there, then the figure swaps its model and plays the file's clips.
     /// </summary>
     public class Figure : MonoBehaviour
