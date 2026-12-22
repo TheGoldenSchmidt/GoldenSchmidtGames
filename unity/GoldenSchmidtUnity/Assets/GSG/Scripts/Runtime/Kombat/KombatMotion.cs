@@ -11,8 +11,8 @@ namespace GSG.Kombat
         {
             ["gS1"] = new[] { "punch" }, ["gS2"] = new[] { "cross" }, ["gK3"] = new[] { "kickFront" },
             ["gT1"] = new[] { "kickFront" }, ["gT2"] = new[] { "kickHigh" }, ["gS3"] = new[] { "uppercut" },
-            ["gFS"] = new[] { "superPunch" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
-            ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "kickLow" },
+            ["gFS"] = new[] { "hammerFist" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
+            ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "sweep" },
             ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" },
             ["gSuper"] = new[] { "punch", "cross", "uppercut" },
             ["sS1"] = new[] { "punch" }, ["sS2"] = new[] { "cross" }, ["sS3"] = new[] { "bodyCheck" },
@@ -71,10 +71,16 @@ namespace GSG.Kombat
                             if (act == "gSturz") { m.Peak = 8f / 21; m.Last = 11f / 21; m.AirAt = hit.to; }
                         }
                     }
-                    else if (move.shotKind != null || act is "gThrow" or "sThrow")
+                    else if (act is "gThrow" or "sThrow")
+                    {
+                        // The Garde throws over the shoulder, the Schattenklan pushes away; the grab lands at the throw moment.
+                        var clip = clips[act == "gThrow" ? "throwOver" : "throwPush"];
+                        m.State = clip.State; m.Peak = clip.peak; m.Contact = KombatSim.ThrowAt;
+                    }
+                    else if (move.shotKind != null)
                     {
                         m.State = "k_throw"; m.First = m.Entry = 4f / 40; m.Peak = 11f / 40; m.Last = 30f / 40;
-                        m.Contact = move.shotKind != null ? move.shotAt : KombatSim.ThrowAt;
+                        m.Contact = move.shotAt;
                     }
                     else
                     {

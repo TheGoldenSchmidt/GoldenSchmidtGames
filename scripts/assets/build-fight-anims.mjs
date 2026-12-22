@@ -9,6 +9,7 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { bakeCombat } from "./bake-combat.mjs";
 import { PILOT } from "./combat-pilot-poses.mjs";
 import { STAGE2 } from "./combat-pilot2-poses.mjs";
+import { STAGE3 } from "./combat-pilot3-poses.mjs";
 import { variants } from "./combat-codex-poses.mjs";
 import { FIGHT_CLIPS, keepFrames, libraryClips, thinKeys } from "./fight-cc0.mjs";
 import { chainOf, quaterniusClips } from "./max-animation-styles.mjs";
@@ -40,7 +41,8 @@ const bones = new T.Group();
 libraries[0].scene.traverse(o => { if (o.isBone && !o.parent?.isBone) bones.add(o.clone(true)); });
 
 const alternatives = [...variants[1], ...variants[2]];
-const entries = [...PILOT, ...STAGE2].map(e => alternatives.find(v => v.id === e.id) ?? e);
+// Stage 3 replaces the borrowed clips of jabRun, airUp, gFS, gDT and both throws; it has no Codex variants.
+const entries = [...[...PILOT, ...STAGE2].map(e => alternatives.find(v => v.id === e.id) ?? e), ...STAGE3];
 const max = await load("public/models/max_hornhelm.glb"), kit = await load("public/models/anims.glb");
 const sources = [...kit.animations.filter(c => c.name === "idle" || BASE_FOR_MAX.includes(c.name)), ...fight];
 const wanted = new Set([...BASE_FOR_MAX, "hang", ...Object.values(FIGHT_CLIPS)]);

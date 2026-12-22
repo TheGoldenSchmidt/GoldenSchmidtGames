@@ -76,8 +76,10 @@ static class MotionTests
                 chains++;
             }
         }
-        Check(all["gFS"][0].State == clips["superPunch"].State && all["gFS"][0].Peak == clips["superPunch"].peak, "Hammerfaust");
-        Check(all["gDT"][0].State == clips["kickLow"].State && all["gDT"][0].Peak == clips["kickLow"].peak, "Fußfeger");
+        Check(all["gFS"][0].State == clips["hammerFist"].State && all["gFS"][0].Peak == clips["hammerFist"].peak, "Hammerfaust");
+        Check(all["gDT"][0].State == clips["sweep"].State && all["gDT"][0].Peak == clips["sweep"].peak, "Fußfeger");
+        foreach (var (act, clip) in new[] { ("gThrow", "throwOver"), ("sThrow", "throwPush") })
+            Check(all[act][0].State == clips[clip].State && all[act][0].Phase(KombatSim.ThrowAt, false, false) == clips[clip].peak, act + " Griff");
         Check(all["breaker"][0].State == clips["sunPulse"].State && all["breaker"][0].Phase(0, false, false) == clips["sunPulse"].peak, "Ausbrecher");
         Check(all["gSchild"][0].Phase(KombatSim.ParryTo, false, false) == clips["parry"].peak, "Parade");
         Console.WriteLine($"ok  {all.Count} Züge vor dem Finisher, {contacts} Nahkampfkontakte und {chains} Übergänge");

@@ -4,11 +4,11 @@
 - **Stufe 1:** Angriffe, Deckung und Treffer, dazu zwei Kombos.
 - **[Stufe 2](#stufe-2-bewegung-abwehr-reaktionen):** Bewegung, tiefe Abwehr, Tritte, Aufladen, Plattformangriffe, Niederschlag und Rundenende, dazu zwei Folgen.
 
-**[Stufe 3](#stufe-3-bisher-geliehene-züge)** (7 Clips, zur Abnahme, noch nicht im Spiel): Züge, für die beide Spiele heute einen fremden Clip abspielen.
+**[Stufe 3](#stufe-3-bisher-geliehene-züge)** (7 Clips, seit U4a im Spiel): Züge, für die beide Spiele vorher einen fremden Clip abspielten.
 
 Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Die Spielansichten verwenden gemeinsame Kampfpakete.
 
-**Abnahme:** TheGoldenSchmidt hat Stufe 1 und 2 zur Übernahme ins Spiel freigegeben; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
+**Abnahme:** TheGoldenSchmidt hat Stufe 1, 2 und 3 zur Übernahme ins Spiel freigegeben; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
 
 ## Vorschau öffnen
 
@@ -223,7 +223,7 @@ Im Katalog steuern das `idle` (Ausgangshaltung des Ziels), `between` (Haltung zw
 
 ## Stufe 3: bisher geliehene Züge
 
-Die Lücken aus [Ersatzanimationen](kampfanimationen.md#ersatzanimationen-in-unity), soweit sie ohne Waffe und ohne figurbezogene Freigabe auskommen. Neue Kennungen; die Spielpakete und ihre Zuordnung bleiben bis zur Freigabe unverändert. Spalten wie in Stufe 2, *Bisher* ist der heute ausgeliehene Clip.
+Die Lücken aus [Ersatzanimationen](kampfanimationen.md#ersatzanimationen-in-unity), soweit sie ohne Waffe und ohne figurbezogene Freigabe auskommen. Neue Kennungen; seit U4a spielen Web und Unity sie anstelle der Ersatzclips. Spalten wie in Stufe 2, *Bisher* ist der vorher ausgeliehene Clip.
 
 | Spiel | Clip | Kennung | Zug | Bisher | Neu | Start → Ende | Kontakt | Kette |
 | --- | --- | --- | --- | ---: | ---: | --- | ---: | --- |
@@ -409,7 +409,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 
 ## Bekannte Einschränkungen
 
-- **Spielpakete** vor der WebGL-Kompression mit allen Schlüsseln der Waffenangriffe und Zauberhaltung. `fight_anims.glb` wächst von 2.210.780 auf 2.252.796 Bytes, `max_fight.glb` von 1.483.200 auf 1.588.164 Bytes. Vite übernimmt die Dateien unverändert.
+- **Spielpakete** vor der WebGL-Kompression mit allen Schlüsseln der Waffenangriffe und Zauberhaltung. `fight_anims.glb` wächst von 2.210.780 auf 2.252.796 Bytes, `max_fight.glb` von 1.483.200 auf 1.588.164 Bytes. Mit Stufe 3 sind es 2.500.392 und 1.725.692 Bytes. Vite übernimmt die Dateien unverändert.
 - **Sonnenschmied:** Sein Tuch folgt dem Körper ohne eigene Nachbewegung.
 - **Starker Treffer:** `hit` ist ein stehender Taumel. Für Niederschlag und Umfallen im Plattformkampf passt weiterhin die bisherige Fassung.
 - **Sprungkick:** `jumpKick` enthält nur die Luftphase. Absprung und Landung kommen aus `jumpStart` und `land`.
@@ -429,7 +429,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 [Unity-Build und Prüfung](../../UnityGames.md#kampfanimationen-für-unity). Kampfregeln und Move-Tabellen bleiben unverändert. `FightMotion.json` enthält die gemeinsamen Zuordnungen. Die Kontaktmarken der Spielauswahl stehen in `CombatClips.json`.
 
 - **Kennungen** werden über `CombatClip.cs` auf Animator-Zustände abgebildet. Für `punch` gilt `k_jab`, für `cheer` gilt `k_victory`.
-- **Auswahl** je Skelett in `build-fight-anims.mjs` umfasst alle 17 Codex-Varianten und die übrigen 25 Pilotclips. Galerie und Unity nutzen denselben Generator `bake-combat.mjs`.
+- **Auswahl** je Skelett in `build-fight-anims.mjs` umfasst alle 17 Codex-Varianten, die übrigen 25 Pilotclips der Stufen 1 und 2 und die 7 Clips aus Stufe 3. Galerie und Unity nutzen denselben Generator `bake-combat.mjs`.
 - **Unity-Ausdünnung:** Die Waffenangriffe, der Wurf und die Pilotclips behalten ihre Schlüssel. Das erhält auch kurze Kontaktposen.
 - **Kontaktmarken:** Die Marken stellen Kontaktposen dar und legen keine Trefferfenster fest. Bei Abweichungen werden Marken oder Zeitwerte angepasst; die Hitbox wird nicht an die Animation gekoppelt.
 - **Ketten in Unity** verwenden die Übergangsmarken `linkIn` und `linkOut` aus `chain.in` und `chain.out`. `CombatPose` blendet von der zuletzt gezeigten Körperhaltung in den Folgeschlag. Die Überblendung dauert im Schulterkampf höchstens 55 ms und in Golden Kombat höchstens 50 ms. Sie endet vor dem Kontakt. Mehrfachtreffer teilen die Bewegung in der Pause zwischen zwei Trefferfenstern.
@@ -438,5 +438,5 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Superschlag** steigt nach dem Aufladen bei `chain.in` ein. Ohne vorher sichtbare Ladehaltung beginnt er bei Bild 0. Beide Wege erreichen die Streckung im [Trefferfenster](kampfanimationen.md#treffer-und-darstellung).
 - **Stufe 2, Halten und Folgen:** Siehe Abspielhinweise in [Stufe 2](#stufe-2-bewegung-abwehr-reaktionen). Liegen und Aufstehen setzen voraus, dass das Spiel die Wurzel am Boden hält; die Clips enthalten keine Root Motion.
 - **Stufe 2, Rückstoß:** Die Werte der Vorschau (5, 30 und 12 cm) sind Anhaltspunkte für Pushbox und Rückstoß, keine Regelwerte.
-- **Stufe 3, Übernahme:** Erst nach Freigabe durch TheGoldenSchmidt. Dann ersetzen die Kennungen in `build-fight-anims.mjs`, `FightMotion.json`, `KombatMotion.cs` und `CombatClips.json` die Ersatzclips aus [Ersatzanimationen](kampfanimationen.md#ersatzanimationen-in-unity). Das braucht einen Unity-Build. Die Würfe brauchen danach noch die Ausrichtung des Geworfenen zum Werfer im Spiel.
+- **Stufe 3:** `FightMotion.json` ordnet `jabRun` und `airUp` ihren Clips zu. `KombatMotion.cs` spielt `hammerFist` für `gFS`, `sweep` für `gDT`, `throwOver` für `gThrow` und `throwPush` für `sThrow`; der Griff liegt beim Wurfzeitpunkt der Regeln. Die geworfene Figur spielt `thrown` und bleibt danach in der Endhaltung, bis sie landet; ein Treffer in der Luft wechselt zu `airHit`. `gFS2` und `sDT` behalten Gerade und tiefen Tritt. Offen: gemeinsame Griffposen und die Ausrichtung des Geworfenen zum Werfer.
 - **Trefferstopp:** Er friert das Kontaktbild ein und macht jede Überschneidung länger sichtbar. Er setzt deshalb die durchdringungsfreien Kontaktposen voraus, ändert sie aber nicht.

@@ -2,26 +2,22 @@
 
 **Galerie „Kampf“ mit 42 Vergleichsclips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
 
-Überarbeitete Fassungen von 42 Clips in zwei Stufen mit Kontaktmarken, zwei Kombos und zwei Folgen sind als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) abgenommen. Das Spiel verwendet 25 Pilotclips und für 17 Clips die [Codex-Varianten](kampfanimationen-pilot.md#codex-varianten-beider-stufen); deren Spielfreigabe ist offen ([B11](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Galerie bietet den Vergleich über **Kampf-Pilot öffnen**. Super Schulterkampf nutzt in Web und Unity dieselbe Auswahl. Golden Kombat verwendet im Web weiterhin eigene 2D-Posen.
+Überarbeitete Fassungen von 49 Clips in drei Stufen mit Kontaktmarken, zwei Kombos und vier Folgen sind als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) abgenommen. Das Spiel verwendet 32 Pilotclips und für 17 Clips die [Codex-Varianten](kampfanimationen-pilot.md#codex-varianten-beider-stufen); deren Spielfreigabe ist offen ([B11](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Galerie bietet den Vergleich über **Kampf-Pilot öffnen**. Super Schulterkampf nutzt in Web und Unity dieselbe Auswahl. Golden Kombat verwendet im Web weiterhin eigene 2D-Posen.
 
 Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben und Trefferfenster. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
 
 ## Ersatzanimationen in Unity
 
-Alle 41 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeordnet. 20 Einträge in `FightMotion.json` verwenden den Pilot, 14 verwenden vorhandene Waffen-, Gegenstands- oder Kletterclips. Die übrigen sieben Aktionen steuern Landung, Aufstehen, Aufladen, Rolle, hohe und tiefe Deckung sowie Blockbruch. Für vier Bewegungen bleiben vorerst die vorhandenen Ersatzclips auf beiden Skeletten im Einsatz. Eigene Choreografien sind zurückgestellt.
+Alle 41 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeordnet. 20 Einträge in `FightMotion.json` verwenden den Pilot, 14 verwenden vorhandene Waffen-, Gegenstands- oder Kletterclips. Die übrigen sieben Aktionen steuern Landung, Aufstehen, Aufladen, Rolle, hohe und tiefe Deckung sowie Blockbruch. Für die beiden Schwerthiebe in der Luft bleiben vorerst die vorhandenen Ersatzclips auf beiden Skeletten im Einsatz. Eigene Choreografien sind zurückgestellt.
 
 | Zug | Ersatz in Web und Unity | Befund |
 | --- | --- | --- |
-| `jabRun` | `punch` | Die Füße bleiben stehen, während der Körper in 175 ms um 70 cm vorrückt. |
-| `airUp` | `uppercut` | Unity nutzt die Bilder 3–14 des Kinnhakens, damit die Figur in der Luft keine Bodenhaltung einnimmt. |
 | `swordAir` | `sword1` | Der weite Bodenschritt passt nicht zum Flug. Es fehlt ein horizontaler Hieb mit angezogenen Beinen. |
 | `swordAirDown` | `hammer` | Der Holzschlag endet auf Rumpfhöhe. Unity richtet die Klinge während des Hiebs zum tiefen Trefferkreis aus. |
 
 Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken. Die Werte in `FightMotion.json` bezeichnen das erste, das treffende und das letzte Bild bei 30 Bildern pro Sekunde. Die Webansicht verwendet weiterhin die ursprüngliche Zeitaufteilung der Waffenclips. Der Zauberstab und der Trank sitzen links, der gemeinsame Wurf beginnt rechts. Das Aufheben greift auf Tischhöhe und bleibt bei Bodenobjekten ein Kompromiss.
 
-Golden Kombat nutzt in Unity für die Hammerfaust `gFS` die Kontaktmarke von `superPunch` und für den Fußfeger `gDT` den tiefen Tritt. Beide Würfe zeigen `throw` bei 110 ms und `airHit` am Gegner. Die Garde wirft über die Schulter nach hinten, der Schattenklan nach vorn. Die Rollen haben keine paarweise abgestimmten Griffposen. Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein. K11 verwendet ausschließlich vorhandene Clips.
-
-Eigene Clips für `jabRun`, `airUp`, `gFS`, `gDT` und beide Würfe samt Reaktion liegen als [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge) zur Abnahme vor. Bis zur Freigabe bleiben die Ersatzclips oben im Spiel.
+Golden Kombat spielt in Unity für die Überkopf-Hammerfaust `gFS` den Clip `hammerFist` und für den Fußfeger `gDT` den Clip `sweep` aus [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge). Die Garde wirft mit `throwOver` über die Schulter nach hinten, der Schattenklan stößt mit `throwPush` nach vorn; beide greifen beim Wurfzeitpunkt der Regeln (110 ms). Die geworfene Figur spielt `thrown`. Die Rollen haben keine paarweise abgestimmten Griffposen. Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein.
 
 ## Bewegungsbedarf und Bestand
 

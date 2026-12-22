@@ -84,7 +84,8 @@ static class MotionTests
         Check(punch.Follows("charge", 100) && !punch.Follows("block", 100) && punch.Phase(0, false) == 0 &&
             punch.Phase(0, true) == clips["superPunch"].start && punch.Entry > 0, "Ladehaltung");
         Check(all["climb"].Phase(0, false) == .5f && all["climb"].Phase(400, false) == 1, "Hängen → Hochziehen");
-        Check(all["airUp"].Start > 0 && all["airUp"].End < 1, "Luftangriff");
+        Check(all["airUp"].State == clips["airUp"].State && all["airUp"].Start == 0 && all["airUp"].Peak == clips["airUp"].peak, "Luftangriff");
+        Check(all["jabRun"].State == clips["jabRun"].State && all["jabRun"].Peak == clips["jabRun"].peak, "Laufschlag");
         Check(all["stampfer"].Phase(2000, false) == all["stampfer"].Peak && all["stampfLand"].ContactMs == 0, "Stampfer");
         Check(clips["knockdown"].ground > 0 && clips["knockdown"].ground < clips["knockdown"].linkOut, "Bodenkontakt");
         Console.WriteLine($"ok  {all.Count + special.Length} Züge, {hits} Nahkampfkontakte, vier Geschosse und {chains} Übergänge");
