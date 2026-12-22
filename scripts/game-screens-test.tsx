@@ -310,6 +310,14 @@ assert.equal(boardWalking(segment,1200,false,true),false);
       assert.deepEqual(["steuerung", "tasten", "bewegung", "deckkraft"].map(k => params.get(k)), ["dpad", "s", "right", "90"]);
     }
     assert.ok(!unityGameUrl("sumo", undefined, true).includes("bewegung="));
+    // The countdown names the buttons of the layout this phone actually shows.
+    const { goldenKombatClient } = await import("../src/matches/games/goldenKombat");
+    const duel = { id: "goldenkombat", game: { controlsVersion: 2 } } as Parameters<NonNullable<typeof goldenKombatClient.controls>>[0];
+    assert.doesNotMatch(MATCH_MODULES.goldenkombat.meta.controls, /Tritt/, "einheitliche Belegung ohne Tritttaste");
+    saved = "0";
+    assert.equal(goldenKombatClient.controls!(duel), undefined, "einheitliche Belegung nutzt den Text des Moduls");
+    saved = "1";
+    assert.match(goldenKombatClient.controls!(duel)!, /Schlag · Tritt/, "klassisches Profil behält seine Tasten");
   } finally {
     if (storage) Object.defineProperty(globalThis, "localStorage", storage);
     else Reflect.deleteProperty(globalThis, "localStorage");

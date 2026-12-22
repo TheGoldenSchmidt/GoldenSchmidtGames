@@ -240,7 +240,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
       {world !== "off" && !unityHud && (() => { const banner = client.banner?.(match, id); return banner && <div className="match-banner" role="status"><b>{banner.title}</b><span>{banner.text}</span></div>; })()}
       {unityOverlay && unity && world === "ready" && <div className="match-unity-overlay">{unityOverlay}</div>}
       {!unityHud && <div className="match-controls"><Controls io={io} view={match} viewer={id} active={active} world={world === "ready"} /></div>}
-      {count > 0 && !unityHud && <div className="match-countdown" role="status"><b key={count}>{count}</b><span>{meta.controls}</span></div>}
+      {count > 0 && !unityHud && <div className="match-countdown" role="status"><b key={count}>{count}</b><span>{client.controls?.(match) ?? meta.controls}</span></div>}
       {measuring && <MeasurePanel gameId={matchId} name={meta.name} local={local.current} arrivals={arrivals} rtt={own?.rtt} chase={!!client.chase && world === "ready"} />}
       {match.done && <div className="match-countdown match-done"><div className="match-done__note" role="status"><b>✓</b><span>Das Ergebnis steht fest!</span></div>{doneActions && <div className="match-done__actions">{doneActions}</div>}</div>}
       {!own && <div className="match-countdown" role="status"><span>Du schaust zu.</span></div>}

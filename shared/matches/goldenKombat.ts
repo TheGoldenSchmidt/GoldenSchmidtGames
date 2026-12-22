@@ -1018,7 +1018,7 @@ export const goldenKombat: MatchModule<KombatGame> = {
     name: "Golden Kombat", seconds: 360, players: [2], hz: 20,
     instruction: "Wähle deine Fraktion und gewinne zwei Runden. Kombos, Spezialangriffe und am Ende eine Fatality.",
     rules: GOLDEN_KOMBAT_RULES,
-    controls: "Stick laufen, springen, ducken · Schlag · Tritt · Block halten · Spezial mit Richtung · Super bei voller Leiste.",
+    controls: "Stick laufen und ducken · Angriff, die Richtung wählt den Zug · Sprung · Block halten · Spezial mit Richtung · Wurf in Reichweite · Super bei voller Leiste.",
     look: { icon: "♛", action: "Kombos, Spezialangriffe, Fatality", hint: "Stick · Angriff · Sprung · Block · Spezial", goal: "Zwei Runden gewinnen" }
   },
   create(s) {
