@@ -505,6 +505,9 @@ test("Kampf-Pilot Stufe 3: geliehene Züge gegen den bisherigen Clip, ohne Codex
   await button("Figurengalerie öffnen").tap();
   await button(/^Kampf-Pilot öffnen/).tap();
   await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
+  // All stages share one row: a wrapped third stage stays out of sight in the phone's small panel.
+  const top = async (name: RegExp) => (await button(name).boundingBox())!.y;
+  expect(await top(/^Stufe 3/)).toBe(await top(/^Stufe 1/));
   // Stage 3 has no alternatives: the Codex view switches off and stays unavailable there.
   await button(/^Codex-Varianten/).tap();
   await expect(page.locator(".combat-pilot")).toHaveAttribute("data-codex", "true");
