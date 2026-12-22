@@ -108,6 +108,7 @@ namespace GSG.Kombat
         public Kombatant OpponentOf(string id) => players.Find(o => o.id != id);
         public bool Fighting => phase == "fight" || phase == "finish";
         static bool Free(Kombatant me) => me.act == "" && me.stun == "";
+        static bool IsThrow(string act) => act == "gThrow" || act == "sThrow";
 
         double Random() { rng = unchecked(rng * 1664525u + 1013904223u); return rng / 4294967296.0; }
 
@@ -294,6 +295,9 @@ namespace GSG.Kombat
         void HandleQueue(Kombatant me, Kombatant opp, double now)
         {
             me.queue = me.queue.Where(q => now - q.at <= Buffer).ToList();
+            // Throw escape: in a grip the throw button frees both, wherever it waits in the queue.
+            int escape = me.stun == "held" ? me.queue.FindIndex(q => q.k == "th") : -1;
+            if (escape >= 0) { me.queue.RemoveAt(escape); EscapeThrow(opp, me, now); }
             while (me.queue.Count > 0)
             {
                 var q = me.queue[0]; int dir = DirOf(q.x, q.y, me.face);
@@ -322,6 +326,19 @@ namespace GSG.Kombat
                 if (cancel) EndAct(me);
                 StartPress(me, opp, q, dir, now);
             }
+        }
+
+        /// <summary>A neutral opener of the attack button whose direction came a moment after the tap becomes that direction's move, from the same start (lateAim).</summary>
+        void ApplyLateAim(Kombatant me, double x, double y, double now)
+        {
+            if (me.stun != "" || now - me.actAt > LateAim || me.hitIds.Count > 0) return;
+            bool ground = me.ground && me.act == SlotAct(me, "S1"), air = !me.ground && me.act == SlotAct(me, "JS");
+            int d = ground || air ? AttackDirection(x, y, me.face) : 0;
+            if (d == 0) return;
+            string slot = (ground ? AttackSlots : AirSlots)[d], act = SlotAct(me, slot);
+            if (act == me.act) return;
+            me.act = act;
+            if (ground) me.crouch = slot == "DS" || slot == "DT";
         }
 
         void StartPress(Kombatant me, Kombatant opp, KombatQueued q, int dir, double now)
@@ -408,6 +425,8 @@ namespace GSG.Kombat
             if ((me.stun == "hit" || me.stun == "block") && now >= me.stunUntil) me.stun = "";
             if (me.stun == "down" && now >= me.stunUntil) { me.stun = ""; StartAct(me, "getup", now); }
             if (me.stun == "" && me.act == "") me.combo = 0;
+            // A grip stops the thrower's move clock until the throw lands or is escaped.
+            if (opp.stun == "held" && IsThrow(me.act) && me.fired) me.actAt += h * 1000;
             // Moves end (jump attacks on landing).
             var def = MoveOf(me.act);
             if (def != null && now - me.actAt >= def.ms && !(def.air && !me.ground)) EndAct(me);
@@ -434,7 +453,7 @@ namespace GSG.Kombat
             else me.guard = false;
             if (Free(me) && me.ground && Math.Abs(opp.x - me.x) > .05) me.face = Sign(opp.x - me.x);
 
-            if (controlled) HandleQueue(me, opp, now);
+            if (controlled) { HandleQueue(me, opp, now); if (input.hb) ApplyLateAim(me, input.x, input.y, now); }
             else me.queue = new List<KombatQueued>();
             ActEffects(me, opp, now);
 
@@ -535,31 +554,66 @@ namespace GSG.Kombat
         /// </summary>
         void ResolveThrows(double now)
         {
-            List<(Kombatant me, Kombatant opp, double x, int face, string act, KombatImpact hit)> grabs = null;
+            // Grips whose time ran out.
+            foreach (int i in order)
+            {
+                var held = players[i];
+                if (!gone[i] && held.stun == "held" && now >= held.stunUntil) LandThrow(OpponentOf(held.id), held, now);
+            }
+            List<(Kombatant me, Kombatant opp)> grabs = null;
             foreach (int i in order)
             {
                 var me = players[i];
-                if (gone[i] || me.stun == "ko" || me.stun == "fatal" || (me.act != "gThrow" && me.act != "sThrow") || me.fired || now - me.actAt < ThrowAt) continue;
+                if (gone[i] || me.stun == "ko" || me.stun == "fatal" || !IsThrow(me.act) || me.fired || now - me.actAt < ThrowAt) continue;
                 me.fired = true;
                 var opp = OpponentOf(me.id);
                 bool reach = Math.Abs(opp.x - me.x) <= ThrowRange && opp.ground && Math.Abs(opp.y - me.y) < .3;
-                if (reach && !Invulnerable(opp, now) && (opp.stun == "" || opp.stun == "block"))
-                    (grabs ??= new List<(Kombatant, Kombatant, double, int, string, KombatImpact)>()).Add(
-                        (me, opp, me.x, me.face, me.act, Impact(me, opp, me.act, "heavy", me.x, me.y + 1.15)));
+                if (reach && !Invulnerable(opp, now) && (opp.stun == "" || opp.stun == "block")) (grabs ??= new List<(Kombatant, Kombatant)>()).Add((me, opp));
             }
             if (grabs == null) return;
-            foreach (var (me, opp, x, face, act, hit) in grabs)
+            foreach (var (me, opp) in grabs)
             {
-                EndAct(opp); opp.queue = new List<KombatQueued>(); opp.guard = false; opp.crouch = false;
-                bool over = act == "gThrow";
-                if (over) opp.x = Math.Max(ArenaX0 + HalfW, Math.Min(ArenaX1 - HalfW, x - face * 1.1));
-                double dmg = over ? 12 : 11;
-                Damage(me, opp, dmg, now, act);
-                opp.combo++;
-                opp.ground = false; opp.y = .05; opp.vy = over ? 7 : 6; opp.vx = (over ? -face : face) * (over ? 3 : 5); opp.stun = "air"; opp.juggle = 3;
-                Emit("throw", "", hit, opp.id);
+                bool mutual = grabs.Any(other => other.me == opp);
+                if (mutual && string.CompareOrdinal(me.id, opp.id) > 0) continue;
+                if (mutual || (IsThrow(opp.act) && !opp.fired) || opp.queue.Any(q => q.k == "th")) EscapeThrow(me, opp, now);
+                else Grip(me, opp, now);
             }
+        }
+
+        /// <summary>The grip: the grabbed fighter is held, nothing else touches either of them until the throw lands or is escaped.</summary>
+        void Grip(Kombatant me, Kombatant opp, double now)
+        {
+            EndAct(opp); opp.queue = new List<KombatQueued>(); opp.guard = false; opp.crouch = false; opp.vx = 0; me.vx = 0;
+            opp.stun = "held"; opp.stunUntil = now + GrabMs;
+            me.invUntil = opp.invUntil = now + GrabMs;
+            Emit("grab", "", opp.id, me.id);
+        }
+
+        void LandThrow(Kombatant me, Kombatant opp, double now)
+        {
+            string act = me.act;
+            opp.stun = "";
+            if (!Fighting || !IsThrow(act)) return;
+            int face = me.face; bool over = act == "gThrow"; var hit = Impact(me, opp, act, "heavy", me.x, me.y + 1.15);
+            if (over) opp.x = Math.Max(ArenaX0 + HalfW, Math.Min(ArenaX1 - HalfW, me.x - face * 1.1));
+            Damage(me, opp, over ? 12 : 11, now, act);
+            opp.combo++;
+            opp.ground = false; opp.y = .05; opp.vy = over ? 7 : 6; opp.vx = (over ? -face : face) * (over ? 3 : 5); opp.stun = "air"; opp.juggle = 3;
+            Emit("throw", "", hit, opp.id);
             CheckKo(now);
+        }
+
+        /// <summary>An escaped throw: both let go and slide apart; <paramref name="me"/> threw, <paramref name="opp"/> was grabbed.</summary>
+        void EscapeThrow(Kombatant me, Kombatant opp, double now)
+        {
+            var hit = Impact(me, opp, me.act, "break", me.x, me.y + 1.15); int face = me.face;
+            foreach (var f in new[] { me, opp })
+            {
+                EndAct(f); f.queue = new List<KombatQueued>(); f.guard = false; f.crouch = false;
+                f.stun = "block"; f.stunUntil = now + EscapeMs; f.invUntil = now;
+            }
+            me.vx = -face * 6; opp.vx = face * 6;
+            Emit("escape", "Wurf gelöst", hit, opp.id, me.id);
         }
 
         /// <summary>Collects the active hit boxes touching the opponent; each box hits once per move, link hits only after a landed one.</summary>
@@ -874,6 +928,8 @@ namespace GSG.Kombat
             if (phase != "fight") return default;
             // Breaker when a combo hurts and the meter allows it.
             if (me.stun == "hit" && me.meter >= BreakerCost && me.combo >= 3 && roll < .3) return new KombatIntent { command = CmdBlock, ha = true };
+            // Throw escape after a human-like reaction, in about two of five grips.
+            if (me.stun == "held") return time - (me.stunUntil - GrabMs) >= 150 && roll < .3 ? new KombatIntent { command = CmdThrow } : default;
             if (me.stun == "air" || me.stun == "down") return default;
             var oppDef = MoveOf(opp.act); double oppT = time - opp.actAt;
             // Defence: block a coming attack (crouching against lows), sometimes too late.
@@ -917,6 +973,8 @@ namespace GSG.Kombat
             }
             if (!beat) return roll < .2 ? new KombatIntent { x = -fwd * .6 } : default;
             if (opp.guard && roll < .35) return new KombatIntent { command = CmdThrow };
+            // Now and then a throw at close range, also against a fighter who does not guard.
+            if (dx < ThrowRange - .1 && roll > .9) return new KombatIntent { command = CmdThrow };
             if (roll < .14) return new KombatIntent { y = 1, pressB = true };
             if (roll < .22) return new KombatIntent { y = 1, pressA = true };
             var open = BotStrings[me.Faction][salt % 3];

@@ -1,12 +1,18 @@
 import type { MatchInput } from "../../shared/matches/types";
+import { aimAtTap, newAim, trackAim } from "../../shared/matches/combat/input";
 
 /** A packet has only one direction. Remember each tap until the pacer can send it,
- * even when a thumb lets go before the next packet or a command awaits acknowledgement. */
+ * even when a thumb lets go before the next packet or a command awaits acknowledgement.
+ * A tap without a direction carries one let go just before (`aimAtTap`). */
 export function kombatPackets() {
   type Tap = { x: number; y: number; command?: number };
-  const pending: Tap[] = [];
-  function tap({ x, y }: MatchInput, command?: number) {
-    pending.push({ x, y, command });
+  const pending: Tap[] = [], aim = newAim();
+  function track({ x, y }: MatchInput, now = performance.now()) {
+    trackAim(aim, x, y, now);
+  }
+  function tap(input: MatchInput, command?: number, now = performance.now()) {
+    track(input, now);
+    pending.push({ ...aimAtTap(aim, input.x, input.y, now), command });
   }
   function take(input: MatchInput, usedA: number, usedN: number) {
     // Don't delay A behind an unrelated, unconfirmed command. Only cn requires serialisation.
@@ -22,5 +28,5 @@ export function kombatPackets() {
       pressed: !!press, more: !!press && pending.length > 0
     };
   }
-  return { tap, take, clear: () => { pending.length = 0; }, waiting: () => pending.length > 0 };
+  return { track, tap, take, clear: () => { pending.length = 0; Object.assign(aim, newAim()); }, waiting: () => pending.length > 0 };
 }

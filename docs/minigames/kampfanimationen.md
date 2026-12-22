@@ -143,7 +143,8 @@ Außerhalb der Kampfphase (Fraktionswahl, Ansage, Rundenende) verfallen Tasten s
 | Zustand | Taste | Ergebnis | Belege |
 | --- | --- | --- | --- |
 | Treffer- oder Luftstarre in der Kampfphase, mindestens halbe Leiste | Block | Ausbrecher; in jedem anderen Zustand verfällt die Taste | `gk-ausbrecher`, `gk-ausbrecher-ohne-leiste` |
-| Starre jeder Art (Treffer, Block, Luft, am Boden) | jede andere | Wartet | `gk-starre-wartet` |
+| Im Griff eines Wurfs | Wurf | Wurf lösen, auch hinter anderen wartenden Tasten: beide weichen auseinander; nach dem Griff zu spät | `gk-wurf-loesen`, `gk-wurf-loesen-gemischt`, `gk-wurf-zu-spaet` |
+| Starre jeder Art (Treffer, Block, Griff, Luft, am Boden) | jede andere | Wartet | `gk-starre-wartet` |
 | Kettenglied ab seinem Kettenfenster | Angriff, nach dem ersten neutralen Schlag vor + Angriff für den Trittzweig (klassisch Schlag oder Tritt) | Nächstes Glied sofort, auch ins Leere oder in den Block | `gk-v2-mischung`, `gk-v2-nachtsichel`, `gk-goldkette`, `gk-schattenwirbel`, `gk-kette-ins-leere` |
 | Normaler Angriff am Boden, der getroffen hat oder geblockt wurde | Spezial oder Super | Bricht ab und startet sofort | `gk-abbruch` |
 | Jede andere laufende Bewegung, auch Spezialattacken, Würfe und Angriffe ins Leere | jede | Wartet auf ihr Ende; Sprungangriffe enden erst bei der Landung | `gk-kein-abbruch-ins-leere`, `gk-kein-abbruch-aus-spezial`, `gk-sprungangriff` |
@@ -152,7 +153,8 @@ Außerhalb der Kampfphase (Fraktionswahl, Ansage, Rundenende) verfallen Tasten s
 | Finish, als Sieger | Angriff für die Garde, Spezial für den Klan (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
 | Frei am Boden, ohne Deckung | Sprung (klassisch Stick hoch) | Einmal springen, mit seitlichem Stick in Stickrichtung | `gk-v2-sprung`, `gk-v2-haken` |
 | Frei am Boden | Angriff (klassisch Schlag oder Tritt) | [Neutral oder acht Richtungen](kampfsystem-plan.md#anhang-b--golden-kombat), klassisch neutral, vor, zurück oder unten | `gk-v2-haken`, `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
-| Frei am Boden | Wurf | Wurf | `gk-wurf-gegen-block`, `gk-wurf-ausser-reichweite` |
+| Neutraler Eröffner, höchstens 50 ms alt, noch ohne Treffer | Richtung (Angriffstaste der neuen Belegung) | Wird zum Angriff dieser Richtung, ab demselben Start; später bleibt der Eröffner | `gk-spaet-vorwaerts`, `gk-spaet-zu-spaet`, `gk-spaet-tief` |
+| Frei am Boden | Wurf | Griff, nach 300 ms der Wurf; greifen beide zugleich oder steckt der Gegriffene im eigenen Wurfanlauf, lösen sich beide | `gk-wurf-gegen-block`, `gk-wurf-ausser-reichweite`, `gk-wurf-griff`, `gk-wurf-gegenseitig`, `gk-wurf-gegen-anlauf` |
 | Frei am Boden | Super | Nur mit voller Leiste, sonst verfällt er | `gk-super`, `gk-super-ohne-leiste` |
 | Frei am Boden | Spezial | Unten und zurück je eine Spezialattacke, sonst das Geschoss; das Geschoss nur, solange kein eigenes fliegt | `gk-taler`, `gk-sturz`, `gk-schild-konter`, `gk-rutsch`, `gk-taler-nur-einer` |
 

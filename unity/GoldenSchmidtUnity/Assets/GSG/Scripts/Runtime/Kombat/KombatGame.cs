@@ -255,6 +255,15 @@ namespace GSG.Kombat
                     Contact(a, hit, "break");
                     Callout("Ausgebrochen!", "", Palette.Paper, 0.7f, small: true);
                     break;
+                case "grab":
+                    if (a < 0) break;
+                    Sfx.Play("click", 0.8f, 0.6f);
+                    break;
+                case "escape":
+                    if (a < 0) break;
+                    Contact(a, hit, "break");
+                    Callout(text, "", Palette.Paper, 0.7f, small: true);
+                    break;
                 case "combo":
                     if (!string.IsNullOrEmpty(text) && a >= 0) Callout(text, "", mine ? Palette.Gold : Palette.Paper, 0.8f, small: true);
                     if (mine) Sfx.Play("chime", 0.6f, 1.5f);
