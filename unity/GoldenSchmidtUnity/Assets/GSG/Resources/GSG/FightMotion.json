@@ -1,7 +1,7 @@
 {
   "moves": [
     {"act": "jab1", "clip": "punch"},
-    {"act": "jabRun", "clip": "punch"},
+    {"act": "jabRun", "clip": "jabRun"},
     {"act": "jab2", "clip": "cross"},
     {"act": "jab3", "clip": "hook"},
     {"act": "side", "clip": "kickFront"},
@@ -9,7 +9,7 @@
     {"act": "down", "clip": "kickLow"},
     {"act": "kickHigh", "clip": "kickHigh"},
     {"act": "air", "clip": "jumpKick"},
-    {"act": "airUp", "clip": "uppercut"},
+    {"act": "airUp", "clip": "airUp"},
     {"act": "airDown", "clip": "airSlam"},
     {"act": "rempler", "clip": "shoulder"},
     {"act": "rakete", "clip": "rocket"},

@@ -22,7 +22,7 @@ export async function checkUnityCombatClips() {
   const mapped = [...moves, ...items].map(m => m.act).concat(special);
   assert.deepEqual(mapped.sort(), Object.keys(platform).sort(), "Alle Züge genau einmal zuordnen");
   const ids = new Set(clips.map(c => c.id));
-  assert.equal(ids.size, 42);
+  assert.equal(ids.size, 49);
   assert.equal(clips.length, ids.size);
   for (const [rig, file] of [["kit", "fight_anims"], ["max", "max_fight"]]) {
     const pack = await load(root + "Models/" + file + ".glb");
@@ -52,12 +52,13 @@ export async function checkUnityCombatClips() {
       }
     }
     const visited = new Set<string>();
-    for (const stage of ["", "2"]) {
+    // Stage 3 has no Codex variants.
+    for (const stage of ["", "2", "3"]) {
       const prefix = "public/models/lab/combat-pilot" + stage;
       const pilot = await load(prefix + "." + rig + ".glb");
-      const variants = await load(prefix + "-codex." + rig + ".glb");
+      const variants = stage === "3" ? [] : await load(prefix + "-codex." + rig + ".glb");
       const catalog = JSON.parse(await readFile("src/figures/combatPilot" + stage + ".json", "utf8"));
-      const codex = JSON.parse(await readFile("src/figures/combatPilot" + stage + "Codex.json", "utf8"));
+      const codex = stage === "3" ? { clips: [] } : JSON.parse(await readFile("src/figures/combatPilot" + stage + "Codex.json", "utf8"));
       for (const entry of catalog.clips) {
         const { id } = entry;
         const variant = codex.clips.find((v: { id: string }) => v.id === id);
@@ -91,9 +92,14 @@ export async function checkUnityCombatClips() {
     if (!("hits" in move)) continue;
     const steps = strikes.get(act);
     assert.equal(steps?.length, move.hits.length, act);
-    if (act === "gFS") assert.deepEqual(steps, ["superPunch"]);
+    if (act === "gFS") assert.deepEqual(steps, ["hammerFist"]);
+    if (act === "gDT") assert.deepEqual(steps, ["sweep"]);
     if (act === "sRutsch") assert.deepEqual(steps, ["slideStart"]);
     else for (const id of steps!) assert.ok(clips.find(c => c.id === id)?.peak, act + " / " + id);
   }
+  for (const [act, clip] of [["jabRun", "jabRun"], ["airUp", "airUp"]]) assert.equal(moves.find(m => m.act === act)?.clip, clip, act);
+  assert.match(view, /clips\[act == "gThrow" \? "throwOver" : "throwPush"\]/, "Würfe beider Fraktionen");
+  const views = await readFile(root + "Scripts/Runtime/Kombat/KombatGame.Views.cs", "utf8");
+  assert.match(views, /thrown \? "k_thrown" : "k_airHit"/, "Geworfene Figur");
   console.log("Unity-Kampfclips: beide Skelette, alle Pilotspuren und Kontaktmarken, Kampffolgen geprüft.");
 }

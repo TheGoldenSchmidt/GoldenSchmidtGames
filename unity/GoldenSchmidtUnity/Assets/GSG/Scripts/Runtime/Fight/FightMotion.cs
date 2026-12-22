@@ -56,8 +56,6 @@ namespace GSG.Fight
                 Peak = source.peak;
                 Entry = source.linkIn;
                 Exit = source.linkOut > 0 ? source.linkOut : 1;
-                // The temporary airborne uppercut must not wind up or settle into a standing guard.
-                if (act == "airUp") { Start = Entry = 3f / 21; End = Exit = 14f / 21; }
             }
             else
             {

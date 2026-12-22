@@ -23,6 +23,9 @@ namespace GSG.Kombat
             public float stopUntil = -1;
             public Vector3 contactPosition;
             public bool overShoulder;
+            // The air reaction that started at airSince came from a throw: play the thrown tumble, not the air hit.
+            public double airSince = double.NaN;
+            public bool thrown;
             public bool linked;
             public Transform spine, handR, head;
             public bool bound;
@@ -70,10 +73,22 @@ namespace GSG.Kombat
             {
                 if (cls == "parry") v.figure.Sample("k_parry", CombatClips.All["parry"].peak);
                 else if (cls == "block") v.figure.Sample(b.crouch ? "k_blockLowHit" : "k_blockHit", .16f);
-                else v.figure.Sample(b.stun == "air" ? "k_airHit" : cls == "heavy" ? "k_hit" : "k_hitLight", .14f);
+                else v.figure.Sample(b.stun == "air" ? (Thrown(index, b) ? "k_thrown" : "k_airHit") : cls == "heavy" ? "k_hit" : "k_hitLight", .14f);
                 v.lastStun = b.stun; v.lastStunUntil = b.stunUntil; v.stunAt = sim.time - 45;
             }
             v.figure.Pause();
+        }
+
+        // Decided once per air reaction: the thrower is still in its throw when the victim leaves the ground.
+        bool Thrown(int index, Kombatant b)
+        {
+            var v = views[index];
+            if (b.hurtAt != v.airSince)
+            {
+                v.airSince = b.hurtAt;
+                v.thrown = sim.players[1 - index].act is "gThrow" or "sThrow";
+            }
+            return v.thrown;
         }
 
         void Strike(View v, Kombatant b, KombatMotion[] steps, double t)
@@ -358,7 +373,11 @@ namespace GSG.Kombat
                 v.blend.Fist(!winnerPose && b.stun != "ko" && b.act != "fatality" && b.act != "gSchild");
                 if (b.stun == "down") v.figure.Sample("k_knockdown", (float)(1 - (b.stunUntil - now) / KombatSim.DownMs));
                 else if (b.stun == "ko") v.figure.Sample("k_death", (float)((now - v.stunAt) / CombatClips.All["death"].ms));
-                else if (b.stun == "air") v.figure.Sample("k_airHit", (float)((now - b.hurtAt) / CombatClips.All["airHit"].ms));
+                else if (b.stun == "air")
+                {
+                    bool thrown = Thrown(views.IndexOf(v), b);
+                    v.figure.Sample(thrown ? "k_thrown" : "k_airHit", (float)((now - b.hurtAt) / CombatClips.All[thrown ? "thrown" : "airHit"].ms));
+                }
                 else if (b.stun == "block" || b.stun == "hit")
                 {
                     bool block = b.stun == "block";
