@@ -125,7 +125,7 @@ namespace GSG.Kombat
                 // Keep the picture continuous: the difference fades out (not across new rounds or teleports).
                 v.offset = !training && built && jump.magnitude < 1.5f ? jump : Vector2.zero;
                 if (nextStep && elapsed == 0 && b.x == v.curX && b.y == v.curY) continue;
-                bool blend = nextStep && !(b.act == "sSchritt" && b.fired)
+                bool blend = nextStep && !((b.act == "sSchritt" || b.act == "sPort") && b.fired)
                     && CombatKit.TrainingBlend(elapsed, KombatSim.StepMs, b.x - v.curX, b.y - v.curY);
                 v.prevX = blend ? v.curX : b.x; v.prevY = blend ? v.curY : b.y;
                 v.curX = b.x; v.curY = b.y;
