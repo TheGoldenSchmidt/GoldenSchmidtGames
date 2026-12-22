@@ -516,6 +516,8 @@ materials[photoName("Eyes")] = { name: photoName("Eyes"), doubleSided: true, pbr
 materials[photoName("Lash")] = { name: photoName("Lash"), doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [.0075, .005, .005, 1], metallicFactor: 0, roughnessFactor: .6 } };
 // Without surroundings to mirror, full metal looks nearly black in the games: gold and silver keep a part of their own colour; the
 // jersey's sheen was white, like a film over it.
+// Skin seen flat along its surface mirrored the cool fill light as a grey patch below the armpit: less there, the same head-on.
+materials["Satin and skin"].extensions.KHR_materials_specular = { specularFactor: .26, specularColorFactor: [2.5, 2.1, 1.8] };
 Object.assign(materials.Jewelry.pbrMetallicRoughness, { metallicFactor: .35, roughnessFactor: .3 });
 Object.assign(materials.Sterling.pbrMetallicRoughness, { metallicFactor: .6, roughnessFactor: .22 });
 materials["Tangerine jersey"].extensions.KHR_materials_sheen = { sheenColorFactor: [.2, .16, .14], sheenRoughnessFactor: .5 };
