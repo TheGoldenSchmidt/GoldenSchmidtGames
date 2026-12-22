@@ -266,6 +266,55 @@
     {
       "id": "cheer",
       "ms": 1000
+    },
+    {
+      "id": "jabRun",
+      "ms": 300,
+      "peak": 0.444444,
+      "linkIn": 0,
+      "linkOut": 0.666667
+    },
+    {
+      "id": "airUp",
+      "ms": 400,
+      "peak": 0.416667,
+      "linkIn": 0,
+      "linkOut": 0.666667
+    },
+    {
+      "id": "hammerFist",
+      "ms": 633,
+      "peak": 0.473684,
+      "linkIn": 0,
+      "linkOut": 0.526316
+    },
+    {
+      "id": "sweep",
+      "ms": 667,
+      "peak": 0.35,
+      "linkIn": 0,
+      "linkOut": 0.8
+    },
+    {
+      "id": "throwOver",
+      "ms": 667,
+      "peak": 0.15,
+      "linkIn": 0,
+      "linkOut": 0.75
+    },
+    {
+      "id": "throwPush",
+      "ms": 633,
+      "peak": 0.157895,
+      "linkIn": 0,
+      "linkOut": 0.684211
+    },
+    {
+      "id": "thrown",
+      "ms": 433,
+      "peak": 0,
+      "linkIn": 0,
+      "linkOut": 1
     }
   ]
 }
