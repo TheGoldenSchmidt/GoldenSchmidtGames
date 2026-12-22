@@ -262,11 +262,11 @@ Entwurf zur Bewertung; Spiele, Trefferfenster und Zugtabellen sind unverändert.
 
 **Warum diese drei:** Sie waren aus der Spielperspektive am schwächsten zu lesen. Gemessen am Kit-Skelett (Max ähnlich):
 
-- **Aufwärtshaken:** Die Faust blieb auf Kinnhöhe, der Arm gebeugt, beide Füße standen. Jetzt geht sie durch das Kinn nach oben und endet 0,31 statt 0,12 Kopfhöhen über dem Kopf; vorderer Fuß auf den Zehen, hinteres Knie zieht hoch. Der Kontakt liegt ein Bild früher und damit im Trefferfenster von `up` (125–250 ms).
-- **Haken:** Der Rumpf drehte, die Faust blieb vor dem Gesicht. Jetzt lädt der Ellenbogen hinter dem Körper, und die Schultern drehen über 177° statt 89°.
+- **Aufwärtshaken:** Die Faust blieb auf Kinnhöhe, der Arm gebeugt, beide Füße standen. Jetzt geht sie durch das Kinn nach oben und endet 0,31 statt 0,12 Kopfhöhen über dem Kopf (Codex-Fassung im Spiel: 0,13); vorderer Fuß auf den Zehen, hinteres Knie zieht hoch. Der Kontakt liegt ein Bild früher und damit im Trefferfenster von `up` (125–250 ms).
+- **Haken:** Der Rumpf drehte, die Faust blieb vor dem Gesicht. Jetzt lädt der Ellenbogen hinter dem Körper, und die Schultern drehen über 177° statt 89° (Codex-Fassung im Spiel: 105°).
 - **Körpercheck:** Brust und Kinn voran, die Arme hinter dem Rücken. Jetzt trifft die Schulter: Der Oberkörper steht im Kontakt 113° statt 4° quer, in tiefem, breitem Stand.
 
-Dauer, Kettenpunkte und Übergangsposen gleichen Stufe 1, die Clips lassen sich also einzeln austauschen.
+Dauer, Kettenpunkte und Übergangsposen gleichen Stufe 1, die Clips lassen sich also einzeln austauschen. Das Spiel nutzt für `uppercut` und `hook` die Codex-Fassungen; sie sind 33 und 66 ms länger, `build-fight-anims.mjs` schreibt die Marken beim Tausch neu.
 
 **Meteorhammer** (Spezialattacke): Sprung, Überschlag vorwärts, dann schlagen beide Fäuste mit dem Knie am Boden ein. Die Wurzel wandert 92 cm vor und bis 74 cm hoch.
 
@@ -495,7 +495,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Sprungkick:** `jumpKick` enthält nur die Luftphase. Absprung und Landung kommen aus `jumpStart` und `land`.
 - **Geräte:** Bewertet wurde nur in Software-Rendering und Emulation. Flüssigkeit auf echten Handys ist nicht belegt.
 - **Gestaltungsgrenze:** Die Clips nutzen keine Finger- oder Gesichtsanimation und keine Root Motion.
-- **Rohclips überschneiden sich:** Ohne [Feste Körper](#feste-körper) stecken Arme im eigenen Rumpf, im Mittel über zwölf Figuren am tiefsten bei `cross` (9 cm), `charge` (9 cm), `shoulder` (8 cm), `superPunch` (8 cm) und `jumpStart` (7 cm). Bei breiten Figuren liegt schon in der Kampfhaltung der rechte Unterarm 3 bis 5 cm im Rumpf und damit in fast jedem Clip.
+- **Rohclips überschneiden sich:** Ohne [Feste Körper](#feste-körper) stecken Arme im eigenen Rumpf, so auch im Spiel. Tiefste Stelle je Clip, gemittelt über zwölf Figuren, in den Spielpaketen: `cross` 9,0 cm, `charge` 8,7 cm, `jumpStart` 8,2 cm, `superPunch` 7,9 cm, `shoulder` 7,7 cm. Schon in der Kampfhaltung `fightIdle` liegt der rechte Unterarm auf zehn der zwölf Figuren 2 bis 10 cm im Rumpf (Glubschi 23 cm) und damit in fast jedem Clip. Von Stufe 4 ist der Aufwärtshaken mit 8,8 cm ebenso betroffen.
 - **Nachrücken:** Wo ein Schlag zu kurz ist, gleitet der Angreifer in der Vorschau ohne Schritt nach, bei breiten Figuren bis etwa 14 cm. In der Folge *Tief, dann hoch* gleitet stattdessen das Ziel aus der Kampfhaltung vor.
 - **Stufe 2, Sonnenschmied:** Sein Tuch verdeckt ihn mitten in der Rolle teilweise.
 - **Stufe 2, Dauern:** Superschlag, Tritte, Rolle und Stampfer-Aufprall weichen um 17–80 ms von den Zügen in Super Schulterkampf ab, die Kontakte liegen aber in den Fenstern.
