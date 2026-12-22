@@ -62,10 +62,28 @@ export function advanceMatch(s: MatchState, elapsed: number) {
   const until = Math.min(Math.floor(elapsed / MATCH_STEP) * MATCH_STEP, module.meta.seconds * 1000);
   while (!s.done && s.time < until) {
     s.time += MATCH_STEP;
+    if (module.pressBuffer) retryBuffered(s, module, module.pressBuffer);
     module.step(s, MATCH_STEP / 1000);
   }
   if (!s.done && s.time >= module.meta.seconds * 1000) finishMatch(s);
   return s;
+}
+
+/** Input buffer: taps the rules turned down a moment ago get another chance at the start of each step. */
+function retryBuffered(s: MatchState, module: MatchModule, window: number) {
+  for (const p of s.players) {
+    if (!p.buffered?.length) continue;
+    p.buffered = p.buffered.filter(b => !p.gone && s.time - b.at <= window && module.press!(s, p, b.kind, s.time, b.value) === false);
+    if (!p.buffered.length) delete p.buffered;
+  }
+}
+
+/** A tap from a packet: done at once if possible, else (with `pressBuffer`) queued as the latest of its kind. */
+function applyPress(s: MatchState, module: MatchModule, p: MatchPlayer, kind: "a" | "b" | "n", at: number, value: number) {
+  const accepted = module.press?.(s, p, kind, at, value) !== false;
+  const others = p.buffered?.filter(b => b.kind !== kind) ?? [];
+  if (!accepted && module.pressBuffer) others.push({ kind, at: s.time, value });
+  if (others.length) p.buffered = others; else delete p.buffered;
 }
 
 export function finishMatch(s: MatchState) {
@@ -111,7 +129,7 @@ export function setMatchControl(s: MatchState, id: string, raw: unknown, seq: nu
   for (const [kind, delta] of presses) {
     if (delta <= 0) continue;
     // At most three taps per packet: a burst of stale counters must not flood the game.
-    for (let i = 0; i < Math.min(3, delta); i++) module.press?.(s, p, kind, at, input.n);
+    for (let i = 0; i < Math.min(3, delta); i++) applyPress(s, module, p, kind, at, input.n);
     if (kind === "a") p.usedA = input.ca; else if (kind === "b") p.usedB = input.cb; else p.usedN = input.cn;
   }
   return true;
@@ -120,14 +138,14 @@ export function setMatchControl(s: MatchState, id: string, raw: unknown, seq: nu
 export function removeMatchPlayer(s: MatchState, id: string) {
   const p = s.players.find(player => player.id === id);
   if (!p || p.gone) return;
-  p.gone = true; s.leftCount = (s.leftCount ?? 0) + 1; p.left = s.leftCount; p.input = { ...NEUTRAL_MATCH_INPUT, ca: p.usedA, cb: p.usedB, cn: p.usedN }; p.inputUntil = 0;
+  p.gone = true; s.leftCount = (s.leftCount ?? 0) + 1; p.left = s.leftCount; p.input = { ...NEUTRAL_MATCH_INPUT, ca: p.usedA, cb: p.usedB, cn: p.usedN }; p.inputUntil = 0; delete p.buffered;
   MATCH_MODULES[s.id as MatchId].remove?.(s, id);
   // Without an opponent there is nothing left to decide.
   if (s.players.filter(player => !player.gone).length <= 1) finishMatch(s);
 }
 
 export function neutralizeMatch(s: MatchState) {
-  for (const p of s.players) { p.input = { ...NEUTRAL_MATCH_INPUT, ca: p.usedA, cb: p.usedB, cn: p.usedN }; p.inputUntil = 0; }
+  for (const p of s.players) { p.input = { ...NEUTRAL_MATCH_INPUT, ca: p.usedA, cb: p.usedB, cn: p.usedN }; p.inputUntil = 0; delete p.buffered; }
 }
 
 export function matchStandings(s: MatchState): MatchStanding[] { return MATCH_MODULES[s.id as MatchId].standings(s); }
@@ -152,7 +170,9 @@ export function publicMatch(s: MatchState, viewer: string): MatchState {
   view.game = module.publicGame ? module.publicGame(s, viewer) : structuredClone(game);
   // Neither the random state nor the seed: with them, hidden parts (doors, decoys, secret floors) could be recomputed.
   view.rng = 0; view.seed = 0;
-  view.events = view.events.filter(e => e.at >= s.time - EVENT_WINDOW).slice(-6);
+  const burst = module.eventBurstMs ?? 0;
+  view.events = view.events.filter((e, i, all) =>
+    e.at >= s.time - EVENT_WINDOW && (i >= all.length - 6 || (burst > 0 && e.at >= s.time - burst)));
   // Other devices only need identity, colour, team and presence of a player.
   view.players = view.players.map(p => p.id === viewer ? p : { id: p.id, style: p.style, team: p.team, gone: p.gone, ...(p.left !== undefined ? { left: p.left } : {}) } as MatchPlayer);
   module.view?.(view, viewer);

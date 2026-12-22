@@ -28,7 +28,7 @@ namespace GSG.Fight
         [Serializable] class SnapShot { public int id, ammo, mags; public string kind, item, owner; public double x, y, vx, vy, born, landed; }
         [Serializable] class Snap
         {
-            public double time, endAt, limit; public int lives, nextId; public bool done, decided; public string winner;
+            public double time, endAt, limit; public int lives, nextId; public bool training, done, decided; public string winner;
             public SnapFighter[] fighters; public SnapItem[] items; public SnapShot[] shots; public OnlineEvent[] events;
         }
 
@@ -38,7 +38,7 @@ namespace GSG.Fight
         readonly List<Tap> taps = new();
         int sentA, sentB, sentN, baseA = -1, baseB, baseN, lastEvent = -1;
         /// <summary>Seconds a snapshot lags behind this device's input (measured from tap to the room counting it).</summary>
-        float lead = 0.12f;
+        float lead = 0.12f, receivedAt;
 
         // ---- own controls ----------------------------------------------------------------------
 
@@ -62,6 +62,7 @@ namespace GSG.Fight
         {
             MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, false, input.hb, now: true);
             if (kind == "n") MatchBridge.Command(value); else MatchBridge.Press(kind);
+            if (training) return;
             int number = kind == "a" ? ++sentA : kind == "b" ? ++sentB : ++sentN;
             taps.Add(new Tap { at = Time.unscaledTime, kind = kind, value = value, number = number, x = input.x, y = input.y });
             sim.Press(me, kind, value);
@@ -77,6 +78,8 @@ namespace GSG.Fight
         void StepPrediction(float dt)
         {
             if (phase != Phase.Play || sim.done) { acc = 0f; return; }
+            // The local training already sends each 50 ms step. Only interpolate poses between steps.
+            if (training) { acc = trainingPaused ? 0f : Mathf.Min(StepTime, Time.unscaledTime - receivedAt); return; }
             acc += dt;
             int guard = 0;
             while (acc >= StepTime && guard++ < 4)
@@ -95,19 +98,33 @@ namespace GSG.Fight
             if (snap?.fighters == null || snap.fighters.Length != views.Count) return;
             double minutes = Math.Max(0.5, (snap.limit / 1000.0 - 2) / 60.0);
             if (!built || sim.lives != snap.lives || Math.Abs(sim.seconds - (minutes * 60 + 2)) > 0.5) NewSim(snap.lives, minutes);
+            if (snap.training && snap.time < sim.time)
+            {
+                lastEvent = -1;
+                combo = new FightCombo(ids.Length, me < 0 ? null : ids[me]);
+            }
+            double elapsed = snap.time - sim.time;
+            bool nextStep = built && training && snap.training && !trainingPaused;
+            // A second publication of the same step (menu, values) must not restart its clock.
+            if (!nextStep || elapsed != 0) receivedAt = Time.unscaledTime;
+            training = snap.training;
             var mine = me >= 0 ? snap.fighters[me] : null;
             if (mine != null) Acknowledge(mine);
             var drawn = views.Select(v => v.root.position).ToArray();
             Load(snap);
-            Predict(snap);
+            if (!training) Predict(snap);
             for (int i = 0; i < views.Count; i++)
             {
                 var v = views[i]; var b = sim.players[i];
                 var at = W(b.x, b.y + Half);
                 var jump = (Vector2)(drawn[i] - at);
                 // Keep the picture continuous: the difference fades out (not across returns or big jumps).
-                v.offset = built && v.shown && jump.magnitude < 2.5f ? jump : Vector2.zero;
-                v.prevX = v.curX = b.x; v.prevY = v.curY = b.y;
+                v.offset = !training && built && v.shown && jump.magnitude < 2.5f ? jump : Vector2.zero;
+                if (nextStep && elapsed == 0 && b.x == v.curX && b.y == v.curY) continue;
+                bool blend = nextStep && v.shown
+                    && CombatKit.TrainingBlend(elapsed, FightSim.StepMs, b.x - v.curX, b.y - v.curY);
+                v.prevX = blend ? v.curX : b.x; v.prevY = blend ? v.curY : b.y;
+                v.curX = b.x; v.curY = b.y;
             }
             acc = 0f;
             bool first = !built;
@@ -197,7 +214,7 @@ namespace GSG.Fight
             {
                 if (e.seq <= lastEvent) continue;
                 lastEvent = e.seq;
-                OnEvent(e.kind, e.text, (e.ids ?? new string[0]).Select(Seat).ToArray());
+                OnEvent(e.at, e.kind, e.text, (e.ids ?? new string[0]).Select(Seat).ToArray(), HitInfo.Of(e.hit));
             }
         }
 

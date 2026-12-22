@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using GSG.ConsoleEdition;
 
 namespace GSG.Kombat
 {
@@ -13,7 +14,7 @@ namespace GSG.Kombat
     /// fighters, shots and camera in KombatGame.Views.cs, health bars, faction pick, move list and
     /// announcer in KombatGame.Hud.cs.
     /// </summary>
-    public partial class KombatGame : MatchGame, IOnlineMatch
+    public partial class KombatGame : MatchGame, IOnlineMatch, IOnlineHitView
     {
         const float StepTime = KombatSim.StepMs / 1000f;
 
@@ -22,11 +23,20 @@ namespace GSG.Kombat
         int me;
         bool built;
         string[] ids;
+        HitView hitView;
+        bool training, trainingPaused;
+
+        /// <summary>Fight training: the app's hit view in front of the figures (empty = off).</summary>
+        public void OnHitView(OnlineHitView view)
+        {
+            trainingPaused = view.paused;
+            (hitView ??= new HitView()).Show(view);
+        }
 
         protected override string GameName => "Golden Kombat";
         protected override string Kicker => "Unity-Test · Du gegen einen Bot";
         protected override int PlayerCount => 2;
-        protected override string Intro => "Eins gegen eins in der Goldschmiede. Wähle Goldene Garde oder Schattenklan, gewinne zwei Runden und beende den Kampf mit der Fatality. Stick: laufen, springen, ducken. Rechts Schlag, Tritt, Block, Spezial, Super und Wurf.";
+        protected override string Intro => "Eins gegen eins in der Goldschmiede. Wähle Goldene Garde oder Schattenklan, gewinne zwei Runden und beende den Kampf mit der Fatality. Der Stick steuert die Richtung. Unter Kombos findest du die Angriffe deiner Fraktion.";
         protected override string ResultText => "Zwei gewonnene Runden entscheiden. Nach fünf Runden zählen Runden, dann Gesundheit, dann Schaden.";
         /// <summary>Stick and buttons show from the first round on (the faction pick has its own cards).</summary>
         protected override bool ControlsVisible => sim != null && me >= 0 && (!Online || built) && sim.phase != "select" && sim.phase != "vs" && sim.phase != "fatality" && sim.phase != "end" && !sim.gone[me];
@@ -34,15 +44,50 @@ namespace GSG.Kombat
         /// <summary>Whether the own fighter takes input now (as the rules' <c>controlled</c>).</summary>
         bool Controlled => Own != null && (sim.phase == "fight" || (sim.phase == "finish" && sim.winner == Own.id && sim.phaseAt >= 0));
 
+        ConsoleStart console;
+        bool OnTV => console != null;
+
+        protected override void Start()
+        {
+            console = ConsoleStart.Current;
+            if (!OnTV) { base.Start(); return; }
+            var flow = console.Flow;
+            try
+            {
+                ConsoleFlow.Validate(flow.FigureId(0), flow.FigureId(1), id => ConsoleAssets.Require(id));
+                seats = new List<Seat>();
+                for (int i = 0; i < 2; i++)
+                    seats.Add(new Seat { slot = i, index = i, isPlayer = flow.Human(i), figureId = flow.FigureId(i), name = flow.Name(i) });
+                Sfx.Ensure();
+                Fx.Ensure();
+                Setup();
+                flow.Attach(sim);
+                phase = Phase.Play;
+                Sfx.Instance.StartLoops();
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogException(ex);
+                flow.Fail(ex.Message);
+                enabled = false;
+            }
+        }
+
+        protected override void OnApplicationFocus(bool focused)
+        {
+            if (!OnTV) base.OnApplicationFocus(focused);
+        }
+
         protected override void Setup()
         {
-            me = seats.FindIndex(s => s.isPlayer);
+            me = OnTV ? -1 : seats.FindIndex(s => s.isPlayer);
             ids = seats.Select(s => Online ? MatchBridge.Setup.players[s.index].id : "p" + s.index).ToArray();
-            hud.Root.AddToClassList("gsg-root--wide");
+            if (!OnTV) hud.Root.AddToClassList("gsg-root--wide");
             BuildArena();
             BuildCamera();
             NewSim();
             BuildViews();
+            V2 = OnTV || (Online ? MatchBridge.Setup.duelV2 : AppLink.Param("layout") != "legacy");
             BuildHud();
             if (Online) { hud.SetControlsVisible(false); MatchBridge.Register(this); }
         }
@@ -64,7 +109,7 @@ namespace GSG.Kombat
 
         void Update()
         {
-            if (sim == null) return;
+            if (sim == null || (OnTV && console.Flow.Screen != Page.Duel)) return;
             float dt = Time.deltaTime;
             if (Online)
             {
@@ -74,36 +119,42 @@ namespace GSG.Kombat
             }
             else if (phase == Phase.Play)
             {
-                LocalControls();
+                if (!OnTV) LocalControls();
                 acc += dt;
                 int guard = 0;
                 while (acc >= StepTime && !sim.done && guard++ < 6)
                 {
                     acc -= StepTime;
-                    for (int i = 0; i < sim.players.Count; i++) if (i != me) sim.ApplyBot(i, sim.Bot(i));
+                    if (OnTV) console.Flow.StepBot();
+                    else for (int i = 0; i < sim.players.Count; i++) if (i != me) sim.ApplyBot(i, sim.Bot(i));
                     Advance();
-                    foreach (var e in sim.events) OnEvent(e.kind, e.text, e.ids.Select(Seat).ToArray());
+                    foreach (var e in sim.events) OnEvent(e.kind, e.text, e.ids.Select(Seat).ToArray(), e.hit);
                     sim.events.Clear();
                 }
-                if (sim.done) Finish();
+                if (sim.done)
+                {
+                    if (OnTV) { phase = Phase.Ended; console.Flow.Result(); }
+                    else Finish();
+                }
             }
-            Draw(dt, Mathf.Clamp01(acc / StepTime));
+            Draw(trainingPaused ? 0f : dt, Mathf.Clamp01(acc / StepTime));
             UpdateHud(dt);
         }
 
         int Seat(string id) => System.Array.IndexOf(ids, id);
 
         /// <summary>The stick in field directions (y down, as the rules read it) and the held block.</summary>
-        KombatInput StickInput() => new KombatInput { x = hud.Stick.x, y = -hud.Stick.y, ha = hud.Held("bl") };
+        bool V2;
+        KombatInput StickInput() => new KombatInput { x = hud.Stick.x, y = -hud.Stick.y, ha = hud.Held("bl"), hb = V2 };
 
         void LocalControls()
         {
             if (me < 0) return;
             sim.inputs[me] = StickInput();
             if (hud.Pressed("a")) sim.Press(me, "a");
-            if (hud.Pressed("b")) sim.Press(me, "b");
+            if (hud.Pressed("b")) sim.Press(me, V2 ? "n" : "b", V2 ? KombatSim.CmdJump : 0);
             if (hud.Pressed("bl")) sim.Press(me, "n", KombatSim.CmdBlock);
-            if (hud.Pressed("sp")) sim.Press(me, "n", KombatSim.CmdSpecial);
+            if (hud.Pressed("sp")) sim.Press(me, "n", V2 ? KombatSim.CmdSpecialV2 : KombatSim.CmdSpecial);
             if (hud.Pressed("su")) sim.Press(me, "n", KombatSim.CmdSuper);
             if (hud.Pressed("th")) sim.Press(me, "n", KombatSim.CmdThrow);
         }
@@ -127,38 +178,51 @@ namespace GSG.Kombat
 
         // ---- events: sounds, effects, short notes ----------------------------------------------
 
+        void Contact(int target, KombatImpact hit, string fallback)
+        {
+            if (target < 0 || target >= views.Count) return;
+            var cls = hit?.cls ?? fallback;
+            if (!GSG.Fight.FightSim.HitFeel.TryGetValue(cls, out var feel)) return;
+            var point = hit == null ? HitPoint(target) : W(hit.x, hit.y) + Vector3.back * .35f;
+            var color = cls switch {
+                "light" => Palette.Paper, "medium" => Palette.Gold, "heavy" => Palette.Door,
+                "parry" => Palette.TileSafe, _ => Palette.Seesaw
+            };
+            Fx.Sparks(point, color, feel.sparks);
+            switch (cls)
+            {
+                case "light": Sfx.Play("hit", .75f, 1.35f); break;
+                case "medium": Sfx.Play("hit", .9f, 1.1f); break;
+                case "heavy": Sfx.Play("thud", 1f, .9f); Sfx.Play("hit", .75f, .8f); break;
+                case "block": Sfx.Play("click", .8f, .7f); break;
+                case "parry": Sfx.Play("chime", .9f, 1.2f); break;
+                case "break": Sfx.Play("break", .8f, 1.1f); break;
+            }
+            if (feel.shake > 0 && !Fx.Reduced) Shake((float)feel.shake);
+            if (trainingPaused || hit == null || sim.phase is "end" or "fatality") return;
+            int by = Seat(hit.by);
+            float until = Time.unscaledTime + (float)feel.stop / 1000f;
+            if (cls == "break")
+            {
+                // In a breaker the event names the escaping fighter, not the opponent.
+                HoldContact(1 - target, until, "medium", null);
+            }
+            else HoldContact(target, until, cls, null);
+            // A projectile may arrive after its owner has started a different move.
+            if (by >= 0 && Motions.ContainsKey(hit.move)) HoldContact(by, until, cls, hit.move);
+        }
+
         /// <summary>One event of the rules (local) or of the room (online); seats as indices (−1 unknown).</summary>
-        void OnEvent(string kind, string text, int[] who)
+        void OnEvent(string kind, string text, int[] who, KombatImpact hit)
         {
             int a = who.Length > 0 ? who[0] : -1;
-            bool mine = a >= 0 && a == me;
+            bool mine = a >= 0 && (OnTV || a == me);
             switch (kind)
             {
-                case "hit":
+                case "hit": case "bighit": case "block": case "parry":
                     if (a < 0) break;
-                    Fx.Sparks(HitPoint(a), Palette.Paper, 10);
-                    Sfx.Play("hit", mine ? 0.9f : 0.6f, Random.Range(1.1f, 1.35f));
-                    if (mine) Shake(0.12f);
-                    break;
-                case "bighit":
-                    if (a < 0) break;
-                    Fx.Sparks(HitPoint(a), Palette.Accent, 22);
-                    Fx.Sparks(HitPoint(a), Palette.Warn, 10);
-                    Sfx.Play("thud", 1f, 0.9f);
-                    Sfx.Play("hit", mine ? 1f : 0.75f, 0.85f);
-                    Shake(mine ? 0.45f : 0.3f);
-                    if (!Online) Fx.HitStop(0.06f);
-                    break;
-                case "block":
-                    if (a < 0) break;
-                    Fx.Sparks(HitPoint(a), Palette.Hold, 8);
-                    Sfx.Play("click", 0.8f, 0.7f);
-                    break;
-                case "parry":
-                    if (a < 0) break;
-                    Fx.Sparks(HitPoint(a), Palette.Gold, 16);
-                    Sfx.Play("chime", 0.9f, 1.2f);
-                    Callout("Konter!", "", Palette.Gold, 0.7f, small: true);
+                    Contact(a, hit, kind == "bighit" ? "heavy" : kind == "hit" ? "medium" : kind);
+                    if (kind == "parry") Callout("Konter!", "", Palette.Gold, 0.7f, small: true);
                     break;
                 case "clash":
                     Fx.Sparks((Center(0) + Center(1)) / 2f, Palette.Hold, 14);
@@ -168,8 +232,8 @@ namespace GSG.Kombat
                 case "throw":
                     if (a < 0) break;
                     Fx.Dust(Feet(a), Palette.StoneShadow, 18);
-                    Sfx.Play("thud", 1f, 0.7f); Sfx.Play("whoosh", 0.6f, 0.8f);
-                    Shake(0.5f);
+                    Contact(a, hit, "heavy");
+                    Sfx.Play("whoosh", 0.6f, 0.8f);
                     break;
                 case "down":
                     if (a < 0) break;
@@ -188,8 +252,7 @@ namespace GSG.Kombat
                     break;
                 case "breaker":
                     if (a < 0) break;
-                    Fx.Glow(Center(a), Palette.Paper, 20);
-                    Sfx.Play("break", 0.8f, 1.1f);
+                    Contact(a, hit, "break");
                     Callout("Ausgebrochen!", "", Palette.Paper, 0.7f, small: true);
                     break;
                 case "combo":
@@ -208,9 +271,7 @@ namespace GSG.Kombat
                     break;
                 case "finish": Sfx.Play("warn", 0.9f, 0.7f); break;
                 case "finished":
-                    if (who.Length > 1) Fx.Sparks(HitPoint(who[1]), Palette.Warn, 26);
-                    Sfx.Play("thud", 1f, 0.6f);
-                    Shake(0.7f);
+                    if (who.Length > 1) Contact(who[1], hit, "heavy");
                     break;
                 case "fatality":
                     Sfx.Play("rumble", 1f, 0.7f);
@@ -218,7 +279,7 @@ namespace GSG.Kombat
                     break;
                 case "win":
                     Sfx.Play(a == me || me < 0 ? "fanfare" : "lose", 0.8f);
-                    if (a >= 0 && !(sim.finisher == "fatality" && a != me)) Fx.Confetti(Center(a) + Vector3.up, 40);
+                    if (a >= 0 && (OnTV || !(sim.finisher == "fatality" && a != me))) Fx.Confetti(Center(a) + Vector3.up, 40);
                     break;
             }
         }

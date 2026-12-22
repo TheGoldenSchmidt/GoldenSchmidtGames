@@ -1,6 +1,6 @@
 # Kampfsystem-Masterplan (v0.2)
 
-**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), nächstes Paket K04. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
+**Status:** In Umsetzung. K00 ist ohne Geräte abgeschlossen (`IMPLEMENTED_UNVERIFIED`), K01 ist umgesetzt und geprüft, K02 und K03 sind mit dem Unity-Build U1 umgesetzt (K03 geprüft, für K02 fehlt die Prüfung mit zwei Handys), K04 ist umgesetzt (Web und Unity-Darstellung mit Trefferbild, Unity-Teil mit U2c), K05 ist umgesetzt (Kampfsteuerung in Web und Unity mit Teilbuild U2a; Richtungsauflöser, Druckreihenfolge und neue Angriffsbelegung B9 mit U2c), K06 ist mit Teilbuild U2b umgesetzt (Trefferklassen und Rückmeldung in Web und Unity; Spieltest offen). Die [Pilot-Animationen (B10)](kampfanimationen.md#treffer-und-darstellung) sind mit U2d integriert und im Player gesichtet. K07 ist mit U3 umgesetzt, die Steuerungsoptionen K08 mit U3a. Für Golden Kombat sind die Belegung aus K09/K10 und die Darstellung aus K11 mit U4 umgesetzt. Die Prüfung auf Handys und das Datenbudget bei sechs Spielern bleiben offen. Entscheidungen A1–A6 getroffen (Empfehlungen übernommen), Freigaben F1–F3 erteilt, F4–F6 offen. Überarbeitet den hochgeladenen Plan v0.1 auf Grundlage der [Ist-Analyse](kampfsystem-audit.md) (Analyse auf `d665997`, Baseline in [Abschnitt 3](#3-status)). Der Plan erteilt **keine** Freigabe für geschützte Bereiche, neue Abhängigkeiten oder Merges.
 **Geltung:** Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung), Web und Unity, Bots, Node-Raum und Handy-Hosting.
 **Rolle:** Roadmap und Statusübersicht. Gültige Regeln stehen im [Konzept](konzept.md), Unity-Stand in [UnityGames.md](../../UnityGames.md), Clips in [Kampfanimationen](kampfanimationen.md), Gerätewerte im [Gerätetest](geraetetest.md), offene Punkte im [Backlog](backlog.md). Was umgesetzt und geprüft ist, wird dort nachgeführt, hier nur der Paketstatus.
 
@@ -23,7 +23,7 @@ Lesereihenfolge für jede Sitzung: `AGENTS.md` → `UnityGames.md` (bei Unity-Ar
 |---|---|---|
 | D01 | Gemeinsames Kampfsystem für beide Spiele, getrennte Regelprofile | bestätigt; umgesetzt als gemeinsame Bausteine + zwei Module |
 | D02 | Richtungsbasierte Steuerung: Angriff, Spezial, Sprung, Verteidigung | bestätigt |
-| D03 | Optionales Touch-Steuerkreuz neben dem Stick | Prototyp und A/B-Test in K08, Entscheidung B2/C4 |
+| D03 | Optionales Touch-Steuerkreuz neben dem Stick | entschieden (B2): Joystick oder Richtungstasten nach Wahl der Person, umgesetzt in K05 |
 | D04 | Grundmoves, Kombos, datengesteuerte Attacken gemeinsam | bestätigt |
 | D05 | Prioritäten: Trefferstopp, Hitstun, Puffer, Animation, Rückstoß, VFX/SFX, Kamera, Kombofenster | bestätigt |
 | D06 | Kein neues haptisches Feedback, keine Zeitlupe; vorhandene globale Vibration bleibt | bestätigt |
@@ -72,16 +72,16 @@ Darstellung: Web (Canvas/three.js) │ Unity (C#-Port, Vorhersage, Views, Fx, Sf
 
 ### 2.3 Zielsteuerung (Querformat)
 
-Links Stick (schwebend, Totzone) oder optional D-Pad; rechts Daumenbogen mit A (Gold, größte Taste), S, J, D; X und (nur Golden Kombat) Super als zustandsabhängige Plätze an **fester** Position.
+Standardmäßig liegen Joystick oder Richtungstasten links (B1, B2) und der Daumenbogen rechts. Beide Seiten lassen sich tauschen. A ist die große goldene Taste in der Ecke, S, J und D liegen im Bogen darum. X und in Golden Kombat zusätzlich Super haben feste Plätze am Rand. Maße und Einstellungen stehen unter [Kampfsteuerung](konzept.md#kampfsteuerung).
 
-| Taste | Super Schulterkampf (Transport wie heute) | Golden Kombat (A2 V2; Belegung bis K09 Entwurf) |
+| Taste | Super Schulterkampf (Transport wie heute) | Golden Kombat (A2 V2, K10) |
 |---|---|---|
 | Stick/D-Pad (`x,y`) | Laufen, Richtung; ↓ Durchfallen/schnell fallen | Gehen, ↓ Ducken; ↑ allein ohne Aktion |
-| A | `ca`: Angriff je Richtung | `ca` (heute „Schlag“): Schlag/Tritt je Richtung, Anhang B |
-| S | `cb` + `hb`: Spezial laden, Richtung beim Loslassen | **neuer Befehlswert**: Spezial je Richtung, sofort |
-| J | Befehl 1: Sprung/Doppelsprung | **neuer Befehlswert**: Sprung neutral/vor/zurück |
+| A | `ca`: Angriff je Richtung | `ca` mit V2-Kennzeichnung für Schlag oder Tritt nach [Anhang B](#anhang-b--golden-kombat) |
+| S | `cb` + `hb`: Spezial laden, Richtung beim Loslassen | Befehl 5: Spezial je Richtung, sofort |
+| J | Befehl 1: Sprung/Doppelsprung | Befehl 6: Sprung neutral/vor/zurück |
 | D | Befehl 2: Block/Parade/Rolle/Luftausweichen je Richtung | `ha` + Befehl 4 (wie heute): Block halten hoch/tief; in Trefferstarre Ausbrecher |
-| X | Befehl 3: Aufheben/Werfen | Befehl 3 (wie heute): Wurf, nur in Reichweite |
+| X | Befehl 3: Aufheben/Werfen | Befehl 3 wie bisher, Griff gelingt nur in Reichweite |
 | Super | – | Befehl 2 (wie heute): nur bei voller Leiste aktiv |
 
 Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen im Raum sein. Deshalb bekommen neue Bedeutungen **neue** Werte, und die alten Golden-Kombat-Felder (`cb` = Tritt, Befehl 1 = Spezial) bleiben gültig, solange ältere Stände oder das Legacy-Layout möglich sind (F6 für Unity-Werte > 11).
@@ -94,21 +94,21 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | K01 | Charakterisierung und Prüfharness | K00 | VERIFIED | A4 entschieden, F2 erteilt und umgesetzt | – | [#110](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/110); Prüfungen in `test:rules`, C#-Abgleich in CI; Befunde für K02 im [Paketstand](#k01--charakterisierung-und-prüfharness) |
 | K02 | Fairness und Eingabetransport | K01 | IMPLEMENTED_UNVERIFIED | A3 | U1 | [#113](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/113), [Paketstand](#k02--fairness-und-eingabetransport); U1 gebaut, zwei Handys offen |
 | K03 | Eine Datenquelle, gemeinsame Bausteine | K01 (K02 für Kontakte) | VERIFIED | – | U1 | [#113](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/113), [Paketstand](#k03--eine-datenquelle-und-gemeinsame-bausteine); Unity-Kompilierung mit U1 bestätigt |
-| K04 | Trainings- und Debugmodus (Entwickler) | K03 | TODO | F1 erteilt | U2 | |
-| K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | TODO | A5, B1, B8 | U2 | |
-| K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | TODO | F1 erteilt; B3, B4 | U2 | |
-| K07 | Super Schulterkampf vollständig | K06 | TODO | – | U3 | |
-| K08 | Steuerungsoptionen (D-Pad, Spiegelung, Größe) | K05 | TODO | B2 | U3 | |
-| K09 | Golden Kombat: Migrationsmatrix, Design Freeze | A2, K05-Spezifikation | TODO | A2, B6 | – | |
-| K10 | Golden Kombat: Steuerung und Move-Daten | K09, K03, K05 | TODO | F6 | U4 | |
-| K11 | Golden Kombat: Darstellung, Trefferqualität | K06, K10 | TODO | B7 | U4 | |
+| K04 | Trainings- und Debugmodus (Entwickler) | K03 | IMPLEMENTED_UNVERIFIED | F1 erteilt | U2c | [#115](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/115), [Paketstand](#k04--trainings--und-debugmodus-nur-entwickler); Web und Unity-Darstellung mit Trefferbild umgesetzt (Unity mit U2c), Handy offen |
+| K05 | Touch-Eingabeschicht (Schulterkampf zuerst) | K03, K04 | IMPLEMENTED_UNVERIFIED | A5, B1/B2 entschieden, B8 | U2a | [#118](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/118), [Paketstand](#k05--touch-eingabeschicht-super-schulterkampf-zuerst); Steuerung in Web und Unity, U2a gebaut, Richtungsauflöser und Belegung B9 mit U2c, Handy offen |
+| K06 | Vertical Slice Trefferqualität (Schulterkampf) | K04, K05 | IMPLEMENTED_UNVERIFIED | F1 erteilt; B4 entschieden, B3 offen | U2b | [#119](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/119), [Paketstand](#k06--vertical-slice-trefferqualität-super-schulterkampf); U2b gebaut, Spieltest 1 und Handy offen |
+| K07 | Super Schulterkampf vollständig | K06 | IMPLEMENTED_UNVERIFIED | B5 wie bisher | U3 | [Paketstand](#k07--super-schulterkampf-vollständig), Geräte und Datenbudget offen |
+| K08 | Steuerungsoptionen (D-Pad, Spiegelung, Größe) | K05 | IMPLEMENTED_UNVERIFIED | B2 entschieden | U3a | [#125](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/125), [Paketstand](#k08--steuerungsoptionen-d-pad-spiegelung-größe), Handytest offen |
+| K09 | Golden Kombat: Migrationsmatrix, Design Freeze | A2, K05-Spezifikation | IMPLEMENTED_UNVERIFIED | A2, B6 für K10 übernommen | – | [Matrix und Prüfung](#anhang-b--golden-kombat) |
+| K10 | Golden Kombat: Steuerung und Move-Daten | K09, K03, K05 | IMPLEMENTED_UNVERIFIED | B6, kein F6 nötig | U4 | [PR #126](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/126) auf main, Gerätetest offen |
+| K11 | Golden Kombat: Darstellung, Trefferqualität | K06, K10 | IMPLEMENTED_UNVERIFIED | B7 entschieden | U4 | Abnahme auf zwei Handys offen |
 | K12 | Figuren, Animationen, Charakterprofile | Inventar früh; Integration nach K07/K11 | TODO | C2, C3, F5 | U4+ | |
 | K13 | Bots und Balance-Grundlage | K07, K10 | TODO | C1, C5, C7 | U4+ | |
 | K14 | Netz- und Fehlerrobustheit | K01; K07/K10 | TODO | F4 bei Bedarf | – | |
 | K15 | Geräte, Leistung, Spieltest-Abnahme | K07–K14 | TODO | C-Fragen | – | |
 | K16 | Umstellung, Doku, Aufräumen | K15, Freigabe | TODO | C4 | – | |
 
-Entschieden: A1–A6 ([Abschnitt 5.1](#51-zwingend-vor-der-implementierung)). Erteilt: F1–F3 ([Abschnitt 5.5](#55-freigaben-für-geschützte-bereiche)). Offen: B1–B8, C1–C10, F4–F6. Die Geräte-Baseline (K00, Schritt 5) ist auf Wunsch zurückgestellt.
+Entschieden: A1–A6 ([Abschnitt 5.1](#51-zwingend-vor-der-implementierung)). Erteilt: F1–F3 ([Abschnitt 5.5](#55-freigaben-für-geschützte-bereiche)). Entschieden außerdem B1, B2, B4, B7, B9, B10. Nach Empfehlung umgesetzt, Spieltest offen: B5, B6. Offen: B3, B8, B11, C1–C10, F4, F5; F6 wird nicht benötigt. Die Geräte-Baseline (K00, Schritt 5) ist auf Wunsch zurückgestellt.
 
 Baseline-Commit: `43a8424` (`main` mit #106), geprüft zusammen mit der Testkorrektur aus K00: Der Golden-Kombat-Webfall legt jetzt die Web-Variante fest (Testfehler, kein Spielfehler). Ergebnisse, Umgebung und die eine bekannte Zeitüberschreitung im Container stehen in der [Ist-Analyse](kampfsystem-audit.md#9-tests-und-abdeckung).
 
@@ -251,7 +251,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Schritte:**
   1. Trainingspartner als Bot-Verhalten im jeweiligen Modul: stehen, blocken (hoch/tief), springen, angreifen, zufällig; deterministisch.
   2. Start nur über Entwicklerwege: Unity-Testansicht (`view "unity"`, lokale C#-Fassung) und Web-Solo für `canDevelop`.
-  3. Web-Overlay: Körperboxen, aktive Trefferkreise, Fenster/Phase, Warteschlange, letzter Kontakt, Richtungssektor, Takt. Unity mit `?debug=1` in U2.
+  3. Web-Overlay: Körperboxen, aktive Trefferkreise, Fenster/Phase, Warteschlange, letzter Kontakt, Richtungssektor, Takt. Unity mit `?debug=1` in U2c.
   4. Nur im Training: Zurücksetzen, Prozent/HP setzen, Einzelschritt als Entwicklerwerkzeug (keine Zeitlupe im Spiel).
 - **Dateien:** beide Module + Ports, `src/matches/games/schulterkampf.tsx`, `goldenKombat.tsx`, Solo-Start (`shared/party.ts`, Startoberfläche), Unity `FightGame*.cs`, `KombatGame*.cs`.
 - **Wiederverwendung:** `botIntent`, `BOT_STRINGS`, URL-Parametermuster (`?messung`, `?ruhig=1`), `canDevelop`, Figurengalerie für Clipvorschau.
@@ -261,6 +261,13 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** `test:rules`, `test:screens`, Build + Playwright-Kampffälle; Unity-Bündel; manuell am Handy.
 - **Nutzerentscheidungen:** F1; öffentliches Üben später (C8).
 - **DoD:** gemergt; Kurzanleitung in UnityGames.md bzw. Gerätetest; `VERIFIED`.
+- **Stand:** `IMPLEMENTED_UNVERIFIED`. Umgesetzt ohne C#-Port und ohne neuen Unity-Build:
+  - Trainingsoption `training` im Match-Zustand (F1). Ist sie gesetzt, gilt: kein Lebensverlust und keine Gegenstände im Schulterkampf; in Golden Kombat kein Rundenende nach Zeit, und bei K.o. wird die Energie wieder aufgefüllt. Der Partner verhält sich deterministisch.
+  - Debugdaten liefern `fightDebug`/`kombatDebug` aus denselben Funktionen wie die Trefferprüfung (`bodyBox`, `activeHits`, `circleTouchesBox`).
+  - Lokale Schleife ohne Raum in `src/screens/FightTrainingScreen.tsx`, nur für `canDevelop`; Einstieg in der [Kurzanleitung](geraetetest.md#schwerpunkte). Darstellung wählbar: **Unity** zeichnet wie im Raum (`UnityMatchHost`, Unitys HUD steuert, Figuren für beide Seiten wählbar), darüber das Datenfeld aus `combatDebugLines`; **Web** mit Trefferbild. Statt Schritt 2 (C#-Training in der Unity-Testansicht) rechnen dieselben TS-Regeln wie im Raum, Unity zeigt nur.
+  - Prüfungen: `scripts/fight-training-test.ts` (in `test:rules`; normale Partien ohne Trainingsfeld, Partnerverhalten, Overlay gleich Regeldaten, Determinismus) und `tests/browser/fight-training.spec.ts`. `accounts.spec.ts` prüft, dass Spieler und Gäste keinen Einstieg sehen. Digests und C#-Abgleich sind unverändert.
+  - Trefferbild in Unity mit U2c: Die App schickt die Formen aus `fightDebug`/`kombatDebug` mit der Brückennachricht `debug`, Unity zeichnet sie nur (`HitView.cs`); ein URL-Schalter käme im dauerhaft geladenen Unity-Rahmen nicht an. Nachweis: `fight-training.spec.ts` (Formen kommen an, Aus und An).
+  - Offen: Prüfung am Handy. Der Rundenzähler von Golden Kombat läuft im Training sichtbar weiter, beendet die Runde aber nicht.
 
 ### K05 — Touch-Eingabeschicht (Super Schulterkampf zuerst)
 
@@ -278,9 +285,16 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Technische Anforderungen:** ≥ 44 CSS-px, keine Überdeckung von Figuren/Kanten/Status, Farbe nie einzige Information, Reduced Motion, keine Tastatur.
 - **Risiken:** Gewohnheitsbruch; Hysterese verschluckt schnelle Wechsel → nur Anzeige; Abweichung Web/Unity → gemeinsame Szenarien.
 - **Abnahme:** gleiche logische Eingabe → gleiche Move-IDs in Web, Unity und Bots (Szenario); keine Doppel-/Phantomdrücke (Tests für cancel/blur/Mehrfinger); Handyprotokoll: je Richtung 10 Versuche, Fehlwahlquote nicht schlechter als mit der alten Steuerung.
-- **Prüfungen:** `test:rules`, `test:screens`, Build + Playwright (neue Fälle Mehrfinger/cancel), U2 + Unity-Fall; manuell alt/neu am Handy.
+- **Prüfungen:** `test:rules`, `test:screens`, Build + Playwright (neue Fälle Mehrfinger/cancel), U2a/U2c + Unity-Fall; manuell alt/neu am Handy.
 - **Nutzerentscheidungen:** A5, B1, B8.
-- **DoD:** reine Web-HUD-Änderungen vorab mergebar, Regeländerungen (Richtungsauflöser) erst mit U2; Konzept nachgeführt; `VERIFIED` mit Handyprotokoll.
+- **DoD:** reine Web-HUD-Änderungen vorab mergebar, Regeländerungen (Richtungsauflöser) erst mit U2c; Konzept nachgeführt; `VERIFIED` mit Handyprotokoll.
+- **Stand:** `IMPLEMENTED_UNVERIFIED`. Auf Wunsch vorgezogen und ohne Regeländerung umgesetzt:
+  - Joystick (schwebend, Totzone 0,18, Ring für neutrale Angriffe 0,35) oder Richtungstasten (acht Richtungen, Gleiten) nach Wahl der Person; kompakter Daumenbogen am Rand (Haupttaste 66 px, Ring 50 px, Randtasten 44 px); Größen Klein/Mittel/Groß. Damit sind B1/B2 entschieden und Teile von K08 vorgezogen.
+  - Einstellung pro Handy im Profil und im Spielmenü ⋯. Unity erhält sie mit `setup` und live mit der Brückennachricht `controls`: Der Unity-Rahmen im Raum bleibt dauerhaft geladen, ein URL-Parameter allein käme dort nie an (Testspiele: `?steuerung`, `?tasten`).
+  - Web und Unity gleich (Teilbuild U2a: Unity-HUD); Loslassen bei Menü, Fenster- und App-Wechsel sowie bei geänderter Einstellung.
+  - Nachweise: `fight-controls.spec.ts` (Maße, Abstände, Ecke, Totzone, Richtungen, Drehung im Hochformat, Größen, Speicherung, Profil), Kampffälle in `match-games.spec.ts`, `unity-match.spec.ts` und `fight-training.spec.ts` (Richtungstasten in Unity), `test:screens` (Richtungen, Totzone, Mindestgröße).
+  - Regeländerung mit U2c: Richtungsauflöser im Profil „Plattform“ mit runder Totzone (0,35) und hohem Kick nur im Schrägbereich 35°–55° ab halbem Ausschlag (`platformDir`, `platformHigh`); Sprung vor Angriff bei gleichem Zeitstempel in der Modul-Warteschlange; Angriffsbelegung B9 mit Schlag mit Schritt (`jabRun`) und Abschlüssen je Richtung (`finish`), Bots setzen die Kette fort. Nachweise: neue Szenarien der Familien „angriff“, „kette“ und „eingabe“, Stickfälle in `fight-combat-test.ts`, C#-Abgleich mit erweitertem Stickraster.
+  - Offen: Hysterese-Anzeige, Handyprotokoll alt/neu.
 
 ### K06 — Vertical Slice Trefferqualität (Super Schulterkampf)
 
@@ -301,9 +315,15 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Technische Anforderungen:** Rückmeldung rein darstellend (außer bewusstem B4); Ereignis-Dedupe über `seq`; Ereignispuffer (12, je Sicht 6) bei 6 Spielern prüfen; Pooling.
 - **Risiken:** online „nachgezogener“ Trefferstopp; Fehlrückmeldung bei Vorhersage; Überladung bei 6 Spielern.
 - **Abnahme:** in einem Spieltest erkennen mindestens 4 von 5 Personen getroffen/geblockt/verfehlt ohne Erklärung; Eingabe→sichtbarer Schwung lokal Median ≤ 50 ms (gemessen); Treffer→Effekt online gemessen und dokumentiert; Reduced Motion identisch; Digests unverändert außer bewusstem B4.
-- **Prüfungen:** `test:rules`, Spuren + `dotnet`, Build + Playwright, U2 + Unity-Fall; manuell Spieltest 1, Geräte.
+- **Prüfungen:** `test:rules`, Spuren + `dotnet`, Build + Playwright, U2b + Unity-Fall; manuell Spieltest 1, Geräte.
 - **Nutzerentscheidungen:** F1, B3, B4.
-- **DoD:** mit U2 gemergt; Muster in Kampfanimationen (Klassen) und UnityGames.md (Trefferstopp) beschrieben; `VERIFIED` inkl. Spieltestnotiz.
+- **DoD:** mit U2b gemergt; Muster in Kampfanimationen (Klassen) und UnityGames.md (Trefferstopp) beschrieben; `VERIFIED` inkl. Spieltestnotiz.
+- **Stand:** `IMPLEMENTED_UNVERIFIED`, ohne Regel- und Wertungsänderung (Digests ohne das neue Feld `hit` unverändert):
+  - Trefferklassen als Zug- und Geschossdatum (`weight`), Katalogtest und Generator nach C#; Rückmeldewerte je Klasse einmal in `HIT_FEEL` ([Trefferklassen](kampfanimationen.md#treffer-und-darstellung)).
+  - Ereignisse `hit`, `bighit`, `block` und `break` tragen in `hit` Angreifer, Zug, Kontaktpunkt und Klasse (TS und C# gleich, über die Brücke als `OnlineHit`); das Ziel bleibt allein in `ids`, damit nur das getroffene Handy vibriert.
+  - Web: Posen-Stopp in `fightWorld.ts`, Funken am Kontaktpunkt im Canvas, Ton je Klasse (`hitFeedback.ts`). Unity (U2b): Trefferstopp je Figur statt `Time.timeScale`, offline und online, Funken und Ton je Klasse, Kamerastoß nur bei schweren Treffern.
+  - Nachweise: `fight-feedback-test.ts` (Klassen, Angreifer, Kontaktpunkte, Werte), zwei neue Fehler im Datentest, `test:screens` (Posen-Stopp, Ton, Funken), `fight-training.spec.ts` (Posen-Stopp im Web), C#-Abgleich, Unity-Fälle.
+  - Offen: Spieltest 1 und Aufnahmen alt/neu, Messungen am Handy (Eingabe→Schwung, Treffer→Effekt online), B3 (vorhergesagter Kontaktfunke) nach Messung, Fußgleiten beim Laufschlag, Überladung bei 6 Spielern im Spieltest.
 
 ### K07 — Super Schulterkampf vollständig
 
@@ -319,32 +339,33 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Nutzerentscheidungen:** keine neuen.
 - **DoD:** mit U3 gemergt; Konzept, Backlog, Kampfanimationen nachgeführt; `VERIFIED`.
 
+**Umsetzungsstand U3**
+- Beide Fassungen zeigen [Ladung, Auslöserichtung und Kombos](kampfanimationen.md#ladeanzeige-und-kombos). B5 behält die Richtung beim Auslösen bei. Die Regeln, Bots, Kontaktfenster und Referenzprüfsummen bleiben gleich. Die [Animationsauswahl](kampfanimationen-pilot.md#integrationshinweise-für-das-kampfsystem) stammt aus U2d. Vier eigene Choreografien bleiben zurückgestellt.
+- Die Unity-Kamera lässt unter den Schadenskarten Platz für die obere Plattform, zoomt bei Rückstoß schneller heraus und trennt gleichzeitige Randhinweise. Waffen, Geschosse und Explosionen verwenden die vorhandenen Effekte.
+- In der Sechserpartie kamen in einem Takt sieben Ereignisse zusammen. Die Schulterkampf-Sicht behält für 100 ms bis zu zwölf Ereignisse, danach die letzten sechs. Keine Änderungen an Nachrichtentyp, Senderate oder Sitzungen.
+- `npx tsx scripts/fight-measure.ts` misst UTF-8-Bytes pro Empfänger mit 36-stelligen IDs. Bei 20 Hz gingen in den Testläufen mit zwei, vier und sechs Spielern keine Ereignisse verloren. Mit sechs Spielern blieben 506 von 506 Ereignissen im Pool und 687 von 687 im Vollspiel erhalten. Das Maximum lag bei 6.231 bzw. 6.341 Byte (Ø je 5,7 KiB). Zwei und vier Spieler blieben unter 5 KiB. Für sechs bleibt das Ziel offen, Kompression nur mit ADR und F4 in K14.
+- Automatisch geprüft sind unter anderem tiefer Block und tiefer Angriff nach 150 ms auf allen drei Plattformen, Richtungswechsel beim Laden, Mehrfachtreffer sowie die TS-/C#-Spuren. Die manuelle Abnahme mit zwei Handys und Bots sowie möglichst sechs Geräten steht aus.
+
 ### K08 — Steuerungsoptionen (D-Pad, Spiegelung, Größe)
 
-- **Ziel/Motivation:** D03 belegen statt annehmen; Händigkeit und Daumengröße berücksichtigen.
-- **Abhängigkeiten:** K05; parallel zu K06/K07 möglich.
-- **Schritte:** D-Pad mit 8 Richtungen, Gleiten ohne Loslassen, Konfliktregel (Gegenrichtungen neutral), exakte Einheitsvektoren → gleicher Auflöser wie Stick; zuerst Web-Prototyp, A/B-Test (je Person 10 Wiederholungen: Richtung korrekt, Diagonal-Fehlwahl, ungewollte Sprünge, Angriff aus Bewegung, Wechsel Abwehr/Angriff); bei positivem Ergebnis Unity in U3; Spiegelung links/rechts, Größe/Transparenz mit Kontrastgrenze; lokal gespeichert; Umschalten nur in Pause/Intro mit Neutralisierung.
-- **Dateien:** `src/matches/controls.tsx`, Einstellungen (Web), Unity `Hud.cs`, Tests.
-- **Wiederverwendung:** K05-Gerüst, Richtungsauflöser.
-- **Technische Anforderungen:** keine exklusiven Moves je Eingabeart; Einstellung wirkt nur lokal.
-- **Risiken:** Aufwand ohne Nutzen → Abbruchkriterium nach A/B.
-- **Abnahme:** Stick und D-Pad → gleiche Move-IDs (Szenario); A/B-Protokoll; Einstellung bleibt beim Wiedereintritt.
-- **Prüfungen:** `test:screens`, Build + Playwright, U3; manuell A/B-Test.
-- **Nutzerentscheidungen:** B2, später C4.
-- **DoD:** Ergebnis A/B dokumentiert; D-Pad behalten oder `DEFERRED`.
+- **Ziel** – Auf jedem Handy sollen beide Kampfspiele dieselben Züge mit Joystick oder Richtungstasten auslösen. Eingaben müssen mit beiden Händen und auf kleinen Bildschirmen gut erreichbar sein.
+- **Entscheidung B2** – Beide Eingabearten bleiben wählbar. Der Joystick ist Standard. Damit entfällt der geplante A/B-Entscheid über den Verbleib der Richtungstasten.
+- **Umsetzung** – K05 lieferte die Eingabearten und drei Größen. K08 ergänzt die [Seitenwahl und Deckkraft](konzept.md#kampfsteuerung), neutrale Gegenrichtungen bei mehreren Fingern und das Loslassen beim Wechsel. Änderung über das Profil oder das Spielmenü gemäß B2. Die Auswahl bleibt auf dem Gerät. Der Unity-Build U3a verwendet die vorhandenen Nachrichten zwischen App und Spieler. Die Belegung von Golden Kombat bleibt bis K09/K10 bestehen.
+- **Prüfung** – `scripts/fight-training-test.ts` vergleicht 540 Fälle mit den erwarteten Zugkennungen bzw. der Deckung. Zehn Aktionen aus beiden Spielen einschließlich beider Fraktionen, drei Größen, beide Eingabearten und acht Richtungen plus Neutralstellung. `test:screens` prüft die Voreinstellungen, alte Speicherstände und die Übergabe an Unity-Testspiele. Die Smartphone-Fälle in `fight-controls.spec.ts` und `fight-training.spec.ts` prüfen Lage, Richtungen und Wechsel in Web und Unity.
+- **Offen** – [Gerätetest](geraetetest.md) für Erreichbarkeit, sichere Ränder, Lesbarkeit und Spielgefühl auf echten Handys.
 
 ### K09 — Golden Kombat: Migrationsmatrix und Design Freeze
 
 - **Ziel/Motivation:** Jede Golden-Kombat-Aktion vollständig und freigegeben auf die Zielsteuerung abbilden, bevor Code geändert wird (Schlag/Tritt-Trennung, Strings, Fatalities, Super/Wurf/Ausbrecher).
 - **Abhängigkeiten:** A2; Spezifikation aus K05. Kann parallel zu K06–K08 entstehen.
-- **Schritte:** Inventar aus `ACT`, `MOVE_LIST`, `FATALITIES`, `GK_CMD`, `BOT_STRINGS`, Web-HUD/Move-Panel, `KombatGame.Hud.cs`; Zielabbildung je Fraktion (Entwurf Anhang B); Einstufung erhalten/umgehängt/entfällt mit Begründung; Strings als A-Folgen mit Richtungswechsel; Fatality-Eingaben; Sprung/Ducken; Wurf- und Super-Platz; Ausbrecher; Versionsmischung (alte Werte bleiben gültig oder neue Werte disjunkt); Testliste je Eintrag; Darstellungslücken (Trittclips, Kontaktmarker).
+- **Schritte:** Inventar aus `ACT`, `MOVE_LIST`, `FATALITIES`, `GK_CMD`, `BOT_STRINGS`, Web-HUD/Move-Panel, `KombatGame.Hud.cs`; Zielabbildung je Fraktion (Anhang B); Einstufung erhalten/umgehängt/entfällt mit Begründung; Strings als A-Folgen mit Richtungswechsel; Fatality-Eingaben; Sprung/Ducken; Wurf- und Super-Platz; Ausbrecher; Versionsmischung (alte Werte bleiben gültig oder neue Werte disjunkt); Testliste je Eintrag; Darstellungslücken (Trittclips, Kontaktmarker).
 - **Dateien:** Anhang B dieses Plans (Arbeitsstand); nach Freigabe gültige Regeln ins Konzept.
 - **Wiederverwendung:** Konfliktprüfung über den Richtungsauflöser (zwei Moves für dieselbe Situation = Fehler).
 - **Technische Anforderungen:** keine stille Funktionsstreichung.
 - **Risiken:** Identitätsverlust des Duells → Spieltest mit Legacy-Option.
 - **Abnahme:** jede alte Aktion erreichbar oder ausdrücklich als entfallen freigegeben; automatische Konfliktprüfung ohne Treffer; Nutzerfreigabe.
 - **Prüfungen:** Konfliktprüfung als Skript; Review.
-- **Nutzerentscheidungen:** A2, B6.
+- **Stand** – Der Auftrag für K10 übernimmt die [Matrix](#anhang-b--golden-kombat) einschließlich der diagonalen Tritte, →A als Abzweigung und S für den Schattenabschluss. Die [Konfliktprüfung](../../scripts/kombat-matrix-test.ts) vergleicht beide Belegungen. Die praktische Abnahme bleibt offen.
 - **DoD:** Freigabe dokumentiert; Status `VERIFIED`.
 
 ### K10 — Golden Kombat: Steuerung und Move-Daten
@@ -358,21 +379,23 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Risiken:** Bot-Qualität sinkt; Fatality unter Latenz schwerer; Spieler verwechseln alte Belegung.
 - **Abnahme:** jeder K09-Eintrag per Szenario; beide Fraktionen, Runden-/Gleichstandsfälle, Wurf/Ausbrecher/Super, beide Fatalities; Bots kämpfen, blocken, setzen Fatality; TS = C#; Playwright-Fälle angepasst, nicht gelockert.
 - **Prüfungen:** `test:rules`, Spuren + `dotnet`, Build + Playwright (`match-games`, `unity-match`), U4; manuell Spieltest 3 (zwei Handys).
-- **Nutzerentscheidungen:** F6; Freigabe der Matrix aus K09.
+- **Stand** – Die einheitliche Belegung ist in beiden Darstellungen, Training und Botspiel verfügbar. Die klassische Belegung bleibt im Profil. Die Spielberechnung kennzeichnet neue Duelle mit `controlsVersion: 2`. Die Eingaben wurden mit PR #126 ausgeliefert.
+- **Regeländerung** – Die 53 bisherigen Golden-Kombat-Szenarien ergeben ohne das zusätzliche Zustandsfeld weiterhin dieselben Prüfsummen. Mit dem Feld wurden nur die Golden-Kombat-Prüfsummen erneuert und sechs Szenarien ergänzt. Für Super Schulterkampf bleiben sie unverändert.
 - **DoD:** gemergt mit U4; Konzept, Backlog nachgeführt; `VERIFIED`.
 
 ### K11 — Golden Kombat: Darstellung und Trefferqualität
 
-- **Ziel/Motivation:** Golden Kombat erhält das K06-Muster; Unity nutzt die vorhandenen Trittclips statt der Oberschenkel-Prozedur; Kontaktmarker auch für Golden Kombat.
+- **Ziel/Motivation:** Golden Kombat erhält das K06-Muster; die seit U2d vorhandenen Tritte und Kontaktmarken im Spiel prüfen.
 - **Abhängigkeiten:** K06, K10.
-- **Schritte:** `KombatGame.Views.cs`: `k_kickFront/High/Low` statt `KickAngle`; Kontaktmarker für Golden-Kombat-Moves (eigene Datei im `FightMotion.json`-Muster) und Test wie im Schulterkampf; Stärkeklassen, Trefferstopp, Funken; Ansagen (Los, Runde, K.o., FINISH IT) knapp und außerhalb der Trefferzone; Fatality-Szenen und Reduced-Motion-Endbild unverändert; Web gemäß B7 (2D anpassen oder 3D über `fightWorld.ts`).
+- **Schritte:** Bestehende Zuordnung in `KombatMotion.cs` und `KombatGame.Views.cs` samt [offenen Posen](#darstellung-und-nachweis) prüfen, `MotionTests.cs` fortführen. Stärkeklassen, Trefferstopp und Funken abstimmen. Ansagen (Los, Runde, K.o., FINISH IT) kurz halten und außerhalb der Trefferzone anzeigen. Fatality-Szenen und Endbild bei reduzierter Bewegung beibehalten. Web gemäß B7 in 2D anpassen oder in 3D über `fightWorld.ts` darstellen.
 - **Dateien:** Unity `Kombat/KombatGame.Views.cs`, Ressourcen-JSON, `src/matches/games/goldenKombat.tsx` bzw. `fightWorld.ts`, Tests.
 - **Wiederverwendung:** Controller-Zustände `k_kick*`, K06-Klassen, Web-3D des Schulterkampfs.
 - **Technische Anforderungen:** keine prozeduralen Ersatzposen für zentrale Angriffe; gleiche Ereignisse in Web und Unity.
 - **Risiken:** Kontaktpose passt nicht zum Fenster → Marker/Frame-Daten anpassen, nicht Hitbox an Animation koppeln.
 - **Abnahme:** Kontaktpose im aktiven Fenster (Test); Reduced Motion identisch; UnityGames.md ohne Widerspruch.
 - **Prüfungen:** `test:rules`, Build + Playwright, U4; manuell Duell am Handy.
-- **Nutzerentscheidungen:** B7.
+- **Stand** – Unity und die 2D-Ansicht (B7) nutzen die [Trefferklassen](kampfanimationen.md) aus K06. Die Ansagen stehen unter den Lebensleisten. „Los!“ erscheint in den letzten 400 ms des Rundenvorlaufs. Der Sieger sieht die Abschlussfolge mit Reichweite, der Gegner kurz „FINISH IT!“.
+- **Prüfsummen** – Das optionale Feld `hit` ergänzt die vorhandenen Ereignisse. Ohne dieses Feld ergeben alle 59 Duellszenarien die bisherigen Prüfsummen. Mit dem Feld ändern sich 45 davon. Schadenswerte, Fenster und Komboregeln bleiben gleich.
 - **DoD:** gemergt mit U4; Doku; `VERIFIED`.
 
 ### K12 — Figuren, Animationen, Charakterprofile
@@ -461,7 +484,7 @@ Alle sechs Punkte sind entschieden; jeweils wurde die Empfehlung übernommen.
 - *V1 Duell-Layout bleibt (Schlag, Tritt, Block, Spezial, Super, Wurf), nur gemeinsame Eingabeschicht:* + kaum Risiko, Strings/Fatalities unverändert. − zwei Bedienkonzepte, D02/D13 für Golden Kombat verfehlt, Einstieg bleibt schwer.
 - *V2 Vier Haupttasten + zwei zustandsabhängige Plätze (Wurf, Super):* Tritte über Richtungen, Ausbrecher über D in Trefferstarre, Strings als A-Folgen, Sprung über J. + eine Steuerung für beide Spiele, Kontext eindeutig, weniger Tasten. − Strings, Move-Liste, Bots und Tests neu; Schlag/Tritt als getrennte Tasten entfällt.
 - *V3 Vier Haupttasten + eine X-Taste für Wurf/Super/Ausbrecher:* + am einfachsten. − mehrdeutig (Wurf oder Super bei voller Leiste in Reichweite), Taste wechselt Bedeutung.
-- **Entschieden: V2**, Legacy-Layout als Option bis zum Spieltest (C4); Sprung nur über J, damit ↑ + A zuverlässig der Aufwärtshaken bleibt (Stick hoch allein ohne Aktion). Details in K09 (Entwurf Anhang B).
+- **Entschieden: V2**, Legacy-Layout als Option bis zum Spieltest (C4); Sprung nur über J, damit ↑ + A zuverlässig der Aufwärtshaken bleibt (Stick hoch allein ohne Aktion). Details in K09 (Anhang B).
 
 **A3 – Regel für gleichzeitige Treffer**
 - *V1 echter Trade:* beide Treffer gelten gleichzeitig. + einfach, symmetrisch, genretypisch. − Doppel-K.o. braucht Regel.
@@ -491,14 +514,17 @@ Alle sechs Punkte sind entschieden; jeweils wurde die Empfehlung übernommen.
 
 | ID | Frage | Varianten | Empfehlung |
 |---|---|---|---|
-| B1 | Stickart (K05) | schwebend wie Unity / fest wie Web | schwebend in der linken Hälfte, Ruheposition sichtbar |
-| B2 | D-Pad weiterführen (K08) | behalten als Option / verwerfen | nach A/B-Test; Stick bleibt Standard |
-| B3 | Online-Trefferrückmeldung (K06) | nur autoritativ / vorhergesagter Kontaktfunke für eigene Angriffe | Funke + Schwung vorhergesagt, Schaden/Ton/K.o. autoritativ – nach Messung |
-| B4 | Trefferstopp (K06) | nur Darstellung / mechanisch in den Regeln (synchron, verlängert Kombofenster) | zuerst Darstellung; mechanisch nur, wenn Treffer-Bestätigung zu schwer ist |
+| B1 | Stickart (K05) | schwebend wie Unity / fest wie Web | **entschieden:** schwebend in der linken unteren Fläche, Ruheposition sichtbar am Rand |
+| B2 | D-Pad weiterführen (K08) | behalten als Option / verwerfen | **entschieden:** Joystick oder Richtungstasten nach Wahl der Person (Profil, Spielmenü); Joystick ist Standard |
+| B3 | Online-Trefferrückmeldung (K06) | nur autoritativ / vorhergesagter Kontaktfunke für eigene Angriffe | Funke + Schwung vorhergesagt, Schaden/Ton/K.o. autoritativ – nach Messung; bis dahin nur autoritativ (K06) |
+| B4 | Trefferstopp (K06) | nur Darstellung / mechanisch in den Regeln (synchron, verlängert Kombofenster) | **entschieden:** nur Darstellung (Empfehlung übernommen); mechanisch erst, wenn der Spieltest Treffer-Bestätigung als zu schwer zeigt |
 | B5 | Laderichtung Spezial (K07) | beim Loslassen (heute) / beim Drücken | heute beibehalten, Richtung anzeigen |
-| B6 | Golden-Kombat-Matrix (K09) | Entwurf Anhang B / Änderungen | Entwurf prüfen und freigeben |
-| B7 | Golden-Kombat-Web (K11) | 2D behalten / 3D über `fightWorld.ts` | 3D, wenn Web-Leistung auf Handys reicht; sonst 2D |
+| B6 | Golden-Kombat-Matrix (K09) | Anhang B | als Grundlage für K10 übernommen, Spieltest offen |
+| B7 | Golden-Kombat-Web (K11) | 2D behalten / 3D über `fightWorld.ts` | Entschieden für 2D mit verbesserten Trefferposen und Ansagen. Unity bleibt die 3D-Standardansicht. |
 | B8 | Lage der Plätze X/Super (K05/K10) | Daumenbogen-Varianten | nach Handytest |
+| B9 | Angriffsbelegung Super Schulterkampf (K05) | A: Faust zuerst, Richtung wählt den Abschluss / B: Tritt nur im Stand / C: eigene Tritttaste | **entschieden: A.** Seitlich und im Laufen Schlag mit Schritt statt Frontkick; im Kettenfenster ↑ Kinnhaken, ↓ tiefer Kick, seitlich nach der Geraden Frontkick; hoher Kick nur im Schrägbereich 35°–55°. Kombos bleiben im Schulterkampf einfach; die Tiefe gehört zu Golden Kombat, das ebenfalls ohne Tritttaste auskommt (Anhang B). Stand: [Kampfanimationen](kampfanimationen.md#steuerung-ohne-gegenstand) |
+| B10 | Kampf-Pilot Stufe 1 und 2 übernehmen (K07/K12) | übernehmen / einzeln nachbessern | **entschieden:** als abgenommen übernehmen, Nacharbeit einzelner Clips danach möglich; eigener Unity-Build nach U2c |
+| B11 | Fassung der 17 Clips mit Codex-Variante (U2d) | Pilot / Codex-Variante, je Clip wählbar | Im Spiel ist seit U2d für alle 17 die Codex-Variante ausgewählt (`build-fight-anims.mjs`); eine Spielfreigabe ist nicht dokumentiert. Im Spieltest mit der Galerieansicht **Beide** bestätigen; ein Wechsel einzelner Clips braucht einen neuen Unity-Build |
 
 ### 5.3 Später anhand von Spieltests
 
@@ -517,7 +543,7 @@ Datei- und Modulstruktur, Szenario- und Digestformat, Generatorformat, Overlay-G
 | F3 | `designregeln.md`: Golden Kombat als Querformat-Ausnahme nachtragen | K00 | erteilt, umgesetzt |
 | F4 | Protokoll/`roomCore`/Sitzung (z. B. Ereignisse sofort senden, Befehlsliste je Paket, Versionsprüfung) – nur per ADR | bei Bedarf, K14 | offen |
 | F5 | Figurenfreigabe für figurbezogene Specials/Clips | K12 | offen |
-| F6 | Unity-Bridge: Befehlswerte außerhalb 0–11 für Golden Kombat | K10 | offen |
+| F6 | Unity-Bridge: Befehlswerte außerhalb 0–11 für Golden Kombat | K10 bei Bedarf | nicht benötigt, K10 verwendet 5 und 6 |
 
 Eine erteilte Freigabe deckt genau den beschriebenen Umfang; was darüber hinausgeht, braucht eine neue Freigabe.
 
@@ -581,14 +607,14 @@ Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Metho
 |---|---|---|---|---|
 | M0 Klärung | K00 | – | Entscheidungen, Baseline, Geräte-Baseline | 1 Sitzung + Gerätetermin |
 | M1 Fundament | K01 → K02, K03 | U1 | faire Trades, sichere Befehle, eine Datenquelle | 4–6 Sitzungen |
-| M2 Gefühl Schulterkampf | K04 → K05 → K06 | U2 | Training, neue Eingabeschicht, Vertical Slice; **Spieltest 1** | 4–6 Sitzungen |
-| M3 Schulterkampf fertig | K07, K08 (parallel) | U3 | vollständiges Spiel, D-Pad-Ergebnis; **Spieltest 2** | 3–5 Sitzungen |
-| M4 Golden Kombat | K09 (ab M2 parallel) → K10 → K11 | U4 | neue Duellsteuerung, echte Tritte; **Spieltest 3** | 5–7 Sitzungen |
+| M2 Gefühl Schulterkampf | K04 → K05 → K06 | U2a, U2b, U2c | Training, neue Eingabeschicht, Vertical Slice; **Spieltest 1** | 4–6 Sitzungen |
+| M3 Schulterkampf fertig | K07, K08 (parallel) | U3, U3a | vollständiges Spiel, Steuerungswahl gemäß B2, **Spieltest 2** | 3–5 Sitzungen |
+| M4 Golden Kombat | K09 (ab M2 parallel) → K10 → K11 | U4 | neue Duellsteuerung, Trefferqualität, **Spieltest 3** | 5–7 Sitzungen |
 | M5 Breite und Abnahme | K12, K13, K14, K15 → K16 | bei Bedarf | Figuren, Bots, Netz, Geräte, Umstellung | 6–9 Sitzungen |
 
-- Parallel möglich: K09 (reine Doku) ab M2; Clip-Inventar aus K12 jederzeit; Harness-Messungen aus K14 ab K01.
+- Parallel möglich: K09 (Entwurf und Prüfskript) ab M2; Clip-Inventar aus K12 jederzeit; Harness-Messungen aus K14 ab K01.
 - Kritischer Pfad: K00 → K01 → K02 → K03 → K05 → K06 → K07; Golden Kombat hängt zusätzlich an A2/K09.
-- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2** = K05 + K06 (HUD, Trefferstopp, Effekte) + Trainingspartner/`?debug=1` aus K04, **U3** = K07 + K08 (D-Pad nur bei positivem A/B), **U4** = K10 + K11 (+ Clips aus K12). U2 und U3 lassen sich zusammenlegen, wenn Eingabe und HUD vorher im Web ausreichend erprobt sind.
+- Unity-Bündel: **U1** = K02 + K03 (gebaut), **U2a** = K05-Steuerung (gebaut), **U2b** = K06 (Trefferklassen, Trefferstopp, Effekte; gebaut), **U2c** = Richtungsauflöser und Angriffsbelegung B9 aus K05 + Trefferbild in Unity aus K04, **U2d** = beide Stufen des Kampfpiloten (gebaut), **U3** = K07 (gebaut), **U3a** = K08 (gebaut), **U4** = K10 + K11. Weitere Clips gehören zu K12.
 - Kein Merge während eines Spielabends; nach jedem Meilenstein Kurzbericht und Statusupdate.
 
 ## 9. Arbeitsprotokoll für Agenten
@@ -633,24 +659,126 @@ eingetragener Freigabe; bei offenen Entscheidungen stoppen und berichten.
 | Entscheidungen | E1–E4 | A1–A6, B1–B8, C1–C10, Agent-Liste, Freigaben F1–F6 | Vorgabe des Auftrags |
 | Beibehalten | Leitplanken, Statuswerte, Charakterisierung zuerst, SK vor GK, kein Big Bang, keine Haptik/Zeitlupe | unverändert | bewährt |
 
-## Anhang B – Entwurf Golden-Kombat-Zielbelegung (zur Prüfung in K09)
+## Anhang B – Golden Kombat
 
-| Eingabe | Garde | Schatten | heute |
+**K09/K10 · Belegung B6.** Die vier Haupttasten aus A2 decken zusammen mit Wurf und Super alle 46 Aktionen und zwölf Kettenübergänge ab. Die [Spielregeln](konzept.md#kampfsteuerung) behalten die bisherigen Zeiten. Die klassische Belegung mit separater Tritttaste bleibt bis zum Spieltest C4 wählbar.
+
+### Belegung im Duell
+
+**A** Angriff, **S** Spezial, **J** Sprung, **D** Deckung. Die Faust in der Ecke wird zu A, die bisherige Tritttaste zu J. S liegt diagonal, D darüber. **X** wirft am seitlichen Rand, **Super** bleibt am unteren Rand. Beide Plätze bleiben auch bei voller Leiste und in Griffweite getrennt. Seitenwahl spiegelt nur die Positionen. „Kombos“ und die Trainingshilfe zeigen die aktive Belegung, die Finisher-Hilfe zusätzlich Abstand und Eingabefortschritt.
+
+Alle Pfeile gelten aus Sicht des Kämpfers. **→** heißt zum Gegner, **←** von ihm weg. Auf der anderen Seite kehren sich die horizontalen Pfeile um. Ein Pfeil direkt vor einer Taste bedeutet gleichzeitig. In der Starttabelle sind mehrere Einträge pro Feld **Alternativen**, in den Kombos und Abschlussfolgen werden die Eingaben **nacheinander** ausgeführt. **F** und **T** bezeichnen nur die bisherige Faust- und Tritttaste.
+
+| Slot | Bisher | V2 | Garde | Schatten | Prüfziel je Fraktion |
+|---|---|---|---|---|---|
+| S1 | F | A | gS1 | sS1 | Neutraler Kettenstart |
+| T1 | T | ↘A | gT1 | sT1 | Direkter mittlerer Tritt, kein Duckangriff |
+| FS | →F | →A | gFS | sFS | Vorwärtsschlag, bei der Garde Überkopf |
+| FT | →T | ↗A | gFT | sFT | Vorwärtstritt, beim Klan Überkopf |
+| BS | ←F | ←A | gBS | sBS | Rückwärtsschlag beider Fraktionen |
+| BT | ←T | ↖A | gBT | sBT | Rückwärtstritt, beim Klan Start der Nachtsichel |
+| DS | ↓F | ↑A | gDS | sDS | Aufwärtshaken, Gegner fliegt hoch, eigener Kämpfer springt nicht |
+| DT | ↓T | ↓A ↙A | gDT | sDT | Tief, Fußfeger der Garde bzw. Schienbeintritt des Klans |
+| JS | Luft F | A →A ←A ↑A ↗A ↖A | gJS | sJS | Sprungschlag, auch bei weiter gehaltenem Vorwärtsstick |
+| JT | Luft T | ↓A ↘A ↙A | gJT | sJT | Sprungtritt, zweiter Luftangriff gesperrt |
+| Shot | Spezial | S →S ↑S | gTaler | sKlinge | Goldtaler bzw. Schattenklinge, maximal ein eigenes Geschoss |
+| Down | ↓Spezial | ↓S | gSturz | sSchritt | Kronensturz bzw. Schattenschritt hinter den Gegner |
+| Back | ←Spezial | ←S | gSchild | sRutsch | Goldschild bzw. Sichelrutsch |
+| Throw | Wurf | X | gThrow | sThrow | Wurf durch Deckung, Garde nach hinten, Klan nach vorn |
+| Super | Super | Super | gSuper | sSuper | Goldene Faust mit drei bzw. Tausend Schatten mit vier Treffern |
+
+**Warum die Diagonalen?** ↘ und ↖ sichern den direkten Tritt und den zweiten Rückwärtsangriff. So bleiben Fäuste und Tritte bei beiden Fraktionen auf derselben Richtung. ↙ ist beim Zurückweichen ebenfalls ein tiefer Angriff. →S und ↑S bleiben wie heute Geschossvarianten, solange es keine neuen Figurenspezialzüge gibt. X und Super behalten ihre Wirkung.
+
+- **Richtungen.** Stickwerte aus dem Tastendruck speichern, Blickrichtung wie bisher bei der Auswertung anwenden. Für A gilt zuerst das Profil `duelDir` aus [input.ts](../../shared/matches/combat/input.ts). Beide Achsen bis einschließlich 0,5 bleiben neutral. Außerhalb davon trennt der vorhandene Winkeltest `platformHigh(x, -abs(y))` die vier Diagonalen ab (35–55°, Vorzeichen von x relativ zum Blick und y für oben/unten). Für S und die Abschlussfolge bleibt allein `duelDir` maßgeblich, bei Gleichstand die vertikale Achse. Bei A am Boden die bisherige Haltung von DS/DT erhalten, auch wenn ↑ statt ↓ den Haken wählt.
+- **Bewegung.** Gehen vor/zurück und Ducken mit y > 0,5 bleiben. Hoch allein löst keinen Sprung aus. J nur frei am Boden ohne Block, mit |x| > 0,3 in Stickrichtung, sonst senkrecht. Gedrückt halten löst nach der Landung keinen weiteren Sprung aus. In der Luft bleibt ein Angriff pro Sprung. J, S, X und Super starten dort keine weiteren Bewegungen. Landung und Aufstehen prüfen.
+- **Deckung.** D halten schützt stehend gegen hohe, mittlere und Überkopftreffer. ↓D schützt gegen mittlere und tiefe Treffer, Überkopfangriffe treffen. Hohe Schläge gehen über geduckte Figuren. D neu drücken in Treffer- oder Luftstarre während der Kampfphase löst ab 50 Punkten den Ausbrecher aus, auch in der Luft. Bei 49, in Blockstarre oder am Boden liegend kein Ausbruch. Halten allein wiederholt ihn nicht.
+- **Wurf und Super.** X in Griffweite hervorheben. Die Regeln entscheiden bei 110 ms über Abstand ≤ 1,3 m, Gegner am Boden, Höhenunterschied < 0,3 m, verwundbar und frei von Starre außer Blockstarre. Ein Fehlschlag bleibt möglich. Super nur bei 100 Punkten, verbraucht alle. Bei 99, leerer Leiste und gleichzeitig verfügbarer Wurfoption getrennt prüfen.
+
+### Kombos und Eingabepuffer
+
+Die folgenden Eingaben sind zugleich die Kurztexte für „Kombos“. Nach dem ersten neutralen Schlag wechselt **→A** in den Trittzweig. Bei eindeutiger Fortsetzung genügt A, auch wenn der Daumen die vorige Richtung hält. „Kronenbrecher gemischt“ ist ein zusätzlicher, bisher unbeschrifteter Einstieg, kein siebter Bot-Plan.
+
+| Kette | Bisher | V2 | Folge der Aktionskennungen |
 |---|---|---|---|
-| A | Kettenstart (S1) | Kettenstart (S1) | Schlag |
-| A, A, A | Goldkette (Abschluss mit Tritt T1, stößt weg) | Rauchstoß | Schlag · Schlag · Tritt bzw. Schlag · Schlag · Schlag |
-| → A (→ A, A) | Vorwärtsschlag FS (Hammerfaust: Überkopf, dann Stoß) | Vorwärtsschlag FS | → Schlag |
-| ↗ A | Vorwärtstritt FT | Vorwärtstritt FT | → Tritt |
-| ← A (← A, A) | Rückwärtsschlag BS | Nachtsichel (BT, zweiter Tritt Überkopf) | ← Schlag / ← Tritt |
-| ↑ A | Aufwärtshaken (DS) | Aufwärtshaken (DS) | ↓ Schlag |
-| ↓ A | Fußfeger (DT, tief) | Schienbeintritt (DT, tief) | ↓ Tritt |
-| Luft A / Luft ↓ A | JS / JT | JS / JT | Sprung + Schlag / Tritt |
-| S / ↓ S / ← S | Goldtaler / Kronensturz / Goldschild | Schattenklinge / Schattenschritt / Sichelrutsch | Spezial / ↓ / ← Spezial |
-| → S, ↑ S | frei (spätere Figuren-Specials, C3) | frei | – |
-| J | Sprung (neutral/vor/zurück) | Sprung | Stick hoch |
-| D halten / in Trefferstarre | Block hoch, mit ↓ tief / Ausbrecher (≥ 50) | gleich | Block halten / Block tippen |
-| X (in Reichweite) | Wurf | Wurf | Wurf-Taste |
-| Super (volle Leiste) | Goldene Faust | Tausend Schatten | Super-Taste |
-| FINISH IT | vor, vor, runter + A (≤ 1,9 m) | zurück, runter, zurück + S (≥ 3 m) | … + Schlag / … + Tritt |
+| Goldkette | F F T | A A A | gS1 gS2 gK3 |
+| Kronenbrecher | T T F | ↘A A A | gT1 gT2 gS3 |
+| Kronenbrecher gemischt | F T F | A →A A | gS1 gT2 gS3 |
+| Hammerfaust | →F F | →A A | gFS gFS2 |
+| Schattenwirbel | F T F T | A →A A A | sS1 sK2 sS4 sK5 |
+| Rauchstoß | F F F | A A A | sS1 sS2 sS3 |
+| Nachtsichel | ←T T | ↖A A | sBT sBT2 |
 
-Offene Punkte für K09: weitere Ketten je Fraktion (Kronenbrecher, Schattenwirbel) als Richtungswechsel am Cancel-Fenster, je Fraktion entfällt ein Rückwärtsangriff (BT bzw. BS), Bot-Folgen, Move-Panel-Texte, Legacy-Belegung parallel.
+Jede Zeile unten ist ein Testfall. Das Fenster läuft in ms seit Beginn des jeweiligen Glieds, einschließlich Start und ausschließlich Ende. „Rest“ umfasst alle A-Richtungen außer genau vor, „alle“ auch neutral und gehaltene Richtungen. Der bisherige Trittabschluss der Goldkette ist **gK3**, nicht der freie Tritt gT1.
+
+| Von | Bisher | A-Richtung | Nach | Fenster in ms |
+|---|---|---|---|---|
+| gS1 | F | Rest | gS2 | 110–300 |
+| gS1 | T | → | gT2 | 110–300 |
+| gS2 | T | alle | gK3 | 120–340 |
+| gT1 | T | alle | gT2 | 160–400 |
+| gT2 | F | alle | gS3 | 170–430 |
+| gFS | F | alle | gFS2 | 300–620 |
+| sS1 | F | Rest | sS2 | 100–260 |
+| sS1 | T | → | sK2 | 100–260 |
+| sS2 | F | alle | sS3 | 110–280 |
+| sK2 | F | alle | sS4 | 120–330 |
+| sS4 | T | alle | sK5 | 120–320 |
+| sBT | T | alle | sBT2 | 170–420 |
+
+**Reihenfolge in K10.** Wie bisher bis zu drei Eingaben in Reihenfolge, höchstens 200 ms alt. Die Taste am Anfang der Warteschlange entscheidet. D dort zuerst auf Ausbruch prüfen. Andere Eingaben warten bei Starre. Im Kettenfenster hat die Fortsetzung Vorrang vor einem freien Angriff, auch nach Fehlschlag oder Block. S oder Super können einen verbundenen normalen Bodenangriff nach Treffer oder Block abbrechen, keinen Wurf, Luftangriff, Spezialzug oder Fehlschlag. Sonst bis zum Ende warten, danach als freie Eingabe auswerten, sofern noch frisch. Prüfen bei Fensterbeginn −1, Beginn, Ende −1 und Ende sowie 200/201 ms Pufferalter. J bricht keinen laufenden Zug ab.
+
+### Abschluss, automatische Aktionen und Bots
+
+| Finisher | Bisher | V2 | Abstand |
+|---|---|---|---|
+| Goldene Statue | → → ↓ F | → → ↓ A | ≤ 1,9 m |
+| Schattenschlund | ← ↓ ← T | ← ↓ ← S | ≥ 3 m |
+
+Nur der Sieger im aktiven „FINISH IT!“ hat 6,5 s Zeit. Die letzten drei Richtungswechsel innerhalb von 2,2 s zählen. Für zweimal vor dazwischen kurz neutral stellen. Die Taste kann zusammen mit der letzten Richtung kommen. Bei einer freien Eingabe zuerst die vollständige Folge und die Entfernung prüfen. Nur bei Erfolg verdrängt der Abschluss den normalen Angriff oder Spezialzug. Andernfalls gilt die normale Belegung der gedrückten Taste. Der Klan behält eine eigene Abschlusstaste über S, weil T wegfällt. Prüfen jeweils gespiegelt, genau an der Grenze, knapp außerhalb, mit falscher Taste, veralteter Folge, Verlierer und nach Ablauf.
+
+| Automatik | Auslöser | Prüfziel |
+|---|---|---|
+| gKonter | Goldschild fängt einen Kontakt ab 70 bis vor 520 ms | Auch gegen Geschoss, kein Konter gegen Griff |
+| land | Landung nach Luftangriff oder Kronensturz | Landepause 80 ms |
+| getup | Ende der Bodenstarre | 320 ms unverwundbar |
+| breaker | D in gültiger Starre | 50 Punkte abziehen, gegnerische Kette und Warteschlange leeren |
+| fatality | Gültige Schlussfolge | Beide Fraktionen, 4,6 s und Endbild bei reduzierter Bewegung |
+
+**Bots und Training.** Die sechs bisherigen Pläne aus `BOT_STRINGS` folgen der entsprechenden Zeile der Kombotabelle. Richtungen je Glied setzen, beim Verzweigen insbesondere den Vorwärtsimpuls senden. Tiefangriff und Haken unterscheiden, J zum Überspringen, S zum Abbruch, D zum Ausbrechen. Bei beiden Finishern Abstand einstellen und die Pausen zwischen Richtungen behalten. Trainingspartner in allen sechs Modi einschließlich Springen prüfen. Keine Änderung an Stärke oder Entscheidungsrhythmus vorgesehen.
+
+### Alte und neue Steuerung im selben Raum
+
+K10 verwendet weiter `MatchInput`. Die Befehle 5 und 6 stehen in `GK_CMD` für Spezial und Sprung und liegen im bestehenden Bereich 0–11 von `unityWorld.ts`. Die übrigen Spiele haben eigene Belegungen. **F6** wäre nur bei einer Erweiterung dieses Bereichs nötig.
+
+| Schlüssel | Bisher | V2 | Test für beide Darstellungen |
+|---|---|---|---|
+| garde | 10 | 10 | Nur bei offener Fraktionswahl, erste Wahl bleibt |
+| schatten | 11 | 11 | Wie Garde, auch bei erneutem Tippen |
+| special | 1 | 5 | Alter Spezialbefehl bleibt gültig, S sofort ohne Aufladen |
+| jump | – | 6 | Nur V2, ein Sprung pro Druck |
+| super | 2 | 2 | Verfügbarkeit und Kosten unverändert |
+| throw | 3 | 3 | Kein Wechsel zu Super bei voller Leiste |
+| block | 4 | 4 | Tastendruck getrennt von gehaltenem Block über ha |
+
+#### Technische Entscheidung (ADR) zur Versionserkennung
+
+**Status** – Für Golden Kombat umgesetzt. Keine allgemeine Freigabe F4.
+
+**Problem.** Bei einem alten Host löst ↑ einen Sprung aus. Ein neuer Client würde beim Versuch, einen Aufwärtshaken auszuführen, möglicherweise schon in der Luft sein. Eine Änderung der Bedeutung von `ca` für alle würde umgekehrt alten Clients Angriffe wegnehmen. Getrennte Befehle für S und J allein lösen beides nicht.
+
+**Umsetzung.** Nur die Spielberechnung legt bei neuen Partien `controlsVersion: 2` im optional erweiterten `KombatGame` an. `publicGame` reicht den Wert mit dem Spielzustand weiter. Er zeigt die Unterstützung an, die Wahl des Layouts bleibt je Handy lokal. Ohne genau diesen Wert bleibt die bisherige Belegung aktiv, auch bei unbekannter Version oder nach dem Laden älterer Spielstände. Alte Clients ignorieren das zusätzliche Feld. Keine Änderung an Raumkern, Server, Sitzungen oder Nachrichtentypen.
+
+- **Eingabe.** Nur bei aktivem V2 das im Duell ungenutzte `hb` als Modifikator setzen, wenn die Sticklänge > 0,08 ist oder A noch nicht bestätigt wurde (`ca > usedA`). Damit bedeuten `ca` ohne Modifikator und `cb` weiter Faust und Tritt. `ca` mit Modifikator ist A. Nur ohne Modifikator springt der Stick allein. In Ruhe ohne offenen Druck bleibt `hb` falsch, damit Leerlauf nicht als Teilnahme zählt. Das Merkmal beim Puffern mit dem Druck speichern. Es darf sich beim Loslassen oder durch den anderen Spieler nicht nachträglich ändern.
+- **Alternative.** Ein eigener Befehlswert auch für A würde bei einem offenen S, J oder D auf dessen Bestätigung warten. Der eigene Zähler `ca` lässt die schnelle Angriffsfolge unabhängig davon. Die lokale App-Version allein sagt nichts über die Unterstützung durch einen anderen Host aus.
+- **Grenzen.** Das Kennzeichen ist keine Berechtigung. Auch bei V2 bleiben Zustand, Reichweite, Kosten, Fenster und zulässige Befehle in der Spielberechnung verbindlich. Ohne V2-Unterstützung dürfen neue Eingaben nicht als andere Spezialzüge ausgelegt werden. Eine neue Partie kann ohne das Merkmal wieder auf Legacy zurückfallen. Laufende Partien nie mitten in einer Kette umstellen.
+- **Versand.** [kombatPackets.ts](../../src/matches/kombatPackets.ts) speichert die Richtung jedes Tastendrucks bis zum Versand. Ein anderer Befehl wartet auf `usedN`. Ein A kann währenddessen über den eigenen Zähler gesendet werden. Beim nächsten Start lädt das Gerät die Belegung aus dem Profil. Alte Spielstände verwenden weiter die bisherige Belegung.
+
+### Darstellung und Nachweis
+
+**Vorhanden seit U2d.** [KombatMotion.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatMotion.cs) bindet 45 Aktionen, dazu kommt die eigene Finisher-Szene. Die Tritte nutzen bereits `kickFront`, `kickHigh`, `kickLow`, `roundhouseKick` und `jumpKick`. Kontakte folgen der Fenstermitte, bei Ketten spätestens dem frühesten Übergang. Geschossfreigabe bei 260/180 ms (Garde/Klan), Wurf bei 110 ms. Alle sieben Superkontakte einzeln prüfen, einschließlich verfehlter Zwischenschläge. Die [C#-Prüfung](../../scripts/unity-kombat-sim-test/MotionTests.cs) deckt Zeitabbildung und Übergänge ab.
+
+**Sichtprüfung K11.** Im eingebetteten Unity-Player zeigt die [Hammerfaust](kampfanimationen.md) bei 300 ms den nach vorn geneigten Oberkörper und die ausgestreckte Faust. Der Fußfeger liegt bei 240 ms tief. Beide Würfe zeigen bei 110 ms denselben Griff. Der Ausbrecher beginnt mit nach vorn gestreckten Armen. Die Abschlussfolge sitzt unter den Lebensleisten. Mit reduzierter Bewegung waren beide Endbilder sichtbar. Der C#-Test prüft 41 Nahkampfkontakte und zwölf Übergänge. Ob das Gewicht der Treffer und die Wurfrichtungen im laufenden Duell klar erkennbar sind, gehört zum Spieltest auf zwei Handys.
+
+**Prüfbefehl** `npx tsx scripts/kombat-matrix-test.ts` liest die Tabellen aus diesem Anhang, vergleicht beide Blickrichtungen, Bot-Pläne, Tasten, Zuglisten und Finisher und spielt die Startbelegungen und sieben Ketten im Training. Grenzfälle umfassen alle zwölf Anschlussfenster, das Pufferalter, Ausbruch und Super. Die Spuren aus `scripts/unity-kombat-trace.ts` vergleichen die Ausführung in TypeScript und C#.
+
+**Offen** – Eingabegefühl, Mischbetrieb und Wiederbeitritt mit zwei echten Handys einschließlich Funklatenz prüfen. Die fünf Sichtprüfungen gehören zu K11.

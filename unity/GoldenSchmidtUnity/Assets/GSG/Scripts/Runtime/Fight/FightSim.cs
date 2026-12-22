@@ -10,7 +10,12 @@ namespace GSG.Fight
     /// <summary>A bot's wish for the next step (port of BotIntent).</summary>
     public struct FightIntent { public double x, y; public bool hb, pressA, pressB; public int command; }
 
-    public sealed class FightEvent { public int seq; public double at; public string kind, text; public string[] ids; }
+    /// <summary>An event; contacts also name attacker (<c>by</c>, empty for a self-hit), move, contact point and class (MatchHit).</summary>
+    public sealed class FightEvent
+    {
+        public int seq; public double at; public string kind, text; public string[] ids;
+        public bool hasHit; public string by = "", move = "", cls = ""; public double x, y;
+    }
 
     public sealed class HitBox
     {
@@ -21,7 +26,9 @@ namespace GSG.Fight
 
     public sealed class MoveDef
     {
-        public double ms; public HitBox[] hits; public bool air, charged; public string chain; public double chainFrom;
+        public double ms; public HitBox[] hits; public bool air, charged; public string chain, weight; public double chainFrom;
+        /// <summary>On the ground, A sideways, up or down inside the chain window leaves the chain with this move (finish).</summary>
+        public string finishSide, finishUp, finishDown;
         public double[] step, inv;
     }
 
@@ -61,7 +68,7 @@ namespace GSG.Fight
         // Numbers and tables (moves, shots, items, start places): FightData.g.cs, written from the TypeScript rules.
         const double Deg = Math.PI / 180;
 
-        public sealed class ShotDef { public double speed, life, r, gravity, at, radius, fuse; public HitBox hit; }
+        public sealed class ShotDef { public double speed, life, r, gravity, at, radius, fuse; public HitBox hit; public string weight; }
 
         // ---- state ---------------------------------------------------------------------------
 
@@ -102,10 +109,21 @@ namespace GSG.Fight
 
         double Random() { rng = unchecked(rng * 1664525u + 1013904223u); return rng / 4294967296.0; }
 
-        void Emit(string kind, string text, params string[] ids)
+        void Emit(string kind, string text, params string[] ids) => Add(new FightEvent { seq = ++eventSeq, at = time, kind = kind, text = text, ids = ids });
+
+        void Add(FightEvent e)
         {
-            events.Add(new FightEvent { seq = ++eventSeq, at = time, kind = kind, text = text, ids = ids });
+            events.Add(e);
             if (events.Count > 64) events.RemoveAt(0);
+        }
+
+        /// <summary>A contact for the target (contactPoint in feedback.ts: the body box's point nearest to the circle's centre, in cm).</summary>
+        void EmitContact(string kind, string text, Contact c, string cls)
+        {
+            var o = c.o;
+            // Math.round in JavaScript: halves up.
+            double x = Math.Floor(Math.Max(o.x - HalfW, Math.Min(o.x + HalfW, c.cx)) * 100 + .5) / 100, y = Math.Floor(Math.Max(o.y, Math.Min(o.y + Height, c.cy)) * 100 + .5) / 100;
+            Add(new FightEvent { seq = ++eventSeq, at = time, kind = kind, text = text, ids = new[] { o.id }, hasHit = true, by = c.by?.id ?? "", move = c.move, cls = cls, x = x, y = y });
         }
 
         public static uint Hash(string text)
@@ -161,7 +179,15 @@ namespace GSG.Fight
                 case "potion": return "drink";
             }
             if (air) return dir == 2 ? "airUp" : dir == 3 ? "airDown" : "air";
-            return dir == 2 ? "up" : dir == 3 ? "down" : dir == 1 ? "side" : "jab1";
+            return dir == 2 ? "up" : dir == 3 ? "down" : dir == 1 ? "jabRun" : "jab1";
+        }
+
+        /// <summary>A inside a chain window (comboNext): neutral or sideways continues, on the ground sideways, up or down finishes.</summary>
+        static string ComboNext(Brawler me, MoveDef def, int dir)
+        {
+            if (me.weapon != "") return dir == 0 || (dir == 1 && me.weapon == "sword") ? def.chain : null;
+            string finish = me.ground < 0 ? null : dir == 1 ? def.finishSide : dir == 2 ? def.finishUp : dir == 3 ? def.finishDown : null;
+            return finish ?? (dir <= 1 ? def.chain : null);
         }
 
         void HandleQueue(Brawler me, double now)
@@ -180,9 +206,11 @@ namespace GSG.Fight
                     continue;
                 }
                 if (now < me.hitUntil || me.helpless) return;
-                if (q.k == "a" && me.act != "" && Moves[me.act].chain != null && now - me.actAt >= Moves[me.act].chainFrom)
+                var def = me.act != "" ? Moves[me.act] : null;
+                if (q.k == "a" && def != null && def.chain != null && now - me.actAt >= def.chainFrom)
                 {
-                    if (dir == 0 || (dir == 1 && me.weapon == "sword")) { me.queue.RemoveAt(0); StartAct(me, Moves[me.act].chain, now); continue; }
+                    var next = ComboNext(me, def, dir);
+                    if (next != null) { me.queue.RemoveAt(0); if (dir == 1 && me.weapon == "") me.face = Sign(q.x); StartAct(me, next, now); continue; }
                 }
                 if (q.k == "j" && IsGuard(me.act)) EndAct(me);
                 if (me.act != "") return;
@@ -194,7 +222,7 @@ namespace GSG.Fight
                 }
                 else if (q.k == "a")
                 {
-                    bool highKick = me.weapon == "" && me.ground >= 0 && q.y < -.5 && Math.Abs(q.x) > .5;
+                    bool highKick = me.weapon == "" && me.ground >= 0 && CombatKit.PlatformHigh(q.x, q.y);
                     if (dir == 1 || highKick) me.face = Sign(q.x);
                     var act = highKick ? "kickHigh" : AttackFor(me, dir);
                     if (act == "reload" && me.mags <= 0) { me.weapon = ""; me.ammo = 0; Emit("empty", "Blaster leer", me.id); continue; }
@@ -249,20 +277,26 @@ namespace GSG.Fight
 
         static void LeaveLedge(Brawler me, double now, double block) { me.ledge = 0; me.ledgeBlock = now + block; me.ground = -1; }
 
+        /// <summary>Preview and release share the choice, even when an air recovery is spent.</summary>
+        public static string ChargedMove(Brawler me, int dir, double power)
+        {
+            if (dir == 0 && me.ground >= 0 && me.weapon == "") return power >= 1 ? "sunQuake" : power >= .5 ? "sunPulse" : "superPunch";
+            if (dir == 2) return me.upUsed ? "" : "rakete";
+            if (dir == 3) return "stampfer";
+            return me.ground >= 0 || !me.sideUsed ? "rempler" : "";
+        }
+
         static void ReleaseCharge(Brawler me, double x, double y, double now)
         {
             int dir = StickDir(x, y);
             double power = Math.Min(1, (now - me.actAt) / ChargeMax);
+            string act = ChargedMove(me, dir, power);
             if (dir == 1) me.face = Sign(x);
-            if (dir == 0 && me.ground >= 0 && me.weapon == "") StartAct(me, power >= 1 ? "sunQuake" : power >= .5 ? "sunPulse" : "superPunch", now);
-            else if (dir == 2 && !me.upUsed) { me.upUsed = true; StartAct(me, "rakete", now); me.ground = -1; }
-            else if (dir == 3)
-            {
-                if (me.ground >= 0) { me.ground = -1; me.vy = 7; }
-                StartAct(me, "stampfer", now);
-            }
-            else if (dir != 2 && (me.ground >= 0 || !me.sideUsed)) { if (me.ground < 0) me.sideUsed = true; StartAct(me, "rempler", now); }
-            else { EndAct(me); return; }
+            if (act == "") { EndAct(me); return; }
+            if (act == "rakete") { me.upUsed = true; me.ground = -1; }
+            if (act == "stampfer" && me.ground >= 0) { me.ground = -1; me.vy = 7; }
+            if (act == "rempler" && me.ground < 0) me.sideUsed = true;
+            StartAct(me, act, now);
             me.power = power;
         }
 
@@ -434,7 +468,7 @@ namespace GSG.Fight
         static bool HighAttack(string act) => act is "up" or "kickHigh" or "air" or "airUp" or "airDown" or "rakete";
 
         /// <summary>A hit circle, projectile or blast touching a fighter in this sub-step (<c>by</c> is credited); without a target it ends a blast.</summary>
-        sealed class Contact { public Brawler o, by; public HitBox hit; public int dirX; public double scale; public string attack = ""; }
+        sealed class Contact { public Brawler o, by; public HitBox hit; public int dirX; public double scale; public string attack = "", move = "", weight = "medium"; public double cx, cy; }
 
         /// <summary>Contacts of the current sub-step in canonical order: attackers by id, then projectiles by id.</summary>
         readonly List<Contact> contacts = new();
@@ -459,7 +493,7 @@ namespace GSG.Fight
                     {
                         if (o == me || me.hitIds.Contains(o.id) || Invulnerable(o, now) || !Touches(o, cx, cy, box.r * (box.radial && def.charged ? 1 + .25 * me.power : 1))) continue;
                         me.hitIds.Add(o.id);
-                        contacts.Add(new Contact { o = o, by = me, hit = box, dirX = box.radial ? Sign(o.x - me.x) : me.face, scale = scale, attack = me.act });
+                        contacts.Add(new Contact { o = o, by = me, hit = box, dirX = box.radial ? Sign(o.x - me.x) : me.face, scale = scale, attack = me.act, move = me.act, weight = def.weight ?? "medium", cx = cx, cy = cy });
                     }
                 }
             }
@@ -506,27 +540,27 @@ namespace GSG.Fight
                 if (c.attack == "rempler") c.by.vx *= .3;
                 if (c.attack == "stampfer") { c.by.vy = 6; EndAct(c.by); }
             }
-            // Events in contact order; blocks and parries.
+            // Events in contact order; blocks and parries. Each names attacker, move, contact point and class for the views.
             var broke = new HashSet<Brawler>();
             for (int i = 0; i < n; i++)
             {
                 var c = list[i];
                 if (c.o == null) { Emit("boom", ""); continue; }
                 var o = c.o;
-                if (outcome[i] == "parry") { Emit("block", "", o.id); continue; }
+                if (outcome[i] == "parry") { EmitContact("block", "", c, "parry"); continue; }
                 if (outcome[i] == "block")
                 {
                     o.shield -= c.hit.dmg * c.scale * ShieldCost;
                     if (!best.ContainsKey(o) && guard[o] == i) o.vx = c.dirX * 3;
-                    if (o.shield > 0) { Emit("block", "", o.id); continue; }
+                    if (o.shield > 0) { EmitContact("block", "", c, "block"); continue; }
                     o.shield = 0;
                     if (!broke.Add(o)) continue;
                     if (!best.ContainsKey(o)) StartAct(o, "broken", now);
-                    Emit("break", "Schild gebrochen!", o.id);
+                    EmitContact("break", "Schild gebrochen!", c, "break");
                     continue;
                 }
                 if (c.by != null) c.by.dealt += (int)Round(c.hit.dmg * c.scale);
-                Emit(kb[i] >= 15 ? "bighit" : "hit", "", o.id);
+                EmitContact(kb[i] >= 15 ? "bighit" : "hit", "", c, kb[i] >= 15 ? "heavy" : c.weight);
             }
             foreach (var o in struck)
             {
@@ -570,7 +604,7 @@ namespace GSG.Fight
                         if ((o.id == shot.owner && now - shot.born < 400) || Invulnerable(o, now) || !Touches(o, shot.x, shot.y, def.r)) continue;
                         if (shot.kind == "bomb") { Explode(shot, list, now); isGone = true; break; }
                         double dir = shot.vx != 0 ? shot.vx : o.x - shot.x;
-                        contacts.Add(new Contact { o = o, by = ById(shot.owner), hit = def.hit, dirX = Sign(dir), scale = 1 });
+                        contacts.Add(new Contact { o = o, by = ById(shot.owner), hit = def.hit, dirX = Sign(dir), scale = 1, move = shot.kind, weight = def.weight, cx = shot.x, cy = shot.y });
                         if (shot.kind == "thrown") DropItem(shot, shot.x, now);
                         isGone = true; break;
                     }
@@ -588,7 +622,7 @@ namespace GSG.Fight
             {
                 if (Invulnerable(o, now) || !Touches(o, shot.x, shot.y, Shots["bomb"].radius)) continue;
                 double d = o.x - shot.x;
-                contacts.Add(new Contact { o = o, by = o.id == shot.owner ? null : owner, hit = Shots["bomb"].hit, dirX = Sign(d != 0 ? d : 1), scale = 1 });
+                contacts.Add(new Contact { o = o, by = o.id == shot.owner ? null : owner, hit = Shots["bomb"].hit, dirX = Sign(d != 0 ? d : 1), scale = 1, move = "bomb", weight = Shots["bomb"].weight, cx = shot.x, cy = shot.y });
             }
             contacts.Add(new Contact());
         }
@@ -717,7 +751,11 @@ namespace GSG.Fight
             if (gone[index] || me.outAt >= 0 || endAt >= 0) return;
             string k = kind == "a" ? "a" : kind == "b" ? "b" : value == 1 ? "j" : value == 2 ? "d" : value == 3 ? "t" : null;
             if (k == null || me.queue.Count >= CombatKit.PressMax) return;
-            me.queue.Add(new Queued { k = k, x = inputs[index].x, y = inputs[index].y, at = time });
+            var queued = new Queued { k = k, x = inputs[index].x, y = inputs[index].y, at = time };
+            // Jump and attack or special in the same step: the jump goes first, so the attack happens in the air.
+            int before = k == "j" ? me.queue.FindIndex(q => q.at == time && (q.k == "a" || q.k == "b")) : -1;
+            if (before >= 0) me.queue.Insert(before, queued);
+            else me.queue.Add(queued);
         }
 
         /// <summary>Giving up or leaving: out of the match at once.</summary>
@@ -774,10 +812,23 @@ namespace GSG.Fight
                 if (me.vy < 0 && !me.sideUsed && me.y > StageTop - 1.5 && Math.Abs(me.x) - StageX1 > 2.5) return new FightIntent { x = x, pressB = true };
                 return new FightIntent { x = x };
             }
+            var combo = BotCombo(me, roll);
+            if (combo.HasValue) return combo.Value;
             if (me.act != "" || time < me.hitUntil) return default;
             var intent = BotOnStage(me, roll);
             bool beat = ((long)Math.Floor(time / 50) + Hash(id)) % 4 == 0;
             return beat || intent.hb ? intent : new FightIntent { x = intent.x, y = intent.y };
+        }
+
+        /// <summary>Inside a jab's chain window with a target in reach: on towards it, so the second jab ends with the front kick (botCombo).</summary>
+        FightIntent? BotCombo(Brawler me, double roll)
+        {
+            var def = me.act != "" ? Moves[me.act] : null;
+            double t = time - me.actAt;
+            if (def == null || def.chain == null || me.weapon != "" || t < def.chainFrom || t >= def.chainFrom + 50 || roll >= .6) return null;
+            var target = players.Where(o => o.id != me.id && o.Alive).OrderBy(o => Hypot(o.x - me.x, o.y - me.y)).FirstOrDefault();
+            if (target == null || Math.Abs(target.x - me.x) > 1.6 || Math.Abs(target.y - me.y) > 1.2) return null;
+            return new FightIntent { x = Sign(target.x - me.x), pressA = true };
         }
 
         FightIntent BotOnStage(Brawler me, double roll)

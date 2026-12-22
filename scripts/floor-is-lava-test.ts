@@ -244,9 +244,33 @@ for (const count of [2, 4, 6]) {
   assert.equal(g.phase, "finished", `${count} Bots`);
   assert.ok(partyMiniResults(g).every(r => r.participated));
 }
+// Eingabepuffer: Sprung kurz vor der Landung kommt mit der Landung; Schubser kurz vor Ende der Abklingzeit ebenso.
+{
+  const s = make(2); noRegen(s); step(s, 1000);
+  const r = s.game.runners.p0; put(s, "p0", 4.5, 6.5, 0); put(s, "p1", 1.5, 1.5, 0); park(s, "p1"); park(s, "p0");
+  r.airUntil = s.time + 100; jump(s, "p0");
+  assert.equal(r.airUntil, s.time + 100, "In der Luft kein zweiter Sprung");
+  step(s, 100);
+  assert.ok(r.airUntil > s.time + FL.jumpMs - 100, "Gepufferter Sprung mit der Landung");
+  step(s, FL.jumpMs + 50); r.airUntil = s.time + 300; jump(s, "p0"); step(s, 300);
+  assert.ok(r.airUntil <= s.time, "Zu früh gedrückt: verfällt");
+  r.shoveReady = s.time + 100; send(s, "p0", { cb: s.players[0].usedB + 1 }); step(s, 100);
+  assert.ok(r.shoveReady > s.time + 2000, "Gepufferter Schubser");
+}
+// Coyote-Zeit: Sprung kurz nach dem Durchfallen startet von der oberen Etage, später nicht mehr.
+for (const late of [false, true]) {
+  const s = make(2); noRegen(s); step(s, 1000);
+  const r = s.game.runners.p0; put(s, "p0", 4.5, 6.5, 0); put(s, "p1", 1.5, 1.5, 0); park(s, "p1");
+  hole(s, [at(4.5, 6.5, 0)]); step(s, 50);
+  assert.equal(r.floor, 1, "Durchgefallen");
+  if (late) step(s, FL.coyoteMs + 50);
+  jump(s, "p0");
+  assert.equal(r.floor, late ? 1 : 0, late ? "Nach der Coyote-Zeit bleibt der Sturz" : "Coyote-Sprung von oben");
+  if (!late) { assert.ok(r.dropUntil === 0 && r.airUntil === s.time + FL.jumpMs); send(s, "p0", { x: 1 }); step(s, FL.jumpMs + 50); assert.equal(r.floor, 0, "Über die Lücke auf intakte Platte"); }
+}
 {
   const play = () => { const s = make(4, 51); for (let t = 50, n = 0; !s.done && t < 200000; t += 50) { for (const p of s.players) setMatchControl(s, p.id, botMatchInput(s, p.id), ++n, t); advanceMatch(s, t); } return s; };
   const a = play(), b = play();
   assert.deepEqual(a.game.points, b.game.points); assert.equal(a.time, b.time);
 }
-console.log("Floor is Lava erfolgreich: Startplätze, Etagen (Durchfallen, Lava nur unten, getrennte Kontakte, Randeinsturz), Plattenzustände, Regeneration, Sprung über Lücken, Abklingzeit, Hechten mit Liegen, Lava ohne Respawn, Sturz über den Rand, Startschutz, Randabbruch, Zeitablauf mit geteilter Platzierung, gleichzeitiges Ausscheiden, Stechrunde, Schubser (Stoß, Abklingzeit, Rutschen, Gutschrift, Ausweichen, Schutz), Aufgeben, Bots und Determinismus.");
+console.log("Floor is Lava erfolgreich: Startplätze, Eingabepuffer, Coyote-Zeit, Etagen (Durchfallen, Lava nur unten, getrennte Kontakte, Randeinsturz), Plattenzustände, Regeneration, Sprung über Lücken, Abklingzeit, Hechten mit Liegen, Lava ohne Respawn, Sturz über den Rand, Startschutz, Randabbruch, Zeitablauf mit geteilter Platzierung, gleichzeitiges Ausscheiden, Stechrunde, Schubser (Stoß, Abklingzeit, Rutschen, Gutschrift, Ausweichen, Schutz), Aufgeben, Bots und Determinismus.");

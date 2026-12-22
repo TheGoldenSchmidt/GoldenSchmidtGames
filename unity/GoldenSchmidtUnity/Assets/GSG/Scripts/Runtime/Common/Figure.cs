@@ -68,7 +68,8 @@ namespace GSG
 
         /// <summary>The right hand (props in Super Schulterkampf), looked up anew after a model swap.</summary>
         public Transform Hand => hand ? hand : hand = GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "hand_r" || t.name == "HandR" || t.name == "Hand.R");
-        Transform hand;
+        public Transform SpellHand => spellHand ? spellHand : spellHand = GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "hand_l" || t.name == "HandL" || t.name == "Hand.L");
+        Transform hand, spellHand;
 
         /// <summary>Swaps the stand-in base human for a loaded admin figure; keeps the base human if loading failed.</summary>
         void Become(GameObject template)
@@ -87,7 +88,7 @@ namespace GSG
             model.name = "Modell";
             foreach (var t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gameObject.layer;
             animator = null;
-            hand = null;
+            hand = spellHand = null;
             legacy = model.GetComponentInChildren<Animation>(true);
             bodies = model.GetComponentsInChildren<Renderer>();
             SetVisible(shown);
@@ -182,6 +183,23 @@ namespace GSG
         }
 
         public void Squash() { squashT = 0f; }
+
+        float pausedSpeed = -1f;
+
+        /// <summary>Hit stop: the pose holds where it is until <see cref="Resume"/> (rigged figures; lab figures keep moving).</summary>
+        public void Pause()
+        {
+            if (pausedSpeed >= 0f || !animator) return;
+            pausedSpeed = animator.speed;
+            animator.speed = 0f;
+        }
+
+        public void Resume()
+        {
+            if (pausedSpeed < 0f) return;
+            if (animator) animator.speed = pausedSpeed;
+            pausedSpeed = -1f;
+        }
 
         public void SetVisible(bool on) { shown = on; foreach (var r in bodies) if (r) r.enabled = on; }
 

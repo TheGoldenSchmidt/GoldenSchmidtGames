@@ -6,12 +6,13 @@ using System.Linq;
 namespace GSG.Kombat
 {
     /// <summary>Held input of one fighter: stick (x right, y down as on every device) and the held block button.</summary>
-    public struct KombatInput { public double x, y; public bool ha; }
+    public struct KombatInput { public double x, y; public bool ha, hb; }
 
     /// <summary>A bot's wish for the next step (port of BotIntent).</summary>
-    public struct KombatIntent { public double x, y; public bool ha, pressA, pressB; public int command; }
+    public struct KombatIntent { public double x, y; public bool ha, hb, pressA, pressB; public int command; }
 
-    public sealed class KombatEvent { public int seq; public double at; public string kind, text; public string[] ids; }
+    public sealed class KombatImpact { public string by, move, cls; public double x, y; }
+    public sealed class KombatEvent { public int seq; public double at; public string kind, text; public string[] ids; public KombatImpact hit; }
 
     /// <summary>One hit: a circle relative to the feet (x along the facing), active from…to ms into the move.</summary>
     public sealed class KombatHit
@@ -110,9 +111,20 @@ namespace GSG.Kombat
 
         double Random() { rng = unchecked(rng * 1664525u + 1013904223u); return rng / 4294967296.0; }
 
-        void Emit(string kind, string text, params string[] ids)
+        static KombatImpact Impact(Kombatant by, Kombatant target, string move, string cls, double x, double y)
         {
-            events.Add(new KombatEvent { seq = ++eventSeq, at = time, kind = kind, text = text, ids = ids });
+            static double Cm(double v) => Math.Floor(v * 100 + .5) / 100;
+            return new KombatImpact {
+                by = by.id, move = move, cls = cls,
+                x = Cm(Math.Clamp(x, target.x - HalfW, target.x + HalfW)),
+                y = Cm(Math.Clamp(y, target.y, target.y + HurtHeight(target)))
+            };
+        }
+
+        void Emit(string kind, string text, params string[] ids) => Emit(kind, text, null, ids);
+        void Emit(string kind, string text, KombatImpact hit, params string[] ids)
+        {
+            events.Add(new KombatEvent { seq = ++eventSeq, at = time, kind = kind, text = text, ids = ids, hit = hit });
             if (events.Count > 64) events.RemoveAt(0);
         }
 
@@ -131,6 +143,13 @@ namespace GSG.Kombat
         static double Round(double v) => Math.Floor(v + .5);
 
         /// <summary>Stick to a relative direction (profile „Duell“: 1 forward, 2 back, 3 down, 4 up): the dominant axis wins, a light touch is neutral.</summary>
+        public static int AttackDirection(double x, double y, int face)
+        {
+            int dir = DirOf(x, y, face);
+            if (dir == 0 || !CombatKit.PlatformHigh(x, -Math.Abs(y))) return dir;
+            return (y < 0 ? 5 : 7) + (x * face < 0 ? 1 : 0);
+        }
+
         public static int DirOf(double x, double y, int face) => CombatKit.DuelDir(x, y, face);
 
         static Kombatant NewFighter(string id, int slot) => new Kombatant
@@ -289,12 +308,15 @@ namespace GSG.Kombat
                 var def = MoveOf(me.act); double t = now - me.actAt;
                 // Strings: the next button inside the chain window continues the move (also on whiff or block).
                 string next = def == null ? null : q.k == "a" ? def.nextA : q.k == "b" ? def.nextB : null;
-                if ((q.k == "a" || q.k == "b") && next != null && t >= def.nextFrom)
+                if (q.k == "attack" && def != null)
+                    next = def.nextA != null && def.nextB != null && AttackDirection(q.x, q.y, me.face) == 1
+                        ? def.nextB : def.nextA ?? def.nextB;
+                if (next != null && t >= def.nextFrom)
                 {
                     me.queue.RemoveAt(0); StartAct(me, next, now); continue;
                 }
                 // Specials and the super cancel a normal that connected.
-                bool cancel = (q.k == "sp" || q.k == "su") && def != null && !def.special && !def.air && me.act != "gThrow" && me.act != "sThrow" && me.landed + me.blocked > 0;
+                bool cancel = (q.k == "sp" || q.k == "sp2" || q.k == "su") && def != null && !def.special && !def.air && me.act != "gThrow" && me.act != "sThrow" && me.landed + me.blocked > 0;
                 if (me.act != "" && !cancel) return;
                 me.queue.RemoveAt(0);
                 if (cancel) EndAct(me);
@@ -304,6 +326,22 @@ namespace GSG.Kombat
 
         void StartPress(Kombatant me, Kombatant opp, KombatQueued q, int dir, double now)
         {
+            if (q.k == "jump")
+            {
+                if (me.ground && !me.guard) Jump(me, q.x);
+                return;
+            }
+            if (phase == "finish" && winner == me.id && phaseAt >= 0 && (q.k == "attack" || q.k == "sp2")
+                && TryFatality(me, opp, q.k == "attack" ? "a" : "b", now)) return;
+            if (q.k == "attack")
+            {
+                if (!me.ground && me.airUsed) return;
+                string slot = (me.ground ? AttackSlots : AirSlots)[AttackDirection(q.x, q.y, me.face)];
+                if (!me.ground) me.airUsed = true;
+                me.crouch = slot == "DS" || slot == "DT";
+                StartAct(me, SlotAct(me, slot), now);
+                return;
+            }
             if (q.k == "a" || q.k == "b")
             {
                 if (phase == "finish" && winner == me.id && phaseAt >= 0 && TryFatality(me, opp, q.k, now)) return;
@@ -345,6 +383,12 @@ namespace GSG.Kombat
             return true;
         }
 
+        static void Jump(Kombatant me, double x)
+        {
+            me.ground = false; me.vy = JumpVy; me.airUsed = false; me.crouch = false; me.guard = false;
+            me.vx = Math.Abs(x) > .3 ? Sign(x) * JumpVx : 0;
+        }
+
         void Breaker(Kombatant me, Kombatant opp, double now)
         {
             me.meter -= BreakerCost; me.stun = ""; me.combo = 0; me.vx = 0; StartAct(me, "breaker", now);
@@ -352,7 +396,7 @@ namespace GSG.Kombat
             // The attacker is knocked back and loses the rest of the string.
             EndAct(opp); opp.queue = new List<KombatQueued>();
             opp.vx = away * 9; opp.stun = "hit"; opp.stunUntil = now + 450;
-            Emit("breaker", "", me.id);
+            Emit("breaker", "", Impact(me, me, "breaker", "break", me.x, me.y + 1), me.id);
         }
 
         /// <summary>One sub-step of movement for a fighter during a fight phase.</summary>
@@ -405,12 +449,7 @@ namespace GSG.Kombat
                 }
                 else if (d?.step != null && CombatKit.InWindow(t, d.step[0], d.step[1])) me.vx = me.face * d.step[2];
                 else me.vx = Approach(me.vx, 0, Friction * h);
-                // Jump: stick up from a free stance.
-                if (Free(me) && controlled && !me.guard && input.y < -.55)
-                {
-                    me.ground = false; me.vy = JumpVy; me.airUsed = false; me.crouch = false; me.guard = false;
-                    me.vx = Math.Abs(input.x) > .3 ? Sign(input.x) * JumpVx : 0;
-                }
+                if (Free(me) && controlled && !me.guard && !input.hb && input.y < -.55) Jump(me, input.x);
             }
             // Rising uppercut.
             if (d?.rise != null && me.ground && t >= d.rise[0] && t < d.rise[0] + 30) { me.ground = false; me.vy = d.rise[1]; me.airUsed = true; }
@@ -485,7 +524,7 @@ namespace GSG.Kombat
         static double ScaleOf(int combo) => combo < 2 ? 1 : Math.Max(.5, 1 - (combo - 1) * .1);
 
         /// <summary>A hit box or projectile touching the opponent in this sub-step, with the attacker's move at that moment; without an attacker two projectiles cancelled.</summary>
-        sealed class Contact { public Kombatant by, o; public KombatHit h; public int dirX; public bool projectile; public string act = "", name; }
+        sealed class Contact { public Kombatant by, o; public KombatHit h; public int dirX; public bool projectile; public string act = "", name, shot; public double x, y; public KombatImpact impact; }
 
         /// <summary>Contacts of the current sub-step in canonical order: attackers by id, then projectiles by id.</summary>
         readonly List<Contact> contacts = new List<Contact>();
@@ -496,7 +535,7 @@ namespace GSG.Kombat
         /// </summary>
         void ResolveThrows(double now)
         {
-            List<(Kombatant me, Kombatant opp, double x, int face, string act)> grabs = null;
+            List<(Kombatant me, Kombatant opp, double x, int face, string act, KombatImpact hit)> grabs = null;
             foreach (int i in order)
             {
                 var me = players[i];
@@ -505,10 +544,11 @@ namespace GSG.Kombat
                 var opp = OpponentOf(me.id);
                 bool reach = Math.Abs(opp.x - me.x) <= ThrowRange && opp.ground && Math.Abs(opp.y - me.y) < .3;
                 if (reach && !Invulnerable(opp, now) && (opp.stun == "" || opp.stun == "block"))
-                    (grabs ??= new List<(Kombatant, Kombatant, double, int, string)>()).Add((me, opp, me.x, me.face, me.act));
+                    (grabs ??= new List<(Kombatant, Kombatant, double, int, string, KombatImpact)>()).Add(
+                        (me, opp, me.x, me.face, me.act, Impact(me, opp, me.act, "heavy", me.x, me.y + 1.15)));
             }
             if (grabs == null) return;
-            foreach (var (me, opp, x, face, act) in grabs)
+            foreach (var (me, opp, x, face, act, hit) in grabs)
             {
                 EndAct(opp); opp.queue = new List<KombatQueued>(); opp.guard = false; opp.crouch = false;
                 bool over = act == "gThrow";
@@ -517,7 +557,7 @@ namespace GSG.Kombat
                 Damage(me, opp, dmg, now, act);
                 opp.combo++;
                 opp.ground = false; opp.y = .05; opp.vy = over ? 7 : 6; opp.vx = (over ? -face : face) * (over ? 3 : 5); opp.stun = "air"; opp.juggle = 3;
-                Emit("throw", "", opp.id);
+                Emit("throw", "", hit, opp.id);
             }
             CheckKo(now);
         }
@@ -537,7 +577,7 @@ namespace GSG.Kombat
                     if (box.link && me.landed == 0) continue;
                     if (!Touches(o, me.x + me.face * box.x, me.y + box.y, box.r)) continue;
                     me.hitIds.Add(key);
-                    contacts.Add(new Contact { by = me, o = o, h = box, dirX = me.face, act = me.act, name = def.name });
+                    contacts.Add(new Contact { by = me, o = o, h = box, dirX = me.face, act = me.act, name = def.name, x = me.x + me.face * box.x, y = me.y + box.y });
                 }
             }
         }
@@ -557,7 +597,7 @@ namespace GSG.Kombat
                 if (o != null && owner != null && Fighting && !Invulnerable(o, now) && o.stun != "ko" && o.stun != "fatal" && !(phase == "finish" && o.stun != "dizzy") && Touches(o, shot.x, shot.y, def.r))
                 {
                     removed.Add(shot);
-                    contacts.Add(new Contact { by = owner, o = o, h = def.hit, dirX = Sign(shot.vx), projectile = true, act = owner.act });
+                    contacts.Add(new Contact { by = owner, o = o, h = def.hit, dirX = Sign(shot.vx), projectile = true, act = owner.act, shot = shot.kind, x = shot.x, y = shot.y });
                 }
             }
             shots = shots.Where(shot => !removed.Contains(shot)).ToList();
@@ -584,6 +624,9 @@ namespace GSG.Kombat
                     bool stands = !Ducking(o);
                     outcome[i] = o.guard && o.ground && (h.level == "high" || h.level == "mid" || (h.level == "low" && !stands) || (h.level == "over" && stands)) ? "block" : "hit";
                 }
+                var cls = outcome[i] == "parry" ? "parry" : outcome[i] == "block" ? "block"
+                    : outcome[i] == "finish" || h.launch != null || h.dmg >= 10 ? "heavy" : h.dmg <= 5 ? "light" : "medium";
+                c.impact = Impact(c.by, o, c.shot ?? c.act, cls, c.x, c.y);
             }
             // The attackers first: sliding back from a fighter at the wall, string counters.
             for (int i = 0; i < n; i++)
@@ -606,13 +649,13 @@ namespace GSG.Kombat
                     // Goldschild: catches the hit and counters a close attacker.
                     StartAct(o, "gKonter", now);
                     o.meter = Math.Min(MeterMax, o.meter + 5);
-                    Emit("parry", "", o.id);
+                    Emit("parry", "", c.impact, o.id);
                     if (!c.projectile)
                     {
                         EndAct(by); by.queue = new List<KombatQueued>();
                         Damage(o, by, 12, now); by.combo = 1;
                         by.ground = false; by.y = Math.Max(by.y, .05); by.vy = 9; by.vx = -dirX * 4; by.stun = "air"; by.juggle = 2;
-                        Emit("hit", "", by.id);
+                        Emit("hit", "", Impact(o, by, "gKonter", "heavy", o.x, o.y + 1.25), by.id);
                     }
                     continue;
                 }
@@ -622,7 +665,7 @@ namespace GSG.Kombat
                     o.stun = "air"; o.ground = false; o.y = .05; o.vy = 7; o.vx = dirX * 5; o.hurtAt = now; o.hp = 0;
                     finisher = "hit";
                     SetPhase("end", now);
-                    Emit("finished", "", by.id, o.id);
+                    Emit("finished", "", c.impact, by.id, o.id);
                     if (c.name != null && o.combo >= 3) Emit("combo", c.name, by.id);
                     return;
                 }
@@ -631,7 +674,7 @@ namespace GSG.Kombat
                     o.stun = "block"; o.stunUntil = now + h.block; o.vx = dirX * h.push * .7;
                     if (h.chip > 0) { double chip = Math.Max(1, Round(h.dmg * h.chip)); o.hp = Math.Max(1, o.hp - chip); o.hurtAt = now; }
                     o.meter = Math.Min(MeterMax, o.meter + 3); by.meter = Math.Min(MeterMax, by.meter + 2);
-                    Emit("block", "", o.id);
+                    Emit("block", "", c.impact, o.id);
                     continue;
                 }
                 double dmg = Math.Max(1, Round(h.dmg * ScaleOf(o.combo)));
@@ -649,7 +692,7 @@ namespace GSG.Kombat
                 {
                     o.stun = "hit"; o.stunUntil = now + h.stun; o.vx = dirX * h.push;
                 }
-                Emit(dmg >= 10 ? "bighit" : "hit", "", o.id);
+                Emit(dmg >= 10 ? "bighit" : "hit", "", c.impact, o.id);
                 if (c.name != null && o.combo >= 3) Emit("combo", c.name, by.id);
             }
             CheckKo(now);
@@ -737,7 +780,8 @@ namespace GSG.Kombat
                 if (phase == "select" && me.faction == "") { me.faction = value == CmdGarde ? "garde" : "schatten"; Emit("pick", "", me.id); }
                 return;
             }
-            string k = kind == "a" ? "a" : kind == "b" ? "b"
+            string k = kind == "a" ? (inputs[index].hb ? "attack" : "a") : kind == "b" ? "b"
+                : value == CmdJump ? "jump" : value == CmdSpecialV2 ? "sp2"
                 : value == CmdSpecial ? "sp" : value == CmdSuper ? "su" : value == CmdThrow ? "th" : value == CmdBlock ? "bl" : null;
             if (k == null || !Fighting || me.queue.Count >= CombatKit.PressMax) return;
             me.queue.Add(new KombatQueued { k = k, x = inputs[index].x, y = inputs[index].y, at = time });
@@ -764,7 +808,7 @@ namespace GSG.Kombat
         public void ApplyBot(int index, KombatIntent intent)
         {
             double n = Math.Max(1, Math.Sqrt(intent.x * intent.x + intent.y * intent.y));
-            inputs[index] = new KombatInput { x = intent.x / n, y = intent.y / n, ha = intent.ha };
+            inputs[index] = new KombatInput { x = intent.x / n, y = intent.y / n, ha = intent.ha, hb = intent.hb };
             if (intent.pressA) Press(index, "a");
             if (intent.pressB) Press(index, "b");
             if (intent.command != 0) Press(index, "n", intent.command);
@@ -775,6 +819,31 @@ namespace GSG.Kombat
 
         /// <summary>Port of botIntent (the room's bots see a public view with seed 0, so the faction pick uses ":0").</summary>
         public KombatIntent Bot(int index)
+        {
+            var intent = ChooseMove(index);
+            var me = players[index];
+            if (phase == "finish" && intent.pressB) return new KombatIntent { command = CmdSpecialV2 };
+            if (intent.command == CmdSpecial) { intent.command = CmdSpecialV2; return intent; }
+            if (intent.pressA || intent.pressB)
+            {
+                var def = MoveOf(me.act);
+                var attack = new KombatIntent { pressA = true, hb = true };
+                if (def != null && (def.nextA != null || def.nextB != null))
+                    attack.x = def.nextA != null && def.nextB != null && intent.pressB ? me.face : 0;
+                else if (intent.y == 1) attack.y = intent.pressB ? 1 : -1;
+                else if (intent.pressB)
+                {
+                    attack.x = intent.x != 0 ? intent.x : me.face;
+                    attack.y = intent.x != 0 ? -1 : 1;
+                }
+                else attack.x = intent.x;
+                return attack;
+            }
+            if (intent.y == -1) return new KombatIntent { command = CmdJump, x = intent.x };
+            return intent;
+        }
+
+        KombatIntent ChooseMove(int index)
         {
             var me = players[index]; var opp = OpponentOf(me.id);
             if (gone[index] || opp == null || done) return default;

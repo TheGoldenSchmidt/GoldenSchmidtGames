@@ -53,12 +53,17 @@ foreach (var trace in doc.RootElement.EnumerateArray())
         foreach (var input in step.GetProperty("inputs").EnumerateArray())
         {
             // As setMatchControl: the held input of a player first, then that player's taps.
-            sim.inputs[i] = new KombatInput { x = input[0].GetDouble(), y = input[1].GetDouble(), ha = input[2].GetBoolean() };
+            sim.inputs[i] = new KombatInput { x = input[0].GetDouble(), y = input[1].GetDouble(), ha = input[2].GetBoolean(), hb = input[3].GetBoolean() };
             foreach (var press in presses.Where(p => p[0].GetInt32() == i)) sim.Press(i, press[1].GetString(), press[2].GetInt32());
             i++;
         }
         sim.Advance();
         hits += sim.events.Count(e => e.kind == "hit" || e.kind == "bighit");
+        var contacts = sim.events.Where(e => e.hit != null).Select(e => new object[] { e.kind }.Concat(e.ids)
+            .Concat(new object[] { e.hit.by, e.hit.move, e.hit.cls, e.hit.x, e.hit.y })).ToArray();
+        var expectedContacts = step.GetProperty("contacts").GetRawText();
+        if (JsonSerializer.Serialize(contacts) != expectedContacts)
+            throw new InvalidOperationException($"{scenario} Schritt {n}: {JsonSerializer.Serialize(contacts)} statt {expectedContacts}");
         sim.events.Clear();
         string where = $"{scenario ?? string.Join("/", ids)}, Schritt {n} ({sim.time} ms, {sim.phase})";
         int k = 0;
@@ -150,4 +155,5 @@ foreach (uint seed in new uint[] { 1, 2, 3, 4 })
     while (!sim.done) sim.Advance();
     Check(sim.Standings()[0].id == "a", "Sieger vorn in der Wertung");
 }
+MotionTests.Run();
 Console.WriteLine("Alle C#-Prüfungen bestanden.");

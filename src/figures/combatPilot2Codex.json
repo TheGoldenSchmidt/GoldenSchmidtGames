@@ -1,0 +1,370 @@
+{
+  "note": "Erzeugt mit scripts/assets/build-combat-pilot.mjs --stage=2 --codex aus combat-codex-poses.mjs. Nicht von Hand ändern.",
+  "fps": 30,
+  "categories": [
+    "Bodenbewegung",
+    "Verteidigung",
+    "Tritte",
+    "Aufladen und Superschlag",
+    "Luft- und Plattformangriffe",
+    "Trefferreaktionen",
+    "Rundenende"
+  ],
+  "clips": [
+    {
+      "id": "roll",
+      "name": "Rolle",
+      "category": "Bodenbewegung",
+      "status": "neu",
+      "old": "roll",
+      "version": 2,
+      "ms": 533,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Schulter voran, länger eingerollt und tief abgefangen.",
+      "markers": {
+        "footUp": {
+          "ms": 67,
+          "phase": 0.125
+        },
+        "footDown": {
+          "ms": 400,
+          "phase": 0.75
+        },
+        "stable": {
+          "ms": 533,
+          "phase": 1
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 467,
+          "phase": 0.875
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "blockLowHit",
+      "name": "Tiefer Block-Aufprall",
+      "category": "Verteidigung",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 467,
+      "loop": false,
+      "start": "SHIELD_LOW",
+      "end": "SHIELD_LOW",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Der Unterarm fängt den Tritt, das hintere Knie gibt nach.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "peak": {
+          "ms": 167,
+          "phase": 0.357
+        },
+        "stable": {
+          "ms": 433,
+          "phase": 0.929
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 333,
+          "phase": 0.714
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "kickLow",
+      "name": "Tiefer Tritt",
+      "category": "Tritte",
+      "status": "neu",
+      "old": "kickLow",
+      "version": 2,
+      "ms": 633,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "legR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Tiefes Laden, Hüfte vor dem Schienbein, kurzer Schnitt nach unten.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.211
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.421
+          }
+        ],
+        "follow": {
+          "ms": 300,
+          "phase": 0.474
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.684
+        },
+        "footDown": {
+          "ms": 533,
+          "phase": 0.842
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 533,
+          "phase": 0.842
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.053
+        }
+      }
+    },
+    {
+      "id": "kickHigh",
+      "name": "Hoher Tritt",
+      "category": "Tritte",
+      "status": "neu",
+      "old": "kickHigh",
+      "version": 2,
+      "ms": 700,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "legL",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Gewicht auf das hintere Bein, hohes Knie, weiter Bogen und kontrolliertes Absetzen.",
+      "markers": {
+        "anticipation": {
+          "ms": 167,
+          "phase": 0.238
+        },
+        "contact": [
+          {
+            "ms": 300,
+            "phase": 0.429
+          }
+        ],
+        "follow": {
+          "ms": 333,
+          "phase": 0.476
+        },
+        "recovery": {
+          "ms": 467,
+          "phase": 0.667
+        },
+        "footDown": {
+          "ms": 600,
+          "phase": 0.857
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 600,
+          "phase": 0.857
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.048
+        }
+      }
+    },
+    {
+      "id": "superPunch",
+      "name": "Superschlag",
+      "category": "Aufladen und Superschlag",
+      "status": "verbessert",
+      "old": "superPunch",
+      "version": 2,
+      "ms": 767,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Tiefer Abdruck aus der Ladepose und ein langer Vorstoß mit gedecktem Rückzug.",
+      "markers": {
+        "anticipation": {
+          "ms": 200,
+          "phase": 0.261
+        },
+        "contact": [
+          {
+            "ms": 367,
+            "phase": 0.478
+          }
+        ],
+        "follow": {
+          "ms": 400,
+          "phase": 0.522
+        },
+        "recovery": {
+          "ms": 500,
+          "phase": 0.652
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 633,
+          "phase": 0.826
+        },
+        "in": {
+          "ms": 200,
+          "phase": 0.261
+        }
+      }
+    },
+    {
+      "id": "airSlam",
+      "name": "Luftschlag abwärts",
+      "category": "Luft- und Plattformangriffe",
+      "status": "verbessert",
+      "old": "airSlam",
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "AIR",
+      "end": "AIR",
+      "limb": "armR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Bogen aus dem Rücken, Hüfte klappt vor den Armen ein, Beine schwingen nach.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.235
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.471
+          }
+        ],
+        "follow": {
+          "ms": 300,
+          "phase": 0.529
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.765
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 433,
+          "phase": 0.765
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "knockdown",
+      "name": "Niederschlag",
+      "category": "Trefferreaktionen",
+      "status": "neu",
+      "old": "hit",
+      "version": 2,
+      "ms": 900,
+      "loop": false,
+      "start": "GUARD",
+      "end": "DOWN",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Brustkorb zuerst, Becken sackt nach, die Beine federn nach dem Aufprall aus.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "peak": {
+          "ms": 233,
+          "phase": 0.259
+        },
+        "ground": {
+          "ms": 433,
+          "phase": 0.481
+        },
+        "stable": {
+          "ms": 833,
+          "phase": 0.926
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 833,
+          "phase": 0.926
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "getUp",
+      "name": "Aufstehen",
+      "category": "Trefferreaktionen",
+      "status": "neu",
+      "old": "getUp",
+      "version": 2,
+      "ms": 600,
+      "loop": false,
+      "start": "DOWN",
+      "end": "GUARD",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Erst das linke Bein belasten, über die Knie vorrollen, rechts zurücktreten.",
+      "markers": {
+        "footDown": [
+          {
+            "ms": 200,
+            "phase": 0.333
+          },
+          {
+            "ms": 267,
+            "phase": 0.444
+          },
+          {
+            "ms": 500,
+            "phase": 0.833
+          }
+        ],
+        "stable": {
+          "ms": 567,
+          "phase": 0.944
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 500,
+          "phase": 0.833
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ],
+  "combos": []
+}

@@ -14,7 +14,7 @@
 .match-sound:focus-visible,.match-menu summary:focus-visible { outline:3px solid #ffe44e; outline-offset:2px; }
 .match-menu { position:relative; }
 .match-menu[open] summary { background:#ffe44e; color:#24133f; border-color:#24133f; }
-.match-menu__panel { position:absolute; right:0; top:52px; display:grid; gap:8px; width:min(250px, calc(100vw - 24px)); padding:12px; border-radius:16px; background:#24133ff5; border:2px solid #fff9ed33; box-shadow:0 12px 30px #000a; }
+.match-menu__panel { position:absolute; right:0; top:52px; display:grid; gap:8px; width:min(250px, calc(100vw - 24px)); max-height:calc(100vmin - 72px); overflow-y:auto; overscroll-behavior:contain; padding:12px; border-radius:16px; background:#24133ff5; border:2px solid #fff9ed33; box-shadow:0 12px 30px #000a; }
 .match-menu__panel p { margin:0; font-size:.75rem; line-height:1.35; color:#efe9ff; }
 .match-menu__panel button,.match-done__actions button { min-height:46px; padding:0 14px; border-radius:14px; border:2px solid #24133f; background:#ffe44e; color:#24133f; font-weight:900; box-shadow:0 3px 0 #120a22; touch-action:manipulation; }
 .match-menu__panel button.is-quiet,.match-done__actions button.is-quiet { background:#fff9ed; }
@@ -279,13 +279,79 @@ body:has(.match-game) { overflow:hidden; }
   .match-game:is(.match-game--schulterkampf,.match-game--schulterkampfvoll) .match-hud { padding:8px max(8px, env(safe-area-inset-bottom)) 0 max(8px, env(safe-area-inset-top)); }
   .match-game:is(.match-game--schulterkampf,.match-game--schulterkampfvoll) .match-controls { padding:12px max(12px, env(safe-area-inset-bottom)) 12px max(12px, env(safe-area-inset-top)); }
 }
+.fight-combos { display:grid; gap:8px; padding:4px; }
+.fight-combos strong { display:block; font-size:.85rem; color:#ffe44e; }
 .match-preview--schulterkampf, .match-preview--schulterkampfvoll { background:linear-gradient(#5fb7e8 0 55%, #67b94b 55% 62%, #7a5a3e 62% 80%, #2a7fb8 80%); color:#24133f; }
-.fight-pad { display:grid; grid-template-columns:auto auto; grid-template-rows:auto auto auto; gap:8px 10px; align-items:end; justify-items:center; }
-.fight-pad__small { grid-column:1 / span 2; display:flex; gap:10px; justify-content:flex-end; width:100%; }
-.fight-pad__small .match-action { width:64px; height:64px; }
-.fight-pad__small .match-action b { font-size:1.15rem; }
-.fight-pad__small .match-action span { font-size:.5rem; letter-spacing:-.02em; }
-.fight-pad > .match-action--pink { grid-column:1; grid-row:2; width:76px; height:76px; }
-.fight-pad > .match-action--cyan { grid-column:2; grid-row:2; width:70px; height:70px; }
-.fight-pad > .match-action--gold { grid-column:1 / span 2; grid-row:3; width:96px; height:96px; justify-self:end; }
-@media (max-height:360px) { .fight-pad { gap:6px 8px; } .fight-pad > .match-action--gold { width:82px; height:82px; } .fight-pad > .match-action--pink { width:66px; height:66px; } .fight-pad > .match-action--cyan { width:62px; height:62px; } .fight-pad__small .match-action { width:56px; height:56px; } .fight-pad__small .match-action span { font-size:.45rem; } }
+/* Fighting games (Super Schulterkampf, Golden Kombat): movement on the chosen side, actions opposite.
+   Sizes as in src/matches/fightControls.ts (FIGHT_LAYOUT) and Unity's Hud; every key ≥ 44 px. */
+.match-game:is(.match-game--schulterkampf,.match-game--schulterkampfvoll,.match-game--goldenkombat) { --fp-l:max(10px, env(safe-area-inset-left)); --fp-r:max(10px, env(safe-area-inset-right)); --fp-b:max(10px, env(safe-area-inset-bottom)); }
+@media (orientation:portrait) {
+  .match-game:is(.match-game--schulterkampf,.match-game--schulterkampfvoll,.match-game--goldenkombat) { --fp-l:max(10px, env(safe-area-inset-top)); --fp-r:max(10px, env(safe-area-inset-bottom)); --fp-b:10px; }
+}
+.match-controls > .fight-controls { position:absolute; inset:0; pointer-events:none;
+  --k:1; --main:calc(66px * var(--k)); --ring:max(44px, calc(50px * var(--k))); --extra:44px; --rad:calc(78px * var(--k)); --gap:calc(10px * var(--k));
+  --c:calc(var(--main) / 2); --stick:calc(88px * var(--k)); --dpad:calc(132px * var(--k)); --pad-h:var(--stick); }
+.match-controls > .fight-controls--s { --k:.85; }
+.match-controls > .fight-controls--l { --k:1.2; }
+.match-controls > .fight-controls[data-pad="dpad"] { --pad-h:var(--dpad); }
+.fight-arc { opacity:var(--fight-opacity); }
+.fight-arc > * { position:absolute; right:calc(var(--fp-r) + var(--arc-x, 0px)); margin:0; pointer-events:auto; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.fight-arc .match-action, .fight-arc .gk-btn { box-shadow:0 3px 0 #24133f; border-width:2px; }
+.fight-arc .match-action span, .fight-arc .gk-btn span { font-size:.52rem; letter-spacing:-.01em; text-transform:none; }
+.fight-arc .match-action b { font-size:1.05rem; }
+.fight-controls[data-move-side="right"] .fight-arc > * { left:calc(var(--fp-l) + var(--arc-x, 0px)); right:auto; }
+.fight-slot--main { bottom:var(--fp-b); width:var(--main); height:var(--main); }
+.fight-arc .fight-slot--main span { font-size:.62rem; }
+.fight-arc .match-action.fight-slot--main b { font-size:1.35rem; }
+.fight-slot--left, .fight-slot--diag, .fight-slot--up { width:var(--ring); height:var(--ring); }
+.fight-slot--left { --arc-x:calc(var(--c) + var(--rad) - var(--ring) / 2); bottom:calc(var(--fp-b) + var(--c) - var(--ring) / 2); }
+.fight-slot--diag { --arc-x:calc(var(--c) + var(--rad) * .7071 - var(--ring) / 2); bottom:calc(var(--fp-b) + var(--c) + var(--rad) * .7071 - var(--ring) / 2); }
+.fight-slot--up { --arc-x:calc(var(--c) - var(--ring) / 2); bottom:calc(var(--fp-b) + var(--c) + var(--rad) - var(--ring) / 2); }
+.fight-slot--edge-up, .fight-slot--edge-left { width:var(--extra); height:var(--extra); }
+.fight-arc .fight-slot--edge-up span, .fight-arc .fight-slot--edge-left span { font-size:.48rem; }
+.fight-arc .match-action.fight-slot--edge-up b, .fight-arc .match-action.fight-slot--edge-left b { font-size:.95rem; }
+.fight-slot--edge-up { --arc-x:calc(var(--c) - var(--extra) / 2); bottom:calc(var(--fp-b) + var(--c) + var(--rad) + var(--ring) / 2 + var(--gap)); }
+.fight-slot--edge-left { --arc-x:calc(var(--c) + var(--rad) + var(--ring) / 2 + var(--gap)); bottom:calc(var(--fp-b) + var(--c) - var(--extra) / 2); }
+/* The joystick follows the thumb in its own zone. Right-handed movement never inverts its axes. */
+.fight-stick-zone { position:absolute; left:0; bottom:0; width:46%; height:72%; pointer-events:auto; touch-action:none; }
+.fight-stick { position:absolute; left:calc(var(--fp-l) + var(--stick) / 2); bottom:calc(var(--fp-b) + var(--stick) / 2); width:var(--stick); height:var(--stick); margin:calc(var(--stick) / -2);
+  border-radius:50%; border:2px solid #fff9ed99; background:#1f1c5459; opacity:calc(.7 * var(--fight-opacity)); pointer-events:none; }
+.fight-controls[data-move-side="right"] .fight-stick-zone { left:auto; right:0; }
+.fight-controls[data-move-side="right"] .fight-stick:not(.is-active) { left:auto; right:calc(var(--fp-r) + var(--stick) / 2); }
+.fight-stick.is-active { opacity:1; margin:calc(var(--stick) / -2) 0 0 calc(var(--stick) / -2); }
+.fight-stick__neutral { position:absolute; left:50%; top:50%; width:calc(var(--neutral) * 100%); height:calc(var(--neutral) * 100%); transform:translate(-50%, -50%); border-radius:50%; border:1.5px dashed #fff9ed66; }
+.fight-stick i { position:absolute; left:50%; top:50%; width:calc(38px * var(--k)); height:calc(38px * var(--k)); border-radius:50%; background:#ffe44e; border:2px solid #24133f; box-shadow:0 2px 0 #24133f;
+  transform:translate(calc(-50% + var(--kx, 0) * var(--stick) / 2), calc(-50% + var(--ky, 0) * var(--stick) / 2)); }
+.fight-stick-zone.is-disabled .fight-stick { opacity:.35; }
+/* Direction keys: a fixed cross at the movement edge; the lit arms show the direction (diagonals light two). */
+.fight-controls[data-move-side="right"] .fight-dpad { left:auto; right:var(--fp-r); }
+.fight-dpad { position:absolute; opacity:var(--fight-opacity); left:var(--fp-l); bottom:var(--fp-b); width:var(--dpad); height:var(--dpad); pointer-events:auto; touch-action:none; border-radius:50%; }
+.fight-dpad::before, .fight-dpad::after { content:""; position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); border-radius:10px; background:#1f1c54b3; border:2px solid #fff9ed80; }
+.fight-dpad::before { width:calc(var(--dpad) / 3); height:100%; }
+.fight-dpad::after { width:100%; height:calc(var(--dpad) / 3); }
+.fight-dpad__arm { position:absolute; z-index:1; width:calc(var(--dpad) / 3); height:calc(var(--dpad) / 3); display:grid; place-items:center; }
+.fight-dpad__arm::before { content:""; width:0; height:0; border:calc(7px * var(--k)) solid transparent; border-bottom:calc(11px * var(--k)) solid #fff9edcc; transform:translateY(-25%); }
+.fight-dpad__arm--up { left:calc(var(--dpad) / 3); top:0; }
+.fight-dpad__arm--right { right:0; top:calc(var(--dpad) / 3); rotate:90deg; }
+.fight-dpad__arm--down { left:calc(var(--dpad) / 3); bottom:0; rotate:180deg; }
+.fight-dpad__arm--left { left:0; top:calc(var(--dpad) / 3); rotate:-90deg; }
+.fight-dpad__arm.is-on { background:#ffe44ee6; border-radius:10px; }
+.fight-dpad__arm.is-on::before { border-bottom-color:#24133f; }
+.fight-dpad.is-disabled { opacity:.4; }
+/* Control settings: account dialog and the fighting games' HUD menu. */
+.fight-settings { display:grid; gap:10px; }
+.fight-settings__row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.fight-settings__row > span { flex:1 0 100%; font-size:.8rem; font-weight:700; }
+.fight-settings .iw-chip--light[aria-pressed="true"] { background:linear-gradient(#ffd777, #f1aa4c); }
+.fight-settings--compact { padding-bottom:10px; border-bottom:1px solid #fff9ed33; }
+.fight-settings--compact .fight-settings__row > span { font-size:.72rem; color:#efe9ff; }
+.fight-settings--compact .fight-settings__row button { flex:1 1 0; min-width:0; padding:0 6px; font-size:.72rem; letter-spacing:-.01em; }
+/* Fight training (developers): the HUD menu scrolls on short landscape screens. */
+.fight-training-menu { display:grid; gap:8px; }
+.fight-training-menu__grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; }
+.fight-training-menu__grid--four { grid-template-columns:repeat(4, minmax(0, 1fr)); }
+.match-menu__panel .fight-training-menu button { min-width:44px; padding:0 8px; font-size:.8rem; }
+.match-menu__panel .fight-training-menu button[aria-pressed="true"] { outline:2px solid #fff9ed; outline-offset:1px; }
+/* Training view over Unity: the rules' data panel (Unity draws the fighters, so no boxes); touches pass through. */
+.match-unity-overlay { position:absolute; left:50%; top:calc(var(--match-top) + 40px); transform:translateX(-50%); z-index:1; max-width:calc(100% - 24px); pointer-events:none; }
+.fight-training-data { margin:0; padding:5px 8px; border-radius:8px; background:#120a22c7; color:#fff9ed; font:600 10.5px/1.4 ui-monospace, Menlo, monospace; white-space:pre; overflow:hidden; text-overflow:ellipsis; }

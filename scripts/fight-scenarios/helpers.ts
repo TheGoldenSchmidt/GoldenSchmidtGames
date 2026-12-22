@@ -4,7 +4,7 @@ import type { Cue, Held, Run } from "./runner";
 
 /** Whole stick positions as the devices send them (y points down); holding one replaces the previous direction. */
 export const UP: Partial<Held> = { x: 0, y: -1 }, DOWN: Partial<Held> = { x: 0, y: 1 }, RIGHT: Partial<Held> = { x: 1, y: 0 }, LEFT: Partial<Held> = { x: -1, y: 0 };
-export const UP_RIGHT: Partial<Held> = { x: .7, y: -.7 }, NEUTRAL: Partial<Held> = { x: 0, y: 0 };
+export const UP_RIGHT: Partial<Held> = { x: .7, y: -.7 }, UP_LEFT: Partial<Held> = { x: -.7, y: -.7 }, NEUTRAL: Partial<Held> = { x: 0, y: 0 };
 
 export const hold = (t: number, p: number, values: Partial<Held>): Cue => ({ t, p, hold: values });
 export const tapA = (t: number, p: number, dir?: Partial<Held>): Cue => ({ t, p, tap: { a: 1 }, dir });

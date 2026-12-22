@@ -5,7 +5,8 @@
  * a planted fault. Then the contact markers the animations use (gaps listed for K11).
  */
 import assert from "node:assert/strict";
-import { moves as fightMotion } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
+import { clips } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
+import { moves as fightMotion, items } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
 import { FIGHT_TABLES, contactGaps, fightDataProblems, goldenKombatMoves, schulterkampfMoves, type FightTables } from "../shared/matches/combat/catalog";
 import { MOVES as GK_MOVES } from "../shared/matches/goldenKombat";
 import { MOVES as SK_MOVES } from "../shared/matches/schulterkampf";
@@ -24,6 +25,8 @@ const planted: [string, (t: Loose) => void, RegExp][] = [
   ["nicht endlich", t => { t.sk.SK.gravity = NaN; }, /SK\.gravity ist nicht endlich/],
   ["Gegenstand ohne Namen", t => { delete t.sk.ITEM_NAMES.potion; }, /Gegenstände: Namen/],
   ["neues Feld", t => { t.sk.MOVES.jab3.armor = 1; }, /jab3: Feld armor fehlt im gemeinsamen Schema/],
+  ["Zug ohne Trefferklasse", t => { delete t.sk.MOVES.jab3.weight; }, /Schulterkampf jab3: Trefferklasse/],
+  ["unbekannte Trefferklasse", t => { t.sk.SHOTS.bullet.weight = "mega"; }, /Schulterkampf Geschoss bullet: Trefferklasse/],
   ["Radius", t => { t.gk.MOVES.gS1.hits[0].r = 0; }, /Golden Kombat gS1 Treffer 0: Radius/],
   ["Schaden", t => { t.gk.MOVES.sT1.hits[0].dmg = 0; }, /Golden Kombat sT1 Treffer 0: Schaden/],
   ["Folgetreffer überlappt", t => { t.gk.MOVES.gSuper.hits[1].from = 250; }, /gSuper Treffer 1: Folgetreffer beginnt/],
@@ -52,9 +55,15 @@ assert.deepEqual(gk.gSturz.rise, { at: 110, vy: 10 });
 assert.deepEqual(gk.gK3.step, { from: 40, to: 200, vx: 2 });
 
 // Contact markers: web view and Unity put the hit pose on the same mark (FightMotion.json).
-const gaps = contactGaps(fightMotion);
+const gaps = contactGaps(fightMotion.map(m => ({ ...m, ...clips.find(c => c.id === m.clip) })));
 assert.deepEqual(gaps.problems, [], "ungültige Kontaktmarken");
-// Known gap (K11): the sword attacks show their hit pose without an own marker; Golden Kombat has none yet.
+// The web renderer still uses the original item animations. Unity samples explicit weapon excerpts.
+const unity = contactGaps([
+  ...fightMotion.map(m => ({ ...m, ...clips.find(c => c.id === m.clip) })),
+  ...items.filter(m => m.frames && m.contact != null).map(m => ({ act: m.act, start: m.first! / m.frames!, peak: m.contact! / m.frames! }))
+]);
+assert.deepEqual(unity.problems, [], "ungültige Waffenmarken");
+assert.deepEqual(unity.schulterkampf, [], "Kontaktmarken in Unity");
 assert.deepEqual(gaps.schulterkampf, ["sword1", "sword2", "sword3", "swordUp", "swordDash", "swordAir", "swordAirDown"], "Lückenliste Schulterkampf geändert: Marken ergänzen oder Liste nachführen");
 
-console.log(`Kampfdaten erfolgreich: ${Object.keys(sk).length} Schulterkampf- und ${Object.keys(gk).length} Golden-Kombat-Züge im gemeinsamen Schema (Fenster, Ketten, Folgetreffer, Belegung, Fatalitys, Zugliste); ${planted.length} eingebaute Fehler erkannt; Kontaktmarken fehlen für ${gaps.schulterkampf.length} Schulterkampf-Angriffe (Schwert) und alle ${gaps.goldenkombat.length} Golden-Kombat-Angriffe (K11).`);
+console.log(`Kampfdaten erfolgreich: ${Object.keys(sk).length} Schulterkampf- und ${Object.keys(gk).length} Golden-Kombat-Züge im gemeinsamen Schema (Fenster, Ketten, Folgetreffer, Belegung, Fatalitys, Zugliste); ${planted.length} eingebaute Fehler erkannt; Unity mit allen Schulterkampf-Marken. In der bisherigen Web-Zuordnung fehlen Marken für ${gaps.schulterkampf.length} Schulterkampf-Angriffe (Schwert) und alle ${gaps.goldenkombat.length} Golden-Kombat-Angriffe (K11).`);

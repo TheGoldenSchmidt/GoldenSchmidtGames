@@ -13,8 +13,9 @@ Installierbare Smartphone-PWA für eine Freundesrunde: lokale Tischspiele, Brett
 | Schlag den GoldenSchmidt | Wettbewerb mit einmaligen verdeckten Einsätzen |
 | Super Schulterkampf | Plattformkampf mit drei Leben auf getrennten Handys (quer gehalten); [offline gegen 1–5 Bots](docs/minigames/kampfanimationen.md#offline-gegen-bots) unter **Lokal spielen**, als kurze Fassung auch im Minispiel-Pool |
 | Golden Kombat | Kampfspiel 1 gegen 1 auf getrennten Handys (quer gehalten): zwei Fraktionen mit eigenen Kombos, Spezialangriffen und Fatality; allein gegen 1 Bot ([Regeln](docs/minigames/konzept.md#gültige-regeln-je-spiel)) |
-| Unity-Minispiele | Unity-Fassungen gegen Bots unter **Lokal spielen → Unity-Minispiele**; Tank Trouble, Super Schulterkampf und Golden Kombat laufen zusätzlich mit Unity-Darstellung und Ansichtswahl als normales Minispiel in Räumen; Internet beim ersten Start ([Liste und Stand](UnityGames.md)) |
+| Unity-Minispiele | Für Entwickler und Admins: Unity-Fassungen gegen Bots unter **Lokal spielen → Unity-Minispiele**; Tank Trouble, Super Schulterkampf und Golden Kombat laufen zusätzlich mit Unity-Darstellung und Ansichtswahl als normales Minispiel in Räumen; Internet beim ersten Start ([Liste und Stand](UnityGames.md)) |
 | Proberaum | Lokale Übungsinsel für Entwickler und Admins im selben Untermenü; Verbindung zum Öffnen erforderlich |
+| Kampftraining | Für Entwickler und Admins im selben Untermenü: Super Schulterkampf oder Golden Kombat gegen einen Trainingspartner, in Unity mit Figuren, Animationen und Trefferdaten oder im Web mit Trefferbild (auch offline) ([Kurzanleitung](docs/minigames/geraetetest.md#schwerpunkte)) |
 | Figurengalerie | Für Entwickler und Admins: Tipp auf die Schatztruhe im Startbild zeigt alle animierten Figuren mit ihren Animationen ([Details](docs/minigames/figuren-rigged.md#figurengalerie)) |
 | Rich’s Universe | Eigener Bereich für lokale Experimente |
 
@@ -46,6 +47,19 @@ Client: `http://localhost:5173`; Server: `http://localhost:3001`.
 Produktion: `npm run build`, danach `npm start`.
 Zwischenstände gemeinsam auf Handys prüfen, bevor sie nach `main` kommen: [separate Testadresse einrichten](DEPLOYMENT.md#zwischenstände-testen-ohne-main).
 Für Browserprüfungen einmal `npx playwright install chromium`; Standardprojekt ist `phone`. Prüfungen und Build-Reihenfolge: [AGENTS.md](AGENTS.md#passende-prüfungen).
+
+## Dateigröße und Builds
+
+`node scripts/check-repo-size.mjs` prüft den Git-Index nach `git add` und läuft auch
+vor `npm run test:rules`. Über 10 MiB pro Datei oder 200 MiB insgesamt gibt es einen
+Hinweis. Die Prüfung meldet fehlende oder überzählige WebGL-Build-Dateien und
+versehentlich vorgemerkte lokale Player als Fehler. Die gemeldete Größe umfasst
+den vorgesehenen Dateistand ohne Git-Historie.
+
+Nur den [aktiven WebGL-Build](UnityGames.md) unter `public/unity/spiele/` halten.
+Lokale Windows-Player und Testpakete in `unity/GoldenSchmidtUnity/Builds/Console/`
+ablegen. Die [Quellen der Figuren](docs/minigames/figuren-rigged.md) lassen sich
+bei Bedarf separat archivieren.
 
 ## Mitarbeiten
 

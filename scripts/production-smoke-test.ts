@@ -54,6 +54,13 @@ try {
     assert.ok(workerSource.includes(`models/${file}`),`Figurendatei ${file} muss im PWA-Cache liegen`);
     const response=await fetch(`${origin}/models/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>500);
   }
+  for (const pack of ["fight_anims", "max_fight"]) {
+    const file = workerSource.match(new RegExp("assets/" + pack + "-[A-Za-z0-9_-]+[.]glb"))?.[0];
+    assert.ok(file, pack + " fehlt im PWA-Cache");
+    const response = await fetch(origin + "/" + file);
+    assert.equal(response.status, 200);
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString("ascii", 0, 4), "glTF");
+  }
   // Only the lab variants stay outside the precache. Both combat packs ship with the game.
   for(const folder of ["models/lab/","models/tex/lab/","characters/lab/"])assert.ok(!workerSource.includes(folder),`${folder} gehört nicht in den PWA-Cache`);
   for(const file of ["models/lab/max_hornhelm.claude.glb","models/lab/max_hornhelm.quaternius.glb","models/lab/max_claude.glb","models/tex/lab/max_claude.png","characters/lab/lab_max_claude.png","models/lab/max_claude_q.glb","models/tex/lab/max_claude_q.png","characters/lab/lab_max_q.png","models/lab/mili.glb","models/lab/mili.quaternius.glb","characters/lab/lab_mili.png"]){const response=await fetch(`${origin}/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>100);}

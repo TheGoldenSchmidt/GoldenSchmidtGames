@@ -5,6 +5,7 @@
  */
 import * as gkRules from "../goldenKombat";
 import * as skRules from "../schulterkampf";
+import { HIT_CLASSES } from "./feedback";
 import type { CombatHit, CombatMove, MoveId } from "./moves";
 
 /** The tables as the modules define them. Tests pass broken copies to prove that the checks find faults. */
@@ -18,7 +19,7 @@ export const FIGHT_TABLES: FightTables = {
 };
 
 /** Fields the common schema takes over; a new field in a module table is reported until it is added there. */
-const SK_FIELDS = ["ms", "hits", "air", "charged", "chain", "chainFrom", "step", "inv"];
+const SK_FIELDS = ["ms", "hits", "air", "charged", "chain", "chainFrom", "finish", "step", "inv", "weight"];
 const SK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "base", "grow", "angle", "radial"];
 const GK_FIELDS = ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise"];
 const GK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "level", "stun", "block", "push", "launch", "chip", "link"];
@@ -28,10 +29,12 @@ export function schulterkampfMoves(moves: FightTables["sk"]["MOVES"] = skRules.M
   return Object.fromEntries(Object.entries(moves).map(([id, d]): [MoveId, CombatMove] => [id, {
     id, ms: d.ms, hits: d.hits ?? [],
     ...(d.chain ? { next: { a: d.chain, from: d.chainFrom ?? NaN } } : {}),
+    ...(d.finish ? { finish: d.finish } : {}),
     ...(d.step ? { step: d.step } : {}),
     ...(d.inv ? { inv: d.inv } : {}),
     ...(d.air ? { air: true } : {}),
-    ...(d.charged ? { charged: true } : {})
+    ...(d.charged ? { charged: true } : {}),
+    ...(d.weight ? { weight: d.weight } : {})
   }]));
 }
 
@@ -79,6 +82,10 @@ function moveProblems(game: string, moves: Record<MoveId, CombatMove>, out: stri
       for (const next of [m.next.a, m.next.b]) if (next !== undefined) check(next in moves, `${m.id} → ${next}: Folgezug fehlt`);
       check(m.next.from >= 0 && m.next.from < m.ms, `${m.id}: Kettenfenster`);
     }
+    if (m.finish) {
+      check(m.next, `${m.id}: Abschluss ohne Kettenfenster`);
+      for (const [dir, next] of Object.entries(m.finish)) check(next in moves && !moves[next].air, `${m.id} → ${next} (${dir}): Abschluss fehlt oder ist ein Luftzug`);
+    }
     if (m.step) span(`${m.id} Schritt`, m.step.from, m.step.to, m.ms);
     if (m.inv) span(`${m.id} Unverwundbarkeit`, m.inv[0], m.inv[1], m.ms);
     if (m.rise) check(m.rise.at >= 0 && m.rise.at < m.ms, `${m.id}: Steigen`);
@@ -102,6 +109,10 @@ export function fightDataProblems(tables: FightTables = FIGHT_TABLES): string[] 
     d.hits?.forEach((h, i) => unknownFields("Schulterkampf", `${act} Treffer ${i}`, h, SK_HIT_FIELDS, out));
   }
   moveProblems("Schulterkampf", schulterkampfMoves(sk.MOVES), out);
+  // Feedback classes: every move with hits and every projectile names a weight the views know.
+  const weight = (where: string, w: string | undefined) => { if (!w || !HIT_CLASSES.slice(0, 3).includes(w as never)) out.push(`Schulterkampf ${where}: Trefferklasse (light, medium, heavy) fehlt`); };
+  for (const [act, d] of Object.entries(sk.MOVES)) if (d.hits?.length || d.weight) weight(act, d.weight);
+  for (const [kind, d] of Object.entries(sk.SHOTS)) weight(`Geschoss ${kind}`, (d as { weight?: string }).weight);
   const kinds = [...sk.ITEM_KINDS].sort().join();
   for (const [name, table] of [["Namen", sk.ITEM_NAMES], ["Munition", sk.ITEM_AMMO], ["Häufigkeit", sk.ITEM_WEIGHT]] as const)
     if (Object.keys(table).sort().join() !== kinds) out.push(`Schulterkampf Gegenstände: ${name} passen nicht zu ITEM_KINDS`);

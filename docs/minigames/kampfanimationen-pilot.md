@@ -1,21 +1,64 @@
 # Kampfanimationen-Pilot
 
-**Prototyp zur visuellen Abnahme, noch nicht im Spiel.** 21 Clips und zwei Kombos für beide Skelettfamilien. Die bisherigen Kampfpakete ([Kampfanimationen](kampfanimationen.md)) bleiben unverändert und dienen als Vergleich. Kein Spiel, keine Kampfregel und kein Unity-Build lädt die Pilotdateien.
+**Im Spiel seit dem gemeinsamen Unity-Build U2d.** Super Schulterkampf nutzt die Auswahl auch in der Webansicht. Golden Kombat verwendet sie in Unity. Zwei Stufen mit je 21 Clips für beide Skelettfamilien:
+- **Stufe 1:** Angriffe, Deckung und Treffer, dazu zwei Kombos.
+- **[Stufe 2](#stufe-2-bewegung-abwehr-reaktionen):** Bewegung, tiefe Abwehr, Tritte, Aufladen, Plattformangriffe, Niederschlag und Rundenende, dazu zwei Folgen.
+
+Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Die Spielansichten verwenden gemeinsame Kampfpakete.
+
+**Abnahme:** TheGoldenSchmidt hat beide Stufen zur Übernahme ins Spiel freigegeben; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
 
 ## Vorschau öffnen
 
 Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Pilotdateien laden erst dort.
 
+- **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1* oder *Stufe 2*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl.
 - **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt).
 - **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
-- **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1× und ¼×.
+- **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1×, 80 % und ¼×.
 - **Kamera:** standardmäßig die Spielperspektive von der Seite, außerdem Gegenseite, schräg und vorne.
 - **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos, das bei jedem Kontakt reagiert und zurückrutscht. Effekte, Kamerawackeln und Trefferstopp gibt es bewusst nicht.
-- **Bewertung:** Für jeden Clip und jede Kombo eine Note von 1 bis 5 und eine Anmerkung. Beides wird nur auf dem Gerät gespeichert. *Bewertungen kopieren* legt eine Markdown-Tabelle in die Zwischenablage.
+- **Bewertung:** Für jeden Clip und jede Kombo oder Folge eine Note von 1 bis 5 und eine Anmerkung, getrennt je Stufe. Beides wird nur auf dem Gerät gespeichert. *Bewertungen kopieren* legt eine Markdown-Tabelle der gewählten Stufe in die Zwischenablage.
 
 Lokal: `npm ci`, `npm run build`, dann den Server mit einem eigenen `GSG_ADMIN_INVITE` starten (siehe [Deployment](../../DEPLOYMENT.md#einrichtung-durch-den-betreiber)) und mit dem Betreiberkonto anmelden.
 
-## Übersicht
+## Codex-Varianten beider Stufen
+
+Unter **Ansicht → Fassungen → Codex-Varianten** stehen neun Angriffe der ersten und acht Bewegungen der zweiten Stufe bereit. **Spiel & Pilot** enthält weiter alle Originale. Der Viewer lädt die zusätzlichen GLBs erst auf Wunsch. Der Spielablauf bleibt unverändert.
+
+- **Beide** zeigt den Pilot oben oder links und Codex unten oder rechts. Marken und Daten folgen Codex, bei Einzelansicht der jeweiligen Fassung. Beide haben dieselbe Kamera. Für Kombos und Folgen lässt sich die komplette Szene einschließlich Ziel zwischen Pilot und Codex umschalten. Unveränderte Schritte stammen immer aus dem Pilot.
+- Für die Tempofrage zuerst **Gleicher Start** bei **1×** ansehen. Danach bei **80 %** wiederholen. Die Wiedergabe dauert dann ein Viertel länger. **Gleiche Phase** gleicht die Gesamtdauern an, um die Posen zu vergleichen. Die Kontaktzeitpunkte können trotzdem auseinanderliegen.
+- Bei **Beide** im Abschnitt **Bewertung** die Fassung wählen und eine Note geben. Die Einzelansicht bewertet die gewählte Fassung. Notizen und Noten sind je Fassung getrennt. Bestehende Pilotnoten bleiben unter ihrem bisherigen Schlüssel. **Bewertungen kopieren** exportiert je Stufe beide Fassungen mit dem Tempo zum Zeitpunkt der Notenvergabe. Ältere Bewertungen ohne Tempo tragen einen Strich.
+
+### Vergleich der Bewegungen
+
+Angaben in Millisekunden ab Bild 0 bei 1×. Die Marke meint den Treffer, soweit keine andere angegeben ist. Die Noten sind eine Einschätzung der **Pilotfassung** durch Codex. Sie werden im Viewer nicht vorgegeben. Die restlichen 13 Clips der zweiten Stufe erhielten jeweils eine 4. Die Auswahl der ersten Stufe dient dem Kraftvergleich vom Jab bis zum Rundtritt.
+
+| Stufe | Clip | Pilotnote | Dauer Pilot → Codex | Marke Pilot → Codex | Beobachtung und Ansatz der Variante |
+| --- | --- | ---: | ---: | --- | --- |
+| 2 | `roll` | 3 | 433 → 533 | Aufsetzen 333 → 400 | Die Beine öffnen früh. Die Schultern führen die Rolle, die Knie bleiben länger angezogen. |
+| 2 | `blockLowHit` | 3 | 400 → 467 | Maximum 67 → 167 | Der Rumpf reagiert kaum. Der Unterarm weicht seitlich am Knie vorbei, das hintere Bein gibt nach. |
+| 2 | `kickLow` | 3 | 567 → 633 | 233 → 267 | Das Bein eilt der Hüfte voraus. Aus tieferer Stellung dreht das Becken vor dem Schienbein ein. |
+| 2 | `kickHigh` | 3 | 600 → 700 | 267 → 300 | Der Fuß erreicht die Höhe sehr plötzlich. Das Knie führt den Bogen an, das Standbein übernimmt früher das Gewicht. |
+| 2 | `superPunch` | 3 | 700 → 767 | 333 → 367 | Die Faust startet mit dem Rumpf. Die hintere Ferse hebt sich jetzt, während die Faust noch zurückbleibt. |
+| 2 | `airSlam` | 3 | 500 → 567 | 233 → 267 | Der Armzug dominiert. Der Rumpf klappt zuerst ein und die Beine schwingen nach. |
+| 2 | `knockdown` | 3 | 800 → 900 | Boden 433 → 433 | Der Körper kippt als Einheit. Erst weicht die Brust zurück, dann sinkt das Becken, die Beine federn aus. |
+| 2 | `getUp` | 2 | 500 → 600 | Stabil 467 → 567 | Der Stützfuß rutscht in der Hocke. Links früher aufsetzen, rechts anheben und zurücktreten. |
+| 1 | `punch` | 4 | 400 → 433 | 133 → 133 | Als leichter Vergleich behält der Jab seinen schnellen Kontakt. Die Schulter schiebt vor, die Hand kehrt gedeckt zurück. |
+| 1 | `cross` | 3 | 533 → 567 | 200 → 167 | Arm und Hüfte strecken sich gleichzeitig. Das hintere Bein setzt früher an, die Faust folgt. |
+| 1 | `hook` | 4 | 567 → 633 | 200 → 200 | Der seitliche Bogen ist knapp. Das Gewicht geht vor der Drehung tiefer über das vordere Knie. |
+| 1 | `uppercut` | 3 | 667 → 700 | 267 → 233 | Der Ellenbogen führt fast allein. Die Beine beugen sich tiefer und treiben die Schulter hoch. |
+| 1 | `kickFront` | 3 | 633 → 733 | 167 → 233 | Der Fuß schnellt sehr früh vor. Das Knie hebt sich vor dem Hüftstoß und klappt beim Rückzug wieder ein. |
+| 1 | `roundhouseKick` | 3 | 833 → 933 | 300 → 367 | Das Knie streckt sich fast in einem Bild. Eine Zwischenpose trennt Knieführung und Streckung. |
+| 1 | `shoulder` | 3 | 600 → 667 | 233 → 267 | Der Vorstoß kommt abrupt. Der Abdruck des Hinterfußes schiebt die Schulter über das vordere Knie. |
+| 1 | `jumpKick` | 3 | 467 → 533 | 167 → 233 | Das Bein zieht sich früh wieder ein. Hüftstoß und Gegenbein bleiben länger unterscheidbar. |
+| 1 | `airPunch` | 3 | 400 → 500 | 167 → 267 | Die Faust wirkt isoliert. Der Rumpf holt aus, das hintere Bein gleicht die Drehung aus. |
+
+Die Varianten sind ein bis drei Bilder länger (rund 33 bis 100 ms). Bei der Geraden und beim Aufwärtshaken fällt der Kontakt trotzdem ein Bild früher und damit in das jeweilige Trefferfenster von Super Schulterkampf. Der Jab bleibt bei 133 ms, damit die Folge ohne großen Ausgleichsschritt auskommt. Das Ende des Durchziehens liegt maximal zwei Bilder nach dem Kontakt. Alle Schlüssel und Übergänge sind im [Posenmodul](../../scripts/assets/combat-codex-poses.mjs) und die vollständigen Marken in den generierten Katalogen [Stufe 1](../../src/figures/combatPilotCodex.json) und [Stufe 2](../../src/figures/combatPilot2Codex.json) nachlesbar.
+
+**Grenzen der Galerie.** Der Superschlag trifft bei 367 ms im Fenster 270–370 ms. Nach dem Einstieg aus der Ladepose bei 200 ms bleiben nur 167 ms. Diese beiden Startarten brauchen bei Übernahme getrennte Zeitabläufe. Rundtritt und Luftfaust haben hier keine eigene Fensterprüfung. Sonnenpuls und Sonnenbeben bleiben im Pilot außerhalb ihrer heutigen Trefferfenster. Spielbewegung, Matchdauer, Trefferstopp und Sprunghöhe fehlen in der Galerie. Das starre Tuch des Sonnenschmieds kann beim Rollen oder Fallen den Boden schneiden und beim Rundtritt das Bein verdecken.
+
+## Übersicht Stufe 1
 
 Dauern in ms. Kontakt und Kette (Einstieg/Übergabe) gelten ab Clipbeginn. *Behalten* = unveränderte Quelle, *verbessert* = überarbeitete Choreografie zum selben Zweck, *neu* = neu animiert, auch wenn es einen CC0-Clip mit derselben Kennung gab.
 
@@ -85,6 +128,97 @@ Jeder Schritt beginnt am `chain.out` des vorherigen und steigt bei seinem `chain
 
 `data-spacing` an der Bühne nennt die Abstände der gezeigten Figuren je Treffer.
 
+## Stufe 2: Bewegung, Abwehr, Reaktionen
+
+Auswahl: vor allem Clips, die Super Schulterkampf heute abspielt und Stufe 1 nicht abdeckt, dazu Ducken, tiefe Deckung, Niederschlag und Aufstehen für Golden Kombat. Spaltenbedeutung wie in der [Übersicht Stufe 1](#übersicht-stufe-1); *Bisher* misst den Vergleichsclip (`old`).
+
+| Kategorie | Clip | Kennung | Entscheidung | Bisher | Neu | Start → Ende | Kontakt | Kette |
+| --- | --- | --- | --- | ---: | ---: | --- | ---: | --- |
+| Bodenbewegung | Rückschritt | `retreat` | behalten | 760 | 760 | Schrittstellung, Schleife | — | — |
+| | Ducken | `crouch` | neu | 2.933 | 233 | GUARD → DUCK | — | 0 / 167 |
+| | Rolle | `roll` | neu | 1.467 | 433 | GUARD → GUARD | — | 0 / 367 |
+| Verteidigung | Tiefe Deckung | `blockLow` | verbessert | 1.000 | 1.000 | SHIELD_LOW, Schleife | — | — |
+| | Tiefer Block-Aufprall | `blockLowHit` | neu, ohne Vorgänger | — | 400 | SHIELD_LOW → SHIELD_LOW | 0 | 0 / 267 |
+| | Luftausweichen | `evade` | neu | 510 | 367 | AIR → AIR | — | 0 / 300 |
+| Tritte | Tiefer Tritt | `kickLow` | neu | 580 | 567 | GUARD → GUARD | 233 | 33 / 433 |
+| | Hoher Tritt | `kickHigh` | neu | 870 | 600 | GUARD → GUARD | 267 | 33 / 500 |
+| Aufladen und Superschlag | Aufladen | `charge` | verbessert | 800 | 800 | CHARGE, Schleife | — | 0 / 800 |
+| | Superschlag | `superPunch` | verbessert | 1.100 | 700 | GUARD → GUARD | 333 | 200 / 567 |
+| Luft- und Plattformangriffe | Luftschlag abwärts | `airSlam` | verbessert | 500 | 500 | AIR → AIR | 233 | 0 / 367 |
+| | Schulterrakete | `rocket` | verbessert | 600 | 600 | GUARD → AIR | 200 | 0 / 367 |
+| | Stampfer | `stomp` | verbessert | 500 | 333 | AIR → STOMP | 133 | 0 / 333 |
+| | Stampfer-Aufprall | `stompLand` | verbessert | 350 | 367 | STOMP → GUARD | 0 | 0 / 267 |
+| Trefferreaktionen | Niederschlag | `knockdown` | neu, Vergleich `hit` | 833 | 800 | GUARD → DOWN | 0 | 0 / 733 |
+| | Aufstehen | `getUp` | neu | 1.533 | 500 | DOWN → GUARD | — | 0 / 400 |
+| | Treffer in der Luft | `airHit` | neu, ohne Vorgänger | — | 400 | AIR → TUMBLE | 0 | 0 / 333 |
+| | Blockbruch | `shieldBreak` | neu | 1.067 | 700 | SHIELD → DIZZY | 0 | 0 / 633 |
+| | Benommen | `dizzy` | neu | 1.333 | 1.200 | DIZZY, Schleife | — | — |
+| Rundenende | K.o. | `death` | neu | 2.400 | 1.200 | GUARD → DOWN | 0 | — |
+| | Sieg | `cheer` | neu | 2.500 | 1.000 | GUARD → VICTORY | — | — |
+
+Abspielhinweise (auch als `note` im Katalog):
+- **Halten:** `crouch` hält DUCK, `stomp` hält STOMP bis zum Bodenkontakt und `airHit` hält TUMBLE während des Flugs. `charge` und `dizzy` laufen als Schleife.
+- **Folgen:** `stomp` → `stompLand`, `knockdown` → `getUp`, `shieldBreak` → `dizzy`, `charge` → `superPunch` ab `chain.in` (= Ladepose).
+- **Ort:** Alle Clips bleiben am Platz. Rolle rückwärts ist die rückwärts abgespielte Rolle; Rakete, Ausweichen und Luftclips bewegt das Spiel.
+- **Ausweichen:** `evade` ist jetzt eine Drehung um die Hochachse in der Luft, bisher ein Ausweichen am Boden.
+
+Neue Übergangsposen; Prüfung wie in Stufe 1:
+
+| Pose | Definition | Clips |
+| --- | --- | --- |
+| DUCK | tiefe Hocke mit Deckung vor dem Kopf | `crouch` (Ende) |
+| SHIELD_LOW | gebeugte Knie, Unterarme schützen Bauch und Beine | `blockLow`, `blockLowHit` |
+| DOWN | Rückenlage, Füße zum Gegner | `knockdown`, `death` (Ende), `getUp` (Anfang) |
+| TUMBLE | durch die Luft geworfen | `airHit` (Ende) |
+| DIZZY | benommener Stand, Deckung offen | `shieldBreak` (Ende), `dizzy` |
+| CHARGE | Schlagarm und Hüfte zurückgedreht | `charge`, `superPunch` bei `chain.in` |
+| STOMP | Beine nach unten gestoßen, in der Luft | `stomp` (Ende), `stompLand` (Anfang) |
+| VICTORY | Siegerpose | `cheer` (Ende) |
+
+Neue Marken: `ground` (Körper liegt am Boden) und `beat` (Takt in Schleifen und Jubel). `pushOff` gibt es jetzt auch bei der Rakete; ab dort hebt das Spiel die Wurzel.
+
+### Trefferfenster von Super Schulterkampf
+
+Die Kontakte liegen in den heutigen Trefferfenstern der Züge (nur gelesen, `MOVES` in [schulterkampf.ts](../../shared/matches/schulterkampf.ts)), gemessen ab Clipbeginn:
+
+| Clip | SK-Zug | Fenster | Kontakt | SK-Dauer | Clip |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `kickLow` | `down` | 180–300 | 233 | 550 | 567 |
+| `kickHigh` | `kickHigh` | 230–340 | 267 | 580 | 600 |
+| `superPunch` | `superPunch` | 270–370 | 333 | 620 | 700 |
+| `airSlam` | `airDown` | 150–300 | 233 | 500 | 500 |
+| `rocket` | `rakete` | 50–350 | 200 | 600 | 600 |
+| `stomp` | `stampfer` | 100–1.500 | 133 | 1.500 | 333, dann gehalten |
+| `stompLand` | `stampfLand` | 0–100 | 0 | 350 | 367 |
+
+`getUp` dauert wie `getup` 500 ms, `roll` 433 statt 400 ms.
+
+### Folgen
+
+Statt Kombos zeigt Stufe 2 zwei Folgen, in denen das Ziel abwehrt, getroffen wird und sich erholt:
+
+| Folge | Angreifer | Kontakte | Ziel |
+| --- | --- | ---: | --- |
+| Tief, dann hoch | `kickLow` ab 0, 250 ms Pause, `kickHigh` ab 683 (Einstieg 33) | 233 / 917 ms | `blockLow` → `blockLowHit` → `fightIdle` → `knockdown` → `getUp` → `fightIdle` |
+| Aufladen gegen Deckung | `charge` ab 0, `superPunch` ab 800 (Einstieg 200) | 933 ms | `blockHigh` → `shieldBreak` → `dizzy` |
+
+Im Katalog steuern das `idle` (Ausgangshaltung des Ziels), `between` (Haltung zwischen den Treffern), `after` (Clips nach dem letzten Treffer, der letzte als Schleife) und `pause` (Pause zwischen den Schritten). Ohne diese Felder verhalten sich die Kombos wie in Stufe 1.
+
+**Abstand.** Wie in Stufe 1. Neu: Hat sich das Ziel nach einem Treffer erholt (`Hit.ready` in [bodyContact.ts](../../src/three/bodyContact.ts)), rückt es zum nächsten Treffer wieder vor, statt dass der Angreifer nachrückt. Rückstoß in der Vorschau: `blockLowHit` 5 cm, `knockdown` 30 cm, `shieldBreak` 12 cm. Gemessener Abstand von Wurzel zu Wurzel bei 1,65 m:
+
+| Angreifer | Tiefer Tritt | Hoher Tritt | Superschlag |
+| --- | ---: | ---: | ---: |
+| Kit, Basismensch | 1,13 m | 1,04 m | 1,12 m |
+| Max, Wikinger Max | 1,05 m | 0,86 m | 1,06 m |
+
+### Gestaltung und Korrekturen
+
+- **Boden:** Stürze, Rolle, Liegen und Aufstehen hebt der Generator Bild für Bild so an, dass kein Teil der Referenzkörper unter den Boden der Kampfhaltung sinkt (`ground: true`). Dafür wird die Hüftspur vorher auf jedes Bild abgetastet.
+- **Fußballen:** Hebt sich eine Ferse, ergibt sich die Neigung des Fußes aus der Hubhöhe (`onBall`), damit der Ballen am Boden bleibt. Vor und nach jeder frei geführten Beinphase steht ein IK-Schlüssel mit angehobenem Fuß, damit beim Überblenden keine Zehe in den Boden taucht.
+- **Aufstehen:** Sitzen, nach vorn rollen, Füße unterziehen, mit dem hinteren Fuß zurücktreten. Der Körper steigt dabei stetig, ohne Schweben.
+- **Superschlag:** Er liegt auf der Kampflinie; die Faust weicht beim Kontakt wie bei der Geraden um etwa 10° ab statt um 39°.
+- **Durchdringung:** Deckungsfaust im Gesicht (tiefe Deckung, Ducken), Fäuste ineinander (Luftschlag, Ausweichen, Rolle, Sieg) und Arme in den Knien (Aufstehen, K.o.) wurden korrigiert.
+
 ## Methode
 
 Geprüft wurden vier Wege:
@@ -111,12 +245,14 @@ Gestaltungsregeln für alle Angriffe:
 
 ## Qualitätsprüfung
 
-**Sichtprüfung aus der Spielperspektive.** Jeder Clip wurde von der Seite bei Bild 0, an jeder Marke und am Ende gerendert und als Kontaktbogen geprüft. Geprüfte Figuren:
+**Sichtprüfung aus der Spielperspektive.** Jeder Clip wurde von der Seite bei Bild 0, an jeder Marke und am Ende gerendert und als Kontaktbogen geprüft. Die Bögen erzeugt [render-combat-sheets.mjs](../../scripts/assets/render-combat-sheets.mjs), auf Wunsch mit der bisherigen Fassung in gleicher Phase darunter. Geprüfte Figuren:
 
 - Basismensch Jonas
 - Kiki Komet (größerer Kopf, größere Hände und Füße)
 - Wikinger Max
 - TheGoldenSchmidt mit Tuchknochen
+
+Stufe 2 wurde ebenso geprüft: Basismensch Jonas von der Seite, Kiki Komet, Wikinger Max und TheGoldenSchmidt von vorn, geänderte Clips nach jeder Korrektur erneut.
 
 Zusätzlich wurden die Kombos mit Ziel bei jedem Kontaktbild sowie Hochformat (390 und 412 px) und Querformat (915 × 412) in der App geprüft. Daraus entstandene Korrekturen:
 
@@ -153,6 +289,14 @@ Daraus entstandene Korrekturen:
 - Durchdringung des eigenen Körpers in jedem Bild jedes Clips, auf Basismensch, Basisfrau und Wikinger Max
 - Kombos: Durchdringung des Ziels, jeder Treffer kommt an, das Ziel rückt nie vor, der Angreifer rückt höchstens 5 cm nach
 
+[combat-pilot2-test.ts](../../scripts/combat-pilot2-test.ts) prüft Stufe 2 ebenso, dazu:
+
+- Kontakte in den Trefferfenstern von Super Schulterkampf
+- Übergangsposen der Stufe 2; der Superschlag trifft bei `chain.in` die Ladepose
+- kein Körperteil unter dem Boden, nicht nur die Füße (ausgenommen Clips, die in der Luft beginnen)
+- Silhouetten: hoher Tritt über Schulterhöhe, tiefer Tritt unter Kniehöhe, Ducken und Liegen senken den Kopf, Blockbruch öffnet die Deckung
+- Folgen: Reaktionsreihenfolge des Ziels, Durchdringung, jeder Treffer kommt an, das Ziel rückt nur nach seiner Erholung vor
+
 Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-gallery.spec.ts) prüft:
 
 - Laden erst beim Öffnen
@@ -163,6 +307,10 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 - Bewertung
 - Rückkehr
 - genau vier Paketabrufe, keine Bindungsfehler
+
+Der Fall *Kampf-Pilot Stufe 2* prüft das eigene Paket, den Vergleich, die Phase *Bodenkontakt*, beide Folgen mit Ziel und Abstand, das Max-Skelett und die getrennte Bewertung beim Wechsel zwischen den Stufen.
+
+Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombination aus Pilot und Codex mit denselben Grenzwerten. Ein [gemeinsamer Testhelfer](../../scripts/combat-codex-check.ts) prüft zusätzlich die Zuordnung, Übergänge und Abweichung der Spuren. Der Smartphone-Test für Codex prüft das Nachladen, den Vergleich mit 80 %, die getrennten Noten mit Tabellenexport und den Wechsel einer Folge samt Ziel zwischen beiden Fassungen.
 
 ## Retargeting
 
@@ -178,20 +326,42 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 | --- | --- | ---: |
 | [combat-pilot.kit.glb](../../public/models/lab/combat-pilot.kit.glb) | 21 Clips, Kit-Skelett | 776.716 B |
 | [combat-pilot.max.glb](../../public/models/lab/combat-pilot.max.glb) | 21 Clips, Max-Skelett | 436.904 B |
+| [combat-pilot2.kit.glb](../../public/models/lab/combat-pilot2.kit.glb) | 21 Clips der Stufe 2 und 3 Hilfsclips (`fightIdle`, `blockHigh`, `jumpStart`), Kit-Skelett | 866.516 B |
+| [combat-pilot2.max.glb](../../public/models/lab/combat-pilot2.max.glb) | dasselbe, Max-Skelett | 481.156 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
-Die Pilotdateien liegen in `models/lab/` und damit außerhalb des PWA-Vorabspeichers. Der Vorabspeicher bleibt unverändert.
+Die vier Pilotpakete und beide ursprünglichen Kataloge bleiben bytegleich. Die vier zusätzlichen Pakete setzen sich wie folgt zusammen.
+
+| Datei | Inhalt | Vorher | Jetzt |
+| --- | --- | ---: | ---: |
+| [combat-pilot-codex.kit.glb](../../public/models/lab/combat-pilot-codex.kit.glb) | Stufe 1, 9 Varianten, Kit | – | 335.540 B |
+| [combat-pilot-codex.max.glb](../../public/models/lab/combat-pilot-codex.max.glb) | Stufe 1, 9 Varianten, Max | – | 184.624 B |
+| [combat-pilot2-codex.kit.glb](../../public/models/lab/combat-pilot2-codex.kit.glb) | Stufe 2, 8 Varianten, Kit | – | 300.392 B |
+| [combat-pilot2-codex.max.glb](../../public/models/lab/combat-pilot2-codex.max.glb) | Stufe 2, 8 Varianten, Max | – | 164.540 B |
+
+Die Pilotdateien liegen in `models/lab/` und damit außerhalb des PWA-Vorabspeichers. Die PWA speichert die beiden Kampfpakete für das Spiel zusätzlich zu den bisherigen Vergleichspaketen.
 
 Die Quellen sind versioniert:
 
 - [Posen und Katalogeinträge](../../scripts/assets/combat-pilot-poses.mjs)
 - [Zeitverlauf](../../scripts/assets/combat-pilot-timeline.mjs)
-- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt beide GLBs und `combatPilot.json`
+- [Posen und Katalogeinträge Stufe 2](../../scripts/assets/combat-pilot2-poses.mjs)
+- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` `combatPilot2.json`
+- [Kontaktbögen](../../scripts/assets/render-combat-sheets.mjs): rendert Clips auf Galeriefiguren in Chromium, ohne App-Build; Optionen im Dateikopf
 
 Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`; Körpermodell, Durchdringung und Kombo-Abstand: `src/three/bodyContact.ts`.
 
 ```sh
 node scripts/assets/build-combat-pilot.mjs            # --probe: Gelenkpositionen an den Marken, --only=hook,uppercut
+node scripts/assets/build-combat-pilot.mjs --stage=2  # GROUND_LOG=getUp: Bodenanhebung je Bild
+node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp --figures=rig_jonas,rig_max --views=side,front --old
+# Separate Ausgaben, ohne --codex bleiben die bisherigen Befehle gültig
+for n in 1 2; do
+  node scripts/assets/build-combat-pilot.mjs --stage=$n --codex
+  node scripts/assets/render-combat-sheets.mjs --stage=$n --codex --figures=rig_jonas,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old --size=190 --cols=16
+done
+npx tsx scripts/combat-pilot-test.ts
+npx tsx scripts/combat-pilot2-test.ts                 # PILOT_DEBUG=1 für Messwerte
 npm run test:rules
 npm run build
 npm run test:screens
@@ -200,25 +370,30 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 
 ## Bekannte Einschränkungen
 
-- **Unity:** Unity hat noch keine Pilotclips. Die Pilotclips sind reine Web-GLBs. Für Unity muss `build-combat-library.mjs` sie aus denselben Posen erzeugen.
+- **Spielpakete** vor der WebGL-Kompression mit allen Schlüsseln der Waffenangriffe und Zauberhaltung. `fight_anims.glb` wächst von 2.210.780 auf 2.252.796 Bytes, `max_fight.glb` von 1.483.200 auf 1.588.164 Bytes. Vite übernimmt die Dateien unverändert.
 - **Sonnenschmied:** Sein Tuch folgt dem Körper ohne eigene Nachbewegung.
 - **Starker Treffer:** `hit` ist ein stehender Taumel. Für Niederschlag und Umfallen im Plattformkampf passt weiterhin die bisherige Fassung.
 - **Sprungkick:** `jumpKick` enthält nur die Luftphase. Absprung und Landung kommen aus `jumpStart` und `land`.
 - **Geräte:** Bewertet wurde nur in Software-Rendering und Emulation. Flüssigkeit auf echten Handys ist nicht belegt.
 - **Gestaltungsgrenze:** Die Clips nutzen keine Finger- oder Gesichtsanimation und keine Root Motion.
 - **Berührung statt Kollision:** Die Clips sind auf die Referenzkörper abgestimmt. Breite Figuren können Arm und Rumpf leicht überschneiden. Treffer streifen die Deckung um bis zu 3,5 cm und dringen bis 2,5 cm in Kopf oder Rumpf ein. Arm-gegen-Rumpf ist nur im Bild geprüft.
-- **Nachrücken:** Wo ein Schlag zu kurz ist, gleitet der Angreifer in der Vorschau ohne Schritt nach, bei breiten Figuren bis etwa 14 cm.
+- **Nachrücken:** Wo ein Schlag zu kurz ist, gleitet der Angreifer in der Vorschau ohne Schritt nach, bei breiten Figuren bis etwa 14 cm. In der Folge *Tief, dann hoch* gleitet stattdessen das Ziel aus der Kampfhaltung vor.
+- **Stufe 2, Sonnenschmied:** Sein Tuch verdeckt ihn mitten in der Rolle teilweise.
+- **Stufe 2, Dauern:** Superschlag, Tritte, Rolle und Stampfer-Aufprall weichen um 17–80 ms von den Zügen in Super Schulterkampf ab, die Kontakte liegen aber in den Fenstern.
+- **Stufe 2, Pause:** In *Tief, dann hoch* hält der Angreifer zwischen den Tritten 250 ms die Kampfhaltung; das ist eine Einstellung der Folge, nicht des Clips.
 
 ## Integrationshinweise für das Kampfsystem
 
-Erst nach visueller Freigabe. Bis dahin ändert der Pilot weder Kampfregeln noch Move-Tabellen noch `FightMotion.json`.
+[Unity-Build und Prüfung](../../UnityGames.md#kampfanimationen-für-unity). Kampfregeln und Move-Tabellen bleiben unverändert. `FightMotion.json` enthält die gemeinsamen Zuordnungen. Die Kontaktmarken der Spielauswahl stehen in `CombatClips.json`.
 
-- **Kennungen:** Die Kennungen entsprechen den bisherigen. Ein Austausch geschieht daher in den Generatoren und nicht im Spielcode. Neu hinzu kommen `roundhouseKick`, `bodyCheck` und `airPunch`.
-- **Übernahme:** `build-combat-library.mjs` übernimmt die freigegebenen Einträge aus `combat-pilot-poses.mjs` für Web und Unity. Danach werden die Paketgrößen gemessen, siehe Risiko 16 im Kampfsystem-Plan. Die Lab-Dateien entfallen anschließend.
-- **Unity-Ausdünnung:** Die 50-ms-Ausdünnung aus `build-fight-anims.mjs` darf nicht auf Angriffe angewendet werden. Sonst verschieben sich Kontaktbilder.
+- **Kennungen** werden über `CombatClip.cs` auf Animator-Zustände abgebildet. Für `punch` gilt `k_jab`, für `cheer` gilt `k_victory`.
+- **Auswahl** je Skelett in `build-fight-anims.mjs` umfasst alle 17 Codex-Varianten und die übrigen 25 Pilotclips. Galerie und Unity nutzen denselben Generator `bake-combat.mjs`.
+- **Unity-Ausdünnung:** Die Waffenangriffe, der Wurf und die Pilotclips behalten ihre Schlüssel. Das erhält auch kurze Kontaktposen.
 - **Kontaktmarken:** Die Marken stellen Kontaktposen dar und legen keine Trefferfenster fest. Bei Abweichungen werden Marken oder Zeitwerte angepasst; die Hitbox wird nicht an die Animation gekoppelt.
-- **Ketten:** Folgeaktionen starten ab `chain.out` und steigen bei `chain.in` ein. Für die Überblendung eignen sich 40–80 ms.
-- **Sprung und Landung:** Die Landung beginnt beim Bodenkontakt bei `chain.in`. Der Absprung hebt die Wurzel ab `pushOff`.
-- **Treffer:** `hit` bleibt für Plattformstürze bei der bisherigen Fassung, solange es keinen eigenen Niederschlagsclip gibt.
+- **Ketten in Unity** verwenden die Übergangsmarken `linkIn` und `linkOut` aus `chain.in` und `chain.out`. `CombatPose` blendet von der zuletzt gezeigten Körperhaltung in den Folgeschlag. Die Überblendung dauert im Schulterkampf höchstens 55 ms und in Golden Kombat höchstens 50 ms. Sie endet vor dem Kontakt. Mehrfachtreffer teilen die Bewegung in der Pause zwischen zwei Trefferfenstern.
+- **Landung und Aufstehen** folgen der Spielzeit. Bei einem Sturz im Schulterkampf beginnt `knockdown` am Bodenmarker und federt 100 ms aus. `getUp` nutzt die übrigen 400 ms. Der stehende Treffer bleibt `hit`, in der Luft reagiert die Figur mit `airHit`.
 - **Abstand und Rückstoß:** Die Kontaktposen treffen nur ohne Durchdringung, wenn das Spiel den Abstand hält: Rückstoß je Treffer und ein Mindestabstand ab der gemessenen Reichweite (siehe [Kombos](#kombos)). `comboSpacing` zeigt nur die Bühne. Hitboxen und Reichweiten der Kampfregeln bleiben maßgeblich.
+- **Superschlag** steigt nach dem Aufladen bei `chain.in` ein. Ohne vorher sichtbare Ladehaltung beginnt er bei Bild 0. Beide Wege erreichen die Streckung im [Trefferfenster](kampfanimationen.md#treffer-und-darstellung).
+- **Stufe 2, Halten und Folgen:** Siehe Abspielhinweise in [Stufe 2](#stufe-2-bewegung-abwehr-reaktionen). Liegen und Aufstehen setzen voraus, dass das Spiel die Wurzel am Boden hält; die Clips enthalten keine Root Motion.
+- **Stufe 2, Rückstoß:** Die Werte der Vorschau (5, 30 und 12 cm) sind Anhaltspunkte für Pushbox und Rückstoß, keine Regelwerte.
 - **Trefferstopp:** Er friert das Kontaktbild ein und macht jede Überschneidung länger sichtbar. Er setzt deshalb die durchdringungsfreien Kontaktposen voraus, ändert sie aber nicht.

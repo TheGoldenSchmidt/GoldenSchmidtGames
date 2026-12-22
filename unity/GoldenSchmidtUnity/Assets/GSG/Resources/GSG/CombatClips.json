@@ -1,0 +1,271 @@
+{
+  "clips": [
+    {
+      "id": "fightIdle",
+      "ms": 1000
+    },
+    {
+      "id": "advance",
+      "ms": 760
+    },
+    {
+      "id": "jumpStart",
+      "ms": 333,
+      "linkIn": 0,
+      "linkOut": 0.7
+    },
+    {
+      "id": "land",
+      "ms": 433,
+      "linkIn": 0.153846,
+      "linkOut": 0.692308
+    },
+    {
+      "id": "punch",
+      "ms": 433,
+      "peak": 0.307692,
+      "linkIn": 0,
+      "linkOut": 0.538462
+    },
+    {
+      "id": "cross",
+      "ms": 567,
+      "peak": 0.294118,
+      "linkIn": 0.058824,
+      "linkOut": 0.411765
+    },
+    {
+      "id": "hook",
+      "ms": 633,
+      "peak": 0.315789,
+      "linkIn": 0.052632,
+      "linkOut": 0.526316
+    },
+    {
+      "id": "uppercut",
+      "ms": 700,
+      "peak": 0.333333,
+      "linkIn": 0.047619,
+      "linkOut": 0.666667
+    },
+    {
+      "id": "kickFront",
+      "ms": 733,
+      "peak": 0.318182,
+      "linkIn": 0.045455,
+      "linkOut": 0.772727
+    },
+    {
+      "id": "roundhouseKick",
+      "ms": 933,
+      "peak": 0.392857,
+      "linkIn": 0.071429,
+      "linkOut": 0.785714
+    },
+    {
+      "id": "shoulder",
+      "ms": 667,
+      "peak": 0.4,
+      "linkIn": 0.05,
+      "linkOut": 0.75
+    },
+    {
+      "id": "bodyCheck",
+      "ms": 633,
+      "peak": 0.473684,
+      "linkIn": 0.052632,
+      "linkOut": 0.736842
+    },
+    {
+      "id": "jumpKick",
+      "ms": 533,
+      "peak": 0.4375,
+      "linkIn": 0,
+      "linkOut": 0.75
+    },
+    {
+      "id": "airPunch",
+      "ms": 500,
+      "peak": 0.533333,
+      "linkIn": 0,
+      "linkOut": 0.8
+    },
+    {
+      "id": "sunPulse",
+      "ms": 1200,
+      "peak": 0.583333,
+      "linkIn": 0,
+      "linkOut": 0.833333
+    },
+    {
+      "id": "sunQuake",
+      "ms": 2067,
+      "peak": 0.548387,
+      "linkIn": 0,
+      "linkOut": 0.870968
+    },
+    {
+      "id": "blockHigh",
+      "ms": 1000
+    },
+    {
+      "id": "blockHit",
+      "ms": 400,
+      "peak": 0,
+      "linkIn": 0,
+      "linkOut": 0.666667
+    },
+    {
+      "id": "parry",
+      "ms": 467,
+      "peak": 0.285714,
+      "linkIn": 0,
+      "linkOut": 0.642857
+    },
+    {
+      "id": "hitLight",
+      "ms": 367,
+      "peak": 0,
+      "linkIn": 0,
+      "linkOut": 0.727273
+    },
+    {
+      "id": "hit",
+      "ms": 767,
+      "peak": 0,
+      "linkIn": 0,
+      "linkOut": 0.869565
+    },
+    {
+      "id": "retreat",
+      "ms": 760
+    },
+    {
+      "id": "crouch",
+      "ms": 233,
+      "linkIn": 0,
+      "linkOut": 0.714286
+    },
+    {
+      "id": "roll",
+      "ms": 533,
+      "linkIn": 0,
+      "linkOut": 0.875
+    },
+    {
+      "id": "blockLow",
+      "ms": 1000
+    },
+    {
+      "id": "blockLowHit",
+      "ms": 467,
+      "peak": 0,
+      "linkIn": 0,
+      "linkOut": 0.714286
+    },
+    {
+      "id": "evade",
+      "ms": 367,
+      "linkIn": 0,
+      "linkOut": 0.818182
+    },
+    {
+      "id": "kickLow",
+      "ms": 633,
+      "peak": 0.421053,
+      "linkIn": 0.052632,
+      "linkOut": 0.842105
+    },
+    {
+      "id": "kickHigh",
+      "ms": 700,
+      "peak": 0.428571,
+      "linkIn": 0.047619,
+      "linkOut": 0.857143
+    },
+    {
+      "id": "charge",
+      "ms": 800,
+      "linkIn": 0,
+      "linkOut": 1
+    },
+    {
+      "id": "superPunch",
+      "ms": 767,
+      "peak": 0.478261,
+      "linkIn": 0.26087,
+      "linkOut": 0.826087,
+      "start": 0.26087
+    },
+    {
+      "id": "airSlam",
+      "ms": 567,
+      "peak": 0.470588,
+      "linkIn": 0,
+      "linkOut": 0.764706
+    },
+    {
+      "id": "rocket",
+      "ms": 600,
+      "peak": 0.333333,
+      "linkIn": 0,
+      "linkOut": 0.611111
+    },
+    {
+      "id": "stomp",
+      "ms": 333,
+      "peak": 0.4,
+      "linkIn": 0,
+      "linkOut": 1
+    },
+    {
+      "id": "stompLand",
+      "ms": 367,
+      "peak": 0,
+      "linkIn": 0,
+      "linkOut": 0.727273
+    },
+    {
+      "id": "knockdown",
+      "ms": 900,
+      "peak": 0,
+      "ground": 0.481481,
+      "linkIn": 0,
+      "linkOut": 0.925926
+    },
+    {
+      "id": "getUp",
+      "ms": 600,
+      "linkIn": 0,
+      "linkOut": 0.833333
+    },
+    {
+      "id": "airHit",
+      "ms": 400,
+      "peak": 0,
+      "linkIn": 0,
+      "linkOut": 0.833333
+    },
+    {
+      "id": "shieldBreak",
+      "ms": 700,
+      "peak": 0,
+      "linkIn": 0,
+      "linkOut": 0.904762
+    },
+    {
+      "id": "dizzy",
+      "ms": 1200
+    },
+    {
+      "id": "death",
+      "ms": 1200,
+      "peak": 0,
+      "ground": 0.611111
+    },
+    {
+      "id": "cheer",
+      "ms": 1000
+    }
+  ]
+}

@@ -34,6 +34,7 @@ static void CheckKit(JsonElement kit)
     {
         double x = c[0].GetDouble(), y = c[1].GetDouble();
         if (CombatKit.PlatformDir(x, y) != c[2].GetInt32()) throw new InvalidOperationException($"PlatformDir({x}, {y}) = {CombatKit.PlatformDir(x, y)}, erwartet {c[2]}");
+        if (CombatKit.PlatformHigh(x, y) != (c[3].GetInt32() == 1)) throw new InvalidOperationException($"PlatformHigh({x}, {y}) = {CombatKit.PlatformHigh(x, y)}, erwartet {c[3]}");
         cases++;
     }
     foreach (var c in kit.GetProperty("duel").EnumerateArray())
@@ -181,4 +182,5 @@ foreach (var (steps, act) in new[] { (2, "superPunch"), (10, "sunPulse"), (17, "
     sim.inputs[0] = default; sim.Advance();
     Check(sim.players[0].act == act, $"Spezial nach {steps * 50} ms → {act}");
 }
+MotionTests.Run();
 Console.WriteLine("Alle C#-Prüfungen bestanden.");

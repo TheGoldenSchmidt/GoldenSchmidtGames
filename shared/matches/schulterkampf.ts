@@ -1,5 +1,7 @@
 import { byId, inWindow } from "./combat/contact";
-import { freshPresses, platformDir, queuePress } from "./combat/input";
+import { PRESS_MAX, freshPresses, platformDir, platformHigh, queuePress } from "./combat/input";
+import { contactPoint, type HitClass, type HitWeight } from "./combat/feedback";
+import { circleTouchesBox, movePhase, trainingModeAt, type Box, type Circle, type CombatDebug, type CombatTraining, type TrainingMode } from "./combat/training";
 import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type MatchModule, type MatchPlayer, type MatchState, type Press } from "./types";
 
 /**
@@ -48,7 +50,7 @@ export const ITEM_NAMES: Record<ItemKind, string> = { sword: "Schwert", blaster:
 export const ITEM_AMMO: Record<ItemKind, [number, number]> = { sword: [0, 0], blaster: [6, 2], wand: [4, 0], bomb: [1, 0], potion: [1, 0] };
 export const ITEM_WEIGHT: Record<ItemKind, number> = { sword: 3, blaster: 3, wand: 2, bomb: 3, potion: 1 };
 
-export type Act = "" | "jab1" | "jab2" | "jab3" | "side" | "up" | "down" | "air" | "airUp" | "airDown" | "landLag" | "getup"
+export type Act = "" | "jab1" | "jabRun" | "jab2" | "jab3" | "side" | "up" | "down" | "air" | "airUp" | "airDown" | "landLag" | "getup"
   | "charge" | "rempler" | "rakete" | "stampfer" | "stampfLand"
   | "kickHigh" | "superPunch" | "sunPulse" | "sunQuake"
   | "roll" | "airDodge" | "block" | "blockLow" | "parry" | "broken" | "climb" | "pickup" | "throw"
@@ -61,40 +63,46 @@ export interface MoveDef {
   ms: number; hits?: HitBox[];
   /** An air move: landing cuts it short (landing lag). */
   air?: boolean;
-  /** Next move of a combo when A comes again from `chainFrom` ms on. */
+  /** Next move of a combo when A comes again from `chainFrom` ms on (stick neutral or sideways). */
   chain?: Act; chainFrom?: number;
+  /** On the ground, A with the stick sideways, up or down inside the chain window leaves the chain with this move. */
+  finish?: { side?: Act; up?: Act; down?: Act };
   /** Forward push along the facing between from…to ms (m/s). */
   step?: { from: number; to: number; vx: number };
   /** Invulnerable between from…to ms. */
   inv?: [number, number];
   /** Charged specials scale damage and launch. */
   charged?: boolean;
+  /** How hard a landed hit feels (views only; a launch always counts as heavy). Every move with hits names one. */
+  weight?: HitWeight;
 }
 
 /** Frame data in ms. Damage in percent; launch speed = (base + grow × damage after the hit), angle in degrees along the facing. */
 export const MOVES: Record<Exclude<Act, "">, MoveDef> = {
-  jab1: { ms: 300, chain: "jab2", chainFrom: 125, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 2.5, grow: .02, angle: 30 }] },
-  jab2: { ms: 300, chain: "jab3", chainFrom: 125, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 3, grow: .03, angle: 35 }] },
-  jab3: { ms: 450, hits: [{ from: 125, to: 225, x: .8, y: 1.2, r: .55, dmg: 6, base: 5.5, grow: .09, angle: 40 }] },
-  side: { ms: 450, step: { from: 0, to: 200, vx: 3 }, hits: [{ from: 150, to: 250, x: .9, y: 1.1, r: .55, dmg: 8, base: 5, grow: .12, angle: 38 }] },
-  up: { ms: 450, hits: [{ from: 125, to: 250, x: .3, y: 1.9, r: .65, dmg: 7, base: 6.5, grow: .13, angle: 88 }] },
-  down: { ms: 550, step: { from: 60, to: 190, vx: 2 }, hits: [{ from: 180, to: 300, x: .85, y: .35, r: .55, dmg: 7, base: 5, grow: .08, angle: 75 }] },
-  air: { ms: 400, air: true, hits: [{ from: 100, to: 250, x: .7, y: 1, r: .6, dmg: 7, base: 4.5, grow: .1, angle: 42 }] },
-  airUp: { ms: 400, air: true, hits: [{ from: 100, to: 250, x: .2, y: 2, r: .65, dmg: 7, base: 5, grow: .1, angle: 85 }] },
-  airDown: { ms: 500, air: true, hits: [{ from: 150, to: 300, x: .2, y: -.05, r: .6, dmg: 9, base: 4, grow: .09, angle: -75 }] },
+  jab1: { ms: 300, weight: "light", chain: "jab2", chainFrom: 125, finish: { up: "up", down: "down" }, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 2.5, grow: .02, angle: 30 }] },
+  // Attack while running (stick sideways): the jab with a step, so moving never turns a punch into a kick.
+  jabRun: { ms: 300, weight: "light", chain: "jab2", chainFrom: 125, finish: { up: "up", down: "down" }, step: { from: 0, to: 175, vx: 4 }, hits: [{ from: 100, to: 175, x: .75, y: 1.2, r: .45, dmg: 3, base: 2.5, grow: .02, angle: 30 }] },
+  jab2: { ms: 300, weight: "light", chain: "jab3", chainFrom: 125, finish: { side: "side", up: "up", down: "down" }, hits: [{ from: 100, to: 175, x: .7, y: 1.2, r: .45, dmg: 3, base: 3, grow: .03, angle: 35 }] },
+  jab3: { ms: 450, weight: "medium", hits: [{ from: 125, to: 225, x: .8, y: 1.2, r: .55, dmg: 6, base: 5.5, grow: .09, angle: 40 }] },
+  side: { ms: 450, weight: "medium", step: { from: 0, to: 200, vx: 3 }, hits: [{ from: 150, to: 250, x: .9, y: 1.1, r: .55, dmg: 8, base: 5, grow: .12, angle: 38 }] },
+  up: { ms: 450, weight: "medium", hits: [{ from: 125, to: 250, x: .3, y: 1.9, r: .65, dmg: 7, base: 6.5, grow: .13, angle: 88 }] },
+  down: { ms: 550, weight: "medium", step: { from: 60, to: 190, vx: 2 }, hits: [{ from: 180, to: 300, x: .85, y: .35, r: .55, dmg: 7, base: 5, grow: .08, angle: 75 }] },
+  air: { ms: 400, weight: "medium", air: true, hits: [{ from: 100, to: 250, x: .7, y: 1, r: .6, dmg: 7, base: 4.5, grow: .1, angle: 42 }] },
+  airUp: { ms: 400, weight: "medium", air: true, hits: [{ from: 100, to: 250, x: .2, y: 2, r: .65, dmg: 7, base: 5, grow: .1, angle: 85 }] },
+  airDown: { ms: 500, weight: "heavy", air: true, hits: [{ from: 150, to: 300, x: .2, y: -.05, r: .6, dmg: 9, base: 4, grow: .09, angle: -75 }] },
   landLag: { ms: 120 },
   getup: { ms: 500, inv: [0, 500] },
   charge: { ms: SK.chargeMax + 1000 },
-  rempler: { ms: 550, charged: true, hits: [{ from: 50, to: 300, x: .55, y: 1.2, r: .65, dmg: 9, base: 7, grow: .13, angle: 35 }] },
-  rakete: { ms: 600, charged: true, hits: [{ from: 50, to: 350, x: .2, y: 1.8, r: .7, dmg: 8, base: 6, grow: .11, angle: 82 }] },
-  stampfer: { ms: 1500, charged: true, hits: [{ from: 100, to: 1500, x: 0, y: .2, r: .7, dmg: 10, base: 5, grow: .1, angle: -80 }] },
-  stampfLand: { ms: 350, charged: true, hits: [{ from: 0, to: 100, x: 0, y: .4, r: 2, dmg: 6, base: 6, grow: .1, angle: 70, radial: true }] },
+  rempler: { ms: 550, weight: "heavy", charged: true, hits: [{ from: 50, to: 300, x: .55, y: 1.2, r: .65, dmg: 9, base: 7, grow: .13, angle: 35 }] },
+  rakete: { ms: 600, weight: "heavy", charged: true, hits: [{ from: 50, to: 350, x: .2, y: 1.8, r: .7, dmg: 8, base: 6, grow: .11, angle: 82 }] },
+  stampfer: { ms: 1500, weight: "heavy", charged: true, hits: [{ from: 100, to: 1500, x: 0, y: .2, r: .7, dmg: 10, base: 5, grow: .1, angle: -80 }] },
+  stampfLand: { ms: 350, weight: "medium", charged: true, hits: [{ from: 0, to: 100, x: 0, y: .4, r: 2, dmg: 6, base: 6, grow: .1, angle: 70, radial: true }] },
   roll: { ms: 400, inv: [50, 300] },
   airDodge: { ms: 350, inv: [0, 300] },
-  kickHigh: { ms: 580, hits: [{ from: 230, to: 340, x: 0.95, y: 1.58, r: 0.5, dmg: 9, base: 6, grow: 0.12, angle: 54 }] },
-  superPunch: { ms: 620, hits: [{ from: 270, to: 370, x: 1, y: 1.22, r: 0.6, dmg: 11, base: 7, grow: 0.13, angle: 32 }] },
-  sunPulse: { ms: 840, hits: [{ from: 420, to: 550, x: 1.5, y: 1.1, r: 1, dmg: 13, base: 7.5, grow: 0.14, angle: 40 }] },
-  sunQuake: { ms: 1280, hits: [{ from: 650, to: 800, x: 0, y: 0.4, r: 2.7, dmg: 16, base: 8, grow: 0.16, angle: 68, radial: true }] },
+  kickHigh: { ms: 580, weight: "medium", hits: [{ from: 230, to: 340, x: 0.95, y: 1.58, r: 0.5, dmg: 9, base: 6, grow: 0.12, angle: 54 }] },
+  superPunch: { ms: 620, weight: "heavy", hits: [{ from: 270, to: 370, x: 1, y: 1.22, r: 0.6, dmg: 11, base: 7, grow: 0.13, angle: 32 }] },
+  sunPulse: { ms: 840, weight: "heavy", hits: [{ from: 420, to: 550, x: 1.5, y: 1.1, r: 1, dmg: 13, base: 7.5, grow: 0.14, angle: 40 }] },
+  sunQuake: { ms: 1280, weight: "heavy", hits: [{ from: 650, to: 800, x: 0, y: 0.4, r: 2.7, dmg: 16, base: 8, grow: 0.16, angle: 68, radial: true }] },
   blockLow: { ms: 450 },
   parry: { ms: 520 },
   block: { ms: 450 },
@@ -102,13 +110,13 @@ export const MOVES: Record<Exclude<Act, "">, MoveDef> = {
   climb: { ms: 400, inv: [0, 400] },
   pickup: { ms: 200 },
   throw: { ms: 350 },
-  sword1: { ms: 400, chain: "sword2", chainFrom: 150, hits: [{ from: 125, to: 225, x: 1, y: 1.2, r: .8, dmg: 6, base: 4, grow: .06, angle: 35 }] },
-  sword2: { ms: 400, chain: "sword3", chainFrom: 150, hits: [{ from: 125, to: 225, x: 1, y: 1.2, r: .8, dmg: 7, base: 4.5, grow: .07, angle: 38 }] },
-  sword3: { ms: 650, hits: [{ from: 200, to: 350, x: 1.1, y: 1.2, r: .9, dmg: 10, base: 7, grow: .14, angle: 40 }] },
-  swordUp: { ms: 500, hits: [{ from: 125, to: 300, x: .4, y: 2.1, r: .9, dmg: 9, base: 7, grow: .14, angle: 85 }] },
-  swordDash: { ms: 600, step: { from: 0, to: 300, vx: 10 }, hits: [{ from: 50, to: 300, x: .9, y: .7, r: .8, dmg: 9, base: 6, grow: .11, angle: 30 }] },
-  swordAir: { ms: 450, air: true, hits: [{ from: 100, to: 275, x: .9, y: 1, r: .85, dmg: 8, base: 5, grow: .1, angle: 40 }] },
-  swordAirDown: { ms: 500, air: true, hits: [{ from: 150, to: 300, x: .3, y: -.1, r: .75, dmg: 10, base: 4.5, grow: .1, angle: -70 }] },
+  sword1: { ms: 400, weight: "medium", chain: "sword2", chainFrom: 150, hits: [{ from: 125, to: 225, x: 1, y: 1.2, r: .8, dmg: 6, base: 4, grow: .06, angle: 35 }] },
+  sword2: { ms: 400, weight: "medium", chain: "sword3", chainFrom: 150, hits: [{ from: 125, to: 225, x: 1, y: 1.2, r: .8, dmg: 7, base: 4.5, grow: .07, angle: 38 }] },
+  sword3: { ms: 650, weight: "heavy", hits: [{ from: 200, to: 350, x: 1.1, y: 1.2, r: .9, dmg: 10, base: 7, grow: .14, angle: 40 }] },
+  swordUp: { ms: 500, weight: "heavy", hits: [{ from: 125, to: 300, x: .4, y: 2.1, r: .9, dmg: 9, base: 7, grow: .14, angle: 85 }] },
+  swordDash: { ms: 600, weight: "heavy", step: { from: 0, to: 300, vx: 10 }, hits: [{ from: 50, to: 300, x: .9, y: .7, r: .8, dmg: 9, base: 6, grow: .11, angle: 30 }] },
+  swordAir: { ms: 450, weight: "medium", air: true, hits: [{ from: 100, to: 275, x: .9, y: 1, r: .85, dmg: 8, base: 5, grow: .1, angle: 40 }] },
+  swordAirDown: { ms: 500, weight: "heavy", air: true, hits: [{ from: 150, to: 300, x: .3, y: -.1, r: .75, dmg: 10, base: 4.5, grow: .1, angle: -70 }] },
   shoot: { ms: 250 },
   reload: { ms: 1200 },
   spell: { ms: 450 },
@@ -117,10 +125,10 @@ export const MOVES: Record<Exclude<Act, "">, MoveDef> = {
 
 /** Projectiles: speed (m/s), lifetime (ms), radius, gravity and their hit. */
 export const SHOTS = {
-  bullet: { speed: 26, life: 550, r: .2, gravity: 0, at: 75, hit: { dmg: 4, base: 3, grow: .04, angle: 20 } },
-  fireball: { speed: 11, life: 1200, r: .45, gravity: 0, at: 200, hit: { dmg: 9, base: 6, grow: .1, angle: 40 } },
-  bomb: { speed: 13, life: 2500, r: .3, gravity: 22, at: 150, hit: { dmg: 13, base: 8, grow: .15, angle: 55 }, radius: 2.3, fuse: 1000 },
-  thrown: { speed: 16, life: 3000, r: .35, gravity: 22, at: 150, hit: { dmg: 6, base: 5, grow: .08, angle: 45 } }
+  bullet: { weight: "light", speed: 26, life: 550, r: .2, gravity: 0, at: 75, hit: { dmg: 4, base: 3, grow: .04, angle: 20 } },
+  fireball: { weight: "medium", speed: 11, life: 1200, r: .45, gravity: 0, at: 200, hit: { dmg: 9, base: 6, grow: .1, angle: 40 } },
+  bomb: { weight: "heavy", speed: 13, life: 2500, r: .3, gravity: 22, at: 150, hit: { dmg: 13, base: 8, grow: .15, angle: 55 }, radius: 2.3, fuse: 1000 },
+  thrown: { weight: "medium", speed: 16, life: 3000, r: .35, gravity: 22, at: 150, hit: { dmg: 6, base: 5, grow: .08, angle: 45 } }
 } as const;
 export type ShotKind = keyof typeof SHOTS;
 
@@ -157,6 +165,8 @@ export interface FightShot { id: number; kind: ShotKind; item: ItemKind | ""; ow
 export interface FightGame {
   lives: number; players: Record<string, Brawler>; items: FightItem[]; shots: FightShot[];
   nextId: number; nextItem: number; winner?: string; endAt: number; decided: boolean;
+  /** Developer training only (never in rooms): partner behaviour, no lost lives, no items. */
+  training?: CombatTraining;
 }
 export type FightState = MatchState<FightGame>;
 
@@ -208,8 +218,43 @@ function attackFor(me: Brawler, dir: number): Act {
   if (me.weapon === "bomb") return "throw";
   if (me.weapon === "potion") return "drink";
   if (air) return dir === 2 ? "airUp" : dir === 3 ? "airDown" : "air";
-  return dir === 2 ? "up" : dir === 3 ? "down" : dir === 1 ? "side" : "jab1";
+  return dir === 2 ? "up" : dir === 3 ? "down" : dir === 1 ? "jabRun" : "jab1";
 }
+
+/**
+ * A inside a chain window: neutral or sideways continues the chain; on the ground the stick sideways, up or
+ * down leaves it with the move's finisher (front kick, uppercut, low kick). With a sword only the chain.
+ */
+function comboNext(me: Brawler, def: MoveDef, dir: number): Act | undefined {
+  if (me.weapon) return dir === 0 || (dir === 1 && me.weapon === "sword") ? def.chain : undefined;
+  const finish = me.ground < 0 ? undefined : dir === 1 ? def.finish?.side : dir === 2 ? def.finish?.up : dir === 3 ? def.finish?.down : undefined;
+  return finish ?? (dir <= 1 ? def.chain : undefined);
+}
+
+/** Help and training follow the same chain links and exits as handleQueue. */
+function comboList() {
+  const rows: { name: string; input: string }[] = [];
+  const names: Partial<Record<Act, string>> = { up: "Kinnhaken", down: "Tiefer Kick", side: "Frontkick" };
+  for (const [first, name] of [["jab1", "Schläge"], ["sword1", "Schwert"]] as const) {
+    const exits = new Map<Act, { arrow: string; counts: number[] }>();
+    let act: Act = first, steps = 0;
+    while (act) {
+      const def: MoveDef = MOVES[act];
+      steps++;
+      for (const [dir, next] of Object.entries(def.finish ?? {})) {
+        const arrow = dir === "up" ? "↑" : dir === "down" ? "↓" : "←/→";
+        exits.set(next, { arrow, counts: [...(exits.get(next)?.counts ?? []), steps] });
+      }
+      act = def.chain ?? "";
+    }
+    rows.push({ name, input: `${steps}× Angriff` });
+    for (const [move, { arrow, counts }] of exits) {
+      rows.push({ name: names[move] ?? move, input: `${counts.join(" oder ")}× Angriff, dann ${arrow} + Angriff` });
+    }
+  }
+  return rows;
+}
+export const FIGHT_COMBOS = comboList();
 
 /** Runs queued presses that fit the current state; others wait up to `SK.buffer` ms. */
 function handleQueue(s: FightState, me: Brawler, now: number) {
@@ -225,9 +270,11 @@ function handleQueue(s: FightState, me: Brawler, now: number) {
       continue;
     }
     if (now < me.hitUntil || me.helpless) return;
-    // Combos: the next A inside the chain window continues the current move.
-    if (q.k === "a" && me.act && MOVES[me.act].chain && now - me.actAt >= MOVES[me.act].chainFrom!) {
-      if (dir === 0 || (dir === 1 && me.weapon === "sword")) { me.queue.shift(); startAct(me, MOVES[me.act].chain!, now); continue; }
+    // Combos: the next A inside the chain window continues the chain or finishes it by the stick.
+    const def = me.act ? MOVES[me.act] : undefined;
+    if (q.k === "a" && def?.chain && now - me.actAt >= def.chainFrom!) {
+      const next = comboNext(me, def, dir);
+      if (next) { me.queue.shift(); if (dir === 1 && !me.weapon) me.face = sign(q.x); startAct(me, next, now); continue; }
     }
     // Jump out of a block.
     if (q.k === "j" && isGuard(me.act)) endAct(me);
@@ -237,7 +284,7 @@ function handleQueue(s: FightState, me: Brawler, now: number) {
       if (me.ground >= 0) { me.ground = -1; me.vy = SK.jump; }
       else if (me.airJumps > 0) { me.airJumps--; me.vy = SK.airJump; me.vx = Math.abs(q.x) > .2 ? q.x * SK.air : me.vx * .5; emit(s, "airjump", "", [me.id]); }
     } else if (q.k === "a") {
-      const highKick = !me.weapon && me.ground >= 0 && q.y < -.5 && Math.abs(q.x) > .5;
+      const highKick = !me.weapon && me.ground >= 0 && platformHigh(q.x, q.y);
       if (dir === 1 || highKick) me.face = sign(q.x);
       const act = highKick ? "kickHigh" : attackFor(me, dir);
       if (act === "reload" && me.mags <= 0) { me.weapon = ""; me.ammo = 0; emit(s, "empty", "Blaster leer", [me.id]); continue; }
@@ -280,17 +327,24 @@ function pickUp(s: FightState, me: Brawler, item: FightItem) {
 }
 function leaveLedge(me: Brawler, now: number, block: number) { me.ledge = 0; me.ledgeBlock = now + block; me.ground = -1; }
 
+/** Same selection for the release preview and the actual move, including spent air recoveries. */
+export function chargedMove(me: Brawler, dir: number, power: number): "superPunch" | "sunPulse" | "sunQuake" | "rakete" | "stampfer" | "rempler" | "" {
+  if (dir === 0 && me.ground >= 0 && !me.weapon) return power >= 1 ? "sunQuake" : power >= .5 ? "sunPulse" : "superPunch";
+  if (dir === 2) return me.upUsed ? "" : "rakete";
+  if (dir === 3) return "stampfer";
+  return me.ground >= 0 || !me.sideUsed ? "rempler" : "";
+}
+
 /** Fire special: charge released (or full). Direction at release. */
 function releaseCharge(me: Brawler, x: number, y: number, now: number) {
   const dir = stickDir(x, y), power = Math.min(1, (now - me.actAt) / SK.chargeMax);
+  const act = chargedMove(me, dir, power);
   if (dir === 1) me.face = sign(x);
-  if (dir === 0 && me.ground >= 0 && !me.weapon) startAct(me, power >= 1 ? "sunQuake" : power >= .5 ? "sunPulse" : "superPunch", now);
-  else if (dir === 2 && !me.upUsed) { me.upUsed = true; startAct(me, "rakete", now); me.ground = -1; }
-  else if (dir === 3) {
-    if (me.ground >= 0) { me.ground = -1; me.vy = 7; }
-    startAct(me, "stampfer", now);
-  } else if (dir !== 2 && (me.ground >= 0 || !me.sideUsed)) { if (me.ground < 0) me.sideUsed = true; startAct(me, "rempler", now); }
-  else { endAct(me); return; }
+  if (!act) { endAct(me); return; }
+  if (act === "rakete") { me.upUsed = true; me.ground = -1; }
+  if (act === "stampfer" && me.ground >= 0) { me.ground = -1; me.vy = 7; }
+  if (act === "rempler" && me.ground < 0) me.sideUsed = true;
+  startAct(me, act, now);
   me.power = power;
 }
 
@@ -436,10 +490,18 @@ function actionEffect(s: FightState, me: Brawler, x: number, y: number, now: num
   emit(s, kind === "bullet" ? "shot" : kind === "fireball" ? "spell" : "throw", "", [me.id]);
 }
 
+/** A fighter's body box: what hit circles must touch. */
+export const bodyBox = (o: Brawler): Box => ({ x0: o.x - SK.halfW, x1: o.x + SK.halfW, y0: o.y, y1: o.y + SK.height });
 /** Overlap of a hit circle with a fighter's body box. */
-function touches(o: Brawler, cx: number, cy: number, r: number) {
-  const nx = Math.max(o.x - SK.halfW, Math.min(cx, o.x + SK.halfW)), ny = Math.max(o.y, Math.min(cy, o.y + SK.height));
-  return (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny) <= r * r;
+const touches = (o: Brawler, cx: number, cy: number, r: number) => circleTouchesBox({ x: cx, y: cy, r }, bodyBox(o));
+/** The hit circles of a fighter's move active at `now` (charged radial hits grow with the charge). */
+export function activeHits(me: Brawler, now: number): { box: HitBox; c: Circle }[] {
+  const def = me.act ? MOVES[me.act] : undefined, t = now - me.actAt, out: { box: HitBox; c: Circle }[] = [];
+  for (const box of def?.hits ?? []) {
+    if (!inWindow(t, box.from, box.to)) continue;
+    out.push({ box, c: { x: me.x + me.face * box.x, y: me.y + box.y, r: box.r * (box.radial && def!.charged ? 1 + .25 * me.power : 1) } });
+  }
+  return out;
 }
 
 export const isGuard = (act: Act) => act === "block" || act === "blockLow";
@@ -448,7 +510,7 @@ const highAttack = (act: Act) => act === "up" || act === "kickHigh" || act === "
 
 type Hit = { dmg: number; base: number; grow: number; angle: number };
 /** A hit circle, projectile or blast touching a fighter in this sub-step (`by` is credited for it). */
-interface Contact { o: Brawler; by: Brawler | undefined; hit: Hit; dirX: number; scale: number; attack: Act }
+interface Contact { o: Brawler; by: Brawler | undefined; hit: Hit; dirX: number; scale: number; attack: Act; at: Circle; move: string; weight: HitWeight }
 /** Contacts of a sub-step in canonical order: attackers by id, then projectiles by id; "boom" ends a blast. */
 type Touch = Contact | "boom";
 
@@ -456,16 +518,14 @@ type Touch = Contact | "boom";
 function collectMelee(list: Brawler[], now: number, out: Touch[]) {
   for (const me of list) {
     if (!me.act || now < me.hitUntil) continue;
-    const def = MOVES[me.act], t = now - me.actAt;
+    const def = MOVES[me.act];
     if (!def.hits) continue;
     const scale = def.charged ? 1 + .45 * me.power : 1;
-    for (const box of def.hits) {
-      if (!inWindow(t, box.from, box.to)) continue;
-      const cx = me.x + me.face * box.x, cy = me.y + box.y;
+    for (const { box, c } of activeHits(me, now)) {
       for (const o of list) {
-        if (o === me || me.hitIds.includes(o.id) || invulnerable(o, now) || !touches(o, cx, cy, box.r * (box.radial && def.charged ? 1 + .25 * me.power : 1))) continue;
+        if (o === me || me.hitIds.includes(o.id) || invulnerable(o, now) || !touches(o, c.x, c.y, c.r)) continue;
         me.hitIds.push(o.id);
-        out.push({ o, by: me, hit: box, dirX: box.radial ? sign(o.x - me.x) : me.face, scale, attack: me.act });
+        out.push({ o, by: me, hit: box, dirX: box.radial ? sign(o.x - me.x) : me.face, scale, attack: me.act, at: c, move: me.act, weight: def.weight ?? "medium" });
       }
     }
   }
@@ -484,6 +544,15 @@ function resolveContacts(s: FightState, list: Touch[], now: number) {
   const outcome = list.map(c => c === "boom" ? "" : c.o.act === "parry" && now - c.o.actAt < 160 ? "parry"
     : (c.o.act === "block" && !lowAttack(c.attack)) || (c.o.act === "blockLow" && !highAttack(c.attack)) ? "block" : "land");
   const dmgOf = (c: Contact) => Math.round(c.hit.dmg * c.scale);
+  // Training: the last contact of the sub-step for the overlay, judged like all others.
+  const training = s.game.training;
+  let lastAt = list.length - 1;
+  while (lastAt >= 0 && list[lastAt] === "boom") lastAt--;
+  if (training && lastAt >= 0) {
+    const c = list[lastAt] as Contact, o = outcome[lastAt];
+    training.last = { at: now, by: c.by?.id ?? "", o: c.o.id, act: c.attack, hit: { ...c.at }, body: bodyBox(c.o),
+      outcome: o === "parry" ? "Parade" : o === "block" ? "Block" : "Treffer", dmg: o === "land" ? dmgOf(c) : 0 };
+  }
   const total = new Map<Brawler, number>();
   list.forEach((c, i) => { if (c !== "boom" && outcome[i] === "land") total.set(c.o, (total.get(c.o) ?? 0) + dmgOf(c)); });
   const kb = list.map((c, i) => c === "boom" || outcome[i] !== "land" ? 0
@@ -503,26 +572,27 @@ function resolveContacts(s: FightState, list: Touch[], now: number) {
     if (c.attack === "rempler") c.by.vx *= .3;
     if (c.attack === "stampfer") { c.by.vy = 6; endAct(c.by); }
   });
-  // Events in contact order; blocks and parries.
+  // Events in contact order; blocks and parries. Each names attacker, move, contact point and class for the views.
   const broke = new Set<Brawler>();
+  const contact = (c: Contact, cls: HitClass) => ({ by: c.by?.id ?? "", move: c.move, ...contactPoint(c.at.x, c.at.y, bodyBox(c.o)), cls });
   list.forEach((c, i) => {
     if (c === "boom") { emit(s, "boom", "", []); return; }
     const o = c.o;
-    if (outcome[i] === "parry") { emit(s, "block", "", [o.id]); return; }
+    if (outcome[i] === "parry") { emit(s, "block", "", [o.id], contact(c, "parry")); return; }
     if (outcome[i] === "block") {
       o.shield -= c.hit.dmg * c.scale * SK.shieldCost;
       if (!best.has(o) && guard.get(o) === i) o.vx = c.dirX * 3;
-      if (o.shield > 0) { emit(s, "block", "", [o.id]); return; }
+      if (o.shield > 0) { emit(s, "block", "", [o.id], contact(c, "block")); return; }
       o.shield = 0;
       if (broke.has(o)) return;
       broke.add(o);
       if (!best.has(o)) startAct(o, "broken", now);
-      emit(s, "break", "Schild gebrochen!", [o.id]);
+      emit(s, "break", "Schild gebrochen!", [o.id], contact(c, "break"));
       return;
     }
     if (c.by) c.by.dealt += dmgOf(c);
-    // Only the hit fighter: the devices vibrate for "hit" events that name them.
-    emit(s, kb[i] >= 15 ? "bighit" : "hit", "", [o.id]);
+    // Only the hit fighter: the devices vibrate for "hit" events that name them. A launch feels heavy.
+    emit(s, kb[i] >= 15 ? "bighit" : "hit", "", [o.id], contact(c, kb[i] >= 15 ? "heavy" : c.weight));
   });
   for (const [o, i] of best) {
     const c = list[i] as Contact, k = kb[i], cr = credit.get(o);
@@ -561,7 +631,7 @@ function moveShots(s: FightState, list: Brawler[], now: number, h: number, out: 
       for (const o of list) {
         if ((o.id === shot.owner && now - shot.born < 400) || invulnerable(o, now) || !touches(o, shot.x, shot.y, def.r)) continue;
         if (shot.kind === "bomb") { explode(s, shot, list, now, out); gone = true; break; }
-        out.push({ o, by: g.players[shot.owner], hit: def.hit, dirX: sign(shot.vx || o.x - shot.x), scale: 1, attack: "" });
+        out.push({ o, by: g.players[shot.owner], hit: def.hit, dirX: sign(shot.vx || o.x - shot.x), scale: 1, attack: "", at: { x: shot.x, y: shot.y, r: def.r }, move: shot.kind, weight: def.weight });
         if (shot.kind === "thrown") dropItem(g, { ...shot, vx: 0 }, now);
         gone = true; break;
       }
@@ -576,7 +646,7 @@ function explode(s: FightState, shot: FightShot, list: Brawler[], now: number, o
   const owner = s.game.players[shot.owner];
   for (const o of list) {
     if (invulnerable(o, now) || !touches(o, shot.x, shot.y, SHOTS.bomb.radius)) continue;
-    out.push({ o, by: o.id === shot.owner ? undefined : owner, hit: SHOTS.bomb.hit, dirX: sign(o.x - shot.x || 1), scale: 1, attack: "" });
+    out.push({ o, by: o.id === shot.owner ? undefined : owner, hit: SHOTS.bomb.hit, dirX: sign(o.x - shot.x || 1), scale: 1, attack: "", at: { x: shot.x, y: shot.y, r: SHOTS.bomb.radius }, move: "bomb", weight: SHOTS.bomb.weight });
   }
   out.push("boom");
 }
@@ -625,7 +695,9 @@ function checkBlast(s: FightState, me: Brawler, now: number) {
   const b = SK.blast;
   if (me.y > b.top && now >= me.hitUntil) { me.y = b.top; me.vy = Math.min(0, me.vy); }
   if (Math.abs(me.x) <= b.x && me.y >= b.bottom && me.y <= b.top) return;
-  me.lives--; me.falls++;
+  // Training keeps every life: the partner and the developer come back endlessly.
+  if (!s.game.training) me.lives--;
+  me.falls++;
   const by = now - me.lastHitAt <= SK.koCredit ? s.game.players[me.lastHitBy] : undefined;
   if (by && by !== me) by.kos++;
   me.weapon = ""; me.ammo = 0; me.mags = 0; me.ledge = 0; me.queue = []; endAct(me); me.vx = 0; me.vy = 0;
@@ -669,7 +741,7 @@ function step(s: FightState, dt: number) {
     moveShots(s, inPlay, now, h, contacts);
     resolveContacts(s, contacts, now);
     moveItems(s, now, h);
-    if (now >= g.nextItem) spawnItem(s, now);
+    if (now >= g.nextItem && !g.training) spawnItem(s, now);
   }
   const standing = s.players.filter(p => !p.gone && g.players[p.id].outAt < 0);
   if (g.endAt < 0 && standing.length <= 1) {
@@ -683,7 +755,12 @@ function press(s: FightState, p: MatchPlayer, kind: Press, _at: number, value: n
   const me = s.game.players[p.id];
   if (!me || p.gone || me.outAt >= 0 || s.game.endAt >= 0) return;
   const k = kind === "a" ? "a" : kind === "b" ? "b" : value === 1 ? "j" : value === 2 ? "d" : value === 3 ? "t" : undefined;
-  if (k) queuePress(me.queue, { k, x: p.input.x, y: p.input.y, at: s.time });
+  if (!k) return;
+  const queued: Queued = { k, x: p.input.x, y: p.input.y, at: s.time };
+  // Jump and attack or special in the same step: the jump goes first, so the attack happens in the air.
+  const before = k === "j" ? me.queue.findIndex(q => q.at === s.time && (q.k === "a" || q.k === "b")) : -1;
+  if (before >= 0) { if (me.queue.length < PRESS_MAX) me.queue.splice(before, 0, queued); }
+  else queuePress(me.queue, queued);
 }
 
 // ---- bots ------------------------------------------------------------------------------------
@@ -713,10 +790,45 @@ function botIntent(s: FightState, id: string): BotIntent {
     if (me.vy < 0 && !me.sideUsed && me.y > st.top - 1.5 && Math.abs(me.x) - st.x1 > 2.5) return { x, pressB: true, hb: false };
     return { x };
   }
+  if (g.training) return trainingIntent(s, me, g.training);
+  const combo = botCombo(s, me, roll);
+  if (combo) return combo;
   if (me.act || s.time < me.hitUntil) return {};
   // Presses only on the bot's own beat (every 200 ms), moving in between.
   const intent = botOnStage(s, me, roll), beat = (Math.floor(s.time / 50) + hash(id)) % 4 === 0;
   return beat || intent.hb ? intent : { x: intent.x, y: intent.y };
+}
+
+/** Inside a jab's chain window with a target in reach: on towards it, so the second jab ends with the front kick. */
+function botCombo(s: FightState, me: Brawler, roll: number): BotIntent | undefined {
+  const def = me.act ? MOVES[me.act] : undefined, t = s.time - me.actAt;
+  if (!def?.chain || me.weapon || t < def.chainFrom! || t >= def.chainFrom! + 50 || roll >= .6) return undefined;
+  const target = Object.values(s.game.players).filter(o => o.id !== me.id && alive(o))
+    .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+  if (!target || Math.abs(target.x - me.x) > 1.6 || Math.abs(target.y - me.y) > 1.2) return undefined;
+  return { x: sign(target.x - me.x), pressA: true };
+}
+
+/**
+ * The training partner on the stage (recovery and ledge as above): stands, blocks high or low without a
+ * gap (the next block waits in the buffer while the current one ends), jumps every 1.2 s or attacks
+ * with the jab chain from close range. Deterministic: time and id only.
+ */
+function trainingIntent(s: FightState, me: Brawler, training: CombatTraining): BotIntent {
+  const g = s.game, mode = trainingModeAt(training, me.id, s.time, hash), stunned = s.time < me.hitUntil;
+  const target = Object.values(g.players).filter(o => o.id !== me.id && alive(o))
+    .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+  if (mode === "blocken" || mode === "blocken-tief") {
+    const y = mode === "blocken" ? 0 : 1;
+    if (isGuard(me.act)) return s.time - me.actAt >= MOVES.block.ms - 50 ? { command: 2, y } : { y };
+    return me.act || stunned || me.ground < 0 ? { y } : { command: 2, y };
+  }
+  if (me.act || stunned) return {};
+  if (mode === "springen") return me.ground >= 0 && Math.floor(s.time / 50) % 24 === 0 ? { command: 1 } : {};
+  if (mode !== "angreifen" || !target) return {};
+  const dx = target.x - me.x, beat = (Math.floor(s.time / 50) + hash(me.id)) % 4 === 0;
+  if (Math.abs(dx) > 1.1 || Math.abs(target.y - me.y) > 1) return { x: sign(dx) };
+  return sign(dx) !== me.face ? { x: sign(dx) * .5 } : beat ? { pressA: true } : {};
 }
 
 function botOnStage(s: FightState, me: Brawler, roll: number): BotIntent {
@@ -765,17 +877,43 @@ function botOnStage(s: FightState, me: Brawler, roll: number): BotIntent {
   return { x: sign(dx) * (adx > 2 ? 1 : .6), command: dy > 1.5 && me.ground >= 0 && roll < .3 ? 1 : undefined };
 }
 
+// ---- training (developers) ---------------------------------------------------------------------
+
+/** Turns a fresh match into a training match (developer view only): partner behaviour, endless lives, no items. */
+export function startFightTraining(s: FightState, mode: TrainingMode) {
+  s.game.training = { ...s.game.training, mode };
+}
+/** Training tool: sets a fighter's damage in percent. */
+export function setFightDamage(s: FightState, id: string, dmg: number) {
+  const me = s.game.players[id];
+  if (!s.game.training || !me) throw new Error("Nur im Training.");
+  me.dmg = Math.max(0, Math.min(999, Math.round(dmg)));
+}
+const GUARD_NAMES: Partial<Record<Act, string>> = { block: "hoch", blockLow: "tief", parry: "Parade" };
+/** Overlay data at the view's time from the rules' own functions (body box, active hit circles). */
+export function fightDebug(s: FightState, viewer: string): CombatDebug {
+  const g = s.game, now = s.time;
+  const fighters = byId(Object.values(g.players)).filter(alive).map(me => {
+    const def = me.act ? MOVES[me.act] : undefined, t = now - me.actAt, { phase, window } = movePhase(def?.hits, t);
+    return { id: me.id, body: bodyBox(me), hits: now < me.hitUntil ? [] : activeHits(me, now).map(h => h.c), act: me.act, t: me.act ? t : 0, phase, window,
+      inv: invulnerable(me, now), guard: me.act === "parry" && t >= 160 ? "" : GUARD_NAMES[me.act] ?? "" };
+  });
+  const queue = (g.players[viewer]?.queue ?? []).map(q => ({ a: "Angriff", b: "Spezial", j: "Sprung", d: "Block", t: "Aufheben" })[q.k]);
+  return { time: now, fighters, queue, last: g.training?.last };
+}
+
 // ---- module ----------------------------------------------------------------------------------
 
 /** The match game for both variants: the minigame (short, 2 lives) and the standalone game (3 lives). */
 export function schulterkampfModule(id: string, lives: number, minutes: number): MatchModule<FightGame> {
   return {
     id,
+    eventBurstMs: 100, // two snapshots at 20 Hz, including a missed update
     meta: {
       name: "Super Schulterkampf", seconds: minutes * 60 + 2, players: [2, 3, 4, 5, 6], hz: 20,
       instruction: `Hau die anderen aus der Arena: Je mehr Schaden jemand hat, desto weiter fliegt er. Jeder hat ${lives} Leben – wer zuletzt noch steht, gewinnt.`,
-      rules: `Plattformkampf von der Seite, Handy quer halten. Treffer erhöhen den Schaden in Prozent; je höher er ist, desto weiter fliegt man beim nächsten Treffer. Wer die Arena verlässt, verliert ein Leben (${lives} Leben) und kommt nach kurzer Zeit oben zurück. Ohne Gegenstand schlägst du mit Angriff bis zu dreimal. Oben gibt einen Kinnhaken, schräg oben einen hohen Kick, seitlich einen Frontkick und unten einen tiefen Kick. In der Luft trittst du im Sprung oder schlägst nach oben oder unten. Block schützt oben und mittig, unten + Block tief und mittig. Oben + Block pariert kurz beide Höhen. Seitlich rollst du, in der Luft weichst du aus. Spezial im Stand ohne Gegenstand für Superschlag, ab 0,4 s Sonnenpuls und bei voller Ladung (0,8 s) Sonnenbeben. Spezial mit Richtung für Rempler (seitlich), Rakete (oben) oder Stampfer (unten). Doppelsprung und die Rakete retten dich zur Kante. Waffen fallen vom Himmel: Schwert, Blaster (6 Schuss, nachladen), Zauberstab, Wurfbombe und Kräutertrank (−${SK.heal} %). „Aufheben“ nimmt sie auf, mit Waffe wirft es sie. Wer zuletzt noch Leben hat, gewinnt; nach ${minutes} Minuten entscheiden Leben, dann weniger Schaden.`,
-      controls: "Angriff + ↑ Kinnhaken, ↗ hoher Kick, → Frontkick, ↓ tiefer Kick · Block + ↓ tief, ↑ Parade, → Rolle · Spezial halten · Sprung · Aufheben/Werfen.",
+      rules: `Plattformkampf von der Seite, Handy quer halten. Treffer erhöhen den Schaden in Prozent; je höher er ist, desto weiter fliegt man beim nächsten Treffer. Wer die Arena verlässt, verliert ein Leben (${lives} Leben) und kommt nach kurzer Zeit oben zurück. Ohne Gegenstand schlägst du mit Angriff bis zu dreimal, seitlich und im Laufen mit einem Schritt nach vorn. Oben gibt einen Kinnhaken, schräg oben einen hohen Kick und unten einen tiefen Kick. Kombos am Boden: ${FIGHT_COMBOS.map(row => `${row.name} (${row.input})`).join(", ")}. In der Luft trittst du im Sprung oder schlägst nach oben oder unten. Block schützt oben und mittig, unten + Block tief und mittig. Oben + Block pariert kurz beide Höhen. Seitlich rollst du, in der Luft weichst du aus. Spezial im Stand ohne Gegenstand für Superschlag, ab 0,4 s Sonnenpuls und bei voller Ladung (0,8 s) Sonnenbeben. Die Richtung beim Loslassen oder bei voller Ladung bestimmt das Spezial: Rempler (seitlich), Rakete (oben) oder Stampfer (unten). Doppelsprung und die Rakete retten dich zur Kante. Waffen fallen vom Himmel: Schwert, Blaster (6 Schuss, nachladen), Zauberstab, Wurfbombe und Kräutertrank (−${SK.heal} %). „Aufheben“ nimmt sie auf, mit Waffe wirft es sie. Wer zuletzt noch Leben hat, gewinnt; nach ${minutes} Minuten entscheiden Leben, dann weniger Schaden.`,
+      controls: "Angriff bis zu 3×, → mit Schritt · Angriff + ↑ Kinnhaken, ↗ hoher Kick, ↓ tiefer Kick · 2 Schläge, dann → Frontkick · Block + ↓ tief, ↑ Parade, → Rolle · Spezial halten · Sprung · Aufheben/Werfen.",
       look: { icon: "💥", action: "Hauen, aufladen, rausrempeln", hint: "Angriff + ↑ Kinnhaken · Block + ↓ tief · Spezial halten", goal: `Als Letzter mit Leben (${lives})` }
     },
     create(s) {

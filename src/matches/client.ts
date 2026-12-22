@@ -20,6 +20,8 @@ export interface MatchFrame {
   simTime: number;
   /** Height covered by the floating HUD at the top (only for `fullBleed` games; others start below it). */
   top: number;
+  /** Developer overlay (fight training): hit boxes and move data drawn over the field. */
+  debug?: boolean;
 }
 
 /** Frame for a 3D world: the same snapshot data as the canvas, plus the chosen figures. */
@@ -50,6 +52,8 @@ export interface MatchClient {
   /** Draws one frame into a canvas already scaled to CSS pixels. */
   render(ctx: CanvasRenderingContext2D, frame: MatchFrame): void;
   Controls(props: MatchControlsProps): ReactNode;
+  /** Settings of this game's controls, shown at the top of the HUD menu (fighting games: joystick or direction keys, key size). */
+  Settings?(): ReactNode;
   /** One short status line for the HUD (round, lives …). */
   status?(view: MatchState, viewer: string): string;
   sound?(event: MatchEvent, viewer: string): Sfx | undefined;
@@ -70,6 +74,8 @@ export interface MatchClient {
   chase?: boolean;
   /** Text overlay for the 3D world (the canvas draws its own). */
   banner?(view: MatchState, viewer: string): { title: string; text: string } | undefined;
+  /** Countdown hint when it depends on the viewer's layout; otherwise `meta.controls`. */
+  controls?(view: MatchState): string | undefined;
 }
 
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

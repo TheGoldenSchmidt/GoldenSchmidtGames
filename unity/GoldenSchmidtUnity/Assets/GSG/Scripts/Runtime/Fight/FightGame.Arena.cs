@@ -61,7 +61,11 @@ namespace GSG.Fight
                 if (!top) Part(world, "Moos", cone, Toon(Palette.IsleGrass, 0.8f), new Vector3(cx, y - 0.02f, 0.85f), new Vector3(pw * 0.48f, 0.18f, 0.45f), false);
             }
             // Sea far below (under the blast line), distant islands and a lighthouse, clouds.
-            var sea = Box(world, Palette.IsleSea, new Vector3(0f, (float)FightSim.BlastBottom - 2.5f, 40f), new Vector3(400f, 0.2f, 140f), 0f);
+            // Keep the near edge in front of the camera at every zoom. With the old edge at
+            // z = -30, clipping the huge triangles could put water over the fighters mid-zoom.
+            const float seaNear = -12f, seaFar = 110f;
+            var sea = Box(world, Palette.IsleSea, new Vector3(0f, (float)FightSim.BlastBottom - 2.5f, (seaNear + seaFar) / 2f),
+                new Vector3(400f, 0.2f, seaFar - seaNear), 0f);
             sea.name = "Meer";
             sea.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             foreach (var (x, z, s) in new[] { (-34f, 70f, 9f), (30f, 85f, 12f), (60f, 60f, 6f), (-70f, 95f, 14f) })

@@ -37,10 +37,18 @@ export interface MatchPlayer {
   left?: number;
   /** Smoothed round-trip estimate in ms, capped. Only used for fairness bounds. */
   rtt: number;
+  /** Taps the rules turned down a moment ago, retried each step for `MatchModule.pressBuffer` ms (one per kind). */
+  buffered?: { kind: Press; at: number; value: number }[];
 }
 
 export interface MatchStanding { id: string; place: number; score: number; detail?: string }
-export interface MatchEvent { seq: number; at: number; kind: string; text: string; ids: string[] }
+/**
+ * A contact of a fighting game for the views' feedback: attacker (`by`, empty for a self-hit), move or
+ * projectile, contact point in field metres and strength class (`shared/matches/combat/feedback.ts`).
+ * The target stays `ids[0]`, so only the hit device vibrates.
+ */
+export interface MatchHit { by: string; move: string; x: number; y: number; cls: string }
+export interface MatchEvent { seq: number; at: number; kind: string; text: string; ids: string[]; hit?: MatchHit }
 
 export interface MatchState<G = unknown> {
   id: string;
@@ -74,6 +82,11 @@ export interface MatchMeta {
 }
 
 export type Press = "a" | "b" | "n";
+/**
+ * Standard input buffer for action taps in ms (`MatchModule.pressBuffer`): long enough for a tap that left the
+ * phone a few frames early or met a step boundary, short enough that nothing fires noticeably late (runs: `PC.buffer`).
+ */
+export const PRESS_BUFFER = 160;
 export interface BotIntent { x?: number; y?: number; ax?: number; ay?: number; ha?: boolean; hb?: boolean; pressA?: boolean; pressB?: boolean; command?: number }
 
 export interface MatchModule<G = unknown> {
@@ -84,8 +97,18 @@ export interface MatchModule<G = unknown> {
   create(s: MatchState<G>): G;
   /** Called once per fixed step after `time` advanced. */
   step(s: MatchState<G>, dt: number): void;
-  /** A new tap or command at the exact simulation time `at`. */
-  press?(s: MatchState<G>, p: MatchPlayer, kind: Press, at: number, value: number): void;
+  /**
+   * A new tap or command at the exact simulation time `at`. Returning `false` means "not possible right
+   * now" (cooldown, in the air, sliding): with `pressBuffer` the framework retries it in the next steps.
+   */
+  press?(s: MatchState<G>, p: MatchPlayer, kind: Press, at: number, value: number): void | false;
+  /**
+   * Input buffer in ms: a tap turned down by `press` stays queued this long and fires in the first step
+   * it becomes possible (a jump pressed just before landing, a shove just before the cooldown ends).
+   */
+  pressBuffer?: number;
+  /** Keep simultaneous bursts for this many ms, even if they exceed the usual six recent events. */
+  eventBurstMs?: number;
   /** The player left for good (e.g. passive after a long disconnect). */
   remove?(s: MatchState<G>, id: string): void;
   /** Current ranking; final once `done` is set or after `finish`. */
@@ -114,8 +137,8 @@ export function shuffled<T>(s: MatchState, items: readonly T[]): T[] {
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random(s) * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
 }
-export function emit(s: MatchState, kind: string, text: string, ids: string[] = []) {
-  s.events = [...s.events.slice(-11), { seq: ++s.eventSeq, at: s.time, kind, text, ids }];
+export function emit(s: MatchState, kind: string, text: string, ids: string[] = [], hit?: MatchHit) {
+  s.events = [...s.events.slice(-11), { seq: ++s.eventSeq, at: s.time, kind, text, ids, ...(hit ? { hit } : {}) }];
 }
 export const activePlayers = (s: MatchState) => s.players.filter(p => !p.gone);
 /** Effective input at the current simulation time; expired or departed players are neutral. */

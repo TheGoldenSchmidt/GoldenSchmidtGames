@@ -8,3 +8,14 @@ README.md
 .artifacts/
 test-results/
 playwright-report/
+
+# Rohdaten und lokale Unity-Ausgaben. Die Web-App importiert Teile von Assets/GSG direkt.
+src/3DModels/
+unity/GoldenSchmidtUnity/Library/
+unity/GoldenSchmidtUnity/Temp/
+unity/GoldenSchmidtUnity/Obj/
+unity/GoldenSchmidtUnity/Logs/
+unity/GoldenSchmidtUnity/Build/
+unity/GoldenSchmidtUnity/Builds/
+unity/GoldenSchmidtUnity/UserSettings/
+GSGConsole*.zip

@@ -4,6 +4,8 @@
  * load once and stay cached). They run alone on one phone against bots, outside rooms, the
  * random pool and the offline cache, and are listed only under "Frei ausprobieren".
  */
+import { loadFightControls, legacyKombat } from "./matches/fightControls";
+
 export const UNITY_BUILD = "/unity/spiele/index.html";
 /** Shown once above the Unity list. */
 export const UNITY_LOAD_NOTE = "Gegen Bots auf diesem Handy. Der erste Start braucht Internet und lädt ca. 13 MB, danach kommen alle Spiele aus dem Cache.";
@@ -31,10 +33,16 @@ export type UnityGameId = typeof UNITY_GAMES[number]["id"];
 
 export const isUnityGame = (id: unknown): id is UnityGameId => UNITY_GAMES.some(game => game.id === id);
 
-/** Address of a game in the shared build, with the chosen figure and the motion preference handed over to Unity. */
+/** Address of a game in the shared build, with the chosen figure, the motion preference and (fighting games) the fight controls handed over to Unity. */
 export function unityGameUrl(id: string, characterId: string | undefined, reducedMotion: boolean) {
   const query = new URLSearchParams({ spiel: id });
   if (characterId) query.set("figur", characterId);
   if (reducedMotion) query.set("ruhig", "1");
+  if (id === "schulterkampf" || id === "goldenkombat") {
+    if (id === "goldenkombat" && legacyKombat()) query.set("layout", "legacy");
+    const controls = loadFightControls();
+    query.set("steuerung", controls.pad); query.set("tasten", controls.size);
+    query.set("bewegung", controls.moveSide); query.set("deckkraft", String(controls.opacity));
+  }
   return `${UNITY_BUILD}?${query.toString()}`;
 }

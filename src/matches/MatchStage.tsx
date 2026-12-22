@@ -3,6 +3,8 @@ import type { PartyGame, PartyUnityReport } from "../../shared/party";
 import { MATCH_MODULES, matchStandings, type MatchId } from "../../shared/matches/framework";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../../shared/matches/types";
 import { MATCH_CLIENTS } from "./registry";
+import { kombatPackets } from "./kombatPackets";
+import { onFightControls, usesKombatV2 } from "./fightControls";
 import { playerColor, type MatchIO, type MatchWorld } from "./client";
 import { browserTimers, createPacer, keepReliable, releaseCommands, type Pacer } from "./controlSend";
 import { preloadFigures } from "../figures/catalog";
@@ -18,6 +20,10 @@ import { webglAvailable } from "../lib/webgl";
 export interface MatchUi { menu?: ReactNode; doneActions?: ReactNode; note?: string }
 interface Props extends MatchUi {
   game: PartyGame; id: string; now: number; control: (input: MatchInput, reliable: boolean) => void; busy?: boolean;
+  /** Developer overlay of the fighting games (training view only). */
+  debug?: boolean;
+  /** Shown above the Unity rendering only (the training view's data panel); the web views draw their own overlay. */
+  unityOverlay?: ReactNode;
   /** "Unity · Host rechnet": reports of this device's Unity simulation to the room. */
   unityReport?: (report: PartyUnityReport) => void;
 }
@@ -26,7 +32,7 @@ interface Props extends MatchUi {
  * Shared stage for all match games: canvas with interpolation, HUD,
  * countdown, touch controls and input sending. Game rules stay in `shared/`.
  */
-export function MatchStage({ game, id, now, control, busy = false, menu, doneActions, note, unityReport }: Props) {
+export function MatchStage({ game, id, now, control, busy = false, menu, doneActions, note, unityReport, debug = false, unityOverlay }: Props) {
   const match = game.mini!.match!, matchId = match.id as MatchId, meta = MATCH_MODULES[matchId].meta, client = MATCH_CLIENTS[matchId];
   // A view may use another rules module (Tank Trouble in 3rd person = Turmsicht rules); the title stays the minigame's.
   const title = (MATCH_MODULES as Record<string, { meta: { name: string } } | undefined>)[game.mini!.id]?.meta.name ?? meta.name;
@@ -38,6 +44,9 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   const snapshots = useRef<{ prev: MatchState; cur: MatchState; at: number; echo: number }>({ prev: match, cur: match, at: performance.now(), echo: game.serverTime ?? Date.now() });
   const input = useRef<MatchInput>({ ...NEUTRAL_MATCH_INPUT, ca: own?.usedA ?? 0, cb: own?.usedB ?? 0, cn: own?.usedN ?? 0 });
   // Commands that wait until the room has confirmed the earlier ones (a packet carries only one command value).
+  const [duel] = useState(() => usesKombatV2(match) ? kombatPackets() : null);
+  const usedA = useRef(0);
+  usedA.current = own?.usedA ?? 0;
   const held = useRef<number[]>([]), confirmed = useRef(own?.usedN ?? 0);
   const local = useRef<Record<string, number>>({});
   const activeRef = useRef(active), controlRef = useRef(control);
@@ -62,7 +71,9 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   const pacer = useRef<Pacer<[boolean]>>(undefined);
   pacer.current ??= createPacer<[boolean]>(browserTimers, () => activeRef.current, reliable => {
     const snap = snapshots.current;
-    controlRef.current({ ...input.current, echo: snap.echo, held: Math.min(60000, Math.round(performance.now() - snap.at)) }, reliable);
+    const outgoing = duel?.take(input.current, usedA.current, confirmed.current);
+    controlRef.current({ ...(outgoing?.packet ?? input.current), echo: snap.echo, held: Math.min(60000, Math.round(performance.now() - snap.at)) }, reliable || !!outgoing?.pressed);
+    if (outgoing?.more) pacer.current!.send(true);
   }, false, keepReliable);
   const io = useMemo<MatchIO>(() => {
     const send = pacer.current!.send;
@@ -70,8 +81,21 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
       get input() { return input.current; },
       local: local.current,
       set(values, now = false) { Object.assign(input.current, values); if (now) send(false); },
-      press(kind) { unlockSound(); if (!activeRef.current) return; if (kind === "a") input.current.ca++; else input.current.cb++; send(true); },
-      command(value) { unlockSound(); if (!activeRef.current) return; held.current.push(value); if (releaseCommands(input.current, held.current, confirmed.current)) send(true); }
+      press(kind) {
+        unlockSound();
+        if (!activeRef.current) return;
+        if (duel && kind === "a") duel.tap(input.current);
+        else if (kind === "a") input.current.ca++;
+        else input.current.cb++;
+        send(true);
+      },
+      command(value) {
+        unlockSound();
+        if (!activeRef.current) return;
+        if (duel) { duel.tap(input.current, value); send(true); return; }
+        held.current.push(value);
+        if (releaseCommands(input.current, held.current, confirmed.current)) send(true);
+      }
     };
   }, []);
 
@@ -81,13 +105,21 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     return () => { window.clearInterval(timer); pacer.current!.cancel(); };
   }, [io]);
   // The room confirmed commands: a held one of another value may follow now.
-  useEffect(() => { if (releaseCommands(input.current, held.current, confirmed.current)) pacer.current!.send(true); }, [own?.usedN]);
-  useEffect(() => { if (!active) { input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } }, [active]);
+  useEffect(() => { if (duel?.waiting() || releaseCommands(input.current, held.current, confirmed.current)) pacer.current!.send(true); }, [own?.usedN, duel]);
+  useEffect(() => { if (!active) { duel?.clear(); input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } }, [active]);
+  // Held directions and buttons end when the page goes to the background, loses focus or the menu opens.
+  const neutral = () => { duel?.clear(); input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; };
   useEffect(() => {
-    const hidden = () => { if (document.hidden) { input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } };
-    document.addEventListener("visibilitychange", hidden);
-    return () => document.removeEventListener("visibilitychange", hidden);
+    const hidden = () => { if (document.hidden) neutral(); };
+    document.addEventListener("visibilitychange", hidden); window.addEventListener("blur", neutral);
+    return () => { document.removeEventListener("visibilitychange", hidden); window.removeEventListener("blur", neutral); };
   }, []);
+
+  // Remapping while a thumb is still down must not keep walking, blocking or charging.
+  useEffect(() => {
+    if (matchId !== "schulterkampf" && matchId !== "schulterkampfvoll" && matchId !== "goldenkombat") return;
+    return onFightControls(() => { neutral(); pacer.current!.send(false); });
+  }, [matchId]);
 
   // Sound, vibration and a short text for new authoritative events.
   useEffect(() => {
@@ -122,7 +154,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     const snap = snapshots.current, interval = 1000 / meta.hz;
     const alpha = reduced ? 1 : Math.max(0, Math.min(1, (performance.now() - snap.at) / interval));
     const simTime = snap.cur.time + Math.min(250, performance.now() - snap.at);
-    return { prev: snap.prev, cur: snap.cur, alpha, viewer: id, reduced, local: local.current, input: input.current, t, simTime };
+    return { prev: snap.prev, cur: snap.cur, alpha, viewer: id, reduced, local: local.current, input: input.current, t, simTime, debug };
   };
   const frameRef = useRef(frameData); frameRef.current = frameData;
 
@@ -206,8 +238,9 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
         : <div ref={worldHost} className="match-world" role="img" aria-label={`3D-Spielfeld: ${title}`} />}
       {world === "loading" && <div className="match-world-loading" role="status">{unity ? "Unity wird geladen …" : "Arena wird gebaut …"}</div>}
       {world !== "off" && !unityHud && (() => { const banner = client.banner?.(match, id); return banner && <div className="match-banner" role="status"><b>{banner.title}</b><span>{banner.text}</span></div>; })()}
+      {unityOverlay && unity && world === "ready" && <div className="match-unity-overlay">{unityOverlay}</div>}
       {!unityHud && <div className="match-controls"><Controls io={io} view={match} viewer={id} active={active} world={world === "ready"} /></div>}
-      {count > 0 && !unityHud && <div className="match-countdown" role="status"><b key={count}>{count}</b><span>{meta.controls}</span></div>}
+      {count > 0 && !unityHud && <div className="match-countdown" role="status"><b key={count}>{count}</b><span>{client.controls?.(match) ?? meta.controls}</span></div>}
       {measuring && <MeasurePanel gameId={matchId} name={meta.name} local={local.current} arrivals={arrivals} rtt={own?.rtt} chase={!!client.chase && world === "ready"} />}
       {match.done && <div className="match-countdown match-done"><div className="match-done__note" role="status"><b>✓</b><span>Das Ergebnis steht fest!</span></div>{doneActions && <div className="match-done__actions">{doneActions}</div>}</div>}
       {!own && <div className="match-countdown" role="status"><span>Du schaust zu.</span></div>}
@@ -227,7 +260,8 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
       <div className="match-hud__side">
         <strong className="match-score"><b>{score}</b><small>{client.unit ?? "Punkte"}</small></strong>
         <button type="button" className="match-sound" aria-pressed={sound} aria-label={sound ? "Ton ausschalten" : "Ton einschalten"} onClick={() => { const next = !sound; setSound(next); setSoundEnabled(next); if (next) unlockSound(); }}>{sound ? "♪" : "×"}</button>
-        {menu && <details className="match-menu"><summary aria-label="Minispielmenü">⋯</summary><div className="match-menu__panel">{menu}</div></details>}
+        {(menu || client.Settings) && <details className="match-menu" onToggle={event => { if (event.currentTarget.open) { neutral(); pacer.current!.send(false); } }}>
+          <summary aria-label="Minispielmenü">⋯</summary><div className="match-menu__panel">{client.Settings && <client.Settings />}{menu}</div></details>}
       </div>
     </div>
   </section>;

@@ -1,20 +1,27 @@
 /* Kampf-Pilot inside the figure gallery: the gallery's stage, strip and panels, plus a transport bar
    with the timeline (paper rail, gold contact pins) between stage and figure strip. */
+body:has(.combat-pilot) { padding:0; }
 .combat-pilot .figure-stage { height:clamp(220px,36dvh,460px); }
 .combat-pilot[data-compare="beide"] .figure-stage { height:clamp(280px,46dvh,540px); }
-.combat-pilot__canvas { cursor:default; touch-action:pan-y; }
+.combat-pilot .combat-pilot__canvas { top:36px; cursor:default; touch-action:pan-y; }
 .combat-pilot__canvas:active { cursor:default; }
 .combat-pilot__flat { position:absolute; inset:auto 12px 50% 12px; margin:0; padding:10px 12px; border-radius:12px; background:var(--iw-glass); font-size:.85rem; text-align:center; }
 
-/* The current phase of the clip at the bottom of the stage; a contact frame turns it gold. */
+/* Reserve a caption line above the two panes so neither the name nor the phase covers a pose. */
+.combat-pilot .figure-stage__now {
+  top:4px; left:5px; max-width:calc(100% - 148px); flex-wrap:nowrap; padding:4px 8px; white-space:nowrap; overflow:hidden;
+}
+.combat-pilot .figure-stage__now :is(strong,span) { overflow:hidden; text-overflow:ellipsis; }
+.combat-pilot .figure-stage__now strong { flex:none; max-width:100%; }
+.combat-pilot .figure-stage__now[data-loading="true"] { max-width:calc(100% - 10px); white-space:normal; flex-wrap:wrap; }
 .combat-pilot__phase {
-  position:absolute; z-index:1; left:50%; bottom:10px; translate:-50% 0; margin:0; padding:5px 12px; pointer-events:none;
+  position:absolute; z-index:1; right:5px; top:4px; margin:0; padding:5px 12px; pointer-events:none;
   border:1.5px solid #ffffff4d; border-radius:99px; background:var(--iw-glass); font:600 .78rem/1.2 var(--iw-font-ui); white-space:nowrap;
 }
 .combat-pilot__phase[data-kind="contact"] { border-color:var(--iw-ink-gold); background:linear-gradient(#ffd777,#f1aa4c); color:var(--iw-ink-gold); }
 
 /* Comparison: two views of one stage, the old clip first (top or left), divided by a thin line. */
-.combat-pilot__panes { position:absolute; inset:0; pointer-events:none; }
+.combat-pilot__panes { position:absolute; inset:36px 0 0; pointer-events:none; }
 .combat-pilot__panes span {
   position:absolute; padding:3px 10px; border:1.5px solid #ffffff4d; border-radius:99px; background:var(--iw-glass);
   font:600 .74rem/1.3 var(--iw-font-ui);
@@ -22,8 +29,8 @@
 .combat-pilot__panes[data-layout="rows"] span:first-child { top:10px; right:10px; }
 .combat-pilot__panes[data-layout="rows"] span:last-child { top:calc(50% + 8px); right:10px; }
 .combat-pilot__panes[data-layout="rows"]::after { content:""; position:absolute; left:0; right:0; top:50%; border-top:1.5px solid #fff8ea80; }
-.combat-pilot__panes[data-layout="cols"] span:first-child { top:52px; left:10px; }
-.combat-pilot__panes[data-layout="cols"] span:last-child { top:52px; left:calc(50% + 10px); }
+.combat-pilot__panes[data-layout="cols"] span:first-child { top:2px; left:5px; }
+.combat-pilot__panes[data-layout="cols"] span:last-child { top:2px; left:calc(50% + 5px); }
 .combat-pilot__panes[data-layout="cols"]::after { content:""; position:absolute; top:0; bottom:0; left:50%; border-left:1.5px solid #fff8ea80; }
 .combat-pilot__panes[data-layout="single"] { display:none; }
 
@@ -32,8 +39,8 @@
   border:1.5px solid #ffffff38; border-radius:16px; background:var(--iw-glass); color:var(--iw-paper);
 }
 .combat-pilot__timeline { position:relative; height:44px; }
-.combat-pilot__timeline input {
-  position:absolute; inset:0; width:100%; height:44px; margin:0; background:transparent; appearance:none; -webkit-appearance:none; touch-action:none; cursor:pointer;
+.combat-pilot .combat-pilot__timeline input[type="range"] {
+  position:absolute; inset:0; width:100%; height:44px; margin:0; padding:0; border:0; background:transparent; appearance:none; -webkit-appearance:none; touch-action:none; cursor:pointer;
 }
 .combat-pilot__timeline input::-webkit-slider-runnable-track { height:10px; border-radius:99px; background:#fff8ea; box-shadow:inset 0 1px 2px #3a241466; }
 .combat-pilot__timeline input::-moz-range-track { height:10px; border-radius:99px; background:#fff8ea; box-shadow:inset 0 1px 2px #3a241466; }
@@ -77,9 +84,25 @@
 
 @media (min-width:700px) and (orientation:landscape) {
   .combat-pilot .figure-gallery__layout { grid-template:auto minmax(0,1fr) auto / minmax(0,1.2fr) minmax(320px,1fr); }
-  .combat-pilot .figure-stage { grid-row:1 / 3; margin-bottom:0; }
+  .combat-pilot .figure-stage { grid-row:1 / 3; margin-bottom:0; height:auto; }
   .combat-pilot[data-compare="beide"] .figure-stage { height:auto; }
   .combat-pilot__transport { grid-column:1; grid-row:3; margin:8px 0 max(12px,env(safe-area-inset-bottom)); }
   .combat-pilot .figure-strip { grid-column:2; grid-row:1; }
   .combat-pilot .figure-gallery__panels { grid-column:2; grid-row:2 / 4; }
+}
+
+/* Keep all eight controls at least 44 px wide, wrapping the tempo and loop together on narrow phones. */
+@media (max-width:435px), (min-width:700px) and (max-width:835px) and (orientation:landscape) {
+  .combat-pilot__transport { margin-inline:5px; padding-inline:3px; }
+  .combat-pilot__buttons, .combat-pilot__buttons .figure-tempo { gap:2px; }
+  .combat-pilot .combat-pilot__play { width:44px; }
+}
+@media (max-width:385px), (min-width:700px) and (max-width:773px) and (orientation:landscape) {
+  .combat-pilot__buttons { display:grid; grid-template-columns:repeat(4,44px); justify-content:center; gap:4px; }
+  .combat-pilot__buttons .figure-tempo { grid-column:span 3; gap:4px; }
+}
+@media (max-height:740px) and (orientation:portrait), (max-width:699px) and (orientation:landscape) {
+  .combat-pilot .figure-stage, .combat-pilot[data-compare="beide"] .figure-stage { height:max(190px,35dvh); }
+  .combat-pilot .figure-gallery__layout { overflow-y:auto; }
+  .combat-pilot .figure-gallery__panels { flex:none; overflow:visible; }
 }

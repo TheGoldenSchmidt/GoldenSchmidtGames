@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { matchStarted, onlineSession } from "./party-session";
+import { unityFightKey } from "./fight-keys";
 import type { MatchState } from "../../shared/matches/types";
 import type { FightGame } from "../../shared/matches/schulterkampf";
 import type { TankGame } from "../../shared/matches/tankTrouble";
@@ -207,7 +208,7 @@ test("Super Schulterkampf mit Unity-Darstellung: quer gedreht, Unity-HUD steuert
     await page.waitForTimeout(800);
     // Two thumbs in the rotated Unity frame. Check the move the room actually executed.
     const action = async () => ((await session.state()).partyGame!.mini!.match!.game as FightGame).players[session.ids[0]].act;
-    for (const [direction, button, move] of [[1, screen(680, 238), "blockLow"], [-1, screen(792, 339), "up"]] as const) {
+    for (const [direction, button, move] of [[1, screen(...unityFightKey("up")), "blockLow"], [-1, screen(...unityFightKey("main")), "up"]] as const) {
       await touch("touchStart", [screen(150, 260)]);
       for (const step of [20, 40, 60]) await touch("touchMove", [screen(150, 260 + direction * step)]);
       await expect.poll(async () => (await own()).input.y * direction, { timeout: 5000 }).toBeGreaterThan(.6);
@@ -224,15 +225,26 @@ test("Super Schulterkampf mit Unity-Darstellung: quer gedreht, Unity-HUD steuert
     await page.screenshot({ path: info.outputPath("unity-schulterkampf.png") });
     // Attack (big button in the corner) and jump (left of it) are counted by the room.
     const before = await own();
-    await touch("touchStart", [screen(792, 339)]); await page.waitForTimeout(120); await touch("touchEnd", []);
+    await touch("touchStart", [screen(...unityFightKey("main"))]); await page.waitForTimeout(120); await touch("touchEnd", []);
     await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before.usedA);
-    await touch("touchStart", [screen(709, 349)]); await page.waitForTimeout(120); await touch("touchEnd", []);
+    await touch("touchStart", [screen(...unityFightKey("left"))]); await page.waitForTimeout(120); await touch("touchEnd", []);
     await expect.poll(async () => (await own()).usedN, { timeout: 5000 }).toBeGreaterThan(before.usedN);
+    // Rejoin the same ongoing fight. Losing Unity must still leave a controllable character.
+    const time = (await session.state()).partyGame!.mini!.match!.time;
+    await page.reload();
+    await expect(page.locator(".match-game--schulterkampf")).toHaveClass(/is-unity-hud/, { timeout: 150000 });
+    await expect.poll(async () => (await session.state()).partyGame!.mini!.match!.time).toBeGreaterThan(time);
+    const rejoined = page.frames().find(f => f.url().includes("spiel=online"))!;
+    await rejoined.evaluate(() => (document.getElementById("unity-canvas") as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+    await expect(page.locator(".match-game")).not.toHaveClass(/is-unity/);
+    const attackCount = (await own()).usedA;
+    await page.getByRole("button", { name: "Angriff", exact: true }).tap();
+    await expect.poll(async () => (await own()).usedA).toBeGreaterThan(attackCount);
     expect(errors).toEqual([]);
   } finally { session.close(); }
 });
 
-// Golden Kombat in Unity, held sideways like Super Schulterkampf: the faction card, then stick, Schlag and Block
+// Golden Kombat in Unity, held sideways like Super Schulterkampf: the faction card, then stick, Angriff and Block
 // from Unity's own HUD reach the room (a landscape point (x, y) lies at (390 − y, x) on the screen).
 test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert den Raum", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
@@ -258,9 +270,10 @@ test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert d
     const move = (points: [number, number][]) => cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })) });
     const screen = (x: number, y: number): [number, number] => [390 - y, x];
     const tap = async (x: number, y: number) => { await touch("touchStart", [screen(x, y)]); await page.waitForTimeout(120); await touch("touchEnd", []); };
-    // The left card is the Goldene Garde (the room counts the pick as a command).
+    // Unity displays the cards during its countdown. The room is already in "select" then,
+    // but PickFaction only accepts input after the start signal. Wait for the match clock.
+    await expect.poll(async () => (await session.state()).partyGame!.mini!.match!.time, { timeout: 15000 }).toBeGreaterThan(300);
     await expect.poll(async () => (await game()).phase, { timeout: 30000 }).toBe("select");
-    await page.waitForTimeout(800);
     await tap(285, 195);
     await expect.poll(async () => (await game()).players[session.ids[0]].faction, { timeout: 8000 }).toBe("garde");
     // The other side picks by time; then VS, round call and the fight.
@@ -271,10 +284,14 @@ test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert d
     await page.screenshot({ path: info.outputPath("unity-golden-kombat.png") });
     await touch("touchEnd", []);
     const before = await own();
-    await tap(791, 338);
+    await tap(...unityFightKey("main"));
     await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before.usedA);
-    await tap(777, 212);
+    await tap(...unityFightKey("up"));
     await expect.poll(async () => (await own()).usedN, { timeout: 5000 }).toBeGreaterThan(before.usedN);
+    await tap(...unityFightKey("left"));
+    await expect.poll(async () => (await own()).input.n, { timeout: 5000 }).toBe(6);
+    await tap(...unityFightKey("diag"));
+    await expect.poll(async () => (await own()).input.n, { timeout: 5000 }).toBe(5);
     expect(errors).toEqual([]);
   } finally { session.close(); }
 });

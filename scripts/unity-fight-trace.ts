@@ -9,7 +9,7 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { byId, inWindow } from "../shared/matches/combat/contact";
-import { PRESS_MAX, duelDir, platformDir } from "../shared/matches/combat/input";
+import { PRESS_MAX, duelDir, platformDir, platformHigh } from "../shared/matches/combat/input";
 import { advanceMatch, botMatchInput, createMatch, setMatchControl, type MatchId } from "../shared/matches/framework";
 import type { FightGame } from "../shared/matches/schulterkampf";
 import type { MatchState } from "../shared/matches/types";
@@ -59,10 +59,10 @@ const scenarios = SCHULTERKAMPF_SCENARIOS.map(sc => {
 });
 /** Stick directions on a grid around every threshold, half-open windows and the order by id, as TypeScript computes them. */
 function kit() {
-  const axis = [-1, -.7, -.6, -.51, -.5, -.49, -.36, -.35, -.34, 0, .34, .35, .36, .49, .5, .51, .6, .7, 1];
+  const axis = [-1, -.866, -.82, -.7, -.6, -.57, -.51, -.5, -.49, -.36, -.35, -.34, -.25, 0, .25, .34, .35, .36, .49, .5, .51, .57, .6, .7, .82, .866, 1];
   const platform: number[][] = [], duel: number[][] = [];
   for (const x of axis) for (const y of axis) {
-    platform.push([x, y, platformDir(x, y)]);
+    platform.push([x, y, platformDir(x, y), platformHigh(x, y) ? 1 : 0]);
     for (const face of [1, -1] as const) duel.push([x, y, face, duelDir(x, y, face)]);
   }
   const windows = [99, 100, 101, 174, 175, 176].map(t => [t, 100, 175, inWindow(t, 100, 175) ? 1 : 0]);

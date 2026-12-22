@@ -10,7 +10,7 @@ Gilt für Golden Kombat und Super Schulterkampf (Voll- und Pool-Fassung). Grundl
 2. **Super Schulterkampf hat schon fast die Zielsteuerung** (Angriff, Spezial mit Halten, Sprung, Abwehr, Aufheben/Werfen; Richtung entscheidet). Die eigentliche Steuerungsmigration betrifft **Golden Kombat** (Schlag/Tritt getrennt, sechs Tasten, Sprung über Stick hoch, Strings und Fatalities auf Schlag/Tritt).
 3. Belegte Fehler unabhängig vom neuen Design: **gleichzeitige Treffer gewinnt immer, wer in der Spielerliste vorn steht** (beide Spiele), **zwei Befehle in einem Paket werden als zweimal der letzte Befehl ausgeführt**, Tastendrücke werden online auf den **50-ms-Raumtakt** gelegt.
 4. Größtes Wartungsrisiko: **Move-Tabellen und Regeln liegen doppelt von Hand vor (TS und C#)**; die Paritätstests sind gut, laufen aber **nicht in der CI** und decken nur Bot-Partien ab. **Stand nach K03:** Die C#-Werte erzeugt `scripts/gen-fight-data.ts` aus den TS-Tabellen; der Abgleich deckt alle Kampfszenarien ab und läuft bei Kampfänderungen in der CI.
-5. Spielgefühl online: Trefferrückmeldung in Unity kommt erst mit dem autoritativen Ereignis, Trefferstopp gibt es nur offline (über `Time.timeScale`), im Web gar nicht. Trefferereignisse tragen weder Angreifer noch Move noch Kontaktpunkt einheitlich.
+5. Spielgefühl online: Trefferrückmeldung in Unity kommt erst mit dem autoritativen Ereignis, Trefferstopp gibt es nur offline (über `Time.timeScale`), im Web gar nicht. Trefferereignisse tragen weder Angreifer noch Move noch Kontaktpunkt einheitlich. **Stand nach K06 (Super Schulterkampf):** Treffer-, Block-, Paraden- und Schildbruch-Ereignisse tragen Angreifer, Zug, Kontaktpunkt und Trefferklasse; Web und Unity halten die Pose je Figur offline und online an, ohne `Time.timeScale`. Golden Kombat folgt mit K11.
 6. Leistung der Autorität ist unkritisch (gemessen P95 ≤ 1,5 ms je 50-ms-Takt bei sechs Kämpfern im Container, vier Läufe); relevanter sind **Snapshot-Datenmenge** (≈ 4,2 KiB je Gerät und Takt bei 6 Spielern) und die **fehlenden Messungen auf echten Handys**.
 7. Allein gegen 1–5 Bots startet Super Schulterkampf offline und in der Web-Darstellung (#106); die Kampf-Animationspakete liegen dafür im PWA-Vorabspeicher ([Abschnitt 8](#8-leistung-und-ressourcen)). Für Solo-Partien ist damit das Web-Spielgefühl maßgeblich, für Mehrspielerräume bleibt Unity vorausgewählt.
 
@@ -125,7 +125,7 @@ Je Teilschritt: Warteschlange abarbeiten (Zulässigkeit je Modul verstreut in `i
 |---|---|---|
 | Schulterkampf | Canvas + three.js-Figuren (`fightWorld.ts`), Posen aus `FightMotion.json`, nur Interpolation | 3D-Figuren, Posen aus `FightMotion.json` nach Simulationszeit, Schwung-Geräusch beim Start |
 | Golden Kombat | 2D-Skelett im Canvas (eigene Zeichnung), Reduced Motion berücksichtigt | 3D-Figuren mit eigener `Looks`-Tabelle; **Tritte prozedural am Oberschenkel** |
-| Trefferstopp | keiner | `Fx.HitStop` per `Time.timeScale = 0,05`, **nur offline**; aus bei `?ruhig=1` |
+| Trefferstopp | keiner (Schulterkampf seit K06: Posen-Stopp je Figur) | `Fx.HitStop` per `Time.timeScale = 0,05`, **nur offline**; aus bei `?ruhig=1` (Schulterkampf seit K06: Posen-Stopp je Figur, auch online) |
 | Rückmeldung | Ton und `vibrate(60)` aus Ereignissen | Effekte nur aus autoritativen Ereignissen; vorhergesagte Ereignisse werden verworfen |
 
 - 42 Clips je Skelett (20 CC0, 22 eigene), Generatoren `scripts/assets/build-fight-anims.mjs`, `build-combat-library.mjs`; Web-GLBs `combat.kit.glb` 1,54 MB, `combat.max.glb` 1,21 MB; Unity `fight_anims.glb` 1,67 MB, `max_fight.glb` 1,38 MB.
@@ -199,5 +199,5 @@ Baseline-Lauf (K00) auf `43a8424` (`main` mit #106) zusammen mit der Testkorrekt
 | `FightMotion.json` + Kontaktpose-Test | **erweitern** auf Golden Kombat | gemeinsame Kontaktmarker |
 | Unity-Trittprozedur | **ersetzen** durch vorhandene `k_kick*`-Clips | Clips existieren in allen Controllern |
 | Golden-Kombat-Web-2D | **vorerst beibehalten**, später entscheiden | 3D-Web über `fightWorld.ts` möglich |
-| `Fx.HitStop` per `timeScale` | **ersetzen** durch Darstellungs-Stopp je Figur | online nutzbar, Simulation läuft weiter |
+| `Fx.HitStop` per `timeScale` | **ersetzen** durch Darstellungs-Stopp je Figur (Schulterkampf mit K06 erledigt, Golden Kombat mit K11) | online nutzbar, Simulation läuft weiter |
 | Web-Stick ohne Totzone, fest | **angleichen** an Unity (schwebend, Totzone) | einheitliches Gefühl |

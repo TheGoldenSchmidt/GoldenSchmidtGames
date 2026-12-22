@@ -13,6 +13,7 @@ import { MATCH_STEP } from "../shared/matches/framework";
 import * as gk from "../shared/matches/goldenKombat";
 import * as sk from "../shared/matches/schulterkampf";
 import { fightDataProblems } from "../shared/matches/combat/catalog";
+import { HIT_CLASSES, HIT_FEEL } from "../shared/matches/combat/feedback";
 
 const RUNTIME = "unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime";
 
@@ -79,22 +80,27 @@ function fightData() {
     return `new HitBox(${nums([h.from, h.to, h.x, h.y, h.r, h.dmg, h.base, h.grow, h.angle], where)}${h.radial ? ", true" : ""})`;
   };
   const moves = Object.entries(sk.MOVES).map(([act, d]): [string, string] => {
-    only(act, d, ["ms", "hits", "air", "charged", "chain", "chainFrom", "step", "inv"]);
+    only(act, d, ["ms", "hits", "air", "charged", "chain", "chainFrom", "finish", "step", "inv", "weight"]);
     const f = [`ms = ${num(d.ms, `${act}.ms`)}`];
     if (d.hits) f.push(`hits = new[] { ${d.hits.map((h, i) => hit(h, `${act}.hits[${i}]`)).join(", ")} }`);
     if (d.air) f.push("air = true");
     if (d.charged) f.push("charged = true");
     if (d.chain) f.push(`chain = ${str(d.chain)}`, `chainFrom = ${num(d.chainFrom!, `${act}.chainFrom`)}`);
+    if (d.finish) {
+      only(`${act}.finish`, d.finish, ["side", "up", "down"]);
+      for (const [dir, field] of [["side", "finishSide"], ["up", "finishUp"], ["down", "finishDown"]] as const) if (d.finish[dir]) f.push(`${field} = ${str(d.finish[dir]!)}`);
+    }
     if (d.step) { only(`${act}.step`, d.step, ["from", "to", "vx"]); f.push(`step = new double[] { ${nums([d.step.from, d.step.to, d.step.vx], `${act}.step`)} }`); }
     if (d.inv) f.push(`inv = new double[] { ${nums(d.inv, `${act}.inv`)} }`);
+    if (d.weight) f.push(`weight = ${str(d.weight)}`);
     return [act, `new MoveDef { ${f.join(", ")} }`];
   });
   const shots = Object.entries(sk.SHOTS).map(([kind, d]): [string, string] => {
-    only(kind, d, ["speed", "life", "r", "gravity", "at", "hit", "radius", "fuse"]);
+    only(kind, d, ["weight", "speed", "life", "r", "gravity", "at", "hit", "radius", "fuse"]);
     only(`${kind}.hit`, d.hit, ["dmg", "base", "grow", "angle"]);
     const f = Object.entries(d).map(([k, v]) => k === "hit"
       ? `hit = new HitBox(0, 0, 0, 0, 0, ${nums([d.hit.dmg, d.hit.base, d.hit.grow, d.hit.angle], `${kind}.hit`)})`
-      : `${k} = ${num(v as number, `${kind}.${k}`)}`);
+      : k === "weight" ? `weight = ${str(v as string)}` : `${k} = ${num(v as number, `${kind}.${k}`)}`);
     return [kind, `new ShotDef { ${f.join(", ")} }`];
   });
   const kinds = sk.ITEM_KINDS;
@@ -112,7 +118,11 @@ function fightData() {
     "/// <summary>Frame data in ms (MOVES in the TypeScript rules).</summary>",
     `public static readonly Dictionary<string, MoveDef> Moves = ${dictionary("MoveDef", moves)};`,
     "",
-    `public static readonly Dictionary<string, ShotDef> Shots = ${dictionary("ShotDef", shots)};`
+    `public static readonly Dictionary<string, ShotDef> Shots = ${dictionary("ShotDef", shots)};`,
+    "",
+    "/// <summary>Feedback per hit class (HIT_FEEL in shared/matches/combat/feedback.ts): pose stop in ms, sparks, camera impulse.</summary>",
+    `public static readonly Dictionary<string, (double stop, int sparks, double shake)> HitFeel = ${dictionary("(double stop, int sparks, double shake)",
+      HIT_CLASSES.map(c => [c, `(${num(HIT_FEEL[c].stop, `HIT_FEEL.${c}.stop`)}, ${int(HIT_FEEL[c].sparks, `HIT_FEEL.${c}.sparks`)}, ${num(HIT_FEEL[c].shake, `HIT_FEEL.${c}.shake`)})`]))};`
   ]);
 }
 
@@ -162,6 +172,15 @@ function kombatData() {
     only(`BOT_STRINGS.${f}[${i}]`, b, ["open", "dir", "rest"]);
     return `new BotString { open = ${str(b.open)}${b.dir ? `, dir = ${int(b.dir, `BOT_STRINGS.${f}[${i}].dir`)}` : ""}, rest = new[] { ${b.rest.map(str).join(", ")} } }`;
   }).join(", ")} }`]);
+  // The Unity font doesn't cover diagonal arrows.
+  const label = (value: string) => value.replace(/[→←↓↑↗↖↘↙]/g, arrow =>
+    ["vor", "zurück", "runter", "hoch", "vor-hoch", "zurück-hoch", "vor-runter", "zurück-runter"]["→←↓↑↗↖↘↙".indexOf(arrow)] + " ").replace(/ +/g, " ");
+  const help = (name: string, list: typeof gk.MOVE_LIST, field: "strings" | "specials") => {
+    const type = "(string input, string name, string note)[]";
+    const rows = gk.FACTIONS.map((f): [string, string] => [f, "new[] { " + list[f][field].map(e =>
+      "(" + [label(e.input), e.name, e.note].map(str).join(", ") + ")").join(", ") + " }"]);
+    return "public static readonly Dictionary<string, " + type + "> " + name + " = " + dictionary(type, rows) + ";";
+  };
   return file("shared/matches/goldenKombat.ts", "GSG.Kombat", "KombatSim", [
     `public const int StepMs = ${int(MATCH_STEP, "MATCH_STEP")};`,
     ...constants(gk.GK, new Set(["substeps", "wins", "maxRounds"])),
@@ -170,6 +189,11 @@ function kombatData() {
     "",
     "/// <summary>Commands carried in MatchInput.n (GK_CMD).</summary>",
     ...Object.entries(gk.GK_CMD).map(([k, v]) => `public const int Cmd${pascal(k)} = ${int(v, `GK_CMD.${k}`)};`),
+    help("Strings", gk.MOVE_LIST, "strings"),
+    help("DirectionalStrings", gk.V2_MOVE_LIST, "strings"),
+    help("Specials", gk.MOVE_LIST, "specials"),
+    `public static readonly string[] AttackSlots = { ${gk.ATTACK_SLOTS.map(str).join(", ")} };`,
+    `public static readonly string[] AirSlots = { ${gk.AIR_SLOTS.map(str).join(", ")} };`,
     `public static readonly string[] Factions = { ${gk.FACTIONS.map(str).join(", ")} };`,
     `public static readonly Dictionary<string, string> FactionNames = ${dictionary("string", gk.FACTIONS.map(f => [f, str(gk.FACTION_INFO[f].name)]))};`,
     `public static readonly Dictionary<string, FatalityDef> Fatalities = ${dictionary("FatalityDef", fatalities)};`,

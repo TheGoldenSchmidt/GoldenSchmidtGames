@@ -8,3 +8,8 @@ test-results/
 playwright-report/
 .artifacts/
 .gsg-data/
+
+# Lokale Testpakete der Console Edition (Unity/Builds ist bereits projektspezifisch ignoriert).
+GSGConsole*.zip
+GSGConsole*.exe
+GSGConsole_Data/

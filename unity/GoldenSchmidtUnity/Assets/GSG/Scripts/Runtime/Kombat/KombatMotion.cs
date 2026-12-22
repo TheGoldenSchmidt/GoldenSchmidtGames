@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+
+namespace GSG.Kombat
+{
+    /// <summary>One interval of an attack, including the individual blows of both super moves.</summary>
+    public sealed class KombatMotion
+    {
+        // A clip per contact. The simulation owns both the active windows and the recovery.
+        static readonly Dictionary<string, string[]> Strikes = new()
+        {
+            ["gS1"] = new[] { "punch" }, ["gS2"] = new[] { "cross" }, ["gK3"] = new[] { "kickFront" },
+            ["gT1"] = new[] { "kickFront" }, ["gT2"] = new[] { "kickHigh" }, ["gS3"] = new[] { "uppercut" },
+            ["gFS"] = new[] { "superPunch" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
+            ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "kickLow" },
+            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" },
+            ["gSuper"] = new[] { "punch", "cross", "uppercut" },
+            ["sS1"] = new[] { "punch" }, ["sS2"] = new[] { "cross" }, ["sS3"] = new[] { "bodyCheck" },
+            ["sK2"] = new[] { "kickFront" }, ["sS4"] = new[] { "punch" }, ["sK5"] = new[] { "roundhouseKick" },
+            ["sT1"] = new[] { "kickFront" }, ["sFS"] = new[] { "cross" }, ["sFT"] = new[] { "kickHigh" },
+            ["sBS"] = new[] { "hook" }, ["sBT"] = new[] { "kickFront" }, ["sBT2"] = new[] { "roundhouseKick" },
+            ["sDS"] = new[] { "uppercut" }, ["sDT"] = new[] { "kickLow" },
+            ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "cross" },
+            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }
+        };
+
+        public string State;
+        string hitSuffix;
+
+        // A later blow of a super can still connect after an intermediate miss.
+        public bool Connected(List<string> ids)
+        {
+            if (hitSuffix == null) return false;
+            foreach (var id in ids)
+                if (id.EndsWith(hitSuffix, StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        public double Start, Contact, End, AirAt = double.PositiveInfinity;
+        public float First, Entry, Peak, Last;
+
+        public static Dictionary<string, KombatMotion[]> Bind(IReadOnlyDictionary<string, CombatClip> clips)
+        {
+            var result = new Dictionary<string, KombatMotion[]>();
+            foreach (var (act, move) in KombatSim.Moves)
+            {
+                if (act == "fatality") continue; // Driven by the faction finisher.
+                var hits = move.hits;
+                var seq = result[act] = new KombatMotion[hits?.Length ?? 1];
+                for (int i = 0; i < seq.Length; i++)
+                {
+                    double start = i > 0 ? (hits[i - 1].to + hits[i].from) / 2 : act == "sSchritt" ? 280 : 0;
+                    double end = i + 1 < seq.Length ? (hits[i].to + hits[i + 1].from) / 2 : move.ms;
+                    var m = seq[i] = new KombatMotion { Start = start, End = end, Last = 1 };
+                    if (hits != null)
+                    {
+                        m.hitSuffix = ":" + i;
+                        var hit = hits[i];
+                        m.Contact = (hit.from + hit.to) / 2;
+                        if (move.nextFrom > 0) m.Contact = Math.Min(move.nextFrom, m.Contact);
+                        if (m.Contact < hit.from || m.Contact >= hit.to || m.Contact <= start || m.Contact >= end)
+                            throw new InvalidOperationException("Ungültiges Kontaktfenster: " + act);
+                        if (act == "sRutsch") { m.State = "k_slide"; m.Peak = 13f / 25; }
+                        else
+                        {
+                            var clip = clips[Strikes[act][i]];
+                            m.State = clip.State; m.Entry = clip.linkIn; m.Peak = clip.peak;
+                            if (i + 1 < seq.Length) m.Last = clip.linkOut;
+                            // The guard rises forwards. Use the high point of the uppercut, then go to
+                            // the flight loop when the hit window closes, before the feet settle.
+                            if (act == "gSturz") { m.Peak = 8f / 21; m.Last = 11f / 21; m.AirAt = hit.to; }
+                        }
+                    }
+                    else if (move.shotKind != null || act is "gThrow" or "sThrow")
+                    {
+                        m.State = "k_throw"; m.First = m.Entry = 4f / 40; m.Peak = 11f / 40; m.Last = 30f / 40;
+                        m.Contact = move.shotKind != null ? move.shotAt : KombatSim.ThrowAt;
+                    }
+                    else
+                    {
+                        var id = act switch
+                        {
+                            "land" => "land", "getup" => "getUp", "breaker" => "sunPulse",
+                            "gSchild" => "parry", "gKonter" => "hook",
+                            _ => throw new InvalidOperationException("Fehlender Zug: " + act)
+                        };
+                        var clip = clips[id];
+                        m.State = clip.State; m.Peak = clip.peak;
+                        m.Contact = act == "gSchild" ? KombatSim.ParryFrom : act == "gKonter" || act == "breaker" ? 0 : -1;
+                        if (act == "land") { m.First = clip.linkIn; m.Last = clip.linkOut; }
+                    }
+                }
+            }
+            return result;
+        }
+
+        public static bool Follows(string previous, double age, string act)
+        {
+            var move = KombatSim.MoveOf(previous);
+            return move != null && age >= move.nextFrom && age < move.ms && (act == move.nextA || act == move.nextB);
+        }
+
+        public double BlendAt(double t) => Contact < 0 ? 45 : Math.Clamp((Contact - t) * .6, 0, 50);
+
+        public float Phase(double t, bool linked, bool landed)
+        {
+            float first = linked ? Entry : First;
+            if (Contact < 0) return CombatClip.Between(first, Last, (t - Start) / (End - Start));
+            if (t < Contact) return landed ? Peak : CombatClip.Between(first, Peak, (t - Start) / (Contact - Start));
+            double release = State == "k_parry" ? KombatSim.ParryTo : Contact;
+            return CombatClip.Between(Peak, Last, (t - release) / (Math.Min(AirAt, End) - release));
+        }
+    }
+}

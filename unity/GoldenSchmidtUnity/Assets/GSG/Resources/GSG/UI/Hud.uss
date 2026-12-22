@@ -426,3 +426,31 @@
     margin-right: 4px;
     margin-top: 6px;
 }
+
+/* Fight controls (Super Schulterkampf, Golden Kombat): sizes and places come from FightControls in C#,
+   the same numbers as the web view. Ring of neutral attacks in the joystick; direction keys as a cross. */
+.gsg-stick-ring {
+    border-width: 1.5px;
+    border-color: rgba(255, 249, 237, 0.45);
+}
+
+.gsg-dpad {
+    position: absolute;
+}
+
+.gsg-dpad__bar {
+    position: absolute;
+    background-color: rgba(31, 28, 84, 0.7);
+    border-width: 2px;
+    border-color: rgba(255, 249, 237, 0.5);
+    border-radius: 10px;
+}
+
+.gsg-dpad__arm {
+    position: absolute;
+    border-radius: 10px;
+}
+
+.gsg-dpad__arm.is-on {
+    background-color: rgba(255, 228, 78, 0.9);
+}

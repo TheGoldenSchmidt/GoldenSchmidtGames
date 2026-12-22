@@ -28,18 +28,18 @@ namespace GSG.Kombat
         [Serializable] class SnapShot { public int id; public string kind, owner; public double x, y, vx, born; }
         [Serializable] class Snap
         {
-            public double time, phaseAt, roundStart; public int round, nextId; public bool done, decided, flawless;
+            public double time, phaseAt, roundStart; public int round, nextId; public bool training, done, decided, flawless;
             public string phase, roundWinner, roundEnd, winner, loser, finisher;
             public SnapFighter[] fighters; public SnapShot[] shots; public OnlineEvent[] events;
         }
 
-        class Tap { public float at; public string kind; public int value, number; public double x, y; public bool ha; }
+        class Tap { public float at; public string kind; public int value, number; public double x, y; public bool ha, hb; }
 
         readonly List<(float at, KombatInput input)> inputLog = new();
         readonly List<Tap> taps = new();
         int sentA, sentB, sentN, baseA = -1, baseB, baseN, lastEvent = -1;
         /// <summary>Seconds a snapshot lags behind this device's input (measured from tap to the room counting it).</summary>
-        float lead = 0.12f;
+        float lead = 0.12f, receivedAt;
 
         // ---- own controls ----------------------------------------------------------------------
 
@@ -49,12 +49,12 @@ namespace GSG.Kombat
             float now = Time.unscaledTime;
             inputLog.Add((now, input));
             while (inputLog.Count > 0 && now - inputLog[0].at > 2f) inputLog.RemoveAt(0);
-            MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, false);
+            MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, input.hb);
             if (me >= 0) sim.inputs[me] = input;
             if (hud.Pressed("a")) Send("a", 0, input);
-            if (hud.Pressed("b")) Send("b", 0, input);
+            if (hud.Pressed("b")) Send(V2 ? "n" : "b", V2 ? KombatSim.CmdJump : 0, input);
             if (hud.Pressed("bl")) Send("n", KombatSim.CmdBlock, input);
-            if (hud.Pressed("sp")) Send("n", KombatSim.CmdSpecial, input);
+            if (hud.Pressed("sp")) Send("n", V2 ? KombatSim.CmdSpecialV2 : KombatSim.CmdSpecial, input);
             if (hud.Pressed("su")) Send("n", KombatSim.CmdSuper, input);
             if (hud.Pressed("th")) Send("n", KombatSim.CmdThrow, input);
         }
@@ -62,10 +62,11 @@ namespace GSG.Kombat
         /// <summary>A tap to the room (after the current stick, which the rules read at the tap) and at once to the prediction.</summary>
         void Send(string kind, int value, KombatInput input)
         {
-            MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, false, now: true);
+            MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, input.hb, now: true);
             if (kind == "n") MatchBridge.Command(value); else MatchBridge.Press(kind);
+            if (training) return;
             int number = kind == "a" ? ++sentA : kind == "b" ? ++sentB : ++sentN;
-            taps.Add(new Tap { at = Time.unscaledTime, kind = kind, value = value, number = number, x = input.x, y = input.y, ha = input.ha });
+            taps.Add(new Tap { at = Time.unscaledTime, kind = kind, value = value, number = number, x = input.x, y = input.y, ha = input.ha, hb = input.hb });
             if (me >= 0) sim.Press(me, kind, value);
         }
 
@@ -79,6 +80,8 @@ namespace GSG.Kombat
         void StepPrediction(float dt)
         {
             if (phase != Phase.Play || sim.done) { acc = 0f; return; }
+            // The local training already sends each 50 ms step. Only interpolate poses between steps.
+            if (training) { acc = trainingPaused ? 0f : Mathf.Min(StepTime, Time.unscaledTime - receivedAt); return; }
             acc += dt;
             int guard = 0;
             while (acc >= StepTime && guard++ < 4)
@@ -95,19 +98,28 @@ namespace GSG.Kombat
         {
             var snap = JsonUtility.FromJson<Snap>(json);
             if (snap?.fighters == null || snap.fighters.Length != views.Count) return;
+            double elapsed = snap.time - sim.time;
+            bool nextStep = built && training && snap.training && !trainingPaused;
+            // A second publication of the same step (menu, values) must not restart its clock.
+            if (!nextStep || elapsed != 0) receivedAt = Time.unscaledTime;
+            training = snap.training;
             var mine = me >= 0 ? snap.fighters[me] : null;
             if (mine != null) Acknowledge(mine);
             var drawn = views.Select(v => v.root.position).ToArray();
             Load(snap);
-            Predict(snap);
+            if (!training) Predict(snap);
             for (int i = 0; i < views.Count; i++)
             {
                 var v = views[i]; var b = sim.players[i];
                 var at = W(b.x, b.y + Half) + Vector3.down * v.sink;
                 var jump = (Vector2)(drawn[i] - at);
                 // Keep the picture continuous: the difference fades out (not across new rounds or teleports).
-                v.offset = built && jump.magnitude < 1.5f ? jump : Vector2.zero;
-                v.prevX = v.curX = b.x; v.prevY = v.curY = b.y;
+                v.offset = !training && built && jump.magnitude < 1.5f ? jump : Vector2.zero;
+                if (nextStep && elapsed == 0 && b.x == v.curX && b.y == v.curY) continue;
+                bool blend = nextStep && !(b.act == "sSchritt" && b.fired)
+                    && CombatKit.TrainingBlend(elapsed, KombatSim.StepMs, b.x - v.curX, b.y - v.curY);
+                v.prevX = blend ? v.curX : b.x; v.prevY = blend ? v.curY : b.y;
+                v.curX = b.x; v.curY = b.y;
             }
             acc = 0f;
             bool first = !built;
@@ -177,7 +189,7 @@ namespace GSG.Kombat
                 float at = now - (steps - k) * StepTime;
                 foreach (var t in pending.Where(t => t.at <= at).ToList())
                 {
-                    sim.inputs[me] = new KombatInput { x = t.x, y = t.y, ha = t.ha };
+                    sim.inputs[me] = new KombatInput { x = t.x, y = t.y, ha = t.ha, hb = t.hb };
                     sim.Press(me, t.kind, t.value);
                     pending.Remove(t);
                 }
@@ -185,7 +197,7 @@ namespace GSG.Kombat
                 sim.Advance();
             }
             // Taps newer than the last step (or no lead yet) wait in the queue for the next step.
-            foreach (var t in pending) { sim.inputs[me] = new KombatInput { x = t.x, y = t.y, ha = t.ha }; sim.Press(me, t.kind, t.value); }
+            foreach (var t in pending) { sim.inputs[me] = new KombatInput { x = t.x, y = t.y, ha = t.ha, hb = t.hb }; sim.Press(me, t.kind, t.value); }
             sim.events.Clear();
             if (me >= 0 && inputLog.Count > 0) sim.inputs[me] = inputLog[inputLog.Count - 1].input;
         }
@@ -199,7 +211,10 @@ namespace GSG.Kombat
             {
                 if (e.seq <= lastEvent) continue;
                 lastEvent = e.seq;
-                OnEvent(e.kind, e.text, (e.ids ?? new string[0]).Select(Seat).ToArray());
+                var hit = e.hit;
+                OnEvent(e.kind, e.text, (e.ids ?? new string[0]).Select(Seat).ToArray(),
+                    hit == null || string.IsNullOrEmpty(hit.cls) ? null :
+                    new KombatImpact { by = hit.by, move = hit.move, cls = hit.cls, x = hit.x, y = hit.y });
             }
         }
 

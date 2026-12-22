@@ -4,7 +4,24 @@ import { ROLE_NAMES, type Account, type AccountRole, type GameStatistic } from "
 import { accountRequest } from "../lib/account";
 import type { GuestProfile } from "../../shared/types";
 import { soundEnabled } from "../matches/sfx";
+import { FightControlSettings } from "../matches/fightPad";
+import { legacyKombat, saveLegacyKombat } from "../matches/fightControls";
 import "../styles/account.css";
+
+/** Fighting game controls: stored on this phone and applied at once, also without an account. */
+function KombatLayout() {
+  const [classic, setClassic] = useState(legacyKombat);
+  return <label><input type="checkbox" checked={classic} onChange={event => {
+    saveLegacyKombat(event.target.checked);
+    setClassic(legacyKombat());
+  }} /> Golden Kombat klassisch spielen (Schlag und Tritt getrennt, Stick hoch zum Springen). Gilt ab dem nächsten Kampf.</label>;
+}
+
+const fightControls = <details className="account-dialog__section"><summary>Steuerung in Kampfspielen</summary>
+  <p>Gilt auf diesem Handy für beide Kampfspiele. Die Kampftasten liegen gegenüber der Bewegung. Du kannst die Steuerung auch im Spielmenü ⋯ ändern.</p>
+  <FightControlSettings />
+  <KombatLayout />
+</details>;
 
 export function AccountDialog({ account, profile, onAccount, onGuestSave, onClose }: {
   account?: Account; profile: GuestProfile; onAccount: (account?: Account) => void;
@@ -71,6 +88,7 @@ export function AccountDialog({ account, profile, onAccount, onGuestSave, onClos
           <label className="account-dialog__toggle"><span>Spieltöne</span><input type="checkbox" checked={sound} onChange={event => setSound(event.target.checked)}/></label>
           <button className="button button--primary button--wide" disabled={busy}>Einstellungen speichern</button>
         </form>
+        {fightControls}
         <details className="account-dialog__section"><summary>Deine Statistiken</summary>
           <p>Abgeschlossene Online-Partien auf dem Spielserver. Lokale Spiele und Bot-Tests zählen nicht.</p>
           {statistics === undefined ? <p>Statistiken werden geladen …</p> : !statistics.length ? <p>Noch keine Online-Partie abgeschlossen.</p> :
@@ -115,6 +133,7 @@ export function AccountDialog({ account, profile, onAccount, onGuestSave, onClos
           <label className="field"><span>Gastname</span><input value={name} maxLength={24} onChange={event => setName(event.target.value)}/></label>
           <button className="button button--secondary button--wide" disabled={busy} onClick={() => onGuestSave({ ...profile, username: name.trim() })}>Gastprofil speichern</button>
         </details>
+        {fightControls}
       </>}
     </section>
   </div>;

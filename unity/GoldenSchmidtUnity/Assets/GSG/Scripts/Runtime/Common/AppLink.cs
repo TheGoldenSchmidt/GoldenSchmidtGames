@@ -5,7 +5,7 @@ namespace GSG
 {
     /// <summary>
     /// Parameters handed over by the app in the iframe address (?figur=rig_amara&amp;ruhig=1):
-    /// the chosen figure and the reduced-motion preference of the phone.
+    /// the chosen figure, the reduced-motion preference and the fight controls of the phone.
     /// </summary>
     public static class AppLink
     {
@@ -41,6 +41,9 @@ namespace GSG
         {
             Fx.Reduced = ReducedMotion;
             Hud.DebugInput = Param("debug") == "1";
+            // The embedded match already received this phone's controls in "setup".
+            // Only a stand-alone test scene takes them from its own address.
+            if (!MatchBridge.Online) FightControls.FromLink();
             Application.targetFrameRate = 60;
             // An admin figure is loaded from the app's file: start now, the game's figures swap in when it is there.
             LabFigures.Preload(Figure);

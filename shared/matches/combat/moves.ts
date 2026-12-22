@@ -4,6 +4,8 @@
  * data checks, tools and the C# generator.
  */
 
+import type { HitWeight } from "./feedback";
+
 /**
  * Stable name of a move: its act key in the module (`jab1`, `gS1`). Unity, `FightMotion.json`, events
  * and the generated C# data use it, so it is never renamed. Unique within one game only (both have `getup`).
@@ -31,6 +33,8 @@ export interface CombatMove {
   hits: readonly CombatHit[];
   /** Follow-up by button (`a`, `b`) when pressed from `from` ms on; Super Schulterkampf chains continue on `a`. */
   next?: { a?: MoveId; b?: MoveId; from: number };
+  /** Super Schulterkampf: inside the chain window, A with the stick sideways, up or down finishes with this move. */
+  finish?: { side?: MoveId; up?: MoveId; down?: MoveId };
   /** Forward push between `from` and `to` ms at `vx` m/s. */
   step?: { from: number; to: number; vx: number };
   /** Invulnerable in `[from, to)` ms. */
@@ -43,4 +47,6 @@ export interface CombatMove {
   air?: boolean; low?: boolean; special?: boolean; charged?: boolean;
   /** String ender: announced after a combo of three or more hits. */
   name?: string;
+  /** How hard a landed hit feels (Super Schulterkampf; `feedback.ts`). */
+  weight?: HitWeight;
 }

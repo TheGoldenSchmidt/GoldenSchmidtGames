@@ -1,10 +1,25 @@
 # Bewegungen für Kampfspiele
 
-**42 Clips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
+**Galerie „Kampf“ mit 42 Vergleichsclips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
 
-Überarbeitete Fassungen von 21 Clips mit Kontaktmarken und zwei Kombos liegen als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) zur Abnahme bereit. Sie sind noch nicht im Spiel und lassen sich in der Galerie über **Kampf-Pilot öffnen** mit diesem Bestand vergleichen.
+Überarbeitete Fassungen von 42 Clips in zwei Stufen mit Kontaktmarken, zwei Kombos und zwei Folgen sind als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) abgenommen. Das Spiel verwendet 25 Pilotclips und für 17 Clips die [Codex-Varianten](kampfanimationen-pilot.md#codex-varianten-beider-stufen); deren Spielfreigabe ist offen ([B11](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Galerie bietet den Vergleich über **Kampf-Pilot öffnen**. Super Schulterkampf nutzt in Web und Unity dieselbe Auswahl. Golden Kombat verwendet im Web weiterhin eigene 2D-Posen.
 
-Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben, Trefferfenster und Kontaktposen. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
+Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben und Trefferfenster. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
+
+## Ersatzanimationen in Unity
+
+Alle 41 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeordnet. 20 Einträge in `FightMotion.json` verwenden den Pilot, 14 verwenden vorhandene Waffen-, Gegenstands- oder Kletterclips. Die übrigen sieben Aktionen steuern Landung, Aufstehen, Aufladen, Rolle, hohe und tiefe Deckung sowie Blockbruch. Für vier Bewegungen bleiben vorerst die vorhandenen Ersatzclips auf beiden Skeletten im Einsatz. Eigene Choreografien sind zurückgestellt.
+
+| Zug | Ersatz in Web und Unity | Befund |
+| --- | --- | --- |
+| `jabRun` | `punch` | Die Füße bleiben stehen, während der Körper in 175 ms um 70 cm vorrückt. |
+| `airUp` | `uppercut` | Unity nutzt die Bilder 3–14 des Kinnhakens, damit die Figur in der Luft keine Bodenhaltung einnimmt. |
+| `swordAir` | `sword1` | Der weite Bodenschritt passt nicht zum Flug. Es fehlt ein horizontaler Hieb mit angezogenen Beinen. |
+| `swordAirDown` | `hammer` | Der Holzschlag endet auf Rumpfhöhe. Unity richtet die Klinge während des Hiebs zum tiefen Trefferkreis aus. |
+
+Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken. Die Werte in `FightMotion.json` bezeichnen das erste, das treffende und das letzte Bild bei 30 Bildern pro Sekunde. Die Webansicht verwendet weiterhin die ursprüngliche Zeitaufteilung der Waffenclips. Der Zauberstab und der Trank sitzen links, der gemeinsame Wurf beginnt rechts. Das Aufheben greift auf Tischhöhe und bleibt bei Bodenobjekten ein Kompromiss.
+
+Golden Kombat nutzt in Unity für die Hammerfaust `gFS` die Kontaktmarke von `superPunch` und für den Fußfeger `gDT` den tiefen Tritt. Beide Würfe zeigen `throw` bei 110 ms und `airHit` am Gegner. Die Garde wirft über die Schulter nach hinten, der Schattenklan nach vorn. Die Rollen haben keine paarweise abgestimmten Griffposen. Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein. K11 verwendet ausschließlich vorhandene Clips.
 
 ## Bewegungsbedarf und Bestand
 
@@ -38,23 +53,38 @@ Unter **Lokal spielen → Allein mit Bots → Super Schulterkampf** eine Figur u
 | Neutral | Bis zu drei Faustschläge hintereinander | Hohe Deckung | Superschlag, Sonnenpuls oder Sonnenbeben |
 | ↑ | Hoher Kinnhaken | Parade | Schulterrakete |
 | ↓ | Tiefer Kick | Tiefe Deckung | Stampfer |
-| ← oder → | Frontkick | Rolle | Rempler |
+| ← oder →, auch im Laufen | Schlag mit Schritt | Rolle | Rempler |
 | ↖ oder ↗ | Hoher Kick | Je nach Hauptrichtung | Je nach Hauptrichtung |
 | In der Luft | Sprungkick, mit ↑ Kinnhaken, mit ↓ Luftschlag | Ausweichen | Rempler, mit ↑ Rakete, mit ↓ Stampfer |
+
+**Faustkette.** Jeder weitere Angriff im Kettenfenster setzt die Kette fort: Schlag, Gerade, Haken. Der Stick wählt dabei den Abschluss: ↑ ergibt sofort den Kinnhaken, ↓ den tiefen Kick und seitlich nach der Geraden den Frontkick. Neutral oder seitlich davor läuft die Kette weiter; seitlich dreht die Figur zur Stickrichtung.
+
+**Richtungen.** Unter 35 % Stickausschlag gilt der Stick als neutral. Darüber entscheidet die stärkere Achse. Den hohen Kick gibt es nur ab halbem Ausschlag im Schrägbereich zwischen 35° und 55°, damit ein beim Laufen leicht angehobener Daumen beim Schlag mit Schritt bleibt. Wer Sprung und Angriff gleichzeitig drückt, springt zuerst und greift in der Luft an.
 
 **Deckung.** Beide Höhen schützen 450 ms und lassen sich mit einem Sprung verlassen. Der tiefe Kick, der Aufprall des Stampfers und das Sonnenbeben gehen unter der hohen Deckung durch. Kinnhaken, hoher Kick, Luftangriffe und Schulterrakete überwinden die tiefe Deckung. Die übrigen Treffer fangen beide ab. Die Parade schützt in den ersten 160 von 520 ms auf beiden Höhen ohne Schildverlust. Auf dünnen Plattformen lässt ↓ nach 180 ms durchfallen. Die Zeit davor reicht für ↓ und eine Aktion zusammen.
 
 **Spezial.** Die Richtung beim Loslassen zählt. Am Boden mit neutralem Stick ergibt kurzes Tippen den Superschlag, Loslassen ab 400 ms den Sonnenpuls nach vorne. Nach 800 ms löst das Sonnenbeben automatisch aus und trifft auf beiden Seiten. Ein Treffer kann das Aufladen unterbrechen.
 
+### Ladeanzeige und Kombos
+
+Beim Halten von Spezial zeigen Ladestand und Zugname, was beim Loslassen oder bei voller Ladung ausgelöst wird. Im Stand ohne Waffe wechselt die Anzeige nach 400 ms vom Superschlag zum Sonnenpuls. Bei 800 ms startet das Sonnenbeben. Die Richtung lässt sich bis zum Auslösen ändern. Mit einer Waffe oder in der Luft ergibt die neutrale Stellung einen Rempler in Blickrichtung. Bereits verbrauchte Luftrettungen sind gekennzeichnet.
+
+Im Minispielmenü **Kombos** stehen die Folgen für Faust und Schwert, auch im Training. Die Liste liest die Verkettungen und Abschlüsse aus `MOVES`. Der Zähler wertet nur bestätigte Treffer auf dieselbe Figur im Abstand von höchstens 550 ms. Er erscheint ab zwei Treffern für 750 ms ab dem letzten Treffer. Block, Parade, K.o. und gegnerische Treffer unterbrechen die Folge. Ein Flächentreffer zählt pro Ziel einzeln. Die Anzeige verändert weder Schaden noch Eingabefenster.
+
 ### Treffer und Darstellung
 
-Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/matches/schulterkampf.ts) und [FightSim.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs). [FightMotion.json](../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json) legt für [Web](../../src/matches/games/fightMotion.ts) und [Unity](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightGame.Views.cs) fest, welche Pose in der Mitte des Trefferfensters liegen soll. Beim Stampfer wird die Kontaktpose ab Beginn des Fensters gehalten.
+Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/matches/schulterkampf.ts) und [FightSim.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightSim.cs). [FightMotion.json](../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json) legt für [Web](../../src/matches/games/fightMotion.ts) und [Unity](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightMotion.cs) fest, welcher Clip zu welchem Zug gehört. Die Kontaktposen des Piloten stehen in `CombatClips.json`. Unity legt sie in die Fenstermitte, bei Ketten spätestens auf den frühesten erlaubten Wechsel. So erreichen die ersten Faustschläge ihre Streckung bei 125 ms und die ersten beiden Schwertschläge bei 150 ms. Trifft ein Schlag früher, hält der Trefferstopp bereits die Kontaktpose. Der Stampfer hält die Streckung ab Fensterbeginn bis zur Landung.
+
+Unity verwendet für Superschlag, Sonnenpuls und Sonnenbeben die Kontaktzeiten 320, 485 und 725 ms. Die Auslöser von Blaster (75 ms), Zauber (200 ms) sowie Bombe und Gegenstandswurf (je 150 ms) stammen aus der Geschosstabelle. Beim Trinken erreicht die Hand bei 800 ms die Einnahmepose.
+
+In Golden Kombat hat jeder Schlag der beiden Superfolgen ein eigenes Kontaktfenster. Unity prüft die Nummer des getroffenen Schlags, damit ein verfehlter Zwischenschlag die folgenden Kontaktposen nicht verschiebt. Der Aufwärtsangriff der Garde (`gSturz`) nutzt Bild 8 des Kinnhakens als Kontakt und wechselt am Ende des Trefferfensters in die Flughaltung. Bei der Schulterrakete richtet Unity den Oberkörper und die erhobene rechte Faust zum Trefferkreis aus. Das verändert weder die Trefferkreise noch die Positionen der Spieler in den Regeln.
 
 | Aktion | Dauer | Trefferfenster | Darstellung |
 | --- | ---: | --- | --- |
 | `jab1`, `jab2` | je 300 | 100–175 | `punch`, `cross`, ab 125 ms verkettbar |
+| `jabRun` | 300 | 100–175 | `punch` mit Schritt nach vorn, ab 125 ms verkettbar |
 | `jab3` | 450 | 125–225 | `hook` |
-| `side` | 450 | 150–250 | `kickFront` |
+| `side` | 450 | 150–250 | `kickFront`, Abschluss nach `jab2` |
 | `up` | 450 | 125–250 | `uppercut` |
 | `down` | 550 | 180–300 | `kickLow` |
 | `kickHigh` | 580 | 230–340 | `kickHigh` |
@@ -70,6 +100,21 @@ Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/ma
 
 Weitere Übergänge sind Aufladen bis 800 ms, Block 450 ms, Blockbruch 1.400 ms, Rolle 400 ms, Ausweichen in der Luft 350 ms, Hochziehen 400 ms, Landeverzögerung 120 ms und Aufstehen 500 ms.
 
+**Trefferklassen:** Jeder Zug mit Trefferfenster und jedes Geschoss nennt in `schulterkampf.ts` eine Stärke (`weight`: `light`, `medium`, `heavy`); der Katalogtest meldet fehlende oder unbekannte. Leicht sind `jab1`, `jabRun`, `jab2` und Kugeln, schwer die Abschlüsse und Sonderzüge (unter anderem `airDown`, `rempler`, `rakete`, `stampfer`, `superPunch`, die Sonnenzüge, `sword3` und Bomben), die übrigen mittel. Ein Treffer mit Rückstoß ab 15 (`bighit`) zählt immer als schwer. Block, Parade und Schildbruch sind eigene Klassen. Das Ereignis nennt das Ziel in `ids` und in `hit` Angreifer, Zug, Kontaktpunkt (nächster Punkt der Körperbox zur Mitte des Trefferkreises, auf cm gerundet) und Klasse. Die Rückmeldung je Klasse steht einmal in `HIT_FEEL` ([feedback.ts](../../shared/matches/combat/feedback.ts), für Unity als `FightSim.HitFeel` erzeugt):
+
+| Klasse | Posen-Stopp | Funken | Kamera |
+| --- | ---: | ---: | --- |
+| `light` | 40 | 8 | – |
+| `medium` | 60 | 12 | – |
+| `heavy` | 90 | 22 | Stoß |
+| `block` | 50 | 8 | – |
+| `parry` | 70 | 14 | – |
+| `break` | 90 | 18 | – |
+
+Golden Kombat teilt nach Grundschaden vor der Komboabschwächung ein. Bis 5 Punkte zählen als leicht, 6 bis 9 als mittel und ab 10 als schwer. Hochschleudern, Würfe, Schildkonter und Abschlusstreffer zählen immer als schwer. Block, Parade und Ausbruch haben eigene Klassen. Taler und Klinge halten nur das Ziel an, damit der Schütze die nächste Bewegung fortsetzen kann. Beim Gardewurf folgt das Ziel dem Seitenwechsel in 140 ms.
+
+Beim Posen-Stopp halten Ziel und Angreifer Pose und Ort, während die Regeln weiterlaufen; danach holt die Figur ihren Regelort in 80 ms ein. Das Web zählt den Stopp auf der Simulationsuhr, Unity ab Eintreffen des Ereignisses; beides offline und online gleich, ohne Einfluss auf Regeln und Wertung. Funken sitzen am Kontaktpunkt, der Ton folgt der Klasse (eigener Treffer, fremder Treffer, Block oder Parade nur für Beteiligte). Mit reduzierter Bewegung entfällt der Kamerastoß und Funken verblassen am Ort.
+
 ## Wann eine Eingabe greift
 
 Beide Kampfspiele arbeiten die Tasten einer Figur in der Reihenfolge ab, in der sie gedrückt wurden, und prüfen sie in jedem Teilschritt erneut. Eine Taste, die gerade nicht passt, wartet höchstens 200 ms und verfällt dann. Je Figur warten höchstens drei Tasten; weitere werden ignoriert. Solange die vorderste Taste wartet, warten auch die dahinter. Die erste passende Zeile entscheidet. Jede Zeile belegt mindestens ein Szenario aus `scripts/fight-scenarios/`. `scripts/fight-combat-test.ts` prüft, dass diese Szenarien existieren und dass jedes Szenario der Familie „eingabe“ hier vorkommt.
@@ -82,10 +127,12 @@ Beide Kampfspiele arbeiten die Tasten einer Figur in der Reihenfolge ab, in der 
 | An der Kante, keine Bewegung läuft | Spezial | Verfällt | `sk-kante-spezial` |
 | An der Kante, keine Bewegung läuft | Angriff, Ausweichen, Gegenstand | Hochklettern | `sk-kante-spezial` |
 | Trefferstarre oder hilflos nach der Rakete | jede | Wartet | `sk-trefferstarre`, `sk-rakete` |
-| Kettenschlag ab seinem Kettenfenster | Angriff ohne Richtung (mit Schwert auch seitlich) | Nächster Kettenschlag sofort, auch ins Leere | `sk-jab-kette`, `sk-kette-gepuffert`, `sk-kette-ins-leere`, `sk-schwert-kette` |
+| Faustschlag ab seinem Kettenfenster | Angriff mit ↑ oder ↓, nach der Geraden auch seitlich | Abschluss sofort: Kinnhaken, tiefer Kick oder Frontkick | `sk-kette-richtung`, `sk-frontkick-abschluss`, `sk-laufkette` |
+| Kettenschlag ab seinem Kettenfenster | Angriff ohne Richtung oder seitlich (mit Gegenstand nur ohne Richtung, mit Schwert auch seitlich) | Nächster Kettenschlag sofort, auch ins Leere | `sk-jab-kette`, `sk-kette-gepuffert`, `sk-kette-ins-leere`, `sk-laufkette`, `sk-schwert-kette` |
 | Hohe oder tiefe Deckung | Sprung | Deckung endet, Sprung im selben Teilschritt | `sk-sprung-aus-deckung` |
-| Jede andere laufende Bewegung | jede | Wartet auf ihr Ende | `sk-kette-gepuffert`, `sk-kette-richtung`, `sk-puffer-verfaellt` |
-| Frei | Angriff | Angriff nach Richtung, in der Luft Luftangriff, mit Gegenstand dessen Aktion; ein leerer Blaster ohne Magazin fällt weg | `sk-jab`, `sk-kinnhaken`, `sk-luft`, `sk-blaster`, `sk-blaster-leer` |
+| Jede andere laufende Bewegung | jede | Wartet auf ihr Ende | `sk-kette-gepuffert`, `sk-kette-ende-wartet`, `sk-puffer-verfaellt` |
+| Frei | Sprung und Angriff im selben Teilschritt | Erst Sprung, dann Luftangriff | `sk-sprung-vor-angriff` |
+| Frei | Angriff | Angriff nach Richtung, seitlich Schlag mit Schritt, in der Luft Luftangriff, mit Gegenstand dessen Aktion; ein leerer Blaster ohne Magazin fällt weg | `sk-jab`, `sk-laufschlag`, `sk-lauf-daumen`, `sk-kinnhaken`, `sk-luft`, `sk-blaster`, `sk-blaster-leer` |
 | Frei | Spezial | Aufladen; die Richtung beim Loslassen wählt die Attacke, die Rakete einmal je Flug | `sk-superschlag`, `sk-rempler`, `sk-rakete`, `sk-stampfer` |
 | Frei | Sprung | Am Boden Sprung, in der Luft ein Luftsprung je Flug | `sk-luftsprung` |
 | Frei | Ausweichen | Bis 900 ms nach Rolle, Parade oder Luftausweichen verfällt es. Sonst am Boden seitlich Rolle, mit ↑ Parade, sonst Deckung (nur mit Schild); in der Luft einmal je Flug | `sk-rolle`, `sk-parade`, `sk-block`, `sk-rolle-abklingzeit`, `sk-luftausweichen` |
@@ -99,13 +146,14 @@ Außerhalb der Kampfphase (Fraktionswahl, Ansage, Rundenende) verfallen Tasten s
 | --- | --- | --- | --- |
 | Treffer- oder Luftstarre in der Kampfphase, mindestens halbe Leiste | Block | Ausbrecher; in jedem anderen Zustand verfällt die Taste | `gk-ausbrecher`, `gk-ausbrecher-ohne-leiste` |
 | Starre jeder Art (Treffer, Block, Luft, am Boden) | jede andere | Wartet | `gk-starre-wartet` |
-| Kettenglied ab seinem Kettenfenster | Schlag oder Tritt, der die Kette fortsetzt | Nächstes Glied sofort, auch ins Leere oder in den Block | `gk-goldkette`, `gk-schattenwirbel`, `gk-kette-ins-leere` |
+| Kettenglied ab seinem Kettenfenster | Angriff, nach dem ersten neutralen Schlag vor + Angriff für den Trittzweig (klassisch Schlag oder Tritt) | Nächstes Glied sofort, auch ins Leere oder in den Block | `gk-v2-mischung`, `gk-v2-nachtsichel`, `gk-goldkette`, `gk-schattenwirbel`, `gk-kette-ins-leere` |
 | Normaler Angriff am Boden, der getroffen hat oder geblockt wurde | Spezial oder Super | Bricht ab und startet sofort | `gk-abbruch` |
 | Jede andere laufende Bewegung, auch Spezialattacken, Würfe und Angriffe ins Leere | jede | Wartet auf ihr Ende; Sprungangriffe enden erst bei der Landung | `gk-kein-abbruch-ins-leere`, `gk-kein-abbruch-aus-spezial`, `gk-sprungangriff` |
-| Frei in der Luft | Schlag oder Tritt | Ein Sprungangriff je Sprung | `gk-sprungangriff` |
-| Frei in der Luft | Spezial, Super, Wurf | Verfällt | `gk-sprungangriff` |
-| Finish, als Sieger | Schlag oder Tritt | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
-| Frei am Boden | Schlag oder Tritt | Angriff nach Richtung: neutral, vor, zurück oder unten | `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
+| Frei in der Luft | Angriff, mit Abwärtsrichtung Tritt (klassisch Schlag oder Tritt) | Ein Sprungangriff je Sprung | `gk-v2-sprung`, `gk-sprungangriff` |
+| Frei in der Luft | Sprung, Spezial, Super, Wurf | Verfällt | `gk-sprungangriff` |
+| Finish, als Sieger | Angriff für die Garde, Spezial für den Klan (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
+| Frei am Boden, ohne Deckung | Sprung (klassisch Stick hoch) | Einmal springen, mit seitlichem Stick in Stickrichtung | `gk-v2-sprung`, `gk-v2-haken` |
+| Frei am Boden | Angriff (klassisch Schlag oder Tritt) | [Neutral oder acht Richtungen](kampfsystem-plan.md#anhang-b--golden-kombat), klassisch neutral, vor, zurück oder unten | `gk-v2-haken`, `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
 | Frei am Boden | Wurf | Wurf | `gk-wurf-gegen-block`, `gk-wurf-ausser-reichweite` |
 | Frei am Boden | Super | Nur mit voller Leiste, sonst verfällt er | `gk-super`, `gk-super-ohne-leiste` |
 | Frei am Boden | Spezial | Unten und zurück je eine Spezialattacke, sonst das Geschoss; das Geschoss nur, solange kein eigenes fliegt | `gk-taler`, `gk-sturz`, `gk-schild-konter`, `gk-rutsch`, `gk-taler-nur-einer` |
@@ -138,9 +186,9 @@ Die Spezialbewegungen sind eigenständige Körperanimationen. Licht, Druckwelle,
 | [combat.kit.glb](../../public/models/combat.kit.glb) | Sechs Basismenschen, MC Goldie, Lil Schmidt, Kiki Komet, Bolt und Glubschi |
 | [combat.max.glb](../../public/models/combat.max.glb) | Wikinger Max, TheGoldenSchmidt und die beiden Max-Entwürfe |
 
-Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die PWA speichert beide Pakete beim ersten vollständigen Laden für den Offline-Betrieb. Die Galerie liest das passende Paket bei Auswahl von **Kampf**, die Webansicht bei Spielbeginn. Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Der Mili-Entwurf hat eine abweichende Ruhepose und benötigt eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
+Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die PWA speichert beide Pakete beim ersten vollständigen Laden für den Offline-Betrieb. Die Galerie liest das passende Paket bei Auswahl von **Kampf**. Das Spiel lädt die ausgewählten [Kampfpakete](../../UnityGames.md#kampfanimationen-für-unity). Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Der Mili-Entwurf hat eine abweichende Ruhepose und benötigt eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
 
-Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihenfolge fest. Die [Posen](../../scripts/assets/combat-poses.mjs) werden mit etwa 30 Bildern pro Sekunde für beide Skelette einzeln gelöst. Der Generator übernimmt die vorhandenen CC0-Clips aus `anims.glb` und `fight_anims.glb` und überträgt sie auf Max. Die Knotenhierarchien folgen den bisherigen Unity-Dateien. Bei Änderungen der Posen zuerst beide Unity-Bibliotheken und danach die beiden Webdateien erzeugen. Der [Unity-Build](../../UnityGames.md#sonnenschmied-in-den-gemeinsamen-build-aufnehmen) aktualisiert die drei Animator-Controller. Bei reinen Änderungen an den Zeitmarken genügen der Unity- und der Web-Build.
+Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihenfolge fest. Die [Posen](../../scripts/assets/combat-poses.mjs) werden mit etwa 30 Bildern pro Sekunde für beide Skelette einzeln gelöst. Die Webpakete beziehen ihre CC0-Clips aus `anims.glb` und den ursprünglichen Quaternius-Bibliotheken. Die [Unity-Pakete](../../UnityGames.md#kampfanimationen-für-unity) lassen sich unabhängig davon neu erzeugen.
 
 ```sh
 node scripts/assets/build-fight-anims.mjs

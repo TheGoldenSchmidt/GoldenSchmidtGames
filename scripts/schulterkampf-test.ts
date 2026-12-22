@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { fightPose } from "../src/matches/games/fightMotion";
-import { moves } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
-import combat from "../src/figures/combatAnimations.json";
+import { items, moves } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
+import { clips } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
 import { advanceMatch, botMatchInput, createMatch, matchStandings, publicMatch, removeMatchPlayer, setMatchControl } from "../shared/matches/framework";
-import { MOVES, SK, schulterkampf, schulterkampfVoll, type Brawler, type FightGame } from "../shared/matches/schulterkampf";
-import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
+import { fightCombo } from "../src/matches/games/hitFeedback";
+import { unitySchulterkampfSnapshot } from "../src/unityMatch";
+import { chargedMove, FIGHT_COMBOS, MOVES, SK, schulterkampf, schulterkampfVoll, type Brawler, type FightGame } from "../shared/matches/schulterkampf";
+import { emit, NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 import { isPlayableMini, miniFamily, miniPool, NEW_MATCH_IDS } from "../shared/minigameCatalog";
 import { createPartyGame } from "../shared/party";
 import { GAMES } from "../shared/games";
@@ -62,6 +64,55 @@ const far = (s: FS) => put(s, "p1", { x: 7, y: 0, ground: 0 });
     assert.ok(all.every(p => p.face === (p.x > 0 ? -1 : 1)));
   }
   assert.ok(Object.values(make(2, "schulterkampf").game.players).every(p => p.lives === 2));
+}
+
+// Down plus a late press still belongs to the attack/guard on each platform.
+for (const id of ["schulterkampf", "schulterkampfvoll"] as const) {
+  const burst = make(6, id);
+  for (let i = 0; i < 12; i++) emit(burst, "hit", "", ["p1"]);
+  burst.time = 100;
+  assert.equal(publicMatch(burst, "p0").events.length, 12, "auch bei einem ausgelassenen Takt");
+  burst.time = 150;
+  assert.equal(publicMatch(burst, "p0").events.length, 6, "danach normales Ereignisbudget");
+  for (const [i, platform] of SK.platforms.entries()) for (const block of [false, true]) {
+    const s = make(2, id); far(s);
+    put(s, "p0", { ground: i + 1, x: (platform.x0 + platform.x1) / 2, y: platform.y });
+    run(s, 150, () => send(s, "p0", { y: 1 }));
+    send(s, "p0", { y: 1 }, block ? { cmd: 2 } : { a: true }); tick(s);
+    assert.equal(me(s).act, block ? "blockLow" : "down");
+    assert.equal(me(s).ground, i + 1);
+    run(s, 150, () => send(s, "p0", { y: 1 }));
+    assert.equal(me(s).ground, i + 1);
+  }
+  for (const [input, act] of [[{ x: -1 }, "rempler"], [{ y: -1 }, "rakete"], [{ y: 1 }, "stampfer"], [{}, "sunPulse"]] as const) {
+    const s = make(2, id); far(s);
+    send(s, "p0", { x: 1, hb: true }, { b: true }); tick(s);
+    run(s, 400, () => send(s, "p0", { x: 1, hb: true }));
+    send(s, "p0", input); tick(s);
+    assert.equal(me(s).act, act, "Richtung erst beim Loslassen");
+    if (act === "rempler") assert.equal(me(s).face, -1);
+  }
+}
+{
+  const s = make(), b = me(s);
+  assert.deepEqual([.49, .5, 1].map(power => chargedMove(b, 0, power)), ["superPunch", "sunPulse", "sunQuake"]);
+  b.weapon = "sword"; assert.equal(chargedMove(b, 0, 1), "rempler");
+  b.ground = -1; b.sideUsed = b.upUsed = true;
+  assert.equal(chargedMove(b, 1, 1), ""); assert.equal(chargedMove(b, 2, 1), "");
+  assert.deepEqual(FIGHT_COMBOS.map(row => row.input), ["3× Angriff", "1 oder 2× Angriff, dann ↑ + Angriff", "1 oder 2× Angriff, dann ↓ + Angriff", "2× Angriff, dann ←/→ + Angriff", "3× Angriff"]);
+  const contact = (at: number, target = "p1", kind = "hit", by = "p0") =>
+    ({ seq: s.events.length + 1, kind, at, ids: [target], text: "", hit: { by, x: 0, y: 1, move: "jab1", cls: "light" } });
+  s.events.push(contact(100)); s.events.push(contact(100, "p2")); s.events.push(contact(100, "p2"));
+  assert.equal(fightCombo(s.events, "p0", 150), 0);
+  s.events.push(contact(650, "p1", "bighit"));
+  assert.equal(fightCombo(s.events, "p0", 650), 2);
+  assert.equal(fightCombo(s.events, "p0", 1401), 0);
+  assert.deepEqual(unitySchulterkampfSnapshot(s).events.map(e => e.at), [100, 100, 100, 650]);
+  s.events.push(contact(700, "p1", "block"), contact(800));
+  assert.equal(fightCombo(s.events, "p0", 800), 0);
+  s.events.push(contact(1351)); assert.equal(fightCombo(s.events, "p0", 1351), 0);
+  s.events.push(contact(1400, "p0", "hit", "p1"), contact(1450));
+  assert.equal(fightCombo(s.events, "p0", 1450), 0);
 }
 
 // Laufen, Sprung, Doppelsprung, schnelles Fallen, Plattformen.
@@ -156,19 +207,31 @@ const far = (s: FS) => put(s, "p1", { x: 7, y: 0, ground: 0 });
 
 // Game poses are driven by the same contact markers in the web view and Unity.
 {
-  const catalog = Object.values(combat).flatMap(Object.keys);
+  const catalog = new Map(clips.map(c => [c.id, c]));
   const b = me(make());
   for (const move of moves) {
     const key = move.act as keyof typeof MOVES;
-    assert.ok(catalog.includes(move.clip) && MOVES[key], move.act);
+    assert.ok(catalog.has(move.clip) && MOVES[key], move.act);
     b.act = key;
     const hit = MOVES[key].hits?.[0];
     if (!hit) continue;
     const contact = move.hold ? hit.from : (hit.from + hit.to) / 2;
     const pose = fightPose(b, b.actAt + contact, -1, false);
     assert.equal(pose.clip, move.clip);
-    assert.ok(Math.abs(pose.phase! - move.peak!) < 1e-6, move.act);
+    assert.ok(Math.abs(pose.phase! - catalog.get(move.clip)!.peak!) < 1e-6, move.act);
   }
+  for (const { act, clip } of items) {
+    b.act = act as keyof typeof MOVES;
+    assert.deepEqual(fightPose(b, b.actAt + MOVES[b.act].ms / 2, -1, false), { clip, phase: .5 });
+  }
+  b.act = "blockLow";
+  assert.equal(fightPose(b, b.actAt + 80, b.actAt, false).clip, "blockLowHit");
+  const high = { seq: 1, at: 100, kind: "hit", ids: [b.id], text: "", hit: { by: "p1", move: "kickHigh", x: 1, y: 1.6, cls: "medium" } };
+  const stunned = { ...b, hitUntil: 900 };
+  assert.equal(fightPose(stunned, 200, -1, false, high).clip, "hitHead");
+  const airborne = { ...stunned, ground: -1, tumble: true };
+  assert.equal(fightPose(airborne, 200, -1, false, high).clip, "airHit");
+  assert.equal(fightPose(airborne, 550, -1, false, high).clip, "ninjaAir");
   b.act = "stampfer";
   assert.equal(fightPose(b, 600, -1, false).phase, fightPose(b, 1400, -1, false).phase);
 }

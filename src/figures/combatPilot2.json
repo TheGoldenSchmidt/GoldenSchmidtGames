@@ -1,0 +1,864 @@
+{
+  "note": "Erzeugt von scripts/assets/build-combat-pilot.mjs --stage=2 aus combat-pilot2-poses.mjs; nicht von Hand ändern.",
+  "fps": 30,
+  "categories": [
+    "Bodenbewegung",
+    "Verteidigung",
+    "Tritte",
+    "Aufladen und Superschlag",
+    "Luft- und Plattformangriffe",
+    "Trefferreaktionen",
+    "Rundenende"
+  ],
+  "clips": [
+    {
+      "id": "retreat",
+      "name": "Rückschritt",
+      "category": "Bodenbewegung",
+      "status": "behalten",
+      "old": "retreat",
+      "version": 1,
+      "ms": 760,
+      "loop": true,
+      "start": "Schrittstellung",
+      "end": "Schrittstellung",
+      "source": "combat-poses.mjs (unverändert)",
+      "note": "Spiegel des behaltenen Vorrückens; die Wurzel bewegt das Spiel.",
+      "markers": {
+        "footUp": [
+          {
+            "ms": 190,
+            "phase": 0.25
+          },
+          {
+            "ms": 570,
+            "phase": 0.75
+          }
+        ],
+        "footDown": [
+          {
+            "ms": 380,
+            "phase": 0.5
+          },
+          {
+            "ms": 760,
+            "phase": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "crouch",
+      "name": "Ducken",
+      "category": "Bodenbewegung",
+      "status": "neu",
+      "old": "crouch",
+      "version": 2,
+      "ms": 233,
+      "loop": false,
+      "start": "GUARD",
+      "end": "DUCK",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "Das Spiel hält das letzte Bild; zum Aufstehen 100 ms zurück in die Kampfhaltung überblenden.",
+      "markers": {
+        "peak": {
+          "ms": 100,
+          "phase": 0.429
+        },
+        "stable": {
+          "ms": 200,
+          "phase": 0.857
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 167,
+          "phase": 0.714
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "roll",
+      "name": "Rolle",
+      "category": "Bodenbewegung",
+      "status": "neu",
+      "old": "roll",
+      "version": 2,
+      "ms": 433,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "Rolle vorwärts am Platz; Weg und Richtung bewegt das Spiel, rückwärts rückwärts abspielen.",
+      "markers": {
+        "footUp": {
+          "ms": 67,
+          "phase": 0.154
+        },
+        "footDown": {
+          "ms": 333,
+          "phase": 0.769
+        },
+        "stable": {
+          "ms": 433,
+          "phase": 1
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 367,
+          "phase": 0.846
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "blockLow",
+      "name": "Tiefe Deckung",
+      "category": "Verteidigung",
+      "status": "verbessert",
+      "old": "blockLow",
+      "version": 2,
+      "ms": 1000,
+      "loop": true,
+      "start": "SHIELD_LOW",
+      "end": "SHIELD_LOW",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {}
+    },
+    {
+      "id": "blockLowHit",
+      "name": "Tiefer Block-Aufprall",
+      "category": "Verteidigung",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 400,
+      "loop": false,
+      "start": "SHIELD_LOW",
+      "end": "SHIELD_LOW",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "peak": {
+          "ms": 67,
+          "phase": 0.167
+        },
+        "stable": {
+          "ms": 333,
+          "phase": 0.833
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 267,
+          "phase": 0.667
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "evade",
+      "name": "Luftausweichen",
+      "category": "Verteidigung",
+      "status": "neu",
+      "old": "evade",
+      "version": 2,
+      "ms": 367,
+      "loop": false,
+      "start": "AIR",
+      "end": "AIR",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "Eine Drehung um die Hochachse; bisher ein Ausweichen am Boden.",
+      "markers": {
+        "peak": {
+          "ms": 167,
+          "phase": 0.455
+        },
+        "stable": {
+          "ms": 300,
+          "phase": 0.818
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 300,
+          "phase": 0.818
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "kickLow",
+      "name": "Tiefer Tritt",
+      "category": "Tritte",
+      "status": "neu",
+      "old": "kickLow",
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "legR",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.176
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.412
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.471
+        },
+        "recovery": {
+          "ms": 367,
+          "phase": 0.647
+        },
+        "footDown": {
+          "ms": 467,
+          "phase": 0.824
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 433,
+          "phase": 0.765
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.059
+        }
+      }
+    },
+    {
+      "id": "kickHigh",
+      "name": "Hoher Tritt",
+      "category": "Tritte",
+      "status": "neu",
+      "old": "kickHigh",
+      "version": 2,
+      "ms": 600,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "legL",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.167
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.444
+          }
+        ],
+        "follow": {
+          "ms": 300,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 400,
+          "phase": 0.667
+        },
+        "footDown": {
+          "ms": 500,
+          "phase": 0.833
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 500,
+          "phase": 0.833
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.056
+        }
+      }
+    },
+    {
+      "id": "charge",
+      "name": "Aufladen",
+      "category": "Aufladen und Superschlag",
+      "status": "verbessert",
+      "old": "charge",
+      "version": 2,
+      "ms": 800,
+      "loop": true,
+      "start": "CHARGE",
+      "end": "CHARGE",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "Schleife; das Spiel blendet aus der Kampfhaltung ein. Der Superschlag steigt bei seinem Kettenpunkt (= Ladepose) ein.",
+      "markers": {
+        "beat": [
+          {
+            "ms": 267,
+            "phase": 0.333
+          },
+          {
+            "ms": 533,
+            "phase": 0.667
+          }
+        ]
+      },
+      "chain": {
+        "out": {
+          "ms": 800,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "superPunch",
+      "name": "Superschlag",
+      "category": "Aufladen und Superschlag",
+      "status": "verbessert",
+      "old": "superPunch",
+      "version": 2,
+      "ms": 700,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 200,
+          "phase": 0.286
+        },
+        "contact": [
+          {
+            "ms": 333,
+            "phase": 0.476
+          }
+        ],
+        "follow": {
+          "ms": 367,
+          "phase": 0.524
+        },
+        "recovery": {
+          "ms": 467,
+          "phase": 0.667
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 567,
+          "phase": 0.81
+        },
+        "in": {
+          "ms": 200,
+          "phase": 0.286
+        }
+      }
+    },
+    {
+      "id": "airSlam",
+      "name": "Luftschlag abwärts",
+      "category": "Luft- und Plattformangriffe",
+      "status": "verbessert",
+      "old": "airSlam",
+      "version": 2,
+      "ms": 500,
+      "loop": false,
+      "start": "AIR",
+      "end": "AIR",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.267
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.467
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.533
+        },
+        "recovery": {
+          "ms": 367,
+          "phase": 0.733
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 367,
+          "phase": 0.733
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "rocket",
+      "name": "Schulterrakete",
+      "category": "Luft- und Plattformangriffe",
+      "status": "verbessert",
+      "old": "rocket",
+      "version": 2,
+      "ms": 600,
+      "loop": false,
+      "start": "GUARD",
+      "end": "AIR",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "Das Spiel hebt die Wurzel ab pushOff an.",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.167
+        },
+        "pushOff": {
+          "ms": 167,
+          "phase": 0.278
+        },
+        "contact": [
+          {
+            "ms": 200,
+            "phase": 0.333
+          }
+        ],
+        "follow": {
+          "ms": 233,
+          "phase": 0.389
+        },
+        "recovery": {
+          "ms": 367,
+          "phase": 0.611
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 367,
+          "phase": 0.611
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "stomp",
+      "name": "Stampfer",
+      "category": "Luft- und Plattformangriffe",
+      "status": "verbessert",
+      "old": "stomp",
+      "version": 2,
+      "ms": 333,
+      "loop": false,
+      "start": "AIR",
+      "end": "STOMP",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "Das Spiel hält das letzte Bild bis zum Bodenkontakt und spielt dann den Stampfer-Aufprall.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.2
+        },
+        "contact": [
+          {
+            "ms": 133,
+            "phase": 0.4
+          }
+        ]
+      },
+      "chain": {
+        "out": {
+          "ms": 333,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "stompLand",
+      "name": "Stampfer-Aufprall",
+      "category": "Luft- und Plattformangriffe",
+      "status": "verbessert",
+      "old": "stompLand",
+      "version": 2,
+      "ms": 367,
+      "loop": false,
+      "start": "STOMP",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "footDown": {
+          "ms": 33,
+          "phase": 0.091
+        },
+        "peak": {
+          "ms": 100,
+          "phase": 0.273
+        },
+        "stable": {
+          "ms": 300,
+          "phase": 0.818
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 267,
+          "phase": 0.727
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "knockdown",
+      "name": "Niederschlag",
+      "category": "Trefferreaktionen",
+      "status": "neu",
+      "old": "hit",
+      "version": 2,
+      "ms": 800,
+      "loop": false,
+      "start": "GUARD",
+      "end": "DOWN",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "Vergleich mit dem bisherigen Starken Treffer, der zu Boden ging.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "peak": {
+          "ms": 233,
+          "phase": 0.292
+        },
+        "ground": {
+          "ms": 433,
+          "phase": 0.542
+        },
+        "stable": {
+          "ms": 733,
+          "phase": 0.917
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 733,
+          "phase": 0.917
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "getUp",
+      "name": "Aufstehen",
+      "category": "Trefferreaktionen",
+      "status": "neu",
+      "old": "getUp",
+      "version": 2,
+      "ms": 500,
+      "loop": false,
+      "start": "DOWN",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {
+        "footDown": {
+          "ms": 233,
+          "phase": 0.467
+        },
+        "stable": {
+          "ms": 467,
+          "phase": 0.933
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 400,
+          "phase": 0.8
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "airHit",
+      "name": "Treffer in der Luft",
+      "category": "Trefferreaktionen",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 400,
+      "loop": false,
+      "start": "AIR",
+      "end": "TUMBLE",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "Das Spiel hält TUMBLE während des Flugs und dreht die Figur selbst.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "peak": {
+          "ms": 200,
+          "phase": 0.5
+        },
+        "stable": {
+          "ms": 367,
+          "phase": 0.917
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 333,
+          "phase": 0.833
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "shieldBreak",
+      "name": "Blockbruch",
+      "category": "Trefferreaktionen",
+      "status": "neu",
+      "old": "shieldBreak",
+      "version": 2,
+      "ms": 700,
+      "loop": false,
+      "start": "SHIELD",
+      "end": "DIZZY",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "Danach die Benommenheit als Schleife.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "peak": {
+          "ms": 200,
+          "phase": 0.286
+        },
+        "footDown": {
+          "ms": 400,
+          "phase": 0.571
+        },
+        "stable": {
+          "ms": 633,
+          "phase": 0.905
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 633,
+          "phase": 0.905
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "dizzy",
+      "name": "Benommen",
+      "category": "Trefferreaktionen",
+      "status": "neu",
+      "old": "dizzy",
+      "version": 2,
+      "ms": 1200,
+      "loop": true,
+      "start": "DIZZY",
+      "end": "DIZZY",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {
+        "beat": [
+          {
+            "ms": 300,
+            "phase": 0.25
+          },
+          {
+            "ms": 900,
+            "phase": 0.75
+          }
+        ]
+      }
+    },
+    {
+      "id": "death",
+      "name": "K.o.",
+      "category": "Rundenende",
+      "status": "neu",
+      "old": "death",
+      "version": 2,
+      "ms": 1200,
+      "loop": false,
+      "start": "GUARD",
+      "end": "DOWN",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "ground": {
+          "ms": 733,
+          "phase": 0.611
+        },
+        "stable": {
+          "ms": 1067,
+          "phase": 0.889
+        }
+      }
+    },
+    {
+      "id": "cheer",
+      "name": "Sieg",
+      "category": "Rundenende",
+      "status": "neu",
+      "old": "cheer",
+      "version": 2,
+      "ms": 1000,
+      "loop": false,
+      "start": "GUARD",
+      "end": "VICTORY",
+      "source": "Eigene Posen (combat-pilot2-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 167,
+          "phase": 0.167
+        },
+        "peak": {
+          "ms": 300,
+          "phase": 0.3
+        },
+        "beat": [
+          {
+            "ms": 567,
+            "phase": 0.567
+          },
+          {
+            "ms": 700,
+            "phase": 0.7
+          }
+        ],
+        "stable": {
+          "ms": 933,
+          "phase": 0.933
+        }
+      }
+    }
+  ],
+  "combos": [
+    {
+      "id": "lowHigh",
+      "name": "Tief, dann hoch",
+      "steps": [
+        "kickLow",
+        "kickHigh"
+      ],
+      "reactions": [
+        "blockLowHit",
+        "knockdown"
+      ],
+      "idle": "blockLow",
+      "between": "fightIdle",
+      "after": [
+        "getUp",
+        "fightIdle"
+      ],
+      "pause": 0.25,
+      "blend": 0.07
+    },
+    {
+      "id": "chargeBreak",
+      "name": "Aufladen gegen Deckung",
+      "steps": [
+        "charge",
+        "superPunch"
+      ],
+      "reactions": [
+        "shieldBreak"
+      ],
+      "idle": "blockHigh",
+      "after": [
+        "dizzy"
+      ],
+      "blend": 0.1
+    }
+  ],
+  "support": [
+    "fightIdle",
+    "blockHigh",
+    "jumpStart"
+  ]
+}

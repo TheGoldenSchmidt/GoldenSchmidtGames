@@ -4,18 +4,22 @@ import { RIGGED_CHARACTERS, characterPortrait, type RiggedCharacterId } from "..
 import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { useBackStep } from "../lib/backNavigation";
-import catalog from "../figures/combatPilot.json";
+import codex1 from "../figures/combatPilotCodex.json";
+import codex2 from "../figures/combatPilot2Codex.json";
+import catalog1 from "../figures/combatPilot.json";
+import catalog2 from "../figures/combatPilot2.json";
 import { combatFile, loadClips } from "../three/animationStyles";
 import { BASE_HUMANS, loadCharacterKit, type ClipSet, type FigureId } from "../three/riggedFigure";
 import { PLAYER_COLORS } from "../three/sceneKit";
 import type { Limb } from "../three/bodyContact";
-import { bakeSequence, comboSequence, createCombatPilotStage, pilotFile, withFist, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotView } from "../three/combatPilot";
+import { bakeSequence, codexFile, comboSequence, createCombatPilotStage, pilotFile, withFist, withVariants, type ComboSpec, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotTier, type PilotView } from "../three/combatPilot";
 import "../styles/combatPilot.css";
 
 /**
- * Combat animation pilot (docs/minigames/kampfanimationen-pilot.md): every pilot clip on the figures
- * of both skeletons, against its predecessor, frame by frame, with markers and two combos. A
- * developer preview inside the figure gallery; ratings stay on this device until copied.
+ * Combat animation pilot (docs/minigames/kampfanimationen-pilot.md): every pilot clip of both
+ * stages on the figures of both skeletons, against its predecessor, frame by frame, with markers,
+ * the combos of stage 1 and the sequences of stage 2. A developer preview inside the figure
+ * gallery; ratings stay on this device until copied.
  */
 interface Marker { ms: number; phase: number }
 interface Entry {
@@ -24,50 +28,60 @@ interface Entry {
   /** Striking forearm or shin (L lead, R rear). */
   limb?: Limb;
 }
-interface Combo { id: string; name: string; steps: string[]; reactions: string[]; blend: number }
-const ENTRIES = catalog.clips as unknown as Entry[], COMBOS = catalog.combos as Combo[], FPS = catalog.fps;
-const entryOf = (id: string) => ENTRIES.find(e => e.id === id)!;
+interface Combo extends ComboSpec { id: string; name: string }
+interface Tier { entries: Entry[]; combos: Combo[]; categories: string[]; ratingsKey: string }
+/** Stage 1: the attacks with their combos; stage 2: movement, defence, reactions and round end with test sequences. */
+const TIERS: Record<PilotTier, Tier> = {
+  1: { entries: catalog1.clips as unknown as Entry[], combos: catalog1.combos as Combo[], categories: catalog1.categories, ratingsKey: "gsg-combat-pilot-ratings" },
+  2: { entries: catalog2.clips as unknown as Entry[], combos: catalog2.combos as Combo[], categories: catalog2.categories, ratingsKey: "gsg-combat-pilot2-ratings" }
+};
+const CODEX: Record<PilotTier, Entry[]> = { 1: codex1.clips as unknown as Entry[], 2: codex2.clips as unknown as Entry[] };
+const FPS = catalog1.fps;
+/** Clips a sequence's target plays that are not pilot entries themselves. */
+const SUPPORT_NAMES: Record<string, string> = { fightIdle: "Kampfhaltung", blockHigh: "Deckung oben", jumpStart: "Absprung" };
 
 /** Figures with a combat pack: the shared kit skeleton and Max' skeleton. */
 const FIGURES: RiggedCharacterId[] = RIGGED_CHARACTERS.filter(c => combatFile(c.id)).map(c => c.id);
 const nameOf = (id: FigureId) => RIGGED_CHARACTERS.find(c => c.id === id)?.name ?? id;
 const familyOf = (id: FigureId) => combatFile(id) === "combat.max.glb" ? "Max-Skelett (27 Knochen)" : "Kit-Skelett (Quaternius)";
-const KIT_PILOT = "lab/combat-pilot.kit.glb";
 
 const MARKERS: Record<string, string> = {
   anticipation: "Ausholen endet", contact: "Kontakt", follow: "Durchziehen endet", recovery: "Erholung beginnt", footDown: "Fuß setzt auf",
-  peak: "Höhepunkt", stable: "Stabil", pushOff: "Absprung", beat: "Takt", footUp: "Fuß oben"
+  peak: "Höhepunkt", stable: "Stabil", pushOff: "Absprung", beat: "Takt", footUp: "Fuß oben", ground: "Bodenkontakt"
 };
 const STATUS: Record<string, string> = { neu: "Neu", verbessert: "Verbessert", behalten: "Behalten" };
-const POSES: Record<string, string> = { GUARD: "Kampfhaltung", SHIELD: "Deckung", AIR: "Luft (gehockt)", Schrittstellung: "Schrittstellung" };
-const SPEEDS = [{ value: 1, text: "1×", label: "Normales Tempo" }, { value: .25, text: "¼×", label: "Viertel Tempo" }];
+const POSES: Record<string, string> = {
+  GUARD: "Kampfhaltung", SHIELD: "Deckung", AIR: "Luft (gehockt)", Schrittstellung: "Schrittstellung", DUCK: "Ducken", SHIELD_LOW: "Tiefe Deckung",
+  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", DIZZY: "Benommen", CHARGE: "Ladepose", STOMP: "Stampfhaltung", VICTORY: "Siegerpose"
+};
+const SPEEDS = [{ value: 1, text: "1×", label: "Normales Tempo" }, { value: .8, text: "80 %", label: "80 % Tempo" }, { value: .25, text: "¼×", label: "Viertel Tempo" }];
 const CAMERAS: { id: PilotCamera; name: string }[] = [{ id: "side", name: "Seite" }, { id: "mirror", name: "Gegenseite" }, { id: "angle", name: "Schräg" }, { id: "front", name: "Vorne" }];
 /** After a clip ends the last pose stays this long before the loop starts again. */
 const HOLD = .35, COMBO_HOLD = .6;
 /** Fallback distance of the combo target (figures without limb chains); otherwise the stage spaces it per hit. */
 const TARGET_Z = .86;
-const RATINGS_KEY = "gsg-combat-pilot-ratings";
 
 const sec = (t: number) => `${t.toFixed(3).replace(".", ",")} s`;
 const short = (t: number) => `${t.toFixed(2).replace(".", ",")} s`;
 const list = (m: Marker | Marker[]) => Array.isArray(m) ? m : [m];
 type Selection = { kind: "clip" | "combo"; id: string };
 type Compare = "neu" | "alt" | "beide";
-interface Rating { score?: number; note?: string }
+interface Rating { score?: number; note?: string; speed?: number }
 
 /** A renamed copy so the old and the new clip of one id never share a mixer action; the Sonnenschmied closes his fist. */
-function newClip(set: ClipSet | undefined, id: string, figure: FigureId) {
+function newClip(set: ClipSet | undefined, id: string, figure: FigureId, version = "neu") {
   const clip = set?.clips.find(c => c.name === id);
-  return clip && withFist(figure, new T.AnimationClip(`neu:${id}`, clip.duration, clip.tracks));
+  return clip && withFist(figure, new T.AnimationClip(`${version}:${id}`, clip.duration, clip.tracks));
 }
 
-/** The combo's attacker and, with `withTarget`, its reacting target, spaced by the stage. */
-function comboPlan(combo: Combo, attacker: ClipSet, target: ClipSet | undefined, figure: FigureId, withTarget: boolean) {
-  const plan = comboSequence(combo, entryOf, attacker.clips, withTarget ? target?.clips : undefined, COMBO_HOLD);
-  const figures: PilotFigure[] = [{ id: figure, color: PLAYER_COLORS[0], clip: withFist(figure, bakeSequence(`kombo:${combo.id}`, plan.steps, plan.length)) }];
+/** The combo's attacker and, when enabled, its reacting target, spaced by the stage. */
+function comboPlan(combo: Combo, entryOf: (id: string) => Entry, attacker: ClipSet, target: ClipSet | undefined, figure: FigureId, codex: boolean) {
+  const prefix = codex ? "codex:" : "";
+  const plan = comboSequence(combo, entryOf, attacker.clips, target?.clips, COMBO_HOLD);
+  const figures: PilotFigure[] = [{ id: figure, color: PLAYER_COLORS[0], clip: withFist(figure, bakeSequence(`${prefix}kombo:${combo.id}`, plan.steps, plan.length)) }];
   if (plan.reactions) {
     const targetId = figure === "rig_jonas" ? "rig_malik" : "rig_jonas";
-    figures.push({ id: targetId, color: PLAYER_COLORS[1], z: TARGET_Z, facing: -1, clip: bakeSequence(`ziel:${combo.id}`, plan.reactions, plan.length) });
+    figures.push({ id: targetId, color: PLAYER_COLORS[1], z: TARGET_Z, facing: -1, clip: bakeSequence(`${prefix}ziel:${combo.id}`, plan.reactions, plan.length) });
   }
   const spacing = plan.reactions && plan.hits ? { attacker: 0, target: 1, hits: plan.hits } : undefined;
   return { figures, length: plan.length, contacts: plan.contacts, spacing, starts: plan.steps.map(s => s.start) };
@@ -79,14 +93,19 @@ function Icon({ d, stroke = false }: { d: string; stroke?: boolean }) {
     {...(stroke ? { fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const } : { fill: "currentColor", stroke: "currentColor", strokeWidth: 1.4, strokeLinejoin: "round" as const })}><path d={d}/></svg>;
 }
 
-function readRatings(): Record<string, Rating> {
-  try { return JSON.parse(localStorage.getItem(RATINGS_KEY) ?? "{}"); } catch { return {}; }
+function readRatings(key: string): Record<string, Rating> {
+  try { return JSON.parse(localStorage.getItem(key) ?? "{}"); } catch { return {}; }
 }
 
 export function CombatPilotView({ onBack, initial }: { onBack: () => void; initial?: FigureId }) {
   useBackStep(onBack);
   const [figure, setFigure] = useState<RiggedCharacterId>(() => FIGURES.find(f => f === initial) ?? "rig_jonas");
-  const [selection, setSelection] = useState<Selection>({ kind: "clip", id: "punch" });
+  const [tier, setTier] = useState<PilotTier>(1);
+  // Each stage keeps its own selection while the other is shown.
+  const [selections, setSelections] = useState<Record<PilotTier, Selection>>({ 1: { kind: "clip", id: "punch" }, 2: { kind: "clip", id: TIERS[2].entries[0].id } });
+  const [codex, setCodex] = useState(false);
+  const [ratePilot, setRatePilot] = useState(false);
+  const picked = selections[tier], setSelection = (next: Selection) => setSelections(all => ({ ...all, [tier]: next }));
   const [compare, setCompare] = useState<Compare>("beide");
   const [phaseSync, setPhaseSync] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -101,16 +120,29 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   const [mode, setMode] = useState<"loading" | "ready" | "flat">("loading");
   const [clock, setClock] = useState({ t: 0, ended: false });
   const [layout, setLayout] = useState<PilotLayout>("single");
-  const [ratings, setRatings] = useState<Record<string, Rating>>(readRatings);
+  const [allRatings, setAllRatings] = useState<Record<PilotTier, Record<string, Rating>>>(() => ({ 1: readRatings(TIERS[1].ratingsKey), 2: readRatings(TIERS[2].ratingsKey) }));
   const [copied, setCopied] = useState<"ok" | "failed">();
   const host = useRef<HTMLDivElement>(null), stage = useRef<ReturnType<typeof createCombatPilotStage>>(undefined);
   const view = useRef<PilotView>({ paused, speed, repeat, camera, grid });
   view.current = { paused, speed, repeat, camera, grid };
 
-  const entry = selection.kind === "clip" ? entryOf(selection.id) : undefined, combo = selection.kind === "combo" ? COMBOS.find(c => c.id === selection.id) : undefined;
-  const shown: Compare = entry && !entry.old ? "neu" : combo ? "neu" : compare;
-  const newFile = pilotFile(figure)!, oldFile = combatFile(figure)!;
-  const files = [newFile, ...(entry && shown !== "neu" ? [oldFile] : []), ...(combo && target ? [KIT_PILOT] : [])];
+  const { entries: pilotEntries, combos: COMBOS, categories: CATEGORIES, ratingsKey } = TIERS[tier], ratings = allRatings[tier];
+  const ENTRIES = codex ? CODEX[tier] : pilotEntries;
+  const clipName = (id: string) => pilotEntries.find(e => e.id === id)?.name ?? SUPPORT_NAMES[id] ?? id;
+  const selection = picked.kind === "clip" && !ENTRIES.some(e => e.id === picked.id) ? { kind: "clip", id: ENTRIES[0].id } : picked;
+  const combo = selection.kind === "combo" ? COMBOS.find(c => c.id === selection.id) : undefined;
+  const selected = !combo ? ENTRIES.find(e => e.id === selection.id) : undefined;
+  const pilot = !combo ? pilotEntries.find(e => e.id === selection.id) : undefined;
+  const shown: Compare = combo ? (codex && compare === "alt" ? "alt" : "neu") : !codex && !pilot?.old ? "neu" : compare;
+  const useVariant = codex && shown !== "alt";
+  const entry = useVariant ? selected : pilot;
+  const labels = codex ? { neu: "Codex", alt: "Pilot", beide: "Beide" } : { neu: "Neu", alt: "Bisher", beide: "Beide" };
+  // Only combinations need the full pilot alongside the separate alternatives (support clips).
+  const baseFile = pilotFile(figure, tier)!, kitPilot = pilotFile("rig_jonas", tier)!;
+  const newFile = useVariant ? codexFile(baseFile) : baseFile, oldFile = codex ? baseFile : combatFile(figure)!;
+  const comboFiles = [...new Set([baseFile, ...(target ? [kitPilot] : [])])];
+  const files = combo ? [...comboFiles, ...(useVariant ? comboFiles.map(codexFile) : [])]
+    : [newFile, ...(shown === "beide" || (!codex && shown === "alt") ? [oldFile] : [])];
   const missing = files.filter(f => !sets[f]);
 
   useEffect(() => {
@@ -135,21 +167,25 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   // The scene: one clip (new, old or both in two views) or a combo with its target.
   const scene = useMemo(() => {
     const fresh = sets[newFile];
-    if (!fresh) return undefined;
+    if (!fresh || missing.length) return undefined;
     if (combo) {
-      if (target && !sets[KIT_PILOT]) return undefined;
-      const plan = comboPlan(combo, fresh, sets[KIT_PILOT], figure, target);
+      const entryOf = (id: string) => (useVariant && CODEX[tier].find(e => e.id === id)) || pilotEntries.find(e => e.id === id)!;
+      const pack = (file: string) => useVariant
+        ? { ...sets[file], clips: withVariants(sets[file].clips, sets[codexFile(file)].clips) } : sets[file];
+      const plan = comboPlan(combo, entryOf, pack(baseFile), target ? pack(kitPilot) : undefined, figure, useVariant);
       return { scene: { figures: plan.figures, length: plan.length, loops: false, split: false, center: target ? TARGET_Z / 2 : .3, width: target ? 2.7 : 2.1, spacing: plan.spacing } as PilotScene, plan, duration: plan.length };
     }
     if (!entry) return undefined;
-    const clip = newClip(fresh, entry.id, figure), old = entry.old ? sets[oldFile]?.clips.find(c => c.name === entry.old) : undefined;
+    const clip = newClip(fresh, entry.id, figure, useVariant ? "codex" : "neu");
+    const old = codex ? newClip(sets[oldFile], entry.id, figure)
+      : entry.old ? sets[oldFile]?.clips.find(c => c.name === entry.old) : undefined;
     if (!clip || (shown !== "neu" && !old)) return undefined;
     const figures: PilotFigure[] = [], d = clip.duration, o = old?.duration ?? d;
     if (shown !== "neu") figures.push({ id: figure, color: PLAYER_COLORS[0], clip: old!, loop: entry.loop, rate: phaseSync && shown === "beide" ? o / d : 1, pane: 0 });
     if (shown !== "alt") figures.push({ id: figure, color: PLAYER_COLORS[0], clip, loop: entry.loop, pane: shown === "beide" ? 1 : 0 });
     const length = shown === "alt" ? o + HOLD : (phaseSync || shown === "neu" ? d : Math.max(d, o)) + HOLD;
     return { scene: { figures, length, loops: entry.loop, split: shown === "beide", center: .3, width: 2.1 } as PilotScene, duration: entry.loop ? d : length, oldDuration: o, clip };
-  }, [sets, newFile, oldFile, combo, entry, shown, phaseSync, figure, target]);
+  }, [sets, newFile, oldFile, baseFile, kitPilot, tier, codex, useVariant, combo, entry, shown, phaseSync, figure, target]);
 
   useEffect(() => {
     if (mode === "ready" && scene && stage.current) { stage.current.show(scene.scene); setPaused(false); }
@@ -167,12 +203,12 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   // Marker ticks on the timeline: of the new clip (also in the comparison), of every combo step otherwise.
   const ticks = useMemo(() => {
     if (combo && scene && "plan" in scene && scene.plan) return scene.plan.contacts.map((c, i) => ({ t: c.t, kind: "contact", label: `Kontakt ${i + 1}` }));
-    if (!entry || shown === "alt") return [];
+    if (!entry || (!codex && shown === "alt")) return [];
     return Object.entries(entry.markers).flatMap(([kind, m]) => list(m).map(x => ({ t: x.ms / 1000, kind, label: MARKERS[kind] ?? kind })));
-  }, [entry, combo, scene, shown]);
+  }, [entry, combo, scene, shown, codex]);
   const near = ticks.find(k => Math.abs(k.t - t) <= .5 / FPS + 1e-6);
   const phaseName = (() => {
-    if (!entry || shown === "alt") return near?.label;
+    if (!entry || (!codex && shown === "alt")) return near?.label;
     if (near) return near.label;
     const m = entry.markers, at = (k: string) => m[k] ? list(m[k])[0].ms / 1000 : undefined;
     const ant = at("anticipation"), con = at("contact"), fol = at("follow"), rec = at("recovery"), peak = at("peak"), stable = at("stable");
@@ -187,26 +223,43 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
     return undefined;
   })();
 
-  const ratingKey = combo ? `kombo:${combo.id}` : entry?.id ?? "";
+  // Keep the original rating keys, also when the pilot is the reference in a Codex comparison.
+  const key = combo ? `kombo:${combo.id}` : entry?.id ?? "";
+  const ratingCodex = useVariant && (shown !== "beide" || !ratePilot);
+  const ratingKey = ratingCodex ? `codex:${key}` : key;
   const rating = ratings[ratingKey] ?? {};
-  const rate = (patch: Rating) => setRatings(all => {
-    const next = { ...all, [ratingKey]: { ...all[ratingKey], ...patch } };
-    try { localStorage.setItem(RATINGS_KEY, JSON.stringify(next)); } catch { /* private mode: keeps them for this visit */ }
-    return next;
-  });
-  const rated = [...ENTRIES.map(e => e.id), ...COMBOS.map(c => `kombo:${c.id}`)].filter(k => ratings[k]?.score).length;
+  const rate = (patch: Rating) => {
+    setCopied(undefined);
+    const next = { ...ratings, [ratingKey]: { ...rating, ...patch, speed: "score" in patch ? speed : rating.speed } };
+    try { localStorage.setItem(ratingsKey, JSON.stringify(next)); } catch { /* private mode: keeps them for this visit */ }
+    setAllRatings(all => ({ ...all, [tier]: next }));
+  };
+  const items = [...ENTRIES.map(e => [e.id, e.name] as const), ...COMBOS.map(c => [`kombo:${c.id}`, c.name] as const)];
+  const score = (id: string, variant = false) => ratings[variant ? `codex:${id}` : id]?.score;
+  const rated = (variant: boolean) => items.filter(([id]) => score(id, variant)).length;
+  const grade = (id: string) => codex ? `Pilot ${score(id) ?? "–"} · Codex ${score(id, true) ?? "–"}` : score(id) ? `, Note ${score(id)}` : "";
   const copy = () => {
-    const rows = [...ENTRIES.map(e => [e.id, e.name] as const), ...COMBOS.map(c => [`kombo:${c.id}`, c.name] as const)]
-      .map(([key, name]) => `| ${name} | \`${key}\` | ${ratings[key]?.score ?? "–"} | ${(ratings[key]?.note ?? "").replace(/\s+/g, " ").replace(/\|/g, "/")} |`);
-    const text = ["Bewertung Kampfanimationen-Pilot", "", "| Animation | Kennung | Note | Anmerkung |", "| --- | --- | --- | --- |", ...rows].join("\n");
+    const rows = items.flatMap(([id, name]) => (codex ? ["Pilot", "Codex"] : ["Pilot"]).map(version => {
+      const r = ratings[version === "Codex" ? `codex:${id}` : id];
+      const note = (r?.note ?? "").replace(/\s+/g, " ").replace(/\|/g, "/");
+      const tempo = r?.score && r.speed ? `${100 * r.speed} %` : "–";
+      return `| ${name} | \`${id}\` | ${version} | ${r?.score ?? "–"} | ${tempo} | ${note} |`;
+    }));
+    const text = [`Bewertung Kampfanimationen-Pilot, Stufe ${tier}`, "", "| Animation | Kennung | Fassung | Note | Tempo | Anmerkung |",
+      "| --- | --- | --- | --- | --- | --- |", ...rows].join("\n");
     navigator.clipboard?.writeText(text).then(() => setCopied("ok"), () => setCopied("failed")) ?? setCopied("failed");
   };
 
   const title = combo?.name ?? entry?.name ?? "";
   const frames = Math.floor(length * FPS + 1e-6), frameNow = Math.min(frames, Math.round(t * FPS));
-  const categories = catalog.categories.map(name => ({ name, entries: ENTRIES.filter(e => e.category === name) })).filter(c => c.entries.length);
+  const categories = CATEGORIES.map(name => ({ name, entries: ENTRIES.filter(e => e.category === name) })).filter(c => c.entries.length);
+  const sequences = tier === 2;
+  const chooseTier = (next: PilotTier) => {
+    if (next === tier) return;
+    setTier(next); setCopied(undefined);
+  };
 
-  return <main className="page iw-menu figure-gallery combat-pilot" data-mode={mode} data-compare={shown}>
+  return <main className="page iw-menu figure-gallery combat-pilot" data-mode={mode} data-compare={shown} data-tier={tier} data-codex={codex}>
     <IslandWorld/>
     <ScreenHeader title="Kampf-Pilot" onBack={onBack}/>
     <div className="figure-gallery__layout">
@@ -214,11 +267,11 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
         <div className="figure-stage__canvas combat-pilot__canvas" ref={host} role="img" aria-label={`3D-Ansicht: ${title}, ${nameOf(figure)}`} hidden={mode === "flat"}
           data-clip={combo ? `kombo:${combo.id}` : entry?.id} data-shown={shown}/>
         {mode === "flat" && <p className="combat-pilot__flat" role="alert">3D-Ansicht auf diesem Gerät nicht verfügbar.</p>}
-        <p className="figure-stage__now" role="status"><strong>{title}</strong><span>{mode === "loading" ? "Figuren werden geladen …"
+        <p className="figure-stage__now" role="status" data-loading={!live || Boolean(failed)}><strong>{title}</strong><span>{mode === "loading" ? "Figuren werden geladen …"
           : failed ? "Animationen ließen sich nicht laden. Verbindung prüfen und die Ansicht neu öffnen."
-          : !scene ? "Animationen laden …" : `${nameOf(figure)}${shown === "alt" ? ", bisherige Fassung" : shown === "neu" && entry?.old ? ", neue Fassung" : ""}`}</span></p>
+          : !scene ? "Animationen laden …" : `${nameOf(figure)}${codex ? (shown === "beide" ? "" : `, ${labels[shown]}`) : shown === "alt" ? ", bisherige Fassung" : shown === "neu" && entry?.old ? ", neue Fassung" : ""}`}</span></p>
         {markersOn && live && phaseName && <p className="combat-pilot__phase" data-kind={near?.kind ?? ""} aria-live="off">{phaseName}</p>}
-        {live && shown === "beide" && <div className="combat-pilot__panes" data-layout={layout} aria-hidden="true"><span>Bisher</span><span>Neu</span></div>}
+        {live && shown === "beide" && <div className="combat-pilot__panes" data-layout={layout} aria-hidden="true"><span>{labels.alt}</span><span>{labels.neu}</span></div>}
       </section>
 
       <div className="combat-pilot__transport">
@@ -255,18 +308,27 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
       <div className="figure-gallery__panels">
         <section className="iw-card figure-card">
           <h2 className="iw-plank iw-card__title">Ansicht</h2>
+          <h3 id="pilot-versions">Fassungen</h3>
+          <div className="figure-styles figure-styles--mode" role="group" aria-labelledby="pilot-versions">
+            {[false, true].map(v => <button key={String(v)} className="figure-style" aria-pressed={codex === v} onClick={() => {
+              if (v !== codex) { setCodex(v); setCompare("beide"); setRatePilot(false); setCopied(undefined); }
+            }}>{v ? "Codex-Varianten" : "Spiel & Pilot"}<small>{v ? `${CODEX[tier].length} im Vergleich zum Pilot` : "Alle Pilotclips"}</small></button>)}
+          </div>
           <h3 id="pilot-compare">Vergleich</h3>
           <div className="figure-styles" role="group" aria-labelledby="pilot-compare">
-            {(["neu", "alt", "beide"] as const).map(c => <button key={c} className="figure-style" disabled={Boolean(combo) || (c !== "neu" && !entry?.old)} aria-pressed={shown === c} onClick={() => setCompare(c)}>
-              {c === "neu" ? "Neu" : c === "alt" ? "Bisher" : "Beide"}
+            {(["neu", "alt", "beide"] as const).map(c => <button key={c} className="figure-style" disabled={codex ? Boolean(combo) && c === "beide" : Boolean(combo) || (c !== "neu" && !entry?.old)} aria-pressed={shown === c} onClick={() => setCompare(c)}>
+              {labels[c]}
             </button>)}
           </div>
-          <p className="figure-style__note">{combo ? "Kombos zeigen nur die neuen Clips." : entry && !entry.old ? "Neu, ohne Vorgänger: nichts zum Vergleichen." : "Beide: dieselbe Figur, Kamera und Tempo, oben oder links die bisherige Fassung."}</p>
+          <p className="figure-style__note">{codex ? combo
+            ? "Wechsle die ganze Folge samt Ziel zwischen Pilot und Codex. Gemeinsame Clips bleiben gleich."
+            : `Pilot ${pilot!.ms} ms · Codex ${selected!.ms} ms.${shown === "beide" ? " Pilot oben oder links. Die Marken gehören zu Codex." : ""}`
+            : combo ? `${sequences ? "Folgen" : "Kombos"} zeigen nur die neuen Clips.` : entry && !entry.old ? "Neu, ohne Vorgänger: nichts zum Vergleichen." : "Beide: dieselbe Figur, Kamera und Tempo, oben oder links die bisherige Fassung."}</p>
           {shown === "beide" && <>
             <h3 id="pilot-sync">Abgleich</h3>
             <div className="figure-styles figure-styles--mode" role="group" aria-labelledby="pilot-sync">
               <button className="figure-style" aria-pressed={!phaseSync} onClick={() => setPhaseSync(false)}>Gleicher Start<small>echte Dauer</small></button>
-              <button className="figure-style" aria-pressed={phaseSync} onClick={() => setPhaseSync(true)}>Gleiche Phase<small>auf neue Dauer gestreckt</small></button>
+              <button className="figure-style" aria-pressed={phaseSync} onClick={() => setPhaseSync(true)}>Gleiche Phase<small>{codex ? "auf Codex-Dauer" : "auf neue Dauer gestreckt"}</small></button>
             </div>
           </>}
           <h3 id="pilot-camera">Kamera</h3>
@@ -284,25 +346,32 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
 
         <section className="iw-card figure-card">
           <h2 className="iw-plank iw-card__title">Animationen</h2>
-          <p className="iw-card__lead">{ENTRIES.length} Clips für beide Skelette, im Stand: die Spiellogik bewegt die Figur.</p>
+          <h3 id="pilot-tier">Stufe</h3>
+          <div className="figure-styles figure-styles--mode combat-pilot__tiers" role="group" aria-labelledby="pilot-tier">
+            <button className="figure-style" aria-pressed={tier === 1} onClick={() => chooseTier(1)}>Stufe 1<small>Angriffe und Kombos</small></button>
+            <button className="figure-style" aria-pressed={tier === 2} onClick={() => chooseTier(2)}>Stufe 2<small>Bewegung, Abwehr, Reaktionen</small></button>
+          </div>
+          <p className="iw-card__lead">{ENTRIES.length} {codex ? "Codex-Varianten" : "Clips"} für beide Skelette. Die Spiellogik übernimmt die Fortbewegung.</p>
           {categories.map(c => <div className="figure-combat" key={c.name}>
             <h3>{c.name}</h3>
             <ul className="figure-clips">
               {c.entries.map(e => <li key={e.id}><button className="figure-clip combat-pilot__clip" aria-pressed={selection.kind === "clip" && selection.id === e.id} onClick={() => setSelection({ kind: "clip", id: e.id })}>
                 <strong>{e.name}</strong><code>{e.id}</code><small>{short(e.ms / 1000)}</small>
-                <em data-status={e.status}>{STATUS[e.status] ?? e.status}{!e.old && ", ohne Vorgänger"}{ratings[e.id]?.score ? `, Note ${ratings[e.id].score}` : ""}</em>
+                <em data-status={e.status}>{!codex && (STATUS[e.status] ?? e.status)}{!codex && !e.old && ", ohne Vorgänger"}{grade(e.id)}</em>
               </button></li>)}
             </ul>
           </div>)}
         </section>
 
         <section className="iw-card figure-card">
-          <h2 className="iw-plank iw-card__title">Kombos</h2>
-          <p className="iw-card__lead">Jeder Schritt übernimmt ab dem Kettenpunkt des vorigen. Das Ziel steht so, dass jeder Treffer gerade ankommt, reagiert und rutscht danach zurück.</p>
+          <h2 className="iw-plank iw-card__title">{sequences ? "Folgen" : "Kombos"}</h2>
+          <p className="iw-card__lead">{sequences
+            ? "Angriff und Reaktion im Zusammenspiel: Das Ziel blockt oder wird getroffen, erholt sich und spielt seine Folgeclips bis zum Ende."
+            : "Jeder Schritt übernimmt ab dem Kettenpunkt des vorigen. Das Ziel steht so, dass jeder Treffer gerade ankommt, reagiert und rutscht danach zurück."}</p>
           <ul className="figure-clips combat-pilot__combos">
             {COMBOS.map(c => <li key={c.id}><button className="figure-clip combat-pilot__clip" aria-pressed={selection.kind === "combo" && selection.id === c.id} onClick={() => setSelection({ kind: "combo", id: c.id })}>
               <strong>{c.name}</strong><code>{c.steps.join(" › ")}</code>
-              <em data-status="kombo">Kombo{ratings[`kombo:${c.id}`]?.score ? `, Note ${ratings[`kombo:${c.id}`].score}` : ""}</em>
+              <em data-status="kombo">{!codex && (sequences ? "Folge" : "Kombo")}{grade(`kombo:${c.id}`)}</em>
             </button></li>)}
           </ul>
         </section>
@@ -310,33 +379,40 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
         <section className="iw-card figure-card">
           <h2 className="iw-plank iw-card__title">Daten</h2>
           {entry ? <dl className="figure-facts">
-            <div><dt>Kennung</dt><dd><code>{entry.id}</code>, {STATUS[entry.status]}</dd></div>
-            <div><dt>Dauer</dt><dd>{entry.ms} ms ({Math.round(entry.ms / 1000 * FPS)} Bilder){entry.loop ? ", Dauerschleife" : ""}{scene?.oldDuration && entry.old ? `; bisher ${Math.round(scene.oldDuration * 1000)} ms` : ""}</dd></div>
+            <div><dt>Kennung</dt><dd><code>{entry.id}</code>, {codex ? (useVariant ? "Codex" : "Pilot") : STATUS[entry.status]}</dd></div>
+            <div><dt>Dauer</dt><dd>{entry.ms} ms ({Math.round(entry.ms / 1000 * FPS)} Bilder){entry.loop ? ", Dauerschleife" : ""}{!codex && scene?.oldDuration && entry.old ? `; bisher ${Math.round(scene.oldDuration * 1000)} ms` : ""}</dd></div>
             <div><dt>Übergang</dt><dd>{POSES[entry.start] ?? entry.start} → {POSES[entry.end] ?? entry.end}</dd></div>
             {entry.chain && <div><dt>Kette</dt><dd>Nächster Clip ab {entry.chain.out.ms} ms, Einstieg bei {entry.chain.in.ms} ms</dd></div>}
             {Object.entries(entry.markers).map(([kind, m]) => <div key={kind}><dt>{MARKERS[kind] ?? kind}</dt><dd>{list(m).map(x => `${x.ms} ms (Phase ${x.phase.toFixed(2).replace(".", ",")})`).join(", ")}</dd></div>)}
-            <div><dt>Bisher</dt><dd>{entry.old ? <code>{entry.old}</code> : "kein Vorgänger"}</dd></div>
+            {!codex && <div><dt>Bisher</dt><dd>{entry.old ? <code>{entry.old}</code> : "kein Vorgänger"}</dd></div>}
             <div><dt>Skelett</dt><dd>{familyOf(figure)}</dd></div>
             <div><dt>Quelle</dt><dd>{entry.source}{entry.note ? `. ${entry.note}` : ""}</dd></div>
           </dl> : combo && scene && "plan" in scene && scene.plan ? <dl className="figure-facts">
-            <div><dt>Schritte</dt><dd>{combo.steps.map((s, i) => `${entryOf(s).name} ab ${Math.round(scene.plan!.starts[i] * 1000)} ms`).join(", ")}</dd></div>
+            <div><dt>Schritte</dt><dd>{combo.steps.map((s, i) => `${clipName(s)} ab ${Math.round(scene.plan!.starts[i] * 1000)} ms`).join(", ")}</dd></div>
             <div><dt>Kontakte</dt><dd>{scene.plan.contacts.map(c => `${Math.round(c.t * 1000)} ms`).join(", ")}</dd></div>
             <div><dt>Überblendung</dt><dd>{Math.round(combo.blend * 1000)} ms je Übergang</dd></div>
-            <div><dt>Ziel</dt><dd>{target ? `Reagiert mit ${combo.reactions.map(r => entryOf(r).name).join(", ")}` : "ausgeblendet"}</dd></div>
+            <div><dt>Ziel</dt><dd>{target ? `Reagiert mit ${combo.reactions.map(clipName).join(", ")}` : "ausgeblendet"}</dd></div>
+            {target && combo.idle && <div><dt>Ausgang</dt><dd>{clipName(combo.idle)}{combo.between ? `, zwischen den Treffern ${clipName(combo.between)}` : ""}</dd></div>}
+            {target && combo.after && <div><dt>Danach</dt><dd>{combo.after.map(clipName).join(", dann ")}</dd></div>}
+            {combo.pause ? <div><dt>Pause</dt><dd>{Math.round(combo.pause * 1000)} ms zwischen den Schritten</dd></div> : null}
           </dl> : null}
         </section>
 
         <section className="iw-card figure-card combat-pilot__rating">
           <h2 className="iw-plank iw-card__title">Bewertung</h2>
-          <h3 id="pilot-score">{title}: Note</h3>
+          {codex && shown === "beide" && <div className="figure-styles figure-styles--mode" role="group" aria-label="Fassung bewerten">
+            {[true, false].map(p => <button key={String(p)} className="figure-style" aria-pressed={ratePilot === p}
+              onClick={() => setRatePilot(p)}>{p ? "Pilot" : "Codex"}<small>Note {score(key, !p) ?? "–"}</small></button>)}
+          </div>}
+          <h3 id="pilot-score">{title}{codex && (ratingCodex ? " · Codex" : " · Pilot")} · Note</h3>
           <div className="combat-pilot__scores" role="group" aria-labelledby="pilot-score">
             {[1, 2, 3, 4, 5].map(n => <button key={n} className="figure-style" aria-label={`Note ${n} von 5`} aria-pressed={rating.score === n} onClick={() => rate({ score: rating.score === n ? undefined : n })}>{n}</button>)}
           </div>
-          <p className="figure-style__note">5 = abnahmereif, 1 = neu machen.</p>
+          <p className="figure-style__note">5 = abnahmereif, 1 = neu machen.{rating.score && rating.speed ? ` Bei ${rating.speed * 100} % bewertet.` : ""}</p>
           <label className="combat-pilot__label" htmlFor="pilot-note">Anmerkung</label>
           <textarea id="pilot-note" className="combat-pilot__note" rows={2} value={rating.note ?? ""} onChange={event => rate({ note: event.target.value })}/>
           <div className="combat-pilot__copy">
-            <span>{rated} von {ENTRIES.length + COMBOS.length} bewertet, nur auf diesem Gerät gespeichert.</span>
+            <span>{codex ? `Pilot ${rated(false)}, Codex ${rated(true)}` : rated(false)} von {items.length} bewertet, nur auf diesem Gerät gespeichert.</span>
             <button className="figure-style" onClick={copy}>Bewertungen kopieren</button>
           </div>
           {copied && <p className="figure-style__note" role={copied === "failed" ? "alert" : "status"}>{copied === "ok" ? "Als Tabelle kopiert." : "Kopieren nicht möglich. Bitte die Noten abschreiben."}</p>}

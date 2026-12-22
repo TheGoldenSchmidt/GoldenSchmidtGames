@@ -6,12 +6,14 @@ using UnityEngine.SceneManagement;
 namespace GSG
 {
     [Serializable] public class OnlinePlayer { public string id, name, figure; public int slot; public bool bot; }
-    /// <summary>`role` "host": this scene simulates for the room (pilot "Unity · Host rechnet"), otherwise it draws. `resume`: last report for a reloaded host.</summary>
-    [Serializable] public class OnlineSetup { public string type, game, view, viewer, role, resume; public bool reduced, sound; public int startIn; public OnlinePlayer[] players; }
+    /// <summary>`role` "host": this scene simulates for the room (pilot "Unity · Host rechnet"), otherwise it draws. `resume`: last report for a reloaded host. `pad`, `size`, `moveSide`, `opacity`: the phone's fight controls.</summary>
+    [Serializable] public class OnlineSetup { public string type, game, view, viewer, role, resume, pad, size, moveSide; public int opacity; public bool reduced, sound, duelV2; public int startIn; public OnlinePlayer[] players; }
     [Serializable] class OnlineEnvelope { public string type; }
     [Serializable] class OnlineSnapTime { public double time; public bool done; }
     /// <summary>One event of the room (kind, short text, player ids) for sounds, toasts and effects.</summary>
-    [Serializable] public class OnlineEvent { public int seq; public string kind, text; public string[] ids; }
+    [Serializable] public class OnlineEvent { public int seq; public double at; public string kind, text; public string[] ids; public OnlineHit hit; }
+    /// <summary>Contact of a fighting game (MatchHit): attacker, move, point in field metres, class; empty <c>cls</c> when the event has none.</summary>
+    [Serializable] public class OnlineHit { public string by = "", move = "", cls = ""; public float x, y; }
     [Serializable] class OnlineAim { public float x, y; }
     [Serializable] class OnlineTurn { public float delta; }
     [Serializable] class OnlineReady { public string type = "ready"; }
@@ -19,6 +21,7 @@ namespace GSG
     [Serializable] class OnlineCam { public string type = "cam"; public float yaw; }
     [Serializable] class OnlinePlaying { public string type = "playing"; }
     [Serializable] class OnlineSound { public bool on; }
+    [Serializable] class OnlineControls { public string pad, size, moveSide; public int opacity; }
     [Serializable] class OnlineInput { public string type = "input"; public float x, y, ax, ay; public bool ha, hb; }
     [Serializable] class OnlinePress { public string type = "press"; public string kind; }
     [Serializable] class OnlineCommand { public string type = "command"; public int value; }
@@ -43,7 +46,9 @@ namespace GSG
     /// The GameObject "Bridge" for Unity as the rendering of a room's match: the app's room authority
     /// computes with the rules from shared/, Unity draws its snapshots. "setup" loads the game scene,
     /// "snap" carries the newest snapshot, "aim"/"turn" the own aim and camera turns, "idle" parks the
-    /// hidden build between rounds. Back to the app: "ready" once, "cam" with the chase camera heading.
+    /// hidden build between rounds, "controls" the fight controls chosen in the app's menu, "debug" the
+    /// fight training's hit view (<see cref="HitView"/>). Back to the app:
+    /// "ready" once, "cam" with the chase camera heading.
     /// </summary>
     public class MatchBridge : MonoBehaviour
     {
@@ -111,6 +116,7 @@ namespace GSG
                     // Unity plays the match sounds (the app stays quiet); no music, like the app's matches.
                     Sfx.SfxOn = setup.sound;
                     Sfx.MusicOn = false;
+                    FightControls.Set(setup.pad, setup.size, setup.moveSide, setup.opacity);
                     Application.targetFrameRate = 60;
                     SceneManager.LoadScene(scene);
                     break;
@@ -130,6 +136,13 @@ namespace GSG
                 case "sound":
                     Sfx.SfxOn = JsonUtility.FromJson<OnlineSound>(json).on;
                     if (Sfx.Instance) Sfx.Instance.ApplyGain();
+                    break;
+                case "controls":
+                    var controls = JsonUtility.FromJson<OnlineControls>(json);
+                    FightControls.Set(controls.pad, controls.size, controls.moveSide, controls.opacity);
+                    break;
+                case "debug":
+                    (game as IOnlineHitView)?.OnHitView(JsonUtility.FromJson<OnlineHitView>(json));
                     break;
                 case "idle":
                     game = null;

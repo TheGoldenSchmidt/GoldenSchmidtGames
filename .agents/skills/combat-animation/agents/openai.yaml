@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kampfanimationen"
+  short_description: "Kampfclips posen, prüfen und zur Abnahme vorlegen"
+  default_prompt: "Nutze $combat-animation, um Kampfclips des Kampf-Piloten zu überarbeiten, sichtzuprüfen und zur Abnahme vorzulegen."

@@ -281,3 +281,80 @@ assert.equal(boardWalking({departAt:1420},1420,false,false),true);
 assert.equal(boardWalking(undefined,1500,false,false),false);
 assert.equal(boardWalking(segment,1200,true,false),false);
 assert.equal(boardWalking(segment,1200,false,true),false);
+
+// Fight controls (Super Schulterkampf, Golden Kombat): direction keys in eight sectors with a neutral centre,
+// the joystick's dead zone without rescaling, the stored choice and the two settings rows.
+{
+  const { dpadVector, stickVector, loadFightControls, DEFAULT_FIGHT_CONTROLS, FIGHT_LAYOUT } = await import("../src/matches/fightControls");
+  const { FightControlSettings } = await import("../src/matches/fightPad");
+  assert.deepEqual(dpadVector(2, 3, 66), { x: 0, y: 0 }, "Mitte der Richtungstasten ist neutral");
+  assert.deepEqual(dpadVector(0, -40, 66), { x: 0, y: -1 });
+  assert.deepEqual(dpadVector(40, 0, 66), { x: 1, y: 0 });
+  assert.deepEqual(dpadVector(30, 30, 66), { x: .707, y: .707 }, "Diagonale zwischen zwei Armen");
+  assert.deepEqual(dpadVector(-40, 4, 66), { x: -1, y: 0 }, "kleine Abweichung bleibt beim Arm");
+  assert.deepEqual(stickVector(6, 0, 44), { x: 0, y: 0 }, "Totzone des Joysticks");
+  assert.deepEqual(stickVector(22, 0, 44), { x: .5, y: 0 }, "jenseits der Totzone unverändert");
+  assert.deepEqual(stickVector(0, 88, 44), { x: 0, y: 1 }, "begrenzt auf 1");
+  assert.deepEqual(loadFightControls(), DEFAULT_FIGHT_CONTROLS, "ohne Speicher: Joystick, mittlere Tasten");
+  const storage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  try {
+    let saved = JSON.stringify({ pad: "dpad", size: "l" });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => saved } });
+    assert.deepEqual(loadFightControls(), { pad: "dpad", size: "l", moveSide: "left", opacity: 100 }, "K05 bleibt erhalten");
+    saved = JSON.stringify({ pad: "stick", size: "x", moveSide: "right", opacity: 5 });
+    assert.deepEqual(loadFightControls(), { pad: "stick", size: "m", moveSide: "right", opacity: 100 }, "keine unsichtbaren Tasten");
+    saved = JSON.stringify({ pad: "dpad", size: "s", moveSide: "right", opacity: 90 });
+    const { unityGameUrl } = await import("../src/unityGames");
+    for (const id of ["schulterkampf", "goldenkombat"]) {
+      const params = new URL(unityGameUrl(id, undefined, true), "https://example.org").searchParams;
+      assert.deepEqual(["steuerung", "tasten", "bewegung", "deckkraft"].map(k => params.get(k)), ["dpad", "s", "right", "90"]);
+    }
+    assert.ok(!unityGameUrl("sumo", undefined, true).includes("bewegung="));
+    // The countdown names the buttons of the layout this phone actually shows.
+    const { goldenKombatClient } = await import("../src/matches/games/goldenKombat");
+    const duel = { id: "goldenkombat", game: { controlsVersion: 2 } } as Parameters<NonNullable<typeof goldenKombatClient.controls>>[0];
+    assert.doesNotMatch(MATCH_MODULES.goldenkombat.meta.controls, /Tritt/, "einheitliche Belegung ohne Tritttaste");
+    saved = "0";
+    assert.equal(goldenKombatClient.controls!(duel), undefined, "einheitliche Belegung nutzt den Text des Moduls");
+    saved = "1";
+    assert.match(goldenKombatClient.controls!(duel)!, /Schlag · Tritt/, "klassisches Profil behält seine Tasten");
+  } finally {
+    if (storage) Object.defineProperty(globalThis, "localStorage", storage);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+  const ring = Math.max(44, FIGHT_LAYOUT.ring * FIGHT_LAYOUT.scale.s);
+  assert.ok(FIGHT_LAYOUT.extra >= 44 && ring >= 44 && FIGHT_LAYOUT.main * FIGHT_LAYOUT.scale.s >= 44, "alle Kampftasten ≥ 44 px");
+  const settings = renderToString(<FightControlSettings />);
+  for (const label of ["Joystick", "Richtungstasten", "Links", "Rechts", "Klein", "Mittel", "Groß", "80 %", "90 %", "100 %"]) assert.match(settings, new RegExp(`>${label}<`));
+  for (const label of ["Joystick", "Links", "Mittel", "100 %"]) assert.match(settings, new RegExp(`aria-pressed="true"[^>]*>${label}<`));
+}
+
+// Hit feedback of the web view (K06): pose stop on the simulation clock, sounds per class, sparks drawn.
+{
+  const { poseStop, hitSound, drawHitSparks, SPARK_MS } = await import("../src/matches/games/hitFeedback");
+  const { HIT_FEEL } = await import("../shared/matches/combat/feedback");
+  const ev = (seq: number, at: number, cls: string, target = "b", by = "a") => ({ seq, at, kind: cls === "block" || cls === "parry" ? "block" : "hit", text: "", ids: [target], hit: { by, move: "jab1", x: 1, y: 1.2, cls } });
+  const events = [ev(1, 1000, "light"), ev(2, 1020, "heavy", "c", "a")];
+  assert.equal(poseStop(events, "b", 1010)?.cls, "light", "Ziel hält");
+  assert.equal(poseStop(events, "a", 1030)?.until, 1020 + HIT_FEEL.heavy.stop, "Angreifer hält bis zum Ende des längsten Stopps");
+  assert.equal(poseStop(events, "x", 1010), undefined, "Unbeteiligte halten nicht");
+  assert.ok(poseStop(events, "b", 1000 + HIT_FEEL.light.stop)!.until <= 1000 + HIT_FEEL.light.stop, "Stopp endet nach der Klassendauer");
+  const shot = ev(4, 1000, "medium");
+  shot.hit.move = "taler";
+  assert.equal(poseStop([shot], "a", 1010, true), undefined, "Geschoss unterbricht die Folgeaktion des Schützen nicht");
+  assert.equal(poseStop([shot], "b", 1010, true)?.cls, "medium");
+  const breaker = { ...ev(5, 1000, "break", "a"), kind: "breaker" };
+  assert.equal(poseStop([breaker], "b", 1010, true)?.cls, "break", "Befreiung hält beide Duellanten");
+  assert.equal(poseStop([breaker], "b", 1010), undefined);
+  assert.equal(hitSound(ev(3, 0, "light"), "b"), "fail");
+  assert.equal(hitSound(ev(3, 0, "heavy"), "z"), "boom");
+  assert.equal(hitSound(ev(3, 0, "block"), "a"), "bounce");
+  assert.equal(hitSound(ev(3, 0, "block"), "z"), undefined, "fremder Block bleibt leise");
+  assert.equal(hitSound({ seq: 4, at: 0, kind: "hit", text: "", ids: ["b"] }, "b"), undefined, "ohne Trefferdetails: Ton wie bisher");
+  let strokes = 0;
+  const ctx = new Proxy({}, { get: (_t, k) => k === "stroke" ? () => { strokes++; } : () => undefined, set: () => true }) as unknown as CanvasRenderingContext2D;
+  drawHitSparks(ctx, events, 1030, x => x, y => y, 30, false);
+  assert.equal(strokes, 2, "Funken für beide frischen Kontakte");
+  strokes = 0; drawHitSparks(ctx, events, 1000 + SPARK_MS + 50, x => x, y => y, 30, true);
+  assert.equal(strokes, 0, "alte Kontakte ohne Funken");
+}
