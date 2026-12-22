@@ -10,12 +10,14 @@ import catalog1 from "../figures/combatPilot.json";
 import catalog2 from "../figures/combatPilot2.json";
 import catalog3 from "../figures/combatPilot3.json";
 import catalog4 from "../figures/combatPilot4.json";
+import catalog5 from "../figures/combatPilot5.json";
+import catalogMili from "../figures/combatPilotMili.json";
 import { combatFile, loadClips } from "../three/animationStyles";
 import { BASE_HUMANS, FORGE_FIGURES, LAB_FIGURES, isLabFigure, loadCharacterKit, type ClipSet, type FigureId } from "../three/riggedFigure";
 import { PLAYER_COLORS } from "../three/sceneKit";
 import type { Limb } from "../three/bodyContact";
 import type { PairSpec } from "../three/fatality";
-import { bakeSequence, codexFile, comboSequence, createCombatPilotStage, pilotFile, withFist, withVariants, type ComboSpec, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotTier, type PilotView } from "../three/combatPilot";
+import { bakeSequence, codexFile, comboSequence, createCombatPilotStage, gripScene, pilotFile, withFist, withVariants, type ComboSpec, type GripSpec, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotTier, type PilotView } from "../three/combatPilot";
 import "../styles/combatPilot.css";
 
 /**
@@ -36,17 +38,22 @@ interface Entry {
   path?: number[][]; ground?: boolean;
 }
 interface Combo extends ComboSpec { id: string; name: string }
-interface Tier { entries: Entry[]; combos: Combo[]; categories: string[]; ratingsKey: string; pairs?: PairSpec[] }
-/** Stage 1: the attacks with their combos; stage 2: movement, defence, reactions and round end with test sequences; stage 3: the moves the games still borrow a clip for; stage 4: three attacks anew, a special attack and a fatality for two. */
+/** Two figures on one timeline: a fatality or a throw (the victim is held until its release). */
+type DuoSpec = PairSpec | GripSpec;
+const isGrip = (pair: DuoSpec | undefined): pair is GripSpec => Boolean(pair && "release" in pair);
+interface Tier { entries: Entry[]; combos: Combo[]; categories: string[]; ratingsKey: string; pairs?: DuoSpec[] }
+/** Stage 1: the attacks with their combos; stage 2: movement, defence, reactions and round end with test sequences; stage 3: the moves the games still borrow a clip for; stage 4: three attacks anew, a special attack and a fatality for two; stage 5: guard, charging, blows and throws as the games play them. */
 const TIERS: Record<PilotTier, Tier> = {
   1: { entries: catalog1.clips as unknown as Entry[], combos: catalog1.combos as Combo[], categories: catalog1.categories, ratingsKey: "gsg-combat-pilot-ratings" },
   2: { entries: catalog2.clips as unknown as Entry[], combos: catalog2.combos as Combo[], categories: catalog2.categories, ratingsKey: "gsg-combat-pilot2-ratings" },
   3: { entries: catalog3.clips as unknown as Entry[], combos: catalog3.combos as Combo[], categories: catalog3.categories, ratingsKey: "gsg-combat-pilot3-ratings" },
-  4: { entries: catalog4.clips as unknown as Entry[], combos: catalog4.combos as Combo[], categories: catalog4.categories, ratingsKey: "gsg-combat-pilot4-ratings", pairs: catalog4.pairs as PairSpec[] }
+  4: { entries: catalog4.clips as unknown as Entry[], combos: catalog4.combos as Combo[], categories: catalog4.categories, ratingsKey: "gsg-combat-pilot4-ratings", pairs: catalog4.pairs as PairSpec[] },
+  5: { entries: catalog5.clips as unknown as Entry[], combos: catalog5.combos as Combo[], categories: catalog5.categories, ratingsKey: "gsg-combat-pilot5-ratings", pairs: catalog5.pairs as GripSpec[] },
+  6: { entries: catalogMili.clips as unknown as Entry[], combos: catalogMili.combos as Combo[], categories: catalogMili.categories, ratingsKey: "gsg-combat-pilot-mili-ratings" }
 };
-const TIER_IDS = [1, 2, 3, 4] as const, TIER_NOTES: Record<PilotTier, string> = { 1: "Angriffe und Kombos", 2: "Bewegung, Abwehr, Reaktionen", 3: "Bisher geliehene Züge", 4: "Neue Fassungen, Spezial, Fatality" };
+const TIER_IDS = [1, 2, 3, 4, 5, 6] as const, TIER_NOTES: Record<PilotTier, string> = { 1: "Angriffe und Kombos", 2: "Bewegung, Abwehr, Reaktionen", 3: "Bisher geliehene Züge", 4: "Neue Fassungen, Spezial, Fatality", 5: "Haltung, Schläge, Würfe im Spiel", 6: "Eigene Haltung und Schläge" };
 const byTier = <V,>(make: (tier: PilotTier) => V) => Object.fromEntries(TIER_IDS.map(t => [t, make(t)])) as Record<PilotTier, V>;
-const CODEX: Record<PilotTier, Entry[]> = { 1: codex1.clips as unknown as Entry[], 2: codex2.clips as unknown as Entry[], 3: [], 4: [] };
+const CODEX: Record<PilotTier, Entry[]> = { 1: codex1.clips as unknown as Entry[], 2: codex2.clips as unknown as Entry[], 3: [], 4: [], 5: [], 6: [] };
 const FPS = catalog1.fps;
 /** Clips a sequence's target plays that are not pilot entries themselves. */
 const SUPPORT_NAMES: Record<string, string> = { fightIdle: "Kampfhaltung", blockHigh: "Deckung oben", jumpStart: "Absprung" };
@@ -55,11 +62,13 @@ const SUPPORT_NAMES: Record<string, string> = { fightIdle: "Kampfhaltung", block
 const FIGURES: RiggedCharacterId[] = RIGGED_CHARACTERS.filter(c => combatFile(c.id)).map(c => c.id);
 /** The forge figures load when picked, like in the gallery. */
 const DRAFTS: readonly FigureId[] = FORGE_FIGURES;
+/** Stage 6 is hers alone: her skeleton plays no other pack, no other skeleton plays hers. Admins only, like in the gallery. */
+const MILI: FigureId = "lab_mili", MILI_TIER: PilotTier = 6;
 const nameOf = (id: FigureId) => (RIGGED_CHARACTERS.find(c => c.id === id) ?? LAB_FIGURES.find(f => f.id === id))?.name ?? id;
 const portraitOf = (id: FigureId) => isLabFigure(id) ? `/characters/lab/${id}.png` : characterPortrait(id);
 /** Who falls to a fatality: a base human (another one than the winner) or a draft. */
 const VICTIMS: readonly FigureId[] = ["rig_malik", ...DRAFTS];
-const familyOf = (id: FigureId) => combatFile(id) === "combat.max.glb" ? "Max-Skelett (27 Knochen)" : "Kit-Skelett (Quaternius)";
+const familyOf = (id: FigureId) => id === MILI ? "Eigenes Skelett (31 Knochen)" : combatFile(id) === "combat.max.glb" ? "Max-Skelett (27 Knochen)" : "Kit-Skelett (Quaternius)";
 
 const MARKERS: Record<string, string> = {
   anticipation: "Ausholen endet", contact: "Kontakt", follow: "Durchziehen endet", recovery: "Erholung beginnt", footDown: "Fuß setzt auf",
@@ -68,7 +77,7 @@ const MARKERS: Record<string, string> = {
 const STATUS: Record<string, string> = { neu: "Neu", verbessert: "Verbessert", behalten: "Behalten" };
 const POSES: Record<string, string> = {
   GUARD: "Kampfhaltung", SHIELD: "Deckung", AIR: "Luft (gehockt)", Schrittstellung: "Schrittstellung", DUCK: "Ducken", SHIELD_LOW: "Tiefe Deckung",
-  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", DIZZY: "Benommen", CHARGE: "Ladepose", STOMP: "Stampfhaltung", VICTORY: "Siegerpose"
+  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", DIZZY: "Benommen", CHARGE: "Ladepose", GRIP: "Im Griff", BACKFALL: "Rückenlage", STOMP: "Stampfhaltung", VICTORY: "Siegerpose"
 };
 const SPEEDS = [{ value: 1, text: "1×", label: "Normales Tempo" }, { value: .8, text: "80 %", label: "80 % Tempo" }, { value: .25, text: "¼×", label: "Viertel Tempo" }];
 const CAMERAS: { id: PilotCamera; name: string }[] = [{ id: "side", name: "Seite" }, { id: "mirror", name: "Gegenseite" }, { id: "angle", name: "Schräg" }, { id: "front", name: "Vorne" }];
@@ -113,7 +122,7 @@ function readRatings(key: string): Record<string, Rating> {
   try { return JSON.parse(localStorage.getItem(key) ?? "{}"); } catch { return {}; }
 }
 
-export function CombatPilotView({ onBack, initial }: { onBack: () => void; initial?: FigureId }) {
+export function CombatPilotView({ onBack, initial, admin = false }: { onBack: () => void; initial?: FigureId; admin?: boolean }) {
   useBackStep(onBack);
   const [figure, setFigure] = useState<FigureId>(() => FIGURES.find(f => f === initial) ?? "rig_jonas");
   const [rival, setRival] = useState<FigureId>("rig_malik");
@@ -199,6 +208,10 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
       const plan = comboPlan(combo, entryOf, pack(baseFile), target ? pack(kitPilot) : undefined, figure, useVariant);
       return { scene: { figures: plan.figures, length: plan.length, loops: false, split: false, center: target ? TARGET_Z / 2 : .3, width: target ? 2.7 : 2.1, spacing: plan.spacing } as PilotScene, plan, duration: plan.length };
     }
+    if (isGrip(pair)) {
+      const next = gripScene(pair, id => pilotEntries.find(e => e.id === id) ?? {}, { id: figure, color: PLAYER_COLORS[0], clips: sets[baseFile].clips }, { id: rival, color: PLAYER_COLORS[1], clips: sets[rivalFile].clips });
+      return { scene: next, duration: next.length };
+    }
     if (pair) {
       const attack = newClip(sets[baseFile], pair.attacker, figure), fall = newClip(sets[rivalFile], pair.victim, rival), way = (id: string) => pilotEntries.find(e => e.id === id)?.path;
       if (!attack || !fall) return undefined;
@@ -223,12 +236,17 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   }, [mode, scene, effects, solid]);
 
   const pick = (id: FigureId, role: "figure" | "rival") => {
-    const show = role === "figure" ? setFigure : setRival;
+    const show = role === "rival" ? setRival : (next: FigureId) => {
+      setFigure(next);
+      if (next === MILI) chooseTier(MILI_TIER); else if (tier === MILI_TIER) chooseTier(5);
+    };
     wantedFigure.current[role] = id;
     if (!isLabFigure(id)) { show(id); setDraft(undefined); return; }
     setDraft({ id, failed: false });
     loadCharacterKit([id], { lab: true }).then(() => { if (wantedFigure.current[role] === id) { show(id); setDraft(undefined); } }, () => { if (wantedFigure.current[role] === id) setDraft({ id, failed: true }); });
   };
+
+  useEffect(() => { if (admin && initial === MILI) pick(MILI, "figure"); }, []);
 
   const live = mode === "ready" && Boolean(scene);
   const length = scene?.duration ?? 1, t = entry?.loop ? clock.t % length : Math.min(clock.t, length);
@@ -242,6 +260,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   // Marker ticks on the timeline: of the new clip (also in the comparison), of every combo step otherwise.
   const ticks = useMemo(() => {
     if (combo && scene && "plan" in scene && scene.plan) return scene.plan.contacts.map((c, i) => ({ t: c.t, kind: "contact", label: `Kontakt ${i + 1}` }));
+    if (isGrip(pair)) return [{ t: pair.from / 1000, kind: "contact", label: "Griff" }, { t: pair.release / 1000, kind: "footDown", label: "Losgelassen" }];
     if (pair) return [...pilotEntries.find(e => e.id === pair.attacker)!.markers.contact as Marker[]].map((m, i) => ({ t: m.ms / 1000, kind: "contact", label: `Kontakt ${i + 1}` })).concat({ t: pair.headCaught / 1000, kind: "footDown", label: "Gefangen" });
     if (!entry || (!codex && shown === "alt")) return [];
     return Object.entries(entry.markers).flatMap(([kind, m]) => list(m).map(x => ({ t: x.ms / 1000, kind, label: MARKERS[kind] ?? kind })));
@@ -285,7 +304,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
       const tempo = r?.score && r.speed ? `${100 * r.speed} %` : "–";
       return `| ${name} | \`${id}\` | ${version} | ${r?.score ?? "–"} | ${tempo} | ${note} |`;
     }));
-    const text = [`Bewertung Kampfanimationen-Pilot, Stufe ${tier}`, "", "| Animation | Kennung | Fassung | Note | Tempo | Anmerkung |",
+    const text = [`Bewertung Kampfanimationen-Pilot, ${tier === MILI_TIER ? nameOf(MILI) : `Stufe ${tier}`}`, "", "| Animation | Kennung | Fassung | Note | Tempo | Anmerkung |",
       "| --- | --- | --- | --- | --- | --- |", ...rows].join("\n");
     navigator.clipboard?.writeText(text).then(() => setCopied("ok"), () => setCopied("failed")) ?? setCopied("failed");
   };
@@ -339,7 +358,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
       </div>
 
       <div className="figure-strip" role="group" aria-label="Figur wählen">
-        {[{ name: "Entwürfe", ids: DRAFTS }, { name: "Kit-Skelett", ids: FIGURES.filter(id => combatFile(id) !== "combat.max.glb") }, { name: "Max-Skelett", ids: FIGURES.filter(id => combatFile(id) === "combat.max.glb") }].map(group =>
+        {[{ name: "Entwürfe", ids: admin ? [...DRAFTS, MILI] : DRAFTS }, { name: "Kit-Skelett", ids: FIGURES.filter(id => combatFile(id) !== "combat.max.glb") }, { name: "Max-Skelett", ids: FIGURES.filter(id => combatFile(id) === "combat.max.glb") }].map(group =>
           <div key={group.name} className="figure-strip__group" role="group" aria-label={group.name}>
             {[...group.ids].sort((a, b) => Number((BASE_HUMANS as readonly FigureId[]).includes(a)) - Number((BASE_HUMANS as readonly FigureId[]).includes(b))).map(id =>
               <button key={id} className="figure-pick" aria-pressed={id === figure} onClick={() => pick(id, "figure")}>
@@ -399,9 +418,9 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
           <h2 className="iw-plank iw-card__title">Animationen</h2>
           <h3 id="pilot-tier">Stufe</h3>
           <div className="figure-styles figure-styles--mode combat-pilot__tiers" role="group" aria-labelledby="pilot-tier">
-            {TIER_IDS.map(n => <button key={n} className="figure-style" aria-pressed={tier === n} onClick={() => chooseTier(n)}>Stufe {n}<small>{TIER_NOTES[n]}</small></button>)}
+            {TIER_IDS.filter(n => (n === MILI_TIER) === (figure === MILI)).map(n => <button key={n} className="figure-style" aria-pressed={tier === n} onClick={() => chooseTier(n)}>{n === MILI_TIER ? nameOf(MILI) : `Stufe ${n}`}<small>{TIER_NOTES[n]}</small></button>)}
           </div>
-          <p className="iw-card__lead">{ENTRIES.length} {codex ? "Codex-Varianten" : "Clips"} für beide Skelette. Die Spiellogik übernimmt die Fortbewegung.</p>
+          <p className="iw-card__lead">{ENTRIES.length} {codex ? "Codex-Varianten" : "Clips"} {tier === MILI_TIER ? "für Milis eigenes Skelett; alle übrigen Kampfclips spielt sie in ihrer Haltung." : "für beide Skelette."} Die Spiellogik übernimmt die Fortbewegung.</p>
           {categories.map(c => <div className="figure-combat" key={c.name}>
             <h3>{c.name}</h3>
             <ul className="figure-clips">
@@ -421,7 +440,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
           <ul className="figure-clips combat-pilot__combos">
             {!codex && PAIRS.map(c => <li key={c.id}><button className="figure-clip combat-pilot__clip" aria-pressed={selection.kind === "pair" && selection.id === c.id} onClick={() => setSelection({ kind: "pair", id: c.id })}>
               <strong>{c.name}</strong><code>{c.attacker} + {c.victim}</code>
-              <em data-status="kombo">Fatality{grade(`paar:${c.id}`)}</em>
+              <em data-status="kombo">{isGrip(c) ? "Wurf" : "Fatality"}{grade(`paar:${c.id}`)}</em>
             </button></li>)}
             {COMBOS.map(c => <li key={c.id}><button className="figure-clip combat-pilot__clip" aria-pressed={selection.kind === "combo" && selection.id === c.id} onClick={() => setSelection({ kind: "combo", id: c.id })}>
               <strong>{c.name}</strong><code>{c.steps.join(" › ")}</code>
@@ -441,6 +460,11 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
             {!codex && <div><dt>Bisher</dt><dd>{entry.old ? <code>{entry.old}</code> : "kein Vorgänger"}</dd></div>}
             <div><dt>Skelett</dt><dd>{familyOf(figure)}</dd></div>
             <div><dt>Quelle</dt><dd>{entry.source}{entry.note ? `. ${entry.note}` : ""}</dd></div>
+          </dl> : isGrip(pair) ? <dl className="figure-facts">
+            <div><dt>Kennung</dt><dd><code>{pair.attacker}</code> und <code>{pair.victim}</code></dd></div>
+            <div><dt>Abstand</dt><dd>{pair.distance.toFixed(2).replace(".", ",")} m im Griff</dd></div>
+            <div><dt>Griff</dt><dd>ab {pair.from} ms, losgelassen bei {pair.release} ms</dd></div>
+            <div><dt>Danach</dt><dd>{clipName(pair.victim)}, Landung auf dem Rücken</dd></div>
           </dl> : pair ? <dl className="figure-facts">
             <div><dt>Kennung</dt><dd><code>{pair.attacker}</code> und <code>{pair.victim}</code></dd></div>
             <div><dt>Dauer</dt><dd>{Math.round((length - PAIR_HOLD) * 1000)} ms</dd></div>

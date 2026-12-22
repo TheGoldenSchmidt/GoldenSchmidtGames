@@ -43,7 +43,7 @@ namespace GSG
             if (!hips) return;
             bones = hips.GetComponentsInChildren<Transform>(true);
             rotations = new Quaternion[bones.Length];
-            shortReach = id == "rig_max";
+            shortReach = id is "rig_max" or "lab_max_forge" or "lab_kroesus";
             spine = Find("spine_01", "Spine");
             armL = Find("upperarm_l", "UpperArmL"); armR = Find("upperarm_r", "UpperArmR");
             thighL = Find("thigh_l", "UpperLegL"); thighR = Find("thigh_r", "UpperLegR");

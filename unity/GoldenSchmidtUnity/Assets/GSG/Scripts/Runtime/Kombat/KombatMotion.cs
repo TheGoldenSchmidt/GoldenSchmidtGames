@@ -72,7 +72,7 @@ namespace GSG.Kombat
                             if (i + 1 < seq.Length) m.Last = clip.linkOut;
                             // The guard rises forwards. Use the high point of the uppercut, then go to
                             // the flight loop when the hit window closes, before the feet settle.
-                            if (act == "gSturz") { m.Peak = 8f / 21; m.Last = 11f / 21; m.AirAt = hit.to; }
+                            if (act == "gSturz") { m.Peak = 8f / 20; m.Last = 10f / 20; m.AirAt = hit.to; }
                         }
                     }
                     else if (act is "gThrow" or "sThrow")

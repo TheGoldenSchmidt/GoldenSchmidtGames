@@ -65,6 +65,7 @@ namespace GSG.Fight
                 v.body.localPosition = Vector3.down * Half;
                 v.figure = SpawnFigure(seat, v.body, FigureScale);
                 v.blend = new CombatPose(v.figure, seat.figureId);
+                v.figure.Changed += () => v.blend = new CombatPose(v.figure, seat.figureId);
                 v.hand = v.figure.Hand;
                 var color = Palette.Player(seat.slot);
                 v.shieldRing = Part(v.root, "Schild", ring, Toon(Palette.Seesaw, 0f, 0f, Palette.Seesaw * 1.3f), Vector3.zero, Vector3.one, false).transform;

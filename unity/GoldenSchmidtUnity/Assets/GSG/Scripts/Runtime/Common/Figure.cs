@@ -9,8 +9,9 @@ namespace GSG
     /// with the underwear in the player colour, or an own figure (Wikinger Max) with its own
     /// skeleton, clips and fixed palette; states it has no clip for stand. Prefabs are made by the editor setup; this component
     /// plays the clips (looping states and one-shot actions) and adds squash, lean and blink-free
-    /// procedural life on top. Admin figures (The Hot Mili) are not in the build: <see cref="LabFigures"/> loads the app's
-    /// file, a base human stands in until it is there, then the figure swaps its model and plays the file's clips.
+    /// procedural life on top. Admin figures are not in the build: <see cref="LabFigures"/> loads the app's file, a
+    /// base human stands in until it is there, then the figure swaps its model (<see cref="Changed"/>) and plays the
+    /// states of the own figure whose skeleton it shares, or the clips of its files.
     /// </summary>
     public class Figure : MonoBehaviour
     {
@@ -37,6 +38,8 @@ namespace GSG
         /// <summary>Clips of an admin figure (legacy Animation of its loaded file) instead of the animator.</summary>
         public Animation legacy;
         public Transform visual;
+        /// <summary>The loaded model of an admin figure has replaced the stand-in: bones looked up before are gone.</summary>
+        public event System.Action Changed;
         Renderer[] bodies;
         bool shown = true;
         string loop = "", shot = "";
@@ -87,20 +90,22 @@ namespace GSG
             var model = Instantiate(template, visual, false);
             model.name = "Modell";
             foreach (var t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gameObject.layer;
-            animator = null;
             hand = spellHand = null;
-            legacy = model.GetComponentInChildren<Animation>(true);
+            pausedSpeed = -1f;
+            animator = model.GetComponentInChildren<Animator>(true);
+            legacy = animator ? null : model.GetComponentInChildren<Animation>(true);
             bodies = model.GetComponentsInChildren<Renderer>();
             SetVisible(shown);
             var l = loop == "" ? "idle" : loop;
             loop = ""; shot = ""; shotUntil = 0f;
             Loop(l, 0f);
+            Changed?.Invoke();
         }
 
-        /// <summary>Plays a state's clip of an admin figure (legacy): loops wrap, one-shots hold their last frame.</summary>
-        void PlayLegacy(string state, float fade, float speed, bool once, float offset = 0f)
+        /// <summary>The clip of a state of an admin figure: of the same name, else by <see cref="LabStates"/>, else standing.</summary>
+        AnimationState LegacyClip(string state, out float rate, out bool stands)
         {
-            var (name, rate) = LabStates.TryGetValue(state, out var m) ? m : ("idle", 1f);
+            var (name, speed) = LabStates.TryGetValue(state, out var m) ? m : ("idle", 1f);
             string own = state.ToLowerInvariant();
             AnimationState clip = null, same = null, idle = null;
             foreach (AnimationState s in legacy)
@@ -110,10 +115,18 @@ namespace GSG
                 if (lower == name) clip = s;
                 if (lower == "idle") idle = s;
             }
-            if (same != null) { clip = same; rate = 1f; }
-            if (clip == null) { clip = idle; rate = 1f; once = false; }
+            var found = same != null ? same : clip != null ? clip : idle;
+            rate = same == null && clip != null ? speed : 1f;
+            stands = found == idle;
+            return found;
+        }
+
+        /// <summary>Plays a state's clip of an admin figure (legacy): loops wrap, one-shots hold their last frame.</summary>
+        void PlayLegacy(string state, float fade, float speed, bool once, float offset = 0f)
+        {
+            var clip = LegacyClip(state, out float rate, out bool stands);
             if (clip == null) return;
-            if (clip == idle) once = false;
+            if (stands) once = false;
             clip.wrapMode = once ? WrapMode.ClampForever : WrapMode.Loop;
             clip.speed = speed * rate;
             bool restart = once || !legacy.IsPlaying(clip.name);
@@ -170,8 +183,20 @@ namespace GSG
         /// <summary>Pose at the authoritative move time, including a late first network snapshot.</summary>
         public void Sample(string state, float phase)
         {
-            if (!animator) return;
+            if (!animator && !legacy) return;
             shotUntil = 0f; shot = ""; loop = "";
+            if (legacy)
+            {
+                var clip = LegacyClip(state, out _, out _);
+                if (clip == null) return;
+                legacy.Stop();
+                clip.wrapMode = WrapMode.ClampForever;
+                clip.speed = 0f; clip.weight = 1f; clip.enabled = true;
+                clip.normalizedTime = Mathf.Clamp(phase, 0f, .999f);
+                // At once: the hit stop may switch the animation off before its next update.
+                legacy.Sample();
+                return;
+            }
             animator.speed = 0f;
             animator.Play(state, 0, Mathf.Clamp(phase, 0f, .999f));
         }
@@ -186,9 +211,10 @@ namespace GSG
 
         float pausedSpeed = -1f;
 
-        /// <summary>Hit stop: the pose holds where it is until <see cref="Resume"/> (rigged figures; lab figures keep moving).</summary>
+        /// <summary>Hit stop: the pose holds where it is until <see cref="Resume"/>.</summary>
         public void Pause()
         {
+            if (legacy) { legacy.enabled = false; return; }
             if (pausedSpeed >= 0f || !animator) return;
             pausedSpeed = animator.speed;
             animator.speed = 0f;
@@ -196,6 +222,7 @@ namespace GSG
 
         public void Resume()
         {
+            if (legacy) { legacy.enabled = true; return; }
             if (pausedSpeed < 0f) return;
             if (animator) animator.speed = pausedSpeed;
             pausedSpeed = -1f;

@@ -1,12 +1,12 @@
 import * as T from "three";
 import { SceneKit } from "./sceneKit";
 import { characterKit, riggedFigure, type FigureId } from "./riggedFigure";
-import { combatFile } from "./animationStyles";
+import { MILI_PACK, combatFile } from "./animationStyles";
 import { solveTrack, type Body, type SolvedTrack } from "./bodySolver";
 import { comboSpacing, type Hit, type Limb, type Spacing } from "./bodyContact";
 import { createFatality, createSlam, type PairSpec } from "./fatality";
 import type { Effect } from "./impactEffects";
-import { pairAim, pairFit, type PairContact } from "./pairFit";
+import { gripAim, pairAim, pairFit, type PairContact } from "./pairFit";
 
 /**
  * Stage of the combat animation pilot (docs/minigames/kampfanimationen-pilot.md): the new clips
@@ -14,10 +14,10 @@ import { pairAim, pairFit, type PairContact } from "./pairFit";
  * figure gallery. The game packs are baked separately from the selected poses.
  */
 
-/** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end, 3 the moves that still borrow a clip, 4 a second go at three attacks, a special attack and a fatality. */
-export type PilotTier = 1 | 2 | 3 | 4;
+/** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end, 3 the moves that still borrow a clip, 4 a second go at three attacks, a special attack and a fatality, 5 the reworked set the games play, 6 The Hot Mili's own clips on her own skeleton. */
+export type PilotTier = 1 | 2 | 3 | 4 | 5 | 6;
 /** The pilot pack of a figure's skeleton and stage (next to the existing combat pack, outside the PWA cache). */
-export const pilotFile = (id: FigureId, tier: PilotTier = 1) => combatFile(id)?.replace("combat.", `lab/combat-pilot${tier === 1 ? "" : tier}.`);
+export const pilotFile = (id: FigureId, tier: PilotTier = 1) => id === "lab_mili" ? MILI_PACK : combatFile(id)?.replace("combat.", `lab/combat-pilot${tier === 1 ? "" : Math.min(tier, 5)}.`);
 
 /** A small, separately loaded pack contains only clips with an alternative. */
 export const codexFile = (pilot: string) => pilot.replace(/\.(kit|max)\.glb$/, "-codex.$1.glb");
@@ -49,9 +49,11 @@ export interface PilotScene {
   spacing?: { attacker: number; target: number; hits: Hit[] };
   /** Height the camera keeps in view (m), or its course as [time (s), height]; default is a standing figure. */
   top?: number | [number, number][];
-  /** Ground breaking, drops and the like: `pair` for a fatality of figures 0 and 1, `slam` for a blow into the ground at that time (s). */
-  effects?: { pair: PairSpec } | { slam: number };
+  /** Ground breaking, drops and the like: `pair` for a fatality of figures 0 and 1, `slam` for a blow into the ground at that time (s); `grip` for a throw: hands and arms hold each other. */
+  effects?: { pair: PairSpec } | { slam: number } | { grip: GripSpec };
 }
+/** A throw of figures 0 and 1 (src/figures/combatPilot5.json): the victim's clip starts with the grip at `from`, the hands let go at `release` (ms). */
+export interface GripSpec { id: string; name: string; attacker: string; victim: string; distance: number; from: number; release: number }
 export type PilotCamera = "side" | "mirror" | "angle" | "front";
 export interface PilotView { paused: boolean; speed: number; repeat: boolean; camera: PilotCamera; grid: boolean; effects: boolean; /** Bodies are solid: limbs stay out of the own and the other body (bodySolver.ts). */ solid: boolean }
 export type PilotLayout = "single" | "rows" | "cols";
@@ -166,6 +168,21 @@ export function comboSequence(combo: ComboSpec, entry: (id: string) => ComboStep
   return { steps, reactions, length, contacts, hits };
 }
 
+/** Seconds the scene of a throw goes on after the victim's clip: it hits the floor and stays there. */
+const LIE = .75;
+/** Both stand on their feet this long after the grip (s). */
+export const FEET = .1;
+/** Thrower and thrown on one timeline: the victim stands in its guard until it is gripped, flies, and lands on its back. */
+export function gripScene(spec: GripSpec, entry: (id: string) => { path?: number[][] }, a: { id: FigureId; color: number; clips: T.AnimationClip[] }, b: { id: FigureId; color: number; clips: T.AnimationClip[] }): PilotScene {
+  const of = (set: T.AnimationClip[], id: string) => set.find(c => c.name === id)!, from = spec.from / 1000, thrown = of(b.clips, spec.victim), fall = of(b.clips, "knockdown"), length = from + thrown.duration + LIE;
+  const clip = withFist(b.id, bakeSequence(spec.victim, [{ clip: of(b.clips, "fightIdle"), start: 0, from: 0, loop: true, blend: 0 }, { clip: thrown, start: from, from: 0, blend: .05 }, { clip: fall, start: from + thrown.duration, from: fall.duration * .48, blend: .1 }], length));
+  const path = entry(spec.victim).path!, still = Array.from({ length: Math.round(from * 30) }, () => [0, 0]), far = Math.min(0, ...path.map(p => -p[0])) , near = Math.max(0, ...path.map(p => -p[0]));
+  return {
+    figures: [{ id: a.id, color: a.color, clip: withFist(a.id, of(a.clips, spec.attacker)) }, { id: b.id, color: b.color, clip, path: [...still, ...path], z: spec.distance, facing: -1 }],
+    length, loops: false, split: false, center: spec.distance / 2 + (far + near) / 2, width: 2.1 + near - far, top: 2.3, effects: { grip: spec }
+  };
+}
+
 /** The Sonnenschmied closes his right hand by a mesh morph; every pilot clip is a fighting clip. */
 export function withFist(id: FigureId, clip: T.AnimationClip) {
   if (id !== "rig_sonnenschmied") return clip;
@@ -235,13 +252,22 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     raw = true; spacing = comboSpacing(plan.hits, t => pose(t), attacker.figure.group, target.figure.group, FIGURE_HEIGHT); raw = false;
     if (!spacing) target.figure.group.position.z = next.figures[plan.target].z ?? 0;
     // The blows set the distance; where trunks would still meet, the target gives way.
-    if (attacker.body && target.body) { const away = fitted(target.body, attacker.body, new T.Vector3(0, 0, -1), next.length, []); fit = t => -away(t); together(next); }
+    if (attacker.body && target.body) { const away = fitted(target.body, attacker.body, new T.Vector3(0, 0, -1), next.length, []); fit = t => -away.at(t); together(next); }
   }
   /** Effects of a special attack or a fatality, measured on the figures as shown. */
   function dress(next: PilotScene) {
     const of = (i: number) => figures.get(keyOf(next.figures[i]))?.figure.group, sample = (t: number) => { pose(t); kit.scene.updateMatrixWorld(true); };
     if (!next.effects) return;
     if ("slam" in next.effects) { const own = of(next.figures.length - 1); if (own && read().effects) effect = createSlam(kit.scene, own, next.effects.slam, sample, calm); return; }
+    if ("grip" in next.effects) {
+      const { from, release } = next.effects.grip, [a, b] = [0, 1].map(i => figures.get(keyOf(next.figures[i]))?.body);
+      if (a && b) {
+        // Broad bodies stand further apart: as far as their trunks need while both are on their feet.
+        const { need } = fitted(a, b, new T.Vector3(0, 0, 1), from / 1000 + FEET, []), away = Math.max(...need.slice(Math.floor(from / 1000 * 30)));
+        fit = () => -away; together(next, gripAim(a, b, from / 1000, release / 1000));
+      }
+      return;
+    }
     const spec = next.effects.pair, attacker = of(0), victim = of(1);
     if (!attacker || !victim) return;
     // Depths in the loser's path are meant for one hip height; other legs sink as far in proportion.
@@ -250,7 +276,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     if (hips) sink = (hips.getWorldPosition(new T.Vector3()).y - victim.position.y) / spec.hipHeight;
     // The clips are drawn for one pair of bodies: this one stands where its own blows land and its trunks stay apart.
     const [a, b] = [0, 1].map(i => figures.get(keyOf(next.figures[i]))?.body);
-    if (a && b) { fit = fitted(a, b, new T.Vector3(0, 0, 1), next.length, spec.contacts); together(next, pairAim(a, b, spec.contacts)); }
+    if (a && b) { fit = fitted(a, b, new T.Vector3(0, 0, 1), next.length, spec.contacts).at; together(next, pairAim(a, b, spec.contacts)); }
     if (read().effects) effect = createFatality(kit.scene, attacker, { group: victim, id: next.figures[1].id }, spec, sample, calm);
   }
   /** Solves the scene of two figures as one. */
@@ -262,7 +288,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
   function fitted(a: Body, b: Body, axis: T.Vector3, length: number, contacts: readonly PairContact[]) {
     raw = true; let shift = 0; fit = () => shift * axis.z;
     const found = pairFit(a, b, axis, length, contacts, (t, by) => { shift = by; pose(t); a.read(); b.read(); });
-    raw = false; fit = undefined; return found.at;
+    raw = false; fit = undefined; return found;
   }
   function report(force = false) {
     const now = performance.now();

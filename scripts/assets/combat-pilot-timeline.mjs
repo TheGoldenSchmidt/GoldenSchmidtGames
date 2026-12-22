@@ -70,3 +70,23 @@ export function timeline(entries, { loop = false, lag = {} } = {}) {
   };
   return { duration, sample };
 }
+
+/** Root path of a clip, one [z, y] in metres per frame, from its keys [t, z, y, ease]. */
+export function pathOf(keys, duration, FPS = 30) {
+  return Array.from({ length: Math.round(duration * FPS) + 1 }, (_, f) => {
+    const t = Math.min(f / FPS, keys.at(-1)[0]), i = Math.max(1, keys.findIndex(k => k[0] >= t - 1e-6)), [a, b] = [keys[i - 1], keys[i]];
+    const u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))), e = EASE[b[3] ?? "linear"](u);
+    // Forward at an even pace, up and down with the easing: a leap draws a parabola.
+    return [a[1] + (b[1] - a[1]) * (b[2] === a[2] ? e : u), a[2] + (b[2] - a[2]) * e].map(v => Math.round(v * 1000) / 1000 + 0);
+  });
+}
+
+/** Entry of a gallery catalogue (src/figures/combatPilot*.json): marks in ms and as a phase of the clip. */
+export function catalogueEntry(e, duration, poses) {
+  const at = t => ({ ms: Math.round(t * 1000), phase: Math.round(t / duration * 1000) / 1000 });
+  const markers = Object.fromEntries(Object.entries(e.markers ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v.map(at) : at(v)]));
+  for (const v of Object.values(markers).flat()) if (v.ms < 0 || v.ms > Math.round(duration * 1000)) throw new Error(`Marke außerhalb: ${e.id}`);
+  return { id: e.id, name: e.name, category: e.category, status: e.status, old: e.old, version: e.status === "behalten" ? 1 : 2,
+    ms: Math.round(duration * 1000), loop: Boolean(e.loop), start: e.start, end: e.end, limb: e.limb, source: e.source ?? `Eigene Posen (${poses})`,
+    ...(e.oldStage ? { oldStage: e.oldStage } : {}), ...(e.path ? { path: pathOf(e.path, duration) } : {}), ...(e.ground ? { ground: true } : {}), note: e.note ?? "", markers, chain: e.chain ? { out: at(e.chain.out), in: at(e.chain.in) } : undefined };
+}

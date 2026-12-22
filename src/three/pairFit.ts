@@ -30,6 +30,20 @@ export function pairAim(a: Body, b: Body, contacts: readonly PairContact[]) {
   };
 }
 
+/** For `solveTrack`: a grip from `from` to `release` (s). Hands of `a` close on the upper arms of `b`, whose hands clutch the gripping forearms. */
+export function gripAim(a: Body, b: Body, from: number, release: number) {
+  const place = new T.Vector3(), way = new T.Vector3(), arm = (body: Body, side: string) => body.limbs.find(l => l.kind === "arm" && l.side === side);
+  const hold = (body: Body, side: string, on: Body, at: number, weight: number) => {
+    // Face to face, the left hand meets the right arm.
+    const l = arm(body, side), o = arm(on, side === "L" ? "R" : "L"); if (!l || !o) return;
+    place.lerpVectors(o.now[at], o.now[at + 1], .5).lerp(way.copy(l.pose[2]), 1 - weight); body.reach(l, place);
+  };
+  return (t: number) => {
+    const weight = T.MathUtils.smoothstep(t, from - .07, from) * (1 - T.MathUtils.smoothstep(t, release - .02, release + .07)); if (weight <= 0) return;
+    for (const side of ["L", "R"]) { hold(a, side, b, 0, weight); hold(b, side, a, 1, weight); }
+  };
+}
+
 /** Frames per second at which the scene is measured. */
 const FPS = 30;
 /** A blow presses this far into the surface (m); the solver takes it back to the skin. */

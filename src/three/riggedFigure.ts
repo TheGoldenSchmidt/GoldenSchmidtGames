@@ -87,27 +87,25 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
   rig_sonnenschmied: { kind: "own", textured: true, file: "TheGoldenSchmidt_Sonnenschmied_Mobile", source: "scripts/assets/build-sonnenschmied.mjs", by: "Codex", rig: "Max-Rig mit zwei Tuch- und zwei Augenknochen", parts: "Körper und Kopf nach Quaternius (CC0)" }
 };
 /**
- * Design variants for comparison, shown in the developer gallery. The Max variants are not selectable:
- * the games never load their files and show a base human instead. The Hot Mili is selectable by
- * admins only (`ADMIN_CHARACTERS` in shared/characters.ts); the games load her file when she is chosen.
+ * Design variants for comparison, shown in the developer gallery. Those in `ADMIN_CHARACTERS`
+ * (shared/characters.ts) admins may choose in games, which load their files then; of the others
+ * the games never load a file and show a base human instead.
  * Files in models/lab/, not precached.
  */
 export const LAB_FIGURES = [
-  { id: "lab_schmidt_forge", name: "TheGoldenSchmidt (Claude)" },
-  { id: "lab_max_forge", name: "Wikinger Max (Claude, neu)" },
+  ...ADMIN_CHARACTERS.filter(c => c.id !== "lab_mili"),
   { id: "lab_lil_forge", name: "Lil Schmidt (Claude)" },
-  { id: "lab_kroesus", name: "Krösus" },
   { id: "lab_max_claude", name: "Wikinger Max (Claude)" },
   { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" },
-  ...ADMIN_CHARACTERS
+  ...ADMIN_CHARACTERS.filter(c => c.id === "lab_mili")
 ] as const;
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
 /** Figures of the forge (scripts/assets/forge): modelled in Python with Blender, painted from baked maps, on Max' skeleton. */
 export const FORGE_FIGURES: readonly LabFigureId[] = ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus"];
-/** Design variants only admins see, in the gallery (developers do not) and in the figure choice. */
-export const ADMIN_ONLY: readonly LabFigureId[] = ADMIN_CHARACTERS.map(c => c.id);
+/** Design variants only admins see in the gallery (developers do not). Whom admins may choose in games: `ADMIN_CHARACTERS`. */
+export const ADMIN_ONLY: readonly LabFigureId[] = ["lab_mili"];
 const FORGE_HEAD = "Kopf nach Universal Base Characters von Quaternius (CC0), umgeformt; Körper, Kleidung und Texturen eigene Formen";
 export const FIGURE_SPECS: Record<FigureId, Spec> = {
   ...RIGGED_SPECS,
@@ -161,6 +159,8 @@ export const ownShotClip = (id: FigureId, state: OneShot) =>
 export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe"];
 /** The rigged character a player shows: the chosen one, or a base human by slot. */
 export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => isRiggedCharacter(chosen) ? chosen : BASE_HUMANS[((slot % BASE_HUMANS.length) + BASE_HUMANS.length) % BASE_HUMANS.length];
+/** The figure a game with skeletons shows: as `riggedIdFor`, plus the drafts admins may choose. */
+export const playedIdFor = (chosen: unknown, slot: number): FigureId => isAdminCharacter(chosen) ? chosen : riggedIdFor(chosen, slot);
 const HAIRS = ["simpleparted", "buns", "buzzed", "long", "buzzedfemale", "beard"] as const;
 
 /** A loaded own model; `textured` keeps the materials of its file. */

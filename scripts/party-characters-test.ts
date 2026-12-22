@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as T from "three";
 import { ADMIN_CHARACTERS, CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterEntry, characterId, characterName, characterPortrait, isAdminCharacter, isCharacterId, isRiggedCharacter, isSelectableCharacter, randomCharacter, savedCharacter, selectableCharacters } from "../shared/characters";
 import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, FORGE_FIGURES, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
-import { ANIMATION_STYLES } from "../src/three/animationStyles";
+import { ANIMATION_STYLES, MILI_PACK } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { checkCombatAnimations } from "./combat-animations-test";
@@ -14,6 +14,8 @@ import { checkCombatPilot } from "./combat-pilot-test";
 import { checkCombatPilot2 } from "./combat-pilot2-test";
 import { checkCombatPilot3 } from "./combat-pilot3-test";
 import { checkCombatPilot4 } from "./combat-pilot4-test";
+import { checkCombatPilot5 } from "./combat-pilot5-test";
+import { checkMiliFight } from "./mili-fight-test";
 import { checkCombatSolid } from "./combat-solid-test";
 import { checkSonnenschmied } from "./sonnenschmied-test";
 import { access } from "node:fs/promises";
@@ -46,29 +48,35 @@ assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,26,"Namen sind eindeuti
 // Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen einen Menschen je Farbplatz.
 assert.equal(riggedIdFor("rig_bolt",3),"rig_bolt");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_amara");assert.equal(riggedIdFor(undefined,7),"rig_amara");
 
-// Entwürfe: in der Galerie. Die Max-Entwürfe sind nicht wählbar (im Spiel ein Basismensch, nicht in Unity); The Hot
-// Mili wählen nur Admins (ADMIN_CHARACTERS), Spiele laden dann ihre Datei, Unity dieselbe Datei zur Laufzeit
-// (LabFigures.cs, nicht im Build). Nicht im allgemeinen Register.
+// Entwürfe: in der Galerie. Admins wählen einige davon auch im Spiel (ADMIN_CHARACTERS: The Hot Mili und die Schmiede-
+// Figuren), Spiele laden dann ihre Datei, Unity dieselbe Datei zur Laufzeit (LabFigures.cs, nicht im Build). Die
+// übrigen sind nicht wählbar (im Spiel ein Basismensch, nicht in Unity). Nicht im allgemeinen Register.
+const PLAYED_DRAFTS=["lab_mili","lab_schmidt_forge","lab_max_forge","lab_kroesus"];
 const figureJs=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8");
 const labUnity=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/LabFigures.cs`,import.meta.url),"utf8");
 for(const {id} of LAB_FIGURES){
-  const admin=(ADMIN_ONLY as readonly string[]).includes(id);
+  const admin=PLAYED_DRAFTS.includes(id);
   assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isRiggedCharacter(id)&&!ALL_CHARACTERS.some(c=>c.id===id),`${id}: nicht im allgemeinen Register`);
   assert.equal(isCharacterId(id),admin,`${id}: ${admin?"für Admins wählbar":"nicht wählbar"}`);
-  assert.equal(isSelectableCharacter(id,true),admin,`${id}: Admins wählen nur The Hot Mili`);assert.equal(isSelectableCharacter(id,false),false,`${id}: nicht für Spieler und Entwickler`);
+  assert.equal(isSelectableCharacter(id,true),admin,`${id}: Wahl der Admins`);assert.equal(isSelectableCharacter(id,false),false,`${id}: nicht für Spieler und Entwickler`);
   assert.equal(riggedIdFor(id,1),"rig_amara",`${id}: Skelettwahl ohne Entwurf bleibt ein Basismensch`);
   await access(new URL(`../public/characters/lab/${id}.png`,import.meta.url));
   const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
   assert.ok(!figureJs.includes(id),`${id}: kein Prefab in Unity`);
-  const unity=labUnity.match(new RegExp(`new Spec \\{ id = "${id}", file = "([^"]+)" \\}`));
+  const unity=labUnity.match(new RegExp(`new Spec \\{ id = "${id}", file = "([^"]+)"(?:, rig = "([a-z_]+)")?(?:, fight = "([^"]+)")? \\}`));
   assert.equal(!!unity,admin,`${id}: ${admin?"Unity lädt die Datei der App":"nicht in Unity"}`);
-  if(unity)assert.equal(unity[1],spec.file,`${id}: Unity lädt dieselbe Datei wie die App`);
+  if(unity){
+    assert.equal(unity[1],spec.file,`${id}: Unity lädt dieselbe Datei wie die App`);
+    // Kampfclips: über das Max-Skelett aus dem Build oder aus einer eigenen Datei der App.
+    assert.equal(unity[2],id==="lab_mili"?undefined:"rig_max",`${id}: Zustände in Unity`);
+    assert.equal(unity[3]&&`${unity[3]}.glb`,id==="lab_mili"?MILI_PACK:undefined,`${id}: eigene Kampfclips in Unity`);
+  }
 }
 assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
-// The Hot Mili sehen nur Admins: Galerie (ADMIN_ONLY) und Figurenwahl (ADMIN_CHARACTERS), mit Porträt aus
+// The Hot Mili sehen auch in der Galerie nur Admins (ADMIN_ONLY). Figurenwahl (ADMIN_CHARACTERS) mit Porträt aus
 // characters/lab/. Bots, Zufallswahl und Ersatzfiguren nehmen sie nie.
 assert.deepEqual(ADMIN_ONLY,["lab_mili"]);assert.equal(characterName("lab_mili"),"The Hot Mili");assert.ok(ADMIN_ONLY.every(isLabFigure));
-assert.deepEqual(ADMIN_CHARACTERS.map(c=>c.id),ADMIN_ONLY);
+assert.deepEqual(ADMIN_CHARACTERS.map(c=>c.id),PLAYED_DRAFTS);
 for(const entry of ADMIN_CHARACTERS){
   assert.ok(isAdminCharacter(entry.id)&&!isAdminCharacter("rig_max"));
   assert.equal(LAB_FIGURES.find(f=>f.id===entry.id)?.name,entry.name,`${entry.id}: Galerie und Figurenwahl mit demselben Namen`);
@@ -409,6 +417,8 @@ await checkCombatPilot();
 await checkCombatPilot2();
 await checkCombatPilot3();
 await checkCombatPilot4();
+await checkCombatPilot5();
+await checkMiliFight();
 await checkCombatSolid();
 console.log(`Figuren: ${CHARACTERS.length} Modelle, Hierarchien, Größen, Animationen und Varianten geprüft.`);
 

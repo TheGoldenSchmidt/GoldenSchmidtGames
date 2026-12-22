@@ -57,6 +57,8 @@ export function loadClipUrl(file: string, style?: AnimationStyle): Promise<ClipS
   return request;
 }
 
+/** The Hot Mili's fight clips on her own skeleton: every clip of the games, twelve of them her own (scripts/assets/build-mili-fight.mjs). */
+export const MILI_PACK = "lab/mili.fight.glb";
 /** Only rigs for which we have a combat pack. Never bind Max tracks to an A-pose draft. */
 export function combatFile(id: FigureId) {
   if (FIGURE_SPECS[id].kind !== "own") return "combat.kit.glb";

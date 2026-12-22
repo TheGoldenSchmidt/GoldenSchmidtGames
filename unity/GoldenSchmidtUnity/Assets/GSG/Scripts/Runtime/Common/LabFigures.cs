@@ -13,26 +13,35 @@ using Object = UnityEngine.Object;
 namespace GSG
 {
     /// <summary>
-    /// Admin figures (The Hot Mili, docs/approved-character-design.md): not part of the build. The first figure that
+    /// Admin figures (ADMIN_CHARACTERS in shared/characters.ts, docs/approved-character-design.md): not part of the build. The first figure that
     /// needs one loads the app's own file (public/models/lab/*.glb, next to the build on the same server) with
     /// glTFast, so every player keeps the small download and Unity always shows the app's current version.
-    /// Materials become GSG/Toon (base map, alpha mask, two sides, vertex colours), clips stay in the file
-    /// (legacy Animation, played by <see cref="Figure"/>), the first option of each look of the file is shown
-    /// (Mili: dress, mandarin, brown hair) and <see cref="LabRig"/> adds the breast springs and the glute followers
-    /// from the file's extras. Until the file is there (or if it fails) a base human stands in.
+    /// Materials become GSG/Toon (base map, alpha mask, two sides, vertex colours, glow map). A figure on the skeleton
+    /// of an own figure of the build plays that figure's states, its fight clips included (<see cref="Spec.rig"/>);
+    /// one with a skeleton of its own keeps the clips of its file (legacy Animation, played by <see cref="Figure"/>)
+    /// and loads its fight clips from a second file (<see cref="Spec.fight"/>). The first option of each look of the
+    /// file is shown (Mili: dress, mandarin, brown hair) and <see cref="LabRig"/> adds the breast springs and the
+    /// followers from the file's extras. Until the file is there (or if it fails) a base human stands in.
     /// </summary>
     public static class LabFigures
     {
         public class Spec
         {
             public string id, file;
+            /// <summary>Own figure of the build whose skeleton (Max_Rig) and states this one shares.</summary>
+            public string rig;
+            /// <summary>File with the fight clips of a figure with a skeleton of its own.</summary>
+            public string fight;
             /// <summary>Morph weights (0…1) of a delivered face, as in the app (riggedFigure.ts RIGGED_SPECS).</summary>
             public (string shape, float weight)[] face = { };
         }
 
         public static readonly Spec[] Specs =
         {
-            new Spec { id = "lab_mili", file = "lab/mili" }
+            new Spec { id = "lab_mili", file = "lab/mili", fight = "lab/mili.fight" },
+            new Spec { id = "lab_schmidt_forge", file = "lab/schmidt_forge", rig = "rig_max" },
+            new Spec { id = "lab_max_forge", file = "lab/wikinger_forge", rig = "rig_max" },
+            new Spec { id = "lab_kroesus", file = "lab/kroesus", rig = "rig_max" }
         };
 
         public static bool Known(string id) => Array.Exists(Specs, s => s.id == id);
@@ -66,12 +75,12 @@ namespace GSG
         }
 
         /// <summary>The figure's file next to the build: /unity/spiele/ → /models/…; in the editor the repository's public folder.</summary>
-        static Uri UrlOf(Spec spec)
+        static Uri UrlOf(string file)
         {
             var page = Application.absoluteURL;
-            if (!string.IsNullOrEmpty(page) && page.StartsWith("http")) return new Uri(new Uri(page), $"../../models/{spec.file}.glb");
+            if (!string.IsNullOrEmpty(page) && page.StartsWith("http")) return new Uri(new Uri(page), $"../../models/{file}.glb");
 #if UNITY_EDITOR
-            return new Uri(System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, $"../../../public/models/{spec.file}.glb")));
+            return new Uri(System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, $"../../../public/models/{file}.glb")));
 #else
             return null;
 #endif
@@ -90,16 +99,16 @@ namespace GSG
 
         static async System.Threading.Tasks.Task<GameObject> Build(Spec spec)
         {
-            var url = UrlOf(spec) ?? throw new Exception("keine Adresse");
-            byte[] bytes;
-            using (var request = UnityWebRequest.Get(url))
-            {
-                var op = request.SendWebRequest();
-                while (!op.isDone) await System.Threading.Tasks.Task.Yield();
-                if (request.result != UnityWebRequest.Result.Success) throw new Exception($"{url}: {request.error}");
-                bytes = request.downloadHandler.data;
-            }
+            var url = UrlOf(spec.file) ?? throw new Exception("keine Adresse");
+            var bytes = await Bytes(url);
             var doc = Extras(bytes);
+            // Without its fight clips the figure still plays everything else.
+            AnimationClip[] fight = null;
+            if (spec.fight != null)
+            {
+                try { fight = await Clips(UrlOf(spec.fight)); }
+                catch (Exception e) { Debug.LogWarning($"[GSG] {spec.id}: {e.Message}"); }
+            }
 
             if (!shelf)
             {
@@ -111,12 +120,65 @@ namespace GSG
             shelf.gameObject.SetActive(true);
             var root = new GameObject(spec.id);
             root.transform.SetParent(shelf, false);
-            try { await Assemble(spec, url, bytes, doc, root); return root; }
+            try { await Assemble(spec, url, bytes, doc, fight, root); return root; }
             catch { Object.Destroy(root); throw; }
             finally { shelf.gameObject.SetActive(false); }
         }
 
-        static async System.Threading.Tasks.Task Assemble(Spec spec, Uri url, byte[] bytes, Doc doc, GameObject root)
+        static async System.Threading.Tasks.Task<byte[]> Bytes(Uri url)
+        {
+            using var request = UnityWebRequest.Get(url);
+            var op = request.SendWebRequest();
+            while (!op.isDone) await System.Threading.Tasks.Task.Yield();
+            if (request.result != UnityWebRequest.Result.Success) throw new Exception($"{url}: {request.error}");
+            return request.downloadHandler.data;
+        }
+
+        /// <summary>The clips of an animation file; they address the bones by the same node chain as the figure's own file.</summary>
+        static async System.Threading.Tasks.Task<AnimationClip[]> Clips(Uri url)
+        {
+            var gltf = new GltfImport(materialGenerator: new ToonMaterials(), logger: new ConsoleLogger());
+            if (!await gltf.Load(await Bytes(url), url, new ImportSettings { AnimationMethod = AnimationMethod.Legacy })) throw new Exception($"{url}: nicht lesbar");
+            return gltf.GetAnimationClips() ?? throw new Exception($"{url}: keine Clips");
+        }
+
+        /// <summary>Game states of the fight clips that are not called like their clip (GSGSetup.FightStates, CombatClip.State).</summary>
+        static readonly Dictionary<string, string[]> FightStates = new Dictionary<string, string[]>
+        {
+            ["punch"] = new[] { "k_jab" }, ["cheer"] = new[] { "k_victory", "k_cheer" },
+            ["slideStart"] = new[] { "k_slide" }, ["shieldBreak"] = new[] { "k_break" }
+        };
+
+        /// <summary>
+        /// Gives the figure the states of an own figure of the build. The clips address the bones by their path from the
+        /// animator, so the skeleton moves below the same chain of nodes as in that figure.
+        /// </summary>
+        static void Share(string rig, Animation animation, Dictionary<string, Transform> nodes)
+        {
+            var prefab = Resources.Load<GameObject>("GSG/Figures/" + rig);
+            var source = prefab ? prefab.GetComponent<Figure>().animator : null;
+            var bones = source ? source.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Max_Rig") : null;
+            if (!bones || !nodes.TryGetValue("Max_Rig", out var skeleton)) throw new Exception($"kein Skelett von {rig}");
+            var chain = new Stack<Transform>();
+            for (var t = bones.parent; t && t != source.transform; t = t.parent) chain.Push(t);
+            var parent = animation.transform;
+            foreach (var link in chain)
+            {
+                var node = new GameObject(link.name).transform;
+                node.SetParent(parent, false);
+                node.localPosition = link.localPosition; node.localRotation = link.localRotation; node.localScale = link.localScale;
+                parent = node;
+            }
+            skeleton.SetParent(parent, false);
+            var holder = animation.gameObject;
+            Object.DestroyImmediate(animation);
+            var animator = holder.AddComponent<Animator>();
+            animator.runtimeAnimatorController = source.runtimeAnimatorController;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
+
+        static async System.Threading.Tasks.Task Assemble(Spec spec, Uri url, byte[] bytes, Doc doc, AnimationClip[] fight, GameObject root)
         {
             var gltf = new GltfImport(materialGenerator: new ToonMaterials(), logger: new ConsoleLogger());
             var settings = new ImportSettings { AnimationMethod = AnimationMethod.Legacy, GenerateMipMaps = true };
@@ -183,7 +245,12 @@ namespace GSG
             float scale = Height / Mathf.Max(0.5f, high - low);
             model.localScale = Vector3.one * scale;
             model.localPosition = Vector3.down * (low * scale);
-            Debug.Log($"[GSG] {spec.id}: geladen, Stand {low:0.000}…{high:0.000} → {Height} m, {animation.GetClipCount()} Clips");
+            foreach (var clip in fight ?? new AnimationClip[0])
+                foreach (var state in FightStates.TryGetValue(clip.name, out var names) ? names : new[] { "k_" + clip.name })
+                    animation.AddClip(clip, state);
+            int clips = animation.GetClipCount();
+            if (spec.rig != null) Share(spec.rig, animation, nodes);
+            Debug.Log($"[GSG] {spec.id}: geladen, Stand {low:0.000}…{high:0.000} → {Height} m, {(spec.rig == null ? $"{clips} Clips" : "Zustände von " + spec.rig)}");
         }
 
         // ---- the file's extras (glTFast does not read them): springs, followers, looks ----
@@ -208,6 +275,8 @@ namespace GSG
         /// <summary>glTF materials as GSG/Toon: base colour and map (with KHR_texture_transform), alpha mask, sides.</summary>
         class ToonMaterials : IMaterialGenerator
         {
+            /// <summary>Strength of a glow map: the games have no bloom that would carry the file's higher one.</summary>
+            const float Glow = 1.2f;
             readonly Material look;
 
             public ToonMaterials()
@@ -246,7 +315,14 @@ namespace GSG
                     }
                     m.SetVector("_BaseMap_ST", st);
                 }
-                m.SetFloat("_Cutoff", gltfMaterial.GetAlphaMode() == GLTFast.Schema.MaterialBase.AlphaMode.Mask ? Mathf.Max(0.01f, gltfMaterial.alphaCutoff) : 0f);
+                // Clear glass (the lenses of the glasses) is left out: the toon family is opaque.
+                var alpha = gltfMaterial.GetAlphaMode();
+                bool clear = alpha == GLTFast.Schema.MaterialBase.AlphaMode.Blend && pbr != null && pbr.BaseColor.a < 0.5f;
+                m.SetFloat("_Cutoff", clear ? 1f : alpha == GLTFast.Schema.MaterialBase.AlphaMode.Mask ? Mathf.Max(0.01f, gltfMaterial.alphaCutoff) : 0f);
+                // Krösus' molten cracks glow in the shade, too.
+                var glow = gltfMaterial.EmissiveTexture;
+                var glowMap = glow != null && glow.index >= 0 ? gltf.GetTexture(glow.index) : null;
+                if (glowMap) { m.SetTexture("_GlowMap", glowMap); m.SetFloat("_GlowOn", Glow); }
                 m.SetFloat("_Cull", gltfMaterial.doubleSided ? (float)CullMode.Off : (float)CullMode.Back);
                 return m;
             }

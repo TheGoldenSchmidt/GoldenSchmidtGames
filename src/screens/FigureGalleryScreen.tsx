@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { RIGGED_CHARACTERS, characterPortrait } from "../../shared/characters";
+import { RIGGED_CHARACTERS, characterPortrait, isAdminCharacter } from "../../shared/characters";
 import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { RIGGED_LOOPS, RIGGED_SHOTS, animationName } from "../figures/riggedAnimations";
@@ -50,7 +50,7 @@ function construction(id: FigureId): [string, string][] {
     ["Grundlage", spec.skeleton ? `Eigenes Modell auf dem Skelett von ${spec.skeleton}, dieselben Animationen` : spec.rig ? `Eigenes Modell: ${spec.rig}` : "Eigenes Modell mit eigenem Skelett und eigenen Animationen"],
     ["Farben", spec.tint ? "Eigene Texturen aus der Datei, Akzente in Spielerfarbe" : spec.textured ? "Eigene Materialien und Texturen aus der Datei, keine Spielerfarbe" : "Feste Farbpalette, keine Spielerfarbe"],
     ["Herkunft", `Eigener Entwurf${spec.by ? ` von ${spec.by}` : ""}${spec.parts ? `; ${spec.parts}` : ""}. Quelle ${spec.source}`],
-    ...(isLabFigure(id) ? [["Verwendung", ADMIN_ONLY.includes(id) ? "Nur für Admins: in dieser Galerie und in der Figurenwahl der Spiele, auch in Unity" : "Nur in dieser Galerie, im Spiel nicht wählbar"] as [string, string]] : [])
+    ...(isLabFigure(id) ? [["Verwendung", isAdminCharacter(id) ? `${ADMIN_ONLY.includes(id) ? "Nur für Admins: in dieser Galerie" : "In dieser Galerie, für Admins"} und in der Figurenwahl der Spiele, auch in Unity` : "Nur in dieser Galerie, im Spiel nicht wählbar"] as [string, string]] : [])
   ];
   if (spec.kind !== "human") return [["Grundlage", `${spec.kind === "robot" ? "Roboter" : "Monster"} aus Grundformen, jedes Teil folgt einem Knochen`], ["Herkunft", "Eigener Entwurf"]];
   const clothes = [spec.wear?.hoodie !== undefined && "Oversize-Hoodie", spec.wear?.pants !== undefined && "weite Hose", spec.wear ? "" : spec.outfit ? "aufgemalte Kleidung" : "Unterwäsche in Spielerfarbe"].filter(Boolean);
@@ -67,7 +67,7 @@ function construction(id: FigureId): [string, string][] {
 /** `admin` also shows the drafts only admins may see (`ADMIN_ONLY`). The combat animation pilot replaces the gallery while open (one 3D stage at a time). */
 export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => void; admin?: boolean }) {
   const [pilot, setPilot] = useState<FigureId | false>(false);
-  return pilot ? <CombatPilotView initial={pilot} onBack={() => setPilot(false)}/> : <Gallery onBack={onBack} admin={admin} onPilot={setPilot}/>;
+  return pilot ? <CombatPilotView admin={admin} initial={pilot} onBack={() => setPilot(false)}/> : <Gallery onBack={onBack} admin={admin} onPilot={setPilot}/>;
 }
 
 function Gallery({ onBack, admin, onPilot }: { onBack: () => void; admin: boolean; onPilot: (figure: FigureId) => void }) {
