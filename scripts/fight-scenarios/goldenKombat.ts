@@ -11,6 +11,11 @@ const GG: [Faction, Faction] = ["garde", "garde"], GS: [Faction, Faction] = ["ga
 const gk = (sc: Omit<Scenario, "game" | "factions"> & { factions?: [Faction, Faction] | null }): Scenario =>
   ({ game: "goldenkombat", ...sc, factions: sc.factions === null ? undefined : sc.factions ?? GS });
 const hp = (r: Parameters<Scenario["check"]>[0], i: number) => final(r, i).hp as number;
+/** The neutral opener became `act` from the same start (late direction). */
+const corrected = (r: Parameters<Scenario["check"]>[0], act: string) => {
+  const steps = series(r, 0), opener = steps.find(me => me.act === "gS1"), late = steps.find(me => me.act === act);
+  assert.deepEqual(actsOf(r, 0), ["gS1", act]); assert.equal(late!.actAt, opener!.actAt, "gleicher Start");
+};
 /** The deciding round is won: p0 needs one more round, p1 falls to the next hit. */
 const decider = (x1 = 1, a: Record<string, PutValue> = {}) => at(0, x1, { rounds: 1, ...a }, { hp: 3 });
 
@@ -172,11 +177,42 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
       assert.equal(r.s.game.roundWinner, ""); assert.equal(r.s.game.roundEnd, "ko"); assert.equal(r.s.game.phase, "ko");
       assert.equal(final(r, 0).rounds, 0); assert.equal(final(r, 1).rounds, 0); assert.deepEqual(eventsOf(r, "ko").map(e => e.ids), [[]]);
     } }),
-  gk({ id: "gk-wurf-gegenseitig", family: "gleichzeitig", title: "Gleichzeitige Würfe werfen beide", factions: GG, put: at(-.5, .5), cues: [command(0, 0, THROW), command(0, 1, THROW)], ms: 900,
-    check: r => { assert.equal(eventsOf(r, "throw").length, 2); assert.equal(hp(r, 0), 88); assert.equal(hp(r, 1), 88); } }),
+  gk({ id: "gk-wurf-gegenseitig", family: "gleichzeitig", title: "Gleichzeitige Würfe lösen sich gegenseitig", factions: GG, put: at(-.5, .5), cues: [command(0, 0, THROW), command(0, 1, THROW)], ms: 900,
+    check: r => {
+      assert.equal(eventsOf(r, "throw").length, 0); assert.equal(eventsOf(r, "escape").length, 1); assert.equal(eventsOf(r, "grab").length, 0);
+      assert.equal(hp(r, 0), GK.hp); assert.equal(hp(r, 1), GK.hp); assert.ok(final(r, 1).x - final(r, 0).x > 1.2, "beide weichen auseinander");
+    } }),
   gk({ id: "gk-wurf-vor-schlag", family: "gleichzeitig", title: "Wurf und Schlag im selben Moment (beide nach 110 ms): der Wurf beendet den Schlag", factions: GG, put: at(-.5, .5),
     cues: [tapA(0, 0, LEFT), command(0, 1, THROW)], ms: 900,
     check: r => { assert.deepEqual(actsOf(r, 0)[0], "gBS"); assert.equal(eventsOf(r, "throw", 0).length, 1); assert.equal(hp(r, 0), 88); assert.equal(hp(r, 1), 100); } }),
+  // ---- Wurf: Griff, Wurf lösen
+  gk({ id: "gk-wurf-griff", family: "wurf", title: "Der Griff hält beide, dann landet der Wurf", factions: GG, put: at(0, 1), cues: [command(0, 0, THROW)], ms: 900,
+    check: r => {
+      const grab = eventsOf(r, "grab")[0], thrown = eventsOf(r, "throw")[0];
+      assert.ok(grab && thrown, "Griff und Wurf"); assert.equal(thrown.at - grab.at, GK.grabMs);
+      assert.ok(series(r, 1).some(me => me.stun === "held"), "im Griff"); assert.equal(hp(r, 1), GK.hp - 12); assert.equal(hp(r, 0), GK.hp);
+    } }),
+  gk({ id: "gk-wurf-loesen", family: "wurf", title: "Wurftaste im Griff löst den Wurf", factions: GS, put: at(0, 1), cues: [command(0, 0, THROW), command(250, 1, THROW)], ms: 900,
+    check: r => {
+      assert.equal(eventsOf(r, "grab").length, 1); assert.equal(eventsOf(r, "escape").length, 1); assert.equal(eventsOf(r, "throw").length, 0);
+      assert.equal(hp(r, 1), GK.hp); assert.deepEqual(actsOf(r, 1), []);
+    } }),
+  gk({ id: "gk-wurf-loesen-gemischt", family: "wurf", title: "Im Griff erst Angriff, dann Wurf: der Wurf löst trotzdem", factions: GS, put: at(0, 1),
+    cues: [command(0, 0, THROW), tapA(200, 1, { hb: true }), command(250, 1, THROW)], ms: 900,
+    check: r => { assert.equal(eventsOf(r, "escape").length, 1); assert.equal(eventsOf(r, "throw").length, 0); assert.equal(hp(r, 1), GK.hp); } }),
+  gk({ id: "gk-wurf-zu-spaet", family: "wurf", title: "Nach dem Griff kommt die Wurftaste zu spät", factions: GS, put: at(0, 1), cues: [command(0, 0, THROW), command(450, 1, THROW)], ms: 900,
+    check: r => { assert.equal(eventsOf(r, "throw").length, 1); assert.equal(eventsOf(r, "escape").length, 0); assert.equal(hp(r, 1), GK.hp - 12); } }),
+  gk({ id: "gk-wurf-gegen-anlauf", family: "wurf", title: "Ein Griff im eigenen Wurfanlauf wird sofort gelöst", factions: GS, put: at(0, 1), cues: [command(0, 0, THROW), command(50, 1, THROW)], ms: 900,
+    check: r => { assert.equal(eventsOf(r, "escape").length, 1); assert.equal(eventsOf(r, "throw").length, 0); assert.equal(hp(r, 0), GK.hp); assert.equal(hp(r, 1), GK.hp); } }),
+
+  // ---- Spätkorrektur: die Richtung darf kurz nach dem Tippen kommen
+  gk({ id: "gk-spaet-vorwaerts", family: "eingabe", title: "A, 50 ms später → ergibt die Hammerfaust", put: at(0, 3), cues: [tapA(0, 0, { hb: true }), hold(50, 0, { ...RIGHT, hb: true }), hold(200, 0, NEUTRAL)], ms: 800,
+    check: r => corrected(r, "gFS") }),
+  gk({ id: "gk-spaet-zu-spaet", family: "eingabe", title: "A, 100 ms später → bleibt der Eröffner", put: at(0, 3), cues: [tapA(0, 0, { hb: true }), hold(100, 0, { ...RIGHT, hb: true }), hold(200, 0, NEUTRAL)], ms: 800,
+    check: r => assert.deepEqual(actsOf(r, 0), ["gS1"]) }),
+  gk({ id: "gk-spaet-tief", family: "eingabe", title: "A, dann ↓ im Fenster: tiefer Schlag in der Hocke", put: at(0, 3), cues: [tapA(0, 0, { hb: true }), hold(50, 0, { ...DOWN, hb: true }), hold(300, 0, NEUTRAL)], ms: 800,
+    check: r => { corrected(r, "gDT"); assert.ok(series(r, 0).some(me => me.act === "gDT" && me.crouch)); } }),
+
   gk({ id: "gk-befehle-nacheinander", family: "gleichzeitig", title: "Spezial und Wurf im selben Moment: der Taler fliegt, der Wurf kommt danach und verfällt", put: at(0, 1), cues: [command(0, 0, [SPECIAL, THROW])], ms: 800,
     check: r => { assert.deepEqual(actsOf(r, 0), ["gTaler"]); assert.equal(eventsOf(r, "shot", 0).length, 1); } })
 ];

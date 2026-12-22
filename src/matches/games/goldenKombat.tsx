@@ -141,7 +141,7 @@ function basePose(me: Kombatant, now: number, freeze: number): Pose {
     return { ...P.dizzy, lean: -4 + k * 10, head: -16 + Math.sin(t / 190) * 14, hx: k * .06 };
   }
   if (me.stun === "air") return { ...P.air, spin: Math.max(20, Math.min(78, 25 + Math.max(0, -me.vy) * 4.5)) };
-  if (me.stun === "hit") return me.crouch ? P.crouchHit : P.hit;
+  if (me.stun === "hit" || me.stun === "held") return me.crouch ? P.crouchHit : P.hit;
   if (me.stun === "block" || me.guard) return me.crouch ? P.crouchBlock : P.block;
   if (!me.ground) return me.vy > 0 ? P.jump : P.fall;
   if (me.crouch) return P.crouch;
@@ -978,6 +978,7 @@ function MovePanel({ v2, faction, onClose }: { v2: boolean; faction: Faction; on
         <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
         <li><b>Ausbrechen</b><kbd>Block tippen</kbd><span>während einer gegnerischen Kombo, kostet die halbe Leiste</span></li>
         <li><b>Wurf</b><kbd>Wurf</kbd><span>packt aus der Nähe, auch durch den Block</span></li>
+        <li><b>Wurf lösen</b><kbd>Wurf</kbd><span>sofort tippen, wenn du gepackt wirst</span></li>
       </ul>
     </div>
   </section>;
@@ -1006,7 +1007,7 @@ function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
   if (!me) return null;
   if (g.phase === "select") return <FactionPick v2={v2} g={g} me={me} viewer={viewer} io={io} active={active} now={view.time} />;
   const faction = factionOf(me), superReady = me.meter >= GK.meterMax, opp = opponentOf(g, viewer);
-  const inReach = v2 && me.ground && opp?.ground && Math.abs(opp.x - me.x) <= GK.throwRange;
+  const inReach = v2 && me.ground && opp?.ground && Math.abs(opp.x - me.x) <= GK.throwRange, held = me.stun === "held";
   const finishing = g.phase === "finish" && g.winner === viewer && g.phaseAt >= 0;
   return <>
     {moves && <MovePanel v2={v2} faction={faction} onClose={() => setMoves(false)} />}
@@ -1018,7 +1019,8 @@ function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
       <PadButton slot="diag" tone="glass" label="Spezial" glyph={ICON.spark} disabled={!controlled} onDown={() => io.command(v2 ? GK_CMD.specialV2 : GK_CMD.special)} />
       <PadButton slot="up" tone="stone" label="Block" glyph={ICON.shield} disabled={!controlled}
         onDown={() => { io.set({ ha: true }); io.command(GK_CMD.block); }} onUp={() => io.set({ ha: false }, true)} />
-      <PadButton slot="edge-up" tone={inReach ? "gold" : "stone"} label="Wurf" glyph={ICON.grab} disabled={!controlled} onDown={() => io.command(GK_CMD.throw)} />
+      <PadButton slot="edge-up" tone={inReach || held ? "gold" : "stone"} label={held ? "Lösen" : "Wurf"} glyph={ICON.grab} disabled={!controlled} ready={held}
+        onDown={() => io.command(GK_CMD.throw)} />
       <PadButton slot="edge-left" tone={superReady ? "gold" : "glass"} label="Super" glyph={ICON.flame} disabled={!controlled || !superReady} ready={superReady}
         charge={me.meter / GK.meterMax} onDown={() => io.command(GK_CMD.super)} />
     </FightControlsFrame>
@@ -1059,7 +1061,7 @@ export const goldenKombatClient: MatchClient = {
     if (event.kind !== "breaker" && hitClassOf(event)) return hitSound(event, viewer);
     switch (event.kind) {
       case "hit": case "bighit": return event.ids[0] === viewer ? "fail" : "hit";
-      case "block": case "clash": return "bounce";
+      case "block": case "clash": case "grab": return "bounce";
       case "throw": case "ko": case "time": case "fatality": return "boom";
       case "shot": return event.ids.includes(viewer) ? "shot" : undefined;
       case "parry": case "super": case "breaker": return "power";

@@ -378,6 +378,8 @@ namespace GSG.Kombat
                     bool thrown = Thrown(views.IndexOf(v), b);
                     v.figure.Sample(thrown ? "k_thrown" : "k_airHit", (float)((now - b.hurtAt) / CombatClips.All[thrown ? "thrown" : "airHit"].ms));
                 }
+                // In a grip the thrown fighter waits in the first pose of the throw reaction.
+                else if (b.stun == "held") v.figure.Sample("k_thrown", 0f);
                 else if (b.stun == "block" || b.stun == "hit")
                 {
                     bool block = b.stun == "block";

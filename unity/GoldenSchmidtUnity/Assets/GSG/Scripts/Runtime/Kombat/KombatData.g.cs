@@ -46,6 +46,9 @@ namespace GSG.Kombat
         public const double LandMs = 80;
         public const double ThrowRange = 1.3;
         public const double ThrowAt = 110;
+        public const double GrabMs = 300;
+        public const double EscapeMs = 260;
+        public const double LateAim = 50;
         public const double ParryFrom = 70;
         public const double ParryTo = 520;
         public const double HistoryMs = 2200;

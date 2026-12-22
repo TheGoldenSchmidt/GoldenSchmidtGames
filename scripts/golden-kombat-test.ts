@@ -216,6 +216,8 @@ function place(s: KS, x0: number, x1: number) {
   run(s, 100, hold(s, {}, { ha: true }));
   send(s, "p0", {}, { cmd: GK_CMD.throw }); send(s, "p1", { ha: true });
   run(s, 400, hold(s, {}, { ha: true }));
+  assert.equal(me(s, "p1").stun, "held", "der Griff hält den Blockenden");
+  run(s, 300, hold(s, {}, { ha: true }));
   assert.equal(me(s, "p1").hp, GK.hp - 12, "Wurf trifft trotz Block");
   assert.ok(me(s, "p1").x < me(s).x, "über die Schulter geworfen");
   const w = fight("garde", "schatten");

@@ -80,7 +80,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     return {
       get input() { return input.current; },
       local: local.current,
-      set(values, now = false) { Object.assign(input.current, values); if (now) send(false); },
+      set(values, now = false) { Object.assign(input.current, values); duel?.track(input.current); if (now) send(false); },
       press(kind) {
         unlockSound();
         if (!activeRef.current) return;

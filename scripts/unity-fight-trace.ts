@@ -9,7 +9,7 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { byId, inWindow } from "../shared/matches/combat/contact";
-import { PRESS_MAX, duelDir, platformDir, platformHigh } from "../shared/matches/combat/input";
+import { AIM_MEMORY, PRESS_MAX, aimAtTap, duelDir, newAim, platformDir, platformHigh, trackAim } from "../shared/matches/combat/input";
 import { advanceMatch, botMatchInput, createMatch, setMatchControl, type MatchId } from "../shared/matches/framework";
 import type { FightGame } from "../shared/matches/schulterkampf";
 import type { MatchState } from "../shared/matches/types";
@@ -67,7 +67,17 @@ function kit() {
   }
   const windows = [99, 100, 101, 174, 175, 176].map(t => [t, 100, 175, inWindow(t, 100, 175) ? 1 : 0]);
   const orders = [["p2", "p10", "p1"], ["b", "B", "a", "A", "_", "0"], ["bot-3", "bot-12", "Ä", "z", "ä"]].map(ids => [ids, byId(ids.map(id => ({ id }))).map(o => o.id)]);
-  return { kit: { pressMax: PRESS_MAX, platform, duel, windows, orders } };
+  // Direction memory: stick moves and taps in time order; a tap row holds the direction it carries.
+  const aim = newAim(), aims: number[][] = [];
+  const moves: [number, number, number, boolean][] = [[0, 0, 0, true], [1, 0, 10, false], [0, 0, 40, false], [0, 0, 70, true], [0, 0, 40 + AIM_MEMORY, true],
+    [0, 0, 41 + AIM_MEMORY, true], [.7, .7, 200, false], [.3, .2, 230, true], [0, 0, 260, false], [-1, 0, 300, true], [0, -1, 320, false], [.4, 0, 340, false],
+    [0, 0, 350, true], [0, 1, 500, false], [0, 0, 600, false], [0, 0, 600 + AIM_MEMORY, true]];
+  for (const [x, y, t, tap] of moves) {
+    trackAim(aim, x, y, t);
+    const carried = tap ? aimAtTap(aim, x, y, t) : { x: NaN, y: NaN };
+    aims.push([x, y, t, tap ? 1 : 0, tap ? carried.x : 0, tap ? carried.y : 0]);
+  }
+  return { kit: { pressMax: PRESS_MAX, aimMemory: AIM_MEMORY, platform, duel, windows, orders, aims } };
 }
 
 const bots = [trace("schulterkampf", 2, 11, 3200), trace("schulterkampf", 4, 23, 3200), trace("schulterkampfvoll", 6, 37, 2400)];

@@ -424,6 +424,7 @@ namespace GSG.Kombat
             Row(b, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
             Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
             Row(b, "Wurf", "Wurf", "packt aus der Nähe, auch durch den Block");
+            Row(b, "Wurf", "Wurf lösen", "sofort tippen, wenn du gepackt wirst");
             AddLayer(moves);
             movesFaction = faction;
         }
@@ -665,9 +666,16 @@ namespace GSG.Kombat
             if (own != null)
             {
                 var opponent = sim.players[1 - me];
-                bool close = V2 && controlled && own.ground && opponent.ground && System.Math.Abs(own.x - opponent.x) <= KombatSim.ThrowRange;
+                bool held = own.stun == "held";
+                bool close = held || (V2 && controlled && own.ground && opponent.ground && System.Math.Abs(own.x - opponent.x) <= KombatSim.ThrowRange);
                 var grab = hud.Root.Q("btn-th");
-                if (grab != null) { grab.EnableInClassList("gsg-action--gold", close); grab.EnableInClassList("gsg-action--stone", !close); }
+                if (grab != null)
+                {
+                    grab.EnableInClassList("gsg-action--gold", close); grab.EnableInClassList("gsg-action--stone", !close);
+                    // In a grip the throw button frees: it says so.
+                    var label = grab.Q<Label>(className: "gsg-action__label");
+                    if (label != null && label.text != (held ? "Lösen" : "Wurf")) label.text = held ? "Lösen" : "Wurf";
+                }
                 float charge = Mathf.Clamp01((float)(own.meter / KombatSim.MeterMax));
                 bool ready = charge >= 1f;
                 hud.SetActionEnabled("su", controlled && ready);

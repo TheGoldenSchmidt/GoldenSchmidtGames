@@ -56,6 +56,17 @@ static void CheckKit(JsonElement kit)
         if (got != want) throw new InvalidOperationException($"IdOrder: {got}, erwartet {want}");
         cases++;
     }
+    if (CombatKit.AimMemoryMs != kit.GetProperty("aimMemory").GetDouble()) throw new InvalidOperationException($"AimMemoryMs {CombatKit.AimMemoryMs}, erwartet {kit.GetProperty("aimMemory")}");
+    var aim = new CombatKit.AimMemory();
+    foreach (var c in kit.GetProperty("aims").EnumerateArray())
+    {
+        double x = c[0].GetDouble(), y = c[1].GetDouble(), t = c[2].GetDouble();
+        aim.Track(x, y, t);
+        if (c[3].GetInt32() != 1) continue;
+        var (ax, ay) = aim.AtTap(x, y, t);
+        if (ax != c[4].GetDouble() || ay != c[5].GetDouble()) throw new InvalidOperationException($"AimMemory bei {t} ms: ({ax}, {ay}), erwartet ({c[4]}, {c[5]})");
+        cases++;
+    }
     Check(cases > 700, $"CombatKit: {cases} Fälle wie shared/matches/combat");
 }
 
