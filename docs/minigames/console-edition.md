@@ -41,7 +41,7 @@ dotnet .artifacts/console-test/bin/Console.Tests/debug/Console.Tests.dll
 node scripts/unity-console-build.mjs --web-check
 ```
 
-Die [gemeinsamen Kampftests](../../UnityGames.md#prüfungen) bleiben maßgeblich für die Regeltreue. Die Konsolentests nutzen dieselben C#-Dateien ohne Editor. Der isolierte WebGL-Prüfbuild benötigt das Web-Modul und schreibt ausschließlich unter `Builds/Console/web-*`.
+Die [gemeinsamen Kampftests](../../UnityGames.md#prüfungen) bleiben maßgeblich für die Regeltreue. Die Konsolentests nutzen dieselben C#-Dateien ohne Editor; die ersten beiden Befehle laufen auch in der CI, sobald sich Kampf- oder Konsolencode ändert. Der isolierte WebGL-Prüfbuild benötigt das Web-Modul und schreibt ausschließlich unter `Builds/Console/web-*`.
 
 Der Editor-Test öffnet die ursprüngliche Szene ohne ConsoleStart, prüft die Touch-Elemente, startet lokal eine Runde und speist anschließend Raum-Setup und Schnappschuss ein. Der Test beendet den Editor selbst.
 

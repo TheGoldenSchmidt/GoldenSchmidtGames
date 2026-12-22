@@ -1052,6 +1052,8 @@ export const goldenKombatClient: MatchClient = {
   quiet: ["combo"],
   Controls: KombatControls,
   Settings: () => <FightControlSettings compact />,
+  // The shared text describes the unified layout; the classic profile keeps its own buttons.
+  controls: view => usesKombatV2(view) ? undefined : "Stick laufen, springen, ducken · Schlag · Tritt · Block halten · Spezial mit Richtung · Super bei voller Leiste.",
   status,
   sound(event, viewer) {
     if (event.kind !== "breaker" && hitClassOf(event)) return hitSound(event, viewer);
