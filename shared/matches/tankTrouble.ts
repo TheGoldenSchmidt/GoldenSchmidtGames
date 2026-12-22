@@ -103,9 +103,13 @@ function fire(s: MatchState<TankGame>, tank: Tank) {
   const own = g.bullets.filter(b => b.owner === tank.id && !b.extra).length;
   if (!tank.alive || s.time - tank.lastShot < cooldown || own >= limit) return false;
   tank.lastShot = s.time;
-  const angles = power === "triple" ? [-TT.tripleSpread, 0, TT.tripleSpread] : [0];
+  const angles = power === "triple" ? [-TT.tripleSpread, 0, TT.tripleSpread] : [0], walls = wallRects(g);
   for (const [i, spread] of angles.entries()) {
-    const a = tank.aim + spread, muzzle = TT.tank + TT.bullet + .02;
+    const a = tank.aim + spread;
+    // Right in front of a wall the muzzle would lie inside it: the bullet starts just before the wall
+    // instead, so it reflects like any other shot (inside, it flew straight back or vanished).
+    let muzzle = TT.tank + TT.bullet + .02;
+    while (muzzle > 0 && walls.some(w => pointInRect(tank.x + Math.cos(a) * muzzle, tank.y + Math.sin(a) * muzzle, w, TT.bullet))) muzzle -= .02;
     g.bullets.push({ id: g.nextBullet++, owner: tank.id, x: tank.x + Math.cos(a) * muzzle, y: tank.y + Math.sin(a) * muzzle, vx: Math.cos(a) * TT.bulletSpeed, vy: Math.sin(a) * TT.bulletSpeed, bounces: 0, born: s.time, extra: i > 0 });
   }
   emit(s, "shot", "", [tank.id]);
@@ -161,7 +165,7 @@ export const tankTrouble: MatchModule<TankGame> = {
   /** A shot tapped just before the cooldown ends still fires. */
   pressBuffer: PRESS_BUFFER,
   meta: {
-    name: "Tank Trouble", seconds: (TT.regular + TT.overtime) / 1000 + 2, players: [2, 3, 4, 5, 6], hz: 10,
+    name: "Tank Trouble", seconds: (TT.regular + TT.overtime) / 1000 + 2, players: [2, 3, 4, 5, 6], hz: 20,
     instruction: "Panzerduell im Labyrinth: Kugeln prallen von Mauern ab, Ziegel zerbrechen. Die meisten Abschüsse gewinnen (höchstens 7).",
     rules: "Fahre mit dem Stick links. Ziehe rechts zum Zielen und lass los, um zu schießen; kurz tippen schießt geradeaus. Kugeln prallen zweimal von festen Mauern ab, Ziegelmauern gehen nach zwei Treffern kaputt. Jeder Panzer hat 3 Treffer. Wer zuerst 7 Abschüsse hat oder nach 90 Sekunden die meisten, gewinnt. Eigentreffer zählen nicht als Abschuss.",
     controls: "Links fahren · rechts ziehen, loslassen zum Schießen.",
