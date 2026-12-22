@@ -21,7 +21,7 @@ export const FIGHT_TABLES: FightTables = {
 /** Fields the common schema takes over; a new field in a module table is reported until it is added there. */
 const SK_FIELDS = ["ms", "hits", "air", "charged", "chain", "chainFrom", "finish", "step", "inv", "weight"];
 const SK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "base", "grow", "angle", "radial"];
-const GK_FIELDS = ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise"];
+const GK_FIELDS = ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "port"];
 const GK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "level", "stun", "block", "push", "launch", "chip", "link"];
 
 /** Super Schulterkampf moves in the common schema (a chain continues on `a`). */
@@ -46,6 +46,8 @@ export function goldenKombatMoves(moves: FightTables["gk"]["MOVES"] = gkRules.MO
     ...(d.step ? { step: { from: d.step[0], to: d.step[1], vx: d.step[2] } } : {}),
     ...(d.inv ? { inv: d.inv } : {}),
     ...(d.rise ? { rise: { at: d.rise[0], vy: d.rise[1] } } : {}),
+    ...(d.dive ? { dive: { vx: d.dive[0], vy: d.dive[1] } } : {}),
+    ...(d.port !== undefined ? { port: d.port } : {}),
     ...(d.shot ? { shot: d.shot } : {}),
     ...(d.air ? { air: true } : {}),
     ...(d.low ? { low: true } : {}),
@@ -89,6 +91,8 @@ function moveProblems(game: string, moves: Record<MoveId, CombatMove>, out: stri
     if (m.step) span(`${m.id} Schritt`, m.step.from, m.step.to, m.ms);
     if (m.inv) span(`${m.id} Unverwundbarkeit`, m.inv[0], m.inv[1], m.ms);
     if (m.rise) check(m.rise.at >= 0 && m.rise.at < m.ms, `${m.id}: Steigen`);
+    if (m.port !== undefined) check(m.air && m.port >= 0 && m.port < m.ms, `${m.id}: Teleport in der Luft innerhalb des Zugs`);
+    if (m.dive) check(m.air && m.dive.vy < 0, `${m.id}: Sturzflug in der Luft nach unten`);
     if (m.shot) check(m.shot.at >= 0 && m.shot.at < m.ms, `${m.id}: Geschoss`);
   }
 }

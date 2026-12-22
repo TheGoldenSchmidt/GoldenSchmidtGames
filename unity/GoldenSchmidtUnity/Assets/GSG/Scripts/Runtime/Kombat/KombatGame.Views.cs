@@ -38,7 +38,7 @@ namespace GSG.Kombat
             public bool wasGround = true, frozen, hidden, statueBurst;
         }
 
-        class ShotView { public Transform t; public string kind; }
+        class ShotView { public Transform t, spin, chain, pillar, mark; public string kind, owner; }
 
         readonly List<View> views = new();
         readonly Dictionary<int, ShotView> shotViews = new();
@@ -402,7 +402,7 @@ namespace GSG.Kombat
             v.figure.Tick(new Vector3((float)b.vx, 0f, 0f), dt);
 
             // Teleport: gone between leaving and arriving.
-            bool vanished = b.act == "sSchritt" && t >= 200 && t < 300;
+            bool vanished = (b.act == "sSchritt" && t >= 200 && t < 300) || (b.act == "sPort" && t >= 100 && t < 170);
             SetHidden(v, vanished || v.sink > 2.1f || (v.frozen && v.statueBurst));
 
             // Guard, Goldschild, dizzy stars, specials.
@@ -454,6 +454,70 @@ namespace GSG.Kombat
 
         // ---- projectiles --------------------------------------------------------------------------
 
+        static readonly Dictionary<string, string> ShotNames = new()
+        {
+            ["taler"] = "Goldtaler", ["bann"] = "Goldbann", ["statue"] = "Goldstatue",
+            ["klinge"] = "Schattenklinge", ["kette"] = "Schattenkette", ["fontaene"] = "Schattenfontäne"
+        };
+        static bool GoldShot(string kind) => kind is "taler" or "bann" or "statue";
+
+        ShotView MakeShot(KombatShot shot)
+        {
+            var root = new GameObject(ShotNames.TryGetValue(shot.kind, out var name) ? name : shot.kind).transform;
+            var s = new ShotView { t = root, kind = shot.kind, owner = shot.owner };
+            var spin = new GameObject("Drehung").transform; spin.SetParent(root, false); s.spin = spin;
+            float ground = -(float)shot.y;
+            switch (shot.kind)
+            {
+                case "taler":
+                case "bann":
+                {
+                    float size = shot.kind == "bann" ? 1.15f : 1f;
+                    var coin = Cyl(spin, Palette.Gold, Vector3.zero, 0.24f * size, 0.07f, 0.8f);
+                    coin.GetComponent<Renderer>().sharedMaterial = Toon(Palette.Gold, 0.8f, 0.5f, Palette.GoldDeep * 0.8f);
+                    coin.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    Part(spin, "Prägung", Ico(), Toon(Palette.GoldDeep, 0.6f), new Vector3(0f, 0f, -0.04f), new Vector3(0.12f, 0.12f, 0.02f) * size, false);
+                    // Goldbann: a binding ring around the coin that does not spin with it.
+                    if (shot.kind == "bann") Part(root, "Bannring", Torus(0.42f, 0.03f, 28, 5), Toon(Palette.Gold, 0f, 0f, Palette.Gold * 1.4f), Vector3.zero, Vector3.one, false);
+                    break;
+                }
+                case "statue":
+                {
+                    // A small golden guardian on a plinth, standing on the floor.
+                    Cyl(root, Palette.GoldDeep, new Vector3(0f, ground + 0.09f, 0f), 0.36f, 0.18f, 0.8f);
+                    var body = Cyl(root, Palette.Gold, new Vector3(0f, ground + 0.8f, 0f), 0.26f, 1.25f, 0.8f);
+                    body.GetComponent<Renderer>().sharedMaterial = Toon(Palette.Gold, 0.8f, 0.5f, Palette.GoldDeep * 0.6f);
+                    Part(root, "Kopf", Ico(), Toon(Palette.Gold, 0.8f, 0.5f, Palette.GoldDeep * 0.6f), new Vector3(0f, ground + 1.6f, 0f), Vector3.one * 0.34f, true);
+                    root.localScale = new Vector3(1f, 0.2f, 1f);
+                    break;
+                }
+                case "fontaene":
+                {
+                    // A violet ring warns on the floor, then the pillar shoots up.
+                    s.mark = Part(root, "Vorwarnung", Torus(0.5f, 0.04f, 28, 5), Toon(Palette.Hold, 0f, 0f, Palette.Hold * 1.6f), new Vector3(0f, ground + 0.03f, 0f), Vector3.one, false).transform;
+                    s.mark.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    s.pillar = Cyl(root, Palette.KombatShadowDeep, new Vector3(0f, ground, 0f), 0.4f, 1f, 0f).transform;
+                    s.pillar.GetComponent<Renderer>().sharedMaterial = Toon(Palette.Hold, 0f, 0.4f, Palette.Hold * 1.2f);
+                    s.pillar.gameObject.SetActive(false);
+                    break;
+                }
+                default:
+                {
+                    // Schattenklinge and the sickle of the Schattenkette: a dark crescent with a violet edge.
+                    Part(spin, "Klinge", Torus(0.24f, 0.06f, 20, 5), Toon(Palette.Hold, 0f, 0f, Palette.Hold * 1.6f), Vector3.zero, Vector3.one, false).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    Part(spin, "Kern", Ico(), Toon(Palette.KombatShadowDeep, 0.8f), Vector3.zero, new Vector3(0.18f, 0.18f, 0.06f), false);
+                    if (shot.kind == "kette")
+                    {
+                        s.chain = Box(null, Palette.KombatShadowDeep, Vector3.zero, new Vector3(1f, 0.05f, 0.05f), 0f).transform;
+                        s.chain.name = "Kette";
+                        s.chain.SetParent(root, true);
+                    }
+                    break;
+                }
+            }
+            return s;
+        }
+
         void DrawShots(float dt)
         {
             var live = new HashSet<int>();
@@ -462,31 +526,46 @@ namespace GSG.Kombat
                 live.Add(shot.id);
                 if (!shotViews.TryGetValue(shot.id, out var s))
                 {
-                    var root = new GameObject(shot.kind == "taler" ? "Goldtaler" : "Schattenklinge").transform;
-                    if (shot.kind == "taler")
-                    {
-                        var coin = Cyl(root, Palette.Gold, Vector3.zero, 0.24f, 0.07f, 0.8f);
-                        coin.GetComponent<Renderer>().sharedMaterial = Toon(Palette.Gold, 0.8f, 0.5f, Palette.GoldDeep * 0.8f);
-                        coin.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                        Part(root, "Prägung", Ico(), Toon(Palette.GoldDeep, 0.6f), new Vector3(0f, 0f, -0.04f), new Vector3(0.12f, 0.12f, 0.02f), false);
-                    }
-                    else
-                    {
-                        // A dark crescent with a violet edge.
-                        Part(root, "Klinge", Torus(0.24f, 0.06f, 20, 5), Toon(Palette.Hold, 0f, 0f, Palette.Hold * 1.6f), Vector3.zero, Vector3.one, false).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                        Part(root, "Kern", Ico(), Toon(Palette.KombatShadowDeep, 0.8f), Vector3.zero, new Vector3(0.18f, 0.18f, 0.06f), false);
-                    }
-                    s = shotViews[shot.id] = new ShotView { t = root, kind = shot.kind };
-                    root.position = W(shot.x, shot.y);
+                    s = shotViews[shot.id] = MakeShot(shot);
+                    s.t.position = W(shot.x, shot.y);
                 }
+                var def = KombatSim.Shots[shot.kind];
+                double age = sim.time - shot.born;
                 s.t.position = Vector3.Lerp(s.t.position, W(shot.x, shot.y), 1f - Mathf.Exp(-30f * dt));
-                if (!Fx.Reduced) s.t.Rotate(0f, 0f, -(float)System.Math.Sign(shot.vx) * (shot.kind == "taler" ? 720f : 900f) * dt, Space.World);
-                if (Random.value < dt * 25f) Fx.Glow(s.t.position, shot.kind == "taler" ? Palette.Gold : Palette.Hold, 1);
+                if (shot.kind == "statue")
+                {
+                    // Rises out of the floor, sinks back at the end of its life.
+                    float rise = Mathf.Clamp01((float)age / 120f), sink = Mathf.Clamp01((float)(def.life - age) / 160f);
+                    s.t.localScale = new Vector3(1f, Mathf.Max(0.05f, Fx.Reduced ? 1f : Mathf.Min(rise, sink)), 1f);
+                }
+                else if (shot.kind == "fontaene")
+                {
+                    bool armed = age >= def.arm;
+                    s.mark.gameObject.SetActive(!armed);
+                    s.pillar.gameObject.SetActive(armed);
+                    if (armed)
+                    {
+                        float h = 2.4f * (Fx.Reduced ? 1f : Mathf.Clamp01((float)(age - def.arm) / 90f));
+                        s.pillar.localScale = new Vector3(0.8f, Mathf.Max(0.01f, h / 2f), 0.8f);
+                        s.pillar.localPosition = new Vector3(0f, -(float)shot.y + h / 2f, 0f);
+                    }
+                    else if (!Fx.Reduced) s.mark.localScale = Vector3.one * (0.85f + 0.15f * Mathf.Sin((float)age / 40f));
+                }
+                else if (!Fx.Reduced) s.spin.Rotate(0f, 0f, -(float)System.Math.Sign(shot.vx) * (GoldShot(shot.kind) ? 720f : 900f) * dt, Space.World);
+                if (s.chain != null && sim.ById(shot.owner) is { } owner)
+                {
+                    // From the thrower's hand to the sickle.
+                    Vector3 hand = W(owner.x + owner.face * 0.5, 1.25), tip = s.t.position;
+                    s.chain.position = (hand + tip) / 2f;
+                    s.chain.rotation = Quaternion.FromToRotation(Vector3.right, tip - hand);
+                    s.chain.localScale = new Vector3(Mathf.Max(0.01f, Vector3.Distance(hand, tip)), 0.05f, 0.05f);
+                }
+                if (shot.kind != "statue" && Random.value < dt * 25f) Fx.Glow(s.t.position, GoldShot(shot.kind) ? Palette.Gold : Palette.Hold, 1);
             }
             foreach (var id in shotViews.Keys.Where(id => !live.Contains(id)).ToList())
             {
                 var s = shotViews[id];
-                Fx.Sparks(s.t.position, s.kind == "taler" ? Palette.Gold : Palette.Hold, 10);
+                Fx.Sparks(s.t.position, GoldShot(s.kind) ? Palette.Gold : Palette.Hold, 10);
                 Destroy(s.t.gameObject);
                 shotViews.Remove(id);
             }
