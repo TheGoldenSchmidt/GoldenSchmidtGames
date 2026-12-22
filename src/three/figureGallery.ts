@@ -34,7 +34,7 @@ export function clipDurations(id: FigureId, set?: ClipSet): Record<string, numbe
   return Object.fromEntries(clips.map(clip => [clip.name, clip.duration]));
 }
 
-/** The looks a figure brings (Mili: clothes, colour, face, hairstyle, hair colour); none for most. After `loadCharacterKit()` with the figure. */
+/** The looks a figure brings (Mili: the dress's colour); none for most. After `loadCharacterKit()` with the figure. */
 export function figureLooks(id: FigureId): LookGroup[] {
   const spec = FIGURE_SPECS[id], model = spec.kind === "own" ? characterKit().own[spec.file]?.scene : undefined;
   return model ? looksOf(model) : [];

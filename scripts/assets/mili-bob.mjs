@@ -1,5 +1,5 @@
 /**
- * Mili's chin-length bob with a wispy fringe, after the photo of her third face (mili-photo.mjs: measured there, made
+ * Mili's chin-length bob with a wispy fringe, after the photo of her face (mili-photo.mjs: measured there, made
  * here). One surface round the head gives the cut; on it lie a dark under layer, overlapping locks, fine lighter strands
  * and the wisps of the fringe, all opaque. Lengths in mm as in mili-photo.mjs, azimuths in degrees from the front.
  */
@@ -159,20 +159,18 @@ export function bob() {
 const hash = (i, s) => { let h = Math.imul(i + 1, 374761393) ^ Math.imul(s + 1, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2147483648 - 1; };
 const ring = (x, n, s) => { const p = (x - floor(x)) * n, i = floor(p), f = p - i; return lerp(hash(i, s), hash((i + 1) % n, s), f * f * (3 - 2 * f)); };
 /**
- * A band per hair colour, root at the top: fine strands across, dark at the root, lengths in the colour's own tone and
- * sun-lightened streaks from the middle down. `margin`: plain edge of each band (so the colours do not run together).
+ * Its colour, root at the top: fine strands across, dark at the root, lengths in the colour's own tone and
+ * sun-lightened streaks from the middle down. `margin`: plain edge at root and tip.
  */
-export function bobMap(colors, { margin, toLinear, toSrgb }) {
-  const w = 256, h = 256, out = new PNG({ width: w, height: h * colors.length });
+export function bobMap({ root, length, shine }, { margin, toLinear, toSrgb }) {
+  const w = 256, h = 256, out = new PNG({ width: w, height: h });
   for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) {
     const v = min(1, max(0, ((y + .5) / h - margin) / (1 - 2 * margin))), u = x / w + .004 * sin(2 * PI * (v * 1.3 + x / w));
     const grain = .5 * ring(u, 23, 1) + .55 * ring(u, 61, 2) + .6 * ring(u, 118, 3);
     const streak = ease(-.1, .95, .5 * ring(u, 7, 4) + .85 * ring(u, 31, 5)) * ease(.2, .75, v), sheen = bell((v - .36) / .12);
     const light = 1 + .3 * grain + .14 * sheen * (.6 + .6 * ring(u, 61, 2));
-    colors.forEach(({ root, length, shine }, k) => {
-      const rgb = [0, 1, 2].map(i => lerp(lerp(toLinear(root[i]), toLinear(length[i]), ease(0, .5, v)), toLinear(shine[i]), .62 * streak) * light);
-      out.data.set([...rgb.map(toSrgb), 255], 4 * ((k * h + y) * w + x));
-    });
+    const rgb = [0, 1, 2].map(i => lerp(lerp(toLinear(root[i]), toLinear(length[i]), ease(0, .5, v)), toLinear(shine[i]), .62 * streak) * light);
+    out.data.set([...rgb.map(toSrgb), 255], 4 * (y * w + x));
   }
   return out;
 }

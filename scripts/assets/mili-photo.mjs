@@ -1,5 +1,5 @@
 /**
- * Mili's face after a photo of her, the third choice in build-mili.mjs (the photo is not in the repository and
+ * Mili's face after a photo of her, for build-mili.mjs (the photo is not in the repository and
  * nothing of it is copied: proportions were measured, shape and colours are made here).
  *
  * Shape: the neutral v4 head made symmetric, then warped through pairs of points. Lengths in mm in the bind pose,
@@ -309,6 +309,26 @@ export function finishPhoto(piece, { weldedNormals, neckTop }) {
     head.normal.set(v.map(c => c / l), 3 * i);
   }
   return head;
+}
+
+/**
+ * Her lips a little smaller than sculpted: once painted (the colours stay on their points), the mouth draws together by
+ * `size` round its middle, evenly up to the lips' borders and running out in the skin round them.
+ */
+export function smallerLips(head, weldedNormals, size = .88) {
+  const n = head.position.length / 3, before = weldedNormals(head.position, head.index), middle = [0, MOUTH.line(0), 97];
+  for (let i = 0; i < n; i++) {
+    const q = toMm(head.position, i), [x, y, z] = q, a = min(abs(x), MOUTH.corner), up = y > MOUTH.line(x);
+    if (z < 70 || abs(x) > 50 || y > 8 || y < -62) continue;
+    const beyond = hypot(max(0, abs(x) - MOUTH.corner) / 20, up ? max(0, y - MOUTH.top(a)) / 7 : max(0, MOUTH.bottom(a) - y) / 16);
+    const share = (1 - ease(0, 1, beyond)) * ease(70, 84, z);
+    head.position.set(toM(q.map((v, k) => v + (middle[k] - v) * (1 - size) * share)), 3 * i);
+  }
+  const after = weldedNormals(head.position, head.index), turn = new T.Quaternion(), v = new T.Vector3(), w = new T.Vector3();
+  for (let i = 0; i < n; i++) {
+    turn.setFromUnitVectors(v.fromArray(before, 3 * i), w.fromArray(after, 3 * i));
+    v.fromArray(head.normal, 3 * i).applyQuaternion(turn).normalize().toArray(head.normal, 3 * i);
+  }
 }
 
 /** Her eyeballs: one dome each in rings round the iris, textured flat from the front (the same picture for both). */

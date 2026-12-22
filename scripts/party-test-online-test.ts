@@ -61,7 +61,7 @@ try{
     await request(other,"room:configure",{gameId,playerCount:2});
     for(const entry of CHARACTERS){const state=await request(other,"room:character",{characterId:entry.id});assert.equal(state.players[0].characterId,entry.id);}
   }
-  // Admin drafts (hot Mili) are valid room figures (only admins see them in the choice); other drafts are not.
+  // Admin drafts (The Hot Mili) are valid room figures (only admins see them in the choice); other drafts are not.
   for(const entry of ADMIN_CHARACTERS){const state=await request(other,"room:character",{characterId:entry.id});assert.equal(state.players[0].characterId,entry.id);}
   assert.equal((await emit(other,"room:character",{characterId:"lab_max_claude"})).ok,false,"Gallery-only drafts are no room figures");
   await request(other,"room:character",{characterId:"alpha_eric_cartman"});

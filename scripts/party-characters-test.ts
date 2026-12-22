@@ -3,8 +3,8 @@ import {createHash} from "node:crypto";
 import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { ADMIN_CHARACTERS, CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterEntry, characterId, characterName, characterPortrait, isAdminCharacter, isCharacterId, isRiggedCharacter, isSelectableCharacter, randomCharacter, selectableCharacters } from "../shared/characters";
-import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, ownLoopClip, ownShotClip, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
+import { ADMIN_CHARACTERS, CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterEntry, characterId, characterName, characterPortrait, isAdminCharacter, isCharacterId, isRiggedCharacter, isSelectableCharacter, randomCharacter, savedCharacter, selectableCharacters } from "../shared/characters";
+import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
 import { ANIMATION_STYLES } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -43,47 +43,45 @@ assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,26,"Namen sind eindeuti
 // Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen einen Menschen je Farbplatz.
 assert.equal(riggedIdFor("rig_bolt",3),"rig_bolt");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_amara");assert.equal(riggedIdFor(undefined,7),"rig_amara");
 
-// Entwürfe: in der Galerie. Die Max-Entwürfe sind nicht wählbar (im Spiel ein Basismensch, nicht in Unity); hot Mili
-// (beide Fassungen) wählen nur Admins (ADMIN_CHARACTERS), Spiele laden dann ihre Datei, Unity dieselbe Datei zur
-// Laufzeit (LabFigures.cs, nicht im Build) mit dem Gesicht der App. Nicht im allgemeinen Register.
+// Entwürfe: in der Galerie. Die Max-Entwürfe sind nicht wählbar (im Spiel ein Basismensch, nicht in Unity); The Hot
+// Mili wählen nur Admins (ADMIN_CHARACTERS), Spiele laden dann ihre Datei, Unity dieselbe Datei zur Laufzeit
+// (LabFigures.cs, nicht im Build). Nicht im allgemeinen Register.
 const figureJs=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8");
 const labUnity=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/LabFigures.cs`,import.meta.url),"utf8");
 for(const {id} of LAB_FIGURES){
   const admin=(ADMIN_ONLY as readonly string[]).includes(id);
   assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isRiggedCharacter(id)&&!ALL_CHARACTERS.some(c=>c.id===id),`${id}: nicht im allgemeinen Register`);
   assert.equal(isCharacterId(id),admin,`${id}: ${admin?"für Admins wählbar":"nicht wählbar"}`);
-  assert.equal(isSelectableCharacter(id,true),admin,`${id}: Admins wählen nur hot Mili`);assert.equal(isSelectableCharacter(id,false),false,`${id}: nicht für Spieler und Entwickler`);
+  assert.equal(isSelectableCharacter(id,true),admin,`${id}: Admins wählen nur The Hot Mili`);assert.equal(isSelectableCharacter(id,false),false,`${id}: nicht für Spieler und Entwickler`);
   assert.equal(riggedIdFor(id,1),"rig_amara",`${id}: Skelettwahl ohne Entwurf bleibt ein Basismensch`);
   await access(new URL(`../public/characters/lab/${id}.png`,import.meta.url));
   const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
   assert.ok(!figureJs.includes(id),`${id}: kein Prefab in Unity`);
-  const unity=labUnity.match(new RegExp(`new Spec \\{ id = "${id}", file = "([^"]+)"(?:, face = new\\[\\] \\{ ([^}]*) \\})? \\}`));
+  const unity=labUnity.match(new RegExp(`new Spec \\{ id = "${id}", file = "([^"]+)" \\}`));
   assert.equal(!!unity,admin,`${id}: ${admin?"Unity lädt die Datei der App":"nicht in Unity"}`);
-  if(unity){
-    assert.equal(unity[1],spec.file,`${id}: Unity lädt dieselbe Datei wie die App`);
-    const face=[...(unity[2]??"").matchAll(/\("(\w+)", ([\d.]+)f\)/g)].map(m=>[m[1],Number(m[2])]);
-    assert.deepEqual(Object.fromEntries(face),spec.face??{},`${id}: Unity zeigt dasselbe Gesicht wie die App`);
-  }
+  if(unity)assert.equal(unity[1],spec.file,`${id}: Unity lädt dieselbe Datei wie die App`);
 }
 assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
-// hot Mili (beide Fassungen) sehen nur Admins: Galerie (ADMIN_ONLY) und Figurenwahl (ADMIN_CHARACTERS), mit Porträt aus
-// characters/lab/ und Haar-Credit (CC BY) für die Vorschau. Bots, Zufallswahl und Ersatzfiguren nehmen sie nie.
-assert.deepEqual(ADMIN_ONLY,["lab_mili","lab_mili_codex"]);assert.ok(ADMIN_ONLY.every(isLabFigure));
+// The Hot Mili sehen nur Admins: Galerie (ADMIN_ONLY) und Figurenwahl (ADMIN_CHARACTERS), mit Porträt aus
+// characters/lab/. Bots, Zufallswahl und Ersatzfiguren nehmen sie nie.
+assert.deepEqual(ADMIN_ONLY,["lab_mili"]);assert.equal(characterName("lab_mili"),"The Hot Mili");assert.ok(ADMIN_ONLY.every(isLabFigure));
 assert.deepEqual(ADMIN_CHARACTERS.map(c=>c.id),ADMIN_ONLY);
 for(const entry of ADMIN_CHARACTERS){
   assert.ok(isAdminCharacter(entry.id)&&!isAdminCharacter("rig_max"));
   assert.equal(LAB_FIGURES.find(f=>f.id===entry.id)?.name,entry.name,`${entry.id}: Galerie und Figurenwahl mit demselben Namen`);
   assert.equal(characterName(entry.id),entry.name);assert.equal(characterEntry(entry.id),entry);assert.equal(characterId(entry.id,3),entry.id);
   assert.equal(characterPortrait(entry.id),`/characters/lab/${entry.id}.png`);
-  assert.match(entry.credit,/„Hazel Hair“ von Elvaerwyn \(CC BY 4\.0\)/,`${entry.id}: Haar-Credit in der Vorschau`);
 }
+// Die frühere zweite Fassung gibt es nicht mehr: Eine gespeicherte Wahl (Konto, laufender Raum) wird zu The Hot Mili.
+assert.ok(!isCharacterId("lab_mili_codex"));assert.equal(savedCharacter("lab_mili_codex"),"lab_mili");assert.equal(characterId("lab_mili_codex",3),"lab_mili");
+assert.equal(savedCharacter("rig_bolt"),"rig_bolt");assert.equal(savedCharacter("gibt_es_nicht"),undefined);assert.equal(savedCharacter(undefined),undefined);
 assert.deepEqual(selectableCharacters(false),ALL_CHARACTERS);
 assert.deepEqual(selectableCharacters(true).map(c=>c.id),[...ALL_CHARACTERS,...ADMIN_CHARACTERS].map(c=>c.id),"Admin-Entwürfe hinter allen freigegebenen Figuren");
 assert.equal(new Set(selectableCharacters(true).map(c=>c.name)).size,selectableCharacters(true).length,"Namen sind eindeutig");
 for(let i=0;i<60;i++){assert.ok(!isAdminCharacter(characterId(undefined,i)),"Ersatzfigur nie ein Admin-Entwurf");assert.ok(!isAdminCharacter(randomCharacter(()=>i/60)),"Zufallswahl nie ein Admin-Entwurf");}
 for(const id of ["rig_max","rig_sonnenschmied","alpha_korvo"])assert.ok(isSelectableCharacter(id,false)&&isSelectableCharacter(id,true));
 
-// Dateien mit eigenen Materialien und Texturen (hot Mili, beide Fassungen). Node lädt keine Bilder, daher ohne Texturen geprüft.
+// Dateien mit eigenen Materialien und Texturen (The Hot Mili). Node lädt keine Bilder, daher ohne Texturen geprüft.
 const withoutTextures=(bytes:Buffer)=>{
   const size=bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,20+size).toString("utf8"));
   const strip=(o:Record<string,unknown>)=>{for(const key of Object.keys(o)){if(/Texture$/.test(key))delete o[key];else if(o[key]&&typeof o[key]==="object")strip(o[key] as Record<string,unknown>);}};
@@ -94,113 +92,6 @@ const withoutTextures=(bytes:Buffer)=>{
   out.write("glTF",0);out.writeUInt32LE(2,4);out.writeUInt32LE(out.length,8);out.writeUInt32LE(text.length,12);out.write("JSON",16);
   return out.buffer.slice(out.byteOffset,out.byteOffset+out.byteLength);
 };
-async function checkDelivered(id:string,spec:{file:string;source:string;face?:Record<string,number>}){
-  const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
-  for(const file of ["CREDITS.md","RIG.md"])await access(new URL(`../${spec.source}/${file}`,import.meta.url));
-  const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString("utf8")) as {images?:unknown[];asset:{copyright?:string}};
-  assert.ok((json.images?.length??0)>0,`${id}: Texturen in der Datei`);assert.match(json.asset.copyright??"",/Elvaerwyn \(CC BY\)/,`${id}: Haar-Urheber in der Datei`);
-  const gltf=await new GLTFLoader().parseAsync(withoutTextures(bytes),"");
-  const own=texturedModel(gltf.scene,gltf.animations),clips=new Set(own.clips.map(c=>c.name));
-  for(const clip of ["idle","walk","run","jump","punch","stand"])assert.ok(clips.has(clip),`${id}: Clip ${clip}`);
-  const names=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)names.add((o.material as T.Material).name);});
-  assert.ok(names.size>5&&![...names].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
-  // Die Brust reagiert auf die Bewegung des Brustkorbs. Kein Clip darf die Feder mit eigenen Keys überschreiben.
-  for(const clip of gltf.animations)assert.ok(!clip.tracks.some(t=>/^(Bust|Breast)[LR]\./.test(t.name)),`${id}: freie Brustknochen in ${clip.name}`);
-  const kit={own:{[spec.file]:own}} as unknown as CharacterKit;
-  checkMiliSprings(id,kit,gltf.scene);
-  const fig=riggedFigure(kit,id,0,0xff0000,1.65);
-  // Codex' hoher Zopf sitzt über der normalen Standhöhe. Jeweils nur die sichtbare Frisur zählt.
-  const box=()=>{
-    fig.group.updateMatrixWorld(true);
-    const b=new T.Box3();
-    fig.group.traverseVisible(o=>{if(o instanceof T.Mesh)b.expandByObject(o,true);});
-    return b;
-  };
-  const hair=looksOf(gltf.scene).find(g=>g.id==="haar")!;
-  assert.deepEqual(hair.options.map(o=>o.id),["braun","zopf"]);
-  const head=fig.group.getObjectByName("Head_Skin") as T.SkinnedMesh;
-  assert.equal(head.morphTargetInfluences?.length,26);
-  const lashes=fig.group.getObjectByName("Eyelashes") as T.SkinnedMesh;
-  for(const key of ["Blink_L","Blink_R","EyeSquint_L","EyeSquint_R"]){
-    for(const mesh of [head,lashes])assert.ok(mesh.morphTargetDictionary?.[key]!==undefined,`${mesh.name}: ${key}`);
-  }
-  const stand=box();
-  assert.ok(Math.abs(stand.max.y-stand.min.y-1.65)<.01&&Math.abs(stand.min.y)<.01,`${id}: Größe und Bodenkontakt`);
-  const pony=fig.group.getObjectByName("Hair_Ponytail") as T.SkinnedMesh;
-  assert.ok(pony.isSkinnedMesh&&!pony.visible);
-  for(const option of hair.options){
-    fig.setLook({haar:option.id});
-    assert.equal(pony.visible,option.id==="zopf");
-    for(const n of ["Hair_Scalp","Hair_Waves_Cards","Hair_Flyaways"])assert.equal(fig.group.getObjectByName(n)?.visible,!pony.visible);
-    let triangles=0;
-    fig.group.traverseVisible(o=>{if(o instanceof T.Mesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});
-    assert.ok(triangles<=45000,`${id} ${option.name}: ${triangles} Dreiecke (höchstens 45 000)`);
-    if(pony.visible){
-      const bounds=new T.Box3().setFromObject(pony,true);
-      assert.ok(bounds.max.y>stand.max.y&&bounds.min.y<1.32,"hoher Zopf über der Schulter");
-      assert.equal(box().min.y,stand.min.y,"Frisur lässt die Füße am Boden");
-    }
-  }
-  fig.setLook({});assert.equal(pony.visible,false);
-  const at=(name:string)=>fig.group.getObjectByName(name)!.getWorldPosition(new T.Vector3());
-  assert.ok(at("ToesL").z>at("Hips").z,`${id}: Blick nach +Z`);
-  for(const name of ["Hoop_L","Hoop_R"]){
-    const geometry=(fig.group.getObjectByName(name) as T.Mesh).geometry;
-    geometry.computeBoundingBox();
-    assert.ok(Math.abs(geometry.boundingBox!.getSize(new T.Vector3()).y-.0646)<.0005,`${id}: Größe von ${name}`);
-  }
-  const ring=(fig.group.getObjectByName("NosePiercing_L") as T.Mesh).geometry;
-  ring.computeBoundingBox();
-  assert.ok(ring.boundingBox!.getCenter(new T.Vector3()).distanceTo(new T.Vector3(.01353,1.60934,.10414))<.0002,`${id}: Sitz des Nasenrings`);
-  for(const [key,value] of Object.entries(spec.face??{})){let set=false;fig.group.traverse(o=>{const m=o as T.Mesh,i=m.morphTargetDictionary?.[key];if(i!==undefined){assert.equal(m.morphTargetInfluences![i],value);set=true;}});assert.ok(set,`${id}: Gesichtsform ${key}`);}
-  const standHip=(fig.setLoop("idle"),fig.update(1),at("Hips").y);
-  const pose=()=>["Head","HandL","HandR","FootL","FootR"].map(at);
-  const idle=pose();
-  const moved=()=>pose().some((v,i)=>v.distanceTo(idle[i])>.06);
-  for(const {clip:state} of RIGGED_LOOPS){
-    const name=ownLoopClip("lab_mili_codex",state);
-    assert.ok(clips.has(name),`Mili: ${state} hat einen Clip`);
-    if(state==="idle")continue;
-    assert.notEqual(name,"idle");
-    fig.setLoop(state);fig.update(.24);
-    assert.ok(moved(),`Mili: ${state} unterscheidet sich vom Stand`);
-    if(state==="hang")for(const side of ["L","R"]){
-      const hand=at("Hand"+side).multiplyScalar(1.6/1.65);
-      assert.ok(Math.abs(hand.y-1.55)<.05&&Math.abs(hand.z-.35)<.045,`Mili: Hand ${side} an der Parcours-Kante`);
-    }
-    if(state==="air")assert.ok(Math.abs(at("Hips").y-standHip)<.04&&box().min.y>.06,"Luftpose zieht die Beine ohne zusätzlichen Hub an");
-    fig.setLoop("idle");fig.update(.3);
-  }
-  for(const state of [...RIGGED_SHOTS.map(a=>a.clip),"kiss"] as OneShot[]){
-    const clip=own.clips.find(c=>c.name===ownShotClip("lab_mili_codex",state));
-    assert.ok(clip&&clip.name!=="stand"&&clip.duration>.15,`Mili: Clip für ${state}`);
-    fig.play(state);
-    let distinct=false;
-    for(let i=1;i<=Math.ceil((clip.duration+.3)*60);i++){
-      fig.update(1/60);
-      if(i/60<clip.duration&&moved())distinct=true;
-      if(["jumpStart","land"].includes(state))assert.ok(at("Hips").y<standHip+.04,"Höhengewinn bleibt bei der Spielphysik");
-      if(state==="taunt"&&i===72){
-        assert.ok(at("UpperLegL").x<at("UpperLegR").x,"Mili dreht sich für den Hüftschwung um");
-        assert.ok(Math.abs(box().min.y)<.025,"Bodenkontakt beim Hüftschwung");
-        assert.ok(fig.group.getObjectByName("Head")!.getWorldDirection(new T.Vector3()).z>.5,"Blick über die Schulter");
-      }
-      if(state==="kiss"&&i===54){
-        assert.ok(head.morphTargetInfluences![head.morphTargetDictionary!.MouthPucker]>.7,"Handkuss spitzt die Lippen");
-        assert.ok(at("Middle3R").distanceTo(at("Head"))<.17,"Handkuss am Gesicht");
-      }
-      if(state==="kiss"&&i===80)for(const m of [head,lashes])assert.ok(m.morphTargetInfluences![m.morphTargetDictionary!.Blink_L]>.9,"Lid und Wimpern zwinkern zusammen");
-    }
-    assert.ok(distinct,`Mili: sichtbare Bewegung bei ${state}`);
-    assert.equal(fig.group.userData.animation,"idle",`Mili: ${state} endet`);
-  }
-  assert.equal(head.morphTargetInfluences![head.morphTargetDictionary!.Blink_L],0);
-  assert.equal(head.morphTargetInfluences![head.morphTargetDictionary!.MouthPucker],0);
-  let top=0;fig.setLoop("idle");fig.update(1);fig.play("jump");for(let i=0;i<40;i++){fig.update(1/30);top=Math.max(top,at("Hips").y);}
-  assert.ok(top>standHip+.1,`${id}: Sprung hebt die Hüfte`);
-  fig.dispose();
-}
-
 // Eigene Modelle (Wikinger Max und Entwürfe): eigene Clips, jeder Spielzustand auf einem vorhandenen Clip, Sprungteile ohne Hüfthub.
 const maxBones:string[]=[];
 for(const [id,spec] of Object.entries(FIGURE_SPECS)){
@@ -211,18 +102,14 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
     await checkSonnenschmied(id, spec.file);
     continue;
   }
-  if(spec.delivered){await checkDelivered(id,spec);continue;}
   const bytes=await readFile(new URL(`../public/models/${spec.file}.glb`,import.meta.url));
-  // Eigene Materialien in der Datei (hot Mili von Claude, auf Codex' Körper) oder feste Farbpalette als Textur daneben.
+  // Eigene Materialien in der Datei (The Hot Mili, auf Codex' Körper) oder feste Farbpalette als Textur daneben.
   if(!spec.textured)await access(new URL(`../public/models/tex/${spec.file}.png`,import.meta.url));
   await access(new URL(`../${spec.source.replace(/ --[a-z-]+$/,"")}`,import.meta.url));
   const gltf=await new GLTFLoader().parseAsync(spec.textured?withoutTextures(bytes):bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
   if(spec.textured){
-    const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString("utf8")) as {images?:unknown[];asset:{copyright?:string}};
+    const json=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString("utf8")) as {images?:unknown[]};
     assert.ok((json.images?.length??0)>0,`${id}: Texturen in der Datei`);
-    // Codex' Haar nach „Hazel Hair“ (CC BY 4.0) braucht den Urheber in der Datei und in der Galerie (Aufbau).
-    assert.match(json.asset.copyright??"",/Elvaerwyn \(CC BY\)/,`${id}: Haar-Urheber in der Datei`);
-    assert.match(spec.parts??"",/„Hazel Hair“ von Elvaerwyn \(CC BY 4\.0\)/,`${id}: Haar-Urheber in der Galerie`);
   }
   const clips=new Map(gltf.animations.map(c=>[c.name,c]));
   for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.entries(OWN_SHOTS).filter(([shot])=>shot!=="taunt").map(([,clip])=>clip),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
@@ -247,7 +134,7 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
   if(spec.textured)assert.ok(materials.size>5&&![...materials].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
   else assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
-  // Handytauglich: höchstens 45 000 sichtbare Dreiecke, bei wählbarem Aussehen (hot Mili: Kleidung, Gesicht, Frisur) in jeder Zusammenstellung.
+  // Handytauglich: höchstens 45 000 sichtbare Dreiecke, bei Aussehen, das Netze ein- und ausblendet, in jeder Zusammenstellung.
   // Gemalte Texturen (Gesichter der Entwürfe) weich gefiltert, Farbpaletten scharf.
   const outfits=looksOf(gltf.scene).filter(g=>g.options.some(o=>o.hide)).reduce((sets,g)=>sets.flatMap(s=>g.options.map(o=>({name:`${s.name} (${o.name})`,hidden:new Set([...s.hidden,...o.hide??[]])}))),[{name:"",hidden:new Set<string>()}]);
   for(const {name,hidden} of outfits){
@@ -361,51 +248,29 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   const gltf=await new GLTFLoader().parseAsync(withoutTextures(await readFile(new URL(`../public/models/lab/mili.glb`,import.meta.url))),"");
   const kit={own:{"lab/mili":texturedModel(gltf.scene,gltf.animations)}} as unknown as CharacterKit;
   checkMiliSprings("lab_mili",kit,gltf.scene);
-  // Aussehen (Galerie): Kleid oder Bikini, die Farben für beide, Gesicht, Frisur und Haarfarbe getrennt. Kleidung, Gesicht und Frisur blenden Netze ein und
-  // aus (der Schlitz des Kleids gehört zum Kleid); Farbe und Haar verschieben Texturen und färben Kopien der Materialien.
+  // Aussehen (Galerie): nur die Farbe des Kleids; sie verschiebt die Textur einer Kopie des Materials.
   {
-    const looks=looksOf(gltf.scene),group=(id:string)=>looks.find(g=>g.id===id)!;
-    assert.deepEqual(looks.map(g=>g.id),["kleidung","farbe","gesicht","frisur","haar"],"Mili: Aussehen");
-    assert.deepEqual(group("kleidung").options.map(o=>o.id),["kleid","bikini"]);assert.deepEqual(group("haar").options.map(o=>o.id),["braun","blond","honig"]);
-    assert.deepEqual(group("gesicht").options.map(o=>o.id),["foto","claude","codex"]);assert.deepEqual(group("frisur").options.map(o=>o.id),["bob","offen","zopf"]);
-    // Frei kombinierbar: kein Netz und kein Material gehört zu zwei Gruppen; jede Haarfarbe färbt jede Frisur an eigener Stelle.
-    const owners=new Map<string,string>();
-    for(const g of looks)for(const name of new Set(g.options.flatMap(o=>[...o.show??[],...o.hide??[],...Object.keys(o.maps??{}).map(m=>`Material ${m}`)]))){
-      assert.ok(!owners.has(name),`Mili: ${name} in ${owners.get(name)} und ${g.id}`);owners.set(name,g.id);
-      if(!name.startsWith("Material "))assert.ok(gltf.scene.getObjectByName(name),`Mili: Netz ${name}`);
-    }
-    for(const part of ["Waves","Fine hair","Ponytail","Bob"])assert.equal(new Set(group("haar").options.map(o=>String(o.maps?.[part]))).size,3,`Mili: ${part} in jeder Haarfarbe`);
-    const colours=group("farbe").options;
+    const looks=looksOf(gltf.scene);assert.deepEqual(looks.map(g=>g.id),["farbe"],"Mili: Aussehen");
+    const colours=looks[0].options;
     assert.ok(colours.length>=6&&colours.every(o=>/^#[0-9a-f]{6}$/.test(o.swatch??"")),"Mili: Farben mit Farbfeld");
     assert.equal(new Set(colours.map(o=>String(o.maps?.["Tangerine jersey"]))).size,colours.length,"Mili: jede Farbe an eigener Stelle der Textur");
-    for(const o of colours)assert.deepEqual(o.maps?.Bikini,o.maps?.["Tangerine jersey"],`Mili: Bikini in ${o.name} wie das Kleid`);
-    const fig=riggedFigure(kit,"lab_mili",0,0xff0000,1.65),visible=(name:string)=>fig.group.getObjectByName(name)!.visible;
-    const [dress,bikini]=group("kleidung").options;
-    assert.ok(dress.show!.includes("Slit")&&bikini.hide!.includes("Slit"),"Mili: Schlitz nur mit dem Kleid");
-    const wears=(option:typeof dress)=>option.show!.every(visible)&&!option.hide!.some(visible);
-    const [photoFace,claudeFace,codexFace]=group("gesicht").options,[bob,loose,pony]=group("frisur").options;
-    // Ohne Auswahl, also in jedem Spiel: Kleid, Gesicht und Bob nach dem Foto, braun.
-    assert.ok(wears(dress)&&wears(photoFace)&&wears(bob),"Mili: anfangs im Kleid, Gesicht und Bob nach dem Foto");
-    fig.setLook({kleidung:"bikini"});assert.ok(wears(bikini),"Mili: im Bikini");
-    const roots=()=>{let colour="";fig.group.traverse(o=>{const m=(o as T.Mesh).material as T.MeshStandardMaterial|undefined;if(m?.name==="Roots")colour=m.color.getHexString();});return colour;};
-    const brown=roots(),file=(()=>{let colour="";gltf.scene.traverse(o=>{const m=(o as T.Mesh).material as T.MeshStandardMaterial|undefined;if(m?.name==="Roots")colour=m.color.getHexString();});return colour;})();
-    fig.setLook({kleidung:"bikini",haar:"blond"});assert.notEqual(roots(),brown,"Mili: blonder Haaransatz");
-    assert.ok(bob.hide!.includes("Gold")&&[loose,pony].every(o=>o.show!.includes("Gold")),"Mili: Kreolen nur ohne Bob");
-    fig.setLook({gesicht:"codex"});assert.ok(wears(codexFace)&&wears(bob)&&wears(dress)&&roots()===brown,"Mili: nur das Gesicht gewechselt");
-    fig.setLook({gesicht:"claude",frisur:"zopf",haar:"honig"});assert.ok(wears(claudeFace)&&wears(pony),"Mili: Zopf zum Gesicht von Claude");
-    fig.setLook({frisur:"offen"});assert.ok(wears(photoFace)&&wears(loose),"Mili: offenes Haar zum Gesicht nach dem Foto");
-    fig.setLook({});assert.ok(wears(dress)&&wears(photoFace)&&wears(bob)&&roots()===brown,"Mili: zurück zum ersten Aussehen");
-    let shared=false;fig.group.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;gltf.scene.traverse(g=>{shared||=Boolean(m&&m.name==="Roots"&&(g as T.Mesh).material===m);});});
-    assert.ok(!shared&&file===brown,"Mili: Aussehen ändert nur die Figur, nicht die geladene Datei");
+    // Ein Gesicht, eine Frisur, ein Kleid: je Material ein Netz, alle immer zu sehen.
+    const meshes:string[]=[];gltf.scene.traverse(o=>{if(o instanceof T.Mesh)meshes.push((o.material as T.Material).name);});
+    assert.equal(new Set(meshes).size,meshes.length,"Mili: je Material ein Netz");
+    assert.deepEqual(meshes.filter(n=>/Skin \||Eyes|Bob|Waves|Ponytail|jersey/.test(n)).sort(),["Bob","Eyes (Foto)","Skin | warm rose (Foto)","Tangerine jersey"],"Mili: Gesicht, Bob und Kleid");
+    const fig=riggedFigure(kit,"lab_mili",0,0xff0000,1.65),dressOf=(root:T.Object3D)=>{let found:T.Material|undefined;root.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;if(m?.name==="Tangerine jersey")found=m;});return found;};
+    let hidden=false;fig.group.traverse(o=>{hidden||=(o as T.Mesh).isMesh&&!o.visible;});assert.ok(!hidden,"Mili: alle Netze zu sehen");
+    assert.ok(dressOf(fig.group)&&dressOf(fig.group)!==dressOf(gltf.scene),"Mili: Aussehen ändert nur die Figur, nicht die geladene Datei");
     fig.dispose();
   }
 }
 
 function checkMiliSprings(id:string,kit:CharacterKit,scene:T.Object3D){
   const swing=(bone:T.Bone,rest:T.Quaternion)=>bone.quaternion.angleTo(rest);
-  // Haut, Kleid und Bikini hängen gleich an den Brustknochen (sonst wackelt nur der Stoff): jeder stark mitschwingende
+  // Haut und Kleid hängen gleich an den Brustknochen (sonst wackelt nur der Stoff): jeder stark mitschwingende
   // Punkt des Stoffs wie die Haut darunter. Die Brust schwingt als Ganzes, statt sich zu verbiegen: im Umkreis von 4 cm
-  // um die Brustspitze hängt die Haut fast ganz am Brustknochen. Die Haut liegt in mehreren Netzen (unter dem Kleid nur beim Bikini).
+  // um die Brustspitze hängt die Haut fast ganz am Brustknochen. Haut ganz unter dem Kleid fehlt in der Datei: verglichen wird
+  // der Stoff, der auf Haut liegt (bis 12,5 mm), nicht mit Haut weiter daneben.
   const pointsOf=(material:string,bone:string)=>{
     const points:{x:number;y:number;z:number;w:number}[]=[];
     scene.traverse(o=>{
@@ -420,21 +285,21 @@ function checkMiliSprings(id:string,kit:CharacterKit,scene:T.Object3D){
     const skin=pointsOf("Satin and skin","Breast"+side),apex=skin.filter(q=>sign*q.x>.03&&sign*q.x<.17&&q.y>1.15&&q.y<1.42).reduce((a,q)=>q.z>a.z?q:a);
     const mound=skin.filter(q=>Math.hypot(q.x-apex.x,q.y-apex.y,q.z-apex.z)<.04),loosest=Math.min(...mound.map(q=>q.w));
     assert.ok(mound.length>20&&loosest>=.9,`${id}: Brust ${side} schwingt als Ganzes (${mound.length} Punkte, mindestens ${loosest.toFixed(2)})`);
-    for(const cloth of id==="lab_mili"?["Tangerine jersey","Bikini"]:["Tangerine jersey"]){
+    for(const cloth of ["Tangerine jersey"]){
       let compared=0;
       for(const q of pointsOf(cloth,"Breast"+side)){
         if(q.w<=.5)continue;
-        let near:typeof q|undefined,best=.025**2;
+        let near:typeof q|undefined,best=.0125**2;
         for(const s of skin){const d=(s.x-q.x)**2+(s.y-q.y)**2+(s.z-q.z)**2;if(d<best){best=d;near=s;}}
         if(!near)continue;compared++;
         assert.ok(Math.abs(q.w-near.w)<.25,`${id}: ${cloth} und Haut ${side} gleich am Brustknochen (${q.w.toFixed(2)} / ${near.w.toFixed(2)})`);
       }
-      assert.ok(compared>50,`${id}: ${cloth} über der Brust ${side} verglichen (${compared} Punkte)`);
+      assert.ok(compared>250,`${id}: ${cloth} über der Brust ${side} verglichen (${compared} Punkte)`);
     }
   }
   const dress=pointsOf("Tangerine jersey","Hips");
   const rear=Math.min(...dress.filter(p=>p.y>.8&&p.y<1).map(p=>p.z));
-  assert.ok(Math.abs(rear+.236)<.003,`${id}: Kontur des Kleids über der Hüfte`);
+  assert.ok(Math.abs(rear+.21)<.003,`${id}: Kontur des Kleids über der Hüfte`);
   const range=(reduce:boolean)=>{
     const media=(globalThis as {matchMedia?:unknown}).matchMedia;
     if(reduce)(globalThis as {matchMedia?:unknown}).matchMedia=(query:string)=>({matches:query.includes("reduce")});

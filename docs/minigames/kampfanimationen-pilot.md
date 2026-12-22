@@ -318,7 +318,7 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 - Kit-Figuren mit abweichenden Proportionen (Kiki Komet, Bolt, Glubschi, Rapper) verwenden dasselbe Paket.
 - TheGoldenSchmidt verwendet das Max-Paket. Die Vorschau schließt seine Fäuste über die Modellform `Fist_R`. Tuch- und Augenknochen bleiben unanimiert.
 - Die geschlossene Faust der Kit-Figuren stammt wie bisher aus `Punch_Cross`.
-- Die Mili-Entwürfe und die klassischen Figuren erhalten kein Kampfpaket.
+- Der Mili-Entwurf und die klassischen Figuren erhalten kein Kampfpaket.
 
 ## Dateien, Größen und Reproduktion
 

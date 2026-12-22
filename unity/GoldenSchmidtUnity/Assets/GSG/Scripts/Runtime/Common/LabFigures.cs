@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 namespace GSG
 {
     /// <summary>
-    /// Admin figures (hot Mili, docs/approved-character-design.md): not part of the build. The first figure that
+    /// Admin figures (The Hot Mili, docs/approved-character-design.md): not part of the build. The first figure that
     /// needs one loads the app's own file (public/models/lab/*.glb, next to the build on the same server) with
     /// glTFast, so every player keeps the small download and Unity always shows the app's current version.
     /// Materials become GSG/Toon (base map, alpha mask, two sides, vertex colours), clips stay in the file
@@ -32,8 +32,7 @@ namespace GSG
 
         public static readonly Spec[] Specs =
         {
-            new Spec { id = "lab_mili", file = "lab/mili" },
-            new Spec { id = "lab_mili_codex", file = "lab/mili_codex", face = new[] { ("Smile_L", 0.325f), ("Smile_R", 0.43f) } }
+            new Spec { id = "lab_mili", file = "lab/mili" }
         };
 
         public static bool Known(string id) => Array.Exists(Specs, s => s.id == id);
@@ -138,7 +137,7 @@ namespace GSG
             animation.cullingType = AnimationCullingType.AlwaysAnimate;
             var nodes = root.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
 
-            // The first option of each look (Mili: the dress, not the bikini); colours and maps start as in the file.
+            // The first option of each look (Mili: the dress in tangerine); colours and maps start as in the file.
             foreach (var look in doc.nodes.Where(n => n.extras?.looks != null).SelectMany(n => n.extras.looks))
             {
                 var first = look.options?.FirstOrDefault();
