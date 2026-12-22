@@ -1,5 +1,6 @@
 import * as T from "three";
 import { comet, crater, drops, randomFrom, type Drop, type Effect, type Fluid } from "./impactEffects";
+import type { PairContact } from "./pairFit";
 import type { FigureId } from "./riggedFigure";
 import { severHead } from "./severedHead";
 
@@ -12,6 +13,8 @@ export interface PairSpec {
   id: string; name: string; attacker: string; victim: string; note?: string;
   /** Between the fighters' starting points (m); hip height of the loser the depths in its path are meant for. */
   distance: number; hipHeight: number;
+  /** The winner's blows: his distance is set by them for every pair of bodies (pairFit.ts). */
+  contacts: PairContact[];
   /** ms: the ground breaks (again), the head comes off, the head is caught; the catching hand. */
   holes: number[]; headOff: number; headCaught: number; hand: "L" | "R";
 }

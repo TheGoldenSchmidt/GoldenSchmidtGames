@@ -2,9 +2,11 @@ import * as T from "three";
 import { SceneKit } from "./sceneKit";
 import { characterKit, riggedFigure, type FigureId } from "./riggedFigure";
 import { combatFile } from "./animationStyles";
+import { solveTrack, type Body, type SolvedTrack } from "./bodySolver";
 import { comboSpacing, type Hit, type Limb, type Spacing } from "./bodyContact";
 import { createFatality, createSlam, type PairSpec } from "./fatality";
 import type { Effect } from "./impactEffects";
+import { pairAim, pairFit, type PairContact } from "./pairFit";
 
 /**
  * Stage of the combat animation pilot (docs/minigames/kampfanimationen-pilot.md): the new clips
@@ -51,7 +53,7 @@ export interface PilotScene {
   effects?: { pair: PairSpec } | { slam: number };
 }
 export type PilotCamera = "side" | "mirror" | "angle" | "front";
-export interface PilotView { paused: boolean; speed: number; repeat: boolean; camera: PilotCamera; grid: boolean; effects: boolean }
+export interface PilotView { paused: boolean; speed: number; repeat: boolean; camera: PilotCamera; grid: boolean; effects: boolean; /** Bodies are solid: limbs stay out of the own and the other body (bodySolver.ts). */ solid: boolean }
 export type PilotLayout = "single" | "rows" | "cols";
 
 /** A segment of a baked sequence: `clip` from its time `from`, starting at `start` of the sequence and blending in over `blend`. */
@@ -185,9 +187,13 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
   const grid = new T.GridHelper(4, 16, 0x24412b, 0x3f6b3f);
   grid.position.y = .003; (grid.material as T.Material).transparent = true; (grid.material as T.Material).opacity = .7; kit.scene.add(grid);
 
-  const figures = new Map<string, { figure: ReturnType<typeof riggedFigure>; clip?: T.AnimationClip }>();
+  const figures = new Map<string, { figure: ReturnType<typeof riggedFigure>; clip?: T.AnimationClip; body?: Body }>();
   let scene: PilotScene | undefined, time = 0, last = performance.now(), frame = 0, sent = 0, ended = false, layout: PilotLayout = "single";
   let spacing: Spacing | undefined, effect: Effect | undefined, posed = 0, sink = 1;
+  /** Way of the first figure of a pair, or of a combo's target (m), so that this pair of bodies fits; `raw`: the clips alone, while something is measured on them. */
+  let fit: ((t: number) => number) | undefined, raw = false;
+  /** Two figures on one spot are solved together, over the whole scene; one alone solves its clip itself. */
+  let solved: SolvedTrack | undefined;
   const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const PATH_FPS = 30, at = (path: NonNullable<PilotFigure["path"]>, t: number, k: number) => {
     const f = Math.min(path.length - 1, Math.max(0, t * PATH_FPS)), i = Math.floor(f), a = path[i][k], b = path[Math.min(path.length - 1, i + 1)][k];
@@ -195,9 +201,12 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
   };
   const keyOf = (f: PilotFigure) => `${f.pane ?? 0}/${f.id}/${f.color}`;
 
-  /** Samples every figure at the timeline position `t`; the combo target stands where the spacing puts it. Cloth swings on while time runs forward. */
+  /**
+   * Samples every figure at the timeline position `t`; the combo target stands where the spacing puts it. Then arms and
+   * legs leave the bodies they stand in, and cloth swings on while time runs forward.
+   */
   function pose(t = time) {
-    const passed = t - posed, dt = passed > 0 && passed < .1 ? passed : 0;
+    const passed = t - posed, dt = passed > 0 && passed < .1 ? passed : 0, shown = (scene?.figures ?? []).flatMap(f => figures.get(keyOf(f)) ?? []);
     posed = t;
     scene?.figures.forEach((f, i) => {
       const entry = figures.get(keyOf(f));
@@ -206,12 +215,16 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       const local = f.loop ? own % d : Math.min(own, d), group = entry.figure.group;
       if (f.path) {
         const up = at(f.path, local, 1);
-        group.position.set(0, up < 0 ? up * sink : up, (f.z ?? 0) + (f.facing ?? 1) * at(f.path, local, 0));
+        group.position.set(0, up < 0 ? up * sink : up, (f.z ?? 0) + (f.facing ?? 1) * at(f.path, local, 0) + (i === 0 && fit ? fit(t) : 0));
       }
-      entry.figure.update(dt, Math.min(local, d - 1e-4) / d);
-      if (spacing && i === scene!.spacing!.target) entry.figure.group.position.z = spacing.target(t);
-      if (spacing && i === scene!.spacing!.attacker) entry.figure.group.position.z = spacing.attacker(t);
+      entry.figure.pose(dt, Math.min(local, d - 1e-4) / d);
+      if (spacing && i === scene!.spacing!.target) group.position.z = spacing.target(t) + (fit ? fit(t) : 0);
+      if (spacing && i === scene!.spacing!.attacker) group.position.z = spacing.attacker(t);
     });
+    const effects = scene?.effects;
+    if (effects && "pair" in effects && read().effects) { const gone = shown[1]?.body?.gone; if (t >= effects.pair.headOff / 1000) gone?.add("head"); else gone?.delete("head"); }
+    if (!raw) { if (solved) solved.apply(t); else for (const e of shown) e.figure.free(); }
+    for (const e of shown) e.figure.settle(dt);
   }
   /** Measures the combo target's spacing on the figures as shown; without it the target keeps its `z`. */
   function space(next: PilotScene) {
@@ -219,22 +232,37 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     const plan = next.spacing, attacker = plan && figures.get(keyOf(next.figures[plan.attacker])), target = plan && figures.get(keyOf(next.figures[plan.target]));
     if (!plan || !attacker || !target) return;
     target.figure.group.position.z = 0; attacker.figure.group.position.z = 0;
-    spacing = comboSpacing(plan.hits, t => pose(t), attacker.figure.group, target.figure.group, FIGURE_HEIGHT);
+    raw = true; spacing = comboSpacing(plan.hits, t => pose(t), attacker.figure.group, target.figure.group, FIGURE_HEIGHT); raw = false;
     if (!spacing) target.figure.group.position.z = next.figures[plan.target].z ?? 0;
+    // The blows set the distance; where trunks would still meet, the target gives way.
+    if (attacker.body && target.body) { const away = fitted(target.body, attacker.body, new T.Vector3(0, 0, -1), next.length, []); fit = t => -away(t); together(next); }
   }
   /** Effects of a special attack or a fatality, measured on the figures as shown. */
   function dress(next: PilotScene) {
-    sink = 1;
     const of = (i: number) => figures.get(keyOf(next.figures[i]))?.figure.group, sample = (t: number) => { pose(t); kit.scene.updateMatrixWorld(true); };
     if (!next.effects) return;
-    if ("slam" in next.effects) { const own = of(next.figures.length - 1); if (own) effect = createSlam(kit.scene, own, next.effects.slam, sample, calm); return; }
+    if ("slam" in next.effects) { const own = of(next.figures.length - 1); if (own && read().effects) effect = createSlam(kit.scene, own, next.effects.slam, sample, calm); return; }
     const spec = next.effects.pair, attacker = of(0), victim = of(1);
     if (!attacker || !victim) return;
     // Depths in the loser's path are meant for one hip height; other legs sink as far in proportion.
-    sample((spec.holes.at(-1)! + 200) / 1000);
+    raw = true; sample((spec.holes.at(-1)! + 200) / 1000); raw = false;
     const hips = victim.getObjectByName("Hips") ?? victim.getObjectByName("pelvis");
     if (hips) sink = (hips.getWorldPosition(new T.Vector3()).y - victim.position.y) / spec.hipHeight;
-    effect = createFatality(kit.scene, attacker, { group: victim, id: next.figures[1].id }, spec, sample, calm);
+    // The clips are drawn for one pair of bodies: this one stands where its own blows land and its trunks stay apart.
+    const [a, b] = [0, 1].map(i => figures.get(keyOf(next.figures[i]))?.body);
+    if (a && b) { fit = fitted(a, b, new T.Vector3(0, 0, 1), next.length, spec.contacts); together(next, pairAim(a, b, spec.contacts)); }
+    if (read().effects) effect = createFatality(kit.scene, attacker, { group: victim, id: next.figures[1].id }, spec, sample, calm);
+  }
+  /** Solves the scene of two figures as one. */
+  function together(next: PilotScene, aim?: (t: number) => void) {
+    const bodies = next.figures.flatMap(f => figures.get(keyOf(f))?.body ?? []); if (bodies.length < 2) return;
+    raw = true; solved = solveTrack(bodies, next.length, false, t => pose(t), aim); raw = false;
+  }
+  /** Way of `a` along `axis` over the scene (pairFit.ts), measured on the clips alone. */
+  function fitted(a: Body, b: Body, axis: T.Vector3, length: number, contacts: readonly PairContact[]) {
+    raw = true; let shift = 0; fit = () => shift * axis.z;
+    const found = pairFit(a, b, axis, length, contacts, (t, by) => { shift = by; pose(t); a.read(); b.read(); });
+    raw = false; fit = undefined; return found.at;
   }
   function report(force = false) {
     const now = performance.now();
@@ -316,9 +344,10 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
         entry.figure.group.position.set(0, 0, f.z ?? 0);
         entry.figure.group.rotation.y = f.facing === -1 ? Math.PI : 0;
       }
-      scene = next; time = 0; ended = false;
+      for (const f of next.figures) { const entry = figures.get(keyOf(f))!; entry.body = entry.figure.setSolid(read().solid); }
+      scene = next; time = 0; ended = false; sink = 1; fit = undefined; solved = undefined;
       space(next);
-      if (read().effects) {
+      if (next.effects) {
         for (const entry of figures.values()) entry.figure.group.userData.measuring = true;
         dress(next);
         for (const entry of figures.values()) entry.figure.group.userData.measuring = false;

@@ -4,6 +4,7 @@ import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "t
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ADMIN_CHARACTERS, isAdminCharacter, isRiggedCharacter, RIGGED_CHARACTERS, type RiggedCharacterId } from "../../shared/characters";
+import { Body as SolidBody, solveTrack, type SolvedTrack } from "./bodySolver";
 import { clothChains } from "./clothChains";
 import { clothing, clothSurface, type Garment } from "./garments";
 
@@ -310,6 +311,12 @@ export interface RiggedFigure {
   stopShot(): void;
   /** Optionally sample the active external clip at a normalized phase of the game action. */
   update(dt: number, phase?: number): void;
+  /** Keeps arms and legs of previewed clips out of the own body from now on (bodySolver.ts); measures the body the first time. */
+  setSolid(on: boolean): SolidBody | undefined;
+  /** The parts of `update`, for scenes that solve several figures together: the clip's pose, the limbs out of the body, then everything that hangs on it. */
+  pose(dt: number, phase?: number): void;
+  free(): void;
+  settle(dt: number): void;
   /** Shows the chosen looks of an own model that brings some (`looksOf`); others ignore it. */
   setLook(choice: LookChoice): void;
   dispose(): void;
@@ -502,7 +509,13 @@ function outline(mesh: T.SkinnedMesh, width: number, wide?: Outfit) {
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { gWide, gaOn });
     shader.vertexShader = (garments ? "attribute vec4 _ga;\nuniform vec4 gWide;\nuniform vec4 gaOn;\n" : "") + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-      transformed += normalize(objectNormal) * (${width.toFixed(4)}${garments ? " + dot(_ga * gaOn, gWide)" : ""});`);
+      // Basic materials only have \`objectNormal\` with bones; a part cut off the body (severedHead.ts) has none.
+      #ifdef USE_SKINNING
+        vec3 outward = objectNormal;
+      #else
+        vec3 outward = normal;
+      #endif
+      transformed += normalize(outward) * (${width.toFixed(4)}${garments ? " + dot(_ga * gaOn, gWide)" : ""});`);
   };
   material.customProgramCacheKey = () => `rigged-outline-${garments}-${width}`;
   hull.material = material; hull.castShadow = false; hull.frustumCulled = false;
@@ -921,7 +934,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   // Game state → action: by name, for own models via their nearest clip; what is missing stands.
   const loopAction = (state: LoopState) => actions.get(mapped ? ownLoopClip(id, state) : state) ?? actions.get("idle")!;
   const shotAction = (name: OneShot) => actions.get(mapped ? ownShotClip(id, name) ?? STAND.clip : name) ?? (own ? actions.get(STAND.clip) : undefined);
-  let previewClip: T.AnimationClip | undefined;
+  let previewClip: T.AnimationClip | undefined, body: SolidBody | undefined, measured: SolidBody | undefined, solved: SolvedTrack | undefined;
   let loop: LoopState = "idle", shot: T.AnimationAction | undefined;
   // The running state (one-shot before loop), for tests and data attributes.
   const mark = (name?: OneShot) => { group.userData.animation = name ?? loop; };
@@ -949,6 +962,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
     group, height,
     // The gallery and platform fighter drive the same external clips.
     preview(clip) {
+      body?.restore(); solved = undefined;
       mixer.stopAllAction();
       if (previewClip) mixer.uncacheAction(previewClip);
       previewClip = !own && Math.abs(pelvis - 1) >= 1e-3 ? scaleHips(clip, pelvis) : clip;
@@ -985,17 +999,34 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
       fadeTo(loopAction(loop), ended); mark();
     },
     // Body animations explain actions (running, being hit), so they also run with reduced motion.
-    update(dt, phase) {
+    update(dt, phase) { this.pose(dt, phase); this.free(); this.settle(dt); },
+    free() {
+      if (!body || !previewClip) return;
+      const clip = previewClip, action = mixer.clipAction(clip), now = action.time;
+      if (!solved) { solved = solveTrack([body], clip.duration, loops(clip), t => { action.time = Math.min(t, clip.duration - 1e-4); mixer.update(0); }); action.time = now; mixer.update(0); }
+      solved.apply(now);
+    },
+    pose(dt, phase) {
+      // The solver's turns come off first: the mixer writes only what the clip changes.
+      body?.restore();
       if (previewClip && phase !== undefined) {
         mixer.clipAction(previewClip).time = phase * previewClip.duration;
         mixer.update(0);
       } else mixer.update(dt);
-      follow?.(); springs?.(dt); cloth?.(dt);
+    },
+    settle(dt) { follow?.(); springs?.(dt); cloth?.(dt); },
+    setSolid(on) {
+      body?.restore();
+      body = on ? measured ??= SolidBody.of(group, height) : undefined; if (!on) solved = undefined;
+      return body;
     },
     setLook(choice) { look?.(choice); },
     dispose() { mixer.stopAllAction(); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); }
   };
 }
+
+/** A clip that ends where it starts runs in circles. */
+const loops = (clip: T.AnimationClip) => clip.tracks.every(t => { const n = t.getValueSize(), v = t.values; for (let i = 0; i < n; i++) if (Math.abs(v[i] - v[v.length - n + i]) > 1e-3) return false; return true; });
 
 /** Names for tests and data attributes. */
 export const riggedName = (id: RiggedCharacterId) => RIGGED_CHARACTERS.find(c => c.id === id)?.name ?? id;

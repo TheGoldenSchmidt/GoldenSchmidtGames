@@ -108,9 +108,9 @@ const GUARD_TURNED = { ...GUARD, "Hips.r": [360 + GUARD["Hips.r"][0], GUARD["Hip
 // winds up and drives the head off with a full swing, watches it fly, turns to the audience and
 // catches it as a trophy.
 const nsLoad = { ...ucCoil, "Head.r": [-10, 46, -8] };
-const nsGut = { ...GUARD, "Hips.p": [.05, -.17, .13], "Hips.r": [2, 34, 0], "Spine.r": [14, 18, -4], "Chest.r": [2, 6, -2], "Head.r": [2, -48, 4], kneeOut: 18, "ShoulderR.r": [0, 14, -8],
-  ...rear(-.16, { heel: .09, yaw: 18 }), ...L(40, 118, 66, 30), ...R(50, 34, 88, -26) };
-const nsLift = { ...nsGut, "Hips.p": [.055, -.1, .14], "Hips.r": [-2, 38, 0], "Spine.r": [6, 20, -5], ...lead(.185, { heel: .03 }), ...rear(-.14, { heel: .12, yaw: 20 }), ...R(60, 40, 88, -28) };
+const nsGut = { ...GUARD, "Hips.p": [.09, -.27, .12], "Hips.r": [2, 38, -4], "Spine.r": [8, 24, -12], "Chest.r": [0, 8, -4], "Head.r": [6, -62, 6], kneeOut: 24, "ShoulderR.r": [0, 16, -4],
+  ...rear(-.18, { heel: .09, yaw: 18 }), ...L(30, 118, 66, 26), ...R(40, 30, 92, -104) };
+const nsLift = { ...nsGut, "Hips.p": [.09, -.17, .13], "Hips.r": [-2, 42, -4], "Spine.r": [2, 26, -11], ...lead(.185, { heel: .03 }), ...rear(-.16, { heel: .12, yaw: 20 }), ...R(56, 38, 92, -100) };
 const nsAway = { ...GUARD, "Hips.p": [0, -.13, -.02], "Hips.r": [0, 0, 0], "Spine.r": [6, 0, 0], "Head.r": [6, 0, 0], ...L(52, 70, 70, 20), ...R(40, 74, 72, 24) };
 const nsGather = { ...GUARD, "Hips.p": [0, -.2, -.05], "Hips.r": [4, 0, 0], "Spine.r": [18, 0, 0], "Head.r": [-12, 0, 0], kneeOut: 22, ...hammer(44, 20, 106) };
 const nsCrown = { ...GUARD, "Hips.p": [0, .034, .0], "Hips.r": [-6, 0, 0], "Spine.r": [-14, 0, 0], "Chest.r": [-9, 0, 0], "Head.r": [14, 0, 0], kneeOut: 12, ...lead(.185, { heel: .085, pitch: onBall(.08) }), ...rear(-.2, { heel: .107, pitch: onBall(.1), yaw: -10 }), ...L(211, 45, 100, 3), ...R(219, 42, 100, 0) };
@@ -119,12 +119,12 @@ const nsRaise = { ...nsCrown, "Hips.p": [0, -.09, -.02], "Spine.r": [0, 0, 0], "
 const nsDrop = { ...nsCrown, "Hips.p": [0, .02, .03], "Hips.r": [-1, 0, 0], "Spine.r": [-6, 0, 0], "Chest.r": [-5, 0, 0], "Head.r": [6, 0, 0], ...L(159, 19, 121, -49), ...R(136, 45, 84, 25) };
 const nsOver = { ...nsCrown, "Hips.p": [0, -.03, -.01], "Spine.r": [-7, 0, 0], "Chest.r": [-6, 0, 0], "Head.r": [4, 0, 0], ...L(217, 36, 100, 3), ...R(219, 42, 100, 0) };
 const nsHang = { ...nsCrown, "Hips.p": [0, .045, -.015], "Spine.r": [-18, 0, 0], "Chest.r": [-12, 0, 0], "Head.r": [19, 0, 0], ...L(215, 49, 99, 5), ...R(227, 38, 98, -1) };
-const nsStrike1 = { ...GUARD, "Hips.p": [0, .0, .08], "Hips.r": [4, 0, 0], "Spine.r": [4, 0, 0], "Chest.r": [2, 0, 0], "Head.r": [10, 0, 0], kneeOut: 12, ...lead(.185, { heel: .06 }), ...rear(-.2, { heel: .08, yaw: -8 }), ...hammer(122, 4) };
-const nsPress1 = { ...GUARD, "Hips.p": [.02, -.2, .09], "Hips.r": [8, 0, 0], "Spine.r": [20, 0, 0], "Chest.r": [6, 0, 0], "Head.r": [-4, 0, 0], kneeOut: 24, ...rear(-.2, { heel: .06, yaw: -8 }), ...hammer(128, 6) };
-const nsRest1 = { ...nsPress1, "Hips.p": [.02, -.18, .07], "Spine.r": [17, 0, 0], ...hammer(126, 16) };
-const nsStrike2 = { ...GUARD, "Hips.p": [.02, -.1, .1], "Hips.r": [8, 0, 0], "Spine.r": [16, 0, 0], "Chest.r": [6, 0, 0], "Head.r": [0, 0, 0], kneeOut: 20, ...lead(.185, { heel: .04 }), ...rear(-.2, { heel: .08, yaw: -8 }), ...hammer(125, 4) };
-const nsPress2 = { ...GUARD, "Hips.p": [.02, -.43, .08], "Hips.r": [12, 0, 0], "Spine.r": [30, 0, 0], "Chest.r": [8, 0, 0], "Head.r": [-16, 0, 0], kneeOut: 30, ...rear(-.24, { heel: .1, yaw: -6 }), ...hammer(114, 34) };
-const nsRest2 = { ...nsPress2, "Hips.p": [.02, -.4, .06], "Spine.r": [27, 0, 0], "Head.r": [-10, 0, 0], ...hammer(112, 44) };
+const nsStrike1 = { ...GUARD, "Hips.p": [0, .0, .06], "Hips.r": [4, 0, 0], "Spine.r": [8, 0, 0], "Chest.r": [2, 0, 0], "Head.r": [12, 0, 0], ...legL(8, 4, 34, 30), ...legR(-10, 4, 40, 34), ...hammer(122, 4) };
+const nsPress1 = { ...GUARD, "Hips.p": [.02, -.1, .06], "Hips.r": [4, 0, 0], "Spine.r": [12, 0, 0], "Chest.r": [3, 0, 0], "Head.r": [8, 0, 0], kneeOut: 22, ...rear(-.2, { heel: .06, yaw: -8 }), ...hammer(124, 4) };
+const nsRest1 = { ...nsPress1, "Hips.p": [.02, -.09, .05], "Spine.r": [10, 0, 0], ...hammer(124, 10) };
+const nsStrike2 = { ...GUARD, "Hips.p": [.02, -.13, .07], "Hips.r": [4, 0, 0], "Spine.r": [10, 0, 0], "Chest.r": [2, 0, 0], "Head.r": [8, 0, 0], kneeOut: 18, ...lead(.185, { heel: .05 }), ...rear(-.2, { heel: .09, yaw: -8 }), ...hammer(119, 4) };
+const nsPress2 = { ...GUARD, "Hips.p": [.02, -.4, .03], "Hips.r": [6, 0, 0], "Spine.r": [18, 0, 0], "Chest.r": [4, 0, 0], "Head.r": [2, 0, 0], kneeOut: 34, ...rear(-.24, { heel: .1, yaw: -6 }), ...hammer(124, 5) };
+const nsRest2 = { ...nsPress2, "Hips.p": [.02, -.38, .02], "Spine.r": [16, 0, 0], "Head.r": [2, 0, 0], ...hammer(124, 12) };
 // One step back: rear foot, then lead foot leave the floor.
 const nsStep = { ...GUARD, "Hips.p": [.02, -.2, -.02], "Hips.r": [4, -4, 0], "Spine.r": [14, 0, 0], "Head.r": [2, 4, 0], kneeOut: 20, ...lead(.2, { heel: .03 }), ...rear(-.24, { up: .07, pitch: 20 }), ...L(50, 60, 80, 14), ...R(46, 64, 80, 16) };
 const nsStep2 = { ...GUARD, "Hips.p": [-.01, -.12, -.02], "Hips.r": [2, -8, 0], "Spine.r": [4, -2, 0], "Head.r": [10, 8, 0], kneeOut: 16, ...lead(.2, { up: .06, pitch: -4 }), ...L(36, 48, 76, 12), ...R(32, 52, 74, 10) };
@@ -152,9 +152,11 @@ const nsTrophy = { ...nsReach, "Hips.p": [0, -.05, 0], "Hips.r": [0, -76, 0], "S
 const nsProud = { ...nsTrophy, "Hips.p": [0, -.06, 0], "Spine.r": [-7, -8, 3], "Head.r": [-10, -8, -4] };
 
 // The loser. `sink` in the path is the depth in the floor, so the legs hang straight below it.
-const nvFold = { ...GUARD, "Hips.p": [0, -.04, -.18], "Hips.r": [14, -4, 0], "Spine.r": [38, 0, 0], "Chest.r": [14, 0, 0], "Head.r": [10, 4, 0], kneeOut: 14, ...lead(.2, { heel: .05 }), ...rear(-.18, { heel: .09 }), ...L(74, 26, 72, 4), ...R(70, 30, 72, 6) };
-const nvHung = { ...nvFold, "Hips.p": [0, -.02, -.22], "Spine.r": [44, 0, 0], "Chest.r": [16, 0, 0], "Head.r": [26, 6, 0], ...lead(.2, { heel: .08 }), ...rear(-.18, { heel: .12 }), ...L(66, 18, 74, 6), ...R(62, 20, 74, 8) };
-const nvStagger = { ...DIZZY, "Hips.p": [.02, -.18, -.08], "Hips.r": [10, -4, -4], "Spine.r": [38, 0, -4], "Chest.r": [10, 0, 0], "Head.r": [20, 4, -8], kneeOut: 22, ...L(18, 106, 79, 31), ...R(16, 91, 81, 28) };
+const nvFold = { ...GUARD, "Hips.p": [0, -.04, -.2], "Hips.r": [10, -4, 0], "Spine.r": [24, 0, -8], "Chest.r": [8, 0, -4], "Head.r": [18, -4, -10], kneeOut: 14, ...lead(.2, { heel: .05 }), ...rear(-.18, { heel: .09 }), ...L(70, 24, 60, -14), ...R(66, 28, 60, -12) };
+/** Still upright when the fist arrives, the arms no longer in its way. */
+const nvOpen = { ...DIZZY, "Spine.r": [10, -4, -4], "Head.r": [10, 8, -10], ...L(0, 48, 58, 4), ...R(-2, 52, 58, 6) };
+const nvHung = { ...nvFold, "Hips.p": [0, -.02, -.24], "Spine.r": [28, 0, -9], "Chest.r": [10, 0, -4], "Head.r": [28, -6, -12], ...lead(.2, { heel: .08 }), ...rear(-.18, { heel: .12 }), ...L(62, 16, 60, -12), ...R(58, 18, 60, -10) };
+const nvStagger = { ...DIZZY, "Hips.p": [.02, -.18, -.12], "Hips.r": [6, -4, -4], "Spine.r": [26, 0, -8], "Chest.r": [6, 0, 0], "Head.r": [20, 4, -10], kneeOut: 22, ...L(18, 106, 79, 31), ...R(16, 91, 81, 28) };
 const nvLookUp = { ...DIZZY, "Hips.p": [0, -.1, -.03], "Hips.r": [2, -4, 2], "Spine.r": [6, 0, 2], "Chest.r": [-2, 0, 0], "Head.r": [-26, 4, 6], kneeOut: 18, ...L(24, 60, 70, 8), ...R(20, 64, 70, 8) };
 /** Straight as a nail: legs together, arms pressed to the body. */
 const nail = { ...GUARD, "Hips.p": [0, 0, 0], "Hips.r": [0, 0, 0], "Spine.r": [2, 0, 0], "Chest.r": [0, 0, 0], ...legL(0, -1, 0, 30), ...legR(0, -1, 0, 30) };
@@ -201,15 +203,15 @@ export const STAGE4 = [
       [31 * F, nsDrop, "in"], [32 * F, nsStrike1, "linear"], [34 * F, nsPress1, "out"], [39 * F, nsRest1, "inout"], [43 * F, nsRaise, "in"], [44 * F, nsOver, "linear"], [46 * F, nsCrown, "out"], [50 * F, nsHang, "out"], [51 * F, nsDrop, "in"], [52 * F, nsStrike2, "linear"], [54 * F, nsPress2, "out"], [59 * F, nsRest2, "inout"], [62 * F, nsStep, "inout"], [65 * F, nsStep2, "inout"],
       [68 * F, nsStand, "inout"], [73 * F, nsMeasure, "inout"], [76 * F, nsTap, "inout"], [79 * F, nsMeasure, "inout"], [84 * F, nsBack1, "inout"], [90 * F, nsBack2, "inout"], [95 * F, nsBack3, "out"], [97 * F, nsDown, "in"], [99 * F, nsClub, "strike"],
       [101 * F, nsFollow, "linear"], [104 * F, nsFinish, "out"], [112 * F, nsWatch, "inout"], [118 * F, nsTurn, "inout"], [123 * F, nsReach, "inout"], [127 * F, nsCatch, "brake"], [132 * F, nsTrophy, "settle"], [138 * F, nsProud, "inout"]],
-    path: [[0, -.42, 0], [2 * F, -.42, 0], [8 * F, 0, 0, "inout"], [18 * F, 0, 0], [24 * F, -.08, 0, "inout"], [26 * F, -.08, 0], [30 * F, -.07, .17, "out"], [32 * F, -.06, .12, "in"], [34 * F, -.06, 0, "in"], [45 * F, -.06, 0], [49 * F, -.06, .22, "out"], [52 * F, -.05, .05, "in"], [53 * F, -.05, 0, "linear"], [60 * F, -.05, 0], [66 * F, -.06, 0, "inout"], [70 * F, -.02, 0, "inout"], [138 * F, -.02, 0]],
+    path: [[0, -.52, 0], [2 * F, -.52, 0], [8 * F, -.18, 0, "inout"], [14 * F, -.18, 0], [22 * F, -.2, 0, "inout"], [26 * F, -.14, 0, "inout"], [30 * F, -.06, .32, "out"], [32 * F, 0, .27, "in"], [34 * F, 0, 0, "in"], [45 * F, 0, 0], [49 * F, -.02, .26, "out"], [52 * F, 0, .08, "in"], [53 * F, 0, 0, "linear"], [60 * F, 0, 0], [66 * F, -.2, 0, "inout"], [70 * F, -.22, 0, "inout"], [80 * F, -.22, 0], [92 * F, -.06, 0, "inout"], [138 * F, -.02, 0]],
     markers: { contact: [8 * F, 32 * F, 52 * F, 99 * F], peak: 104 * F, recovery: 127 * F }, chain: { out: 138 * F, in: 0 },
     note: "Zu zweit mit nailVictim; der Kopf löst sich beim vierten Kontakt und landet in der Hand." },
   { id: "nailVictim", name: "Nägel mit Köpfen, Verlierer", category: "Fatality", status: "neu", old: null, start: "DIZZY", end: "NAILED",
-    keys: [[0, DIZZY], [7 * F, { ...DIZZY, "Spine.r": [16, -4, -4], "Head.r": [18, 10, -12] }, "inout"], [8 * F, nvFold, "linear"], [11 * F, nvHung, "out"], [17 * F, nvStagger, "inout"], [25 * F, nvLookUp, "inout"], [31 * F, nvLookUp, "linear"],
+    keys: [[0, DIZZY], [6 * F, nvOpen, "inout"], [8 * F, nvOpen, "linear"], [10 * F, nvFold, "linear"], [12 * F, nvHung, "out"], [18 * F, nvStagger, "inout"], [25 * F, nvLookUp, "inout"], [31 * F, nvLookUp, "linear"],
       [32 * F, nvHit1, "linear"], [34 * F, nvHit1, "linear"], [37 * F, nvStuck1, "settle"], [42 * F, nvReel1, "inout"], [48 * F, nvPlead, "inout"], [51 * F, nvPlead, "linear"], [52 * F, nvHit2, "linear"], [54 * F, nvHit2, "linear"], [58 * F, nvStuck2, "settle"],
       [64 * F, nvRoll(22, 16, 8)], [70 * F, nvRoll(-8, 20, 0)], [75 * F, nvPush, "inout"], [80 * F, nvRoll(10, -14, -6), "in"], [86 * F, nvPush, "inout"], [91 * F, nvRoll(14, 10, 4), "in"], [99 * F, nvRoll(-14, 0, 0), "inout"],
       [100 * F, nvOff, "linear"], [102 * F, { ...nvOff, "Spine.r": [-24, -16, 10] }, "out"], [108 * F, nvSway, "inout"], [113 * F, nvSway2, "inout"], [120 * F, nvFall, "in"], [122 * F, nvBounce, "out"], [125 * F, nvFall, "in"], [138 * F, nvFall, "linear"]],
-    path: [[0, 0, 0], [7 * F, 0, 0], [11 * F, -.08, .05, "out"], [15 * F, -.08, 0, "in"], [18 * F, -.08, 0], [26 * F, 0, 0, "inout"], [32 * F, 0, 0], [34 * F, 0, -.44, "out"], [52 * F, 0, -.44], [54 * F, 0, -.86, "out"], [138 * F, 0, -.86]],
+    path: [[0, 0, 0], [8 * F, 0, 0], [12 * F, -.16, .08, "out"], [16 * F, -.2, 0, "in"], [20 * F, -.18, 0], [27 * F, 0, 0, "inout"], [32 * F, 0, 0], [34 * F, 0, -.44, "out"], [52 * F, 0, -.44], [54 * F, 0, -.86, "out"], [138 * F, 0, -.86]],
     markers: { contact: [8 * F, 32 * F, 52 * F, 99 * F], ground: 120 * F }, chain: { out: 138 * F, in: 0 },
     note: "Beginnt benommen; path versenkt die Figur knietief, dann hüfttief im Boden." }
 ];
@@ -228,5 +230,6 @@ export const SEQUENCES = [
 
 /** Scenes for two figures: both clips run on one clock; metres at a figure height of 1.65 m. */
 export const PAIRS = [
-  { id: "nail", name: "Nägel mit Köpfen", attacker: "nailStrike", victim: "nailVictim", distance: .66, hipHeight: .83, holes: [32 * F, 52 * F], headOff: 99 * F, headCaught: 126 * F, hand: "R" }
+  { id: "nail", name: "Nägel mit Köpfen", attacker: "nailStrike", victim: "nailVictim", distance: .66, hipHeight: .83, holes: [32 * F, 52 * F], headOff: 99 * F, headCaught: 126 * F, hand: "R",
+    contacts: [[8 * F, "R", "torso", "touch"], [32 * F, "both", "head", "over", true], [52 * F, "both", "head", "over", true], [99 * F, "both", "head", "over"]] }
 ];

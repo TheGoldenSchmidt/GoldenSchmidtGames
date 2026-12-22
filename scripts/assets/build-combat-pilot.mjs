@@ -110,7 +110,7 @@ if (!only) {
     }),
     combos: S.combos,
     ...(S.support.length ? { support: S.support } : {}),
-    ...(S.pairs ? { pairs: S.pairs.map(p => ({ ...p, holes: p.holes.map(ms), headOff: ms(p.headOff), headCaught: ms(p.headCaught) })) } : {})
+    ...(S.pairs ? { pairs: S.pairs.map(p => ({ ...p, holes: p.holes.map(ms), headOff: ms(p.headOff), headCaught: ms(p.headCaught), contacts: p.contacts.map(([t, hands, part, how, rest]) => ({ ms: ms(t), hands, part, how, ...(rest ? { rest } : {}) })) })) } : {})
   };
   // Paths stay one line per clip.
   const text = JSON.stringify(catalogue, null, 2).replace(/"path": \[[^"]*?\n {6}\]/g, block => block.replace(/\s+/g, " "));

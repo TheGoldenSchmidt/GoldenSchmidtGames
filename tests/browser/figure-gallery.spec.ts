@@ -570,6 +570,12 @@ test("Kampf-Pilot Stufe 4: zweite Fassungen gegen Stufe 1, Spezialattacke, Fatal
   await button(/^Meteorhammer/).tap();
   await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:meteorHammer$/);
   await expect(button("Effekte")).toHaveAttribute("aria-pressed", "true");
+  // Bodies are solid unless switched off, which shows the clips as they are.
+  await expect(button("Feste Körper")).toHaveAttribute("aria-pressed", "true");
+  await button("Feste Körper").tap();
+  await expect(button("Feste Körper")).toHaveAttribute("aria-pressed", "false");
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:meteorHammer$/);
+  await button("Feste Körper").tap();
 
   // The fatality: two figures. Drafts load only once chosen, as attacker or as opponent.
   await button(/^Nägel mit Köpfen nailStrike \+ nailVictim/).tap();

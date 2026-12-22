@@ -120,7 +120,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   // Drafts load on first pick (not precached); until then the previous figure stays.
   const [draft, setDraft] = useState<{ id: FigureId; failed: boolean }>();
   const wantedFigure = useRef<Record<"figure" | "rival", FigureId | undefined>>({ figure: undefined, rival: undefined });
-  const [effects, setEffects] = useState(true);
+  const [effects, setEffects] = useState(true), [solid, setSolid] = useState(true);
   const [tier, setTier] = useState<PilotTier>(1);
   // Each stage keeps its own selection while the other is shown.
   const [selections, setSelections] = useState<Record<PilotTier, Selection>>(() => byTier(t => ({ kind: "clip", id: t === 1 ? "punch" : TIERS[t].entries[0].id })));
@@ -144,8 +144,8 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   const [allRatings, setAllRatings] = useState<Record<PilotTier, Record<string, Rating>>>(() => byTier(t => readRatings(TIERS[t].ratingsKey)));
   const [copied, setCopied] = useState<"ok" | "failed">();
   const host = useRef<HTMLDivElement>(null), stage = useRef<ReturnType<typeof createCombatPilotStage>>(undefined);
-  const view = useRef<PilotView>({ paused, speed, repeat, camera, grid, effects });
-  view.current = { paused, speed, repeat, camera, grid, effects };
+  const view = useRef<PilotView>({ paused, speed, repeat, camera, grid, effects, solid });
+  view.current = { paused, speed, repeat, camera, grid, effects, solid };
 
   const { entries: pilotEntries, combos: COMBOS, categories: CATEGORIES, ratingsKey, pairs: PAIRS = [] } = TIERS[tier], ratings = allRatings[tier];
   const ENTRIES = codex ? CODEX[tier] : pilotEntries;
@@ -220,7 +220,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
 
   useEffect(() => {
     if (mode === "ready" && scene && stage.current) { stage.current.show(scene.scene); setPaused(false); }
-  }, [mode, scene, effects]);
+  }, [mode, scene, effects, solid]);
 
   const pick = (id: FigureId, role: "figure" | "rival") => {
     const show = role === "figure" ? setFigure : setRival;
@@ -388,6 +388,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
           <div className="figure-styles" role="group" aria-labelledby="pilot-help">
             <button className="figure-style" aria-pressed={markersOn} onClick={() => setMarkersOn(m => !m)}>Marken</button>
             <button className="figure-style" aria-pressed={grid} onClick={() => setGrid(g => !g)}>Bodenraster</button>
+            <button className="figure-style" aria-pressed={solid} onClick={() => setSolid(v => !v)}>Feste Körper</button>
             <button className="figure-style" disabled={!combo} aria-pressed={Boolean(combo) && target} onClick={() => setTarget(v => !v)}>Ziel</button>
             {tier === 4 && <button className="figure-style" disabled={!pair && !entry?.ground} aria-pressed={effects && Boolean(pair || entry?.ground)} onClick={() => setEffects(e => !e)}>Effekte</button>}
           </div>

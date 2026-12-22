@@ -21,7 +21,7 @@ Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket →
 - **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
 - **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1×, 80 % und ¼×.
 - **Kamera:** standardmäßig die Spielperspektive von der Seite, außerdem Gegenseite, schräg und vorne.
-- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos, das bei jedem Kontakt reagiert und zurückrutscht. Kamerawackeln und Trefferstopp gibt es bewusst nicht. Effekte zeigt nur Stufe 4 (Krater, Feuerschweif, Kopf, Tropfen), abschaltbar mit *Effekte*.
+- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos, das bei jedem Kontakt reagiert und zurückrutscht. Kamerawackeln und Trefferstopp gibt es bewusst nicht. Effekte zeigt nur Stufe 4 (Krater, Feuerschweif, Kopf, Tropfen), abschaltbar mit *Effekte*. *[Feste Körper](#feste-körper)* ist an; ausgeschaltet zeigt die Bühne die Clips unverändert.
 - **Bewertung:** Für jeden Clip und jede Kombo oder Folge eine Note von 1 bis 5 und eine Anmerkung, getrennt je Stufe. Beides wird nur auf dem Gerät gespeichert. *Bewertungen kopieren* legt eine Markdown-Tabelle der gewählten Stufe in die Zwischenablage.
 
 Lokal: `npm ci`, `npm run build`, dann den Server mit einem eigenen `GSG_ADMIN_INVITE` starten (siehe [Deployment](../../DEPLOYMENT.md#einrichtung-durch-den-betreiber)) und mit dem Betreiberkonto anmelden.
@@ -273,8 +273,37 @@ Dauer, Kettenpunkte und Übergangsposen gleichen Stufe 1, die Clips lassen sich 
 **Nägel mit Köpfen** (Fatality): Schlag in den Magen, zwei Hammerschläge mit verschränkten Fäusten treiben den Verlierer erst bis zu den Knien, dann bis zur Hüfte in den Boden. Der Sieger misst mit der Faust nach, holt aus, schlägt den Kopf ab, fängt ihn und hält ihn hoch; der Körper kippt um. Funktioniert mit jeder Figur mit Kampfpaket als Sieger und Verlierer.
 
 - **`path`** je Clip im Katalog: Weg der Wurzel je Bild als [vor, hoch] in Metern für eine 1,65 m große Figur. Die Vorschau bewegt die Figur damit, das Spiel müsste es ebenso tun.
-- **`pairs`**: Abstand der beiden Figuren, Zeitpunkte der Bodentreffer, des Abtrennens und des Fangens. `hipHeight` skaliert die Tiefe im Boden auf die Hüfthöhe des Verlierers.
+- **`pairs`**: Abstand der beiden Figuren, Zeitpunkte der Bodentreffer, des Abtrennens und des Fangens, dazu `contacts`: welche Hand wann welchen Körperteil trifft (für [Feste Körper](#feste-körper)). `hipHeight` skaliert die Tiefe im Boden auf die Hüfthöhe des Verlierers.
 - **Effekte** berechnet die Vorschau aus der Zeitleiste, sie laufen deshalb auch rückwärts und in Einzelbildern: `src/three/fatality.ts` (Ablauf), `severedHead.ts` (trennt die Kopfdreiecke zur Laufzeit ab und schließt beide Schnitte), `impactEffects.ts` (Krater, Tropfen, Feuerschweif). Krösus verliert flüssiges Gold, Bolt Öl, Glubschi Schleim. Bei reduzierter Bewegung entfallen Schweif und die meisten Tropfen.
+
+## Feste Körper
+
+Ein Clip kennt nur den Körper, für den er gezeichnet ist. Auf breiteren, kleineren oder gerüsteten Figuren stecken Hände im Rumpf, zu zweit stehen Körper ineinander. Die Vorschau korrigiert das für jede Figur, jeden Clip und jedes Paar, ohne die Clips zu ändern:
+
+1. **Körper messen** (`src/three/bodySolver.ts`, `Body.of`): Jede Figur bekommt aus ihrem eigenen Mesh einen Umriss je Körperteil, samt Kleidung, Rüstung und Kopfbedeckung. Haare und Umhänge zählen nicht.
+2. **Abstand** (`src/three/pairFit.ts`, nur zu zweit): Der Angreifer steht so, dass seine Treffer die Oberfläche erreichen und sich Köpfe und Rümpfe nie überschneiden. In den Kombos weicht stattdessen das Ziel.
+3. **Glieder** (`solveTrack`): Arme und Beine weichen dem eigenen und dem fremden Körper aus, Knochenlängen und Schultern bleiben. Hammerfäuste landen auf dem höchsten Punkt des Kopfs. Der ganze Clip wird einmal vorab mit 60 Schritten je Sekunde gelöst und über die Zeit geglättet, damit keine Hand springt; beim Abspielen wird die Korrektur nur noch angewendet.
+
+Gemessen an den echten Dreiecken (`scripts/body-overlap.ts`), jedes Bild aller 55 Clips. Als Überschneidung zählt alles über 1,2 cm:
+
+| Figur | Bilder vorher | Bilder jetzt | tiefste Stelle jetzt |
+| --- | ---: | ---: | ---: |
+| Glubschi | 96,9 % | 3,0 % | 4,0 cm |
+| Bolt | 77,1 % | 0,1 % | 1,2 cm |
+| MC Goldie | 75,6 % | 0,1 % | 2,5 cm |
+| Lil Schmidt (Claude) | 63,7 % | 0,2 % | 1,3 cm |
+| Krösus | 57,9 % | 0 % | 0,9 cm |
+| TheGoldenSchmidt | 44,9 % | 2,3 % | 3,1 cm |
+| Kiki Komet | 36,0 % | 0 % | 1,2 cm |
+| Wikinger Max (Claude) | 34,7 % | 0 % | 0,9 cm |
+| Lena | 33,0 % | 0 % | 0,9 cm |
+| TheGoldenSchmidt (Claude) | 12,5 % | 0 % | 0,9 cm |
+| Jonas | 12,3 % | 0,9 % | 2,3 cm |
+| Wikinger Max | 11,2 % | 0 % | 0,6 cm |
+
+Die Fatality überschnitt sich auf vier gemessenen Paaren in 20 bis 33 % der Bilder, bis 11 cm tief. Jetzt sind es auf 34 Paaren (jede Figur je zweimal Sieger und Verlierer) höchstens 2 von 92 geprüften Bildern, bis 2,9 cm tief.
+
+**Grenzen:** Nur Vorschau; Web-Kampf und Unity spielen die Clips weiter unkorrigiert. Rumpf und Kopf bleiben, wie der Clip sie stellt. Umhänge weichen dem Gegner nicht aus. Gegen Glubschi verfehlt Wikinger Max (Claude) den Bauch um etwa 6 cm, weil Glubschis Arme davor liegen. Das Vorabrechnen dauert im Container bis etwa 0,7 s je Paar; auf echten Handys ist es nicht gemessen.
 
 ## Methode
 
@@ -321,7 +350,7 @@ Zusätzlich wurden die Kombos mit Ziel bei jedem Kontaktbild sowie Hochformat (3
 
 **Durchdringung.** Glieder dürfen weder den eigenen Körper noch das Ziel durchdringen. [bodyContact.ts](../../src/three/bodyContact.ts) bildet dafür jedes Glied als konische Kapsel aus dem Mesh nach und prüft die per CPU gehäuteten Körperpunkte jedes Bildes dagegen.
 - **Am eigenen Körper geprüft:** Arm gegen anderen Arm und gegen Kopf, Bein gegen alles. Grenze: höchstens 40 % des Gliedradius tief.
-- **Nicht geprüft:** Arm gegen Rumpf und Arm gegen Oberschenkel. Der Unterarm liegt in der Deckung am Oberkörper, beim Absprung streifen die Arme die Oberschenkel. Beides ist im Bild sauber, das Maß überschätzt dort aber die Tiefe.
+- **Nicht in diesen Tests:** Arm gegen Rumpf und Arm gegen Oberschenkel, weil das Kapselmaß dort die Tiefe überschätzt. Das misst `combat-solid-test.ts` an den echten Dreiecken, nach der Korrektur durch [Feste Körper](#feste-körper). Die Rohclips überschneiden sich dort (siehe [Einschränkungen](#bekannte-einschränkungen)).
 - **Am Ziel geprüft:** höchstens 2,5 cm in Kopf oder Rumpf in jedem Bild der Kombos.
 
 Daraus entstandene Korrekturen:
@@ -379,7 +408,13 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 - Silhouetten gegen Stufe 1 (Werte oben), Bindung an alle Figuren mit Max-Skelett samt Schmiede-Figuren
 - Fatality: gleiche Länge, Reihenfolge, Hammerfäuste über dem Kopf, der Schwung dringt in den Kopf ein, Fang über Kopfhöhe; beim Abtrennen geht kein Dreieck verloren, und die Figur lässt sich wieder zusammensetzen
 
-Der Fall *Kampf-Pilot Stufe 4* prüft den Vergleich mit Stufe 1, die Spezialattacke, die Fatality mit gewähltem Gegner und das Nachladen der Entwürfe erst auf Wahl.
+[combat-solid-test.ts](../../scripts/combat-solid-test.ts) prüft [Feste Körper](#feste-körper) an den echten Dreiecken: alle Clips auf sechs Figuren und die Fatality auf sieben Paaren.
+
+- keine Stelle tiefer als 3,5 cm, höchstens 3 % der Bilder tiefer als 1,2 cm
+- keine Korrektur springt
+- der Schlag in den Magen kommt an
+
+Der Fall *Kampf-Pilot Stufe 4* prüft den Vergleich mit Stufe 1, die Spezialattacke, den Schalter *Feste Körper*, die Fatality mit gewähltem Gegner und das Nachladen der Entwürfe erst auf Wahl.
 
 Der Fall *Kampf-Pilot Stufe 2* prüft das eigene Paket, den Vergleich, die Phase *Bodenkontakt*, beide Folgen mit Ziel und Abstand, das Max-Skelett und die getrennte Bewertung beim Wechsel zwischen den Stufen. Der Fall *Kampf-Pilot Stufe 3* prüft das eigene Paket, den Vergleich mit dem geliehenen Clip, *Neu, ohne Vorgänger*, das Abschalten der Codex-Ansicht, die Folge mit der Stufe-1-Geraden, das Max-Skelett und die getrennte Bewertung.
 
@@ -403,8 +438,8 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 | [combat-pilot2.max.glb](../../public/models/lab/combat-pilot2.max.glb) | dasselbe, Max-Skelett | 481.156 B |
 | [combat-pilot3.kit.glb](../../public/models/lab/combat-pilot3.kit.glb) | 7 Clips der Stufe 3 und 5 Hilfsclips (`fightIdle`, `jumpStart`, `cross`, `hitLight`, `hit`), Kit-Skelett | 439.880 B |
 | [combat-pilot3.max.glb](../../public/models/lab/combat-pilot3.max.glb) | dasselbe, Max-Skelett | 241.780 B |
-| [combat-pilot4.kit.glb](../../public/models/lab/combat-pilot4.kit.glb) | 6 Clips der Stufe 4 und 5 Hilfsclips (`fightIdle`, `punch`, `cross`, `hitLight`, `hit`), Kit-Skelett | 462.948 B |
-| [combat-pilot4.max.glb](../../public/models/lab/combat-pilot4.max.glb) | dasselbe, Max-Skelett | 281.148 B |
+| [combat-pilot4.kit.glb](../../public/models/lab/combat-pilot4.kit.glb) | 6 Clips der Stufe 4 und 5 Hilfsclips (`fightIdle`, `punch`, `cross`, `hitLight`, `hit`), Kit-Skelett | 462.708 B |
+| [combat-pilot4.max.glb](../../public/models/lab/combat-pilot4.max.glb) | dasselbe, Max-Skelett | 280.920 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
 Die Pakete und Kataloge der Stufen 1 bis 3 samt Codex bleiben mit Stufe 4 bytegleich. Die vier Codex-Pakete setzen sich wie folgt zusammen.
@@ -426,7 +461,7 @@ Die Quellen sind versioniert:
 - [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` bis `--stage=4` `combatPilot2.json` bis `combatPilot4.json`
 - [Kontaktbögen](../../scripts/assets/render-combat-sheets.mjs): rendert Clips auf Galeriefiguren in Chromium, ohne App-Build; Optionen im Dateikopf
 
-Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`; Körpermodell, Durchdringung und Kombo-Abstand: `src/three/bodyContact.ts`.
+Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`; Körpermodell der Tests und Kombo-Abstand: `src/three/bodyContact.ts`; Korrektur der Überschneidungen: `src/three/bodySolver.ts` und `src/three/pairFit.ts`.
 
 ```sh
 node scripts/assets/build-combat-pilot.mjs            # --probe: Gelenkpositionen an den Marken, --only=hook,uppercut
@@ -445,6 +480,7 @@ npx tsx scripts/combat-pilot3-test.ts                 # PILOT_DEBUG=1: Streckung
 node scripts/assets/build-combat-pilot.mjs --stage=4
 node scripts/assets/render-combat-sheets.mjs --stage=4 --figures=rig_jonas,lab_schmidt_forge --old
 npx tsx scripts/combat-pilot4-test.ts                 # PILOT_DEBUG=1: Silhouetten, Treffer der Fatality
+npx tsx scripts/combat-solid-test.ts rig_max:rig_jonas # Überschneidung; ohne Angabe alle, PILOT_DEBUG=1 nennt die Stellen
 npm run test:rules
 npm run build
 npm run test:screens
@@ -459,7 +495,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Sprungkick:** `jumpKick` enthält nur die Luftphase. Absprung und Landung kommen aus `jumpStart` und `land`.
 - **Geräte:** Bewertet wurde nur in Software-Rendering und Emulation. Flüssigkeit auf echten Handys ist nicht belegt.
 - **Gestaltungsgrenze:** Die Clips nutzen keine Finger- oder Gesichtsanimation und keine Root Motion.
-- **Berührung statt Kollision:** Die Clips sind auf die Referenzkörper abgestimmt. Breite Figuren können Arm und Rumpf leicht überschneiden. Treffer streifen die Deckung um bis zu 3,5 cm und dringen bis 2,5 cm in Kopf oder Rumpf ein. Arm-gegen-Rumpf ist nur im Bild geprüft.
+- **Rohclips überschneiden sich:** Ohne [Feste Körper](#feste-körper) stecken Arme im eigenen Rumpf, im Mittel über zwölf Figuren am tiefsten bei `cross` (9 cm), `charge` (9 cm), `shoulder` (8 cm), `superPunch` (8 cm) und `jumpStart` (7 cm). Bei breiten Figuren liegt schon in der Kampfhaltung der rechte Unterarm 3 bis 5 cm im Rumpf und damit in fast jedem Clip.
 - **Nachrücken:** Wo ein Schlag zu kurz ist, gleitet der Angreifer in der Vorschau ohne Schritt nach, bei breiten Figuren bis etwa 14 cm. In der Folge *Tief, dann hoch* gleitet stattdessen das Ziel aus der Kampfhaltung vor.
 - **Stufe 2, Sonnenschmied:** Sein Tuch verdeckt ihn mitten in der Rolle teilweise.
 - **Stufe 2, Dauern:** Superschlag, Tritte, Rolle und Stampfer-Aufprall weichen um 17–80 ms von den Zügen in Super Schulterkampf ab, die Kontakte liegen aber in den Fenstern.
@@ -467,7 +503,6 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Stufe 3, Schritt in der Vorschau:** Die Vorschau bewegt die Wurzel nicht; der Standfuß von Laufschlag und Hammerfaust gleitet dort sichtbar zurück. Im Spiel steht er.
 - **Stufe 3, Würfe:** Ohne gemeinsame Griffposen berühren sich die Hände des Werfers und der Körper des Geworfenen nur ungefähr. Der Geworfene dreht sich um die Hüfte; ohne die Flugbahn des Spiels kommt der Kopf in der Vorschau dem Boden nahe.
 - **Stufe 3, Schwerthiebe in der Luft:** `swordAir` und `swordAirDown` fehlen noch; sie brauchen eine Schwert-Requisite in der Vorschau.
-- **Stufe 4, breite und große Köpfe:** Abstände und Fausthöhen sind auf die Referenzkörper abgestimmt. Bei hohen Helmen und Kronen stecken die Hammerfäuste teilweise darin.
 - **Stufe 4, Umhänge:** Der Umhang der Schmiede-Figuren reagiert auf Körper und Boden, nicht auf den Gegner.
 
 ## Integrationshinweise für das Kampfsystem
@@ -486,4 +521,5 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Stufe 2, Rückstoß:** Die Werte der Vorschau (5, 30 und 12 cm) sind Anhaltspunkte für Pushbox und Rückstoß, keine Regelwerte.
 - **Stufe 3:** `FightMotion.json` ordnet `jabRun` und `airUp` ihren Clips zu. `KombatMotion.cs` spielt `hammerFist` für `gFS`, `sweep` für `gDT`, `throwOver` für `gThrow` und `throwPush` für `sThrow`; der Griff liegt beim Wurfzeitpunkt der Regeln. Die geworfene Figur spielt `thrown` und bleibt danach in der Endhaltung, bis sie landet; ein Treffer in der Luft wechselt zu `airHit`. `gFS2` und `sDT` behalten Gerade und tiefen Tritt. Offen: gemeinsame Griffposen und die Ausrichtung des Geworfenen zum Werfer.
 - **Stufe 4 (Entwurf):** Die drei zweiten Fassungen tauschen nur Posen und passen in die bestehenden Zuordnungen. Für den Meteorhammer gibt es noch keinen Zug: Er braucht Regeln (Trefferfenster um 733 ms, Weg aus `path`, Unverwundbarkeit im Überschlag offen) und in Golden Kombat einen Platz unter den Spezialattacken. Die Fatality braucht beide Figuren auf festem Abstand (`pairs.distance`), eine Kamera, die den Kopf im Bild hält, und in Unity eigene Fassungen von Kopftrennung, Krater und Tropfen. Unity kennt die Schmiede-Figuren nicht.
+- **Überschneidung:** Die Korrektur aus [Feste Körper](#feste-körper) lässt sich je Figur fertig in die Clips backen; Unity bräuchte dafür keinen eigenen Löser. Zu zweit gilt sie nur bei festem Abstand (Würfe, Fatality). Im freien Kampf muss die Pushbox der Regeln die Rümpfe trennen.
 - **Trefferstopp:** Er friert das Kontaktbild ein und macht jede Überschneidung länger sichtbar. Er setzt deshalb die durchdringungsfreien Kontaktposen voraus, ändert sie aber nicht.
