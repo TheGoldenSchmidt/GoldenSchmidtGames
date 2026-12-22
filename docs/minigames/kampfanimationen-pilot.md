@@ -4,15 +4,17 @@
 - **Stufe 1:** Angriffe, Deckung und Treffer, dazu zwei Kombos.
 - **[Stufe 2](#stufe-2-bewegung-abwehr-reaktionen):** Bewegung, tiefe Abwehr, Tritte, Aufladen, Plattformangriffe, Niederschlag und Rundenende, dazu zwei Folgen.
 
+**[Stufe 3](#stufe-3-bisher-geliehene-züge)** (7 Clips, zur Abnahme, noch nicht im Spiel): Züge, für die beide Spiele heute einen fremden Clip abspielen.
+
 Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Die Spielansichten verwenden gemeinsame Kampfpakete.
 
-**Abnahme:** TheGoldenSchmidt hat beide Stufen zur Übernahme ins Spiel freigegeben; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
+**Abnahme:** TheGoldenSchmidt hat Stufe 1 und 2 zur Übernahme ins Spiel freigegeben; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
 
 ## Vorschau öffnen
 
 Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Pilotdateien laden erst dort.
 
-- **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1* oder *Stufe 2*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl.
+- **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1*, *Stufe 2* oder *Stufe 3*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl. Stufe 3 hat keine Codex-Varianten; der Vergleich *Bisher* zeigt dort den Clip, den das Spiel heute ausleiht.
 - **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt).
 - **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
 - **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1×, 80 % und ¼×.
@@ -219,6 +221,30 @@ Im Katalog steuern das `idle` (Ausgangshaltung des Ziels), `between` (Haltung zw
 - **Superschlag:** Er liegt auf der Kampflinie; die Faust weicht beim Kontakt wie bei der Geraden um etwa 10° ab statt um 39°.
 - **Durchdringung:** Deckungsfaust im Gesicht (tiefe Deckung, Ducken), Fäuste ineinander (Luftschlag, Ausweichen, Rolle, Sieg) und Arme in den Knien (Aufstehen, K.o.) wurden korrigiert.
 
+## Stufe 3: bisher geliehene Züge
+
+Die Lücken aus [Ersatzanimationen](kampfanimationen.md#ersatzanimationen-in-unity), soweit sie ohne Waffe und ohne figurbezogene Freigabe auskommen. Neue Kennungen; die Spielpakete und ihre Zuordnung bleiben bis zur Freigabe unverändert. Spalten wie in Stufe 2, *Bisher* ist der heute ausgeliehene Clip.
+
+| Spiel | Clip | Kennung | Zug | Bisher | Neu | Start → Ende | Kontakt | Kette |
+| --- | --- | --- | --- | ---: | ---: | --- | ---: | --- |
+| Super Schulterkampf | Laufschlag | `jabRun` | `jabRun` | `punch` 867 | 300 | GUARD → GUARD | 133 | 0 / 200 |
+| | Luft-Kinnhaken | `airUp` | `airUp` | `uppercut` 780 | 400 | AIR → AIR | 167 | 0 / 267 |
+| Golden Kombat | Hammerfaust, Überkopf | `hammerFist` | `gFS` | `superPunch` 1.100 | 633 | GUARD → GUARD | 300 | 0 / 333 |
+| | Fußfeger | `sweep` | `gDT` | `kickLow` 580 | 667 | GUARD → GUARD | 233 | 0 / 533 |
+| | Wurf über die Schulter | `throwOver` | `gThrow` (Garde) | — | 667 | GUARD → GUARD | 100 (Griff) | 0 / 500 |
+| | Wurf nach vorn | `throwPush` | `sThrow` (Schattenklan) | — | 633 | GUARD → GUARD | 100 (Griff) | 0 / 433 |
+| | Geworfen | `thrown` | Reaktion auf beide Würfe | — | 433 | GUARD → TUMBLE | 0 | 0 / 433 |
+
+Trefferfenster und Dauern stammen aus den Regelmodulen (nur gelesen): `jabRun` 100–175 ms bei 300 ms, `airUp` 100–250 bei 400, `gFS` 270–350 bei 620, `gDT` 190–290 bei 680. Die Würfe greifen nach den Regeln bei 110 ms (`GK.throwAt`); die Hände schließen bei 100 ms. Alle Dauern liegen höchstens zwei Bilder neben dem Zug.
+
+- **Schritt im Zug:** Beim Laufschlag schiebt das Spiel die Wurzel in 175 ms um 70 cm vor, bei der Hammerfaust in 220 ms um 48 cm. Der Standfuß gleitet ab `footDown` im Clip mit dieser Geschwindigkeit zurück und steht dadurch im Spiel. Die Posen gelten für beide Skelette, Max hat für seine Größe kürzere Beine: Der Kit-Fuß gleitet etwa 4 % schneller, der Max-Fuß etwa 9 % langsamer als die Wurzel.
+- **Hammerfaust:** Schritt, Faust hinter dem Kopf, dann über die Deckung auf den Kopf; das ist der Überkopf-Eröffner `gFS`. Den Folgeschlag `gFS2` spielt das Spiel mit der Geraden aus Stufe 1.
+- **Fußfeger:** aus der tiefen Hocke, die Führhand Richtung Boden, das gestreckte hintere Bein fegt auf Knöchelhöhe von außen nach vorn.
+- **Würfe:** Beide greifen mit beiden Händen auf Brusthöhe. Die Garde zieht heran, streckt die Beine und hebt über den Kopf nach hinten; der Schattenklan lädt auf das vordere Knie und stößt mit beiden Händen. Flugbahn, Landung und Abstand steuert das Spiel; gemeinsame Griffposen beider Figuren gibt es nicht.
+- **Geworfen:** Ruck nach vorn, ab Bild 3 vom Boden, eine Drehung rückwärts, Ende in TUMBLE. Danach gelten die Abspielhinweise von `airHit` aus Stufe 2.
+
+**Folgen** mit Stufe-1-Clips, die das Spiel dort anschließt: *Laufschlag → Gerade* (Ziel `hitLight`, dann `hit`) und *Hammerfaust gegen Ziel* (`hit`). Die Überkopf-Hammerfaust trifft die erhobene Deckung weiter vorn, als die Gerade reicht; im Spiel schließt der größere Trefferkreis von `gFS2` diese Lücke, deshalb zeigt die Vorschau den Eröffner allein.
+
 ## Methode
 
 Geprüft wurden vier Wege:
@@ -308,7 +334,15 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 - Rückkehr
 - genau vier Paketabrufe, keine Bindungsfehler
 
-Der Fall *Kampf-Pilot Stufe 2* prüft das eigene Paket, den Vergleich, die Phase *Bodenkontakt*, beide Folgen mit Ziel und Abstand, das Max-Skelett und die getrennte Bewertung beim Wechsel zwischen den Stufen.
+[combat-pilot3-test.ts](../../scripts/combat-pilot3-test.ts) prüft Stufe 3 mit denselben Grenzwerten für Selbstberührung, Boden und Folgen, dazu:
+
+- Kontakte in den Trefferfenstern beider Spiele, Griff spätestens bei `GK.throwAt`, Dauern höchstens zwei Bilder neben dem Zug
+- Übergangsposen GUARD, AIR und TUMBLE (Ende von `airHit` aus Stufe 2)
+- Standfuß der Züge mit Schritt: Gleitgeschwindigkeit ab `footDown` höchstens 15 % neben der Wurzelgeschwindigkeit des Spiels
+- Silhouetten: Fußfeger auf Knöchelhöhe aus der Hocke, Luft-Kinnhaken über den Kopf, Hammerfaust von über dem Kopf, Schulterwurf mit beiden Händen über dem Kopf, Stoßwurf mit beiden Händen voran, Geworfener kopfüber
+- Folgen: Nach einem Zug mit Schritt darf der Angreifer um den Weg nachrücken, den das Spiel ihn nach dem Kontakt noch schiebt (Laufschlag: 16 cm bei 1,65 m)
+
+Der Fall *Kampf-Pilot Stufe 2* prüft das eigene Paket, den Vergleich, die Phase *Bodenkontakt*, beide Folgen mit Ziel und Abstand, das Max-Skelett und die getrennte Bewertung beim Wechsel zwischen den Stufen. Der Fall *Kampf-Pilot Stufe 3* prüft das eigene Paket, den Vergleich mit dem geliehenen Clip, *Neu, ohne Vorgänger*, das Abschalten der Codex-Ansicht, die Folge mit der Stufe-1-Geraden, das Max-Skelett und die getrennte Bewertung.
 
 Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombination aus Pilot und Codex mit denselben Grenzwerten. Ein [gemeinsamer Testhelfer](../../scripts/combat-codex-check.ts) prüft zusätzlich die Zuordnung, Übergänge und Abweichung der Spuren. Der Smartphone-Test für Codex prüft das Nachladen, den Vergleich mit 80 %, die getrennten Noten mit Tabellenexport und den Wechsel einer Folge samt Ziel zwischen beiden Fassungen.
 
@@ -328,9 +362,11 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 | [combat-pilot.max.glb](../../public/models/lab/combat-pilot.max.glb) | 21 Clips, Max-Skelett | 436.904 B |
 | [combat-pilot2.kit.glb](../../public/models/lab/combat-pilot2.kit.glb) | 21 Clips der Stufe 2 und 3 Hilfsclips (`fightIdle`, `blockHigh`, `jumpStart`), Kit-Skelett | 866.516 B |
 | [combat-pilot2.max.glb](../../public/models/lab/combat-pilot2.max.glb) | dasselbe, Max-Skelett | 481.156 B |
+| [combat-pilot3.kit.glb](../../public/models/lab/combat-pilot3.kit.glb) | 7 Clips der Stufe 3 und 5 Hilfsclips (`fightIdle`, `jumpStart`, `cross`, `hitLight`, `hit`), Kit-Skelett, neu | 439.880 B |
+| [combat-pilot3.max.glb](../../public/models/lab/combat-pilot3.max.glb) | dasselbe, Max-Skelett, neu | 241.780 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
-Die vier Pilotpakete und beide ursprünglichen Kataloge bleiben bytegleich. Die vier zusätzlichen Pakete setzen sich wie folgt zusammen.
+Die Pakete und Kataloge der Stufen 1 und 2 samt Codex bleiben mit Stufe 3 bytegleich. Die vier Codex-Pakete setzen sich wie folgt zusammen.
 
 | Datei | Inhalt | Vorher | Jetzt |
 | --- | --- | ---: | ---: |
@@ -345,8 +381,8 @@ Die Quellen sind versioniert:
 
 - [Posen und Katalogeinträge](../../scripts/assets/combat-pilot-poses.mjs)
 - [Zeitverlauf](../../scripts/assets/combat-pilot-timeline.mjs)
-- [Posen und Katalogeinträge Stufe 2](../../scripts/assets/combat-pilot2-poses.mjs)
-- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` `combatPilot2.json`
+- [Posen und Katalogeinträge Stufe 2](../../scripts/assets/combat-pilot2-poses.mjs) und [Stufe 3](../../scripts/assets/combat-pilot3-poses.mjs)
+- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` oder `--stage=3` `combatPilot2.json` und `combatPilot3.json`
 - [Kontaktbögen](../../scripts/assets/render-combat-sheets.mjs): rendert Clips auf Galeriefiguren in Chromium, ohne App-Build; Optionen im Dateikopf
 
 Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`; Körpermodell, Durchdringung und Kombo-Abstand: `src/three/bodyContact.ts`.
@@ -362,6 +398,9 @@ for n in 1 2; do
 done
 npx tsx scripts/combat-pilot-test.ts
 npx tsx scripts/combat-pilot2-test.ts                 # PILOT_DEBUG=1 für Messwerte
+node scripts/assets/build-combat-pilot.mjs --stage=3
+node scripts/assets/render-combat-sheets.mjs --stage=3 --figures=rig_jonas,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old
+npx tsx scripts/combat-pilot3-test.ts                 # PILOT_DEBUG=1: Streckung, Standfuß, Abstand
 npm run test:rules
 npm run build
 npm run test:screens
@@ -381,6 +420,9 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Stufe 2, Sonnenschmied:** Sein Tuch verdeckt ihn mitten in der Rolle teilweise.
 - **Stufe 2, Dauern:** Superschlag, Tritte, Rolle und Stampfer-Aufprall weichen um 17–80 ms von den Zügen in Super Schulterkampf ab, die Kontakte liegen aber in den Fenstern.
 - **Stufe 2, Pause:** In *Tief, dann hoch* hält der Angreifer zwischen den Tritten 250 ms die Kampfhaltung; das ist eine Einstellung der Folge, nicht des Clips.
+- **Stufe 3, Schritt in der Vorschau:** Die Vorschau bewegt die Wurzel nicht; der Standfuß von Laufschlag und Hammerfaust gleitet dort sichtbar zurück. Im Spiel steht er.
+- **Stufe 3, Würfe:** Ohne gemeinsame Griffposen berühren sich die Hände des Werfers und der Körper des Geworfenen nur ungefähr. Der Geworfene dreht sich um die Hüfte; ohne die Flugbahn des Spiels kommt der Kopf in der Vorschau dem Boden nahe.
+- **Stufe 3, Schwerthiebe in der Luft:** `swordAir` und `swordAirDown` fehlen noch; sie brauchen eine Schwert-Requisite in der Vorschau.
 
 ## Integrationshinweise für das Kampfsystem
 
@@ -396,4 +438,5 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Superschlag** steigt nach dem Aufladen bei `chain.in` ein. Ohne vorher sichtbare Ladehaltung beginnt er bei Bild 0. Beide Wege erreichen die Streckung im [Trefferfenster](kampfanimationen.md#treffer-und-darstellung).
 - **Stufe 2, Halten und Folgen:** Siehe Abspielhinweise in [Stufe 2](#stufe-2-bewegung-abwehr-reaktionen). Liegen und Aufstehen setzen voraus, dass das Spiel die Wurzel am Boden hält; die Clips enthalten keine Root Motion.
 - **Stufe 2, Rückstoß:** Die Werte der Vorschau (5, 30 und 12 cm) sind Anhaltspunkte für Pushbox und Rückstoß, keine Regelwerte.
+- **Stufe 3, Übernahme:** Erst nach Freigabe durch TheGoldenSchmidt. Dann ersetzen die Kennungen in `build-fight-anims.mjs`, `FightMotion.json`, `KombatMotion.cs` und `CombatClips.json` die Ersatzclips aus [Ersatzanimationen](kampfanimationen.md#ersatzanimationen-in-unity). Das braucht einen Unity-Build. Die Würfe brauchen danach noch die Ausrichtung des Geworfenen zum Werfer im Spiel.
 - **Trefferstopp:** Er friert das Kontaktbild ein und macht jede Überschneidung länger sichtbar. Er setzt deshalb die durchdringungsfreien Kontaktposen voraus, ändert sie aber nicht.

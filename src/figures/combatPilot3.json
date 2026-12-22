@@ -1,0 +1,351 @@
+{
+  "note": "Erzeugt von scripts/assets/build-combat-pilot.mjs --stage=3 aus combat-pilot3-poses.mjs; nicht von Hand ändern.",
+  "fps": 30,
+  "categories": [
+    "Super Schulterkampf",
+    "Golden Kombat"
+  ],
+  "clips": [
+    {
+      "id": "jabRun",
+      "name": "Laufschlag",
+      "category": "Super Schulterkampf",
+      "status": "neu",
+      "old": "punch",
+      "version": 2,
+      "ms": 300,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armL",
+      "source": "Eigene Posen (combat-pilot3-poses.mjs)",
+      "note": "Das Spiel schiebt die Wurzel in 175 ms um 70 cm vor; der Standfuß gleitet im Clip mit, damit er im Spiel stehen bleibt.",
+      "markers": {
+        "pushOff": {
+          "ms": 33,
+          "phase": 0.111
+        },
+        "footDown": {
+          "ms": 100,
+          "phase": 0.333
+        },
+        "contact": [
+          {
+            "ms": 133,
+            "phase": 0.444
+          }
+        ],
+        "follow": {
+          "ms": 167,
+          "phase": 0.556
+        },
+        "recovery": {
+          "ms": 200,
+          "phase": 0.667
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 200,
+          "phase": 0.667
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "airUp",
+      "name": "Luft-Kinnhaken",
+      "category": "Super Schulterkampf",
+      "status": "neu",
+      "old": "uppercut",
+      "version": 2,
+      "ms": 400,
+      "loop": false,
+      "start": "AIR",
+      "end": "AIR",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot3-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.25
+        },
+        "contact": [
+          {
+            "ms": 167,
+            "phase": 0.417
+          }
+        ],
+        "follow": {
+          "ms": 200,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 267,
+          "phase": 0.667
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 267,
+          "phase": 0.667
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "hammerFist",
+      "name": "Hammerfaust, Überkopf",
+      "category": "Golden Kombat",
+      "status": "neu",
+      "old": "superPunch",
+      "version": 2,
+      "ms": 633,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot3-poses.mjs)",
+      "note": "Das Spiel schiebt die Wurzel in 220 ms um 48 cm vor; der Standfuß gleitet im Clip mit.",
+      "markers": {
+        "footDown": {
+          "ms": 133,
+          "phase": 0.211
+        },
+        "anticipation": {
+          "ms": 200,
+          "phase": 0.316
+        },
+        "contact": [
+          {
+            "ms": 300,
+            "phase": 0.474
+          }
+        ],
+        "follow": {
+          "ms": 333,
+          "phase": 0.526
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.684
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 333,
+          "phase": 0.526
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "sweep",
+      "name": "Fußfeger",
+      "category": "Golden Kombat",
+      "status": "neu",
+      "old": "kickLow",
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "legR",
+      "source": "Eigene Posen (combat-pilot3-poses.mjs)",
+      "note": "",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.15
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.35
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.4
+        },
+        "recovery": {
+          "ms": 400,
+          "phase": 0.6
+        },
+        "footDown": {
+          "ms": 533,
+          "phase": 0.8
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 533,
+          "phase": 0.8
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "throwOver",
+      "name": "Wurf über die Schulter",
+      "category": "Golden Kombat",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot3-poses.mjs)",
+      "note": "Garde: Griff bei 100 ms, der Gegner fliegt über die Schulter nach hinten; die Flugbahn steuert das Spiel.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 100,
+            "phase": 0.15
+          }
+        ],
+        "peak": {
+          "ms": 367,
+          "phase": 0.55
+        },
+        "recovery": {
+          "ms": 500,
+          "phase": 0.75
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 500,
+          "phase": 0.75
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "throwPush",
+      "name": "Wurf nach vorn",
+      "category": "Golden Kombat",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 633,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot3-poses.mjs)",
+      "note": "Schattenklan: Griff bei 100 ms, Stoß mit beiden Händen; die Flugbahn steuert das Spiel.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 100,
+            "phase": 0.158
+          }
+        ],
+        "peak": {
+          "ms": 267,
+          "phase": 0.421
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.684
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 433,
+          "phase": 0.684
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "thrown",
+      "name": "Geworfen",
+      "category": "Golden Kombat",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 433,
+      "loop": false,
+      "start": "GUARD",
+      "end": "TUMBLE",
+      "source": "Eigene Posen (combat-pilot3-poses.mjs)",
+      "note": "Reaktion auf beide Würfe: Ruck nach vorn, eine Drehung rückwärts, Ende im Taumel; Flug und Landung steuert das Spiel.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "peak": {
+          "ms": 300,
+          "phase": 0.692
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 433,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ],
+  "combos": [
+    {
+      "id": "runJabCross",
+      "name": "Laufschlag → Gerade",
+      "steps": [
+        "jabRun",
+        "cross"
+      ],
+      "reactions": [
+        "hitLight",
+        "hit"
+      ],
+      "blend": 0.07
+    },
+    {
+      "id": "hammerHit",
+      "name": "Hammerfaust gegen Ziel",
+      "steps": [
+        "hammerFist"
+      ],
+      "reactions": [
+        "hit"
+      ],
+      "blend": 0.08
+    }
+  ],
+  "support": [
+    "fightIdle",
+    "jumpStart",
+    "cross",
+    "hitLight",
+    "hit"
+  ]
+}

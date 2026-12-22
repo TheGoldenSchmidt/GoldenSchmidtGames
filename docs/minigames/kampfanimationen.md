@@ -21,6 +21,8 @@ Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken.
 
 Golden Kombat nutzt in Unity für die Hammerfaust `gFS` die Kontaktmarke von `superPunch` und für den Fußfeger `gDT` den tiefen Tritt. Beide Würfe zeigen `throw` bei 110 ms und `airHit` am Gegner. Die Garde wirft über die Schulter nach hinten, der Schattenklan nach vorn. Die Rollen haben keine paarweise abgestimmten Griffposen. Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein. K11 verwendet ausschließlich vorhandene Clips.
 
+Eigene Clips für `jabRun`, `airUp`, `gFS`, `gDT` und beide Würfe samt Reaktion liegen als [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge) zur Abnahme vor. Bis zur Freigabe bleiben die Ersatzclips oben im Spiel.
+
 ## Bewegungsbedarf und Bestand
 
 | Situation | Vorhandene CC0-Clips im Set | Neue Clips im Set |

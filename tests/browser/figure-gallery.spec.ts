@@ -559,6 +559,57 @@ test("Kampf-Pilot Stufe 2: eigenes Paket erst bei Bedarf, Vergleich, Folgen mit 
   expect(errors).toEqual([]);
 });
 
+test("Kampf-Pilot Stufe 3: geliehene Züge gegen den bisherigen Clip, ohne Codex, Folgen mit Stufe-1-Clips", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const requests: string[] = [], errors: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
+  page.on("request", r => { if (/\/models\/(lab\/)?combat/.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
+  await loginTestOwner(page.request);
+  await page.goto("/");
+  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
+  const stage = page.getByRole("img", { name: /^3D-Ansicht/ });
+  await button("Figurengalerie öffnen").tap();
+  await button(/^Kampf-Pilot öffnen/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
+  // Stage 3 has no alternatives: the Codex view switches off and stays unavailable there.
+  await button(/^Codex-Varianten/).tap();
+  await expect(page.locator(".combat-pilot")).toHaveAttribute("data-codex", "true");
+  await button(/^Stufe 3/).tap();
+  await expect(page.locator(".combat-pilot")).toHaveAttribute("data-tier", "3");
+  await expect(page.locator(".combat-pilot")).toHaveAttribute("data-codex", "false");
+  await expect(button(/^Codex-Varianten/)).toBeDisabled();
+  await expect(page.locator(".combat-pilot__clip")).toHaveCount(9);
+  await expect(page.getByRole("heading", { name: "Folgen", exact: true })).toBeVisible();
+  // The running jab against the jab the game plays today.
+  await expect(stage).toHaveAttribute("data-figures", /^(\S+):punch \1:neu:jabRun$/);
+  await page.screenshot({ path: info.outputPath("pilot3-laufschlag.png") });
+  await button(/^Geworfen/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:thrown$/);
+  await expect(page.getByText("Neu, ohne Vorgänger: nichts zum Vergleichen.")).toBeVisible();
+
+  // The running jab continues with the stage-1 cross against a reacting target.
+  await button(/Laufschlag → Gerade/).tap();
+  await expect(stage).toHaveAttribute("data-clip", "kombo:runJabCross");
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:runJabCross \S+:ziel:runJabCross$/);
+  await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(2);
+  await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3} \d\.\d{3}$/);
+
+  await button("Wikinger Max").tap();
+  await button(/^Fußfeger/).tap();
+  await button("Beide").tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:kickLow rig_max:neu:sweep");
+  await page.screenshot({ path: info.outputPath("pilot3-fussfeger-max.png") });
+  await button("Note 4 von 5").tap();
+  await expect(page.getByText(/^1 von 9 bewertet/)).toBeVisible();
+  await button(/^Stufe 2/).tap();
+  await expect(page.getByText(/^0 von 23 bewertet/)).toBeVisible();
+
+  expect(new Set(requests)).toEqual(new Set(["lab/combat-pilot.kit.glb", "combat.kit.glb", "lab/combat-pilot-codex.kit.glb", "lab/combat-pilot3.kit.glb",
+    "lab/combat-pilot3.max.glb", "combat.max.glb", "lab/combat-pilot2.max.glb"]));
+  expect(errors).toEqual([]);
+});
+
 test("Kampf-Pilot vergleicht Pilot und Codex bei 80 % und trennt ihre Noten", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   const errors: string[] = [], requests: string[] = [];

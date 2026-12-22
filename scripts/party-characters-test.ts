@@ -12,6 +12,7 @@ import { checkCombatAnimations } from "./combat-animations-test";
 import { checkUnityCombatClips } from "./unity-combat-clips-test";
 import { checkCombatPilot } from "./combat-pilot-test";
 import { checkCombatPilot2 } from "./combat-pilot2-test";
+import { checkCombatPilot3 } from "./combat-pilot3-test";
 import { checkSonnenschmied } from "./sonnenschmied-test";
 import { access } from "node:fs/promises";
 import { getFigure,preloadFigures } from "../src/figures/catalog";
@@ -532,6 +533,7 @@ await checkCombatAnimations();
 await checkUnityCombatClips();
 await checkCombatPilot();
 await checkCombatPilot2();
+await checkCombatPilot3();
 console.log(`Figuren: ${CHARACTERS.length} Modelle, Hierarchien, Größen, Animationen und Varianten geprüft.`);
 
 // Clips whose last keyframe is non-neutral still blend back without snapping.
