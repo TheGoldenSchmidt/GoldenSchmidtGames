@@ -138,7 +138,7 @@ namespace GSG.ConsoleEdition
             if (!focused && Flow.Screen == Page.Duel) Flow.LostFocus();
             if (Fx.Paused != Flow.Frozen) Freeze(Flow.Frozen);
             foreach (var pad in Gamepad.all)
-                Flow.Hold(Flow.Slot(pad.deviceId), Read(pad));
+                Flow.Hold(Flow.Slot(pad.deviceId), Read(pad), Time.unscaledTime * 1000.0);
         }
 
         void LateUpdate()

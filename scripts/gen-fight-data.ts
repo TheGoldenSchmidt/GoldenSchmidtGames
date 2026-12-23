@@ -139,7 +139,7 @@ function kombatData() {
     return `new KombatHit { ${f.join(", ")} }`;
   };
   const moves = Object.entries(gk.MOVES as Record<string, gk.Move>).map(([act, d]): [string, string] => {
-    only(act, d, ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "port"]);
+    only(act, d, ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "port", "cancel"]);
     const f = [`ms = ${num(d.ms, `${act}.ms`)}`];
     if (d.low) f.push("low = true");
     if (d.air) f.push("air = true");
@@ -147,6 +147,7 @@ function kombatData() {
     if (d.inv) f.push(`inv = new double[] { ${nums(d.inv, `${act}.inv`)} }`);
     if (d.step) f.push(`step = new double[] { ${nums(d.step, `${act}.step`)} }`);
     if (d.rise) f.push(`rise = new double[] { ${nums(d.rise, `${act}.rise`)} }`);
+    if (d.cancel !== undefined) f.push(`cancel = ${num(d.cancel, `${act}.cancel`)}`);
     if (d.dive) f.push(`dive = new double[] { ${nums(d.dive, `${act}.dive`)} }`);
     if (d.port !== undefined) f.push(`port = ${num(d.port, `${act}.port`)}`);
     if (d.shot) { only(`${act}.shot`, d.shot, ["at", "kind"]); f.push(`shotKind = ${str(d.shot.kind)}`, `shotAt = ${num(d.shot.at, `${act}.shot.at`)}`); }
@@ -198,6 +199,8 @@ function kombatData() {
     help("Strings", gk.MOVE_LIST, "strings"),
     help("DirectionalStrings", gk.V2_MOVE_LIST, "strings"),
     help("Specials", gk.MOVE_LIST, "specials"),
+    "/// <summary>Double taps of a direction (STEP_LIST), the same for both factions.</summary>",
+    `public static readonly (string input, string name, string note)[] Steps = { ${gk.STEP_LIST.map(e => `(${[label(e.input).trim(), e.name, e.note].map(str).join(", ")})`).join(", ")} };`,
     `public static readonly string[] AttackSlots = { ${gk.ATTACK_SLOTS.map(str).join(", ")} };`,
     `public static readonly string[] AirSlots = { ${gk.AIR_SLOTS.map(str).join(", ")} };`,
     `public static readonly string[] Factions = { ${gk.FACTIONS.map(str).join(", ")} };`,

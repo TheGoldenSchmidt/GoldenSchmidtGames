@@ -147,10 +147,25 @@ namespace GSG.Kombat
         bool V2;
         KombatInput StickInput() => new KombatInput { x = hud.Stick.x, y = -hud.Stick.y, ha = hud.Held("bl"), hb = V2 };
 
+        /// <summary>Two quick taps to one side are a step (web: KombatControls), timed by the touches themselves and not by the
+        /// frames, so they count on a slow phone as well; an action button in between keeps them apart.</summary>
+        bool Stepped(KombatInput input)
+        {
+            bool twice = false;
+            foreach (var (stick, at) in hud.StickChanges) twice |= steps.Track(stick.x, -stick.y, at * 1000.0) != 0;
+            // Nothing new after the changes above, unless the controls were reset outside a touch.
+            steps.Track(input.x, input.y, Time.realtimeSinceStartupAsDouble * 1000.0);
+            foreach (var key in ActionKeys) if (hud.Pressed(key)) steps.Clear();
+            return twice && V2 && sim.phase == "fight";
+        }
+        readonly CombatKit.SideTap steps = new();
+        static readonly string[] ActionKeys = { "a", "b", "bl", "sp", "su", "th" };
+
         void LocalControls()
         {
             if (me < 0) return;
             sim.inputs[me] = StickInput();
+            if (Stepped(sim.inputs[me])) sim.Press(me, "n", KombatSim.CmdDash);
             if (hud.Pressed("a")) sim.Press(me, "a");
             if (hud.Pressed("b")) sim.Press(me, V2 ? "n" : "b", V2 ? KombatSim.CmdJump : 0);
             if (hud.Pressed("bl")) sim.Press(me, "n", KombatSim.CmdBlock);

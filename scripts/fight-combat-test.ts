@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { byId, inWindow } from "../shared/matches/combat/contact";
-import { AIM_MEMORY, PRESS_MAX, aimAtTap, duelDir, freshPresses, newAim, platformDir, platformHigh, queuePress, trackAim } from "../shared/matches/combat/input";
+import { AIM_MEMORY, PRESS_MAX, TAP_GAP, TAP_HOLD, aimAtTap, clearSideTap, duelDir, freshPresses, newAim, newSideTap, platformDir, platformHigh, queuePress, trackAim, trackSideTap } from "../shared/matches/combat/input";
 import { GOLDEN_KOMBAT_SCENARIOS } from "./fight-scenarios/goldenKombat";
 import type { Scenario } from "./fight-scenarios/runner";
 import { SCHULTERKAMPF_SCENARIOS } from "./fight-scenarios/schulterkampf";
@@ -53,6 +53,25 @@ for (const [x, y, face, dir] of duel) assert.equal(duelDir(x, y, face), dir, `du
   trackAim(aim, .7, .7, 200);
   assert.deepEqual(at(.3, .2, 230), { x: .7, y: .7 }, "leichte Berührung zählt als losgelassen");
   assert.deepEqual(at(-1, 0, 240), { x: -1, y: 0 }, "eine gehaltene Richtung gilt selbst");
+}
+
+// Double tap: two short taps to the same side; the second counts the moment it starts.
+{
+  const run = (rows: [number, number, number][], button = -1) => {
+    const tap = newSideTap();
+    return rows.map(([x, y, t], i) => { if (i === button) clearSideTap(tap); return trackSideTap(tap, x, y, t); });
+  };
+  assert.deepEqual(run([[1, 0, 0], [0, 0, 80], [1, 0, 200]]), [0, 0, 1], "zweimal rechts");
+  assert.deepEqual(run([[-1, 0, 0], [0, 0, TAP_HOLD], [-1, 0, TAP_HOLD + TAP_GAP]]), [0, 0, -1], "genau an beiden Grenzen");
+  assert.deepEqual(run([[1, 0, 0], [0, 0, TAP_HOLD + 1], [1, 0, 300]]), [0, 0, 0], "erster Tipp zu lang: gelaufen");
+  assert.deepEqual(run([[1, 0, 0], [0, 0, 80], [1, 0, 81 + TAP_GAP]]), [0, 0, 0], "zweiter Tipp zu spät");
+  assert.deepEqual(run([[1, 0, 0], [0, 0, 80], [-1, 0, 150]]), [0, 0, 0], "andere Seite");
+  assert.deepEqual(run([[1, 0, 0], [0, 0, 80], [0, 1, 120], [0, 0, 160], [1, 0, 200]]), [0, 0, 0, 0, 0], "runter dazwischen");
+  assert.deepEqual(run([[1, 0, 0], [0, 0, 80], [1, 0, 160], [0, 0, 220], [1, 0, 300], [0, 0, 360], [1, 0, 440]]), [0, 0, 1, 0, 0, 0, 1], "vier Tipps sind zwei Schritte");
+  assert.deepEqual(run([[.6, 0, 0], [.45, 0, 20], [.6, 0, 40], [.36, 0, 60], [.6, 0, 80]]), [0, 0, 0, 0, 0], "Zittern an der Schwelle ist ein Tipp");
+  assert.deepEqual(run([[1, 0, 0], [.2, 0, 60], [1, 0, 120]]), [0, 0, 1], "Daumen schiebt zurück, ohne abzuheben");
+  assert.deepEqual(run([[1, 0, 0], [0, 0, 80], [1, 0, 200]], 2), [0, 0, 0], "Taste dazwischen");
+  assert.deepEqual(run([[1, 0, 0], [0, 0, 80], [1, 0, 200]], 1), [0, 0, 0], "Taste während des ersten Tipps");
 }
 
 // ---- Press buffer: at most PRESS_MAX wait, a press expires after `buffer` ms.

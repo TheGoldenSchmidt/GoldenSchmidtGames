@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginTestOwner } from "./account-session";
 import { unityFightKey } from "./fight-keys";
+import { recordActs } from "./fight-acts";
 
 const stage = (page: Page) => page.locator(".fight-training-stage");
 const time = async (page: Page) => Number(await stage(page).getAttribute("data-time"));
@@ -208,6 +209,21 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect(stage(page)).toHaveAttribute("data-dir", "vor", { timeout: 10000 });
   await touch("touchEnd", []);
   await page.waitForTimeout(500); await page.screenshot({ path: info.outputPath("golden-kombat-unity-training.png") });
+  // Unity's own controls recognise the double tap as well, timed by the touches: it counts at the test browser's 8 frames per second.
+  await (await openMenu(page)).getByRole("button", { name: "Steht" }).tap();
+  await page.locator(".match-menu summary").tap();
+  const moves = await recordActs(page);
+  await expect.poll(async () => {
+    // By the clock: waiting for the busy browser to confirm each touch would stretch the taps to over 300 ms.
+    const sent: Promise<unknown>[] = [], rest = () => new Promise(done => setTimeout(done, 90));
+    for (let i = 0; i < 2; i++) {
+      sent.push(touch("touchStart", [left])); await rest();
+      sent.push(touch("touchEnd", [])); await rest();
+    }
+    await Promise.all(sent); await page.waitForTimeout(400);
+    return moves.acts();
+  }, { timeout: 40000, intervals: [600] }).toContain("gEvade");
+  await page.screenshot({ path: info.outputPath("golden-kombat-unity-ausweichen.png") });
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
   expect(errors).toEqual([]);
 });

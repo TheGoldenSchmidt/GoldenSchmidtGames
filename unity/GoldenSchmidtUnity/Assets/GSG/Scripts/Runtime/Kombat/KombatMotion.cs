@@ -81,6 +81,12 @@ namespace GSG.Kombat
                         var clip = clips[act == "gThrow" ? "throwOver" : "throwPush"];
                         m.State = clip.State; m.Peak = clip.peak; m.Contact = KombatSim.ThrowAt;
                     }
+                    else if (KombatSim.IsStep(act))
+                    {
+                        // One full shuffle: the feet are widest apart where the fighter is fastest.
+                        var clip = clips[act.EndsWith("Dash") ? "advance" : "retreat"];
+                        m.State = clip.State; m.Peak = .5f; m.Contact = 100;
+                    }
                     else if (move.shotKind != null && Casts.TryGetValue(act, out var cast))
                     {
                         var clip = clips[cast];

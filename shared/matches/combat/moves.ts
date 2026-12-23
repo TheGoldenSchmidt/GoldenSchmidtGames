@@ -45,6 +45,8 @@ export interface CombatMove {
   dive?: { vx: number; vy: number };
   /** Air special: appears above the opponent at this ms and drops. */
   port?: number;
+  /** Dash: from this ms on any press or the held block ends the move early. */
+  cancel?: number;
   /** Fires a projectile of `kind` at `at` ms. */
   shot?: { at: number; kind: string };
   /** Air move (landing ends it), low profile, special move, charged special. */
