@@ -102,7 +102,7 @@ Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen 
 | K09 | Golden Kombat: Migrationsmatrix, Design Freeze | A2, K05-Spezifikation | IMPLEMENTED_UNVERIFIED | A2, B6 für K10 übernommen | – | [Matrix und Prüfung](#anhang-b--golden-kombat) |
 | K10 | Golden Kombat: Steuerung und Move-Daten | K09, K03, K05 | IMPLEMENTED_UNVERIFIED | B6, kein F6 nötig | U4 | [PR #126](https://github.com/TheGoldenSchmidt/GoldenSchmidtGames/pull/126) auf main, Gerätetest offen |
 | K11 | Golden Kombat: Darstellung, Trefferqualität | K06, K10 | IMPLEMENTED_UNVERIFIED | B7 entschieden | U4 | Abnahme auf zwei Handys offen |
-| K12 | Figuren, Animationen, Charakterprofile | Inventar früh; Integration nach K07/K11 | IN_PROGRESS | C2, C3, F5 | U4a | [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge) abgenommen und im Spiel; [Stufe 6](kampfanimationen-pilot.md#stufe-6-spezialangriffe-von-golden-kombat) (Spezialangriffe aus Paket B) zur Abnahme; Schwerthiebe in der Luft und Profile offen |
+| K12 | Figuren, Animationen, Charakterprofile | Inventar früh; Integration nach K07/K11 | IN_PROGRESS | C2, C3, F5 | U4a | [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge) abgenommen und im Spiel; [Stufe 6](kampfanimationen-pilot.md#stufe-6-spezialangriffe-von-golden-kombat) (Spezialangriffe aus Paket B, Vorstoß und Ausweichschritt) zur Abnahme; Schwerthiebe in der Luft und Profile offen |
 | K13 | Bots und Balance-Grundlage | K07, K10 | TODO | C1, C5, C7 | U4+ | |
 | K14 | Netz- und Fehlerrobustheit | K01; K07/K10 | TODO | F4 bei Bedarf | – | |
 | K15 | Geräte, Leistung, Spieltest-Abnahme | K07–K14 | TODO | C-Fragen | – | |
@@ -396,7 +396,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** `test:rules`, Build + Playwright, U4; manuell Duell am Handy.
 - **Stand** – Unity und die 2D-Ansicht (B7) nutzen die [Trefferklassen](kampfanimationen.md) aus K06. Die Ansagen stehen unter den Lebensleisten. „Los!“ erscheint in den letzten 400 ms des Rundenvorlaufs. Der Sieger sieht die Abschlussfolge mit Reichweite, der Gegner kurz „FINISH IT!“.
 - **Prüfsummen** – Das optionale Feld `hit` ergänzt die vorhandenen Ereignisse. Ohne dieses Feld ergeben alle 59 Duellszenarien die bisherigen Prüfsummen. Mit dem Feld ändern sich 45 davon. Schadenswerte, Fenster und Komboregeln bleiben gleich.
-- **Vertical Slice Golden Kombat** – Paket A: Eingabetoleranz und Wurf lösen mit Griff ([Anhang B](#kombos-und-eingabepuffer)), U4b. Paket B: Spezialangriffe in allen Richtungen und in der Luft (B11, Belegung in [Anhang B](#anhang-b--golden-kombat)), U4c; eigene Animationen fehlen noch. Paket C: verstärkte Spezialangriffe und Comeback-Super. Eingabeanzeige im Training und zum Gegner zeigende Pfeile in der Komboliste stehen noch aus.
+- **Vertical Slice Golden Kombat** – Paket A: Eingabetoleranz und Wurf lösen mit Griff ([Anhang B](#kombos-und-eingabepuffer)), U4b. Paket B: Spezialangriffe in allen Richtungen und in der Luft (B11, Belegung in [Anhang B](#anhang-b--golden-kombat)), U4c. Vorstoß und Ausweichschritt per Doppeltipp (B12), U4d. Eigene Animationen dafür liegen zur Abnahme. Paket C: verstärkte Spezialangriffe und Comeback-Super. Eingabeanzeige im Training und zum Gegner zeigende Pfeile in der Komboliste stehen noch aus.
 - **DoD:** gemergt mit U4; Doku; `VERIFIED`.
 
 ### K12 — Figuren, Animationen, Charakterprofile
@@ -413,7 +413,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Nutzerentscheidungen:** C2, C3, F5.
 - **DoD:** Kampfanimationen aktualisiert; `VERIFIED`.
 
-**Paketstand K12.** Das Inventar steht in [Kampfanimationen](kampfanimationen.md#ersatzanimationen-in-unity) und im [Pilot](kampfanimationen-pilot.md). Die Lücken ohne Waffe und ohne figurbezogene Freigabe sind als [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge) abgenommen und mit U4a im Spiel: Laufschlag, Luft-Kinnhaken, Hammerfaust (Überkopf), Fußfeger, beide Würfe und die Reaktion des Geworfenen. Die Spielpakete wachsen dadurch um 248 und 138 KB. Eigene Clips für die sechs Spezialangriffe aus Paket B liegen als [Pilot Stufe 6](kampfanimationen-pilot.md#stufe-6-spezialangriffe-von-golden-kombat) zur Abnahme. Offen: Schwerthiebe in der Luft (Vorschau braucht eine Schwert-Requisite), Charakterprofile nach C2, C3 und F5.
+**Paketstand K12.** Das Inventar steht in [Kampfanimationen](kampfanimationen.md#ersatzanimationen-in-unity) und im [Pilot](kampfanimationen-pilot.md). Die Lücken ohne Waffe und ohne figurbezogene Freigabe sind als [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge) abgenommen und mit U4a im Spiel: Laufschlag, Luft-Kinnhaken, Hammerfaust (Überkopf), Fußfeger, beide Würfe und die Reaktion des Geworfenen. Die Spielpakete wachsen dadurch um 248 und 138 KB. Eigene Clips für die sechs Spezialangriffe aus Paket B und die beiden Schritte per Doppeltipp liegen als [Pilot Stufe 6](kampfanimationen-pilot.md#stufe-6-spezialangriffe-von-golden-kombat) zur Abnahme. Offen: Schwerthiebe in der Luft (Vorschau braucht eine Schwert-Requisite), Charakterprofile nach C2, C3 und F5.
 
 ### K13 — Bots und Balance-Grundlage
 
@@ -528,6 +528,7 @@ Alle sechs Punkte sind entschieden; jeweils wurde die Empfehlung übernommen.
 | B9 | Angriffsbelegung Super Schulterkampf (K05) | A: Faust zuerst, Richtung wählt den Abschluss / B: Tritt nur im Stand / C: eigene Tritttaste | **entschieden: A.** Seitlich und im Laufen Schlag mit Schritt statt Frontkick; im Kettenfenster ↑ Kinnhaken, ↓ tiefer Kick, seitlich nach der Geraden Frontkick; hoher Kick nur im Schrägbereich 35°–55°. Kombos bleiben im Schulterkampf einfach; die Tiefe gehört zu Golden Kombat, das ebenfalls ohne Tritttaste auskommt (Anhang B). Stand: [Kampfanimationen](kampfanimationen.md#steuerung-ohne-gegenstand) |
 | B10 | Kampf-Pilot Stufe 1 und 2 übernehmen (K07/K12) | übernehmen / einzeln nachbessern | **entschieden:** als abgenommen übernehmen, Nacharbeit einzelner Clips danach möglich; eigener Unity-Build nach U2c |
 | B11 | Spezialangriffe Golden Kombat in alle Richtungen (K11) | eigene Belegung nach Vorbild gängiger Kampfspiele / nur drei Richtungen | **entschieden:** neutral Geschoss, → Kombo-Eröffner (Goldbann bzw. Schattenkette), ← und ↓ wie bisher, ↑ Goldstatue bzw. Schattenfontäne, in der Luft Goldsturz bzw. Schattensprung; schräg zählt die nähere Hauptrichtung. Vorerst Ersatzclips, eigene Animationen offen |
+| B12 | Vorstoß und Ausweichen Golden Kombat (K11) | Doppeltipp zur Seite / eigene Taste / Block + Richtung wie in Super Schulterkampf | **entschieden:** Doppeltipp in Bewegungsrichtung, für Joystick und Richtungstasten. Super Schulterkampf behält Rolle und Luftausweichen auf Block + Richtung |
 | B11 | Fassung der 17 Clips mit Codex-Variante (U2d) | Pilot / Codex-Variante, je Clip wählbar | Im Spiel ist die Codex-Variante ausgewählt, soweit [Stufe 5](kampfanimationen-pilot.md#stufe-5-haltung-schläge-und-würfe-des-spiels) den Clip nicht ersetzt (`GAME` in `combat-pilot5-poses.mjs`); eine Spielfreigabe ist nicht dokumentiert. Im Spieltest mit der Galerieansicht **Beide** bestätigen; ein Wechsel einzelner Clips braucht einen neuen Unity-Build |
 
 ### 5.3 Später anhand von Spieltests
@@ -694,6 +695,8 @@ Alle Pfeile gelten aus Sicht des Kämpfers. **→** heißt zum Gegner, **←** v
 | Throw | Wurf | X | gThrow | sThrow | Wurf durch Deckung, Garde nach hinten, Klan nach vorn |
 | Super | Super | Super | gSuper | sSuper | Goldene Faust mit drei bzw. Tausend Schatten mit vier Treffern |
 | UpSuper | ↑Super | ↑Super | gMeteor | sSuper | Meteorhammer: Sprung, ein schwerer Überkopfschlag auf den Boden (28 Schaden, stehend geblockt 7); der Klan behält Tausend Schatten |
+| Dash | – | →→ | gDash | sDash | Zweimal tippen; ab 150 bzw. 120 ms in Angriff, Spezial, Wurf oder Block |
+| Evade | – | ←← | gEvade | sEvade | Zweimal tippen; 150 bzw. 170 ms unverwundbar |
 
 **Warum die Diagonalen?** ↘ und ↖ sichern den direkten Tritt und den zweiten Rückwärtsangriff. So bleiben Fäuste und Tritte bei beiden Fraktionen auf derselben Richtung. ↙ ist beim Zurückweichen ebenfalls ein tiefer Angriff. →S und ↑S bleiben wie heute Geschossvarianten, solange es keine neuen Figurenspezialzüge gibt. X und Super behalten ihre Wirkung.
 
@@ -701,6 +704,7 @@ Alle Pfeile gelten aus Sicht des Kämpfers. **→** heißt zum Gegner, **←** v
 - **Bewegung.** Gehen vor/zurück und Ducken mit y > 0,5 bleiben. Hoch allein löst keinen Sprung aus. J nur frei am Boden ohne Block, mit |x| > 0,3 in Stickrichtung, sonst senkrecht. Gedrückt halten löst nach der Landung keinen weiteren Sprung aus. In der Luft bleibt ein Angriff pro Sprung. J, S, X und Super starten dort keine weiteren Bewegungen. Landung und Aufstehen prüfen.
 - **Deckung.** D halten schützt stehend gegen hohe, mittlere und Überkopftreffer. ↓D schützt gegen mittlere und tiefe Treffer, Überkopfangriffe treffen. Hohe Schläge gehen über geduckte Figuren. D neu drücken in Treffer- oder Luftstarre während der Kampfphase löst ab 50 Punkten den Ausbrecher aus, auch in der Luft. Bei 49, in Blockstarre oder am Boden liegend kein Ausbruch. Halten allein wiederholt ihn nicht.
 - **Spezial (B11).** S wertet die vier Hauptrichtungen wie bisher mit `duelDir` aus; schräg zählt die nähere, bei genau 45° die senkrechte. Neutral wirft das Geschoss, → eröffnet eine Kombo (Goldbann: langsame Münze, 950 ms Starre ohne Rückstoß; Schattenkette: reicht 320 ms, zieht den Getroffenen auf 0,95 m heran). ↑ ruft die Goldstatue 1,1 m vor die Garde (1,2 s, fängt ein Geschoss, hält Hineinlaufende 900 ms fest) bzw. markiert 280 ms den Boden unter dem Gegner, bevor die Schattenfontäne hochschleudert; Springen, Blocken oder schnelles Vorgehen weicht aus. In der Luft ersetzt S den Sprungangriff: Goldsturz schräg nach unten, Schattensprung erscheint nach 150 ms über dem Gegner. Höchstens ein eigenes Geschoss; die Statue zählt dazu.
+- **Schritte (B12).** Das Gerät erkennt den [Doppeltipp](konzept.md#kampfsteuerung) und schickt den Befehl 7 mit der Richtung; die Regeln wenden ihn relativ zum Gegner an. Vorstoß → 320 ms (Klan 280), ab 150 (120) ms durch Angriff, Spezial, Wurf, Super, Sprung oder gehaltenen Block abbrechbar. Ausweichschritt ← 360 ms (320), davon 150 (170) ms unverwundbar, der Rest ist die Strafe für schlechtes Timing. Am Gegner hält der Vorstoß an, statt ihn zu schieben. Ein wartender Doppeltipp macht jeder späteren Taste Platz, damit Kombos und Ausbrecher nicht stocken. Im Finish ohne Wirkung, weil die Goldene Statue mit doppeltem → beginnt. Bots stoßen aus der Distanz vor, schließen mit Schlag oder Wurf an und weichen gelegentlich aus, statt zu blocken.
 - **Wurf und Super.** X in Griffweite hervorheben. Die Regeln entscheiden bei 110 ms über Abstand ≤ 1,3 m, Gegner am Boden, Höhenunterschied < 0,3 m, verwundbar und frei von Starre außer Blockstarre. Ein Fehlschlag bleibt möglich. Ein Treffer greift zuerst: Beide sind `GK.grabMs` = 300 ms unverwundbar, die Uhr des Werfers steht, dann landet der Wurf. Der Gegriffene (Starre `held`) löst mit X; beide gleiten in Blockstarre auseinander (`escape`, Klasse `break`). Greifen beide im selben Teilschritt, steckt der Gegriffene im eigenen Wurfanlauf oder wartet bei ihm schon X, lösen sie sich sofort. Bots lösen nach 150 ms Reaktionszeit etwa zwei von fünf Griffen und werfen aus der Nähe auch ohne gegnerische Deckung; der Trainingspartner „Greift an“ wirft jede dritte Eröffnung und löst nie. Super nur bei 100 Punkten, verbraucht alle. Bei 99, leerer Leiste und gleichzeitig verfügbarer Wurfoption getrennt prüfen.
 
 ### Kombos und Eingabepuffer
@@ -760,7 +764,7 @@ Nur der Sieger im aktiven „FINISH IT!“ hat 6,5 s Zeit. Die letzten drei Rich
 
 ### Alte und neue Steuerung im selben Raum
 
-K10 verwendet weiter `MatchInput`. Die Befehle 5 und 6 stehen in `GK_CMD` für Spezial und Sprung und liegen im bestehenden Bereich 0–11 von `unityWorld.ts`. Die übrigen Spiele haben eigene Belegungen. **F6** wäre nur bei einer Erweiterung dieses Bereichs nötig.
+K10 verwendet weiter `MatchInput`. Die Befehle 5, 6 und 7 stehen in `GK_CMD` für Spezial, Sprung und Schritt und liegen im bestehenden Bereich 0–11 von `unityWorld.ts`. Die übrigen Spiele haben eigene Belegungen. **F6** wäre nur bei einer Erweiterung dieses Bereichs nötig.
 
 | Schlüssel | Bisher | V2 | Test für beide Darstellungen |
 |---|---|---|---|
@@ -768,6 +772,7 @@ K10 verwendet weiter `MatchInput`. Die Befehle 5 und 6 stehen in `GK_CMD` für S
 | schatten | 11 | 11 | Wie Garde, auch bei erneutem Tippen |
 | special | 1 | 5 | Alter Spezialbefehl bleibt gültig, S sofort ohne Aufladen |
 | jump | – | 6 | Nur V2, ein Sprung pro Druck |
+| dash | – | 7 | Doppeltipp zur Seite, Richtung aus dem Paket; nur am Boden und im laufenden Kampf |
 | super | 2 | 2 | Verfügbarkeit und Kosten unverändert |
 | throw | 3 | 3 | Kein Wechsel zu Super bei voller Leiste |
 | block | 4 | 4 | Tastendruck getrennt von gehaltenem Block über ha |

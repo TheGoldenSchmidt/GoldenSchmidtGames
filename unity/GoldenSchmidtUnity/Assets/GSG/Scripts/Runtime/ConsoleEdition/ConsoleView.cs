@@ -323,6 +323,7 @@ namespace GSG.ConsoleEdition
             var left = Box(cols, 330, 317, Color.clear);
             var right = Box(cols, 452, 317, Color.clear);
             foreach (var key in PadMap.Buttons) Text(left, key.label + "   " + key.action, 15, Paper);
+            foreach (var step in KombatSim.Steps) Text(left, "Stick " + step.input + "   " + step.name, 15, Paper);
             Text(left, "Vor = zum Gegner", 16, Gold).style.marginTop = 12;
             Text(left, "A = " + PadMap.Label(Key.Square), 16, Gold);
             Text(right, "Kombos und Spezial", 21, Gold, true);

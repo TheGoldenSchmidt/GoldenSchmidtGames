@@ -99,6 +99,21 @@ foreach (bool swap in new[] { false, true })
     Check(f.Match.players[0].queue.Count == 0, "A3 kein Wiederholen bei sechs Schritten");
 }
 {
+    // Two quick taps to one side are a step; a button in between or a tap in the menu is not.
+    KombatInput right = new() { x = 1 }, none = default;
+    var f = Start(); f.Press(31, Cross); f.Press(8, Cross);
+    Until(f, () => f.Match.phase == "fight");
+    foreach (var (input, at) in new[] { (right, 0.0), (none, 60), (right, 150), (none, 210) }) f.Hold(0, input, at);
+    Check(f.Match.players[0].queue.Select(q => q.k).SequenceEqual(new[] { "dash" }), "A3 Doppeltipp ist ein Vorstoß");
+    f.Match.players[0].queue.Clear();
+    foreach (var (input, at) in new[] { (right, 1000.0), (none, 1060) }) f.Hold(0, input, at);
+    f.Press(31, Square); f.Hold(0, right, 1150);
+    Check(f.Match.players[0].queue.Select(q => q.k).SequenceEqual(new[] { "attack" }), "A3 Taste trennt zwei Tipps");
+    f.Hold(0, none, 1500); f.Match.players[0].queue.Clear(); f.LostFocus();
+    foreach (var (input, at) in new[] { (right, 2000.0), (none, 2060), (right, 2150) }) f.Hold(0, input, at);
+    Check(f.Match.players[0].queue.Count == 0, "A3 kein Schritt in der Pause");
+}
+{
     var f = Start(true, true);
     f.LostFocus();
     Check(f.Frozen && f.Match.time == 0 && f.Screen == Page.Pause, "A6 Fokusverlust während der Wahl");

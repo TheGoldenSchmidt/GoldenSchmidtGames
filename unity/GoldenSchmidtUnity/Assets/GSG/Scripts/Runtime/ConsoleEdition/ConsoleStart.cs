@@ -149,7 +149,7 @@ namespace GSG.ConsoleEdition
             if (Fx.Paused != Flow.Frozen) Freeze(Flow.Frozen);
             foreach (var pad in Gamepad.all)
                 if (Flow.Racing) Flow.HoldRace(Flow.Slot(pad.deviceId), ReadRace(pad));
-                else Flow.Hold(Flow.Slot(pad.deviceId), Read(pad));
+                else Flow.Hold(Flow.Slot(pad.deviceId), Read(pad), Time.unscaledTime * 1000.0);
         }
 
         void LateUpdate()

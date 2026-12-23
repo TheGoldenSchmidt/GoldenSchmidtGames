@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, SHOTS, fatalitiesOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
+  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, SHOTS, STEP_LIST, fatalitiesOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
   type Act, type Faction, type FatalityId, type KombatGame, type KombatState, type Kombatant, type Move, type ShotKind
 } from "../../../shared/matches/goldenKombat";
 import { usesKombatV2 } from "../fightControls";
 import { trainingDirName } from "../fightTraining";
 import { CATCH_UP_MS, drawHitSparks, hitClassOf, hitSound, poseStop } from "./hitFeedback";
 import { drawCombatDebug } from "./combatDebug";
+import { clearSideTap, newSideTap, trackSideTap } from "../../../shared/matches/combat/input";
 import type { MatchState } from "../../../shared/matches/types";
 import { FightControlSettings, FightControlsFrame } from "../fightPad";
 import { lerp, playerColor, type MatchClient, type MatchControlsProps, type MatchFrame } from "../client";
@@ -109,6 +110,8 @@ const S = {
   shield: pose({ lean: -4, fh: [.5, 1.48], bh: [.24, 1.25] }),
   airPunch: pose({ hip: 1.0, lean: 10, fh: [.66, .98], bh: [.1, 1.4], ff: [.25, .35], bf: [-.2, .4] }),
   airKick: pose({ hip: 1.0, lean: -14, fh: [.25, 1.6], bh: [-.15, 1.5], ff: [.86, .55], bf: [-.1, .55] }),
+  dash: pose({ hip: .7, hx: .1, lean: 30, head: -18, fh: [.5, 1.2], bh: [.2, 1.1], ff: [.56, .06], bf: [-.62, .05] }),
+  evade: pose({ hip: .72, hx: -.12, lean: -14, head: 6, fh: [.36, 1.4], bh: [.1, 1.28], ff: [.42, .05], bf: [-.5, 0] }),
   breaker: pose({ lean: -10, head: -10, fh: [.55, 1.95], bh: [-.45, 1.9] }),
   raise: pose({ lean: -4, head: -18, fh: [.22, 2.22], bh: [.12, 1.25] }),
   cast: pose({ lean: 12, head: -6, fh: [.96, 1.46], bh: [.86, 1.24], ff: [.38, 0] }),
@@ -134,6 +137,8 @@ const ACT_POSE: Partial<Record<Exclude<Act, "">, ActPose>> = {
   sThrow: { strike: S.grab, after: S.push, at: [50, GK.throwAt] }, sKlinge: { strike: S.blade, wind: S.bladeWind },
   sSchritt: { strike: S.palm, at: [380, 460] }, sRutsch: { strike: S.slide, wind: P.crouch },
   sKette: { strike: S.blade, wind: S.bladeWind }, sFontaene: { strike: S.cast, wind: P.crouch }, sPort: { strike: S.airKick }, sSuper: { seq: [S.jab, S.kick, S.cross, S.high] },
+  gDash: { strike: S.dash, at: [60, 200] }, sDash: { strike: S.dash, at: [50, 180] },
+  gEvade: { strike: S.evade, at: [60, 200] }, sEvade: { strike: S.evade, at: [50, 190] },
   breaker: { strike: S.breaker, at: [0, 260] }
 };
 
@@ -900,6 +905,8 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     }
     let alpha = 1;
     if (me.act === "sSchritt") alpha = t < 260 ? 1 - clamp01(t / 220) : clamp01((t - 260) / 120);
+    // The evade step is see-through while nothing can hit it.
+    if ((me.act === "gEvade" || me.act === "sEvade") && t < MOVES[me.act].inv[1]) alpha = .55;
     if (me.act === "sPort") alpha = t < 150 ? 1 - clamp01(t / 130) : clamp01((t - 150) / 100);
     if (scene && me === loser) {
       if (nailing) {
@@ -1115,6 +1122,7 @@ function MovePanel({ v2, faction, onClose }: { v2: boolean; faction: Faction; on
       <ul>{FATALITIES[faction].map(fat => <li key={fat.id}><b>{fat.name}</b><kbd>{fat.seq.map(d => DIR_NAMES[d]).join(" · ")} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : "mit mindestens drei Metern Abstand"}, nach FINISH IT!</span></li>)}</ul>
       <h4>Allgemein</h4>
       <ul>
+        {v2 && STEP_LIST.map(row)}
         <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
         <li><b>Ausbrechen</b><kbd>Block tippen</kbd><span>während einer gegnerischen Kombo, kostet die halbe Leiste</span></li>
         <li><b>Wurf</b><kbd>Wurf</kbd><span>packt aus der Nähe, auch durch den Block</span></li>
@@ -1149,6 +1157,7 @@ function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
   const g = view.game as KombatGame, me = g.players[viewer];
   const [v2] = useState(() => usesKombatV2(view));
   const [moves, setMoves] = useState(false);
+  const [steps] = useState(newSideTap);
   const controlled = active && !!me && (g.phase === "fight" || (g.phase === "finish" && g.winner === viewer && g.phaseAt >= 0));
   // A held block must not outlast the fight (a disabled button gets no release).
   useEffect(() => { if (!controlled) io.set({ ha: false }, true); }, [controlled, io]);
@@ -1157,20 +1166,26 @@ function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
   const faction = factionOf(me), superReady = me.meter >= GK.meterMax, opp = opponentOf(g, viewer);
   const inReach = v2 && me.ground && opp?.ground && Math.abs(opp.x - me.x) <= GK.throwRange, held = me.stun === "held";
   const finishing = g.phase === "finish" && g.winner === viewer && g.phaseAt >= 0;
+  // Two quick taps to one side are a step, only during the fight; an action button in between keeps them apart.
+  const move = (x: number, y: number) => {
+    io.set({ x, y }, true);
+    if (v2 && trackSideTap(steps, x, y, performance.now()) && controlled && g.phase === "fight") io.command(GK_CMD.dash);
+  };
+  const act = (run: () => void) => () => { clearSideTap(steps); run(); };
   return <>
     {moves && <MovePanel v2={v2} faction={faction} onClose={() => setMoves(false)} />}
     {finishing && opp && <FinishHint v2={v2} me={me} opp={opp} now={view.time} />}
-    <FightControlsFrame disabled={!active} onMove={(x, y) => io.set({ x, y }, true)}
+    <FightControlsFrame disabled={!active} onMove={move}
       aside={<button type="button" className="gk-moves-toggle" aria-expanded={moves} onClick={() => setMoves(!moves)}>Kombos</button>}>
-      <PadButton slot="main" tone="gold" label={v2 ? "Angriff" : "Schlag"} glyph={ICON.fist} disabled={!controlled} onDown={() => io.press("a")} />
-      <PadButton slot="left" tone={v2 ? "glass" : "amethyst"} label={v2 ? "Sprung" : "Tritt"} glyph={v2 ? ICON.jump : ICON.kick} disabled={!controlled} onDown={() => v2 ? io.command(GK_CMD.jump) : io.press("b")} />
-      <PadButton slot="diag" tone="glass" label="Spezial" glyph={ICON.spark} disabled={!controlled} onDown={() => io.command(v2 ? GK_CMD.specialV2 : GK_CMD.special)} />
+      <PadButton slot="main" tone="gold" label={v2 ? "Angriff" : "Schlag"} glyph={ICON.fist} disabled={!controlled} onDown={act(() => io.press("a"))} />
+      <PadButton slot="left" tone={v2 ? "glass" : "amethyst"} label={v2 ? "Sprung" : "Tritt"} glyph={v2 ? ICON.jump : ICON.kick} disabled={!controlled} onDown={act(() => v2 ? io.command(GK_CMD.jump) : io.press("b"))} />
+      <PadButton slot="diag" tone="glass" label="Spezial" glyph={ICON.spark} disabled={!controlled} onDown={act(() => io.command(v2 ? GK_CMD.specialV2 : GK_CMD.special))} />
       <PadButton slot="up" tone="stone" label="Block" glyph={ICON.shield} disabled={!controlled}
-        onDown={() => { io.set({ ha: true }); io.command(GK_CMD.block); }} onUp={() => io.set({ ha: false }, true)} />
+        onDown={act(() => { io.set({ ha: true }); io.command(GK_CMD.block); })} onUp={() => io.set({ ha: false }, true)} />
       <PadButton slot="edge-up" tone={inReach || held ? "gold" : "stone"} label={held ? "Lösen" : "Wurf"} glyph={ICON.grab} disabled={!controlled} ready={held}
-        onDown={() => io.command(GK_CMD.throw)} />
+        onDown={act(() => io.command(GK_CMD.throw))} />
       <PadButton slot="edge-left" tone={superReady ? "gold" : "glass"} label="Super" glyph={ICON.flame} disabled={!controlled || !superReady} ready={superReady}
-        charge={me.meter / GK.meterMax} onDown={() => io.command(GK_CMD.super)} />
+        charge={me.meter / GK.meterMax} onDown={act(() => io.command(GK_CMD.super))} />
     </FightControlsFrame>
   </>;
 }

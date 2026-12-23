@@ -10,7 +10,7 @@
 
 **[Stufe 5](#stufe-5-haltung-schläge-und-würfe-des-spiels)** (12 Clips): die Fassung, die das Spiel lädt, mit neuer Kampfhaltung, sauberen Schlägen und Würfen mit gemeinsamem Griff. **[The Hot Mili](#the-hot-mili-eigene-haltung-und-schläge)** hat alle Kampfclips in eigener Haltung, zwölf davon als eigene Bewegungen. Beides läuft im Web und in Unity.
 
-**[Stufe 6](#stufe-6-spezialangriffe-von-golden-kombat)** (6 Clips, nur in der Vorschau): eigene Bewegungen für die Spezialangriffe, die in Golden Kombat noch einen fremden Clip ausleihen. Sie kommen erst nach der Abnahme ins Spiel.
+**[Stufe 6](#stufe-6-spezialangriffe-von-golden-kombat)** (8 Clips, nur in der Vorschau): eigene Bewegungen für die Spezialangriffe und die Schritte per Doppeltipp, die in Golden Kombat noch einen fremden Clip ausleihen. Sie kommen erst nach der Abnahme ins Spiel.
 
 Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Die Spielansichten verwenden gemeinsame Kampfpakete.
 
@@ -301,7 +301,7 @@ Grundlage der Spielpakete. Zwölf Clips sind neu gezeichnet oder aus Stufe 4 üb
 
 ## Stufe 6: Spezialangriffe von Golden Kombat
 
-Eigene Clips für die sechs [Ersatzbewegungen der Spezialangriffe](kampfanimationen.md#ersatzanimationen-in-unity), **zur Abnahme, noch nicht im Spiel**. Alle beginnen in der Haltung der Stufe 5. Zeiten in ms; *Kontakt* ist der Moment, in dem die Regeln wirken: Das Geschoss fliegt los, Statue oder Warnring erscheinen, oder der Schlag steht.
+Eigene Clips für die [Ersatzbewegungen](kampfanimationen.md#ersatzanimationen-in-unity) der sechs Spezialangriffe und der beiden Schritte per Doppeltipp, **zur Abnahme, noch nicht im Spiel**. Alle beginnen in der Haltung der Stufe 5. Zeiten in ms; *Kontakt* ist der Moment, in dem die Regeln wirken: Das Geschoss fliegt los, Statue oder Warnring erscheinen, oder der Schlag steht.
 
 | Fraktion | Clip | Kennung | Zug | Bisher | Neu | Start → Ende | Kontakt (Regel) | Bewegung |
 | --- | --- | --- | --- | --- | ---: | --- | ---: | --- |
@@ -311,8 +311,11 @@ Eigene Clips für die sechs [Ersatzbewegungen der Spezialangriffe](kampfanimatio
 | Schattenklan | Schattenkette | `chainHook` | `sKette` | `k_throw` | 767 | GUARD → GUARD | 233 (220) | Sichel schleudern, Kette mit der zweiten Hand fassen, bei 467 ms mit dem ganzen Körper heranreißen |
 | | Schattenfontäne | `shadowGeyser` | `sFontaene` | `sunQuake` | 833 | GUARD → GUARD | 267 (260) | Handfläche auf den Boden, zittern, bei 533 ms mit der Säule hochreißen |
 | | Schattensprung | `portKick` | `sPort` | `stomp` | 433 | AIR → KICKFALL | 233 (170–1000) | Einrollen bis 100 ms, über dem Gegner öffnen, Ferse nach unten |
+| Beide | Vorstoß | `dashStep` | `gDash`, `sDash` | `advance` | 300 | GUARD → GUARD | – | Das hintere Bein drückt ab, der Körper schießt flach nach vorn, bei 167 ms steht der vordere Fuß |
+| | Ausweichschritt | `backStep` | `gEvade`, `sEvade` | `retreat` | 333 | GUARD → GUARD | – | Der vordere Fuß stößt ab, die Hüfte flieht zuerst, bei 167 ms fängt das hintere Bein tief ab |
 
 - **DIVE und KICKFALL** sind gehaltene Endposen: Das Spiel zeigt sie bis zur Landung. Goldbann und Schattenkette leihen sich heute `k_throw` aus dem allgemeinen Paket; dafür zeigt die Vorschau „ohne Vorgänger“.
+- **Schritte:** Beide Fraktionen teilen sich den Clip. Er läuft über die Dauer des Zugs (280–360 ms), höchstens ein Sechstel schneller oder langsamer. Den Weg macht das Spiel; in der Vorschau bleibt die Figur am Platz.
 - **Münze, Sichel, Kette, Statue, Ring und Säule** zeichnet das Spiel. Die Vorschau zeigt nur den Körper, am Platz und ohne Flug.
 - Weitere Marken: `pull` (Heranreißen, Hochreißen) und `vanish` (eingerollt, das Spiel blendet die Figur aus).
 
@@ -488,6 +491,7 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 
 - Kontakt und Dauer der Bodenzüge höchstens ein halbes Bild neben dem Zug; Luftschläge stehen höchstens drei Bilder nach Beginn des Trefferfensters
 - Geschosse verlassen die Hand vor dem Körper auf ihrer Höhe, Handfläche am Boden, Hochreißen mit der Säule, Einrollen vor dem Versetzen
+- Schritte: Tempo je Fraktion, Flug während des Schubs, weiter tiefer Schritt, Kopf beim Ausweichen vom Gegner weg
 - Standfuß vom Kontakt bis zur Erholung fest, Übergangsposen, Boden (1,5 cm) und Arme höchstens 3 cm im Rumpf
 
 [combat-solid-test.ts](../../scripts/combat-solid-test.ts) prüft [Feste Körper](#feste-körper) an den echten Dreiecken: alle Clips auf sechs Figuren und die Fatality auf sieben Paaren.
@@ -524,8 +528,8 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 | [combat-pilot4.max.glb](../../public/models/lab/combat-pilot4.max.glb) | dasselbe, Max-Skelett | 280.920 B |
 | [combat-pilot5.kit.glb](../../public/models/lab/combat-pilot5.kit.glb) | 12 Clips der Stufe 5 und 4 Hilfsclips (`punch`, `hitLight`, `hit`, `knockdown`), Kit-Skelett | 525.336 B |
 | [combat-pilot5.max.glb](../../public/models/lab/combat-pilot5.max.glb) | dasselbe, Max-Skelett | 334.660 B |
-| [combat-pilot6.kit.glb](../../public/models/lab/combat-pilot6.kit.glb) | 6 Clips der Stufe 6 und `fightIdle`, Kit-Skelett | 234.768 B |
-| [combat-pilot6.max.glb](../../public/models/lab/combat-pilot6.max.glb) | dasselbe, Max-Skelett | 150.120 B |
+| [combat-pilot6.kit.glb](../../public/models/lab/combat-pilot6.kit.glb) | 8 Clips der Stufe 6 und `fightIdle`, Kit-Skelett | 301.440 B |
+| [combat-pilot6.max.glb](../../public/models/lab/combat-pilot6.max.glb) | dasselbe, Max-Skelett | 185.676 B |
 | [mili.fight.glb](../../public/models/lab/mili.fight.glb) | 80 Clips auf dem Skelett von The Hot Mili, für Galerie, Web und Unity | 1.966.336 B |
 | `lil_schmidt`, `mc_goldie`, `bolt`, `glubschi` `.fight.glb` in [public/models/lab](../../public/models/lab) | Zusatzpakete der breiten Figuren, nur Arm- und Beinspuren, fürs Web | 475.044 / 481.536 / 526.632 / 660.840 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |

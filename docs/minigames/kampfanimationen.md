@@ -19,7 +19,7 @@ Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken.
 
 Golden Kombat spielt in Unity für die Überkopf-Hammerfaust `gFS` den Clip `hammerFist` und für den Fußfeger `gDT` den Clip `sweep` aus [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge). Die Garde wirft mit `throwOver` über die Schulter nach hinten, der Schattenklan stößt mit `throwPush` nach vorn; beide greifen beim Wurfzeitpunkt der Regeln (110 ms). Die geworfene Figur spielt `thrown`. Beide Clips teilen sich die Griffpose aus [Pilot Stufe 5](kampfanimationen-pilot.md#stufe-5-haltung-schläge-und-würfe-des-spiels). Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein.
 
-Der Meteorhammer `gMeteor` und die Fatality „Nägel mit Köpfen“ spielen ihre eigenen Clips aus [Pilot Stufe 4](kampfanimationen-pilot.md#stufe-4-zweite-fassungen-spezialattacke-und-fatality). Für die Spezialangriffe aus Paket B liegen eigene Clips in [Pilot Stufe 6](kampfanimationen-pilot.md#stufe-6-spezialangriffe-von-golden-kombat) zur Abnahme; bis dahin gelten diese Ersatzbewegungen:
+Der Meteorhammer `gMeteor` und die Fatality „Nägel mit Köpfen“ spielen ihre eigenen Clips aus [Pilot Stufe 4](kampfanimationen-pilot.md#stufe-4-zweite-fassungen-spezialattacke-und-fatality). Für die Spezialangriffe aus Paket B und die Schritte per Doppeltipp liegen eigene Clips in [Pilot Stufe 6](kampfanimationen-pilot.md#stufe-6-spezialangriffe-von-golden-kombat) zur Abnahme; bis dahin gelten diese Ersatzbewegungen:
 
 | Zug | Ersatz in Unity | Ersatz im Web | Befund |
 | --- | --- | --- | --- |
@@ -28,6 +28,8 @@ Der Meteorhammer `gMeteor` und die Fatality „Nägel mit Köpfen“ spielen ihr
 | `sFontaene` | `sunQuake` | Hände nach vorn | Es fehlt ein Ruf aus der Hocke mit Hand am Boden. |
 | `gDive` | `airSlam` | Sprungtritt | Der Schlag zielt senkrecht nach unten statt schräg nach vorn. |
 | `sPort` | `stomp` ab dem Erscheinen (150 ms) | Sprungtritt, Figur blendet beim Teleport aus | Es fehlt ein Tritt von oben mit angezogenem Bein. |
+| `gDash`, `sDash` | ein ganzer Zyklus `advance` | tiefer Ausfallschritt | Es fehlt der Abstoß aus dem hinteren Bein. |
+| `gEvade`, `sEvade` | ein ganzer Zyklus `retreat` | Zurücklehnen, während des Schutzes durchscheinend | Es fehlt der Abstoß vom vorderen Fuß. |
 
 ## Bewegungsbedarf und Bestand
 
@@ -157,16 +159,18 @@ Außerhalb der Kampfphase (Fraktionswahl, Ansage, Rundenende) verfallen Tasten s
 | Starre jeder Art (Treffer, Block, Griff, Luft, am Boden) | jede andere | Wartet | `gk-starre-wartet` |
 | Kettenglied ab seinem Kettenfenster | Angriff, nach dem ersten neutralen Schlag vor + Angriff für den Trittzweig (klassisch Schlag oder Tritt) | Nächstes Glied sofort, auch ins Leere oder in den Block | `gk-v2-mischung`, `gk-v2-nachtsichel`, `gk-goldkette`, `gk-schattenwirbel`, `gk-kette-ins-leere` |
 | Normaler Angriff am Boden, der getroffen hat oder geblockt wurde | Spezial oder Super | Bricht ab und startet sofort | `gk-abbruch` |
-| Jede andere laufende Bewegung, auch Spezialattacken, Würfe und Angriffe ins Leere | jede | Wartet auf ihr Ende; Sprungangriffe enden erst bei der Landung | `gk-kein-abbruch-ins-leere`, `gk-kein-abbruch-aus-spezial`, `gk-sprungangriff` |
+| Vorstoß ab seinem Abbruchfenster (Garde 150 ms, Klan 120 ms) | Angriff, Spezial, Wurf, Super, Sprung oder gehaltener Block | Der Vorstoß endet, die Eingabe gilt sofort | `gk-dash-schlag`, `gk-dash-block` |
+| Jede andere laufende Bewegung, auch Spezialattacken, Würfe, Ausweichschritt und Angriffe ins Leere | jede | Wartet auf ihr Ende; ein wartender Doppeltipp macht einer späteren Taste Platz; Sprungangriffe enden erst bei der Landung | `gk-kein-abbruch-ins-leere`, `gk-kein-abbruch-aus-spezial`, `gk-dash-spaeter`, `gk-sprungangriff` |
 | Frei in der Luft | Angriff, mit Abwärtsrichtung Tritt (klassisch Schlag oder Tritt), oder Spezial | Eine Luftaktion je Sprung: Sprungangriff oder Luft-Spezial (Goldsturz, Schattensprung) | `gk-v2-sprung`, `gk-goldsturz`, `gk-schattensprung`, `gk-sprungangriff` |
-| Frei in der Luft | Sprung, Super, Wurf; nach der Luftaktion auch Angriff und Spezial | Verfällt | `gk-sprungangriff` |
+| Frei in der Luft | Sprung, Doppeltipp, Super, Wurf; nach der Luftaktion auch Angriff und Spezial | Verfällt | `gk-sprungangriff`, `gk-dash-luft` |
+| Frei am Boden, auch mit gehaltener Deckung | Richtung zweimal tippen (neue Belegung) | Zum Gegner Vorstoß, von ihm weg Ausweichschritt, zu Beginn unverwundbar; im Finish ohne Wirkung | `gk-dash`, `gk-dash-halt`, `gk-ausweichen`, `gk-ausweichen-strafe`, `gk-dash-finale` |
 | Finish, als Sieger | Angriff für die Garde, Spezial für den Klan (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-nagel`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
 | Frei am Boden, ohne Deckung | Sprung (klassisch Stick hoch) | Einmal springen, mit seitlichem Stick in Stickrichtung | `gk-v2-sprung`, `gk-v2-haken` |
 | Frei am Boden | Angriff (klassisch Schlag oder Tritt) | [Neutral oder acht Richtungen](kampfsystem-plan.md#anhang-b--golden-kombat), klassisch neutral, vor, zurück oder unten | `gk-v2-haken`, `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
 | Neutraler Eröffner, höchstens 50 ms alt, noch ohne Treffer | Richtung (Angriffstaste der neuen Belegung) | Wird zum Angriff dieser Richtung, ab demselben Start; später bleibt der Eröffner | `gk-spaet-vorwaerts`, `gk-spaet-zu-spaet`, `gk-spaet-tief` |
 | Frei am Boden | Wurf | Griff, nach 300 ms der Wurf; greifen beide zugleich oder steckt der Gegriffene im eigenen Wurfanlauf, lösen sich beide | `gk-wurf-gegen-block`, `gk-wurf-ausser-reichweite`, `gk-wurf-griff`, `gk-wurf-gegenseitig`, `gk-wurf-gegen-anlauf` |
 | Frei am Boden | Super | Nur mit voller Leiste, sonst verfällt er | `gk-super`, `gk-super-ohne-leiste` |
-| Frei am Boden | Spezial | Unten und zurück je eine Spezialattacke, sonst das Geschoss; das Geschoss nur, solange kein eigenes fliegt | `gk-taler`, `gk-sturz`, `gk-schild-konter`, `gk-rutsch`, `gk-taler-nur-einer` |
+| Frei am Boden | Spezial | Je Hauptrichtung eine Spezialattacke, neutral das Geschoss; Geschosse nur, solange kein eigenes unterwegs ist | `gk-taler`, `gk-sturz`, `gk-schild-konter`, `gk-rutsch`, `gk-taler-nur-einer` |
 
 ## Zeitmarken für die neuen Bewegungen
 
