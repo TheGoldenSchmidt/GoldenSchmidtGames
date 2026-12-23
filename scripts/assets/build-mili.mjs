@@ -7,7 +7,9 @@
  *   skin and dress carry them alike, by place;
  * - his body's measures with rounder breasts that stand less forward and a bigger, rounder bottom; from these skin, hands,
  *   nails, dress with bound edges and folds, necklace and tattoos are made anew as smooth surfaces (mili-body.mjs).
- *   Of his meshes only the shoes and the teeth stay;
+ *   Of his meshes only the teeth stay;
+ * - on flat feet in slides of the dress's colour (mili-feet.mjs) instead of his high heels: everything is shaped at his
+ *   height and comes down by the heel at the end (`DROP`);
  * - her face after a photo (shape mili-photo.mjs; pictures, lashes and the ring in her left nostril
  *   mili-photo-paint.mjs) and its brown bob with a fringe (mili-bob.mjs, modelled here). Measured from the photo,
  *   nothing of it is in the files;
@@ -34,6 +36,7 @@ import { finishPhoto, photoEyes, sculptPhoto, smallerLips } from "./mili-photo.m
 import { eyePicture, paintPhoto, photoLashes, photoRing } from "./mili-photo-paint.mjs";
 import { bob, bobMap } from "./mili-bob.mjs";
 import { remakeBody } from "./mili-body.mjs";
+import { dropOf } from "./mili-feet.mjs";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
 globalThis.FileReader = class { readAsArrayBuffer(blob) { blob.arrayBuffer().then(b => { this.result = b; this.onloadend?.(); this.onload?.({ target: this }); }); } readAsDataURL(blob) { blob.arrayBuffer().then(b => { this.result = `data:application/octet-stream;base64,${Buffer.from(b).toString("base64")}`; this.onloadend?.(); }); } };
@@ -147,9 +150,10 @@ function apexOf(position, side) {
  * forward: the skin over each moves `s` of the way to a dome on the chest wall (an ellipsoid `forward` deep, fuller
  * below and outside than above and inside), most on the mound, nothing beyond it or on the arms. What lies on the skin
  * (dress, necklace) moves as the skin beneath it (`followSkin`). Then the whole mound draws in to `size`, skin and
- * cloth by the same smooth field (`smaller`), so that no layer passes another.
+ * cloth by the same smooth field (`smaller`), and both move `closer` to each other, so that no layer passes another.
+ * Where they meet, mili-body.mjs rounds them out to the crease between them.
  */
-const BREAST = { wall: .07, forward: .087, out: .085, in: .07, up: .11, down: .09, s: .9, size: .87 };
+const BREAST = { wall: .07, forward: .087, out: .085, in: .07, up: .11, down: .09, s: .9, size: .925, closer: .009 };
 const codexApex = Object.fromEntries(SIDES.map(([S, side]) => [S, apexOf(SKIN.position, side)]));
 function dome(q, side, apex) {
   const d = sub(q, [apex[0], apex[1] + .005, BREAST.wall]);
@@ -158,14 +162,15 @@ function dome(q, side, apex) {
   const m = smoothstep(.15, .45, d[2] / len(d)) * (1 - smoothstep(1.35, 1.7, e));
   return scale(d, (1 / e - 1) * BREAST.s * m);
 }
-/** A point of the finished mound drawn towards the breast's middle on the chest wall, running out at its base and on the arm. */
+/** A point of the finished mound drawn towards the breast's middle on the chest wall and to the other breast, running out at its base and on the arm. */
 function smaller(q, arm) {
   return SIDES.reduce((sum, [S, side]) => {
     const apex = codexApex[S], d = sub(q, [apex[0], apex[1] + .005, BREAST.wall]);
     const base = smoothstep(-.04, .06, d[2]);
     d[2] = Math.max(0, d[2]);
     const e = Math.hypot(d[0] / (side * d[0] > 0 ? BREAST.out : BREAST.in), d[1] / (d[1] > 0 ? BREAST.up : BREAST.down), d[2] / BREAST.forward);
-    return add(sum, scale(d, (BREAST.size - 1) * base * (1 - smoothstep(1.1, 1.7, e)) * (1 - smoothstep(.1, .4, arm))));
+    const share = base * (1 - smoothstep(1.1, 1.7, e)) * (1 - smoothstep(.1, .4, arm));
+    return add(sum, add(scale(d, (BREAST.size - 1) * share), [-side * BREAST.closer * share, 0, 0]));
   }, q);
 }
 const skinMove = new Float64Array(SKIN.position.length);
@@ -242,7 +247,7 @@ pieces.forEach((p, n) => {
 const APEX = Object.fromEntries(SIDES.map(([S, side]) => [S, apexOf(SKIN.position, side)]));
 
 // ---------- body, hands, dress and jewellery anew ----------
-/** Skin, dress and neck as smooth surfaces after these measures (mili-body.mjs); of the old pieces only the shoes stay. */
+/** Skin, dress and neck as smooth surfaces after these measures (mili-body.mjs). */
 const NEW = remakeBody({ skin: { ...SKIN, normal: weldedNormals(SKIN.position, SKIN.index) }, dress: { ...DRESS, normal: weldedNormals(DRESS.position, DRESS.index) }, head: PHOTO_HEAD, at, ring: RING });
 const toLinear = v => { const c = v / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
 /** The palette's colour there (linear). */
@@ -288,9 +293,11 @@ smallerLips(PHOTO_HEAD, weldedNormals);
   Object.assign(DRESS, made(NEW.dress, cellUv(count(NEW.dress), 1, 2, .72)));
   pieces.push({ name: "Seam", material: DRESS.material, ...made(NEW.trim, cellUv(count(NEW.trim), 2, 2, .62)) });
   NEW.ink.forEach((line, k) => pieces.push({ name: `Ink_${k}`, material: SKIN.material, ...made(line, cellUv(count(line), 2, 1, .2), Array.from({ length: count(line) }, (_, i) => skinWeights(vec(line.position, i)))) }));
-  // Of the old lacquer and jewellery only the shoes stay.
+  pieces.push({ name: "Slide_Strap", material: DRESS.material, ...made(NEW.strap, cellUv(count(NEW.strap), 1, 2, .72)) });
+  pieces.push({ name: "Slide_Sole", material: DRESS.material, ...made(NEW.sole, cellUv(count(NEW.sole), 1, 2, .42)) });
+  // Of the old lacquer and jewellery nothing stays.
   const LACQUER = piece("Arcade_Mili_|_Costume_2"), JEWELRY = piece("Arcade_Mili_|_Costume_3");
-  for (const p of [LACQUER, JEWELRY]) Object.assign(p, partOf(p, p.index.filter((_, k, all) => p.position[3 * all[k - k % 3] + 1] < .4)));
+  for (const p of [LACQUER, JEWELRY]) pieces.splice(pieces.indexOf(p), 1);
   pieces.push({ name: "Nails", material: LACQUER.material, ...made(NEW.nails, cellUv(count(NEW.nails), 0, 3, .8)) });
   const uv = Float32Array.from(NEW.chain.tone.flatMap(stone => [(stone ? 3.9 : 4.8) / 8, (stone ? 1.5 : 2.5) / 8]));
   pieces.push({ name: "Necklace", material: JEWELRY.material, ...made(NEW.chain, uv, Array.from({ length: count(NEW.chain) }, (_, i) => skinWeights(vec(NEW.chain.position, i)))) });
@@ -327,13 +334,13 @@ const FRAME = Object.fromEntries(SIDES.map(([S, side]) => {
 }));
 /**
  * Full on the mound, from 2.5 cm in front of the root (1.5 cm before the chest wall); round the axis full to
- * 6.3 cm, gone at 9.2 cm, further below (the breast hangs) than above; smooth in every direction.
+ * 6.3 cm, gone at 10 cm, further below (the breast hangs) than above; smooth in every direction.
  */
 function breastShare(q, S) {
   const { root, axis, up } = FRAME[S], d = sub(q, root), h = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2];
   const across = sub(d, scale(axis, h)), lift = across[0] * up[0] + across[1] * up[1] + across[2] * up[2];
-  const r = Math.hypot(len(sub(across, scale(up, lift))), lift / (lift < 0 ? 1.18 : .92)), R = .088;
-  return smoothstep(.004, .025, h) * (1 - smoothstep(.72 * R, 1.05 * R, r));
+  const r = Math.hypot(len(sub(across, scale(up, lift))), lift / (lift < 0 ? 1.18 : .92)), R = .09;
+  return smoothstep(.004, .025, h) * (1 - smoothstep(.7 * R, 1.12 * R, r));
 }
 
 // ---------- skeleton: the prototype bones at Codex' joints ----------
@@ -341,14 +348,14 @@ const mirror = ([x, y, z]) => [-x, y, z];
 const UPPER_CHEST = [0, 1.34, -.006];
 const RIG = [
   ["Root", null, [0, 0, 0]], ["Hips", "Root", at("Hips")],
-  ["UpperLegL", "Hips", at("UpperLegL")], ["LowerLegL", "UpperLegL", at("LowerLegL")], ["FootL", "LowerLegL", at("FootL")], ["ToesL", "FootL", at("ToesL")],
+  ["UpperLegL", "Hips", at("UpperLegL")], ["LowerLegL", "UpperLegL", at("LowerLegL")], ["FootL", "LowerLegL", at("FootL")], ["ToesL", "FootL", NEW.joints.ToesL],
   ["Spine", "Hips", at("Spine")], ["Chest", "Spine", at("Chest")], ["UpperChest", "Chest", UPPER_CHEST],
   ["Neck", "UpperChest", at("Neck")], ["Head", "Neck", at("Head")],
   ["ShoulderL", "UpperChest", at("ShoulderL")], ["UpperArmL", "ShoulderL", at("UpperArmL")], ["LowerArmL", "UpperArmL", at("LowerArmL")], ["HandL", "LowerArmL", at("HandL")],
   ["ThumbL", "HandL", NEW.joints.ThumbL], ["FingersL", "HandL", NEW.joints.FingersL],
   ["ShoulderR", "UpperChest", at("ShoulderR")], ["UpperArmR", "ShoulderR", at("UpperArmR")], ["LowerArmR", "UpperArmR", at("LowerArmR")], ["HandR", "LowerArmR", at("HandR")],
   ["ThumbR", "HandR", mirror(NEW.joints.ThumbL)], ["FingersR", "HandR", mirror(NEW.joints.FingersL)],
-  ["UpperLegR", "Hips", at("UpperLegR")], ["LowerLegR", "UpperLegR", at("LowerLegR")], ["FootR", "LowerLegR", at("FootR")], ["ToesR", "FootR", at("ToesR")],
+  ["UpperLegR", "Hips", at("UpperLegR")], ["LowerLegR", "UpperLegR", at("LowerLegR")], ["FootR", "LowerLegR", at("FootR")], ["ToesR", "FootR", mirror(NEW.joints.ToesL)],
   ["BreastL", "UpperChest", FRAME.L.root], ["BreastR", "UpperChest", FRAME.R.root],
   ["GluteL", "Hips", at("UpperLegL")], ["GluteR", "Hips", at("UpperLegR")]
 ];
@@ -364,6 +371,8 @@ function targetBones(name, y) {
   throw new Error(`Unbekannter Knochen: ${name}`);
 }
 
+/** On flat soles the whole figure stands lower than in Codex' heels; until here everything is at his height. */
+const DROP = dropOf(at("FootL"));
 /** Bones of the rig (world positions; local rotations `rotations` or identity) under the root group. */
 function skeleton(rotations = {}) {
   const root = new T.Group(); root.name = FILE;
@@ -371,7 +380,7 @@ function skeleton(rotations = {}) {
   const bones = [], byName = {}, world = {};
   for (const [name, parent, p] of RIG) {
     const b = new T.Bone(); b.name = name; world[name] = p;
-    b.position.fromArray(sub(p, parent ? world[parent] : [0, 0, 0]));
+    b.position.fromArray(sub(p, parent === "Root" ? [0, DROP, 0] : parent ? world[parent] : [0, 0, 0]));
     if (rotations[name]) b.quaternion.copy(rotations[name]);
     (parent ? byName[parent] : holder).add(b);
     bones.push(b); byName[name] = b;
@@ -409,7 +418,7 @@ function codexIdle() {
     const turn = { Root: new T.Quaternion() };
     for (const b of animated) { const from = SOURCE_OF[b.name] ?? b.name; turn[b.name] = codex[from].getWorldQuaternion(new T.Quaternion()).multiply(restWorld[from].clone().invert()); }
     for (const b of animated) tracks[b.name].push(...turn[b.parent.name].clone().invert().multiply(turn[b.name]).toArray());
-    hips.push(...codex.Hips.getWorldPosition(new T.Vector3()).toArray());
+    hips.push(...sub(codex.Hips.getWorldPosition(new T.Vector3()).toArray(), [0, DROP, 0]));
   }
   mixer.stopAllAction();
   for (const [b, p, q, s] of rest) { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(s); }
@@ -453,7 +462,7 @@ function geometryOf(list, weightsOf, index) {
   const colored = list.some(p => p.color);
   for (const p of list) {
     const base = position.length / 3, n = p.position.length / 3;
-    position.push(...p.position); normal.push(...p.normal); uv.push(...p.uv);
+    position.push(...p.position.map((v, k) => k % 3 === 1 ? v - DROP : v)); normal.push(...p.normal); uv.push(...p.uv);
     if (colored) color.push(...(p.color ?? new Float32Array(3 * n).fill(1)));
     for (let i = 0; i < n; i++) packWeights(weightsOf(p, i), index, skinIndex, skinWeight);
     for (const v of p.index) indices.push(base + v);
@@ -483,12 +492,11 @@ const mapped = (p, i) => {
   for (const [name, v] of p.weights[i]) for (const [bone, share] of targetBones(name, p.position[3 * i + 1])) w.set(bone, (w.get(bone) ?? 0) + v * share);
   if (HEADS.includes(p) || armShare(p, i) > .4) return w;
   const q = vec(p.position, i), at = p.material === DRESS.material && q[1] > 1.05 && q[1] < 1.55 && q[2] > -.02 ? bodyUnder(q) : q;
-  for (const [S] of SIDES) {
-    const b = breastShare(at, S);
-    if (b <= 1e-3) continue;
-    for (const [bone, v] of w) w.set(bone, v * (1 - b));
-    w.set(`Breast${S}`, (w.get(`Breast${S}`) ?? 0) + b);
-  }
+  // In the crease between them both hold a place, together at most fully.
+  const shares = SIDES.map(([S]) => breastShare(at, S)), all = shares[0] + shares[1], held = Math.min(1, all);
+  if (all <= 1e-3) return w;
+  for (const [bone, v] of w) w.set(bone, v * (1 - held));
+  SIDES.forEach(([S], k) => { if (shares[k] > 1e-3) w.set(`Breast${S}`, shares[k] * held / all); });
   return w;
 };
 const model = new T.Group(); model.name = "Mili"; root.add(model);

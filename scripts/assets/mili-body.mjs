@@ -5,6 +5,7 @@
  * tattoos are modelled here. Metres in the bind pose, x to her left, y up, z forward.
  */
 import { clamp, ellipsoid, gradient, mix, project, roundCone, simplify, smax, smin, smoothstep, spline, surfaceNets, union } from "./sdf-model.mjs";
+import { feet, shinShare } from "./mili-feet.mjs";
 
 const { abs, cos, exp, floor, hypot, max, min, PI, round, sin, sqrt } = Math;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, f = 1) => [a[0] + b[0] * f, a[1] + b[1] * f, a[2] + b[2] * f];
@@ -285,7 +286,10 @@ export function remakeBody({ skin, dress, head, at, ring }) {
   // The chest muscle runs into the arm in front of the armpit (Codex' skin has a slit there).
   // The armpit itself reaches a little higher than his, so that the dress's edge passes below it.
   const front = roundCone([.1, 1.378, .05], [.196, 1.35, .022], .025, .022), hollow = roundCone([.1745, 1.283, 0], [.181, 1.215, 0], .0135, .011), pit = (x, y, z) => max(hollow(x, y, 0), abs(z) - .075);
-  const muscled = (x, y, z) => { const d = upperEven(x, y, z), a = abs(x); return a < .06 || a > .25 || y < 1.23 || y > 1.45 ? d : smax(smin(d, front(a, y, z), .022), -pit(a, y, z), .016); };
+  // The breasts are full towards the middle and meet there: the crease between them stays sharp on the skin, the cloth spans it.
+  const inner = ellipsoid([.0475, 1.297, .082], [.0475, .082, .057]), across = ellipsoid([0, 1.262, .076], [.06, .06, .047]);
+  const full = (x, y, z) => { const d = upperEven(x, y, z), a = abs(x); return a > .12 || y < 1.19 || y > 1.41 || z < .02 ? d : smin(d, inner(a, y, z), .009); };
+  const muscled = (x, y, z) => { const d = full(x, y, z), a = abs(x); return a < .06 || a > .25 || y < 1.23 || y > 1.45 ? d : smax(smin(d, front(a, y, z), .022), -pit(a, y, z), .016); };
   const upper = detailed(muscled, [
     { path: [[.016, 1.437, .06], [.05, 1.436, .055], [.09, 1.44, .035], [.125, 1.441, .014], [.15, 1.432, .0]], r: .0055, rise: .0032, k: .009 },
     { path: [[.04, 1.456, .045], [.07, 1.459, .03], [.1, 1.46, .01]], r: .011, rise: -.003, k: .011 },
@@ -293,14 +297,12 @@ export function remakeBody({ skin, dress, head, at, ring }) {
     { path: [[.001, 1.46, .05], [.0, 1.444, .058], [.001, 1.432, .064]], r: .008, rise: -.0028, k: .009 },
     { path: [[.262, 1.19, -.05], [.268, 1.178, -.05], [.275, 1.165, -.048]], r: .009, rise: .0025, k: .012 }
   ], true);
-  // Kneecap and the dips beside it, shin, ankle bones, the heel's sinew.
-  const knee = at("LowerLegL"), foot = at("FootL");
-  const lower = detailed(leg, [
+  // Kneecap and the dips beside it; from the ankle down the flat foot (mili-feet.mjs).
+  const knee = at("LowerLegL"), foot = at("FootL"), FEET = feet(foot);
+  const lower = detailed(FEET.joined(leg), [
     { path: [[knee[0], knee[1] + .022, .09], [knee[0], knee[1] + .002, .09], [knee[0], knee[1] - .018, .09]], r: .017, rise: .0028, k: .012 },
     { path: [[knee[0] - .036, knee[1] + .012, .06], [knee[0] - .034, knee[1] - .012, .06]], r: .012, rise: -.0022, k: .012 },
-    { path: [[knee[0] + .036, knee[1] + .012, .06], [knee[0] + .034, knee[1] - .012, .06]], r: .012, rise: -.0022, k: .012 },
-    { path: [[foot[0] - .034, foot[1] - .004, foot[2] + .012], [foot[0] - .034, foot[1] - .012, foot[2] + .012]], r: .0075, rise: .004, k: .008 },
-    { path: [[foot[0] + .034, foot[1] - .012, foot[2] + .006], [foot[0] + .034, foot[1] - .022, foot[2] + .006]], r: .0075, rise: .004, k: .008 }
+    { path: [[knee[0] + .036, knee[1] + .012, .06], [knee[0] + .034, knee[1] - .012, .06]], r: .012, rise: -.0022, k: .012 }
   ], true);
 
   // ---------- hands ----------
@@ -323,10 +325,12 @@ export function remakeBody({ skin, dress, head, at, ring }) {
   /** The cloth: Codex' form with soft folds, everywhere a little outside the skin (from under the breasts up). */
   const folds = foldsOf();
   const cloth = sparse((x, y, z) => {
-    const d = dressRaw(x, y, z) - .0014 - folds(x, y, z), out = .06 * max(1 - smoothstep(1.2, 1.235, y), smoothstep(.166, .18, abs(x)));
-    return out >= .06 ? d : smin(d, upper(x, y, z) - .0028 + out, .006);
+    const d = dressRaw(x, y, z) - .0014 - folds(x, y, z), out = .06 * max(1 - smoothstep(1.185, 1.21, y), smoothstep(.166, .18, abs(x)));
+    return out >= .06 ? d : smin(smin(d, upper(x, y, z) - .0028 + out, .006), abs(x) < .09 && y < 1.33 && z > .04 ? across(x, y, z) : 1, .01);
   }, .04);
-  const line = edgeDistance(loops, (p, e) => gradient(cloth, ...p, e));
+  // The neckline ends a little higher, over the undersides of the breasts; all edges lie on the cloth.
+  const onCloth = loops.map(l => evenLoop(l.map(([x, y, z]) => { const p = project(cloth, z > .05 && abs(x) < .075 && y > 1.2 ? [x, y + .017 * (1 - smoothstep(1.235, 1.33, y)), z] : [x, y, z], 0, 4); return len(sub(p, [x, y, z])) < .045 ? p : [x, y, z]; }), 1.5));
+  const line = edgeDistance(onCloth, (p, e) => gradient(cloth, ...p, e));
   const SEAM = .0052, STEP = .0085;
   const net = around(cut(surfaceNets(cloth, [[-.24, .77, -.245], [.24, 1.5, .2]], STEP), p => line(p) - SEAM, .3 * STEP), [0, 1.08, .1]);
   const sheet = shortEdges(net, .5 * STEP);
@@ -352,8 +356,8 @@ export function remakeBody({ skin, dress, head, at, ring }) {
     const hit = dressAt(p); return hit && hit.gap < .016 && dot(sub(p, hit.q), vec(dressMesh.normal, hit.tri[0])) < 0 ? d ?? 1 : -1;
   };
   /** Skin at the dress's edges and under it stays below the cloth (not the arm beside the armhole). */
-  const under = (p, deeper = 0) => { const d = line(p) ?? (deeper && cover(p) > 0 ? .034 : undefined); if (d === undefined || d < -.012) return p; const over = cloth(...p) + .0026 + deeper * smoothstep(0, .022, d); return over > 0 && (deeper || over < .012) ? add(p, gradient(cloth, ...p, .004), -over * smoothstep(-.012, 0, d)) : p; };
-  const tucked = mesh => { for (let i = 0; i < mesh.position.length / 3; i++) mesh.position.splice(3 * i, 3, ...under(vec(mesh.position, i))); return mesh; };
+  const under = (p, deeper = 0) => { const d = line(p) ?? (deeper && cover(p) > 0 ? .034 : undefined); if (d === undefined || d < -.012) return p; const over = cloth(...p) + .0026 + deeper * smoothstep(0, .022, d); return over > 0 && (deeper > .01 || over < .012) ? add(p, gradient(cloth, ...p, .004), -over * smoothstep(-.012, 0, d)) : p; };
+  const tucked = mesh => { for (let i = 0; i < mesh.position.length / 3; i++) mesh.position.splice(3 * i, 3, ...under(vec(mesh.position, i), .005)); return mesh; };
   const half = ([x]) => x;
   const toWrist = p => toHand(p)[1];
   const bodyFast = sparse(body, .024), lowerFast = sparse(lower, .024);
@@ -362,13 +366,15 @@ export function remakeBody({ skin, dress, head, at, ring }) {
     for (let t = 0; t < mesh.index.length; t += 3) if (![0, 1, 2].every(k => deep[mesh.index[t + k]])) index.push(mesh.index[t], mesh.index[t + 1], mesh.index[t + 2]);
     return compact({ position: mesh.position, index });
   };
-  const trunk = shown(cut(cut(cut(surfaceNets(bodyFast, [[-.012, .9, -.13], [.48, ring + .02, .17]], .004), half, .0012), p => ring + .005 - p[1], .001), p => p[0] < .19 ? p[1] - 1.205 : -12 - toWrist(p)));
+  const trunk = shown(cut(cut(cut(surfaceNets(bodyFast, [[-.012, .9, -.13], [.48, ring + .02, .17]], .004), half, .0012), p => ring + .005 - p[1], .001), p => p[0] < .19 ? p[1] - 1.222 : -12 - toWrist(p)));
   const handNet = cut(surfaceNets(sparse(body, .012), [[.4, .76, -.05], [.54, .975, .1]], .0019), p => toWrist(p) + 16, .3);
-  const thigh = shown(cut(surfaceNets(lowerFast, [[.002, .02, -.14], [.23, .905, .17]], .004), p => p[1] - .034, .001));
+  const thigh = shown(cut(surfaceNets(lowerFast, [[.002, .15, -.14], [.23, .905, .17]], .004), p => p[1] - foot[1] - .03, .001));
+  const footNet = cut(surfaceNets(lower, [[foot[0] - .05, foot[1] - .08, foot[2] - .06], [foot[0] + .056, foot[1] + .044, foot[2] + .184]], .002), p => foot[1] + .034 - p[1], .3 * .002);
+  const bare = mesh => compact({ position: mesh.position, index: mesh.index.filter((_, k, all) => { const t = k - k % 3; return ![0, 1, 2].every(m => FEET.hidden(FEET.to(vec(mesh.position, all[t + m])))); }) });
   const less = (mesh, f, count, maxError, reach) => compact(simplify(mesh, f, { maxError, reach, ratio: count / (mesh.index.length / 3) }));
   // Breast and armpit move against their surroundings: enough points there for soft transitions.
-  const inPit = (x, y, z) => hypot(x - .172, (y - 1.29) * .7, z * .55), bends = (x, y, z) => x < .165 && y > 1.19 && y < 1.4 && z > .03 || inPit(x, y, z) < .042 ? .0085 : 1;
-  const parts = [[tucked(less(trunk, body, 2950, .006, bends)), "trunk"], [less(handNet, body, 1450, .006), "hand"], [less(thigh, lower, 1250, .006), "leg"]];
+  const inPit = (x, y, z) => hypot(x - .172, (y - 1.29) * .7, z * .55), bends = (x, y, z) => x < .165 && y > 1.19 && y < 1.4 && z > .03 && x > .022 || inPit(x, y, z) < .042 ? .0085 : x < .023 && y > 1.22 && y < 1.4 && z > .03 ? .006 : 1;
+  const parts = [[tucked(less(trunk, body, 2950, .006, bends)), "trunk"], [less(handNet, body, 1400, .006), "hand"], [less(thigh, lower, 780, .006), "leg"], [bare(less(footNet, lower, 1050, .004)), "foot"]];
   const onTorso = nearestOn(torso, .05), out = { position: [], normal: [], index: [], weights: [], color: [], place: [] };
   const handWeights = q => { // by place in the hand (mm)
     const [a, d] = q, w = new Map(), put = (bone, v) => { if (v > 1e-4) w.set(bone, (w.get(bone) ?? 0) + v); };
@@ -380,29 +386,36 @@ export function remakeBody({ skin, dress, head, at, ring }) {
     return w;
   };
   const nearThumb = q => { const gap = joints => min(...joints.slice(1).map((j, k) => roundCone(joints[k], j, 1, 1)(...q))); return gap(THUMB.joints) < min(...Object.values(fingers).map(f => gap(f.joints))) ? 1 : 0; };
+  /** Shin and foot share the ankle by height; well above it the leg keeps its own shares. */
+  const ankle = (p, own) => {
+    const up = p[1] - foot[1], s = shinShare(up), t = 1 - smoothstep(.07, .12, up), out = new Map([...own].map(([b, v]) => [b, up > .05 ? v * (1 - t) : v * (1 - s)]));
+    out.set("LowerLegL", (out.get("LowerLegL") ?? 0) + (up > .05 ? t : s)); return out;
+  };
   for (const [mesh, kind] of parts) {
-    const f = kind === "leg" ? lower : body, n = mesh.position.length / 3, normal = normalsOf(mesh, f, kind === "hand" ? .0009 : .0035), base = out.position.length / 3;
+    const f = kind === "leg" || kind === "foot" ? lower : body, n = mesh.position.length / 3, normal = normalsOf(mesh, f, kind === "hand" || kind === "foot" ? .0009 : .0035), base = out.position.length / 3;
     let weights = Array.from({ length: n }, (_, i) => {
       const p = vec(mesh.position, i), q = toHand(p);
       if (kind === "hand") return handWeights(q);
+      if (kind === "foot") return ankle(p, FEET.weightsOf(FEET.to(p)));
       const w = weightsAt(kind === "leg" ? thighs : torso, (kind === "leg" ? onLegs : onTorso)(p) ?? { tri: [], w: [] });
       if (kind === "trunk" && p[1] < 1.06) { const t = smoothstep(-60, -30, q[1]); if (t > 0) { const h = handWeights(q); for (const [b, v] of w) w.set(b, v * (1 - t)); for (const [b, v] of h) w.set(b, (w.get(b) ?? 0) + v * t); } }
-      return w;
+      return kind === "leg" && p[1] < foot[1] + .12 ? ankle(p, w) : w;
     });
-    if (kind !== "hand") weights = smoothWeights(mesh, weights, 4, i => kind === "trunk" && mesh.position[3 * i + 1] < 1);
+    const still = i => kind === "leg" && mesh.position[3 * i + 1] < foot[1] + .07;
+    if (kind !== "hand" && kind !== "foot") weights = smoothWeights(mesh, weights, 4, i => kind === "trunk" && mesh.position[3 * i + 1] < 1 || still(i));
     if (kind === "trunk") weights = smoothWeights(mesh, weights, 16, i => inPit(...vec(mesh.position, i)) > .06);
-    else weights = smoothWeights(mesh, weights, 2);
+    else if (kind !== "foot") weights = smoothWeights(mesh, weights, 2, still);
     for (const side of [1, -1]) {
       const start = out.position.length / 3, hidden = [];
       for (let i = 0; i < n; i++) {
         const p = vec(mesh.position, i), m = vec(normal, i); let place = [side * p[0], p[1], p[2]];
         // The slit is on one side only: each thigh ends by its own edge, and well below the cloth.
-        if (kind === "leg") { hidden[i] = cover(place) > .02; place = under(place, .016); }
+        if (kind === "leg") { hidden[i] = cover(place); place = under(place, .016); }
         out.position.push(...place); out.normal.push(side * m[0], m[1], m[2]);
         out.weights.push(side > 0 ? weights[i] : new Map([...weights[i]].map(([b, v]) => [b.replace(/([LR])$/, s => s === "L" ? "R" : "L"), v])));
-        out.color.push(...skinTone(p, m, f, kind, toHand(p), fingers, { knee, foot, elbow: at("LowerArmL"), edge: abs(cloth(...place)) < .014 ? line(place) : undefined }));
+        out.color.push(...skinTone(p, m, kind === "foot" ? (x, y, z) => min(lower(x, y, z), FEET.slide(x, y, z)) : f, kind, kind === "foot" ? FEET.to(p) : toHand(p), kind === "foot" ? FEET.warm : fingers, { knee, foot, elbow: at("LowerArmL"), edge: abs(cloth(...place)) < .014 ? line(place) : undefined }));
       }
-      for (let t = 0; t < mesh.index.length; t += 3) { const v = [mesh.index[t], mesh.index[t + 1], mesh.index[t + 2]]; if (!v.every(i => hidden[i])) out.index.push(...(side > 0 ? v : [v[0], v[2], v[1]]).map(i => start + i)); }
+      for (let t = 0; t < mesh.index.length; t += 3) { const v = [mesh.index[t], mesh.index[t + 1], mesh.index[t + 2]]; if (kind !== "leg" || min(...v.map(i => hidden[i])) < .009 || max(...v.map(i => hidden[i])) < .02) out.index.push(...(side > 0 ? v : [v[0], v[2], v[1]]).map(i => start + i)); }
     }
   }
   // At neckline and armholes the cloth goes with the skin beside it: lifting an arm opens no gap and pushes nothing through.
@@ -414,18 +427,25 @@ export function remakeBody({ skin, dress, head, at, ring }) {
     return w;
   });
   const trim = binding(dressMesh, cloth, SEAM);
-  const nails = nailsOf(fingers, handField, fromHand, toHand);
+  const nails = joinedMeshes(nailsOf(fingers, handField, fromHand, toHand), bothSides(FEET.nails)), sole = bothSides(FEET.sole), strap = bothSides(FEET.strap);
   const chain = necklace((x, y, z) => min(upper(x, y, z), cloth(x, y, z) + ((line([x, y, z]) ?? -1) < -.004 ? .05 : 0)));
   const ink = [...rose(body, at), ...sprig(body, at)];
-  return { skin: out, dress: { ...dressMesh }, trim, nails, chain, ink, body, cloth, line, joints: { FingersL: mean(...Object.values(fingers).map(f => fromHand(f.at))), ThumbL: fromHand(THUMB.joints[0]) } };
+  return { skin: out, dress: { ...dressMesh }, trim, nails, sole, strap, chain, ink, body, cloth, line, joints: { ToesL: FEET.toes, FingersL: mean(...Object.values(fingers).map(f => fromHand(f.at))), ThumbL: fromHand(THUMB.joints[0]) } };
 }
+/** A mesh for the left side, and its mirror image for the right. */
+function bothSides({ position, normal, index, weights }) {
+  const n = position.length / 3, flip = arr => arr.map((v, k) => k % 3 ? v : -v);
+  return { position: [...position, ...flip(position)], normal: [...normal, ...flip(normal)], index: [...index, ...index.map((_, k) => n + index[k - k % 3 + [0, 2, 1][k % 3]])],
+    weights: [...weights, ...weights.map(w => new Map([...w].map(([b, v]) => [b.replace(/L$/, "R"), v])))] };
+}
+const joinedMeshes = (a, b) => ({ position: [...a.position, ...b.position], normal: [...a.normal, ...b.normal], index: [...a.index, ...b.index.map(i => i + a.position.length / 3)], weights: [...a.weights, ...b.weights] });
 const mean = (...ps) => ps.reduce((s, p) => add(s, p, 1 / ps.length), [0, 0, 0]);
 
 // ---------- skin tone ----------
 /** Light and colour of the skin at a place (linear factors): shaded where surfaces come close, warmer over joints. */
 function skinTone(p, n, f, kind, q, fingers, { knee, foot, elbow, edge }) {
   let shade = 1;
-  for (const [h, w] of kind === "hand" ? [[.004, .34], [.009, .3], [.016, .2]] : [[.008, .2], [.018, .22], [.036, .2]]) { const free = f(...add(p, n, h)) / h; shade -= w * clamp(1 - free, 0, 1); }
+  for (const [h, w] of kind === "hand" || kind === "foot" ? [[.004, .34], [.009, .3], [.016, .2]] : [[.008, .2], [.018, .22], [.036, .2]]) { const free = f(...add(p, n, h)) / h; shade -= w * clamp(1 - free, 0, 1); }
   // The armpit opens as soon as the arm lifts.
   if (kind === "trunk") shade = max(shade, .84 * exp(-((hypot(p[0] - .168, (p[1] - 1.3) * .7, p[2] * .5) / .05) ** 4)));
   // The dress shades the skin beside its edges.
@@ -433,6 +453,7 @@ function skinTone(p, n, f, kind, q, fingers, { knee, foot, elbow, edge }) {
   let warm = 0; const spot = (c, r) => exp(-((len(sub(p, c)) / r) ** 2));
   if (kind === "leg") warm = max(.5 * spot([knee[0], knee[1], .075], .042), .45 * spot([foot[0], foot[1] - .02, foot[2] - .02], .035));
   else if (kind === "trunk") warm = max(.55 * spot([elbow[0], elbow[1], elbow[2] - .045], .04), .3 * spot([.19, 1.42, .0], .05), .3 * spot([0, 1.43, .06], .04));
+  else if (kind === "foot") for (const [j, r] of fingers) warm = max(warm, .45 * exp(-((len(sub(q, j)) / (1.5 * r)) ** 2)));
   else for (const { joints, r } of Object.values(fingers)) joints.forEach((j, k) => { const d = len(sub(q, add(j, [0, 0, r[k] * .8]))); warm = max(warm, [.42, .5, .4, .5][k] * exp(-((d / [8, 6.5, 5, 7][k]) ** 2))); });
   if (kind === "hand" && q[2] < 0) warm = max(warm, .35 * smoothstep(0, -9, q[2]) * smoothstep(5, 25, q[1]));
   const c = shade < 0 ? 0 : shade;
