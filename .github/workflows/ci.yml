@@ -46,14 +46,14 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test:rules
-      - name: Kampf-Abgleich nötig?
+      - name: Unity-Regelprüfung nötig?
         id: kampf
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] || ! git fetch --quiet --depth=1 origin "$BASE"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BASE" HEAD | grep -qE '^(shared/matches/((schulterkampf|goldenKombat|framework|types)\.ts|combat/)|scripts/(fight-scenarios/|unity-(fight|kombat|console)-)|unity/GoldenSchmidtUnity/Assets/GSG/(Scripts/Runtime/((Fight|Kombat|ConsoleEdition)/|Common/Combat(Kit|Clip)\.cs)|Resources/GSG/(CombatClips|FightMotion)\.json)|\.github/workflows/ci\.yml)'; then
+          elif git diff --name-only "$BASE" HEAD | grep -qE '^(shared/matches/((schulterkampf|goldenKombat|framework|types)\.ts|combat/)|scripts/(fight-scenarios/|unity-(fight|kombat|console|race)-)|unity/GoldenSchmidtUnity/Assets/GSG/(Scripts/Runtime/((Fight|Kombat|ConsoleEdition|Racing/Core)/|Common/Combat(Kit|Clip)\.cs)|Resources/GSG/(CombatClips|FightMotion)\.json)|\.github/workflows/ci\.yml)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -76,6 +76,11 @@ jobs:
         run: |
           dotnet build scripts/unity-console-test --artifacts-path .artifacts/console-test
           dotnet .artifacts/console-test/bin/Console.Tests/debug/Console.Tests.dll
+      - name: Rennspiele (Strecken, Fahrphysik, Items, Bots)
+        if: steps.kampf.outputs.run == 'true'
+        run: |
+          dotnet build scripts/unity-race-sim-test --artifacts-path .artifacts/unity-race-sim-test
+          dotnet .artifacts/unity-race-sim-test/bin/unity-race-sim-test/debug/unity-race-sim-test.dll
       - run: npm run test:screens
       - run: npm run test:pwa
       - run: npm run test:online

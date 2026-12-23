@@ -33,6 +33,8 @@ namespace GSG.Kombat
         public double[] step, inv, rise;
         /// <summary>Air specials: dive speed along the facing and vertically; teleport above the opponent at <see cref="port"/> ms (-1: none).</summary>
         public double[] dive; public double port = -1;
+        /// <summary>Dash: from this ms on any press or the held block ends the move early (-1: never).</summary>
+        public double cancel = -1;
         public bool low, air, special;
         public string shotKind; public double shotAt;
     }
@@ -78,6 +80,9 @@ namespace GSG.Kombat
         // Numbers and tables (moves, shots, factions, fatalities, input slots, bot strings): KombatData.g.cs, written from the TypeScript rules.
         public sealed class FatalityDef { public string id, name; public int[] seq; public string button, range; public double min, max; }
         public static string ActFor(string faction, string slot) => ActBySlot[faction == "" ? "garde" : faction][slot];
+        /// <summary>Double tap of a side: dash forward or evade step back.</summary>
+        public static bool IsStep(string act) => IsDash(act) || act == "gEvade" || act == "sEvade";
+        static bool IsDash(string act) => act == "gDash" || act == "sDash";
         static bool IsSuper(string act) => act == "gSuper" || act == "sSuper" || act == "gMeteor";
         /// <summary>The fatality that ended this match, once there is a winner (fatalityOf in the rules).</summary>
         public FatalityDef Finisher()
@@ -324,8 +329,10 @@ namespace GSG.Kombat
                     if ((me.stun == "hit" || me.stun == "air") && me.meter >= BreakerCost && phase == "fight") Breaker(me, opp, now);
                     continue;
                 }
+                var def = MoveOf(me.act); double t = now - me.actAt; bool open = def != null && def.cancel >= 0 && t >= def.cancel;
+                // A dash that has to wait never holds up a later press.
+                if (q.k == "dash" && me.queue.Count > 1 && (me.stun != "" || !me.ground || (me.act != "" && !open))) { me.queue.RemoveAt(0); continue; }
                 if (me.stun != "" || !Fighting) return;
-                var def = MoveOf(me.act); double t = now - me.actAt;
                 // Strings: the next button inside the chain window continues the move (also on whiff or block).
                 string next = def == null ? null : q.k == "a" ? def.nextA : q.k == "b" ? def.nextB : null;
                 if (q.k == "attack" && def != null)
@@ -337,9 +344,9 @@ namespace GSG.Kombat
                 }
                 // Specials and the super cancel a normal that connected.
                 bool cancel = (q.k == "sp" || q.k == "sp2" || q.k == "su") && def != null && !def.special && !def.air && me.act != "gThrow" && me.act != "sThrow" && me.landed + me.blocked > 0;
-                if (me.act != "" && !cancel) return;
+                if (me.act != "" && !cancel && !open) return;
                 me.queue.RemoveAt(0);
-                if (cancel) EndAct(me);
+                if (me.act != "") EndAct(me);
                 StartPress(me, opp, q, dir, now);
             }
         }
@@ -362,6 +369,14 @@ namespace GSG.Kombat
             if (q.k == "jump")
             {
                 if (me.ground && !me.guard) Jump(me, q.x);
+                return;
+            }
+            if (q.k == "dash")
+            {
+                // Not during the finisher: there a doubled direction belongs to the fatality.
+                if (!me.ground || phase != "fight" || Math.Abs(q.x) <= .3) return;
+                me.crouch = false; me.guard = false;
+                StartAct(me, SlotAct(me, Sign(q.x) == me.face ? "Dash" : "Evade"), now);
                 return;
             }
             if (phase == "finish" && winner == me.id && phaseAt >= 0 && (q.k == "attack" || q.k == "sp2")
@@ -452,6 +467,7 @@ namespace GSG.Kombat
             // Moves end (jump attacks on landing).
             var def = MoveOf(me.act);
             if (def != null && now - me.actAt >= def.ms && !(def.air && !me.ground)) EndAct(me);
+            else if (def != null && def.cancel >= 0 && now - me.actAt >= def.cancel && controlled && input.ha) EndAct(me);
 
             // Direction history (fatality inputs) and held stance.
             int dir = controlled ? DirOf(input.x, input.y, me.face) : 0;
@@ -492,6 +508,8 @@ namespace GSG.Kombat
                 else me.vx = Approach(me.vx, 0, Friction * h);
                 if (Free(me) && controlled && !me.guard && !input.hb && input.y < -.55) Jump(me, input.x);
             }
+            // A dash stops at the opponent instead of pushing them along.
+            if (IsDash(me.act) && me.ground && opp.y < Height * .75 && (opp.x - me.x) * me.face > 0 && Math.Abs(opp.x - me.x) <= HalfW * 2 + .05) me.vx = 0;
             // Rising uppercut.
             if (d?.rise != null && me.ground && t >= d.rise[0] && t < d.rise[0] + 30) { me.ground = false; me.vy = d.rise[1]; me.airUsed = true; }
             // Vertical.
@@ -879,7 +897,7 @@ namespace GSG.Kombat
                 return;
             }
             string k = kind == "a" ? (inputs[index].hb ? "attack" : "a") : kind == "b" ? "b"
-                : value == CmdJump ? "jump" : value == CmdSpecialV2 ? "sp2"
+                : value == CmdJump ? "jump" : value == CmdDash ? "dash" : value == CmdSpecialV2 ? "sp2"
                 : value == CmdSpecial ? "sp" : value == CmdSuper ? "su" : value == CmdThrow ? "th" : value == CmdBlock ? "bl" : null;
             if (k == null || !Fighting || me.queue.Count >= CombatKit.PressMax) return;
             me.queue.Add(new KombatQueued { k = k, x = inputs[index].x, y = inputs[index].y, at = time });
@@ -978,19 +996,24 @@ namespace GSG.Kombat
             if (me.stun == "air" || me.stun == "down") return default;
             var oppDef = MoveOf(opp.act); double oppT = time - opp.actAt;
             // Defence: block a coming attack (crouching against lows), sometimes too late.
-            bool threat = (oppDef?.hits != null && oppDef.hits.Any(box => oppT < box.to && box.from - oppT < 260))
+            bool swing = oppDef?.hits != null && oppDef.hits.Any(box => oppT < box.to && box.from - oppT < 260);
+            bool threat = swing
                 || shots.Any(shot => shot.owner == opp.id && Math.Abs(shot.x - me.x) < 4 && Sign(me.x - shot.x) == Sign(shot.vx));
             if (threat && dx < 3.2 + (shots.Count > 0 ? 2 : 0) && roll < .62)
             {
                 bool low = oppDef?.hits != null && oppDef.hits.Any(box => box.level == "low");
                 return new KombatIntent { ha = true, y = low ? 1 : 0 };
             }
+            // Now and then an evade step instead of the block.
+            if (swing && Free(me) && me.ground && dx < 2.2 && roll < .7) return new KombatIntent { command = CmdDash, x = -fwd };
             // Anti-air: uppercut against a jump-in.
             if (!opp.ground && opp.stun == "" && dx < 2.2 && opp.vy < 2 && roll < .55) return new KombatIntent { y = 1, pressA = true };
             if (me.act != "")
             {
                 // Continue the chosen string inside the chain window.
                 var def = MoveOf(me.act); var plan = BotStrings[me.Faction][salt % 3];
+                // Out of a dash straight into a throw or the opener.
+                if (IsDash(me.act) && time - me.actAt >= def.cancel && dx < 1.35 && roll < .8) return opp.guard ? new KombatIntent { command = CmdThrow } : new KombatIntent { pressA = true };
                 if (def != null && (def.nextA != null || def.nextB != null) && time - me.actAt >= def.nextFrom)
                 {
                     string next = plan.rest.FirstOrDefault(k => (k == "a" ? def.nextA : def.nextB) != null);
@@ -1013,6 +1036,7 @@ namespace GSG.Kombat
                 if (beat && roll < .18 && !shooting) return new KombatIntent { command = CmdSpecial };
                 if (beat && roll < .25 && !shooting) return new KombatIntent { command = CmdSpecial, x = fwd };
                 if (me.Faction == "schatten" && beat && roll > .93) return new KombatIntent { command = CmdSpecial, y = 1 };
+                if (beat && me.ground && roll > .78) return new KombatIntent { command = CmdDash, x = fwd };
                 return new KombatIntent { x = fwd };
             }
             if (dx > 1.5)
@@ -1020,6 +1044,7 @@ namespace GSG.Kombat
                 if (beat && roll < .1) return new KombatIntent { command = CmdSpecial, x = -fwd };
                 if (beat && roll < .15 && !shooting) return new KombatIntent { command = CmdSpecial, y = -1 };
                 if (beat && roll > .92) return new KombatIntent { x = fwd, y = -1 };
+                if (beat && me.ground && dx > 2.3 && roll > .8) return new KombatIntent { command = CmdDash, x = fwd };
                 return new KombatIntent { x = fwd };
             }
             if (!beat) return roll < .2 ? new KombatIntent { x = -fwd * .6 } : default;

@@ -1,4 +1,6 @@
-# GSG Console Edition 0.3 · Golden Kombat
+# GSG Console Edition 0.4
+
+Drei spielbare Spiele: Golden Kombat, Kart Adventure und Tricky Tracks. Die Rennspiele beschreibt der [Rennspiel-Plan](rennspiele-plan.md); Arbeitsplan und Abnahme unten gelten für Golden Kombat, die Rennspiele stehen in einem [eigenen Abschnitt](#rennspiele).
 
 ## Arbeitsplan und Abnahme
 
@@ -41,7 +43,7 @@ node scripts/unity-console-build.mjs --admin   # zusätzlich The Hot Mili, nur f
 
 Das Paket entsteht auch unter Linux: `unity install-modules --editor-version 6000.6.10f1 -m windows-mono`, dann `xvfb-run -a node scripts/unity-console-build.mjs`. Dort übernimmt `scripts/console-package.py` (Python mit Pillow) die Paketierung.
 
-Die Vorprüfung kontrolliert Dateien, Editorversion und Windows-Modul. Erst der Build prüft Prefabs, Animator-Zustände, Materialien und Knochenpfade im Editor. Er verwendet nur `ConsoleStart` und `GoldenKombat`. Danach kommen Porträts und Figurendateien aus `public/` ins Paket. Der Paketierungsschritt konvertiert die vorhandenen WebP-Grafiken ohne Änderung der Quellen in PNG für den lokalen Player. Die [Startanleitung](console-start.txt) liegt als `START.txt` im ZIP. Reduzierte Bewegung ist über das Startargument `-gsgReduced` verfügbar.
+Die Vorprüfung kontrolliert Dateien, Editorversion und Windows-Modul. Erst der Build prüft Prefabs, Animator-Zustände, Materialien und Knochenpfade im Editor. Er verwendet nur `ConsoleStart`, `GoldenKombat`, `KartAdventure` und `TrickyTracks`. Danach kommen Porträts und Figurendateien aus `public/` ins Paket. Der Paketierungsschritt konvertiert die vorhandenen WebP-Grafiken ohne Änderung der Quellen in PNG für den lokalen Player. Die [Startanleitung](console-start.txt) liegt als `START.txt` im ZIP. Reduzierte Bewegung ist über das Startargument `-gsgReduced` verfügbar.
 
 ### Automatischer Build auf GitHub
 
@@ -68,10 +70,10 @@ Der Editor-Test öffnet die ursprüngliche Szene ohne ConsoleStart, prüft die T
 & $env:UNITY_EDITOR -batchmode -projectPath "$PWD/unity/GoldenSchmidtUnity" -buildTarget Win64 -executeMethod GSG.EditorTools.GSGConsoleRegression.Run -logFile "$PWD/.artifacts/mobile.log" | Out-Host
 ```
 
-Der Player-Test entpackt das ZIP in einen frischen Pfad mit Leerzeichen. Zwei virtuelle Unity-Gamepads und danach eine virtuelle Tastatur liefern Eingaben über das Input System. Der Test beschleunigt die Spielzeit, speichert Kamera und UI-Toolkit-Panel als gemeinsame PNGs und prüft Bildmaße und Inhalt. Die Anzeigefläche eines ausgeblendeten Windows-Fensters bleibt schwarz, daher nutzt der Test eigene Renderziele. Der separate Lauf mit `-Measure` misst Echtzeit zwischen gerenderten Bildern ohne Screenshot-Aufwand. Beide Verfahren erfassen keine Ausgabe am HDMI-Anschluss.
+Der Player-Test entpackt das ZIP in einen frischen Pfad mit Leerzeichen. Zwei virtuelle Unity-Gamepads und danach eine virtuelle Tastatur liefern Eingaben über das Input System; am Ende jedes Teils fahren sie auch Rennen. Der Test beschleunigt die Spielzeit, speichert Kamera und UI-Toolkit-Panel als gemeinsame PNGs und prüft Bildmaße und Inhalt. Die Anzeigefläche eines ausgeblendeten Windows-Fensters bleibt schwarz, daher nutzt der Test eigene Renderziele. Der separate Lauf mit `-Measure` misst Echtzeit zwischen gerenderten Bildern ohne Screenshot-Aufwand. Beide Verfahren erfassen keine Ausgabe am HDMI-Anschluss.
 
 ```powershell
-$zip = (Get-ChildItem unity/GoldenSchmidtUnity/Builds/Console/win-*/GSGConsole-0.3-Win64.zip | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+$zip = (Get-ChildItem unity/GoldenSchmidtUnity/Builds/Console/win-*/GSGConsole-0.4-Win64.zip | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
 ./scripts/unity-console-test/Player.ps1 -Zip $zip -Height 1080
 ./scripts/unity-console-test/Player.ps1 -Zip $zip -Height 720 -Reduced
 ./scripts/unity-console-test/Player.ps1 -Zip $zip -Height 1080 -Measure
@@ -81,23 +83,31 @@ Ohne Windows-PC läuft derselbe Ablauf mit einem Linux-Player, der nur der Prüf
 
 ```bash
 xvfb-run -a node scripts/unity-console-build.mjs --linux-check          # mit --admin neun statt acht Duelle
-xvfb-run -a python3 scripts/unity-console-test/player.py unity/GoldenSchmidtUnity/Builds/Console/linux-…/GSGConsole-0.3-Linux64.zip --height 720 --reduced
+xvfb-run -a python3 scripts/unity-console-test/player.py unity/GoldenSchmidtUnity/Builds/Console/linux-…/GSGConsole-0.4-Linux64.zip --height 720 --reduced
 ```
 
 ### Abnahme von Golden Kombat
 
-**Fassung 0.3:** Der Linux-Prüf-Player hat acht vollständige Duelle im normalen Paket (1280 × 720, reduzierte Bewegung) und neun im Admin-Paket (1920 × 1080) bestanden, je zwei davon mit der Tastatur. Zwei Soloduelle mit Gamepad liefen mit KI, die Duelle zu zweit ohne KI-Aufruf. Alle wählbaren Figuren haben gekämpft. Die Aufnahmen zeigen Figurenwahl, Bewegung, Block, Schlag, Tritt, Meteorhammer, K. o., alle drei Abschlüsse und das Ergebnis. Das Windows-Paket entsteht aus demselben Quellstand, ist aber noch nicht auf einem PC gestartet worden; zuletzt hat die Fassung 0.1 den Windows-Durchlauf in beiden Auflösungen bestanden. Messwerte und Beobachtungen stehen in der [Übergabe](console-uebergabe.md).
+**Fassung 0.4:** Der Linux-Prüf-Player hat acht vollständige Duelle im normalen Paket (1280 × 720, reduzierte Bewegung) und neun im Admin-Paket (1920 × 1080) bestanden, je zwei davon mit der Tastatur. Zwei Soloduelle mit Gamepad liefen mit KI, die Duelle zu zweit ohne KI-Aufruf. Alle wählbaren Figuren haben gekämpft. Die Aufnahmen zeigen Figurenwahl, Bewegung, Block, Schlag, Tritt, Meteorhammer, K. o., alle drei Abschlüsse und das Ergebnis. Das Windows-Paket entsteht aus demselben Quellstand, ist aber noch nicht auf einem PC gestartet worden; zuletzt hat die Fassung 0.1 den Windows-Durchlauf in beiden Auflösungen bestanden. Messwerte und Beobachtungen stehen in der [Übergabe](console-uebergabe.md).
 
 - **A1–A7 und A9** decken Gerätebindung, Richtungen beim Druck, Trigger, Sperren, Fraktionswahl, Timeout, beide Sieger, ungenutzte und erfolgreiche Abschlüsse, Neustart, Fokuswechsel und Rückkehr ab. Nach einem abgebrochenen Ausstieg bestätigt der zuletzt wieder beigetretene Platz die Fortsetzung.
 - **A8** prüft die gemeinsame Simulation über acht vollständige Partien und 86 Szenarien mit 9.262 Schritten. Der PlayMode-Test bestätigt lokalen Touch-Einstieg und Raumansicht. Der separate WebGL-Build mit 16 Szenen hat die Golden-Kombat-Prüfungen im Browserprofil `phone` bestanden.
-- **A10 und A11** prüfen unbekannte und doppelte IDs, fehlende Komponenten mit Dummys, das einzige Startziel `goldenkombat` und die unveränderten Namen. Der Unity-Build kontrolliert zusätzlich die echten Assets.
+- **A10 und A11** prüfen unbekannte und doppelte IDs, fehlende Komponenten mit Dummys, die drei Startziele und die unveränderten Namen. Der Unity-Build kontrolliert zusätzlich die echten Assets.
 
 - **A12 und A13** prüfen die Figurenwahl: gleichzeitige und nacheinander getroffene Wahl, keine doppelte Figur, Zurücknehmen, Figuren ändern, Verbindungsabbruch sowie The Hot Mili nur im Admin-Paket und nie als Bot.
 
 - **A14** prüft die Tastatur: allein mit beiden Hälften, zu zweit mit getrennten Hälften, gegen einen Controller, Esc, Übernahme eines getrennten Platzes und die angezeigten Tasten.
 
-Insgesamt 103 erfolgreiche Prüfungen im separaten .NET-Test.
+Insgesamt 162 erfolgreiche Prüfungen im separaten .NET-Test, einschließlich der Rennspiele.
+
+### Rennspiele
+
+- **Ablauf:** Beide beginnen mit der Streckenwahl: drei feste Strecken und eine Zufallsstrecke (Quadrat würfelt, Dreieck stellt die Nummer ein). Kart Adventure fragt danach nach „Allein gegen fünf Bots“ oder „Zu zweit“ (geteilter Bildschirm, vier Bots). Tricky Tracks startet direkt und fährt gegen die eigene Bestzeit. „Andere Strecke“ in Pause und Ergebnis behält Plätze und Modus. Menüs, Pause, Steuerungsseite, Ergebnis, Revanche und Rückweg nutzt der vorhandene Konsolenablauf (`ConsoleFlow`, `ConsoleView`); `ConsoleStart` reicht nur `RacePad`-Eingaben weiter.
+- **Figuren:** Vor dem Kart-Rennen dieselbe Figurenwahl wie in Golden Kombat. Allein wählt P1 nur die eigene Figur; ein Bot fährt mit einer der übrigen, nie mit The Hot Mili. Tricky Tracks fährt immer TheGoldenSchmidt.
+- **Tastatur:** Hoch ist Gas, runter die Bremse. Damit die Bremse kein Item nach hinten wirft, hat das eine eigene Taste (`KeyMap.ReadRace`).
+- **Geprüft:** Eingabe, Menüwege, Pause bei Verbindungsverlust und Neustart im .NET-Test. Im Editor bei 1920 × 1080 mit zwei virtuellen Gamepads: Menüs, Streckenwahl samt Zufallsstrecke, Einzelrennen, geteilter Bildschirm, Pause, Steuerung, Ergebnis, Revanche und „Andere Strecke“ sowie Fahrten in Tricky Tracks.
+- **Prüf-Player:** `ConsoleCheck.cs` fährt Kart Adventure zu zweit mit Gamepads sowie beide Spiele allein mit der Tastatur an, prüft Pause und Steuerungsseite. Ganze Rennen bis zum Ergebnis von Hand prüfen.
 
 ### Offene Hardwaretests
 
-Für die manuelle Abnahme den PC bei getrenntem Internet am TV starten. USB und Bluetooth einzeln, dann zwei DualSense gleichzeitig prüfen. Alle fünf Figuren in beiden Modi spielen. Revanche, Fokuswechsel, Geräteverlust und Rückweg über fünf Partien beobachten. Bei 720p und 1080p Lesbarkeit, Randabstand, beide Abschlüsse und Eingabeverzögerung beurteilen. Für das Leistungsziel 60 FPS mindestens eine Minute mit Bewegung und Effekten messen und PC, GPU, Hz und Verbindungsart festhalten.
+Für die manuelle Abnahme den PC bei getrenntem Internet am TV starten. USB und Bluetooth einzeln, dann zwei DualSense gleichzeitig prüfen. Alle fünf Figuren in beiden Modi spielen. In den Rennspielen Lenkgefühl am Stick, analoge Trigger, Drift und die Bildrate im geteilten Bildschirm beurteilen. Revanche, Fokuswechsel, Geräteverlust und Rückweg über fünf Partien beobachten. Bei 720p und 1080p Lesbarkeit, Randabstand, beide Abschlüsse und Eingabeverzögerung beurteilen. Für das Leistungsziel 60 FPS mindestens eine Minute mit Bewegung und Effekten messen und PC, GPU, Hz und Verbindungsart festhalten.

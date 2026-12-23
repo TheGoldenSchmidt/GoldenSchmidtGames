@@ -23,6 +23,9 @@ namespace GSG
         public static Hud Instance { get; private set; }
 
         public Vector2 Stick { get; private set; }
+        /// <summary>Every change of the stick in this frame with the time of its touch (seconds, real time). A tap keeps its
+        /// true length here; <see cref="Stick"/> alone shows it for at least two frames, however long they are.</summary>
+        public readonly List<(Vector2 stick, double at)> StickChanges = new();
         public Vector2 Look { get; private set; }
         public Vector2 Aim { get; private set; }
         public bool Aiming { get; private set; }
@@ -367,6 +370,8 @@ namespace GSG
         void Update()
         {
             pressedNow.Clear();
+            StickChanges.Clear();
+            var stick = Stick;
             Look = Vector2.zero;
             if (simPress != null) { pressedNow.Add(simPress); simPress = null; }
             if (simStick.HasValue) Stick = simStick.Value;
@@ -381,10 +386,12 @@ namespace GSG
                 {
                     // A quick tap can begin and end between two frames: still count it.
                     Begin(t.touchId, ending ? t.startScreenPosition : t.screenPosition);
+                    NoteStick(ref stick, t.startTime);
                     if (ending) End(t.touchId, t.screenPosition, t.phase == TouchPhase.Canceled);
                 }
                 else if (ending) End(t.touchId, t.screenPosition, t.phase == TouchPhase.Canceled);
                 else Move(t.touchId, t.screenPosition);
+                NoteStick(ref stick, t.time);
             }
             // Mouse only when no touch happened recently (browsers emulate mouse after touches).
             var mouse = Mouse.current;
@@ -402,6 +409,13 @@ namespace GSG
                 foreach (var id in stale) End(id, default, canceled: true);
             }
             if (!InputEnabled) { Stick = Vector2.zero; }
+            NoteStick(ref stick, Time.realtimeSinceStartupAsDouble);
+        }
+
+        void NoteStick(ref Vector2 last, double at)
+        {
+            if (Stick == last) return;
+            StickChanges.Add((last = Stick, at));
         }
 
         Vector2 ToPanel(Vector2 screen) => RuntimePanelUtils.ScreenToPanel(Root.panel, new Vector2(screen.x, Screen.height - screen.y));

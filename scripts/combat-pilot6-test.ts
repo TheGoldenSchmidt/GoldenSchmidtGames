@@ -1,6 +1,6 @@
 /**
  * Kampfanimationen-Pilot, Stufe 6 (public/models/lab/combat-pilot6.*.glb, src/figures/combatPilot6.json):
- * the six specials of Golden Kombat that still borrow a clip. Catalogue, bindings on every rig, transition
+ * the six specials of Golden Kombat that still borrow a clip and the two steps of the double tap. Catalogue, bindings on every rig, transition
  * poses, lengths and marks against the rules (read only), hands and feet where the rules let the shot or the
  * blow start, silhouettes, the planted front foot, floor and arms out of the own trunk.
  * Run alone with `npx tsx scripts/combat-pilot6-test.ts`; party-characters-test runs it with test:rules.
@@ -25,18 +25,27 @@ const list = (m?: Mark | Mark[]) => m ? Array.isArray(m) ? m : [m] : [];
 const entry = (id: string) => ENTRIES.find(e => e.id === id)!, mark = (id: string, kind: string) => list(entry(id).markers[kind])[0].ms;
 /** Clip → move of Golden Kombat it is made for. */
 export const SPECIALS = { goldBind: "gBann", goldStatue: "gStatue", goldDive: "gDive", chainHook: "sKette", shadowGeyser: "sFontaene", portKick: "sPort" } as const;
+/** Clip → the moves of both factions it is made for: they sample the clip over their own length. */
+export const STEPS = { dashStep: ["gDash", "sDash"], backStep: ["gEvade", "sEvade"] } as const;
 /** The rules measure a figure of this height (m). */
 const GAME_HEIGHT = 1.7;
 /** As in stage 5: an arm lies against the trunk or head up to this deep (m) in the poses as authored; the floor as in stage 3. */
 const TOUCH = .03, FLOOR = .015;
 
 export async function checkCombatPilot6() {
-  assert.deepEqual(ENTRIES.map(e => e.id), Object.keys(SPECIALS));
+  assert.deepEqual(ENTRIES.map(e => e.id), [...Object.keys(SPECIALS), ...Object.keys(STEPS)]);
   checkMarks(ENTRIES as never, catalog.categories);
   const taken = new Set((await Promise.all(["combat.kit.glb", "combat.max.glb", ...[2, 3, 4, 5].map(n => `lab/combat-pilot${n}.kit.glb`)].map(glb))).flatMap(p => p.animations.map(c => c.name)));
-  for (const e of ENTRIES) {
+  for (const e of ENTRIES) assert.ok(!taken.has(e.id), `${e.id}: Kennung schon vergeben`);
+  for (const [id, acts] of Object.entries(STEPS)) for (const act of acts) {
+    // Off the ground while the rules carry the fighter, landed when the push is over; the clip stays within a sixth of its own speed.
+    const move = MOVES[act], pace = move.ms / entry(id).ms, [, until] = move.step;
+    assert.ok(Math.abs(pace - 1) < 1 / 6, `${id} / ${act}: Tempo ${pace.toFixed(2)}`);
+    assert.ok(mark(id, "follow") * pace <= until && mark(id, "footDown") * pace >= until, `${id} / ${act}: Flug mit dem Schub`);
+    assert.equal(entry(id).start, "GUARD"); assert.equal(entry(id).end, "GUARD");
+  }
+  for (const e of ENTRIES.filter(e => e.id in SPECIALS)) {
     const move = (MOVES as Record<string, { ms: number; port?: number; air?: boolean; shot?: { at: number }; hits?: readonly { from: number }[] }>)[SPECIALS[e.id as keyof typeof SPECIALS]];
-    assert.ok(!taken.has(e.id), `${e.id}: Kennung schon vergeben`);
     assert.ok(e.chain && e.chain.in.ms < mark(e.id, "contact") && e.chain.out.ms > mark(e.id, "contact") && e.chain.out.ms <= e.ms, `${e.id}: Kette`);
     assert.ok(mark(e.id, "anticipation") < mark(e.id, "contact"), `${e.id}: Ausholen vor Kontakt`);
     // The shot leaves with the hand; the clip is as long as the move.
@@ -110,7 +119,7 @@ export async function checkCombatPilot6() {
       assert.ok(sunk <= FLOOR, `${rig.file} / ${e.id}: ${(sunk * 100).toFixed(1)} cm im Boden`);
       // From the contact to the recovery the front foot carries the weight: it does not move on the skeleton the clips are
       // made for (other proportions shift it by some centimetres, as in every older clip).
-      if (e.start === "GUARD") {
+      if (e.start === "GUARD" && e.markers.contact) {
         const clip = pack.animations.find(c => c.name === e.id)!, foot: T.Vector3[] = [], action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1);
         mixer.stopAllAction(); action.clampWhenFinished = true; action.play();
         for (let f = Math.round(mark(e.id, "contact") / FRAME_MS); f <= Math.round(mark(e.id, "recovery") / FRAME_MS); f++) { mixer.setTime(f * FRAME); made.scene.updateMatrixWorld(true); foot.push(made.scene.getObjectByName(rig.bones.leadFoot)!.getWorldPosition(new T.Vector3())); }
@@ -129,6 +138,13 @@ export async function checkCombatPilot6() {
       dive: (at("goldDive", "contact").rear.z - at("goldDive", "contact").hips.z) / height, diveDown: (at("goldDive", "contact").hips.y - at("goldDive", "contact").rear.y) / height, diveLegs: (at("goldDive", "contact").leadFoot.z - at("goldDive", "contact").hips.z) / height,
       fold: (at("portKick", "anticipation").head.y - at("portKick", "vanish").head.y) / height, heel: (at("portKick", "contact").leadFoot.y - at("portKick", "contact").rearFoot.y) / height
     };
+    // Dash and evade step: a long, low stride with the body leading it, in opposite directions.
+    const dash = at("dashStep", "follow"), back = at("backStep", "follow"), span = (f: Pose) => (f.leadFoot.z - f.rearFoot.z) / height;
+    const steps = { dash: span(dash) - span(guard), back: span(back) - span(guard), forward: (dash.head.z - guard.head.z) / height, away: (back.head.z - guard.head.z) / height, low: (dash.head.y - guard.head.y) / height };
+    if (process.env.PILOT_DEBUG) console.log(rig.file, JSON.stringify(steps));
+    assert.ok(steps.dash > .1 && steps.back > .1, `${rig.file}: weiter Schritt (${steps.dash.toFixed(2)}, ${steps.back.toFixed(2)})`);
+    assert.ok(steps.forward > .1 && steps.low < -.03, `${rig.file}: Vorstoß mit dem Oberkörper voran und tief (${steps.forward.toFixed(2)}, ${steps.low.toFixed(2)})`);
+    assert.ok(steps.away < -.1, `${rig.file}: Ausweichschritt mit dem Kopf weg vom Gegner (${steps.away.toFixed(2)})`);
     if (process.env.PILOT_DEBUG) console.log(rig.file, JSON.stringify(Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +v.toFixed(2)]))));
     assert.ok(Math.abs(seen.bind - SHOTS.bann.y) < .25 && seen.bindReach > .4, `${rig.file}: Goldbann verlässt die Hand vor dem Körper auf Geschosshöhe`);
     assert.ok(Math.abs(seen.hook - SHOTS.kette.y) < .25 && seen.hookReach > .4, `${rig.file}: Schattenkette verlässt die Hand vor dem Körper auf Geschosshöhe`);

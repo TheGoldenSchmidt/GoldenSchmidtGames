@@ -1,6 +1,6 @@
 /**
  * Combat animation pilot, stage 6 (docs/minigames/kampfanimationen-pilot.md): the six specials of
- * Golden Kombat that still borrow a clip. Same pose space, timing and rules as the older stages:
+ * Golden Kombat that still borrow a clip, and the dash and evade step of the double tap. Same pose space, timing and rules as the older stages:
  * +X the figure's left, +Y up, +Z forward, degrees, hips in metres, orthodox stance, every clip in
  * place, times on 1/30 s frames. Every ground clip starts and ends in the guard of stage 5.
  *
@@ -98,6 +98,29 @@ export const KICKFALL = { ...AIR, "Hips.p": [0, -.04, -.06], "Hips.r": [-16, 20,
   ...L(-34, 24, 40, -8), ...R(-40, 24, 40, -8) };
 const pkDrive = { ...KICKFALL, "Hips.p": [0, -.06, -.06], "Hips.r": [-18, 22, 0], "Spine.r": [30, 2, 0], ...legL(88, 12, 130, 24), ...legR(14, 2, 0, -12), ...L(-42, 20, 36, -10), ...R(-48, 20, 36, -10) };
 
+// ---- Both factions: double tap ----------------------------------------------------------------------
+
+// Vorstoß: the rear leg drives, the body shoots forward low behind the lead shoulder with the front
+// foot skimming the floor, lands in a long stance and pulls the rear leg after it. The guard stays up:
+// from 120 ms on (sDash) the game may leave the clip for any attack.
+const dsPush = { ...GUARD, "Hips.p": [.005, -.2, .07], "Hips.r": [6, -12, 0], "Spine.r": [18, -6, 0], "Chest.r": [3, 0, 0], "Head.r": [-16, 16, 0], kneeOut: 18, ...lead(.22, { up: .05, pitch: -6 }), ...rear(-.24, { heel: .07, yaw: -14 }),
+  ...L(66, 82, 78, 6), ...R(52, 104, 80, 22) };
+const dsFly = { ...GUARD, "Hips.p": [.01, -.2, .13], "Hips.r": [8, -16, 0], "Spine.r": [22, -8, 0], "Chest.r": [4, 0, 0], "Head.r": [-22, 22, 0], kneeOut: 12, ...lead(.4, { up: .045, pitch: -16 }), ...rear(-.31, { heel: .12, up: .015, yaw: -8 }),
+  ...L(76, 72, 78, 4), ...R(30, 110, 78, 20) };
+const dsLand = { ...GUARD, "Hips.p": [.008, -.24, .1], "Hips.r": [4, -11, 0], "Spine.r": [17, -6, 0], "Chest.r": [3, 0, 0], "Head.r": [-14, 16, 0], kneeOut: 20, ...lead(.36), ...rear(-.29, { heel: .09, yaw: -12 }),
+  ...L(66, 84, 80, 6), ...R(58, 98, 82, 20) };
+const dsGather = { ...GUARD, "Hips.p": [.004, -.16, .03], "Hips.r": [1, -9, 0], "Spine.r": [9, -5, 0], "Head.r": [-3, 14, 0], ...lead(.25), ...rear(-.21, { heel: .03, up: .03, yaw: -20 }), ...L(61, 89, 82, 8), ...R(76, 89, 84, 19) };
+
+// Ausweichschritt: the front foot pushes off, the hips fly back first and the chest leans away behind
+// a closed guard, the rear foot reaches back and catches the weight in a deep knee, the front foot follows.
+const evPush = { ...GUARD, "Hips.p": [-.01, -.2, -.08], "Hips.r": [-2, -14, 0], "Spine.r": [8, -8, 0], "Chest.r": [2, 0, 0], "Head.r": [-2, 22, 0], kneeOut: 8, ...lead(.3, { heel: .06 }), ...rear(-.28, { up: .06, pitch: 16, yaw: -28 }),
+  ...L(72, 102, 80, 14), ...R(82, 104, 82, 22) };
+const evFly = { ...GUARD, "Hips.p": [-.015, -.2, -.14], "Hips.r": [-10, -20, 0], "Spine.r": [-3, -12, 0], "Chest.r": [-2, -2, 0], "Head.r": [9, 34, 0], kneeOut: 6, ...lead(.4, { heel: .06, up: .01, pitch: 6 }), ...rear(-.42, { up: .055, pitch: 24, yaw: -34 }),
+  ...L(66, 100, 78, 14), ...R(72, 104, 82, 22) };
+const evLand = { ...GUARD, "Hips.p": [-.03, -.27, -.14], "Hips.r": [2, -18, 0], "Spine.r": [10, -10, 0], "Chest.r": [2, 0, 0], "Head.r": [-3, 28, 0], kneeOut: 18, ...lead(.36, { heel: .02 }), ...rear(-.36, { yaw: -34 }),
+  ...L(70, 100, 80, 14), ...R(80, 98, 82, 22) };
+const evGather = { ...GUARD, "Hips.p": [-.012, -.15, -.03], "Hips.r": [0, -12, 0], "Spine.r": [7, -7, 0], "Head.r": [0, 19, 0], ...lead(.2, { up: .035 }), ...rear(-.23, { yaw: -28 }), ...L(63, 93, 82, 10), ...R(81, 89, 84, 20) };
+
 // ---- Catalogue --------------------------------------------------------------------------------------
 
 export const STAGE6 = [
@@ -129,11 +152,21 @@ export const STAGE6 = [
   { id: "portKick", name: "Schattensprung", category: "Schattenklan", status: "neu", old: "stomp", oldStage: 2, start: "AIR", end: "KICKFALL", limb: "legR",
     keys: [[0, AIR], [3 * F, pkFold, "in"], [5 * F, pkOpen, "linear"], [7 * F, KICKFALL, "strike"], [9 * F, pkDrive, "out"], [13 * F, KICKFALL, "inout"]],
     markers: { vanish: 3 * F, anticipation: 5 * F, contact: [7 * F], follow: 9 * F }, chain: { out: 13 * F, in: 0 },
-    note: "Einrollen und verschwinden, über dem Gegner öffnen, Ferse nach unten. Das Spiel hält das letzte Bild bis zur Landung." }
+    note: "Einrollen und verschwinden, über dem Gegner öffnen, Ferse nach unten. Das Spiel hält das letzte Bild bis zur Landung." },
+  { id: "dashStep", name: "Vorstoß", category: "Beide Fraktionen", status: "neu", old: "advance", oldStage: 1, start: "GUARD", end: "GUARD",
+    keys: [[0, GUARD], [1 * F, dsPush, "out"], [3 * F, dsFly, "out"], [5 * F, dsLand, "in"], [7 * F, dsGather, "inout"], [9 * F, GUARD, "inout"]],
+    lag: { "Head.r": .01 },
+    markers: { anticipation: 1 * F, follow: 3 * F, footDown: 5 * F, recovery: 7 * F }, chain: { out: 5 * F, in: 0 },
+    note: "Das hintere Bein drückt ab, der Körper schießt flach nach vorn. Den Weg macht das Spiel." },
+  { id: "backStep", name: "Ausweichschritt", category: "Beide Fraktionen", status: "neu", old: "retreat", oldStage: 2, start: "GUARD", end: "GUARD",
+    keys: [[0, GUARD], [1 * F, evPush, "out"], [3 * F, evFly, "out"], [5 * F, evLand, "in"], [8 * F, evGather, "inout"], [10 * F, GUARD, "inout"]],
+    lag: { "Head.r": .01 },
+    markers: { anticipation: 1 * F, follow: 3 * F, footDown: 5 * F, recovery: 8 * F }, chain: { out: 8 * F, in: 0 },
+    note: "Der vordere Fuß stößt ab, die Hüfte flieht zuerst, das hintere Bein fängt tief ab." }
 ];
 
 /** Clip of the games the checks need in the same pack. */
 export const SUPPORT = ["fightIdle"];
-export const CATEGORIES = ["Goldene Garde", "Schattenklan"];
+export const CATEGORIES = ["Goldene Garde", "Schattenklan", "Beide Fraktionen"];
 /** Every special against a target stands on its own: projectiles and flight are the game's. */
 export const SEQUENCES = [];

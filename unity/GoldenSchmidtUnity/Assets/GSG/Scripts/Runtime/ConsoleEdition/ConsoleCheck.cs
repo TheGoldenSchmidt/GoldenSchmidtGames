@@ -38,8 +38,12 @@ namespace GSG.ConsoleEdition
             Debug.Log($"[Console] Renderziel {world.width}x{world.height}, {SystemInfo.graphicsDeviceType}, {SystemInfo.graphicsDeviceName}");
         }
 
-        void RenderWorld() => RenderPipeline.SubmitRenderRequest(Camera.main,
-            new RenderPipeline.StandardRequest { destination = world });
+        // Two cameras share the picture in a race for two.
+        void RenderWorld()
+        {
+            foreach (var camera in Camera.allCameras.Where(c => !c.targetTexture).OrderBy(c => c.depth))
+                RenderPipeline.SubmitRenderRequest(camera, new RenderPipeline.StandardRequest { destination = world });
+        }
 
         void Capture(string name)
         {
@@ -219,9 +223,11 @@ namespace GSG.ConsoleEdition
                 yield return Tap(a, East);
                 Require(flow.Screen == Page.Games && flow.Device(1) < 0, "Zurück gibt P2 frei");
             }
+            yield return Kart();
             yield return Typed();
+            yield return TypedRaces();
             yield return Type(Keys.Escape, Keys.S, Keys.Space, Keys.DownArrow);
-            Require(flow.Screen == Page.Confirm && flow.Focus == 1, $"PASS · {duels.Count + 5} Duelle und Rückkehr");
+            Require(flow.Screen == Page.Confirm && flow.Focus == 1, $"PASS · {duels.Count + 5} Duelle, 3 Rennen und Rückkehr");
             yield return Type(Keys.Enter);
         }
 
@@ -266,6 +272,80 @@ namespace GSG.ConsoleEdition
                 yield return Type(Keys.Escape, Keys.S, Keys.S, Keys.Space, Keys.D, Keys.S, Keys.Space);
                 yield return AwaitPage(Page.Games);
             }
+        }
+
+        /// <summary>Kart Adventure on a split screen, both with figures from files.</summary>
+        IEnumerator Kart()
+        {
+            yield return Tap(a, DpadRight);
+            yield return Tap(a, South);
+            Require(flow.Screen == Page.Track && flow.Target == "kart", "Strecke wählen");
+            yield return Shot("14-Strecken");
+            yield return Tap(a, South);
+            if (!flow.Two) yield return Tap(a, DpadDown);
+            yield return Tap(a, South);
+            yield return Tap(b, South);
+            yield return AwaitPage(Page.Figures);
+            yield return Point(a, 0, "lab_kroesus");
+            yield return Tap(a, South);
+            yield return Point(b, 1, flow.Offered == ConsoleFlow.Figures.Length ? ConsoleFlow.Mili : "lab_max_forge");
+            yield return Tap(b, South);
+            yield return AwaitPage(Page.Duel);
+            yield return Shot("14-Start");
+            yield return Drive("14", 2, () =>
+            {
+                InputSystem.QueueStateEvent(a, new GamepadState { rightTrigger = 1f });
+                InputSystem.QueueStateEvent(b, new GamepadState().WithButton(South));
+            });
+            InputSystem.QueueStateEvent(a, default(GamepadState));
+            InputSystem.QueueStateEvent(b, default(GamepadState));
+            yield return null;
+            yield return Tap(b, Start);
+            Require(flow.Screen == Page.Pause && flow.Owner == 1 && flow.Frozen, "Rennen steht in der Pause");
+            foreach (var button in new[] { DpadUp, South, DpadDown, South }) yield return Tap(b, button);
+            yield return AwaitPage(Page.Games);
+        }
+
+        /// <summary>One player on the whole keyboard: Kart Adventure and Tricky Tracks.</summary>
+        IEnumerator TypedRaces()
+        {
+            foreach (string game in new[] { "kart", "trickytracks" })
+            {
+                string prefix = game == "kart" ? "23" : "24";
+                yield return Type(Keys.D, Keys.Space);
+                Require(flow.Screen == Page.Track && flow.Target == game, "Strecke wählen mit der Tastatur");
+                yield return Shot(prefix + "-Tastatur-Strecken");
+                yield return Type(Keys.Space);
+                if (game == "kart")
+                {
+                    if (flow.Two) yield return Type(Keys.W);
+                    yield return Type(Keys.Enter);
+                    Require(flow.Screen == Page.Figures && flow.Solo, "Allein nur die eigene Figur");
+                    yield return Shot(prefix + "-Tastatur-Figur");
+                    yield return Type(Keys.Space);
+                }
+                yield return AwaitPage(Page.Duel);
+                yield return Drive(prefix + "-Tastatur", 1, () => InputSystem.QueueStateEvent(board, new KeyboardState(Keys.W)));
+                InputSystem.QueueStateEvent(board, new KeyboardState());
+                yield return null;
+                yield return Type(Keys.Escape, Keys.S, Keys.Space);
+                Require(flow.Screen == Page.Help, "Steuerung mit der Tastatur");
+                yield return Shot(prefix + "-Tastatur-Hilfe");
+                yield return Type(Keys.Escape, Keys.W, Keys.W, Keys.Space, Keys.S, Keys.Space);
+                yield return AwaitPage(Page.Games);
+            }
+        }
+
+        /// <summary>Holds the gas through the countdown and eight seconds of the race; every player's figure has to get somewhere.</summary>
+        IEnumerator Drive(string prefix, int players, System.Action gas)
+        {
+            Transform Driver(int i) => Object.FindObjectsByType<Figure>().Select(f => f.transform)
+                .First(t => t.name == "Figur " + (flow.Target == "kart" ? flow.FigureId(i) : ConsoleFlow.Sun));
+            var from = Enumerable.Range(0, players).Select(i => Driver(i).position).ToArray();
+            for (int i = 0; i < 230; i++) { gas(); yield return null; }
+            for (int i = 0; i < players; i++)
+                Require(flow.Screen == Page.Duel && Vector3.Distance(from[i], Driver(i).position) > 25f, $"{flow.Label(i)} fährt {flow.Target}");
+            yield return Shot(prefix + "-Fahrt");
         }
 
         /// <summary>Waits until every figure on offer that comes from a file has been read.</summary>

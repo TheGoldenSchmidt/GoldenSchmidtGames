@@ -58,7 +58,8 @@ namespace GSG.EditorTools
             }
 
             var scenes = web ? EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray()
-                : new[] { "Assets/GSG/Scenes/ConsoleStart.unity", "Assets/GSG/Scenes/GoldenKombat.unity" };
+                : new[] { "Assets/GSG/Scenes/ConsoleStart.unity", "Assets/GSG/Scenes/GoldenKombat.unity",
+                    "Assets/GSG/Scenes/KartAdventure.unity", "Assets/GSG/Scenes/TrickyTracks.unity" };
             // Title of the window. The project itself keeps its name.
             string name = PlayerSettings.productName;
             BuildSummary summary;

@@ -6,7 +6,7 @@ $root = Split-Path $PSScriptRoot
 $assets = Join-Path $Player 'GSGConsole_Data/StreamingAssets/Console'
 New-Item $assets -ItemType Directory -Force | Out-Null
 # Windows Imaging Component converts the original web artwork for Unity's PNG loader.
-foreach ($art in 'valley','island','golden-kombat') {
+foreach ($art in 'valley','island','golden-kombat','kart-adventure','tricky-tracks') {
     $source = Join-Path $root "src/assets/expedition/$art.webp"
     $image = [Windows.Media.Imaging.BitmapDecoder]::Create([uri]$source, 'PreservePixelFormat', 'OnLoad')
     $png = New-Object Windows.Media.Imaging.PngBitmapEncoder

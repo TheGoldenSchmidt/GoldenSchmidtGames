@@ -49,6 +49,7 @@ namespace GSG.ConsoleEdition
             view = new ConsoleView(root);
             // Read the forge figures behind the title, so the choice shows them at once.
             for (int i = 0; i < Flow.Offered; i++) LabFigures.Preload(ConsoleFlow.Figures[i].id);
+            Racing.RaceMemory.Load(Racing.RaceChoice.Kart); Racing.RaceMemory.Load(Racing.RaceChoice.Tricky);
             changes = new InputAction("Console", InputActionType.PassThrough);
             foreach (var binding in PadMap.Buttons) changes.AddBinding("<Gamepad>/" + binding.control);
             changes.AddBinding("<Gamepad>/leftStick");
@@ -93,6 +94,14 @@ namespace GSG.ConsoleEdition
             var stick = pad.leftStick.ReadValue();
             var dpad = pad.dpad.ReadValue();
             return PadMap.Read(stick.x, stick.y, dpad.x, dpad.y, pad.rightShoulder.isPressed);
+        }
+
+        static RacePad ReadRace(Gamepad pad)
+        {
+            var stick = pad.leftStick.ReadValue();
+            var dpad = pad.dpad.ReadValue();
+            return PadMap.ReadRace(stick.x, stick.y, dpad.x, dpad.y, pad.rightTrigger.ReadValue(), pad.leftTrigger.ReadValue(),
+                pad.buttonSouth.isPressed, pad.buttonWest.isPressed, pad.rightShoulder.isPressed, pad.leftShoulder.isPressed, pad.buttonNorth.isPressed);
         }
 
         static Func<string, bool> Held(Keyboard board) => name => board[name].IsPressed();
@@ -173,20 +182,30 @@ namespace GSG.ConsoleEdition
             {
                 FightLayer.Clear();
                 Freeze(false);
-                if (request == Request.Start) StartCoroutine(StartDuel());
+                if (request == Request.Start && Flow.Racing) Racing.RaceMemory.Save(Flow.Tracks);
+                if (request == Request.Start) StartCoroutine(Begin());
                 else SceneManager.LoadScene("ConsoleStart");
             }
             if (!focused && Flow.Screen == Page.Duel) Flow.LostFocus();
             if (Fx.Paused != Flow.Frozen) Freeze(Flow.Frozen);
             foreach (var pad in Gamepad.all)
-                Flow.Hold(Flow.Slot(pad.deviceId), Read(pad));
+            {
+                int seat = Flow.Slot(pad.deviceId);
+                if (Flow.Racing) Flow.HoldRace(seat, ReadRace(pad));
+                else Flow.Hold(seat, Read(pad), Time.unscaledTime * 1000.0);
+            }
             if (Keyboard.current == null) return;
             foreach (int id in new[] { KeyMap.Left, KeyMap.Right })
-                if (Flow.Slot(id) >= 0) Flow.Hold(Flow.Slot(id), KeyMap.Read(Flow, id, Held(Keyboard.current)));
+            {
+                int seat = Flow.Slot(id);
+                if (seat < 0) continue;
+                if (Flow.Racing) Flow.HoldRace(seat, KeyMap.ReadRace(Flow, id, Held(Keyboard.current)));
+                else Flow.Hold(seat, KeyMap.Read(Flow, id, Held(Keyboard.current)), Time.unscaledTime * 1000.0);
+            }
         }
 
-        /// <summary>The arena takes its fighters complete: wait for figures whose file is still being read.</summary>
-        IEnumerator StartDuel()
+        /// <summary>The games take their figures complete: wait for those whose file is still being read.</summary>
+        IEnumerator Begin()
         {
             for (int i = 0; i < 2; i++)
             {
@@ -195,7 +214,7 @@ namespace GSG.ConsoleEdition
                 LabFigures.Request(Flow.FigureId(i), _ => done = true);
                 while (!done) yield return null;
             }
-            SceneManager.LoadScene("GoldenKombat");
+            SceneManager.LoadScene(GameSwitch.Scene(Flow.Target));
         }
 
         void LateUpdate()

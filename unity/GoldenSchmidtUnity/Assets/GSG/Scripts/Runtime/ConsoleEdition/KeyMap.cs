@@ -39,7 +39,7 @@ namespace GSG.ConsoleEdition
             return flow.Screen is Page.Join or Page.Missing ? own : other;
         }
 
-        /// <summary>Esc pauses the duel and goes back everywhere else, for the keyboard player whose turn it is.</summary>
+        /// <summary>Esc pauses the game and goes back everywhere else, for the keyboard player whose turn it is.</summary>
         public static (int device, Key key) Back(ConsoleFlow flow)
         {
             int owner = flow.Device(flow.Screen is Page.Pause or Page.Help or Page.Confirm ? flow.Owner : 0);
@@ -47,13 +47,29 @@ namespace GSG.ConsoleEdition
                 flow.Screen == Page.Duel ? Key.Options : Key.Circle);
         }
 
+        static bool Down(ConsoleFlow flow, int device, Func<string, bool> held, Key key) =>
+            Controls.Any(c => c.Value.key == key && Device(flow, c.Value.half) == device && held(c.Key));
+
+        static int Axis(ConsoleFlow flow, int device, Func<string, bool> held, Key less, Key more) =>
+            (Down(flow, device, held, more) ? 1 : 0) - (Down(flow, device, held, less) ? 1 : 0);
+
         /// <summary>Held keys of a device as pad input. Diagonals are as long as on a directional pad.</summary>
         public static KombatInput Read(ConsoleFlow flow, int device, Func<string, bool> held)
         {
-            int Down(Key key) => Controls.Any(c => c.Value.key == key && Device(flow, c.Value.half) == device && held(c.Key)) ? 1 : 0;
-            int x = Down(Key.Right) - Down(Key.Left), y = Down(Key.Up) - Down(Key.Down);
+            int x = Axis(flow, device, held, Key.Left, Key.Right), y = Axis(flow, device, held, Key.Down, Key.Up);
             float length = x != 0 && y != 0 ? .70710678f : 1;
-            return PadMap.Read(0, 0, x * length, y * length, Down(Key.R1) > 0);
+            return PadMap.Read(0, 0, x * length, y * length, Down(flow, device, held, Key.R1));
+        }
+
+        /// <summary>Held keys at the wheel: up is the gas and down the brake, so throwing backwards has its own key.</summary>
+        public static RacePad ReadRace(ConsoleFlow flow, int device, Func<string, bool> held)
+        {
+            bool behind = Down(flow, device, held, Key.Triangle);
+            return new RacePad {
+                steer = Axis(flow, device, held, Key.Left, Key.Right),
+                gas = Down(flow, device, held, Key.Up), brake = Down(flow, device, held, Key.Down), drift = Down(flow, device, held, Key.Cross),
+                item = behind || Down(flow, device, held, Key.Square), back = behind
+            };
         }
 
         // ---- names of the buttons on screen, by the device of the seat ----
@@ -77,6 +93,28 @@ namespace GSG.ConsoleEdition
         {
             int device = Reader(flow, seat);
             return !Is(device) ? "Steuerkreuz" : !Shared(flow) ? "WASD / Pfeile" : device == Left ? "WASD" : "Pfeile";
+        }
+
+        /// <summary>The controls of the chosen racing game for this seat.</summary>
+        public static (string label, string action)[] Race(ConsoleFlow flow, int seat)
+        {
+            bool kart = flow.Target == "kart";
+            if (!Is(Reader(flow, seat))) return kart ? PadMap.Kart : PadMap.Tricky;
+            string Name(Key key) => Label(flow, seat, key, true);
+            var drive = (Steering(flow, seat), "Gas, Bremse und Lenken");
+            return kart
+                ? new[] { drive, (Name(Key.Cross), "Hüpfen, halten zum Driften"), (Name(Key.Square), "Item einsetzen"),
+                    (Name(Key.Triangle), "Item nach hinten werfen"), (Name(Key.Options), "Pause") }
+                : new[] { drive, (Name(Key.Cross), "Drift"), (Name(Key.Triangle), "Sofort neu starten"),
+                    (Name(Key.Circle), "Zum Kontrollpunkt"), (Name(Key.Options), "Pause") };
+        }
+
+        /// <summary>The short version beside the running time trial.</summary>
+        public static string Reminder(ConsoleFlow flow)
+        {
+            string Name(Key key) => Label(flow, 0, key);
+            return (Is(Reader(flow, 0)) ? $"W Gas · S Bremse · {Name(Key.Cross)} Drift" : $"R2 Gas · L2 Bremse · {Name(Key.Square)} Drift") +
+                $"\n{Name(Key.Triangle)} Neustart · {Name(Key.Circle)} Kontrollpunkt";
         }
 
         /// <summary>What a player without a seat presses to get one.</summary>

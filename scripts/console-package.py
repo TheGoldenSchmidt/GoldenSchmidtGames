@@ -11,7 +11,7 @@ player, name = Path(sys.argv[1]), sys.argv[2]
 root = Path(__file__).resolve().parent.parent
 assets = player / "GSGConsole_Data/StreamingAssets/Console"
 assets.mkdir(parents=True, exist_ok=True)
-for art in ("valley", "island", "golden-kombat"):
+for art in ("valley", "island", "golden-kombat", "kart-adventure", "tricky-tracks"):
     with Image.open(root / f"src/assets/expedition/{art}.webp") as image:
         image.save(assets / f"{art}.png")
 shutil.copyfile(root / "docs/minigames/console-start.txt", player / "START.txt")

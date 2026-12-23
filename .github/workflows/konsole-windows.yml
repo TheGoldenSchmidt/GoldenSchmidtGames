@@ -26,6 +26,8 @@ on:
       - "public/models/lab/wikinger_forge.glb"
       - "src/assets/expedition/golden-kombat.webp"
       - "src/assets/expedition/island.webp"
+      - "src/assets/expedition/kart-adventure.webp"
+      - "src/assets/expedition/tricky-tracks.webp"
       - "src/assets/expedition/valley.webp"
       - "unity/GoldenSchmidtUnity/**"
       # Nur in anderen Minispielen

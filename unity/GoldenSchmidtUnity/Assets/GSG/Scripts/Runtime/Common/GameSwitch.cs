@@ -18,8 +18,11 @@ namespace GSG
             { "snowball", "Schneeballschlacht" }, { "tower", "TowerTumble" }, { "towersurvival", "TowerSurvival" },
             { "tuerenlotto", "Tuerenlotto" }, { "kreiselkurs", "Kreiselkurs" },
             { "standhaft", "Standhaft" }, { "tanks", "TankTrouble" },
-            { "schulterkampf", "Schulterkampf" }, { "goldenkombat", "GoldenKombat" }
+            { "schulterkampf", "Schulterkampf" }, { "goldenkombat", "GoldenKombat" },
+            { "kart", "KartAdventure" }, { "trickytracks", "TrickyTracks" }
         };
+
+        public static string Scene(string id) => Scenes[id];
 
         void Start()
         {

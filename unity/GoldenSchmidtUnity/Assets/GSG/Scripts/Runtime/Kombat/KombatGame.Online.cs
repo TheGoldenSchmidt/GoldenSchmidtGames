@@ -54,6 +54,7 @@ namespace GSG.Kombat
             aim.Track(input.x, input.y, now * 1000.0);
             MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, input.hb);
             if (me >= 0) sim.inputs[me] = input;
+            if (Stepped(input)) Send("n", KombatSim.CmdDash, input);
             if (hud.Pressed("a")) Send("a", 0, input);
             if (hud.Pressed("b")) Send(V2 ? "n" : "b", V2 ? KombatSim.CmdJump : 0, input);
             if (hud.Pressed("bl")) Send("n", KombatSim.CmdBlock, input);
