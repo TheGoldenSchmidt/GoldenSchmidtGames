@@ -196,7 +196,7 @@ dotnet build scripts/unity-tank-sim-test --artifacts-path .artifacts/unity-tank-
 dotnet .artifacts/unity-tank-sim-test/bin/TankSim.Tests/debug/TankSim.Tests.dll
 ```
 
-Rennspiele, ebenfalls ohne Editor; `-- svg` am Ende des zweiten Befehls zeichnet beide Strecken von oben. CI führt diesen Test noch nicht aus.
+Rennspiele, ebenfalls ohne Editor; `-- svg` am Ende des zweiten Befehls zeichnet beide Strecken von oben. CI führt den Test aus, wenn sich der Rennkern (`Scripts/Runtime/Racing/Core/`) oder das Testprojekt ändert.
 
 ```sh
 dotnet build scripts/unity-race-sim-test --artifacts-path .artifacts/unity-race-sim-test
