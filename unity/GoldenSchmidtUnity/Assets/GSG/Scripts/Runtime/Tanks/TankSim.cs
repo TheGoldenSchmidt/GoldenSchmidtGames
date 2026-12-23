@@ -186,7 +186,10 @@ namespace GSG.Tanks
         void AddBullet(int seat, Tank t, float spread, bool extra)
         {
             var d = Direction(t.Aim + spread);
-            var p = t.Position + d * Muzzle;
+            // Right in front of a wall the bullet starts just before it (as in tankTrouble.ts).
+            float muzzle = Muzzle;
+            while (muzzle > 0f && Walls.Any(w => w.Kind != 0 && w.Contains(t.Position + d * muzzle, BulletRadius))) muzzle -= 0.02f;
+            var p = t.Position + d * muzzle;
             Bullets.Add(new Bullet { Id = nextId++, Owner = seat, Born = Time, Position = p, Previous = p, Velocity = d * BulletSpeed, Extra = extra });
         }
 

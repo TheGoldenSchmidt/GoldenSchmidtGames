@@ -82,6 +82,27 @@ for (let seed = 1; seed < 40; seed++) {
   assert.equal(t.game.bullets.includes(bullet), false); assert.equal(bounces, TT.bounces + 1);
 }
 
+// Dicht an einer Wand: Die Kugel prallt im Einfallswinkel ab, statt in der Wand zu starten (zurückfliegen, verschwinden).
+for (const degrees of [10, 20, 30, 45, 60, 75, 90]) {
+  const s = make(2, 100 + degrees); open(s);
+  put(s, "p0", 5.6, TT.wall + TT.tank); put(s, "p1", 1, 16);
+  const a = degrees * Math.PI / 180;
+  shoot(s, "p0", -a); step(s, 250);
+  const [b] = s.game.bullets;
+  assert.ok(b && b.bounces === 1, `${degrees}°: genau ein Abpraller`);
+  assert.ok(Math.abs(b.vx - Math.cos(a) * TT.bulletSpeed) < 1e-9 && Math.abs(b.vy - Math.sin(a) * TT.bulletSpeed) < 1e-9, `${degrees}°: Einfallswinkel = Ausfallswinkel`);
+  assert.equal(s.game.tanks.p0.hp, TT.hp, `${degrees}°: kein sofortiger Eigentreffer`);
+}
+// Dicht an einer Ziegelmauer: Der Schuss trifft sie und überspringt sie nicht.
+{
+  const s = make(2, 99); open(s);
+  const index = 3 + 5 * (TT.cols + 1);
+  s.game.v = s.game.v.slice(0, index) + "2" + s.game.v.slice(index + 1);
+  put(s, "p0", 3 * TT.cell - TT.wall - TT.tank, 5.5 * TT.cell); put(s, "p1", 10, 16);
+  shoot(s, "p0", 0); step(s, 100);
+  assert.equal(s.game.v[index], "3"); assert.equal(s.game.bullets.length, 0);
+}
+
 // Zerstörbare Mauer: zwei Treffer öffnen sie, die Kugeln werden dabei verbraucht.
 {
   const s = make(2); open(s);
@@ -183,4 +204,4 @@ for (const count of [2, 4, 6]) {
   const a = play(), b = play();
   assert.deepEqual(a.game.kills, b.game.kills); assert.equal(a.time, b.time);
 }
-console.log("Tank Trouble erfolgreich: Labyrinth, Mauerkollision, Abklingzeit, Eingabepuffer, 2 Kugeln, 2 Abpraller, zerstörbare Mauern, Schaden, Eigentreffer, Respawnschutz, gleichzeitige Treffer, Power-ups, 7 Abschüsse, Zeitablauf, Stechen, Aufgeben, Bots und Determinismus.");
+console.log("Tank Trouble erfolgreich: Labyrinth, Mauerkollision, Abklingzeit, Eingabepuffer, Schüsse dicht an Mauern, 2 Kugeln, 2 Abpraller, zerstörbare Mauern, Schaden, Eigentreffer, Respawnschutz, gleichzeitige Treffer, Power-ups, 7 Abschüsse, Zeitablauf, Stechen, Aufgeben, Bots und Determinismus.");

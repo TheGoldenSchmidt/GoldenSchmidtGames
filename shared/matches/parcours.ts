@@ -160,8 +160,9 @@ function moveRacer(s: MatchState<ParcoursGame>, c: Course, p: MatchPlayer, r: Ra
     const k = 1 - Math.exp(-(r.grounded ? PC.groundControl : PC.airControl) * h);
     r.vx += (mx * speed - r.vx) * k; r.vz += (mz * speed - r.vz) * k;
     if (mag > .2) r.face = Math.atan2(mx, mz);
-    // Buffered jump (with a little grace after leaving an edge).
-    if (t - r.jumpAt <= PC.buffer && r.pose === "run" && (r.grounded || t - r.lastGround <= PC.coyote) && !r.duck) {
+    // Buffered jump, also shortly after running off an edge (coyote time; the pose is already "air" then,
+    // and a jump clears `lastGround`, so nobody jumps twice).
+    if (t - r.jumpAt <= PC.buffer && (r.grounded || t - r.lastGround <= PC.coyote) && !r.duck) {
       r.vy = PC.jump; r.grounded = false; r.ground = -1; r.pose = "air"; r.jumpAt = -1e9; r.lastGround = -1e9;
       emit(s, "jump", "", [r.id]);
     }
