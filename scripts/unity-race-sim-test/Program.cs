@@ -3,7 +3,7 @@
 //   … -- trace   schreibt die Fahrt des Testfahrers mit (Abstimmung)
 //   … -- svg     legt beide Strecken als SVG in das aktuelle Verzeichnis
 //   … -- mass 200  Trefferquote und Ablehnungsgründe des Zufallsgenerators
-//   … -c Release -- table <TrackTable.g.cs>  fährt alle Nummern Probe und schreibt die Tabelle neu (rund 15 Minuten);
+//   … -c Release -- table <TrackTable.g.cs>  fährt alle Nummern Probe und schreibt die Tabelle neu (rund 20 Minuten);
 //                nötig nach Änderungen an Generator, Bauteilen, Fahrphysik oder Bots
 using System;
 using System.Collections.Generic;

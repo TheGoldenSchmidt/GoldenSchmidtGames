@@ -65,7 +65,7 @@ Vierte Karte der Streckenwahl. Der Würfel zieht eine Nummer von 0 bis 9999, ode
 
 Fällt ein Versuch durch, folgt der nächste mit neuem Zufall. Alle 10.000 Nummern je Spiel sind vorab gefahren, zusätzlich mit einem unsicheren Anfänger (Tricky Tracks) und einem ganzen Rennen mit Items (Kart Adventure). `TrackTable.g.cs` hält je Nummer den bestandenen Versuch und ein Prüfzeichen der Form fest. Deshalb lädt eine Strecke ohne Probefahrt, und jedes Gerät baut dieselbe. Stimmt das Prüfzeichen nicht, fährt das Gerät selbst Probe; als letzte Sicherung dient eine feste Strecke.
 
-**Nach Änderungen an Generator, Bauteilen, Fahrphysik oder Bots die Tabelle neu schreiben**, sonst schlägt der Test fehl (Dauer rund 25 Minuten):
+**Nach Änderungen an Generator, Bauteilen, Fahrphysik oder Bots die Tabelle neu schreiben**, sonst schlägt der Test fehl (Dauer rund 20 Minuten auf vier Kernen):
 
 ```sh
 dotnet run -c Release --project scripts/unity-race-sim-test --artifacts-path .artifacts/unity-race-sim-test -- table unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Racing/Core/TrackTable.g.cs
