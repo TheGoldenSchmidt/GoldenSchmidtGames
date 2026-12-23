@@ -1,0 +1,273 @@
+using System.Collections.Generic;
+using GSG.ConsoleEdition;
+using UnityEngine;
+
+namespace GSG.Racing
+{
+    /// <summary>
+    /// GoldenSchmidts Kart Adventure: three laps with items, luck and forge hammers against bots, on the console
+    /// also for two on a split screen. All rules are in <see cref="KartSim"/>; this class feeds and draws it.
+    /// Partial: world in KartGame.World.cs, karts and items in KartGame.Views.cs, HUD in KartGame.Hud.cs.
+    /// </summary>
+    public partial class KartGame : RaceGame
+    {
+        protected override string GameName => "Kart Adventure";
+        protected override RaceChoice Choice => RaceChoice.Kart;
+        protected override (string, System.Action)? PauseExtra => null; // „Neu starten“ already leads back to the choice of tracks.
+        protected override string Kicker => "Unity-Test · Du gegen 5 Bots";
+        protected override int PlayerCount => 6;
+        protected override string Intro => "Das Kart gibt von selbst Gas. Halte „Drift“ in der Kurve: Je länger, desto stärker der Turbo. Goldwürfel geben Items, Stick nach unten wirft sie nach hinten.";
+        protected override string ResultText => ""; // Six rows need the whole panel in landscape.
+
+        public KartSim Sim => sim;
+        ConsoleStart console;
+        bool OnTV => console != null;
+        KartSim sim;
+        RaceInput[] inputs;
+        int humans = 1;
+        float lag, pressedAt = -99f, countdown, ended = -1f;
+        int count;
+        bool resultShown;
+
+        protected override void Start()
+        {
+            console = ConsoleStart.Current;
+            if (!OnTV) { base.Start(); return; }
+            Sfx.Ensure(); Fx.Ensure();
+            humans = console.Flow.Two ? 2 : 1;
+            seats = new List<Seat>();
+            for (int i = 0; i < PlayerCount; i++)
+            {
+                // Alone, the figure not chosen drives along as the first bot.
+                bool star = i < 2; string id = star ? console.Flow.FigureId(i) : Figure.BaseIds[(i - 2) % Figure.BaseIds.Length];
+                seats.Add(new Seat { slot = i, index = i, isPlayer = i < humans, figureId = id, name = star ? console.Flow.Name(i) : char.ToUpperInvariant(id[4]) + id.Substring(5) });
+            }
+            Setup();
+            console.Flow.AttachRace();
+            Sfx.Instance.StartLoops();
+            countdown = 3.4f; count = 4;
+        }
+
+        protected override void Setup()
+        {
+            LoadTrack();
+            sim = new KartSim(track, PlayerCount, humans, (uint)Random.Range(1, 1 << 24));
+            inputs = new RaceInput[humans];
+            BuildWorld();
+            BuildViews();
+            focus = views[0].car.transform;
+            if (!OnTV) BuildTouch();
+            BuildHud();
+            Draw(0f);
+            foreach (var c in cams) c.Snap();
+        }
+
+        void BuildTouch()
+        {
+            hud.Root.AddToClassList("gsg-root--wide");
+            hud.AddAction("item", Hud.Icon.Spark, "Item", Hud.Tone.Cyan);
+            hud.AddAction("drift", Hud.Icon.Turn, "Drift", Hud.Tone.Gold);
+        }
+
+        protected override void OnBegin() { pressedAt = -99f; }
+
+        protected override void OnPlay()
+        {
+            // Drift tapped on the „1“ gives a flying start.
+            sim.Launch(0, pressedAt < 0f ? -1f : Time.time - pressedAt);
+            sim.running = true;
+        }
+
+        protected override List<(Seat, string)> Ranking()
+        {
+            sim.Close();
+            var order = new List<Kart>(sim.karts); order.Sort((a, b) => a.place - b.place);
+            return order.ConvertAll(k => (seats[k.index], RaceUi.Time(k.time)));
+        }
+
+        protected override void Restart() { Sfx.Instance.Tempo(1f); base.Restart(); }
+
+        bool Live => OnTV ? console.Flow.Screen == Page.Duel : phase == Phase.Play || phase == Phase.Ended;
+
+        RaceInput ReadInput(int i)
+        {
+            if (OnTV)
+            {
+                ref var p = ref console.Flow.Race[i];
+                var pad = new RaceInput { steer = p.steer, gas = p.gas, brake = p.brake && !p.gas, drift = p.drift, item = p.item, back = p.back };
+                return pad;
+            }
+            float x = Mathf.Clamp(hud.Stick.x * 1.15f, -1f, 1f);
+            return new RaceInput { steer = Mathf.Sign(x) * Mathf.Pow(Mathf.Abs(x), 1.25f), gas = true, drift = hud.Held("drift"), item = hud.Held("item"), back = hud.Stick.y < -0.55f };
+        }
+
+        void Update()
+        {
+            if (sim == null) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.1f);
+            if (!OnTV && phase == Phase.Countdown && hud.Pressed("drift")) pressedAt = Time.time;
+            if (OnTV && Live && countdown > 0f) CountDown(dt);
+            if (Live && dt > 0f && sim.running) Advance(dt);
+            Draw(dt);
+            TickHud(dt);
+            if (ended < 0f && Finished()) ended = 0f;
+            if (ended < 0f || resultShown || !Live) return;
+            ended += dt;
+            if (ended < 3.2f) return;
+            resultShown = true;
+            Sfx.Instance.Tempo(1f);
+            if (!OnTV) { Finish(); return; }
+            var rows = new List<(uint, string, string)>();
+            foreach (var (seat, value) in Ranking()) rows.Add((RaceUi.Rgb(seat.Color), seat.name, value));
+            int place = Mathf.Min(sim.karts[0].place, humans > 1 ? sim.karts[1].place : 99);
+            var ahead = humans > 1 && sim.karts[1].place < sim.karts[0].place ? seats[1] : seats[0];
+            console.Flow.RaceResult(humans > 1 ? $"{ahead.name} liegt vorn" : place == 1 ? "Gewonnen!" : $"Platz {place}", $"{track.name} · {sim.laps} Runden", rows.ToArray(), "Revanche");
+        }
+
+        bool Finished() { for (int i = 0; i < humans; i++) if (!sim.karts[i].finished) return false; return true; }
+
+        void CountDown(float dt)
+        {
+            for (int i = 0; i < humans; i++) { ref var p = ref console.Flow.Race[i]; if (p.gas && !gasBefore[i]) gasAt[i] = Time.time; gasBefore[i] = p.gas; }
+            countdown -= dt;
+            int n = Mathf.CeilToInt(countdown / 0.8f);
+            if (n < count && n is > 0 and < 4) { Announce(n.ToString(), Palette.Paper, 0.5f); Sfx.Play("tick"); }
+            count = Mathf.Min(count, n);
+            if (countdown > 0f) return;
+            Announce("Los!", Palette.Accent, 0.6f); Sfx.Play("sting");
+            for (int i = 0; i < humans; i++) sim.Launch(i, gasBefore[i] ? Time.time - gasAt[i] : -1f);
+            sim.running = true;
+        }
+
+        readonly float[] gasAt = { -99f, -99f };
+        readonly bool[] gasBefore = new bool[2];
+
+        void Advance(float dt)
+        {
+            lag += dt;
+            for (int i = 0; i < humans; i++) inputs[i] = ReadInput(i);
+            while (lag >= KartSim.Dt)
+            {
+                lag -= KartSim.Dt;
+                foreach (var v in views) v.Remember();
+                sim.Step(inputs);
+                if (sim.news.Count == 0) continue;
+                foreach (var n in sim.news) React(n);
+                sim.news.Clear();
+            }
+        }
+
+        /// <summary>Loudness of an event: own karts full, others by their distance to the nearest player.</summary>
+        float Near(int kart)
+        {
+            if (kart < humans) return 1f;
+            float best = 99f;
+            for (int i = 0; i < humans; i++) best = Mathf.Min(best, (views[kart].car.transform.position - views[i].car.transform.position).magnitude);
+            return Mathf.Clamp01(1f - best / 32f) * 0.55f;
+        }
+
+        void React(KartNews n)
+        {
+            var view = views[n.kart]; var at = view.car.transform.position; float near = Near(n.kart); bool own = n.kart < humans;
+            void Sound(string name, float volume, float pitch = 1f) { if (near > 0.03f) Sfx.Play(name, volume * near, pitch); }
+            var kart = own ? huds[n.kart] : null;
+            switch (n.kind)
+            {
+                case KartEvent.Hop: Sound("jump", 0.45f, 1.25f); break;
+                case KartEvent.DriftStart: Sound("dive", 0.35f, 1.5f); break;
+                case KartEvent.DriftLevel: Sound("blip", 0.7f, 0.8f + 0.25f * n.value); view.Sparks(8, Palette.DriftSparks[n.value - 1]); break;
+                case KartEvent.DriftBoost: Sound("whoosh", 0.8f, 1.2f + 0.15f * n.value); if (own) cams[n.kart].Kick(0.35f + 0.22f * n.value); break;
+                case KartEvent.Pad: case KartEvent.Boost: case KartEvent.Slipstream: Sound("whoosh", 0.8f, 1.4f); if (own) cams[n.kart].Kick(0.7f); if (n.kind == KartEvent.Slipstream) kart?.Say("Windschatten!", Palette.Tile, 0.8f); break;
+                case KartEvent.StartBoost: Sound("whoosh", 1f, 1.1f); if (own) cams[n.kart].Kick(1f); kart?.Say("Blitzstart!", Palette.Accent, 1f); break;
+                case KartEvent.StartStall: Sound("lose", 0.5f, 1.4f); kart?.Say("Abgewürgt", Palette.Warn, 1f); Fx.Dust(at + Vector3.up * 0.4f, Palette.Stone2, 14); break;
+                case KartEvent.Coin: Sound("chime", 0.45f, 1.7f); Fx.Sparks(at + Vector3.up * 0.6f, Palette.Accent, 5); break;
+                case KartEvent.CoinsLost: for (int i = 0; i < n.value; i++) Fx.Shards(at + Vector3.up * 0.6f, Palette.Gold, 2); break;
+                case KartEvent.Box: Sound("break", 0.5f, 1.5f); Fx.Shards(at + Vector3.up * 0.7f, Palette.Rune, 12); Fx.Shards(at + Vector3.up * 0.7f, Palette.Door, 8); break;
+                case KartEvent.ItemReady: if (own) Sound("sting", 0.6f, 1.5f); break;
+                case KartEvent.Use: Used(n, view, Sound); break;
+                case KartEvent.Hit: Sound(n.value == (int)KartItem.Anvil ? "rumble" : "hit", 1f); if (n.value == (int)KartItem.Anvil) { Fx.Dust(at, Palette.Stone2, 18); if (near > 0.2f) Fx.Shake(0.7f); } break;
+                case KartEvent.Spin:
+                    Sound("dive", 0.8f, 0.8f); Fx.Sparks(at + Vector3.up * 0.4f, Palette.Accent, 10); view.car.Bump(1.5f);
+                    if (own) { Fx.Shake(0.5f); kart.Say("Erwischt!", Palette.Warn, 0.8f); }
+                    if (n.other >= 0 && n.other < humans && n.other != n.kart) huds[n.other].Say($"{seats[n.kart].name} getroffen!", Palette.TileSafe, 1f);
+                    break;
+                case KartEvent.Squash: Sound("thud", 1f, 0.7f); Fx.Dust(at, Palette.Paper, 16); if (own) { Fx.Shake(0.8f); kart.Say("Platt!", Palette.Warn, 0.8f); } break;
+                case KartEvent.Block: Sound("hit", 0.6f, 1.6f); Fx.Sparks(at + Vector3.up * 0.8f, Palette.Gold, 14); break;
+                case KartEvent.Bump: Sound("shove", 0.6f, 1.2f); view.car.Bump(0.5f); if (n.other >= 0) Fx.Sparks((at + views[n.other].car.transform.position) / 2f + Vector3.up * 0.4f, Palette.Paper, 4); break;
+                case KartEvent.Wall: Sound("hit", 0.6f, 1.2f); Fx.Sparks(at + Vector3.up * 0.3f, Palette.Warn, 8); if (own) Fx.Shake(0.2f); break;
+                case KartEvent.Land: Sound("thud", 0.6f); view.car.Bump(1.6f); Fx.Dust(at, Palette.IsleSand, 10); if (own) Fx.Shake(0.15f); break;
+                case KartEvent.Trick: Sound("jump", 0.8f, 1.6f); view.Trick(); Fx.Sparks(at + Vector3.up * 0.4f, Palette.Accent, 10); break;
+                case KartEvent.Fall: Sound("lose", 0.5f, 1.3f); if (at.y < 1f) { Sound("splash", 0.9f); Fx.Splash(at, Palette.Tile, 24); } break;
+                case KartEvent.Respawn: Sound("blip", 0.6f); view.Remember(); if (own) cams[n.kart].Snap(); break;
+                case KartEvent.Shrunk: Sound("sizzle", 0.8f, 1.3f); Fx.Glow(at + Vector3.up * 0.5f, Palette.Door, 12); if (own) { kart.Say("Geschrumpft!", Palette.Door, 1f); Fx.Shake(0.4f); } break;
+                case KartEvent.Dice: kart?.Rolled(n.value); Sound(n.value == 1 ? "lose" : n.value == 6 ? "fanfare" : "chime", 0.8f); if (n.value != 1) Fx.Confetti(at + Vector3.up * 1.2f, 20); break;
+                case KartEvent.Swap:
+                    Sound("whoosh", 1f, 0.8f); views[n.other].Remember(); view.Remember();
+                    foreach (int i in new[] { n.kart, n.other }) { Fx.Glow(views[i].car.transform.position, Palette.Hold, 16); if (i < humans) cams[i].Snap(); }
+                    break;
+                case KartEvent.Lap: if (own) { Sfx.Play("sting", 0.8f); kart.Say(n.value == sim.laps ? "Letzte Runde!" : $"Runde {n.value}", Palette.Accent, 1.4f); } break;
+                case KartEvent.GoldRush: Sfx.Instance.Tempo(1.12f); foreach (var h in huds) h.Rush(); break;
+                case KartEvent.LuckField:
+                    var face = (LuckFace)n.value; var tint = LuckTint(face);
+                    Sound(face == LuckFace.Blank ? "lose" : face == LuckFace.Coins ? "chime" : "sting", 0.7f, face == LuckFace.Blank ? 1.6f : 1.3f); Fx.Sparks(at + Vector3.up * 0.5f, tint, 12);
+                    if (face == LuckFace.Coins) Fx.Shards(at + Vector3.up * 0.6f, Palette.Gold, 8);
+                    kart?.Say(face switch { LuckFace.Turbo => "Turbo!", LuckFace.Coins => "Münzen!", LuckFace.Item => "Item!", _ => "Niete!" }, face == LuckFace.Blank ? Palette.Warn : tint, 0.8f); break;
+                case KartEvent.Bounce: Sound("jump", 0.9f, 0.7f); Sound("thud", 0.7f, 1.4f); Fx.Dust(at, Palette.Paper, 10); Drummed(at); if (own) cams[n.kart].Kick(0.4f); break;
+                case KartEvent.CannonIn: Sound("crack", 0.8f, 0.8f); kart?.Say("Festhalten!", Palette.Accent, 0.5f); break;
+                case KartEvent.CannonOut:
+                    Sound("rumble", 1f, 1.4f); Sound("whoosh", 1f, 0.9f); Fx.Dust(at, Palette.Paper, 26); Fx.Glow(at, Palette.LavaGlow, 14);
+                    if (own) { cams[n.kart].Kick(1f); Fx.Shake(0.6f); } break;
+                case KartEvent.Glide: Sound("whoosh", 0.8f, 1.7f); kart?.Say("Segeln!", Palette.Tile, 0.7f); break;
+                case KartEvent.GlideEnd: Sound("land", 0.8f); Fx.Dust(at, Palette.Paper, 8); break;
+                case KartEvent.MagnetHit: Sound("sizzle", 0.7f, 1.8f); Sound("whoosh", 0.6f, 1.5f); Fx.Glow(at + Vector3.up * 0.4f, Palette.PartMagnet, 14); if (own) { cams[n.kart].Kick(0.5f); kart.Say("Magnet-Turbo!", Palette.Hold, 0.7f); } break;
+                case KartEvent.BarrelHit: Sound("break", 0.9f, 0.8f); Fx.Shards(at + Vector3.up * 0.8f, Palette.IslePlank, 16); break;
+                case KartEvent.Finish:
+                    if (!own) break;
+                    kart.Say(n.value == 1 ? "Sieg!" : $"Platz {n.value}", n.value <= 3 ? Palette.Accent : Palette.Paper, 2.4f);
+                    if (OnTV) Sfx.Play(n.value == 1 ? "fanfare" : "sting"); else { Sfx.Play("sting"); hud.SetControlsVisible(false); } Fx.Confetti(at + Vector3.up * 2f, 70);
+                    view.car.Cheer(3f);
+                    break;
+            }
+        }
+
+        void Used(KartNews n, KartView view, System.Action<string, float, float> sound)
+        {
+            var at = view.car.transform.position;
+            switch ((KartItem)n.value)
+            {
+                case KartItem.Nugget: case KartItem.TripleNugget: sound("shove", 0.9f, 1.3f); break;
+                case KartItem.Tracker: sound("whoosh", 0.8f, 0.9f); break;
+                case KartItem.Oil: sound("splash", 0.7f, 1.2f); break;
+                case KartItem.Anvil: sound("warn", 0.8f, 1f); foreach (var h in huds) h.Say("Amboss!", Palette.Warn, 0.8f); break;
+                case KartItem.Armor: sound("fanfare", 0.5f, 1.3f); Fx.Glow(at + Vector3.up * 0.6f, Palette.Gold, 20); break;
+                case KartItem.Shrink: sound("sizzle", 1f, 0.8f); Fx.Shake(0.3f); break;
+                case KartItem.Dice: sound("crack", 0.8f, 1.4f); break;
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (sim == null) return;
+            float dt = Mathf.Clamp(Time.deltaTime, 0.0001f, 0.1f);
+            for (int i = 0; i < cams.Count; i++) Look(i, dt);
+        }
+
+        void Look(int i, float dt)
+        {
+            var cam = cams[i]; var k = sim.karts[i];
+            if (!OnTV && phase == Phase.Title)
+            {
+                float a = Fx.Reduced ? 0.5f : Time.unscaledTime * 0.1f; var mid = track.On(track.start - 10f, 0f);
+                var from = mid + new Vector3(Mathf.Sin(a) * 13f, 5.5f, Mathf.Cos(a) * 13f);
+                cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(mid + Vector3.up * 0.6f - from)); cam.Snap();
+                return;
+            }
+            if (k.finished && !Fx.Reduced)
+            {
+                cam.Circle(views[i].Base, k.fwd.U(), sim.Clock - k.time, dt);
+                return;
+            }
+            cam.Follow(views[i].Base, k.fwd.U(), k.up.U(), Mathf.Clamp01(k.speed / 40f), !k.body.grounded, dt);
+        }
+    }
+}

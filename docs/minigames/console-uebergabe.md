@@ -2,7 +2,7 @@
 
 ## Wo du weiterarbeitest
 
-Der Stand umfasst C0 bis C4 für **Golden Kombat**. Vor dem nächsten Auftrag `origin/main` aktualisieren und einen eigenen Branch gemäß [AGENTS.md](../../AGENTS.md) verwenden. Der PR enthält Quellcode, Tests und Anleitung. Das private Windows-Paket bleibt außerhalb von Git.
+Der Stand umfasst C0 bis C4 für **Golden Kombat** sowie die [Rennspiele](console-edition.md#rennspiele) Kart Adventure und Tricky Tracks als Prototyp. Vor dem nächsten Auftrag `origin/main` aktualisieren und einen eigenen Branch gemäß [AGENTS.md](../../AGENTS.md) verwenden. Der PR enthält Quellcode, Tests und Anleitung. Das private Windows-Paket bleibt außerhalb von Git.
 
 Auf dem Entwicklungs-PC liegt unter `.artifacts/GSGConsole-0.1/` des ursprünglichen Projektordners das ZIP zusammen mit der entpackten Kopie und den Prüfnachweisen. In einem anderen Checkout den Player über die [Build- und Testanleitung](console-edition.md) erzeugen. Das Paket ist ohne Entwicklungswerkzeuge spielbar. Die [Kurzbedienung](console-start.txt) liegt darin als `START.txt`.
 
@@ -12,10 +12,11 @@ Die Pfade beziehen sich auf `unity/GoldenSchmidtUnity/Assets/GSG/Scripts/`.
 
 | Bereich | Einstieg und wichtige Grenze |
 | --- | --- |
-| Start und Build | `Editor/GSGConsoleBuild.cs` prüft die Rigs und baut nur `ConsoleStart` und `GoldenKombat`. Die globale WebGL-Liste bleibt erhalten. `scripts/console-package.ps1` übernimmt die Inselgrafiken aus der App. |
+| Start und Build | `Editor/GSGConsoleBuild.cs` prüft die Rigs und baut nur `ConsoleStart`, `GoldenKombat`, `KartAdventure` und `TrickyTracks`. Die globale WebGL-Liste bleibt erhalten. `scripts/console-package.ps1` übernimmt die Inselgrafiken aus der App. |
 | Eingabe | `Runtime/ConsoleEdition/ConsoleStart.cs` lebt über Szenenwechsel hinweg. `PadMap.cs` bindet Gamepad-Aktionen und filtert Trigger. Richtung beim Druck erfassen. Kurze Eingaben dürfen zwischen zwei Simulationsschritten nicht verloren gehen. |
 | Sitzung | `ConsoleFlow.cs` hält Geräte-ID, Platz, Figurenbelegung, Fraktion und Pausenbesitz auseinander. Beim Figurentausch bleiben Spieler und Geräte gleich. Nach Verbindungsverlust muss der zuletzt zurückgekehrte Platz die Fortsetzung bestätigen. |
 | Kampf | `Runtime/Kombat/KombatGame.cs` nutzt den Konsoleneinstieg nur bei aktivem `ConsoleStart`. `KombatSim`, V2-Daten und KI bleiben gemeinsam. Im Zweispielermodus muss der Botzähler null bleiben. Web, Touch und Online behalten ihren bisherigen Einstieg. |
+| Rennen | `Runtime/Racing/KartGame.cs` und `TrickyGame.cs` lesen bei aktivem `ConsoleStart` `ConsoleFlow.Race` statt der Touch-Tasten und melden Ergebniszeilen über `ConsoleFlow`. Regeln und Bots in `Racing/Core/` bleiben gemeinsam mit der App. |
 | Darstellung | `ConsoleView.cs` enthält den TV-Ablauf. `KombatGame.Hud.cs` und `KombatGame.Views.cs` teilen sich Kampfanzeige und Arena mit Mobile. Eigene Kameraausschnitte und Markierungen sind an `OnTV` gebunden. Die Vorschauen haben kein Startziel. |
 | Tests | `scripts/unity-console-test/Program.cs` prüft die Sitzungslogik. `ConsoleCheck.cs` steuert den fertigen Player mit virtuellen Gamepads. `Editor/GSGConsoleRegression.cs` prüft die ursprüngliche Szene lokal und mit simuliertem Raum. |
 

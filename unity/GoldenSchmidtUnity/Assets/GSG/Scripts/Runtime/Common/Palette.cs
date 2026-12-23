@@ -106,6 +106,45 @@ namespace GSG
         public static readonly Color Molten = Hex("#ff7a10");
         public static readonly Color Glass = new Color(0.12f, 0.11f, 0.33f, 0.74f);
 
+        // Racing: the golden canyon at dusk (Tricky Tracks) and the road of both games.
+        public static readonly Color CanyonRed = Hex("#c4523f");
+        public static readonly Color CanyonOrange = Hex("#e8834a");
+        public static readonly Color CanyonCream = Hex("#f6c98c");
+        public static readonly Color CanyonPlum = Hex("#8a3f72");
+        public static readonly Color CanyonSand = Hex("#efac63");
+        public static readonly Color CanyonFloor = Hex("#dd9153");
+        public static readonly Color RaceRoad = Hex("#554c84");
+        public static readonly Color RaceRoadAlt = Hex("#5d548e");
+        public static readonly Color KartRoad = Hex("#756ea4");
+        public static readonly Color KartRoadAlt = Hex("#7e77ae");
+        public static readonly Color RaceTimber = Hex("#8f5a4a");
+        // Racing worlds: city in the night sky, frozen ridge, airship yard above the clouds, gold diggers' pit.
+        public static readonly Color NeonRoad = Hex("#3a3470");
+        public static readonly Color NeonRoadAlt = Hex("#433c80");
+        public static readonly Color NeonTower = Hex("#2a2460");
+        public static readonly Color NeonTowerTop = Hex("#4a3f94");
+        public static readonly Color NeonBlue = Hex("#4fb4ff");
+        public static readonly Color FrostSnow = Hex("#eef6ff");
+        public static readonly Color FrostShade = Hex("#b9d0f2");
+        public static readonly Color FrostRock = Hex("#6f7fb5");
+        public static readonly Color FrostRockDeep = Hex("#4d5a92");
+        public static readonly Color FrostPine = Hex("#2f7a6d");
+        public static readonly Color Ice = Hex("#a9e6f7");
+        public static readonly Color IceAlt = Hex("#93d8f0");
+        public static readonly Color Cloud = Hex("#ffffff");
+        public static readonly Color CloudShade = Hex("#d7e2fb");
+        public static readonly Color MineRock = Hex("#7a5674");
+        public static readonly Color MineRockDeep = Hex("#54406a");
+        public static readonly Color MineFloor = Hex("#b98663");
+        public static readonly Color MineOre = Hex("#ffc94a");
+        // Parts of the track that change the driving.
+        public static readonly Color PartEngine = Hex("#ff6a1f");
+        public static readonly Color PartCockpit = Hex("#c98bff");
+        public static readonly Color PartSlow = Hex("#4fb4ff");
+        public static readonly Color PartMagnet = Hex("#7a6cff");
+        // Drift charge of the karts, level 1 to 3.
+        public static readonly Color[] DriftSparks = { Hex("#57e4cb"), Hex("#ffb347"), Hex("#ff5fd0") };
+
         /// <summary>Player colours of the app (src/matches/client.ts PLAYER_HEX).</summary>
         public static readonly Color[] Players =
         {

@@ -36,7 +36,7 @@
   touch-action: manipulation;
 }
 
-/* Super Schulterkampf is held sideways: in portrait the frame and the way back turn by 90°. */
+/* Fighting and racing games are held sideways (`wide` in src/unityGames.ts): in portrait the frame and the way back turn by 90°. */
 @media (orientation: portrait) {
   .unity-game--wide {
     inset: auto;

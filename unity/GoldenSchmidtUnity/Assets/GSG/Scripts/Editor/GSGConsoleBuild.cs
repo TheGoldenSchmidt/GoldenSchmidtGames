@@ -56,7 +56,8 @@ namespace GSG.EditorTools
             }
 
             var scenes = web ? EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray()
-                : new[] { "Assets/GSG/Scenes/ConsoleStart.unity", "Assets/GSG/Scenes/GoldenKombat.unity" };
+                : new[] { "Assets/GSG/Scenes/ConsoleStart.unity", "Assets/GSG/Scenes/GoldenKombat.unity",
+                    "Assets/GSG/Scenes/KartAdventure.unity", "Assets/GSG/Scenes/TrickyTracks.unity" };
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 target = target, scenes = scenes, options = BuildOptions.None,
                 locationPathName = Path.Combine(output, web ? "WebCheck" : "Player/GSGConsole.exe")

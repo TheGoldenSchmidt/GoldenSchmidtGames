@@ -43,6 +43,7 @@ namespace GSG.ConsoleEdition
             FightLayer.StretchToParentSize();
             root.Add(FightLayer);
             view = new ConsoleView(root);
+            Racing.RaceMemory.Load(Racing.RaceChoice.Kart); Racing.RaceMemory.Load(Racing.RaceChoice.Tricky);
             changes = new InputAction("Console", InputActionType.PassThrough);
             foreach (var binding in PadMap.Buttons) changes.AddBinding("<Gamepad>/" + binding.control);
             changes.AddBinding("<Gamepad>/leftStick");
@@ -84,6 +85,14 @@ namespace GSG.ConsoleEdition
             var stick = pad.leftStick.ReadValue();
             var dpad = pad.dpad.ReadValue();
             return PadMap.Read(stick.x, stick.y, dpad.x, dpad.y, pad.rightShoulder.isPressed);
+        }
+
+        static RacePad ReadRace(Gamepad pad)
+        {
+            var stick = pad.leftStick.ReadValue();
+            var dpad = pad.dpad.ReadValue();
+            return PadMap.ReadRace(stick.x, stick.y, dpad.x, dpad.y, pad.rightTrigger.ReadValue(), pad.leftTrigger.ReadValue(),
+                pad.buttonSouth.isPressed, pad.buttonWest.isPressed, pad.rightShoulder.isPressed, pad.leftShoulder.isPressed, pad.buttonNorth.isPressed);
         }
 
         // A pass-through event retains the direction of each press even between two rendered frames.
@@ -133,12 +142,14 @@ namespace GSG.ConsoleEdition
             {
                 FightLayer.Clear();
                 Freeze(false);
-                SceneManager.LoadScene(request == Request.Start ? "GoldenKombat" : "ConsoleStart");
+                if (request == Request.Start && Flow.Racing) Racing.RaceMemory.Save(Flow.Tracks);
+                SceneManager.LoadScene(request == Request.Start ? GameSwitch.Scene(Flow.Target) : "ConsoleStart");
             }
             if (!focused && Flow.Screen == Page.Duel) Flow.LostFocus();
             if (Fx.Paused != Flow.Frozen) Freeze(Flow.Frozen);
             foreach (var pad in Gamepad.all)
-                Flow.Hold(Flow.Slot(pad.deviceId), Read(pad), Time.unscaledTime * 1000.0);
+                if (Flow.Racing) Flow.HoldRace(Flow.Slot(pad.deviceId), ReadRace(pad));
+                else Flow.Hold(Flow.Slot(pad.deviceId), Read(pad), Time.unscaledTime * 1000.0);
         }
 
         void LateUpdate()
