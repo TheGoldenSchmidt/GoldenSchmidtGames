@@ -21,7 +21,7 @@ import { Body, solveTrack } from "../src/three/bodySolver";
 import { FEET, gripScene, pilotFile, withFist, type GripSpec, type PilotTier } from "../src/three/combatPilot";
 import type { PairSpec } from "../src/three/fatality";
 import { gripAim, pairAim, pairFit } from "../src/three/pairFit";
-import { MILI_PACK } from "../src/three/animationStyles";
+import { BROAD_PACKS, MILI_PACK, withTracks } from "../src/three/animationStyles";
 import { FIGURE_SPECS, type FigureId } from "../src/three/riggedFigure";
 import { MeasuredBody, pairOverlap, selfOverlap } from "./body-overlap";
 import { nodeClip, nodeFigure } from "./figure-kit";
@@ -31,8 +31,8 @@ const FIGURES = ["rig_jonas", "rig_kiki_komet", "rig_max", "rig_sonnenschmied", 
 const PAIRS = ["lab_schmidt_forge:lab_kroesus", "rig_jonas:rig_max", "rig_max:rig_jonas", "rig_sonnenschmied:rig_kiki_komet", "lab_kroesus:lab_lil_forge", "rig_max:rig_mc_goldie", "rig_jonas:rig_glubschi"];
 /** Thrower and thrown: the figures of the games' throws, broad on broad, small on tall. */
 const GRIPS = ["lab_schmidt_forge+lab_kroesus", "rig_sonnenschmied+rig_max", "rig_kiki_komet+rig_jonas"];
-/** The figures the baked game packs are made for (build-fight-anims.mjs, build-mili-fight.mjs). */
-const PACKS = ["rig_jonas@", "rig_max@", "lab_schmidt_forge@", "lab_max_forge@", "lab_kroesus@", "lab_mili@"];
+/** The figures the baked game packs are made for (build-fight-anims.mjs, build-mili-fight.mjs, build-broad-fight.mjs). */
+const PACKS = ["rig_jonas@", "rig_max@", "lab_schmidt_forge@", "lab_max_forge@", "lab_kroesus@", "lab_mili@", ...Object.keys(BROAD_PACKS).map(id => `${id}@`)];
 /** Skin may touch skin: this deep (m) counts as touching, `DEEPEST` never happens, `SHARE` of the frames may lie between. */
 const TOUCH = .012, DEEPEST = .035, SHARE = .03;
 /** A hand moves by the solver at most this much further per half frame (m) than the clip moves it. */
@@ -72,7 +72,8 @@ async function figure(id: FigureId) {
 /** Every clip of the pack the games play on this figure. */
 async function gamePack(id: FigureId) {
   const file = id === "lab_mili" ? `public/models/${MILI_PACK}` : `unity/GoldenSchmidtUnity/Assets/GSG/Models/${FIGURE_SPECS[id].kind === "own" ? "max_fight" : "fight_anims"}.glb`;
-  const clips = (await new GLTFLoader().parseAsync(Uint8Array.from(await readFile(new URL(`../${file}`, import.meta.url))).buffer, "")).animations;
+  const read = async (path: string) => (await new GLTFLoader().parseAsync(Uint8Array.from(await readFile(new URL(`../${path}`, import.meta.url))).buffer, "")).animations;
+  const clips = BROAD_PACKS[id] ? withTracks(await read(file), await read(`public/models/${BROAD_PACKS[id]}`)) : await read(file);
   const fig = await nodeFigure(id), skin = new MeasuredBody(fig.group, 32);
   let deepest = { depth: 0, at: "" };
   for (const clip of clips) {

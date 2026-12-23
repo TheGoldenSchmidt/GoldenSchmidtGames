@@ -103,6 +103,32 @@ test("Super Schulterkampf mit The Hot Mili und KrÃ¶sus: eigene Kampfclips, SchlÃ
   } finally { session.close(); }
 });
 
+test("Super Schulterkampf mit Glubschi: breite Figuren laden ihre Arm- und Beinspuren", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(120000);
+  const errors: string[] = [], packs = new Set<string>();
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
+  page.on("request", r => { if (/fight/.test(r.url()) && r.url().endsWith(".glb")) packs.add(r.url().split("/").pop()!); });
+  const session = await onlineSession(page, false, ["rig_glubschi", "rig_jonas"], false, "free-minigame", { miniId: "schulterkampf" });
+  try {
+    await page.getByRole("group", { name: "Variante" }).getByRole("button", { name: /Web/ }).tap();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
+    const world = page.locator(".match-game--schulterkampf .match-world");
+    await expect(world).toHaveAttribute("data-fight-clip", "fightIdle", { timeout: 60000 });
+    // Glubschi's own tracks on top of the shared pack, nobody else's.
+    expect([...packs].filter(f => f.endsWith(".fight.glb"))).toEqual(["glubschi.fight.glb"]);
+    expect([...packs].some(f => f.startsWith("fight_anims")), [...packs].join()).toBe(true);
+    await page.getByRole("button", { name: "Angriff", exact: true }).tap();
+    await expect(world).toHaveAttribute("data-fight-clip", "punch");
+    await page.screenshot({ path: info.outputPath("schulterkampf-glubschi.png") });
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
 test("Ohne Admin-Rolle fehlt The Hot Mili in der Figurenwahl", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Online spielen/ }).tap();

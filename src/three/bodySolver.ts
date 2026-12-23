@@ -172,6 +172,8 @@ export class Body {
   readonly gone = new Set<SolidName>();
   private raw: { bone: T.Object3D; q: T.Quaternion }[] = []; readonly scale: number; private all: T.Object3D[] = [];
 
+  /** Air to keep; more of it where the outline is coarse for the body (scripts/assets/build-broad-fight.mjs). */
+  skin = SKIN;
   static of(root: T.Object3D, height = 1.65) {
     const rig: Rig | undefined = root.getObjectByName("lowerarm_l") ? "kit" : root.getObjectByName("LowerArmL") ? "max" : undefined;
     return rig ? new Body(root, rig, height) : undefined;
@@ -270,7 +272,7 @@ export class Body {
 
   /** Pushes one limb out of `solids`; `share` of each push it takes itself. True when it moved. */
   private free(l: Limb, solids: { solid: Solid; share: number; own: boolean }[], rounds: number) {
-    const [s, e0, w0] = l.pose, [, e, w] = l.now, skin = SKIN * this.scale, p = new T.Vector3(), de = new T.Vector3(), dw = new T.Vector3(), te = new T.Vector3(), tw = new T.Vector3(); let moved = false;
+    const [s, e0, w0] = l.pose, [, e, w] = l.now, skin = this.skin * this.scale, p = new T.Vector3(), de = new T.Vector3(), dw = new T.Vector3(), te = new T.Vector3(), tw = new T.Vector3(); let moved = false;
     for (let round = 0; round < rounds; round++) {
       let any = false;
       for (const probe of l.probes) for (const { solid, share, own } of solids) {
