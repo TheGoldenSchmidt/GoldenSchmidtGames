@@ -57,6 +57,9 @@ namespace GSG
             if (ambience) ambience.volume = SfxOn ? 0.12f * SfxGain : 0f;
         }
 
+        /// <summary>Faster music for a last lap; 1 = normal.</summary>
+        public void Tempo(float pitch) { if (music) music.pitch = pitch; }
+
         public static void Play(string name, float volume = 1f, float pitch = 1f)
         {
             var self = Instance;

@@ -106,6 +106,19 @@ namespace GSG
         public static readonly Color Molten = Hex("#ff7a10");
         public static readonly Color Glass = new Color(0.12f, 0.11f, 0.33f, 0.74f);
 
+        // Racing: the golden canyon at dusk (Tricky Tracks) and the road of both games.
+        public static readonly Color CanyonRed = Hex("#c4523f");
+        public static readonly Color CanyonOrange = Hex("#e8834a");
+        public static readonly Color CanyonCream = Hex("#f6c98c");
+        public static readonly Color CanyonPlum = Hex("#8a3f72");
+        public static readonly Color CanyonSand = Hex("#efac63");
+        public static readonly Color CanyonFloor = Hex("#dd9153");
+        public static readonly Color RaceRoad = Hex("#554c84");
+        public static readonly Color RaceRoadAlt = Hex("#5d548e");
+        public static readonly Color RaceTimber = Hex("#8f5a4a");
+        // Drift charge of the karts, level 1 to 3.
+        public static readonly Color[] DriftSparks = { Hex("#57e4cb"), Hex("#ffb347"), Hex("#ff5fd0") };
+
         /// <summary>Player colours of the app (src/matches/client.ts PLAYER_HEX).</summary>
         public static readonly Color[] Players =
         {

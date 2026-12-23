@@ -35,8 +35,8 @@ static void Until(ConsoleFlow f, Func<bool> done)
     if (!done()) throw new Exception("Phase " + f.Match.phase);
 }
 
-Check(ConsoleFlow.Games.Length == 5 && ConsoleFlow.Games.Single(g => g.target != null) ==
-    ("Golden Kombat", "Jetzt spielbar · 1–2 Spieler", "goldenkombat"), "A11 Katalog");
+Check(ConsoleFlow.Games.Length == 5 && ConsoleFlow.Playable == 3 && ConsoleFlow.Games.Take(3).Select(g => g.target)
+    .SequenceEqual(new[] { "goldenkombat", "kart", "trickytracks" }) && ConsoleFlow.Games.Skip(3).All(g => g.target == null), "A11 Katalog");
 foreach (bool duo in new[] { false, true })
 foreach (bool swap in new[] { false, true })
 {
@@ -165,4 +165,52 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
     }
     catch (InvalidOperationException) { rejected = true; }
     Check(rejected, "A10 " + problem);
+}
+
+// Rennspiele: Auswahl, Fahrbefehle, Pause, Trennung und Ergebnis.
+{
+    static ConsoleFlow Pick(int index) { var f = new ConsoleFlow(); f.Press(31, Cross); for (int i = 0; i < index; i++) f.Press(31, Right); f.Press(31, Cross); return f; }
+    var f = new ConsoleFlow(); f.Press(31, Cross);
+    f.Press(31, Left); Check(f.Focus == 2, "R1 Auswahl läuft im Kreis");
+    f.Press(31, Down); f.Press(31, Right); Check(f.Focus == 1, "R1 Steuerkreuz in beiden Richtungen");
+
+    f = Pick(1);
+    Check(f.Screen == Page.Mode && f.Target == "kart" && f.Racing, "R1 Kart fragt nach der Spielerzahl");
+    f.Press(31, Down); f.Press(31, Cross); f.Press(8, Cross);
+    Check(f.TakeRequest() == Request.Start && f.Two && f.Match == null, "R1 Kart zu zweit");
+    f.HoldRace(0, new RacePad { gas = true }); Check(!f.Race[0].gas, "R2 vor dem Laden zählt keine Eingabe");
+    f.AttachRace();
+    f.HoldRace(0, new RacePad { gas = true, steer = 1f }); f.HoldRace(1, new RacePad { item = true });
+    Check(f.Screen == Page.Duel && !f.Frozen && f.Race[0].gas && f.Race[1].item && !f.Race[1].gas, "R2 zwei getrennte Fahrer");
+    f.Press(8, Options);
+    f.HoldRace(0, new RacePad { gas = true });
+    Check(f.Screen == Page.Pause && f.Owner == 1 && f.Frozen && !f.Race[0].gas, "R3 Pause nimmt den Fuß vom Gas");
+    f.Press(8, Down); f.Press(8, Cross); Check(f.Screen == Page.Help, "R3 Steuerung"); f.Press(8, Circle); f.Press(8, Circle);
+    Check(f.Screen == Page.Duel && !f.Frozen, "R3 weiter");
+    f.Disconnect(8); Check(f.Screen == Page.Missing && f.Frozen, "R4 Controller weg, Rennen steht");
+    f.Press(9, Cross); f.Press(9, Cross); Check(f.Screen == Page.Duel && f.Device(1) == 9, "R4 ersetzt und weiter");
+    f.RaceResult("Gewonnen!", "", new[] { (0u, "A", "1") }, "Revanche");
+    Check(f.Screen == Page.Result && !f.Frozen, "R5 Ergebnis");
+    f.Disconnect(31); f.Press(31, Cross); Check(f.Screen == Page.Result, "R5 Trennung im Ergebnis kehrt dorthin zurück");
+    f.Press(31, Cross); Check(f.TakeRequest() == Request.Start && f.Two && f.Screen == Page.Loading, "R5 Revanche lädt neu");
+    f.AttachRace(); f.RaceResult("", "", new (uint, string, string)[0], ""); f.Press(31, Down); f.Press(31, Cross);
+    Check(f.TakeRequest() == Request.Games && !f.Two && !f.Running, "R5 zurück zur Auswahl"); f.AtMenu();
+    Check(f.Screen == Page.Games && f.Focus == 1, "R5 Auswahl merkt sich das Spiel");
+
+    f = Pick(2);
+    Check(f.TakeRequest() == Request.Start && f.Target == "trickytracks" && !f.Two, "R6 Tricky Tracks startet direkt");
+    f.AttachRace(); f.Press(31, Triangle); f.Press(31, Circle); f.HoldRace(0, new RacePad { gas = true });
+    Check(f.Race[0].restart && f.Race[0].respawn && f.Race[0].gas, "R6 kurzer Druck bleibt bis zum nächsten Schritt");
+    f.Race[0] = default; f.RaceResult("Gold", "", new (uint, string, string)[0], "Noch eine Fahrt"); f.Press(31, Cross);
+    Check(f.Screen == Page.Duel && f.Race[0].restart && f.Pending == Request.None, "R6 nächste Fahrt ohne Laden");
+    f.LostFocus(); Check(f.Screen == Page.Pause && f.Frozen, "R6 Fokusverlust pausiert");
+    f.Press(31, Up); f.Press(31, Up); f.Press(31, Cross); Check(f.Screen == Page.Confirm && f.Question.StartsWith("Rennen"), "R6 Nachfrage nennt das Rennen");
+    f.Press(31, Down); f.Press(31, Cross); Check(f.Screen == Page.Duel && f.Race[0].restart, "R6 Neustart aus der Pause");
+
+    var pad = PadMap.ReadRace(.1f, 0, 0, 0, .1f, 0, false, false, false, false, false);
+    Check(pad.steer == 0f && !pad.gas, "R7 Totzone von Stick und Trigger");
+    pad = PadMap.ReadRace(-1f, -.9f, 0, 0, .8f, .5f, false, true, false, true, false);
+    Check(pad.steer == -1f && pad.gas && pad.brake && pad.drift && pad.item && pad.back, "R7 alle Befehle zugleich");
+    float half = PadMap.ReadRace(.5f, 0, 0, 0, 0, 0, false, false, false, false, false).steer;
+    Check(half > .2f && half < .5f && PadMap.ReadRace(0, 0, 1, 0, 0, 0, false, false, false, false, false).steer == 1f, "R7 feine Mitte, Kreuz lenkt voll");
 }

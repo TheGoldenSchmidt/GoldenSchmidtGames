@@ -7,17 +7,31 @@ namespace GSG.ConsoleEdition
     public enum Request { None, Start, Games, Quit }
     public enum Key { None, Left, Right, Up, Down, Cross, Circle, Square, Triangle, R1, R2, Options }
 
+    /// <summary>What one controller asks of its vehicle. Restart and respawn stay set until the race has used them.</summary>
+    public struct RacePad { public float steer; public bool gas, brake, drift, item, back, restart, respawn; }
+
     // Device ids are assigned by the Input System. No ordering or "current" controller.
     public sealed class ConsoleFlow
     {
         public const string Max = "rig_max", Sun = "rig_sonnenschmied";
         public static readonly (string title, string hint, string target)[] Games = {
             ("Golden Kombat", "Jetzt spielbar · 1–2 Spieler", "goldenkombat"),
+            ("Kart Adventure", "Party-Kart mit Items · 1–2 Spieler", "kart"),
+            ("Tricky Tracks", "Zeitfahren mit Drift · 1 Spieler", "trickytracks"),
             ("Super Schulterkampf", "Plattformkampf", null),
-            ("Golden Tricky Tracks", "Zeitrennen auf Zufallsstrecken", null),
-            ("Fiesta Race", "Kart-Rennen auf Zufallsstrecken", null),
             ("Roll It Up", "Brettspiel für den Spieleabend", null)
         };
+        public static readonly int Playable = Array.FindAll(Games, g => g.target != null).Length;
+        /// <summary>Index into <see cref="Games"/> of the chosen game.</summary>
+        public int Game { get; private set; }
+        public string Target => Games[Game].target;
+        public bool Racing => Target != "goldenkombat";
+        public readonly RacePad[] Race = new RacePad[2];
+        public (string title, string text, (uint rgb, string name, string value)[] rows, string again) Outcome { get; private set; }
+        /// <summary>A race is loaded; <see cref="raceDone"/> while its result is shown.</summary>
+        bool raceOn, raceDone;
+        public bool Running => Match != null || raceOn;
+        bool Done => raceOn ? raceDone : Match.done;
         public Page Screen { get; private set; } = Page.Home;
         public int Focus { get; private set; }
         public bool Two { get; private set; }
@@ -27,10 +41,10 @@ namespace GSG.ConsoleEdition
         public Request Pending { get; private set; }
         public KombatSim Match { get; private set; }
         public int BotSteps { get; private set; }
-        public bool Frozen => Match != null && Screen != Page.Duel && Screen != Page.Result;
+        public bool Frozen => Running && Screen != Page.Duel && Screen != Page.Result;
         public string Error { get; private set; }
         public string Question => confirm == Request.Quit ? "Spiel beenden?" :
-            confirm == Request.Start ? "Duell neu starten?" : "Duell verlassen?";
+            (Racing ? "Rennen " : "Duell ") + (confirm == Request.Start ? "neu starten?" : "verlassen?");
         readonly int[] devices = { -1, -1 };
         readonly int[] disconnected = { -1, -1 };
         readonly bool[] shadow = { false, true };
@@ -67,12 +81,14 @@ namespace GSG.ConsoleEdition
             }
             else if (action == Request.Quit) { Pending = action; return; }
             Match = null;
+            raceOn = raceDone = false;
+            Array.Clear(Race, 0, 2);
             Pending = action;
             Show(Page.Loading);
         }
 
         public Request TakeRequest() { var result = Pending; Pending = Request.None; return result; }
-        public void AtMenu() => Show(Error == null ? Page.Games : Page.Error);
+        public void AtMenu() => Show(Error == null ? Page.Games : Page.Error, Error == null ? Game : 0);
         public void Fail(string message) { Error = message; Load(Request.Games); }
 
         public void Attach(KombatSim sim)
@@ -87,6 +103,29 @@ namespace GSG.ConsoleEdition
             Show(Missing < 0 ? Page.Duel : Page.Missing);
         }
 
+        /// <summary>The race scene is ready.</summary>
+        public void AttachRace()
+        {
+            raceOn = true; raceDone = false;
+            Owner = 0;
+            Show(Missing < 0 ? Page.Duel : Page.Missing);
+        }
+
+        public void RaceResult(string title, string text, (uint, string, string)[] rows, string again)
+        {
+            Outcome = (title, text, rows, again);
+            raceDone = true;
+            Result();
+        }
+
+        public void HoldRace(int i, RacePad pad)
+        {
+            if (i < 0 || !raceOn || !Human(i)) return;
+            bool drive = Screen == Page.Duel;
+            pad.restart = drive && Race[i].restart; pad.respawn = drive && Race[i].respawn;
+            Race[i] = drive ? pad : new RacePad { restart = Race[i].restart };
+        }
+
         public void Result() { Owner = 0; Show(Page.Result); }
 
         void Pick(int i, string faction) =>
@@ -94,14 +133,16 @@ namespace GSG.ConsoleEdition
 
         void Again()
         {
-            if (Match.players[0].faction != "" && Match.players[1].faction != "")
+            // Tricky Tracks restarts within the running scene; everything else is built anew.
+            if (raceOn && Target == "trickytracks") { raceDone = false; Array.Clear(Race, 0, 2); Race[0].restart = true; Show(Page.Duel); return; }
+            if (!Racing && Match.players[0].faction != "" && Match.players[1].faction != "")
                 rematch = new[] { Match.players[0].faction, Match.players[1].faction };
             Load(Request.Start);
         }
 
         public void StepBot()
         {
-            if (!Two && Screen == Page.Duel)
+            if (!Two && Match != null && Screen == Page.Duel)
             {
                 Match.ApplyBot(1, Match.Bot(1));
                 BotSteps++;
@@ -110,7 +151,7 @@ namespace GSG.ConsoleEdition
 
         public void Hold(int i, KombatInput input)
         {
-            if (i < 0 || Screen != Page.Duel || !Human(i)) return;
+            if (i < 0 || Match == null || Screen != Page.Duel || !Human(i)) return;
             input.hb = true;
             Match.inputs[i] = Active(i) ? input : new KombatInput { hb = true };
         }
@@ -121,7 +162,8 @@ namespace GSG.ConsoleEdition
         void Pause(int i)
         {
             Owner = i;
-            for (int seat = 0; seat < 2; seat++)
+            Array.Clear(Race, 0, 2);
+            for (int seat = 0; seat < 2 && Match != null; seat++)
             {
                 Match.inputs[seat] = default;
                 Match.players[seat].queue.Clear();
@@ -137,7 +179,7 @@ namespace GSG.ConsoleEdition
             if (i < 0) return;
             disconnected[i] = device;
             devices[i] = -1;
-            if (Match != null) Pause(i);
+            if (Running) Pause(i);
             else if (Screen != Page.Loading && i == 0) Show(Page.Home);
         }
 
@@ -166,8 +208,8 @@ namespace GSG.ConsoleEdition
                     if (Missing < 0)
                     {
                         // The rejoining player confirms resume even after a cancelled exit by the other seat.
-                        Owner = Match.done ? 0 : seat;
-                        Show(Match.done ? Page.Result : Page.Pause);
+                        Owner = Done ? 0 : seat;
+                        Show(Done ? Page.Result : Page.Pause);
                     }
                 }
                 return;
@@ -179,6 +221,12 @@ namespace GSG.ConsoleEdition
             if (Screen == Page.Duel)
             {
                 if (key == Key.Options) { Pause(i); return; }
+                if (raceOn)
+                {
+                    if (key == Key.Triangle) Race[i].restart = true;
+                    if (back) Race[i].respawn = true;
+                    return;
+                }
                 if (Match.phase == "select")
                 {
                     if (back && i == 0) { Pause(i); Ask(Request.Games); return; }
@@ -204,13 +252,18 @@ namespace GSG.ConsoleEdition
                     else if (ok) Show(Page.Games);
                     break;
                 case Page.Games:
-                    if (back) Show(Page.Home);
-                    else if (ok && Games[0].target == "goldenkombat") Show(Page.Mode, Two ? 1 : 0);
+                    if (horizontal) delta = key == Key.Right ? 1 : -1;
+                    Move(Playable);
+                    if (back) { Show(Page.Home); break; }
+                    if (!ok) break;
+                    Game = Focus;
+                    if (Target == "trickytracks") { Two = false; Load(Request.Start); }
+                    else Show(Page.Mode, Two ? 1 : 0);
                     break;
                 case Page.Mode:
                     Move(2); Two = Focus == 1;
                     if (horizontal) Swap = !Swap;
-                    if (back) Show(Page.Games);
+                    if (back) Show(Page.Games, Game);
                     else if (ok && Two) Show(Page.Join);
                     else if (ok) Load(Request.Start);
                     break;
@@ -234,13 +287,13 @@ namespace GSG.ConsoleEdition
                     else if (ok) Load(confirm);
                     break;
                 case Page.Result:
-                    Move(3);
-                    if (back || ok && Focus == 2) Load(Request.Games);
+                    Move(raceOn ? 2 : 3);
+                    if (back || ok && Focus == (raceOn ? 1 : 2)) Load(Request.Games);
                     else if (ok && Focus == 0) Again();
                     else if (ok) Load(Request.Start);
                     break;
                 case Page.Error:
-                    if (back || ok) { Error = null; Show(Page.Games); }
+                    if (back || ok) { Error = null; Show(Page.Games, Game); }
                     break;
             }
         }

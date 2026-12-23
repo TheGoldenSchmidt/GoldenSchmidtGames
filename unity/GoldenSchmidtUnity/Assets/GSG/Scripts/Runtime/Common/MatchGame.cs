@@ -212,7 +212,7 @@ namespace GSG
         /// <summary>Whether the player's controls show (false while the own figure is out).</summary>
         protected virtual bool ControlsVisible => true;
 
-        protected void Restart()
+        protected virtual void Restart()
         {
             Time.timeScale = 1f; Fx.Paused = false;
             hud.Fade(1f, 0.3f);

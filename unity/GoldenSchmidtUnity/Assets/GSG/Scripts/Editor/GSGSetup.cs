@@ -27,7 +27,7 @@ namespace GSG.EditorTools
         public const string StartScene = Root + "/Scenes/Start.unity";
         static string GameScene(string name) => $"{Root}/Scenes/{name}.unity";
         /// <summary>Match games built by <see cref="BuildMatchScenes"/> (scene name = GameSwitch entry).</summary>
-        static readonly string[] MatchScenes = { "SumoSmash", "BumperMayhem", "BombArena", "Schneeballschlacht", "TowerTumble", "TowerSurvival", "Tuerenlotto", "Kreiselkurs", "Standhaft", "TankTrouble", "Schulterkampf", "GoldenKombat" };
+        static readonly string[] MatchScenes = { "SumoSmash", "BumperMayhem", "BombArena", "Schneeballschlacht", "TowerTumble", "TowerSurvival", "Tuerenlotto", "Kreiselkurs", "Standhaft", "TankTrouble", "Schulterkampf", "GoldenKombat", "KartAdventure", "TrickyTracks" };
 
         [MenuItem("GSG/1 Alles einrichten")]
         public static void All()
@@ -137,11 +137,33 @@ namespace GSG.EditorTools
             var temple = Asset("TempleSky", "GSG/Sky");
             temple.SetColor("_Top", new Color(0.09f, 0.03f, 0.04f)); temple.SetColor("_Horizon", new Color(0.55f, 0.16f, 0.07f));
             temple.SetColor("_Bottom", new Color(0.3f, 0.06f, 0.02f)); temple.SetColor("_SunColor", Palette.LavaGlow); temple.SetFloat("_SunSize", 6f);
+            RaceSkies();
 
             var soft = Asset("ParticleSoft", "GSG/Particle"); soft.SetFloat("_Square", 0f); soft.SetFloat("_Softness", 0.3f); soft.SetFloat("_Boost", 1f);
             var square = Asset("ParticleSquare", "GSG/Particle"); square.SetFloat("_Square", 1f); square.SetFloat("_Softness", 0.04f); square.SetFloat("_Boost", 1f);
             var glow = Asset("ParticleGlow", "GSG/Particle"); glow.SetFloat("_Square", 0f); glow.SetFloat("_Softness", 0.45f); glow.SetFloat("_Boost", 2.6f);
             var outline = Asset("Outline", "GSG/Outline"); outline.SetColor("_OutlineColor", Palette.Ink); outline.SetFloat("_OutlineWidth", 0.012f);
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Evening over the golden canyon (Tricky Tracks) and a clear sea morning (Kart Adventure).</summary>
+        static void RaceSkies()
+        {
+            var dusk = Asset("DuskSky", "GSG/Sky");
+            dusk.SetColor("_Top", Palette.Hex("#3b2a86")); dusk.SetColor("_Horizon", Palette.Hex("#ffa869"));
+            dusk.SetColor("_Bottom", Palette.Hex("#c4627a")); dusk.SetColor("_SunColor", Palette.Hex("#ffe3a0")); dusk.SetFloat("_SunSize", 9f);
+            var sea = Asset("SeaSky", "GSG/Sky");
+            sea.SetColor("_Top", Palette.Hex("#3d8de6")); sea.SetColor("_Horizon", Palette.Hex("#d9f0f7"));
+            sea.SetColor("_Bottom", Palette.Hex("#6cc4e8")); sea.SetColor("_SunColor", Palette.Hex("#fff2c4")); sea.SetFloat("_SunSize", 7f);
+        }
+
+        /// <summary>Skies and scenes of the two racing games only.</summary>
+        [MenuItem("GSG/11 Rennspiele")]
+        public static void BuildRaces()
+        {
+            RaceSkies();
+            BuildMatchScene("KartAdventure"); BuildMatchScene("TrickyTracks");
+            Project();
             AssetDatabase.SaveAssets();
         }
 
@@ -793,6 +815,17 @@ namespace GSG.EditorTools
                         Frame("TempleSky", new Color(1f, 0.88f, 0.72f), 1.15f, new Vector3(38f, -28f, 0f), new Color(0.5f, 0.36f, 0.52f), new Color(0.62f, 0.4f, 0.32f), new Color(0.3f, 0.14f, 0.1f),
                             new Color(0.2f, 0.08f, 0.1f), 30f, 90f, 0.7f, true, "GoldenKombat");
                         new GameObject("Spiel").AddComponent<GSG.Kombat.KombatGame>();
+                        break;
+                    case "KartAdventure":
+                        Frame("SeaSky", new Color(1f, 0.95f, 0.84f), 1.3f, new Vector3(48f, -38f, 0f), new Color(0.6f, 0.68f, 0.98f), new Color(0.78f, 0.78f, 0.86f), new Color(0.34f, 0.36f, 0.42f),
+                            new Color(0.72f, 0.88f, 0.96f), 110f, 480f, 0.4f, false, "KartAdventure");
+                        new GameObject("Spiel").AddComponent<GSG.Racing.KartGame>();
+                        break;
+                    case "TrickyTracks":
+                        // Low evening sun along the canyon: long shadows, orange haze in front of a violet sky.
+                        Frame("DuskSky", new Color(1f, 0.82f, 0.62f), 1.35f, new Vector3(31f, 28f, 0f), new Color(0.56f, 0.46f, 0.86f), new Color(0.86f, 0.6f, 0.62f), new Color(0.42f, 0.2f, 0.28f),
+                            new Color(0.95f, 0.6f, 0.5f), 130f, 560f, 0.65f, false, "TrickyTracks");
+                        new GameObject("Spiel").AddComponent<GSG.Racing.TrickyGame>();
                         break;
                 }
                 EditorSceneManager.SaveScene(scene, GameScene(name));

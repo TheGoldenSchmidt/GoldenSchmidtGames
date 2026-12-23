@@ -86,6 +86,14 @@ namespace GSG.ConsoleEdition
             return PadMap.Read(stick.x, stick.y, dpad.x, dpad.y, pad.rightShoulder.isPressed);
         }
 
+        static RacePad ReadRace(Gamepad pad)
+        {
+            var stick = pad.leftStick.ReadValue();
+            var dpad = pad.dpad.ReadValue();
+            return PadMap.ReadRace(stick.x, stick.y, dpad.x, dpad.y, pad.rightTrigger.ReadValue(), pad.leftTrigger.ReadValue(),
+                pad.buttonSouth.isPressed, pad.buttonWest.isPressed, pad.rightShoulder.isPressed, pad.leftShoulder.isPressed, pad.buttonNorth.isPressed);
+        }
+
         // A pass-through event retains the direction of each press even between two rendered frames.
         void Changed(InputAction.CallbackContext ctx)
         {
@@ -133,12 +141,13 @@ namespace GSG.ConsoleEdition
             {
                 FightLayer.Clear();
                 Freeze(false);
-                SceneManager.LoadScene(request == Request.Start ? "GoldenKombat" : "ConsoleStart");
+                SceneManager.LoadScene(request == Request.Start ? GameSwitch.Scene(Flow.Target) : "ConsoleStart");
             }
             if (!focused && Flow.Screen == Page.Duel) Flow.LostFocus();
             if (Fx.Paused != Flow.Frozen) Freeze(Flow.Frozen);
             foreach (var pad in Gamepad.all)
-                Flow.Hold(Flow.Slot(pad.deviceId), Read(pad));
+                if (Flow.Racing) Flow.HoldRace(Flow.Slot(pad.deviceId), ReadRace(pad));
+                else Flow.Hold(Flow.Slot(pad.deviceId), Read(pad));
         }
 
         void LateUpdate()

@@ -23,8 +23,10 @@ export const UNITY_GAME_CATALOG = [
   { id: "standhaft", name: "Standhaft", text: "Weiche zwei Drehbalken aus und bleib auf den Fallklappen als Letzte stehen.", note: "Gegen Bots" },
   // Im Raum (Partien, Freies Minispiel, „Allein mit Bots“) wählt der Host Unity oder Web; hier die lokalen C#-Fassungen zum Testen.
   { id: "tanks", name: "Tank Trouble", text: "Nutze Abpraller und spreng Ziegelmauern im Panzerlabyrinth.", note: "Gegen Bots" },
-  { id: "schulterkampf", name: "Super Schulterkampf", text: "Plattform-Prügelei auf der Schulterinsel mit Waffen vom Himmel, Handy quer.", note: "Gegen Bots" },
-  { id: "goldenkombat", name: "Golden Kombat", text: "Eins gegen eins in der Goldschmiede: zwei Fraktionen, Kombos und Fatality, Handy quer.", note: "Gegen Bot" }
+  { id: "schulterkampf", name: "Super Schulterkampf", text: "Plattform-Prügelei auf der Schulterinsel mit Waffen vom Himmel, Handy quer.", note: "Gegen Bots", wide: true },
+  { id: "goldenkombat", name: "Golden Kombat", text: "Eins gegen eins in der Goldschmiede: zwei Fraktionen, Kombos und Fatality, Handy quer.", note: "Gegen Bot", wide: true },
+  { id: "kart", name: "Kart Adventure", text: "Party-Kart auf dem Schmiede-Eiland: driften, Items werfen, Glück haben, Handy quer.", note: "Gegen Bots", wide: true, pendingBuild: true },
+  { id: "trickytracks", name: "Tricky Tracks", text: "Zeitfahren durch die Goldene Schlucht mit Drift, Looping und Sprüngen, Handy quer.", note: "Allein", wide: true, pendingBuild: true }
   // Neue Einträge mit `pendingBuild: true` erst zusammen mit dem WebGL-Build freischalten, damit die Galerie keine fehlenden Szenen startet.
 ] as const;
 
@@ -32,6 +34,9 @@ export const UNITY_GAMES = UNITY_GAME_CATALOG.filter(game => !("pendingBuild" in
 export type UnityGameId = typeof UNITY_GAMES[number]["id"];
 
 export const isUnityGame = (id: unknown): id is UnityGameId => UNITY_GAMES.some(game => game.id === id);
+
+/** Held sideways: in portrait the frame turns by 90°. */
+export const isWideUnityGame = (id: UnityGameId) => UNITY_GAME_CATALOG.some(game => game.id === id && "wide" in game);
 
 /** Address of a game in the shared build, with the chosen figure, the motion preference and (fighting games) the fight controls handed over to Unity. */
 export function unityGameUrl(id: string, characterId: string | undefined, reducedMotion: boolean) {

@@ -12,13 +12,14 @@ namespace GSG.ConsoleEdition
     {
         readonly VisualElement layer = new();
         readonly Font title = Resources.Load<Font>("GSG/Fonts/LilitaOne-Regular");
-        readonly Texture2D valley = Art("valley"), island = Art("island"), poster = Art("golden-kombat");
+        readonly Texture2D valley = Art("valley"), island = Art("island");
+        readonly Texture2D[] posters = { Art("golden-kombat"), Art("kart-adventure"), Art("tricky-tracks") };
         static readonly Color Glass = Palette.Hex("#1f1c54ee"), Stone = Palette.Hex("#605575");
         static readonly Color Gold = Palette.Gold, Ink = Palette.Ink, Paper = Palette.Paper;
         static readonly string Cross = PadMap.Label(Key.Cross), Circle = PadMap.Label(Key.Circle);
         static readonly string Nav = $"{Cross} bestätigen     ·     {Circle} zurück";
         ConsoleFlow flow;
-        (Page, int, int, int, bool, bool, int, string, string, int) last;
+        (Page, int, int, int, bool, bool, int, string, string, int, int, bool, object) last;
         VisualElement stage;
 
         public ConsoleView(VisualElement parent)
@@ -40,7 +41,7 @@ namespace GSG.ConsoleEdition
 
         public void Dispose()
         {
-            foreach (var t in new[] { valley, island, poster }) if (t) UnityEngine.Object.Destroy(t);
+            foreach (var t in posters.Append(valley).Append(island)) if (t) UnityEngine.Object.Destroy(t);
         }
 
         static VisualElement Box(VisualElement parent, float width, float height, Color bg, int radius = 16)
@@ -114,20 +115,21 @@ namespace GSG.ConsoleEdition
         public void Render(ConsoleFlow f)
         {
             var sim = f.Match;
-            bool select = f.Screen == Page.Duel && sim.phase == "select";
+            bool select = f.Screen == Page.Duel && sim != null && sim.phase == "select";
             int time = select ? (int)Math.Ceiling((KombatSim.SelectMs - sim.time + sim.phaseAt) / 1000) : -1;
             var state = (f.Screen, f.Focus, f.Missing, f.Owner, f.Swap, f.Two, f.HelpSide,
                 select ? sim.players[0].faction : null, select ? sim.players[1].faction : null,
-                select ? time * 4 + (f.Choice(0) == "garde" ? 0 : 1) + (f.Choice(1) == "garde" ? 0 : 2) : -1);
+                select ? time * 4 + (f.Choice(0) == "garde" ? 0 : 1) + (f.Choice(1) == "garde" ? 0 : 2) : -1,
+                f.Game, f.Running, (object)f.Outcome.rows);
             if (last == state && stage != null) return;
             last = state; flow = f;
             layer.Clear();
             bool visible = f.Screen != Page.Duel || select;
             layer.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
             if (!visible) return;
-            layer.style.backgroundImage = new StyleBackground(sim == null ? valley : null);
+            layer.style.backgroundImage = new StyleBackground(f.Running ? null : valley);
             layer.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
-            layer.style.backgroundColor = sim == null ? Ink : Palette.WithAlpha(Ink, .6f);
+            layer.style.backgroundColor = !f.Running ? Ink : Palette.WithAlpha(Ink, .6f);
             stage = Box(layer, 960, 540, Color.clear, 0);
             VisualElement card;
             switch (f.Screen)
@@ -145,30 +147,18 @@ namespace GSG.ConsoleEdition
                     Foot(f.Device(0) < 0 ? $"Controller verbinden und {Cross} drücken" : Nav);
                     break;
                 case Page.Games:
-                    card = Panel("Spielauswahl", 858, 406);
-                    var feature = Row(card, 792, 151);
-                    feature.style.backgroundColor = Gold;
-                    feature.style.justifyContent = Justify.Center;
-                    Outline(feature, Paper, 3);
-                    Box(feature, 126, 126, Color.clear).style.backgroundImage = poster;
-                    var info = Box(feature, 385, 126, Color.clear);
-                    Text(info, ConsoleFlow.Games[0].title, 44, Ink, true);
-                    Text(info, ConsoleFlow.Games[0].hint, 19, Ink);
-                    Text(card, "Demnächst", 23, Paper, true).style.marginTop = 15;
-                    var games = Row(card, 808, 84);
-                    foreach (var g in ConsoleFlow.Games.Skip(1))
-                    {
-                        var preview = Box(games, 198, 76, Palette.WithAlpha(Stone, .65f), 11);
-                        Text(preview, g.title, 18, Paper, true);
-                        var hint = Text(preview, g.hint, 13, Paper);
-                        hint.style.width = 184; hint.style.whiteSpace = WhiteSpace.Normal;
-                    }
+                    card = Panel("Spielauswahl", 878, 418);
+                    var covers = Row(card, 822, 236);
+                    for (int i = 0; i < ConsoleFlow.Playable; i++) Cover(covers, i);
+                    var later = Row(card, 822, 62);
+                    later.style.marginTop = 12; later.style.justifyContent = Justify.Center;
+                    Text(later, "In Arbeit: " + string.Join(", ", ConsoleFlow.Games.Skip(ConsoleFlow.Playable).Select(g => g.title)), 17, Paper);
                     Foot(f.Device(0) < 0 ? $"P1 · Controller verbinden und {Cross} drücken" : Nav); break;
                 case Page.Mode: case Page.Join:
-                    card = Panel("Golden Kombat", 796, 395);
+                    card = Panel(ConsoleFlow.Games[f.Game].title, 796, 395);
                     if (f.Screen == Page.Mode)
                     {
-                        Button(card, "Gegen Bot", 0); Button(card, "Zu zweit", 1);
+                        Button(card, f.Racing ? "Allein gegen fünf Bots" : "Gegen Bot", 0, 340); Button(card, f.Racing ? "Zu zweit, geteilter Bildschirm" : "Zu zweit", 1, 340);
                         Text(card, "Links / rechts   ·   Figuren tauschen", 17, Gold).style.marginTop = 18;
                     }
                     else Text(card, $"Spieler 2 · {Cross} am zweiten Controller drücken", 21, Paper);
@@ -181,14 +171,15 @@ namespace GSG.ConsoleEdition
                     Foot($"Links / rechts wählen     ·     {Cross} bereit     ·     Options pausieren"); break;
                 case Page.Pause:
                     card = Panel($"Pause   ·   {f.Label(f.Owner)}", 510, 365);
-                    Button(card, "Weiter", 0); Button(card, "Steuerung & Kombos", 1);
+                    Button(card, "Weiter", 0); Button(card, f.Racing ? "Steuerung" : "Steuerung & Kombos", 1);
                     Button(card, "Neu starten", 2); Button(card, "Zur Spielauswahl", 3);
                     Foot(Nav); break;
-                case Page.Help: Help(); break;
+                case Page.Help: if (f.Racing) Keys(); else Help(); break;
                 case Page.Confirm:
                     card = Panel(f.Question, 590, 256);
                     Button(card, "Abbrechen", 0); Button(card, "Ja", 1);
                     Foot(Nav); break;
+                case Page.Result when f.Racing: Standings(); break;
                 case Page.Result:
                     int winner = sim.players.FindIndex(p => p.id == sim.winner);
                     card = Panel(winner < 0 ? "Unentschieden" : $"{f.Label(winner)} gewinnt · {f.Name(winner)}", 800, 346);
@@ -201,12 +192,54 @@ namespace GSG.ConsoleEdition
                     if (f.Device(0) >= 0 || f.Device(1) >= 0) Foot($"{Circle} zur Spielauswahl");
                     break;
                 case Page.Error:
-                    card = Panel("Duell konnte nicht starten", 798, 280);
+                    card = Panel("Spiel konnte nicht starten", 798, 280);
                     var error = Text(card, f.Error, 17, Paper);
                     error.style.width = 740; error.style.whiteSpace = WhiteSpace.Normal;
                     Foot($"{Circle} zur Spielauswahl"); break;
                 case Page.Loading: Panel("Einen Moment …", 460, 140); break;
             }
+        }
+
+        /// <summary>A playable game as a cover: picture, name on a plate, one line about it. The chosen one lies in gold.</summary>
+        void Cover(VisualElement parent, int index)
+        {
+            var (name, hint, _) = ConsoleFlow.Games[index];
+            bool focus = flow.Focus == index;
+            var card = Box(parent, 264, focus ? 236 : 218, focus ? Gold : Stone, 20);
+            card.style.justifyContent = Justify.FlexStart; card.style.alignSelf = Align.Center;
+            Outline(card, focus ? Paper : Palette.WithAlpha(Paper, .3f), focus ? 4 : 2);
+            var art = Box(card, focus ? 256 : 260, focus ? 154 : 138, Ink, 15);
+            art.style.backgroundImage = posters[index]; art.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+            Text(card, name, 27, focus ? Ink : Paper, true).style.marginTop = 7;
+            Text(card, hint, 14, focus ? Ink : Paper).style.marginTop = 2;
+        }
+
+        void Keys()
+        {
+            var card = Panel("Steuerung", 640, 392);
+            foreach (var (label, action) in flow.Target == "kart" ? PadMap.Kart : PadMap.Tricky)
+            {
+                var row = Row(card, 540, 38);
+                Text(row, label, 19, Gold); Text(row, action, 18, Paper);
+            }
+            Foot($"{Circle} zurück");
+        }
+
+        void Standings()
+        {
+            var o = flow.Outcome;
+            var card = Panel(o.title, 800, 416);
+            var body = Text(card, o.text, 17, Paper); body.style.width = 720; body.style.whiteSpace = WhiteSpace.Normal; body.style.marginBottom = 8;
+            foreach (var (rgb, name, value) in o.rows)
+            {
+                var row = Row(card, 520, 29);
+                var left = Box(row, 330, 29, Color.clear); left.style.flexDirection = FlexDirection.Row; left.style.justifyContent = Justify.FlexStart;
+                var dot = Box(left, 16, 16, new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255), 8); dot.style.marginRight = 12; Outline(dot, Ink, 2);
+                Text(left, name, 18, Paper); Text(row, value, 19, Gold, true);
+            }
+            var buttons = Row(card, 640, 62); buttons.style.marginTop = 6;
+            Button(buttons, o.again, 0); Button(buttons, "Zur Spielauswahl", 1);
+            Foot(Nav);
         }
 
         void Seats(VisualElement parent, bool pick)
