@@ -1,4 +1,4 @@
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE || UNITY_EDITOR_WIN
 using System.Collections;
 using System.IO;
 using System.Linq;
@@ -16,6 +16,9 @@ namespace GSG.ConsoleEdition
     {
         readonly ConsoleFlow flow;
         readonly string output = Path.GetFullPath("Pruefung");
+        // Without a graphics card drawing takes most of the time: draw every eighth frame between the shots. The game runs unchanged,
+        // but bodies only deform in drawn frames: draw all of them before a picture.
+        readonly int interval = SystemInfo.graphicsDeviceName.Contains("llvmpipe") ? 8 : 1;
         Gamepad a, b;
         readonly RenderTexture world = new(Screen.width, Screen.height, 24);
         readonly RenderTexture overlay = new(Screen.width, Screen.height, 24);
@@ -30,7 +33,7 @@ namespace GSG.ConsoleEdition
             panel.clearColor = true;
             panel.colorClearValue = Color.clear;
             panel.targetTexture = overlay;
-            Debug.Log($"[Console] Renderziel {world.width}x{world.height}, {SystemInfo.graphicsDeviceType}");
+            Debug.Log($"[Console] Renderziel {world.width}x{world.height}, {SystemInfo.graphicsDeviceType}, {SystemInfo.graphicsDeviceName}");
         }
 
         void RenderWorld() => RenderPipeline.SubmitRenderRequest(Camera.main,
@@ -83,12 +86,14 @@ namespace GSG.ConsoleEdition
             yield return null;
         }
 
-        IEnumerator Shot(string name)
+        IEnumerator Shot(string name, int after = 0)
         {
+            OnDemandRendering.renderFrameInterval = 1;
             yield return null;
             yield return null;
             Capture(name);
             yield return null;
+            OnDemandRendering.renderFrameInterval = after > 0 ? after : interval;
         }
 
         IEnumerator AwaitPage(Page page)
@@ -111,12 +116,19 @@ namespace GSG.ConsoleEdition
             yield return Shot("02-Spiele");
             yield return Tap(a, South);
             yield return Tap(a, DpadDown);
-            yield return Tap(a, DpadLeft);
-            Require(flow.Swap && flow.Two, "Zwei Plätze getauscht");
+            Require(flow.Two, "Zwei Plätze");
             yield return Shot("03-Modus");
             yield return Tap(a, South);
             yield return Tap(a, South);
             Require(flow.Screen == Page.Join && flow.Missing == 1, "Doppelbeitritt abgelehnt");
+            yield return Tap(b, South);
+            yield return AwaitPage(Page.Figures);
+            yield return Read();
+            yield return Shot("03-Figuren");
+            yield return Point(a, 0, ConsoleFlow.Sun);
+            yield return Tap(a, South);
+            Require(flow.Chosen(0) && flow.FigureId(1) != ConsoleFlow.Sun, "Bestätigte Figur vergeben");
+            yield return Point(b, 1, ConsoleFlow.Max);
             yield return Tap(b, South);
             yield return AwaitPage(Page.Duel);
             yield return Shot("04-Wahl");
@@ -155,33 +167,72 @@ namespace GSG.ConsoleEdition
             yield return Tap(a, DpadDown);
             yield return Tap(a, South);
             yield return AwaitPage(Page.Games);
-            foreach (bool duo in new[] { true, false, false })
+            var duels = new System.Collections.Generic.List<(string name, bool duo, bool schatten, string first, string second)> {
+                ("10", true, true, "lab_schmidt_forge", "lab_kroesus"),
+                ("11", false, true, "lab_max_forge", "lab_schmidt_forge"),
+                ("12", false, false, "lab_kroesus", ConsoleFlow.Max)
+            };
+            if (flow.Offered == ConsoleFlow.Figures.Length) duels.Add(("13", true, false, ConsoleFlow.Mili, "lab_max_forge"));
+            foreach (var duel in duels)
             {
                 yield return Tap(a, South);
-                yield return Tap(a, DpadRight);
-                if (duo) yield return Tap(a, DpadDown);
+                if (flow.Two != duel.duo) yield return Tap(a, DpadDown); // the last mode stays selected
                 yield return Tap(a, South);
-                if (duo) yield return Tap(b, South);
+                if (duel.duo) yield return Tap(b, South);
+                yield return AwaitPage(Page.Figures);
+                yield return Point(a, 0, duel.first);
+                yield return Tap(a, South);
+                yield return Point(duel.duo ? b : a, 1, duel.second);
+                yield return Shot(duel.name + "-Figuren");
+                yield return Tap(duel.duo ? b : a, South);
                 yield return AwaitPage(Page.Duel);
-                if (duo) yield return Tap(b, South);
-                if (flow.Swap || duo) yield return Tap(a, DpadRight);
+                if (duel.duo) yield return Tap(b, South);
+                if (duel.schatten) yield return Tap(a, DpadRight);
                 yield return Tap(a, South);
-                yield return Fight(0, duo ? "10" : flow.Swap ? "11" : "12");
-                if (duo)
+                yield return Fight(0, duel.name);
+                if (duel.name == "10")
                 {
                     yield return Tap(a, South);
                     yield return AwaitPage(Page.Duel);
                     yield return Fight(1, "10b");
                 }
+                if (!duel.duo) { yield return Tap(a, East); yield return AwaitPage(Page.Games); continue; }
+                yield return Tap(a, DpadUp);
+                yield return Tap(a, DpadUp);
+                yield return Tap(a, South);
+                yield return AwaitPage(Page.Figures);
+                Require(flow.FigureId(0) == duel.first && flow.Device(1) == b.deviceId, "Figuren ändern");
                 yield return Tap(a, East);
-                yield return AwaitPage(Page.Games);
+                yield return Tap(a, East);
+                Require(flow.Screen == Page.Games && flow.Device(1) < 0, "Zurück gibt P2 frei");
             }
             yield return Tap(a, East);
             yield return Tap(a, DpadDown);
             yield return Tap(a, South);
             yield return Tap(a, DpadDown);
-            Require(flow.Screen == Page.Confirm && flow.Focus == 1, "PASS · sechs Duelle und Rückkehr");
+            Require(flow.Screen == Page.Confirm && flow.Focus == 1, $"PASS · {duels.Count + 3} Duelle und Rückkehr");
             yield return Tap(a, South);
+        }
+
+        /// <summary>Waits until every figure on offer that comes from a file has been read.</summary>
+        IEnumerator Read()
+        {
+            for (int i = 0; i < flow.Offered; i++)
+            {
+                string id = ConsoleFlow.Figures[i].id;
+                if (!LabFigures.Known(id)) continue;
+                GameObject figure = null;
+                bool done = false;
+                LabFigures.Request(id, loaded => { figure = loaded; done = true; });
+                while (!done) yield return null;
+                Require(figure, "Gelesen " + id);
+            }
+        }
+
+        IEnumerator Point(Gamepad pad, int seat, string id)
+        {
+            for (int i = 0; i < flow.Offered && flow.FigureId(seat) != id; i++) yield return Tap(pad, DpadRight);
+            Require(flow.FigureId(seat) == id && !flow.Chosen(seat), $"{flow.Label(seat)} auf {flow.Name(seat)}");
         }
 
         static IEnumerator Stick(Gamepad pad, Vector2 direction, int frames)
@@ -192,16 +243,24 @@ namespace GSG.ConsoleEdition
             yield return null;
         }
 
+        /// <summary>The arena draws one rules step behind, the animator poses after the coroutines: two frames until a step is in the picture.</summary>
+        static IEnumerator Drawn()
+        {
+            yield return null;
+            yield return null;
+        }
+
         IEnumerator Poses(string prefix)
         {
+            OnDemandRendering.renderFrameInterval = 1;
             // Both pads drive the same pose on different rigs. Record at the actual render size.
             InputSystem.QueueStateEvent(a, new GamepadState { leftStick = Vector2.left });
             InputSystem.QueueStateEvent(b, new GamepadState { leftStick = Vector2.right });
             for (int i = 0; i < 20; i++) yield return null;
-            yield return Shot(prefix + "-Distanz");
+            yield return Shot(prefix + "-Distanz", 1);
             InputSystem.QueueStateEvent(a, new GamepadState { leftStick = Vector2.right });
             InputSystem.QueueStateEvent(b, new GamepadState { leftStick = Vector2.left });
-            yield return Shot(prefix + "-Lauf");
+            yield return Shot(prefix + "-Lauf", 1);
             for (int i = 0; i < 8; i++) yield return null;
             InputSystem.QueueStateEvent(a, default(GamepadState));
             InputSystem.QueueStateEvent(b, default(GamepadState));
@@ -227,13 +286,13 @@ namespace GSG.ConsoleEdition
                     var window = Kombat.KombatSim.MoveOf(fighter.act)?.hits?.FirstOrDefault();
                     double age = sim.time - fighter.actAt;
                     Require(window != null && age >= window.from && age <= window.to, $"{fighter.act} nach {age} ms");
-                    yield return null; // include the contact correction from LateUpdate
+                    yield return Drawn();
                     Capture(prefix + (kick ? "-Tritt" : "-Schlag"));
                 }
                 else
                 {
                     for (int i = 0; i < (button == South ? 5 : 3); i++) yield return null;
-                    yield return Shot(prefix + (button == South ? "-Sprung" : button == North ? "-Spezial" : "-Block"));
+                    yield return Shot(prefix + (button == South ? "-Sprung" : button == North ? "-Spezial" : "-Block"), 1);
                 }
                 InputSystem.QueueStateEvent(a, default(GamepadState));
                 InputSystem.QueueStateEvent(b, default(GamepadState));
@@ -247,6 +306,7 @@ namespace GSG.ConsoleEdition
             var sim = flow.Match;
             var player = sim.players[seat];
             var other = sim.players[1-seat];
+            OnDemandRendering.renderFrameInterval = 1;
             for (int i = 0; i < 90 && System.Math.Abs(player.x - other.x) > 1.05; i++)
             {
                 InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = Vector2.right * player.face });
@@ -258,15 +318,15 @@ namespace GSG.ConsoleEdition
             yield return Tap(pad, West);
             for (int i = 0; i < 8 && other.hp == hp; i++) yield return null;
             Require(other.hp < hp, "Nahkampf " + flow.Name(seat));
-            yield return null;
+            yield return Drawn();
             Capture(prefix + "-Kontakt");
         }
 
-        IEnumerator Finish(int seat, Gamepad pad, string prefix)
+        IEnumerator Finish(int seat, Gamepad pad, string prefix, int which)
         {
             var sim = flow.Match;
             var fighter = sim.players[seat];
-            var def = Kombat.KombatSim.Fatalities[fighter.Faction][0];
+            var def = Kombat.KombatSim.Fatalities[fighter.Faction][which];
             Time.captureDeltaTime = .05f;
             yield return Stick(pad, Vector2.zero, 18);
             yield return Shot(prefix + "-Finish");
@@ -282,6 +342,7 @@ namespace GSG.ConsoleEdition
             Require(sim.phase == "fatality", def.name);
             for (int i = 0; i < 56; i++) yield return null;
             yield return Shot(prefix + "-Fatality");
+            if (which == 1) { for (int i = 0; i < 52; i++) yield return null; yield return Shot(prefix + "-Trophaee"); }
             Time.captureDeltaTime = .15f;
         }
 
@@ -292,20 +353,25 @@ namespace GSG.ConsoleEdition
             for (int i = 0; i < 180 && sim.phase != "fight"; i++) yield return null;
             var figures = Object.FindObjectsByType<Figure>();
             Require(sim.phase == "fight" && Object.FindObjectsByType<AudioListener>().Length == 1 &&
-                Enumerable.Range(0, 2).All(i => figures.Any(x => x.animator && x.gameObject.name == "Figur " + flow.FigureId(i))),
+                Enumerable.Range(0, 2).All(i => figures.Any(x => (x.animator || x.legacy) && x.gameObject.name == "Figur " + flow.FigureId(i))),
                 $"{flow.Name(0)} gegen {flow.Name(1)}");
             yield return Shot(prefix + "-Kampf");
-            bool poses = prefix == "07" || prefix == "10";
+            bool poses = prefix is "07" or "10" or "13", nails = prefix is "09" or "13";
             if (poses) yield return Poses(prefix);
             if (flow.Two) yield return Melee(attacker, pad, prefix);
             Time.captureDeltaTime = .15f;
-            bool hit = false, ko = false;
+            bool hit = false, ko = false, meteor = false;
             for (int i = 0; i < 3200 && !sim.done; i++)
             {
                 var state = new GamepadState();
+                bool hammer = !meteor && sim.players[attacker].act == "gMeteor";
+                OnDemandRendering.renderFrameInterval = !hit || hammer || sim.phase == "ko" ? 1 : interval;
                 if (!hit && sim.phase == "fight" && sim.players[1-attacker].stun == "hit")
                 {
+                    Time.captureDeltaTime = .05f;
+                    yield return Drawn();
                     Capture(prefix + "-Treffer");
+                    Time.captureDeltaTime = .15f;
                     hit = true;
                 }
                 if (!ko && sim.phase == "ko" && sim.time - sim.phaseAt >= 500)
@@ -313,13 +379,20 @@ namespace GSG.ConsoleEdition
                     Capture(prefix + "-KO");
                     ko = true;
                 }
-                if (poses && sim.phase == "finish" && sim.phaseAt >= 0)
-                    yield return Finish(attacker, pad, prefix);
+                if ((poses || nails) && sim.phase == "finish" && sim.phaseAt >= 0)
+                    yield return Finish(attacker, pad, prefix, nails ? 1 : 0);
+                if (hammer && sim.time - sim.players[attacker].actAt >= 900)
+                {
+                    Capture(prefix + "-Meteorhammer");
+                    meteor = true;
+                }
                 if (sim.phase == "fight")
                 {
                     var dx = sim.players[1-attacker].x - sim.players[attacker].x;
                     if (System.Math.Abs(dx) > .9) state.leftStick = new Vector2(Mathf.Sign((float)dx), 0);
-                    if (i % 2 == 0) state = state.WithButton(i % 12 == 0 ? North : West);
+                    if (i % 2 == 0 && !meteor && sim.players[attacker].meter >= Kombat.KombatSim.MeterMax)
+                        state = new GamepadState { leftStick = Vector2.up, rightTrigger = 1f };
+                    else if (i % 2 == 0) state = state.WithButton(i % 12 == 0 ? North : West);
                 }
                 InputSystem.QueueStateEvent(pad, state);
                 yield return null;
@@ -339,9 +412,10 @@ namespace GSG.ConsoleEdition
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             yield return null;
             a = InputSystem.AddDevice<Gamepad>();
-            yield return Tap(a, South);
-            yield return Tap(a, South);
-            yield return Tap(a, South);
+            for (int i = 0; i < 3; i++) yield return Tap(a, South);
+            yield return AwaitPage(Page.Figures);
+            yield return Read();
+            for (int i = 0; i < 2; i++) yield return Tap(a, South); // own figure, then the bot's
             yield return AwaitPage(Page.Duel);
             yield return Tap(a, South);
             while (flow.Match.phase != "fight") yield return null;

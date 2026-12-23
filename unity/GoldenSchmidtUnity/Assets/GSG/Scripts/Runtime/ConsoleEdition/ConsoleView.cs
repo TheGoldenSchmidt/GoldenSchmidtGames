@@ -18,7 +18,8 @@ namespace GSG.ConsoleEdition
         static readonly string Cross = PadMap.Label(Key.Cross), Circle = PadMap.Label(Key.Circle);
         static readonly string Nav = $"{Cross} bestätigen     ·     {Circle} zurück";
         ConsoleFlow flow;
-        (Page, int, int, int, bool, bool, int, string, string, int) last;
+        readonly Texture2D[] portraits = ConsoleFlow.Figures.Select(f => Art("portraits/" + f.id)).ToArray();
+        (Page, int, int, int, int, bool, int, string, string, int) last;
         VisualElement stage;
 
         public ConsoleView(VisualElement parent)
@@ -40,7 +41,7 @@ namespace GSG.ConsoleEdition
 
         public void Dispose()
         {
-            foreach (var t in new[] { valley, island, poster }) if (t) UnityEngine.Object.Destroy(t);
+            foreach (var t in portraits.Concat(new[] { valley, island, poster })) if (t) UnityEngine.Object.Destroy(t);
         }
 
         static VisualElement Box(VisualElement parent, float width, float height, Color bg, int radius = 16)
@@ -111,12 +112,13 @@ namespace GSG.ConsoleEdition
             return card;
         }
 
-        public void Render(ConsoleFlow f)
+        public void Render(ConsoleFlow f, RenderTexture[] pictures)
         {
             var sim = f.Match;
             bool select = f.Screen == Page.Duel && sim.phase == "select";
             int time = select ? (int)Math.Ceiling((KombatSim.SelectMs - sim.time + sim.phaseAt) / 1000) : -1;
-            var state = (f.Screen, f.Focus, f.Missing, f.Owner, f.Swap, f.Two, f.HelpSide,
+            var state = (f.Screen, f.Focus, f.Missing, f.Owner,
+                f.FigureIndex(0) + 16 * f.FigureIndex(1) + (f.Chosen(0) ? 256 : 0) + (f.Chosen(1) ? 512 : 0), f.Two, f.HelpSide,
                 select ? sim.players[0].faction : null, select ? sim.players[1].faction : null,
                 select ? time * 4 + (f.Choice(0) == "garde" ? 0 : 1) + (f.Choice(1) == "garde" ? 0 : 2) : -1);
             if (last == state && stage != null) return;
@@ -169,11 +171,11 @@ namespace GSG.ConsoleEdition
                     if (f.Screen == Page.Mode)
                     {
                         Button(card, "Gegen Bot", 0); Button(card, "Zu zweit", 1);
-                        Text(card, "Links / rechts   ·   Figuren tauschen", 17, Gold).style.marginTop = 18;
                     }
                     else Text(card, $"Spieler 2 · {Cross} am zweiten Controller drücken", 21, Paper);
                     Seats(card, false);
                     Foot(f.Screen == Page.Mode ? Nav : $"{Circle} zurück zur Moduswahl"); break;
+                case Page.Figures: Figures(pictures); break;
                 case Page.Duel:
                     card = Panel($"Fraktion wählen   ·   {time} s", 848, 312);
                     Seats(card, true);
@@ -191,9 +193,10 @@ namespace GSG.ConsoleEdition
                     Foot(Nav); break;
                 case Page.Result:
                     int winner = sim.players.FindIndex(p => p.id == sim.winner);
-                    card = Panel(winner < 0 ? "Unentschieden" : $"{f.Label(winner)} gewinnt · {f.Name(winner)}", 800, 346);
+                    card = Panel(winner < 0 ? "Unentschieden" : $"{f.Label(winner)} gewinnt · {f.Name(winner)}", 800, 400);
                     Text(card, $"{f.Name(0)}     {sim.players[0].rounds}  :  {sim.players[1].rounds}     {f.Name(1)}", 23, Paper);
-                    Button(card, "Revanche", 0); Button(card, "Fraktionen ändern", 1); Button(card, "Zur Spielauswahl", 2);
+                    Button(card, "Revanche", 0); Button(card, "Fraktionen ändern", 1);
+                    Button(card, "Figuren ändern", 2); Button(card, "Zur Spielauswahl", 3);
                     Foot(Nav); break;
                 case Page.Missing:
                     card = Panel(f.Device(0) < 0 && f.Device(1) < 0 && f.Two ? "Beide Controller getrennt" : $"{f.Label(f.Missing)} fehlt", 730, 200);
@@ -209,6 +212,68 @@ namespace GSG.ConsoleEdition
             }
         }
 
+        // The fighters stand left and right as in the duel, the choice lies between them.
+        void Figures(RenderTexture[] pictures)
+        {
+            var row = Row(stage, 880, 420);
+            row.style.marginBottom = 34;
+            Fighter(row, 0, pictures);
+            var board = Box(row, 324, 420, Glass, 24);
+            Outline(board, Palette.WithAlpha(Gold, .55f), 2);
+            Text(board, "Figuren wählen", 31, Gold, true).style.marginBottom = 14;
+            for (int first = 0; first < flow.Offered; first += ConsoleFlow.Columns)
+            {
+                var line = Row(board, 300, 128);
+                line.style.justifyContent = Justify.Center;
+                for (int n = first; n < Math.Min(first + ConsoleFlow.Columns, flow.Offered); n++) Portrait(line, n);
+            }
+            Fighter(row, 1, pictures);
+            Foot($"Steuerkreuz wählen     ·     {Nav}");
+        }
+
+        void Portrait(VisualElement line, int figure)
+        {
+            var seats = Enumerable.Range(0, 2).Where(i => flow.FigureIndex(i) == figure).ToArray();
+            var card = Box(line, 92, 112, Ink, 12);
+            card.style.marginLeft = card.style.marginRight = 4;
+            card.style.overflow = Overflow.Hidden;
+            Outline(card, seats.Length == 0 ? Stone : Palette.Player(seats[0]), seats.Length == 0 ? 2 : 4);
+            // Both still on the same figure: each player's colour frames half of it.
+            if (seats.Length == 2) card.style.borderRightColor = card.style.borderBottomColor = Palette.Player(1);
+            if (portraits[figure])
+            {
+                card.style.backgroundImage = portraits[figure];
+                // The app's portraits show the whole figure, only the Sonnenschmied's is a bust. On TV the face has to be readable.
+                bool bust = ConsoleFlow.Figures[figure].id == ConsoleFlow.Sun;
+                card.style.backgroundSize = bust ? new BackgroundSize(BackgroundSizeType.Cover)
+                    : new BackgroundSize(Length.Percent(260), Length.Auto());
+                card.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top, Length.Percent(bust ? 0 : 7));
+            }
+            else
+            {
+                var name = Text(card, ConsoleFlow.Figures[figure].name, 12, Paper);
+                name.style.width = 82; name.style.whiteSpace = WhiteSpace.Normal;
+            }
+            if (seats.Length == 0) return;
+            var tag = Box(card, seats.Length * 38, 21, Ink, 8);
+            tag.style.position = Position.Absolute; tag.style.bottom = 4;
+            Text(tag, string.Join("  ", seats.Select(flow.Label)), 14, Paper, true);
+        }
+
+        void Fighter(VisualElement row, int seat, RenderTexture[] pictures)
+        {
+            bool now = !flow.Chosen(seat) && (flow.Two || flow.Choosing(0) == seat);
+            var side = Box(row, 268, 420, Glass, 24);
+            side.style.justifyContent = Justify.FlexStart;
+            Outline(side, Palette.Player(seat), now ? 4 : 2);
+            var view = Box(side, 260, 320, Color.clear, 20);
+            if (pictures != null) view.style.backgroundImage = Background.FromRenderTexture(pictures[seat]);
+            Text(side, flow.Label(seat), 17, Palette.Player(seat), true).style.marginTop = 2;
+            Text(side, flow.Name(seat), 22, Paper, true);
+            Text(side, flow.Chosen(seat) ? "Bereit" : !now ? "Als Nächstes" : flow.Human(seat) ? "Wählt …" : "Gegner wählen", 16,
+                flow.Chosen(seat) ? Palette.TileSafe : Paper).style.marginTop = 4;
+        }
+
         void Seats(VisualElement parent, bool pick)
         {
             var row = Row(parent, 740, pick ? 174 : 110);
@@ -216,7 +281,7 @@ namespace GSG.ConsoleEdition
             {
                 var side = Box(row, 360, pick ? 150 : 90, Palette.WithAlpha(Ink, .8f));
                 Outline(side, Palette.Player(i), 2);
-                Text(side, flow.Label(i) + "   ·   " + flow.Name(i), 23, Paper, true);
+                Text(side, pick ? flow.Label(i) + "   ·   " + flow.Name(i) : flow.Label(i), 23, Paper, true);
                 if (pick)
                 {
                     bool ready = flow.Match.players[i].faction != "";
@@ -231,23 +296,35 @@ namespace GSG.ConsoleEdition
             }
         }
 
+        VisualElement Line(VisualElement parent, int width, string name, string input)
+        {
+            var line = Row(parent, width, 18);
+            Text(line, name, 14, Paper);
+            Text(line, input, 14, Gold);
+            return line;
+        }
+
         void Help()
         {
             int side = flow.HelpSide;
             string faction = flow.Choice(side);
             var card = Panel(flow.Label(side) + "   ·   " + KombatSim.FactionNames[faction], 852, 424);
-            var cols = Row(card, 802, 317);
-            var left = Box(cols, 330, 317, Color.clear);
-            var right = Box(cols, 452, 317, Color.clear);
-            foreach (var key in PadMap.Buttons) Text(left, key.label + "   " + key.action, 15, Paper);
-            Text(left, "Vor = zum Gegner", 16, Gold).style.marginTop = 12;
-            Text(left, "A = " + PadMap.Label(Key.Square), 16, Gold);
-            Text(right, "Kombos und Spezial", 21, Gold, true);
-            foreach (var move in KombatSim.DirectionalStrings[faction].Concat(KombatSim.Specials[faction]))
-                Text(right, move.name + "   " + move.input.Replace("Spezial", PadMap.Label(Key.Triangle)).Replace("Super", PadMap.Label(Key.R2)), 14, Paper);
+            var cols = Row(card, 796, 344);
+            var left = Box(cols, 316, 344, Color.clear);
+            var right = Box(cols, 440, 344, Color.clear);
+            left.style.justifyContent = right.style.justifyContent = Justify.FlexStart;
+            foreach (var key in PadMap.Buttons) Line(left, 316, key.label, key.action);
+            Text(left, $"Vor = zum Gegner     ·     A = {PadMap.Label(Key.Square)}", 14, Gold).style.marginTop = 8;
+            Text(left, "Fatality bei „FINISH IT!“", 21, Gold, true).style.marginTop = 16;
             string[] dirs = { "", "vor", "zurück", "runter", "hoch" };
-            foreach (var fat in KombatSim.Fatalities[faction]) Text(card, fat.name + " (" + fat.range + ")   " + string.Join(" · ", fat.seq.Select(d => dirs[d])) +
-                " + " + PadMap.Label(fat.button == "a" ? Key.Square : Key.Triangle), 16, Gold);
+            foreach (var fat in KombatSim.Fatalities[faction])
+            {
+                Line(left, 316, fat.name, fat.range).style.marginTop = 6;
+                Line(left, 316, "", string.Join(" · ", fat.seq.Select(d => dirs[d])) + " + " + PadMap.Label(fat.button == "a" ? Key.Square : Key.Triangle));
+            }
+            Text(right, "Kombos und Spezial", 21, Gold, true).style.marginBottom = 4;
+            foreach (var move in KombatSim.DirectionalStrings[faction].Concat(KombatSim.Specials[faction]))
+                Line(right, 440, move.name, move.input.Replace("Spezial", PadMap.Label(Key.Triangle)).Replace("Super", PadMap.Label(Key.R2)));
             Foot("Links / rechts Platz wechseln     ·     Kreis zurück");
         }
     }

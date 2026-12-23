@@ -9,11 +9,11 @@ static void Check(bool value, string what)
     if (!value) throw new Exception(what);
     Console.WriteLine("OK " + what);
 }
-static ConsoleFlow Start(bool duo = true, bool swap = false)
+// Up to the figure choice. P1 stands on Max, the other seat on the Sonnenschmied.
+static ConsoleFlow Choice(bool duo = true, bool admin = false)
 {
-    var f = new ConsoleFlow();
+    var f = new ConsoleFlow(admin);
     f.Press(31, Cross); f.Press(31, Cross);
-    if (swap) f.Press(31, Left);
     if (duo) f.Press(31, Down);
     f.Press(31, Cross);
     if (duo)
@@ -22,6 +22,17 @@ static ConsoleFlow Start(bool duo = true, bool swap = false)
         if (f.Screen != Page.Join || f.Device(1) >= 0) throw new Exception("Doppelbeitritt");
         f.Press(8, Cross);
     }
+    if (f.Screen != Page.Figures || f.FigureId(0) != ConsoleFlow.Max || f.FigureId(1) != ConsoleFlow.Sun) throw new Exception("Figurenwahl");
+    return f;
+}
+static ConsoleFlow Start(bool duo = true, bool swap = false)
+{
+    var f = Choice(duo);
+    int second = duo ? 8 : 31;
+    if (swap) f.Press(31, Right);
+    f.Press(31, Cross);
+    if (swap) while (f.FigureId(1) != ConsoleFlow.Max) f.Press(second, Right);
+    f.Press(second, Cross);
     if (f.TakeRequest() != Request.Start) throw new Exception("Kein Start");
     f.Attach(new KombatSim(new[] { "p0", "p1" }, 45));
     return f;
@@ -112,11 +123,11 @@ foreach (bool swap in new[] { false, true })
     f.Attach(new KombatSim(new[] { "p0", "p1" }, 11));
     Until(f, () => f.Match.phase == "fight");
     Check(f.Match.players.All(p => p.faction == "schatten" && p.rounds == 0) && f.Device(0) == 31 &&
-        f.Device(1) == 8 && f.Swap, "A6/A9 Neustart mit denselben Plätzen, Figuren und Fraktionen");
+        f.Device(1) == 8 && f.FigureId(0) == ConsoleFlow.Sun && f.FigureId(1) == ConsoleFlow.Max, "A6/A9 Neustart mit denselben Plätzen, Figuren und Fraktionen");
     f.Disconnect(31); f.Press(8, Circle); f.Press(8, Circle);
     Check(f.Screen == Page.Missing && f.Frozen, "A7 Abbruch bei fehlendem P1");
     f.Press(7, Cross); f.Press(7, Cross);
-    Check(f.Screen == Page.Duel && f.Device(0) == 7 && f.Device(1) == 8 && f.Swap, "A7/A9 freier Ersatz für P1");
+    Check(f.Screen == Page.Duel && f.Device(0) == 7 && f.Device(1) == 8 && f.FigureId(0) == ConsoleFlow.Sun, "A7/A9 freier Ersatz für P1");
 }
 foreach (int seat in new[] { 0, 1 })
 foreach (bool timeout in new[] { false, true })
@@ -148,10 +159,66 @@ foreach (bool timeout in new[] { false, true })
     var next = new KombatSim(new[] { "p0", "p1" }, 14);
     f.TakeRequest(); f.Attach(next);
     Check(next.players.All(p => p.rounds == 0 && p.faction == s.players[p.slot].faction)
-        && f.Swap && f.Device(1) == 8, "A6/A9 Revanche");
+        && f.FigureId(0) == ConsoleFlow.Sun && f.Device(1) == 8, "A6/A9 Revanche");
     f.Result(); f.Press(31, Down); f.Press(31, Cross); f.TakeRequest();
     f.Attach(new KombatSim(new[] { "p0", "p1" }, 15));
-    Check(f.Match.players.All(p => p.faction == "") && f.Swap, "A6 Fraktionen ändern");
+    Check(f.Match.players.All(p => p.faction == "") && f.FigureId(0) == ConsoleFlow.Sun, "A6 Fraktionen ändern");
+    f.Result(); f.Press(31, Down); f.Press(31, Down); f.Press(31, Cross);
+    Check(f.TakeRequest() == Request.Figures && f.Match == null && !f.Frozen, "A12 Figuren ändern verlässt das Duell");
+    f.AtMenu();
+    Check(f.Screen == Page.Figures && f.Device(1) == 8 && !f.Chosen(0) && !f.Chosen(1) && f.FigureId(0) == ConsoleFlow.Sun, "A12 Figuren ändern behält Plätze und letzte Wahl");
+}
+{
+    // Two players: both cursors move at once, only a confirmed figure is taken.
+    var f = Choice();
+    f.Press(31, Right);
+    Check(f.FigureId(0) == f.FigureId(1) && f.FigureId(0) == ConsoleFlow.Sun, "A12 Zeiger dürfen sich treffen");
+    f.Press(31, Cross);
+    Check(f.Chosen(0) && f.FigureId(1) != ConsoleFlow.Sun && f.Screen == Page.Figures, "A12 bestätigte Figur ist vergeben");
+    f.Press(31, Left); f.Press(31, Cross);
+    Check(f.FigureId(0) == ConsoleFlow.Sun && f.Pending == Request.None, "A12 nach der Bestätigung fest");
+    var seen = Enumerable.Range(0, 12).Select(_ => { f.Press(8, Left); return f.FigureId(1); }).Distinct().ToArray();
+    Check(seen.Length == 4 && !seen.Contains(ConsoleFlow.Sun) && !seen.Contains(ConsoleFlow.Mili)
+        && new[] { "lab_schmidt_forge", "lab_max_forge", "lab_kroesus" }.All(seen.Contains), "A12 übrige Figuren im Kreis, ohne Admin-Figur");
+    f.Press(8, Circle); f.Press(7, Cross);
+    Check(f.Screen == Page.Figures && f.Device(1) == 8, "A12 nur P1 geht zurück, fremdes Pad ohne Wirkung");
+    f.Press(31, Circle);
+    Check(!f.Chosen(0) && f.Screen == Page.Figures, "A12 Wahl zurücknehmen");
+    f.Press(31, Circle);
+    Check(f.Screen == Page.Mode && f.Device(1) < 0 && f.Two, "A12 Rückweg gibt P2 frei");
+    f.Press(31, Up); f.Press(31, Cross); f.Press(8, Cross);
+    Check(f.Screen == Page.Figures && !f.Two && !f.Chosen(0), "A12 früheres P2-Pad steuert allein nicht mit");
+}
+{
+    var f = Choice(false);
+    f.Press(31, Right); f.Press(31, Down);
+    Check(f.FigureId(0) == "lab_kroesus", "A12 Zeile tiefer");
+    f.Press(31, Down); f.Press(31, Right);
+    Check(f.FigureId(0) == ConsoleFlow.Max, "A12 letzte Zeile hält, danach von vorn");
+    f.Press(31, Cross);
+    Check(f.Chosen(0) && f.Choosing(0) == 1, "A12 allein: danach den Gegner wählen");
+    f.Press(31, Circle);
+    Check(!f.Chosen(0) && f.Choosing(0) == 0, "A12 allein: zurück zur eigenen Figur");
+    f.Press(31, Cross); f.Press(31, Left); f.Press(31, Cross); // Max is taken: one step left of the Sonnenschmied is Krösus
+    Check(f.TakeRequest() == Request.Start && f.FigureId(1) == "lab_kroesus" && f.Name(1) == "Krösus", "A12 Bot als Krösus");
+}
+{
+    var f = Choice(true, true);
+    f.Press(8, Left); f.Press(8, Left);
+    Check(f.FigureId(1) == ConsoleFlow.Mili, "A13 Admin-Paket: The Hot Mili für Menschen");
+    f.Press(31, Circle); f.Press(31, Up); f.Press(31, Cross);
+    Check(!f.Two && f.FigureId(1) != ConsoleFlow.Mili, "A13 The Hot Mili nie als Bot, auch nicht aus der letzten Wahl");
+    f.Press(31, Cross);
+    Check(Enumerable.Range(0, 12).All(_ => { f.Press(31, Right); return f.FigureId(1) != ConsoleFlow.Mili && f.FigureId(1) != f.FigureId(0); }), "A13 Gegnerwahl ohne The Hot Mili");
+}
+{
+    var f = Choice();
+    f.Press(31, Cross); f.Disconnect(8);
+    Check(f.Screen == Page.Join && f.Device(1) < 0, "A7 P2 in der Figurenwahl getrennt");
+    f.Press(9, Cross);
+    Check(f.Screen == Page.Figures && f.Device(1) == 9 && !f.Chosen(0), "A7 neuer P2 in der Figurenwahl");
+    f.Disconnect(31); f.Press(9, Cross);
+    Check(f.Screen == Page.Games && f.Device(0) == 9 && f.Device(1) < 0, "A7 P1 getrennt: P2 beginnt als P1 von vorn");
 }
 foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" })
 {

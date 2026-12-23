@@ -1,4 +1,4 @@
-GSG Console Edition 0.1 für Windows x64
+GSG Console Edition 0.2 für Windows x64
 Golden Kombat · privater Spieltest
 
 1. Das ganze ZIP mit „Alle extrahieren“ entpacken. Alle Dateien zusammenlassen.
@@ -8,7 +8,8 @@ Golden Kombat · privater Spieltest
 
 Kreuz bestätigt, Kreis geht zurück. Das erste bestätigende Pad wird P1.
 Steuerkreuz oder linker Stick navigiert. Spielen > Golden Kombat > Gegen Bot oder Zu zweit.
-Links/rechts vertauscht Wikinger Max und TheGoldenSchmidt. Im Modus Zu zweit drückt das zweite Pad Kreuz.
+Im Modus Zu zweit drückt das zweite Pad Kreuz. Danach wählen beide gleichzeitig ihre Figur mit Steuerkreuz und Kreuz.
+Gegen den Bot wählt P1 zuerst die eigene Figur, dann den Gegner. Jede Figur gibt es nur einmal, Kreis nimmt die Wahl zurück.
 Beide Plätze wählen mit links/rechts eine Fraktion und bestätigen mit Kreuz. Nach Ablauf der Frist entscheidet der Zufall.
 
 Steuerkreuz / linker Stick   Bewegen, ducken und Angriffsrichtung
@@ -17,11 +18,11 @@ Dreieck                     Spezial
 Kreuz                       Springen
 Kreis                       Wurf
 R1                          Block halten oder in einer gegnerischen Kombo ausbrechen
-R2                          Super bei voller Leiste
+R2                          Super bei voller Leiste, Goldene Garde mit Stick hoch: Meteorhammer
 Options                     Pause, Steuerung & Kombos, Neustart, Spielauswahl
 
 Zwei Rundensiege entscheiden das Duell. Nach dem letzten K. o. erscheint die Eingabe für den Abschluss.
-Revanche behält Figuren und Fraktionen. Über „Fraktionen ändern“ könnt ihr neu wählen.
+Revanche behält Figuren und Fraktionen. Über „Fraktionen ändern“ und „Figuren ändern“ könnt ihr neu wählen.
 Zurück über Spielauswahl und Kreis zum Startbild, dann Beenden bestätigen. Alt+F4 schließt das Fenster.
 
 Bei Verbindungsabbruch am freien Controller Kreuz drücken und Weiter bestätigen.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -12,11 +13,12 @@ namespace GSG.ConsoleEdition
     public sealed class ConsoleStart : MonoBehaviour
     {
         public static ConsoleStart Current { get; private set; }
-        public readonly ConsoleFlow Flow = new();
+        public ConsoleFlow Flow { get; private set; }
         public VisualElement FightLayer { get; private set; }
         readonly Dictionary<int, PadEdges> edges = new();
         InputAction changes;
         ConsoleView view;
+        ConsoleStage stage;
         PanelSettings panel;
         int changedFrame = -1;
         bool focused = true;
@@ -27,6 +29,7 @@ namespace GSG.ConsoleEdition
             if (Current) { Destroy(gameObject); return; }
             Current = this;
             DontDestroyOnLoad(gameObject);
+            Flow = new ConsoleFlow(LabFigures.Packed(ConsoleFlow.Mili));
             // Handle focus separately. Losing focus must not unpair physically connected pads.
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             Application.targetFrameRate = 60;
@@ -43,6 +46,8 @@ namespace GSG.ConsoleEdition
             FightLayer.StretchToParentSize();
             root.Add(FightLayer);
             view = new ConsoleView(root);
+            // Read the forge figures behind the title, so the choice shows them at once.
+            for (int i = 0; i < Flow.Offered; i++) LabFigures.Preload(ConsoleFlow.Figures[i].id);
             changes = new InputAction("Console", InputActionType.PassThrough);
             foreach (var binding in PadMap.Buttons) changes.AddBinding("<Gamepad>/" + binding.control);
             changes.AddBinding("<Gamepad>/leftStick");
@@ -51,7 +56,7 @@ namespace GSG.ConsoleEdition
             changes.Enable();
             InputSystem.onDeviceChange += DeviceChanged;
             SceneManager.sceneLoaded += Loaded;
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE || UNITY_EDITOR_WIN
             checking = Array.IndexOf(Environment.GetCommandLineArgs(), "-gsgCheck") >= 0;
             if (checking)
             {
@@ -73,6 +78,7 @@ namespace GSG.ConsoleEdition
             SceneManager.sceneLoaded -= Loaded;
             changes?.Dispose();
             view?.Dispose();
+            stage?.Dispose();
             Destroy(panel);
             Freeze(false);
             Cursor.visible = true;
@@ -133,7 +139,8 @@ namespace GSG.ConsoleEdition
             {
                 FightLayer.Clear();
                 Freeze(false);
-                SceneManager.LoadScene(request == Request.Start ? "GoldenKombat" : "ConsoleStart");
+                if (request == Request.Start) StartCoroutine(StartDuel());
+                else SceneManager.LoadScene("ConsoleStart");
             }
             if (!focused && Flow.Screen == Page.Duel) Flow.LostFocus();
             if (Fx.Paused != Flow.Frozen) Freeze(Flow.Frozen);
@@ -141,10 +148,25 @@ namespace GSG.ConsoleEdition
                 Flow.Hold(Flow.Slot(pad.deviceId), Read(pad));
         }
 
+        /// <summary>The arena takes its fighters complete: wait for figures whose file is still being read.</summary>
+        IEnumerator StartDuel()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                if (!LabFigures.Known(Flow.FigureId(i))) continue;
+                bool done = false;
+                LabFigures.Request(Flow.FigureId(i), _ => done = true);
+                while (!done) yield return null;
+            }
+            SceneManager.LoadScene("GoldenKombat");
+        }
+
         void LateUpdate()
         {
+            if (Flow.Screen == Page.Figures) (stage ??= new ConsoleStage()).Show(Flow);
+            else if (stage != null) { stage.Dispose(); stage = null; }
             FightLayer.style.display = Flow.Screen == Page.Duel ? DisplayStyle.Flex : DisplayStyle.None;
-            view.Render(Flow);
+            view.Render(Flow, stage?.Pictures);
         }
     }
 }

@@ -34,7 +34,9 @@ namespace GSG.EditorTools
             var args = Environment.GetCommandLineArgs();
             string output = args[Array.IndexOf(args, "-gsgOutput") + 1];
             bool web = args.Contains("-gsgWebCheck");
-            var target = web ? BuildTarget.WebGL : BuildTarget.StandaloneWindows64;
+            // The Linux player only serves the automatic test (ConsoleCheck) where no Windows PC is at hand.
+            bool linux = args.Contains("-gsgLinuxCheck");
+            var target = web ? BuildTarget.WebGL : linux ? BuildTarget.StandaloneLinux64 : BuildTarget.StandaloneWindows64;
             if (EditorUserBuildSettings.activeBuildTarget != target ||
                 !BuildPipeline.IsBuildTargetSupported(BuildPipeline.GetBuildTargetGroup(target), target))
                 throw new InvalidOperationException("Buildziel fehlt: " + target);
@@ -44,7 +46,7 @@ namespace GSG.EditorTools
             {
                 string prefab = $"Assets/GSG/Resources/GSG/Figures/{id}.prefab";
                 string controller = $"Assets/GSG/Figures/Figur_{id}.controller";
-                var figure = ConsoleAssets.Require(id);
+                var figure = ConsoleAssets.Validate(id, AssetDatabase.LoadAssetAtPath<GameObject>(prefab));
                 var animator = AssetDatabase.LoadAssetAtPath<AnimatorController>(controller);
                 if (!animator || figure.animator.runtimeAnimatorController != animator)
                     throw new InvalidOperationException($"{prefab}: Zuordnung zu {controller} fehlt.");
@@ -59,7 +61,7 @@ namespace GSG.EditorTools
                 : new[] { "Assets/GSG/Scenes/ConsoleStart.unity", "Assets/GSG/Scenes/GoldenKombat.unity" };
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 target = target, scenes = scenes, options = BuildOptions.None,
-                locationPathName = Path.Combine(output, web ? "WebCheck" : "Player/GSGConsole.exe")
+                locationPathName = Path.Combine(output, web ? "WebCheck" : linux ? "Player/GSGConsole.x86_64" : "Player/GSGConsole.exe")
             });
             var summary = report.summary;
             if (summary.result != BuildResult.Succeeded || summary.totalErrors != 0 || summary.platform != target)
