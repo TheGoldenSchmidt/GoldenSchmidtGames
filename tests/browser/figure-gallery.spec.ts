@@ -666,18 +666,40 @@ test("Kampf-Pilot Stufe 6: Spezialangriffe von Golden Kombat gegen den geliehene
   await expect(pilot).toHaveAttribute("data-tier", "6");
   await expect(page.locator(".combat-pilot__clip")).toHaveCount(8);
   await expect(page.getByRole("heading", { name: "Folgen", exact: true })).toHaveCount(0);
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:goldBind$/);
+  // The specials open with their effects and an opponent who answers them; both can be left out.
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:goldBind rig_(jonas|malik):ziel$/);
   await expect(page.getByText("Neu, ohne Vorgänger: nichts zum Vergleichen.")).toBeVisible();
+  await expect(button("Effekte")).toHaveAttribute("aria-pressed", "true");
+  await button("Ziel").tap();
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:goldBind$/);
+  await button("Ziel").tap();
+  // Every effect runs through its whole timeline without an error, and can be switched off.
+  for (const [name, id] of [["Goldbann", "goldBind"], ["Goldstatue", "goldStatue"], ["Goldsturz", "goldDive"], ["Schattenkette", "chainHook"], ["Schattensprung", "portKick"], ["Ausweichschritt", "backStep"], ["Vorstoß", "dashStep"]]) {
+    await button(new RegExp(`^${name}`)).tap();
+    await expect(stage).toHaveAttribute("data-effect", `Effekt ${id}`);
+    await button("Pause").tap();
+    for (const frame of ["6", "9", "15", "20"]) { await slider.fill(frame); await expect(slider).toHaveValue(frame); }
+  }
+  await button(/^Schattenkette/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:chainHook rig_(jonas|malik):ziel$/);
+  await button("Pause").tap();
+  await slider.fill("10");
+  await page.screenshot({ path: info.outputPath("pilot6-kette.png") });
+  await button("Effekte").tap();
+  await expect(button("Effekte")).toHaveAttribute("aria-pressed", "false");
+  await expect(stage).not.toHaveAttribute("data-effect", /./);
+  await button("Effekte").tap();
+  await expect(stage).toHaveAttribute("data-effect", "Effekt chainHook");
   // The clip the game borrows today comes from the stage it belongs to.
   await button(/^Schattenfontäne/).tap();
   await button("Beide").tap();
-  await expect(stage).toHaveAttribute("data-figures", /^(\S+):sunQuake \1:neu:shadowGeyser$/);
+  await expect(stage).toHaveAttribute("data-figures", /^(\S+):sunQuake \1:neu:shadowGeyser rig_(jonas|malik):ziel$/);
   await button("Pause").tap();
   await slider.fill("10");
   await page.screenshot({ path: info.outputPath("pilot6-fontaene.png") });
   await button("Wikinger Max").tap();
   await button(/^Goldsturz/).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:airSlam rig_max:neu:goldDive");
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:airSlam rig_max:neu:goldDive rig_jonas:ziel");
   await button(/^Vorstoß/).tap();
   await expect(stage).toHaveAttribute("data-figures", "rig_max:advance rig_max:neu:dashStep");
   await button("Note 5 von 5").tap();
