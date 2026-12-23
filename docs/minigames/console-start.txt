@@ -25,11 +25,17 @@ Options                     Pause, Steuerung & Kombos, Neustart, Spielauswahl
 Zwei Rundensiege entscheiden das Duell. Nach dem letzten K. o. erscheint die Eingabe für den Abschluss.
 Revanche behält Figuren und Fraktionen. Über „Fraktionen ändern“ könnt ihr neu wählen.
 
-KART ADVENTURE · Allein gegen fünf Bots oder zu zweit im geteilten Bildschirm, drei Runden
+STRECKE WÄHLEN · Beide Rennspiele
+Links/rechts wählt eine der drei Strecken oder die Zufallsstrecke, Kreuz startet.
+Bei der Zufallsstrecke würfelt Quadrat eine neue Nummer. Dreieck stellt sie von Hand ein: links/rechts Stelle, hoch/runter Ziffer.
+Gleiche Nummer heißt gleiche Strecke, auch in der App. „Andere Strecke“ steht im Pausemenü und nach dem Rennen.
+
+KART ADVENTURE · Allein gegen fünf Bots oder zu zweit im geteilten Bildschirm
 Linker Stick                 Lenken
 R2 oder Kreuz                Gas (kurz vor „LOS!“ gedrückt gibt einen Blitzstart)
 L2                          Bremsen, rückwärts
 R1 oder Quadrat              Hüpfen; beim Lenken halten zum Driften, Loslassen zündet den Turbo
+R1 in der Luft               Trick von Schanze und Trommel, die Landung gibt Turbo
 L1 oder Dreieck              Item einsetzen, mit Stick nach hinten rückwärts werfen
 Options                     Pause, Steuerung, Neustart, Spielauswahl
 
