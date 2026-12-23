@@ -11,21 +11,22 @@ namespace GSG.Racing
     /// (100 steps a second); this class feeds it with touch or gamepad, draws it and keeps the best run as ghost.
     /// Partial: world in TrickyGame.World.cs, HUD in TrickyGame.Hud.cs.
     /// </summary>
-    public partial class TrickyGame : MatchGame
+    public partial class TrickyGame : RaceGame
     {
         protected override string GameName => "Tricky Tracks";
         protected override string Kicker => "Unity-Test · Zeitfahren";
         protected override int PlayerCount => 1;
-        protected override string Intro => "Das Auto gibt von selbst Gas. Links lenken, rechts bremsen: Tippst du die Bremse in der Kurve kurz an, driftest du. Lenken steuert den Driftwinkel, Gegenlenken fängt das Auto.";
+        protected override string Intro => "Das Auto gibt von selbst Gas. Links lenken, rechts driften: Tippe die Bremse in der Kurve kurz an und halte mit dem Lenken den Winkel.";
 
-        const string BestKey = "gsg.tricky.goldene-schlucht.";
+        protected override RaceChoice Choice => RaceChoice.Tricky;
+        protected override (string, System.Action)? PauseExtra => ("Strecke wechseln", OtherTrack);
+        string BestKey => "gsg.tricky." + track.id + ".";
         /// <summary>Editor checks: the test driver holds the wheel.</summary>
         [System.NonSerialized] public TrickyDriver autopilot;
         public TrickyRun Run => run;
         ConsoleStart console;
         bool OnTV => console != null;
 
-        RaceTrack track;
         TrickyRun run;
         TrickyRun pace;
         Medals medals;
@@ -33,7 +34,7 @@ namespace GSG.Racing
         ChaseCam chase;
         RaceSound sound;
         List<GhostFrame> ghost;
-        float best, lag, waiting, sinceFinish, air, slideFx;
+        float best, lag, waiting, sinceFinish, air, slideFx, tempo = 1f;
         float[] bestSplits = System.Array.Empty<float>();
         System.Numerics.Vector3 lastPos, lastFwd, lastUp;
         int medalBefore;
@@ -53,8 +54,8 @@ namespace GSG.Racing
 
         protected override void Setup()
         {
-            track = RaceTracks.GoldenCanyon();
-            pace = TrickyDriver.Lap(track);
+            LoadTrack();
+            pace = Choice.Pace();
             medals = new Medals(pace.result);
             run = new TrickyRun(track);
             LoadBest();
@@ -64,7 +65,7 @@ namespace GSG.Racing
             car.Board(seats[0], 0.86f, 0.38f, -0.28f);
             focus = car.transform;
             BuildGhost();
-            chase = ChaseCam.Create();
+            chase = ChaseCam.Create(); chase.seatAt = new Vector3(0f, 1.36f, -0.42f);
             sound = RaceSound.Create(transform, false);
             if (!OnTV) BuildTouch();
             BuildHud(OnTV ? console.FightLayer : hud.Root);
@@ -87,7 +88,8 @@ namespace GSG.Racing
 
         void ResetRun()
         {
-            run.Restart(); Remember(); lag = 0f; sinceFinish = 0f; air = 0f; resultShown = false;
+            run.Restart(); Remember(); lag = 0f; sinceFinish = 0f; air = 0f; tempo = 1f; resultShown = false;
+            Sfx.Instance.Tempo(1f);
             car.ClearMarks();
             chase.Snap();
             ResetHud();
@@ -152,7 +154,9 @@ namespace GSG.Racing
 
         void Advance(float dt)
         {
-            lag += dt;
+            // Slow motion: the clock of the run slows down with the picture, so it costs no time.
+            tempo = Mathf.MoveTowards(tempo, run.Pace, Time.deltaTime * 2.6f);
+            lag += dt * tempo;
             var input = ReadInput();
             while (lag >= TrickyRun.Dt)
             {
@@ -186,8 +190,14 @@ namespace GSG.Racing
                     air = 0f; break;
                 case TrickyEvent.Checkpoint: Split(run.splits.Count - 1); Sfx.Play("chime"); Flash(run.next - 1); break;
                 case TrickyEvent.Fall: Sfx.Play("lose", 0.5f, 1.4f); Say("Abgestürzt", Palette.Warn, 0.6f); break;
-                case TrickyEvent.Respawn: Remember(); lag = 0f; chase.Snap(); car.ClearMarks(); Sfx.Play("blip"); air = 0f; break;
+                case TrickyEvent.Respawn: Remember(); lag = 0f; tempo = 1f; Sfx.Instance.Tempo(1f); chase.Snap(); car.ClearMarks(); Sfx.Play("blip"); air = 0f; break;
                 case TrickyEvent.Finish: Goal(); break;
+                case TrickyEvent.EngineOff: Sfx.Play("lose", 0.6f, 0.8f); Say("Motor aus!", Palette.PartEngine, 1f); foreach (var p in car.pipes) Fx.Dust(p.position, Palette.Stone2, 8); break;
+                case TrickyEvent.EngineOn: Sfx.Play("sting", 0.8f, 1.3f); Say("Motor an!", Palette.TileSafe, 0.8f); chase.Kick(0.5f); Flames(10); break;
+                case TrickyEvent.CockpitOn: Sfx.Play("whoosh", 0.7f, 1.8f); Say("Cockpitsicht", Palette.PartCockpit, 0.8f); break;
+                case TrickyEvent.CockpitOff: Sfx.Play("whoosh", 0.5f, 1.4f); break;
+                case TrickyEvent.SlowOn: Sfx.Play("whoosh", 1f, 0.45f); Sfx.Instance.Tempo(0.72f); Say("Zeitlupe", Palette.PartSlow, 1f); break;
+                case TrickyEvent.SlowOff: Sfx.Instance.Tempo(1f); break;
             }
         }
 
@@ -212,26 +222,29 @@ namespace GSG.Racing
             car.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd, up));
             if (dt <= 0f) return;
             bool live = Live && waiting <= 0f; float slide = c.drifting ? Mathf.Clamp01(c.slip / 0.45f) : 0f, v = c.Speed / TrickyCar.TopSpeed;
+            dt *= live ? tempo : 1f;
             if (!live) { sound.Drive(0f, waiting > 0f, 0f, false, false, dt); car.Animate(0f, 0f, 0f, 0f, dt); car.Burn(0f, Palette.LavaGlow); }
             else
             {
                 if (!b.grounded) air += dt;
                 car.Animate(c.ForwardSpeed, c.drifting ? c.steer * 0.6f - c.driftDir * 0.5f : c.steer, (c.drifting ? c.driftDir * -5f : 0f) - c.steer * 2.5f, b.grounded ? (c.turbo > 0f ? -3f : ReadBrake() ? 2.5f : -0.8f) : 0f, dt);
                 car.Marks(b.grounded && c.drifting && b.spot.ground == Ground.Road);
-                sound.Drive(v, !ReadBrake(), b.grounded ? slide : 0f, !b.grounded, c.turbo > 0f, dt);
+                sound.Drive(v, !ReadBrake(), b.grounded ? slide : 0f, !b.grounded, c.turbo > 0f, dt, run.EngineOff && !run.finished, tempo);
                 car.Burn(c.turbo > 0f ? c.turboPower > 50f ? 1.15f : 0.85f : 0f, c.turboPower > 50f ? Palette.Rune : Palette.Hot);
                 slideFx -= dt;
                 if (slideFx <= 0f && b.grounded)
                 {
                     slideFx = 0.045f;
-                    if (c.drifting) { var smoke = b.spot.ground == Ground.Dirt ? Palette.IslePlank : Palette.WithAlpha(Palette.Paper, 0.75f); Fx.Dust(car.RearLeft, smoke, 1); Fx.Dust(car.RearRight, smoke, 1); }
-                    else if (b.spot.ground == Ground.Dirt && c.Speed > 15f) Fx.Dust(Random.value < 0.5f ? car.RearLeft : car.RearRight, Palette.IslePlank, 1);
+                    if (c.drifting) { var smoke = b.spot.ground == Ground.Dirt ? Dirt : b.spot.ground == Ground.Ice ? Palette.Ice : Palette.WithAlpha(Palette.Paper, 0.75f); Fx.Dust(car.RearLeft, smoke, 1); Fx.Dust(car.RearRight, smoke, 1); }
+                    else if (b.spot.ground == Ground.Dirt && c.Speed > 15f) Fx.Dust(Random.value < 0.5f ? car.RearLeft : car.RearRight, Dirt, 1);
                 }
             }
             if (car.driver) car.driver.Tick(b.vel.U(), dt);
             DrawGhost();
             PulseWorld();
         }
+
+        Color Dirt => track.theme == RaceTracks.FrostWorld ? Palette.FrostSnow : track.theme == RaceTracks.NeonWorld ? Palette.NeonTowerTop : Palette.IslePlank;
 
         bool ReadBrake() => OnTV ? console.Flow.Race[0].brake || console.Flow.Race[0].drift : hud.Held("brake");
 
@@ -256,7 +269,11 @@ namespace GSG.Racing
             }
             // While driving the camera looks where the car goes; a drift therefore shows its side.
             var way = c.Speed > 6f ? Vector3.Slerp(c.fwd.U(), c.body.vel.U().normalized, 0.62f) : c.fwd.U();
-            chase.Follow(car.transform.position, way, car.transform.up, Mathf.Clamp01(c.Speed / 82f), !c.body.grounded, Mathf.Max(dt, 0.0001f));
+            chase.cockpit = run.Cockpit && !run.finished;
+            chase.Follow(car.transform.position, way, car.transform.up, Mathf.Clamp01(c.Speed / 82f), !c.body.grounded, Mathf.Max(dt, 0.0001f), car.transform.forward);
+            // The own head would be in the picture.
+            bool head = chase.Inside < 0.35f;
+            if (car.driver && car.driver.gameObject.activeSelf != head) { car.driver.gameObject.SetActive(head); if (head) car.driver.Loop("drive", 0f); }
         }
 
         // ---- best run and ghost ------------------------------------------------------------------

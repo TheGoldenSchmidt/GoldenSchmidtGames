@@ -83,7 +83,9 @@ namespace GSG.Racing
 
         /// <param name="speed">0 … 1 of the normal top speed (more while boosting).</param>
         /// <param name="slide">0 … 1 how hard the tyres slide.</param>
-        public void Drive(float speed, bool gas, float slide, bool airborne, bool boosting, float dt)
+        /// <param name="dead">The engine is switched off: only wind and tyres are left.</param>
+        /// <param name="tempo">Slow motion lowers every tone.</param>
+        public void Drive(float speed, bool gas, float slide, bool airborne, bool boosting, float dt, bool dead = false, float tempo = 1f)
         {
             // Gears: the pitch climbs, drops at the change and climbs again.
             int gears = kart ? 3 : 5; float g = Mathf.Clamp(speed, 0f, 0.999f) * gears, inGear = g - Mathf.Floor(g);
@@ -91,11 +93,11 @@ namespace GSG.Racing
             if (airborne) want *= 1.22f;
             if (boosting) want *= 1.18f;
             pitch = Mathf.Lerp(pitch, want, 1f - Mathf.Exp(-(want < pitch ? 16f : 7f) * dt));
-            load = Mathf.Lerp(load, gas ? 1f : 0.45f, 1f - Mathf.Exp(-8f * dt));
+            load = Mathf.Lerp(load, dead ? 0f : gas ? 1f : 0.45f, 1f - Mathf.Exp(-8f * dt));
             float gain = (Sfx.SfxOn ? Sfx.SfxGain : 0f) * volume;
-            Set(engine, pitch, gain * (kart ? 0.2f : 0.26f) * load);
-            Set(tyres, 0.85f + 0.3f * speed, gain * 0.24f * slide);
-            Set(wind, 0.7f + 0.9f * speed, gain * 0.5f * speed * speed);
+            Set(engine, pitch * tempo, gain * (kart ? 0.2f : 0.26f) * load);
+            Set(tyres, (0.85f + 0.3f * speed) * tempo, gain * 0.24f * slide);
+            Set(wind, (0.7f + 0.9f * speed) * tempo, gain * (dead ? 0.9f : 0.5f) * speed * speed);
         }
 
         static void Set(AudioSource a, float pitch, float volume)

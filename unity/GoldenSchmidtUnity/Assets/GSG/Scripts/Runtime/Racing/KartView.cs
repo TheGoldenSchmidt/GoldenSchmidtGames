@@ -8,10 +8,10 @@ namespace GSG.Racing
         public readonly RaceVehicle car;
         readonly Kart kart;
         readonly Renderer[] hull;
-        readonly GameObject balloon, crown;
+        readonly GameObject balloon, crown, parasol;
         static Material golden;
         System.Numerics.Vector3 lastPos, lastFwd, lastUp;
-        float sparkIn, trick = 1f, size = 1f, flat = 1f;
+        float sparkIn, trick = 1f, size = 1f, flat = 1f, sail;
         /// <summary>Drawn place without hop and spin: the camera follows this.</summary>
         public Vector3 Base { get; private set; }
 
@@ -28,7 +28,28 @@ namespace GSG.Racing
             var top = new MeshBag();
             top.Prism(Vector3.zero, 0.2f, 0.24f, 0.14f, 8, Palette.Gold); for (int i = 0; i < 4; i++) top.Prism(Quaternion.Euler(0f, i * 90f, 0f) * new Vector3(0f, 0.12f, 0.19f), 0.07f, 0f, 0.18f, 5, Palette.Accent);
             crown = top.Build(car.transform, "Krone", null, false, true); crown.transform.localPosition = new Vector3(0f, 1.95f, -0.2f); crown.SetActive(false);
+            parasol = Parasol(seat.Color); parasol.SetActive(false);
             Remember();
+        }
+
+        /// <summary>Striped sail on two lines, opens over the glider gaps.</summary>
+        GameObject Parasol(Color color)
+        {
+            var bag = new MeshBag(); const int sides = 10, rows = 3; const float r = 1.75f;
+            Vector3 P(int i, int k) { float a = i * Mathf.PI * 2f / sides, w = k / (float)rows * 1.15f; return new Vector3(Mathf.Cos(a) * Mathf.Sin(w) * r, 2.1f + Mathf.Cos(w) * r * 0.72f, Mathf.Sin(a) * Mathf.Sin(w) * r * 0.8f - 0.2f); }
+            for (int i = 0; i < sides; i++)
+                for (int k = 0; k < rows; k++)
+                {
+                    Vector3 a = P(i, k), b = P(i + 1, k), c = P(i + 1, k + 1), d = P(i, k + 1), o = (a + b + c + d) / 4f - new Vector3(0f, 2f, -0.2f); var paint = i % 2 == 0 ? color : Palette.Paper;
+                    if (k == 0) { bag.Tri(a, c, d, o, paint); bag.Tri(a, c, d, -o, paint); } else { bag.Quad(a, b, c, d, o, paint); bag.Quad(a, b, c, d, -o, Color.Lerp(paint, Palette.Ink, 0.2f)); }
+                }
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 to = P(1 + i * 5 / 2, rows), from = new Vector3(Mathf.Sign(to.x) * 0.42f, 0.55f, to.z > 0f ? 0.3f : -0.55f), way = to - from;
+                bag.Box((from + to) / 2f, new Vector3(0.035f, 0.035f, way.magnitude), Palette.Ink, Quaternion.LookRotation(way));
+            }
+            bag.Prism(new Vector3(0f, 2.1f + r * 0.7f, -0.2f), 0.14f, 0f, 0.35f, 6, Palette.Gold);
+            return bag.Build(car.transform, "Gleitschirm", null, true, true);
         }
 
         public void Remember() { lastPos = kart.body.pos; lastFwd = kart.fwd; lastUp = kart.up; }
@@ -50,10 +71,13 @@ namespace GSG.Racing
             car.transform.localScale = new Vector3(size * (1f + (1f - flat) * 0.35f), size * flat, size * (1f + (1f - flat) * 0.35f));
             if (balloon.activeSelf != saved) balloon.SetActive(saved);
             if (crown.activeSelf != leads) crown.SetActive(leads);
+            sail = Mathf.MoveTowards(sail, k.gliding ? 1f : 0f, dt * 5f);
+            if (parasol.activeSelf != sail > 0.02f) parasol.SetActive(sail > 0.02f);
+            if (sail > 0.02f) { float open = Fx.Reduced ? 1f : Ease.OutBack(sail); parasol.transform.localScale = new Vector3(open, 0.4f + 0.6f * sail, open); }
             if (dt <= 0f) return;
             crown.transform.localRotation = Quaternion.Euler(0f, Time.time * 90f, 0f);
             car.Animate(k.speed, k.Drifting ? k.steer * 0.5f - k.drift * 0.35f : k.steer, -k.steer * 4f - k.drift * 5f, k.boost > 0f ? -5f : 0f, dt);
-            bool down = k.body.grounded && k.hop <= 0f;
+            bool down = k.body.grounded && k.hop <= 0f; if (k.cannon > KartSim.CannonWait && Random.value < 0.5f) Fx.Dust(pos, Palette.Paper, 1);
             car.Marks(down && (k.Drifting || k.spin > 0f) && k.body.spot.onRoad);
             bool turbo = k.boost > 0.02f && k.boostSpeed > 28f;
             car.Burn(turbo ? k.boostSpeed > 34f ? 1.25f : 0.95f : 0f, k.boostSpeed > 35.5f ? Palette.DriftSparks[2] : Palette.LavaGlow);

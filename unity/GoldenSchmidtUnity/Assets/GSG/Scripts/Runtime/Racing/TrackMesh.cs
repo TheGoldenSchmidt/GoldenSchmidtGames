@@ -6,7 +6,7 @@ namespace GSG.Racing
     /// <summary>Colours of a race track.</summary>
     public struct TrackLook
     {
-        public Color road, roadAlt, line, curbA, curbB, shoulder, shoulderAlt, dirt, dirtAlt, wall, wallAlt, rail, side, arrow;
+        public Color road, roadAlt, line, curbA, curbB, shoulder, shoulderAlt, dirt, dirtAlt, ice, iceAlt, wall, wallAlt, rail, side, arrow;
         public float wallHeight;
     }
 
@@ -45,15 +45,18 @@ namespace GSG.Racing
             void Strip(float la0, float la1, float lb0, float lb1, Color c, float ha = 0f) =>
                 bag.Quad(pa + ra * la0 + ua * ha, pa + ra * la1 + ua * ha, pb + rb * lb1 + ub * ha, pb + rb * lb0 + ub * ha, ua, ub, c, c);
 
-            bool alt = i / 10 % 2 == 0, dirt = a.ground == Ground.Dirt, bend = Mathf.Abs(a.curve) > 0.007f;
-            var road = dirt ? (alt ? look.dirt : look.dirtAlt) : alt ? look.road : look.roadAlt;
+            bool alt = i / 10 % 2 == 0, dirt = a.ground == Ground.Dirt, ice = a.ground == Ground.Ice, bend = Mathf.Abs(a.curve) > 0.007f;
+            var road = ice ? (alt ? look.ice : look.iceAlt) : dirt ? (alt ? look.dirt : look.dirtAlt) : alt ? look.road : look.roadAlt;
             var kerb = dirt ? look.dirtAlt : bend ? (i / 3 % 2 == 0 ? look.curbA : look.curbB) : look.line;
             float ha = a.half, hb = b.half, ka = bend ? Kerb : 0.3f;
             Strip(-ha, -ha + ka, -hb, -hb + ka, kerb); Strip(ha - ka, ha, hb - ka, hb, kerb);
             // Middle line as short dashes: they rush past and show the speed.
             const float mid = 0.14f;
             Strip(-ha + ka, -mid, -hb + ka, -mid, road); Strip(mid, ha - ka, mid, hb - ka, road);
-            Strip(-mid, mid, -mid, mid, !dirt && i % 14 < 5 ? look.line : road);
+            Strip(-mid, mid, -mid, mid, !dirt && !ice && i % 14 < 5 ? look.line : road);
+            // Polished streaks lie across the ice, so everybody sees it early.
+            if (ice && i / 3 % 3 == 0) Strip(-ha * 0.7f, -ha * 0.2f, -hb * 0.52f, -hb * 0.02f, look.line, 0.02f);
+            if (ice && i / 3 % 4 == 1) Strip(ha * 0.3f, ha * 0.62f, hb * 0.46f, hb * 0.78f, look.line, 0.02f);
             var grass = i / 14 % 2 == 0 ? look.shoulder : look.shoulderAlt;
             if (a.shoulderL > 0.05f || b.shoulderL > 0.05f) Strip(-ha - a.shoulderL, -ha, -hb - b.shoulderL, -hb, grass);
             if (a.shoulderR > 0.05f || b.shoulderR > 0.05f) Strip(ha, ha + a.shoulderR, hb, hb + b.shoulderR, grass);

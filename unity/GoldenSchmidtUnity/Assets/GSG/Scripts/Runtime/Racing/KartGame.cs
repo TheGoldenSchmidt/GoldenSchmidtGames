@@ -9,18 +9,19 @@ namespace GSG.Racing
     /// also for two on a split screen. All rules are in <see cref="KartSim"/>; this class feeds and draws it.
     /// Partial: world in KartGame.World.cs, karts and items in KartGame.Views.cs, HUD in KartGame.Hud.cs.
     /// </summary>
-    public partial class KartGame : MatchGame
+    public partial class KartGame : RaceGame
     {
         protected override string GameName => "Kart Adventure";
+        protected override RaceChoice Choice => RaceChoice.Kart;
+        protected override (string, System.Action)? PauseExtra => null; // „Neu starten“ already leads back to the choice of tracks.
         protected override string Kicker => "Unity-Test · Du gegen 5 Bots";
         protected override int PlayerCount => 6;
-        protected override string Intro => "Das Kart gibt von selbst Gas. Halte „Drift“ in der Kurve: Je länger, desto stärker der Turbo beim Loslassen. Goldwürfel geben Items. Ziehst du den Stick nach unten, wirfst du nach hinten.";
+        protected override string Intro => "Das Kart gibt von selbst Gas. Halte „Drift“ in der Kurve: Je länger, desto stärker der Turbo. Goldwürfel geben Items, Stick nach unten wirft sie nach hinten.";
         protected override string ResultText => ""; // Six rows need the whole panel in landscape.
 
         public KartSim Sim => sim;
         ConsoleStart console;
         bool OnTV => console != null;
-        RaceTrack track;
         KartSim sim;
         RaceInput[] inputs;
         int humans = 1;
@@ -49,7 +50,7 @@ namespace GSG.Racing
 
         protected override void Setup()
         {
-            track = RaceTracks.ForgeIsland();
+            LoadTrack();
             sim = new KartSim(track, PlayerCount, humans, (uint)Random.Range(1, 1 << 24));
             inputs = new RaceInput[humans];
             BuildWorld();
@@ -120,7 +121,7 @@ namespace GSG.Racing
             foreach (var (seat, value) in Ranking()) rows.Add((RaceUi.Rgb(seat.Color), seat.name, value));
             int place = Mathf.Min(sim.karts[0].place, humans > 1 ? sim.karts[1].place : 99);
             var ahead = humans > 1 && sim.karts[1].place < sim.karts[0].place ? seats[1] : seats[0];
-            console.Flow.RaceResult(humans > 1 ? $"{ahead.name} liegt vorn" : place == 1 ? "Gewonnen!" : $"Platz {place}", "Goldschmiede-Eiland · drei Runden", rows.ToArray(), "Revanche");
+            console.Flow.RaceResult(humans > 1 ? $"{ahead.name} liegt vorn" : place == 1 ? "Gewonnen!" : $"Platz {place}", $"{track.name} · {sim.laps} Runden", rows.ToArray(), "Revanche");
         }
 
         bool Finished() { for (int i = 0; i < humans; i++) if (!sim.karts[i].finished) return false; return true; }
@@ -206,6 +207,20 @@ namespace GSG.Racing
                     break;
                 case KartEvent.Lap: if (own) { Sfx.Play("sting", 0.8f); kart.Say(n.value == sim.laps ? "Letzte Runde!" : $"Runde {n.value}", Palette.Accent, 1.4f); } break;
                 case KartEvent.GoldRush: Sfx.Instance.Tempo(1.12f); foreach (var h in huds) h.Rush(); break;
+                case KartEvent.LuckField:
+                    var face = (LuckFace)n.value; var tint = LuckTint(face);
+                    Sound(face == LuckFace.Blank ? "lose" : face == LuckFace.Coins ? "chime" : "sting", 0.7f, face == LuckFace.Blank ? 1.6f : 1.3f); Fx.Sparks(at + Vector3.up * 0.5f, tint, 12);
+                    if (face == LuckFace.Coins) Fx.Shards(at + Vector3.up * 0.6f, Palette.Gold, 8);
+                    kart?.Say(face switch { LuckFace.Turbo => "Turbo!", LuckFace.Coins => "Münzen!", LuckFace.Item => "Item!", _ => "Niete!" }, face == LuckFace.Blank ? Palette.Warn : tint, 0.8f); break;
+                case KartEvent.Bounce: Sound("jump", 0.9f, 0.7f); Sound("thud", 0.7f, 1.4f); Fx.Dust(at, Palette.Paper, 10); Drummed(at); if (own) cams[n.kart].Kick(0.4f); break;
+                case KartEvent.CannonIn: Sound("crack", 0.8f, 0.8f); kart?.Say("Festhalten!", Palette.Accent, 0.5f); break;
+                case KartEvent.CannonOut:
+                    Sound("rumble", 1f, 1.4f); Sound("whoosh", 1f, 0.9f); Fx.Dust(at, Palette.Paper, 26); Fx.Glow(at, Palette.LavaGlow, 14);
+                    if (own) { cams[n.kart].Kick(1f); Fx.Shake(0.6f); } break;
+                case KartEvent.Glide: Sound("whoosh", 0.8f, 1.7f); kart?.Say("Segeln!", Palette.Tile, 0.7f); break;
+                case KartEvent.GlideEnd: Sound("land", 0.8f); Fx.Dust(at, Palette.Paper, 8); break;
+                case KartEvent.MagnetHit: Sound("sizzle", 0.7f, 1.8f); Sound("whoosh", 0.6f, 1.5f); Fx.Glow(at + Vector3.up * 0.4f, Palette.PartMagnet, 14); if (own) { cams[n.kart].Kick(0.5f); kart.Say("Magnet-Turbo!", Palette.Hold, 0.7f); } break;
+                case KartEvent.BarrelHit: Sound("break", 0.9f, 0.8f); Fx.Shards(at + Vector3.up * 0.8f, Palette.IslePlank, 16); break;
                 case KartEvent.Finish:
                     if (!own) break;
                     kart.Say(n.value == 1 ? "Sieg!" : $"Platz {n.value}", n.value <= 3 ? Palette.Accent : Palette.Paper, 2.4f);

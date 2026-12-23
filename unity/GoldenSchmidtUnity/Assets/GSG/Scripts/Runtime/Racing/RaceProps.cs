@@ -95,7 +95,8 @@ namespace GSG.Racing
         }
 
         /// <summary>Raw gold: a few leaning crystals.</summary>
-        public static void Crystal(MeshBag bag, Vector3 at, float size, int seed)
+        public static void Crystal(MeshBag bag, Vector3 at, float size, int seed) => Crystal(bag, at, size, seed, Palette.Gold, Palette.GoldDeep, Palette.Accent);
+        public static void Crystal(MeshBag bag, Vector3 at, float size, int seed, Color light, Color deep, Color tip)
         {
             var random = new System.Random(seed);
             bag.Place(at, seed * 47f, size);
@@ -103,9 +104,51 @@ namespace GSG.Racing
             {
                 float a = i * 72f + (float)random.NextDouble() * 30f, lean = i == 0 ? 4f : 24f + (float)random.NextDouble() * 16f, h = i == 0 ? 2.2f : 0.9f + (float)random.NextDouble() * 0.8f;
                 var rot = Quaternion.Euler(0f, a, 0f) * Quaternion.Euler(lean, 0f, 0f);
-                bag.Prism(rot * new Vector3(0f, -0.2f, 0f), 0.3f, 0.34f, h, 5, i % 2 == 0 ? Palette.Gold : Palette.GoldDeep, Palette.Accent, rot); bag.Prism(rot * new Vector3(0f, h - 0.2f, 0f), 0.34f, 0f, 0.5f, 5, Palette.Accent, null, rot);
+                bag.Prism(rot * new Vector3(0f, -0.2f, 0f), 0.3f, 0.34f, h, 5, i % 2 == 0 ? light : deep, tip, rot); bag.Prism(rot * new Vector3(0f, h - 0.2f, 0f), 0.34f, 0f, 0.5f, 5, tip, null, rot);
             }
             bag.Home();
+        }
+
+        public static void Pine(MeshBag bag, Vector3 at, float size, int seed, Color green, Color snow)
+        {
+            bag.Place(at, seed * 53f, size);
+            bag.Prism(new Vector3(0f, -0.4f, 0f), 0.24f, 0.2f, 1.3f, 5, Palette.IslePlankDeep);
+            for (int i = 0; i < 3; i++) { float r = 1.55f - i * 0.42f, y = 0.8f + i * 1.05f; bag.Prism(new Vector3(0f, y, 0f), r, 0f, 1.75f, 6, i % 2 == 0 ? green : Color.Lerp(green, snow, 0.18f), null, null, i * 0.5f); bag.Prism(new Vector3(0f, y + 0.72f, 0f), r * 0.62f, 0f, 1.12f, 6, snow, null, null, i * 0.5f); }
+            bag.Home();
+        }
+
+        /// <summary>A low-poly cloud out of three flat lumps.</summary>
+        public static void Cloud(MeshBag bag, Vector3 at, float size, int seed)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                float a = seed * 1.7f + i * 2.1f, r = i == 0 ? 0f : 0.62f;
+                bag.Rock(at + new Vector3(Mathf.Cos(a) * r, i == 0 ? 0.1f : -0.06f, Mathf.Sin(a) * r) * size, new Vector3(1.5f, 0.62f, 1.3f) * (size * (i == 0 ? 1f : 0.72f)), Palette.CloudShade, Palette.Cloud, seed * 3 + i);
+            }
+        }
+
+        /// <summary>Airship: ribbed hull, golden nose, gondola, fins and propellers.</summary>
+        public static void Airship(MeshBag bag, Vector3 at, float yaw, float size, Color a, Color b)
+        {
+            bag.Place(at, yaw, size); const int sides = 12;
+            float[] z = { -6f, -4.6f, -2.2f, 0.6f, 3.2f, 5.2f, 6.2f }, r = { 0.25f, 1.25f, 2.1f, 2.35f, 1.9f, 0.95f, 0.1f };
+            for (int k = 0; k + 1 < z.Length; k++)
+                for (int i = 0; i < sides; i++)
+                {
+                    float p = i * Mathf.PI * 2f / sides, q = (i + 1) * Mathf.PI * 2f / sides;
+                    Vector3 P(float w, int j) => new Vector3(Mathf.Cos(w) * r[j], Mathf.Sin(w) * r[j], z[j]);
+                    bag.Quad(P(p, k), P(q, k), P(q, k + 1), P(p, k + 1), new Vector3(Mathf.Cos((p + q) / 2f), Mathf.Sin((p + q) / 2f), 0f), k == 5 ? Palette.Gold : i % 2 == 0 ? a : b);
+                }
+            for (int i = 0; i < 4; i++) { var q = Quaternion.Euler(0f, 0f, 45f + i * 90f); bag.Box(q * new Vector3(0f, 1.5f, -5f), new Vector3(0.12f, 2f, 1.7f), Palette.Gold, q); }
+            bag.Box(new Vector3(0f, -2.75f, 0.4f), new Vector3(1.1f, 0.9f, 3.4f), Palette.IslePlank, null, Palette.IslePlankDeep); bag.Box(new Vector3(0f, -2.5f, 0.4f), new Vector3(1.2f, 0.18f, 3.6f), Palette.Gold);
+            foreach (float s in new[] { -1f, 1f }) { bag.Box(new Vector3(s * 1.1f, -2.6f, -1f), new Vector3(1.2f, 0.12f, 0.2f), Palette.Ink); Propeller(bag, new Vector3(s * 1.7f, -2.6f, -1f), Quaternion.identity, 0.8f); }
+            bag.Home();
+        }
+
+        public static void Propeller(MeshBag bag, Vector3 at, Quaternion rot, float r)
+        {
+            bag.Prism(at - rot * Vector3.forward * 0.3f * r, 0.26f * r, 0.2f * r, 0.7f * r, 7, Palette.Gold, Palette.GoldDeep, rot * Quaternion.Euler(90f, 0f, 0f));
+            for (int i = 0; i < 3; i++) { var q = rot * Quaternion.Euler(0f, 0f, i * 120f) * Quaternion.Euler(0f, 24f, 0f); bag.Box(at + rot * Quaternion.Euler(0f, 0f, i * 120f) * new Vector3(0f, 0.6f * r, -0.36f * r), new Vector3(0.24f, 1f, 0.05f) * r, Palette.Paper, q); }
         }
 
         public static void Palm(MeshBag bag, Vector3 at, float size, int seed)

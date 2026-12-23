@@ -33,6 +33,7 @@ namespace GSG.Racing
             coinViews = new GameObject[track.coins.Count];
             for (int i = 0; i < coinViews.Length; i++) coinViews[i] = Coin(track.On(track.coins[i].s, track.coins[i].lat, 0.55f));
             foreach (var h in track.hammers) hammers.Add((ForgeHammer(h), h, new bool[1]));
+            BuildParts();
         }
 
         // ---- meshes, each made once ---------------------------------------------------------------
@@ -136,6 +137,7 @@ namespace GSG.Racing
                 if (on) coinViews[i].transform.localRotation = Quaternion.Euler(0f, t * 160f + i * 25f, 0f);
             }
             DrawHammers();
+            DrawParts(t, dt);
             DrawShots(t);
             for (int i = 0; i < humans; i++)
             {

@@ -7,14 +7,28 @@ namespace GSG.Racing
         Transform world;
         RaceLand land;
         Material padGlow, forgeGlow;
-        static readonly Vector2 Volcano = new(172f, 52f);
+        /// <summary>Beside the forge on the island; on random tracks it moves out of the way.</summary>
+        Vector2 Volcano = new(172f, 52f);
+        bool Home => track.id == "goldschmiede-eiland";
         const float Sea = -1.4f;
 
-        /// <summary>The forge island: village, forge under the volcano, viaduct, beach and palm grove.</summary>
         void BuildWorld()
         {
-            world = new GameObject("Eiland").transform;
-            land = new RaceLand(track, 6f, 78f, 0f, Shape);
+            world = new GameObject("Welt").transform;
+            var bag = new MeshBag(90f); var lamps = new MeshBag();
+            if (track.theme == RaceTracks.SkyWorld) Skies(bag, lamps); else if (track.theme == RaceTracks.MineWorld) Mine(bag, lamps); else Isle(bag, lamps);
+            TrackParts.Build(track, world);
+            StartLine(bag, lamps);
+            bag.Build(world, "Kulisse");
+            forgeGlow = new Material(Kit.Toon(Palette.LavaGlow, 0f, 0f, Palette.LavaGlow * 1.5f)) { name = "Glut" };
+            lamps.Build(world, "Glut", forgeGlow, false);
+        }
+
+        /// <summary>The forge island: village, forge under the volcano, viaduct, beach and palm grove.</summary>
+        void Isle(MeshBag bag, MeshBag lamps)
+        {
+            if (!Home) { var site = new RaceSite(track); Volcano = new Vector2(site.centre.x + site.reach + 78f, site.centre.z + 20f); }
+            land = new RaceLand(track, 6f, 78f, Home ? 0f : 10f, Shape);
             land.Build(world, "Gelände", Paint);
             TrackMesh.Build(track, new TrackLook
             {
@@ -22,23 +36,18 @@ namespace GSG.Racing
                 dirt = Palette.IslePlank, dirtAlt = Palette.IslePlankDeep, shoulder = Palette.IsleGrass, shoulderAlt = Color.Lerp(Palette.IsleGrass, Palette.IsleGrassDeep, 0.35f),
                 wall = Palette.Paper, wallAlt = Palette.Player(0), rail = Palette.Gold, side = Palette.IsleCliffDeep, arrow = Palette.Accent, wallHeight = 0.8f
             }, world, land.Height);
-            padGlow = TrackMesh.Pads(track, world, Palette.Accent, Palette.BarLow);
             var sea = new Material(Resources.Load<Material>("GSG/Materials/Lava")) { name = "Meer" };
             sea.SetColor("_HotColor", new Color(0.32f, 0.78f, 1f)); sea.SetColor("_CrustColor", Palette.IsleSea.linear); sea.SetFloat("_Scale", 9f); sea.SetVector("_Flow", new Vector4(0.1f, 0.06f, 0f, 0f)); sea.SetFloat("_Contrast", 3.2f);
             var water = new MeshBag(); water.Quad(new Vector3(-700f, Sea, -700f), new Vector3(700f, Sea, -700f), new Vector3(700f, Sea, 700f), new Vector3(-700f, Sea, 700f), Vector3.up, Color.white);
             water.Build(world, "Meer", sea, false);
 
-            var bag = new MeshBag(90f); var lamps = new MeshBag();
-            StartLine(bag, lamps); Village(bag, lamps); Forge(bag, lamps); Greenery(bag);
-            bag.Build(world, "Kulisse");
-            forgeGlow = new Material(Kit.Toon(Palette.LavaGlow, 0f, 0f, Palette.LavaGlow * 1.5f)) { name = "Glut" };
-            lamps.Build(world, "Glut", forgeGlow, false);
+            Village(bag, lamps); Forge(bag, lamps); Greenery(bag);
             Fx.Looping("Funkenflug", world, new Vector3(26f, 1f, 26f), Palette.LavaGlow, 22f, 5f, 5f, 0.5f, true, new Vector3(0.2f, 1f, 0f)).transform.position = new Vector3(Volcano.x, 40f, Volcano.y);
         }
 
         static float Noise(float x, float z, float size, float seed) => Mathf.PerlinNoise(x / size + 100f + seed, z / size + 100f + seed * 3f);
 
-        static float Shape(float road, float away, float x, float z)
+        float Shape(float road, float away, float x, float z)
         {
             float bump = Noise(x, z, 17f, 2f), h = road - 0.6f + (bump - 0.4f) * Mathf.Min(2.4f, away * 0.16f);
             h = Mathf.Lerp(h, -5.5f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(15f, 34f, away + bump * 6f)));
@@ -47,7 +56,7 @@ namespace GSG.Racing
             return Mathf.Max(h, cone);
         }
 
-        static Color Paint(Vector3 p, Vector3 n, float away)
+        Color Paint(Vector3 p, Vector3 n, float away)
         {
             float grain = Noise(p.x, p.z, 9f, 4f);
             if (Vector2.Distance(new Vector2(p.x, p.z), Volcano) < 50f && p.y > 1.5f) return p.y > 31f ? Palette.Hot : Color.Lerp(Palette.IsleCliffDeep, Palette.KombatPlum, 0.35f + 0.4f * Mathf.Round(grain * 3f) / 3f);
@@ -75,7 +84,7 @@ namespace GSG.Racing
             for (int i = 0; i < 26; i++)
             {
                 float s = i * track.Length / 26f; var o = track.At(s);
-                if (o.zone == RaceTracks.Viaduct || (o.zone == RaceTracks.Village && Mathf.Abs(track.Ahead(track.start, s)) < 40f)) continue;
+                if (track.samples[track.Index(s)].bridge || o.ground == Ground.None || Mathf.Abs(track.Ahead(track.start, s)) < 40f) continue;
                 float side = i % 2 == 0 ? 1f : -1f;
                 RaceProps.Flag(bag, o.pos.U() + o.right.U() * (side * (o.half + (side > 0f ? o.shoulderR : o.shoulderL) + 1.2f)) - Vector3.up * 0.4f, Quaternion.LookRotation(o.fwd.U()).eulerAngles.y + 90f, Palette.Players[i % 6]);
             }
@@ -103,7 +112,7 @@ namespace GSG.Racing
             int built = 0;
             for (int i = 0; i < 90 && built < 17; i++)
             {
-                if (!land.Spot(random, 11f, 19f, out var at) || at.y < 0f || at.z > 62f || at.x > 60f) continue;
+                if (!land.Spot(random, 11f, 19f, out var at) || at.y < 0f || (Home && (at.z > 62f || at.x > 60f))) continue;
                 float near = 99f; int best = 0;
                 for (int j = 0; j < track.Count; j += 4) { float d = (track.samples[j].pos.U() - at).sqrMagnitude; if (j == 0 || d < near) { near = d; best = j; } }
                 if (track.samples[best].bridge) continue;
@@ -115,14 +124,7 @@ namespace GSG.Racing
         void Forge(MeshBag bag, MeshBag lamps)
         {
             // Big goldsmith's hall with chimneys and an anvil on the roof, beside the hammer stretch.
-            var o = track.At(track.hammers[0].s + 8f); var at = o.pos.U() - o.right.U() * (o.half + 13f); at.y = o.pos.Y - 1f;
-            float yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(o.right.U(), Vector3.up)).eulerAngles.y;
-            bag.Place(at, yaw); lamps.Place(at, yaw);
-            bag.Box(new Vector3(0f, 0f, 0f), new Vector3(22f, 14f, 12f), Palette.Stone2, null, Palette.Stone); bag.Box(new Vector3(0f, 7.3f, 0f), new Vector3(23f, 0.8f, 13f), Palette.Gold);
-            foreach (float x in new[] { -8f, 8f }) { bag.Prism(new Vector3(x, 7f, -2f), 1.7f, 1.2f, 9f, 8, Palette.TankBrick, Palette.Ink); bag.Prism(new Vector3(x, 15.4f, -2f), 1.5f, 1.6f, 0.9f, 8, Palette.Gold, Palette.Ink); lamps.Prism(new Vector3(x, 16f, -2f), 1f, 0.8f, 0.4f, 8, Color.white); }
-            bag.Box(new Vector3(0f, 8.6f, 1f), new Vector3(4f, 1.6f, 3f), Palette.Ink); bag.Box(new Vector3(0f, 10.1f, 1f), new Vector3(2.4f, 1.6f, 2f), Palette.Gold); bag.Box(new Vector3(0f, 11.5f, 1f), new Vector3(6f, 1.4f, 2.8f), Palette.Gold); bag.Prism(new Vector3(3f, 11.6f, 1f), 0.8f, 0f, 2.6f, 8, Palette.GoldDeep, null, Quaternion.Euler(0f, 0f, -90f));
-            for (int i = -2; i <= 2; i++) { lamps.Box(new Vector3(i * 4.1f, 3.4f, 6.05f), new Vector3(2f, 3.4f, 0.1f), Color.white); bag.Arc(new Vector3(i * 4.1f, 5.1f, 6.05f), Quaternion.identity, 1.2f, 0.25f, 0f, 180f, 6, Palette.Gold); }
-            bag.Home(); lamps.Home();
+            if (Home) Hall(bag, lamps);
             // Lava runs down the volcano.
             for (int k = 0; k < 3; k++)
             {
@@ -138,10 +140,22 @@ namespace GSG.Racing
             for (int i = 0; i < track.Count; i += 18)
             {
                 var q = track.samples[i];
-                if (q.zone != RaceTracks.Forge && q.zone != RaceTracks.Viaduct) continue;
+                if (Home ? q.zone != RaceTracks.Forge && q.zone != RaceTracks.Viaduct : q.bridge || q.ground == Ground.None || i / 18 % 3 != 0) continue;
                 float side = i / 18 % 2 == 0 ? 1f : -1f;
                 RaceProps.Lamp(bag, lamps, q.pos.U() + q.right.U() * (side * (q.half + Mathf.Max(q.shoulderL, q.shoulderR) + 0.2f)), Quaternion.LookRotation(-q.right.U() * side).eulerAngles.y, 4.4f);
             }
+        }
+
+        void Hall(MeshBag bag, MeshBag lamps)
+        {
+            var o = track.At(track.hammers[0].s + 8f); var at = o.pos.U() - o.right.U() * (o.half + 13f); at.y = o.pos.Y - 1f;
+            float yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(o.right.U(), Vector3.up)).eulerAngles.y;
+            bag.Place(at, yaw); lamps.Place(at, yaw);
+            bag.Box(new Vector3(0f, 0f, 0f), new Vector3(22f, 14f, 12f), Palette.Stone2, null, Palette.Stone); bag.Box(new Vector3(0f, 7.3f, 0f), new Vector3(23f, 0.8f, 13f), Palette.Gold);
+            foreach (float x in new[] { -8f, 8f }) { bag.Prism(new Vector3(x, 7f, -2f), 1.7f, 1.2f, 9f, 8, Palette.TankBrick, Palette.Ink); bag.Prism(new Vector3(x, 15.4f, -2f), 1.5f, 1.6f, 0.9f, 8, Palette.Gold, Palette.Ink); lamps.Prism(new Vector3(x, 16f, -2f), 1f, 0.8f, 0.4f, 8, Color.white); }
+            bag.Box(new Vector3(0f, 8.6f, 1f), new Vector3(4f, 1.6f, 3f), Palette.Ink); bag.Box(new Vector3(0f, 10.1f, 1f), new Vector3(2.4f, 1.6f, 2f), Palette.Gold); bag.Box(new Vector3(0f, 11.5f, 1f), new Vector3(6f, 1.4f, 2.8f), Palette.Gold); bag.Prism(new Vector3(3f, 11.6f, 1f), 0.8f, 0f, 2.6f, 8, Palette.GoldDeep, null, Quaternion.Euler(0f, 0f, -90f));
+            for (int i = -2; i <= 2; i++) { lamps.Box(new Vector3(i * 4.1f, 3.4f, 6.05f), new Vector3(2f, 3.4f, 0.1f), Color.white); bag.Arc(new Vector3(i * 4.1f, 5.1f, 6.05f), Quaternion.identity, 1.2f, 0.25f, 0f, 180f, 6, Palette.Gold); }
+            bag.Home(); lamps.Home();
         }
 
         void Greenery(MeshBag bag)
@@ -170,7 +184,7 @@ namespace GSG.Racing
         void PulseWorld(float t)
         {
             float p = Fx.Reduced ? 0.7f : 0.5f + 0.5f * Mathf.Sin(t * 6f);
-            if (padGlow) padGlow.SetColor("_EmissionColor", Palette.Accent * (0.5f + 1.1f * p));
+            if (padGlow) padGlow.SetColor("_EmissionColor", Palette.Rune * (0.5f + 1.1f * p));
             if (forgeGlow) forgeGlow.SetColor("_EmissionColor", Palette.LavaGlow * (1.1f + 0.5f * p));
         }
     }

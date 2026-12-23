@@ -14,7 +14,11 @@ namespace GSG.Racing
         CinemachineCamera cam;
         ParticleSystem streaks;
         Vector3 pos, fwd = Vector3.forward, up = Vector3.up, drop;
-        float offset, zoom, kick, roll;
+        float offset, zoom, kick, roll, inside;
+        /// <summary>The camera sits behind the wheel; <see cref="Inside"/> says how far it has moved in.</summary>
+        public bool cockpit;
+        public float Inside => inside;
+        public Vector3 seatAt = new(0f, 1.18f, 0.1f);
         bool fresh = true;
 
         /// <param name="slot">Player on this screen; each gets a camera, a brain and a Cinemachine channel.</param>
@@ -75,8 +79,9 @@ namespace GSG.Racing
         /// <summary>
         /// Follows one drawn frame. <paramref name="way"/> is the direction of travel, <paramref name="fast"/> 0…1 the speed feeling.
         /// </summary>
-        public void Follow(Vector3 target, Vector3 way, Vector3 surface, float fast, bool airborne, float dt)
+        public void Follow(Vector3 target, Vector3 way, Vector3 surface, float fast, bool airborne, float dt, Vector3? front = null)
         {
+            var nose = front ?? way;
             way = Vector3.ProjectOnPlane(way, surface).normalized;
             if (way.sqrMagnitude < 0.5f) way = Vector3.ProjectOnPlane(fwd, surface).normalized;
             if (fresh) { up = surface; fwd = way; offset = 0f; drop = Vector3.zero; zoom = fast; pos = target; fresh = false; }
@@ -94,7 +99,17 @@ namespace GSG.Racing
             float far = distance + 1.4f * kick;
             transform.position = target - dir * far + up * height;
             transform.rotation = Quaternion.LookRotation(target + dir * ahead + up * aim - transform.position, up) * Quaternion.Euler(0f, 0f, roll);
-            var lens = cam.Lens; lens.FieldOfView = Mathf.Lerp(fov, fovFast, zoom) + 9f * kick; cam.Lens = lens;
+            float wide = Mathf.Lerp(fov, fovFast, zoom) + 9f * kick;
+            inside = Mathf.MoveTowards(inside, cockpit ? 1f : 0f, dt * 3.6f);
+            if (inside > 0f)
+            {
+                // Behind the wheel: fixed to the vehicle, but it still looks a little into the turn.
+                float t = Ease.InOutSine(inside); var hull = Quaternion.LookRotation(nose, surface);
+                var eye = target + hull * seatAt; var view = Quaternion.Slerp(hull, Quaternion.LookRotation(way, surface), 0.55f) * Quaternion.Euler(4f, 0f, 0f);
+                transform.SetPositionAndRotation(Vector3.Lerp(transform.position, eye, t), Quaternion.Slerp(transform.rotation, view, t));
+                wide = Mathf.Lerp(wide, Mathf.Lerp(74f, 92f, zoom) + 6f * kick, t);
+            }
+            var lens = cam.Lens; lens.FieldOfView = wide; cam.Lens = lens;
             var emission = streaks.emission; emission.rateOverTime = Fx.Reduced ? 0f : 130f * Mathf.Clamp01((zoom - 0.62f) / 0.38f + kick * 0.8f);
         }
 
@@ -107,6 +122,7 @@ namespace GSG.Racing
             zoom = Mathf.Lerp(zoom, 0f, 1f - Mathf.Exp(-3f * dt)); kick = 0f; roll = 0f;
             transform.position = target + Quaternion.AngleAxis(180f + 145f * turn, up) * fwd * distance + up * Mathf.Lerp(height, height * 0.62f, turn);
             transform.rotation = Quaternion.LookRotation(target + fwd * (ahead * look) + up * Mathf.Lerp(aim * 0.8f, aim, look) - transform.position);
+            inside = 0f;
             var lens = cam.Lens; lens.FieldOfView = Mathf.Lerp(Mathf.Lerp(fov, fovFast, zoom), fov * 0.86f, turn); cam.Lens = lens;
             var emission = streaks.emission; emission.rateOverTime = 0f;
         }

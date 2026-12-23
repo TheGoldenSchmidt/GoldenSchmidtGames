@@ -13,6 +13,7 @@ namespace GSG.Racing
     public static class TrackGenerator
     {
         public const int Numbers = 100000, Tries = 60;
+        const uint TrickyGame = 0x51F15E5Du, KartGame = 0x2C1B3C6Du;
 
         public struct Result
         {
@@ -38,13 +39,13 @@ namespace GSG.Racing
             for (int i = 0; i < Tries; i++)
             {
                 result.tries = i + 1;
-                var t = TrickyPlan(Dice(number, i, 0x51F15E5Du), out string wrong);
+                var t = TrickyPlan(Dice(number, i, TrickyGame), out string wrong);
                 wrong ??= TrackCheck.Tricky(t, out result.pace, 25f, 54f);
-                if (wrong == null) { result.track = Sign(t, number, Dice(number, 0, 0x51F15E5Du)); return result; }
+                if (wrong == null) { result.track = Sign(t, false, number); return result; }
                 result.rejected.Add(wrong);
             }
             result.fallback = true;
-            result.track = Sign(RaceTracks.Tricky[number % RaceTracks.Tricky.Length](), number, Dice(number, 0, 0x51F15E5Du));
+            result.track = Sign(RaceTracks.Tricky[number % RaceTracks.Tricky.Length](), false, number);
             result.pace = TrickyDriver.Lap(result.track);
             return result;
         }
@@ -55,24 +56,27 @@ namespace GSG.Racing
             for (int i = 0; i < Tries; i++)
             {
                 result.tries = i + 1;
-                var t = KartPlan(Dice(number, i, 0x2C1B3C6Du), out string wrong);
+                var t = KartPlan(Dice(number, i, KartGame), out string wrong);
                 wrong ??= TrackCheck.Kart(t);
-                if (wrong == null) { result.track = Sign(t, number, Dice(number, 0, 0x2C1B3C6Du)); return result; }
+                if (wrong == null) { result.track = Sign(t, true, number); return result; }
                 result.rejected.Add(wrong);
             }
             result.fallback = true;
-            result.track = Sign(RaceTracks.Kart[number % RaceTracks.Kart.Length](), number, Dice(number, 0, 0x2C1B3C6Du));
+            result.track = Sign(RaceTracks.Kart[number % RaceTracks.Kart.Length](), true, number);
             return result;
         }
 
         static readonly string[] First = { "Donner", "Funken", "Drachen", "Adler", "Hammer", "Blitz", "Wolfs", "Gold", "Glut", "Sturm", "Runen", "Raben", "Teufels", "Kristall", "Schatten", "Amboss" };
         static readonly string[] Second = { "schlucht", "grat", "sturz", "kehre", "pass", "klamm", "schleife", "steig", "jagd", "bogen", "wirbel", "rampe" };
 
-        static RaceTrack Sign(RaceTrack t, int number, RaceRandom r)
+        /// <summary>The name of a number is known before its track is built.</summary>
+        public static string Name(bool kart, int number)
         {
-            t.id = "zufall-" + number; t.name = First[r.Range(0, First.Length)] + Second[r.Range(0, Second.Length)];
-            return t;
+            var r = Dice(number, 0, kart ? KartGame : TrickyGame);
+            return First[r.Range(0, First.Length)] + Second[r.Range(0, Second.Length)];
         }
+
+        static RaceTrack Sign(RaceTrack t, bool kart, int number) { t.id = "zufall-" + number; t.name = Name(kart, number); return t; }
 
         static void Shuffle<T>(List<T> list, RaceRandom r) { for (int i = list.Count - 1; i > 0; i--) { int j = r.Range(0, i + 1); (list[i], list[j]) = (list[j], list[i]); } }
 

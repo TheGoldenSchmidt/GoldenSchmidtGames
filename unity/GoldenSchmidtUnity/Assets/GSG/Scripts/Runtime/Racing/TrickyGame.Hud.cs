@@ -8,8 +8,8 @@ namespace GSG.Racing
     {
         static readonly Color[] MedalColors = { Palette.Stone2, Palette.Hex("#c9814a"), Palette.Hex("#cfd8ea"), Palette.Gold, Palette.Rune };
 
-        VisualElement face, speedArc, targetIcon;
-        Label clock, tenths, speed, target;
+        VisualElement face, speedArc, targetIcon, stateBox;
+        Label clock, tenths, speed, target, state;
         RaceUi.Pop note, split;
         float shownSpeed;
 
@@ -44,6 +44,10 @@ namespace GSG.Racing
             speed = RaceUi.Label(speedArc, "0", 28f * k, Palette.Paper, true, TextAnchor.MiddleCenter, 2f);
             RaceUi.Label(speedArc, "km/h", 11f * k, Palette.Paper, false, TextAnchor.MiddleCenter, 1f);
 
+            // What is different right now stays readable as long as it lasts.
+            var ground = RaceUi.Box(face).At(0f, null, 0f, OnTV ? 104f : 68f); ground.style.alignItems = Align.Center;
+            stateBox = RaceUi.Box(ground).Edge(Palette.Ink, 12f * k, 3f).Pad(12f * k, 3f * k); state = RaceUi.Label(stateBox, "", 14f * k, Palette.Ink); stateBox.Show(false);
+
             var middle = RaceUi.Box(face).At(0f, null, 0f); middle.style.top = Length.Percent(27f); middle.style.alignItems = Align.Center;
             note = new RaceUi.Pop(middle, 36f * k, 3f);
             if (OnTV)
@@ -63,7 +67,7 @@ namespace GSG.Racing
             float share = Mathf.Clamp01(shownSpeed / 400f);
             if (share <= 0.01f) return;
             p.lineWidth = 5.5f;
-            p.strokeColor = run != null && run.car.turbo > 0f ? Palette.Rune : share > 0.72f ? Palette.Warn : Palette.Accent;
+            p.strokeColor = run != null && run.EngineOff ? Palette.PartEngine : run != null && run.car.turbo > 0f ? Palette.Rune : share > 0.72f ? Palette.Warn : Palette.Accent;
             p.BeginPath(); p.Arc(c, R, 180f, 180f + 180f * share); p.Stroke();
         }
 
@@ -97,6 +101,9 @@ namespace GSG.Racing
             clock.Set(text[..^3]); tenths.Set(text[^3..]);
             float v = run.car.Speed * 3.6f * 1.2f;
             if (Mathf.Abs(v - shownSpeed) > 0.6f) { shownSpeed = v; speed.Set(Mathf.RoundToInt(v).ToString()); speedArc.MarkDirtyRepaint(); }
+            string now = run.finished ? "" : run.EngineOff ? "Motor aus · rollen lassen" : run.Pace < 1f ? "Zeitlupe" : run.car.body.grounded && (run.car.body.spot.effect & Effect.Magnet) != 0 ? "Magnetbahn" : run.car.body.grounded && run.car.body.spot.ground == Ground.Ice ? "Eis" : "";
+            stateBox.Show(now != "");
+            if (now != "" && state.text != now) { state.text = now; stateBox.style.backgroundColor = run.EngineOff ? Palette.PartEngine : now == "Magnetbahn" ? Palette.Hold : Palette.Ice; }
             note.Tick(Time.unscaledDeltaTime); split.Tick(Time.unscaledDeltaTime);
             if (!OnTV) SetTimer(track.Ahead(track.start, run.car.body.s) / (track.finish - track.start));
         }
@@ -115,7 +122,7 @@ namespace GSG.Racing
             if (OnTV) { console.Flow.RaceResult(heading, body, rows.ConvertAll(r => (RaceUi.Rgb(r.Item1), r.Item2, r.Item3)).ToArray(), "Noch eine Fahrt"); return; }
             phase = Phase.Ended;
             hud.SetControlsVisible(false); hud.ReleaseAll();
-            panel = hud.Panel("Tricky Tracks · " + track.name, $"{heading} {RaceUi.Time(run.result, true)}", record ? "Neue Bestzeit! Ab jetzt fährt dein eigener Geist mit." : $"{RaceUi.Delta(run.result - best)[1..]} s hinter deiner Bestzeit.", new List<(string, Hud.Tone, System.Action)> { ("Noch eine Fahrt", Hud.Tone.Gold, Again) });
+            panel = hud.Panel("Tricky Tracks · " + track.name, $"{heading} {RaceUi.Time(run.result, true)}", record ? "Neue Bestzeit! Ab jetzt fährt dein eigener Geist mit." : $"{RaceUi.Delta(run.result - best)[1..]} s hinter deiner Bestzeit.", new List<(string, Hud.Tone, System.Action)> { ("Andere Strecke", Hud.Tone.Stone, OtherTrack), ("Noch eine Fahrt", Hud.Tone.Gold, Again) });
             foreach (var (color, name, value) in rows) hud.AddRow(panel, color, name, value);
         }
     }

@@ -17,27 +17,35 @@ namespace GSG.Racing
             return m;
         }
 
-        /// <summary>The golden canyon at dusk, grown around the track.</summary>
+        /// <summary>Everything that belongs to the race itself, in the world the track asks for.</summary>
         void BuildWorld()
         {
-            world = new GameObject("Schlucht").transform;
+            world = new GameObject("Welt").transform;
+            var bag = new MeshBag(120f); var lamps = new MeshBag();
+            if (track.theme == RaceTracks.NeonWorld) Neon(bag, lamps); else if (track.theme == RaceTracks.FrostWorld) Frost(bag, lamps); else Canyon(bag, lamps);
+            padGlow = TrackMesh.Pads(track, world, Palette.Accent, Palette.BarLow);
+            TrackParts.Build(track, world);
+            Gates(bag);
+            Arena(bag, lamps);
+            bag.Build(world, "Kulisse");
+            lamps.Build(world, "Lampen", Light(track.theme == RaceTracks.NeonWorld ? Palette.Rune : Palette.LavaGlow, 1.6f), false);
+        }
+
+        /// <summary>The golden canyon at dusk, grown around the track.</summary>
+        void Canyon(MeshBag bag, MeshBag lamps)
+        {
             land = new RaceLand(track, 9f, 120f, 24f, Shape);
             land.Build(world, "Gelände", Paint);
             TrackMesh.Build(track, new TrackLook
             {
                 road = Palette.RaceRoad, roadAlt = Palette.RaceRoadAlt, line = Palette.Paper, curbA = Palette.Pusher, curbB = Palette.Paper,
                 dirt = Palette.CanyonFloor, dirtAlt = Color.Lerp(Palette.CanyonFloor, Palette.CanyonRed, 0.18f), shoulder = Palette.CanyonSand, shoulderAlt = Palette.CanyonFloor,
-                wall = Palette.Wall, wallAlt = Color.Lerp(Palette.Wall, Palette.Night, 0.3f), rail = Palette.Gold, side = Palette.RaceTimber, arrow = Palette.Accent, wallHeight = 1.15f
+                wall = Palette.Wall, wallAlt = Color.Lerp(Palette.Wall, Palette.Night, 0.3f), rail = Palette.Gold, side = Palette.RaceTimber, arrow = Palette.Accent, wallHeight = 1.15f,
+                ice = Palette.Ice, iceAlt = Palette.IceAlt
             }, world, land.Height);
-            padGlow = TrackMesh.Pads(track, world, Palette.Accent, Palette.BarLow);
-            River();
-            var bag = new MeshBag(120f); var lamps = new MeshBag();
-            Gates(bag);
-            Tunnel(bag);
+            River(new Color(3.6f, 2.1f, 0.5f), new Color(0.75f, 0.3f, 0.05f));
+            Tunnel(bag, Palette.CanyonPlum, Palette.CanyonRed, Palette.CanyonOrange, Palette.CanyonCream);
             Props(bag, lamps);
-            Arena(bag, lamps);
-            bag.Build(world, "Kulisse");
-            lamps.Build(world, "Lampen", Light(Palette.LavaGlow, 1.6f), false);
             Fx.Looping("Goldstaub", Camera.main.transform, new Vector3(30f, 16f, 30f), Palette.WithAlpha(Palette.LavaGlow, 0.7f), 14f, 2.4f, 0.8f, 0.12f, true, new Vector3(0.6f, 0.4f, 0f)).transform.localPosition = new Vector3(0f, 0f, 16f);
         }
 
@@ -62,10 +70,10 @@ namespace GSG.Racing
         }
 
         /// <summary>Molten gold runs through the side arms the car jumps over.</summary>
-        void River()
+        void River(Color hot, Color crust)
         {
             var gold = new Material(Resources.Load<Material>("GSG/Materials/Lava")) { name = "Goldfluss" };
-            gold.SetColor("_HotColor", new Color(3.6f, 2.1f, 0.5f)); gold.SetColor("_CrustColor", new Color(0.75f, 0.3f, 0.05f)); gold.SetFloat("_Scale", 7f); gold.SetVector("_Flow", new Vector4(0.25f, 0.1f, 0f, 0f));
+            gold.SetColor("_HotColor", hot); gold.SetColor("_CrustColor", crust); gold.SetFloat("_Scale", 7f); gold.SetVector("_Flow", new Vector4(0.25f, 0.1f, 0f, 0f));
             for (int i = 1; i < track.Count; i++)
             {
                 if (track.samples[i].ground != Ground.None || track.samples[i - 1].ground == Ground.None) continue;
@@ -94,7 +102,7 @@ namespace GSG.Racing
         }
 
         /// <summary>Rock pipe around the dirt stretch with neon rings.</summary>
-        void Tunnel(MeshBag bag)
+        void Tunnel(MeshBag bag, Color inside, Color rock, Color rockAlt, Color rim)
         {
             var pink = new MeshBag(); var cyan = new MeshBag(); int count = 0;
             for (int i = 2; i + 4 < track.Count; i += 4)
@@ -109,12 +117,12 @@ namespace GSG.Racing
                 for (int k = 0; k < sides; k++)
                 {
                     Vector3 pa = P(a, i, k, 0f), pb = P(a, i, k + 1, 0f), pc = P(b, i + 4, k + 1, 0f), pd = P(b, i + 4, k, 0f), mid = (pa + pb + pc + pd) / 4f, core = (a.pos.U() + b.pos.U()) / 2f + Vector3.up * 3f;
-                    bag.Quad(pa, pb, pc, pd, core - mid, (k + i / 4) % 2 == 0 ? Palette.CanyonPlum : Color.Lerp(Palette.CanyonPlum, Palette.Night, 0.35f));
+                    bag.Quad(pa, pb, pc, pd, core - mid, (k + i / 4) % 2 == 0 ? inside : Color.Lerp(inside, Palette.Night, 0.35f));
                     Vector3 oa = P(a, i, k, 2.2f), ob = P(a, i, k + 1, 2.2f), oc = P(b, i + 4, k + 1, 2.2f), od = P(b, i + 4, k, 2.2f);
-                    bag.Quad(oa, ob, oc, od, mid - core, (k + i / 4) % 3 == 0 ? Palette.CanyonRed : Palette.CanyonOrange);
+                    bag.Quad(oa, ob, oc, od, mid - core, (k + i / 4) % 3 == 0 ? rock : rockAlt);
                     bool first = track.samples[Mathf.Max(0, i - 4)].zone != RaceTracks.Tunnel, last = i + 8 >= track.Count || track.samples[i + 8].zone != RaceTracks.Tunnel;
-                    if (first) bag.Quad(pa, pb, ob, oa, -a.fwd.U(), Palette.CanyonCream);
-                    if (last) bag.Quad(pd, pc, oc, od, b.fwd.U(), Palette.CanyonCream);
+                    if (first) bag.Quad(pa, pb, ob, oa, -a.fwd.U(), rim);
+                    if (last) bag.Quad(pd, pc, oc, od, b.fwd.U(), rim);
                 }
                 if (i / 4 % 4 == 0)
                     (count++ % 2 == 0 ? pink : cyan).Arc(a.pos.U() - Vector3.up * 0.4f, Quaternion.LookRotation(a.fwd.U(), a.up.U()), a.half + 0.95f, 0.13f, 4f, 176f, 14, Color.white, null, 5);
