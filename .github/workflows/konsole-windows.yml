@@ -1,0 +1,122 @@
+name: GSG Console (Windows)
+
+# Baut nach jedem gemergten Pull Request, der die Konsole betrifft, das normale Windows-Paket (ohne The Hot Mili).
+# Download: Actions → GSG Console (Windows) → Lauf → Artifacts. Einrichtung: docs/minigames/console-edition.md
+#
+# - Auslöser ist der geschlossene Pull Request, nicht der Push auf main: Render liefert erst aus, wenn alle Prüfungen
+#   des Commits auf main fertig sind. So hängt der Lauf am Aufgabenbranch und hält keine Auslieferung auf.
+# - Das Admin-Paket entsteht hier absichtlich nie: Artefakte eines öffentlichen Repositorys kann jedes GitHub-Konto laden.
+# - Unity braucht UNITY_EMAIL und UNITY_PASSWORD als Repository-Secrets. Fehlen sie, endet der Lauf mit einem Hinweis.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+    paths:
+      - ".github/workflows/konsole-windows.yml"
+      - "docs/minigames/console-start.txt"
+      - "scripts/console-package.py"
+      - "scripts/unity-console-build.mjs"
+      - "public/characters/rig_max.png"
+      - "public/characters/rig_sonnenschmied.png"
+      - "public/characters/lab/lab_kroesus.png"
+      - "public/characters/lab/lab_max_forge.png"
+      - "public/characters/lab/lab_schmidt_forge.png"
+      - "public/models/lab/kroesus.glb"
+      - "public/models/lab/schmidt_forge.glb"
+      - "public/models/lab/wikinger_forge.glb"
+      - "src/assets/expedition/golden-kombat.webp"
+      - "src/assets/expedition/island.webp"
+      - "src/assets/expedition/valley.webp"
+      - "unity/GoldenSchmidtUnity/**"
+      # Nur in anderen Minispielen
+      - "!unity/GoldenSchmidtUnity/Assets/WebGLTemplates/**"
+      - "!unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Bombs/**"
+      - "!unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Lava/**"
+      - "!unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Parcours/**"
+      - "!unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Ring/**"
+      - "!unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/RollItUp/**"
+      - "!unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Snow/**"
+      - "!unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Tanks/**"
+      - "!unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Tower/**"
+  # Von Hand für einen beliebigen Branch.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Ein neuerer Merge ersetzt den noch laufenden Build.
+concurrency:
+  group: konsole-windows-${{ github.event_name }}-${{ github.event.pull_request.merged }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      UNITY_NON_INTERACTIVE: "1"
+    steps:
+      - name: Unity-Zugang vorhanden?
+        id: zugang
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
+            echo "da=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Kein Windows-Paket gebaut: Die Repository-Secrets UNITY_EMAIL und UNITY_PASSWORD fehlen (docs/minigames/console-edition.md)."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.zugang.outputs.da
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        if: steps.zugang.outputs.da
+        with:
+          node-version: 22
+      - uses: Unity-Technologies/setup-unity-cli@v1
+        if: steps.zugang.outputs.da
+      - name: Platz und Systempakete
+        if: steps.zugang.outputs.da
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb python3-pil \
+            libgl1 libglu1-mesa libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libdrm2 libxtst6 libxrandr2 libxcursor1 \
+            libxcomposite1 libxdamage1 libxfixes3 libxi6 libxrender1 libxext6 libsm6 libice6 libxkbcommon0 libpango-1.0-0 \
+            libpangocairo-1.0-0 libcairo2 libgdk-pixbuf-2.0-0 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdbus-1-3 \
+            libnotify4 libsecret-1-0
+      - name: Unity-Editor installieren
+        if: steps.zugang.outputs.da
+        run: |
+          version=$(sed -n 's/^m_EditorVersion: //p' unity/GoldenSchmidtUnity/ProjectSettings/ProjectVersion.txt)
+          unity install "$version" --module windows-mono --no-cm --yes --accept-eula
+          echo "UNITY_EDITOR=$HOME/Unity/Hub/Editor/$version/Editor/Unity" >> "$GITHUB_ENV"
+      - name: Unity Personal aktivieren
+        if: steps.zugang.outputs.da
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          "$(dirname "$UNITY_EDITOR")/Data/Resources/Licensing/Client/Unity.Licensing.Client" \
+            --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" || {
+            echo "::error::Unity Personal wurde nicht aktiviert. Zugang prüfen: Passwort statt Google-Anmeldung, keine Zwei-Faktor-Abfrage (docs/minigames/console-edition.md)."
+            exit 1
+          }
+      - name: Windows-Paket bauen
+        if: steps.zugang.outputs.da
+        run: |
+          xvfb-run -a node scripts/unity-console-build.mjs || {
+            grep -hE "error CS|Exception|Licens|license|Error building" unity/GoldenSchmidtUnity/Builds/Console/win-*/editor.log | sort -u | tail -40
+            exit 1
+          }
+          unzip -q unity/GoldenSchmidtUnity/Builds/Console/win-*/GSGConsole-*-Win64.zip -d paket
+      - uses: actions/upload-artifact@v7
+        if: steps.zugang.outputs.da
+        with:
+          name: GSGConsole-Windows-${{ github.event.pull_request.number && format('PR{0}', github.event.pull_request.number) || github.ref_name == 'main' && 'main' || github.run_number }}
+          path: paket
+          if-no-files-found: error
+          retention-days: 30

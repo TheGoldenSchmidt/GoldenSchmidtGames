@@ -1,4 +1,4 @@
-# GSG Console Edition 0.2 · Golden Kombat
+# GSG Console Edition 0.3 · Golden Kombat
 
 ## Arbeitsplan und Abnahme
 
@@ -10,6 +10,7 @@
 | C3 | TV-Menüs, Kampf-HUD und Wiederaufnahme | Alle fünf Titel gemeinsam sichtbar, vier reine Ankündigungen. V2, Fraktionswahl, Pause, Revanche und Rückweg mit Gamepads bedienbar. |
 | C4 | Regression, Abnahme und Übergabe | Automatisierte Prüfungen und offene Hardwaretests siehe unten. |
 | C5 | Figurenwahl mit fünf Figuren, The Hot Mili nur im Admin-Paket | Sitzungslogik A12/A13 und Duelle im gebauten Player, siehe [Abnahme](#abnahme-von-golden-kombat). |
+| C6 | Tastatur, Vollbild und Fenster, automatischer Windows-Build | A14, zwei Tastaturduelle im gebauten Player, echtes Fenster unter Linux. Der [automatische Build](#automatischer-build-auf-github) wartet auf den Unity-Zugang. |
 
 ## Entscheidungen und Risiken
 
@@ -20,6 +21,8 @@
 - **Schmiede-Figuren** stecken nicht im Unity-Build. Das Paket enthält die Dateien der App unter `StreamingAssets/Console/models/`, `LabFigures` liest sie hinter dem Startbild ein. Das Duell beginnt erst, wenn beide Figuren vollständig sind.
 - **The Hot Mili nur für Admins:** Die Konsole kennt keine Konten. Deshalb fehlen ihre Dateien im normalen Paket ganz, nur `--admin` legt sie bei. Das Admin-Paket nicht weitergeben. Der Bot bekommt sie nie.
 - Figur und Animator vor dem Start streng prüfen, da die mobile Darstellung Ersatzmodelle zulässt. Das gemeinsame Rig, die Clips, Kampfdaten, Trefferberechnung, Arena, Kamera und HUD-Bausteine bleiben im Unity-Projekt. Die Konsolenansicht erhält ein eigenes TV-Panel und nutzt die Inselweltgrafiken der App.
+- **Tastatur** (`KeyMap.cs`): Jede Hälfte ist ein eigenes Gerät mit eigenem Platz. Solange nur eine Hälfte einen Platz hat, spielen alle Tasten für ihn; erst beim Beitritt des zweiten trennen sie sich. Die Tasten sind nach Lage gebunden, ohne Y und Z, damit deutsche und englische Tastaturen gleich funktionieren. Menüs, Hilfe und Fatality-Eingabe nennen die Tasten des jeweiligen Platzes. Die [Startanleitung](console-start.txt) enthält die Belegung.
+- **Fenster** (`ConsoleWindow.cs`): Das Spiel startet im Vollbild, auch wenn Unity sich ein Fenster aus einem früheren Testlauf gemerkt hat. F11 oder Alt+Eingabe wechselt zum frei ziehbaren Fenster, diese Wahl bleibt gespeichert. Startargumente mit `-screen-` gehen vor.
 - Verbindungsabbruch und Fokusverlust müssen auch Auswahl und VS anhalten. Zwei virtuelle Geräte belegen keine USB-/Bluetooth-Erkennung, HDMI-Latenz oder TV-Lesbarkeit.
 - Alle Figuren behalten Helm, Gesicht und Kleidung ihres Modells. Die zusätzlichen Fraktionsaufsätze entfallen auf der Konsole, damit sie sich nicht mit Helm oder Gewand überschneiden. Farben, Symbole und Fraktionsnamen bleiben sichtbar.
 - Die Windows-Standardumwandlung auf CRLF störte drei bytegenaue Vergleiche schon im Ausgangsstand. Nur für diese Dateien legt `.gitattributes` LF fest. Die generierten Daten bleiben gleich.
@@ -40,6 +43,15 @@ Das Paket entsteht auch unter Linux: `unity install-modules --editor-version 600
 
 Die Vorprüfung kontrolliert Dateien, Editorversion und Windows-Modul. Erst der Build prüft Prefabs, Animator-Zustände, Materialien und Knochenpfade im Editor. Er verwendet nur `ConsoleStart` und `GoldenKombat`. Danach kommen Porträts und Figurendateien aus `public/` ins Paket. Der Paketierungsschritt konvertiert die vorhandenen WebP-Grafiken ohne Änderung der Quellen in PNG für den lokalen Player. Die [Startanleitung](console-start.txt) liegt als `START.txt` im ZIP. Reduzierte Bewegung ist über das Startargument `-gsgReduced` verfügbar.
 
+### Automatischer Build auf GitHub
+
+[`konsole-windows.yml`](../../.github/workflows/konsole-windows.yml) baut nach jedem gemergten Pull Request, der die Konsole betrifft, das normale Windows-Paket. Es liegt 30 Tage unter **Actions → GSG Console (Windows) → Lauf → Artifacts**. Mit **Run workflow** startet der Build von Hand, auch für einen Aufgabenbranch.
+
+- **Unity-Zugang:** Der Betreiber hinterlegt `UNITY_EMAIL` und `UNITY_PASSWORD` unter Settings → Secrets and variables → Actions. Ein eigenes kostenloses Unity-Konto nur für den Build verwenden: Wer Schreibzugriff auf das Repository hat, kann Secrets über einen eigenen Workflow auslesen. Das Konto braucht ein Passwort (keine reine Google- oder Apple-Anmeldung) und darf keine Zwei-Faktor-Abfrage haben. Ohne Zugang endet der Lauf grün mit einer Warnung.
+- **Noch nicht belegt** ist die Aktivierung von Unity Personal mit Passwort. Unity dokumentiert für Personal nur die Anmeldung über den Hub; der mitgelieferte Lizenz-Client bietet `--include-personal` an.
+- **Render** wartet auf alle Prüfungen eines Commits auf `main`. Deshalb startet der Build beim geschlossenen Pull Request und nicht beim Push; sein Ergebnis steht am Aufgabenbranch und hält keine Auslieferung auf.
+- **Admin-Paket:** entsteht dort nie, weil Artefakte eines öffentlichen Repositorys jedes GitHub-Konto laden kann. Weiterhin lokal mit `--admin` bauen.
+
 ## Wiederholbare Prüfungen
 
 ```powershell
@@ -56,10 +68,10 @@ Der Editor-Test öffnet die ursprüngliche Szene ohne ConsoleStart, prüft die T
 & $env:UNITY_EDITOR -batchmode -projectPath "$PWD/unity/GoldenSchmidtUnity" -buildTarget Win64 -executeMethod GSG.EditorTools.GSGConsoleRegression.Run -logFile "$PWD/.artifacts/mobile.log" | Out-Host
 ```
 
-Der Player-Test entpackt das ZIP in einen frischen Pfad mit Leerzeichen. Zwei virtuelle Unity-Gamepads liefern Eingaben über das Input System. Der Test beschleunigt die Spielzeit, speichert Kamera und UI-Toolkit-Panel als gemeinsame PNGs und prüft Bildmaße und Inhalt. Die Anzeigefläche eines ausgeblendeten Windows-Fensters bleibt schwarz, daher nutzt der Test eigene Renderziele. Der separate Lauf mit `-Measure` misst Echtzeit zwischen gerenderten Bildern ohne Screenshot-Aufwand. Beide Verfahren erfassen keine Ausgabe am HDMI-Anschluss.
+Der Player-Test entpackt das ZIP in einen frischen Pfad mit Leerzeichen. Zwei virtuelle Unity-Gamepads und danach eine virtuelle Tastatur liefern Eingaben über das Input System. Der Test beschleunigt die Spielzeit, speichert Kamera und UI-Toolkit-Panel als gemeinsame PNGs und prüft Bildmaße und Inhalt. Die Anzeigefläche eines ausgeblendeten Windows-Fensters bleibt schwarz, daher nutzt der Test eigene Renderziele. Der separate Lauf mit `-Measure` misst Echtzeit zwischen gerenderten Bildern ohne Screenshot-Aufwand. Beide Verfahren erfassen keine Ausgabe am HDMI-Anschluss.
 
 ```powershell
-$zip = (Get-ChildItem unity/GoldenSchmidtUnity/Builds/Console/win-*/GSGConsole-0.2-Win64.zip | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+$zip = (Get-ChildItem unity/GoldenSchmidtUnity/Builds/Console/win-*/GSGConsole-0.3-Win64.zip | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
 ./scripts/unity-console-test/Player.ps1 -Zip $zip -Height 1080
 ./scripts/unity-console-test/Player.ps1 -Zip $zip -Height 720 -Reduced
 ./scripts/unity-console-test/Player.ps1 -Zip $zip -Height 1080 -Measure
@@ -68,13 +80,13 @@ $zip = (Get-ChildItem unity/GoldenSchmidtUnity/Builds/Console/win-*/GSGConsole-0
 Ohne Windows-PC läuft derselbe Ablauf mit einem Linux-Player, der nur der Prüfung dient. Ohne Grafikkarte zeichnet er zwischen den Aufnahmen nur jedes achte Bild; Leistung lässt sich so nicht messen.
 
 ```bash
-xvfb-run -a node scripts/unity-console-build.mjs --linux-check          # mit --admin sieben statt sechs Duelle
-xvfb-run -a python3 scripts/unity-console-test/player.py unity/GoldenSchmidtUnity/Builds/Console/linux-…/GSGConsole-0.2-Linux64.zip --height 720 --reduced
+xvfb-run -a node scripts/unity-console-build.mjs --linux-check          # mit --admin neun statt acht Duelle
+xvfb-run -a python3 scripts/unity-console-test/player.py unity/GoldenSchmidtUnity/Builds/Console/linux-…/GSGConsole-0.3-Linux64.zip --height 720 --reduced
 ```
 
 ### Abnahme von Golden Kombat
 
-**Fassung 0.2:** Der Linux-Prüf-Player hat sechs vollständige Duelle im normalen Paket (1280 × 720, reduzierte Bewegung) und sieben im Admin-Paket (1920 × 1080) bestanden. Zwei Soloduelle liefen mit KI, die übrigen ohne KI-Aufruf. Alle wählbaren Figuren haben gekämpft. Die Aufnahmen zeigen Figurenwahl, Bewegung, Block, Schlag, Tritt, Meteorhammer, K. o., alle drei Abschlüsse und das Ergebnis. Das Windows-Paket entsteht aus demselben Quellstand, ist aber noch nicht auf einem PC gestartet worden; zuletzt hat die Fassung 0.1 den Windows-Durchlauf in beiden Auflösungen bestanden. Messwerte und Beobachtungen stehen in der [Übergabe](console-uebergabe.md).
+**Fassung 0.3:** Der Linux-Prüf-Player hat acht vollständige Duelle im normalen Paket bestanden (1280 × 720, reduzierte Bewegung): sechs mit Gamepads und zwei mit der Tastatur. Zwei Soloduelle mit Gamepad liefen mit KI, die Duelle zu zweit ohne KI-Aufruf. Alle wählbaren Figuren haben gekämpft. Die Aufnahmen zeigen Figurenwahl, Bewegung, Block, Schlag, Tritt, Meteorhammer, K. o., alle drei Abschlüsse und das Ergebnis. Das Windows-Paket entsteht aus demselben Quellstand, ist aber noch nicht auf einem PC gestartet worden; zuletzt hat die Fassung 0.1 den Windows-Durchlauf in beiden Auflösungen bestanden. Messwerte und Beobachtungen stehen in der [Übergabe](console-uebergabe.md).
 
 - **A1–A7 und A9** decken Gerätebindung, Richtungen beim Druck, Trigger, Sperren, Fraktionswahl, Timeout, beide Sieger, ungenutzte und erfolgreiche Abschlüsse, Neustart, Fokuswechsel und Rückkehr ab. Nach einem abgebrochenen Ausstieg bestätigt der zuletzt wieder beigetretene Platz die Fortsetzung.
 - **A8** prüft die gemeinsame Simulation über acht vollständige Partien und 86 Szenarien mit 9.262 Schritten. Der PlayMode-Test bestätigt lokalen Touch-Einstieg und Raumansicht. Der separate WebGL-Build mit 16 Szenen hat die Golden-Kombat-Prüfungen im Browserprofil `phone` bestanden.
@@ -82,7 +94,9 @@ xvfb-run -a python3 scripts/unity-console-test/player.py unity/GoldenSchmidtUnit
 
 - **A12 und A13** prüfen die Figurenwahl: gleichzeitige und nacheinander getroffene Wahl, keine doppelte Figur, Zurücknehmen, Figuren ändern, Verbindungsabbruch sowie The Hot Mili nur im Admin-Paket und nie als Bot.
 
-Insgesamt 78 erfolgreiche Prüfungen im separaten .NET-Test.
+- **A14** prüft die Tastatur: allein mit beiden Hälften, zu zweit mit getrennten Hälften, gegen einen Controller, Esc, Übernahme eines getrennten Platzes und die angezeigten Tasten.
+
+Insgesamt 103 erfolgreiche Prüfungen im separaten .NET-Test.
 
 ### Offene Hardwaretests
 

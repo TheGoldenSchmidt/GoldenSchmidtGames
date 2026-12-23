@@ -1,9 +1,9 @@
-GSG Console Edition 0.2 für Windows x64
+GSG Console Edition 0.3 für Windows x64
 Golden Kombat · privater Spieltest
 
 1. Das ganze ZIP mit „Alle extrahieren“ entpacken. Alle Dateien zusammenlassen.
 2. Fernseher über HDMI als Bildschirm auswählen und bei Bedarf den Spielmodus aktivieren.
-3. Einen oder zwei Controller per USB oder über die Windows-Bluetooth-Einstellungen verbinden.
+3. Einen oder zwei Controller per USB oder über die Windows-Bluetooth-Einstellungen verbinden. Ohne Controller reicht die Tastatur.
 4. Im entpackten Ordner GSGConsole die GSGConsole.exe öffnen. Internet ist zum Spielen nicht erforderlich.
 
 Kreuz bestätigt, Kreis geht zurück. Das erste bestätigende Pad wird P1.
@@ -21,6 +21,20 @@ R1                          Block halten oder in einer gegnerischen Kombo ausbre
 R2                          Super bei voller Leiste, Goldene Garde mit Stick hoch: Meteorhammer
 Options                     Pause, Steuerung & Kombos, Neustart, Spielauswahl
 
+Tastatur: Allein gelten beide Hälften. Zu zweit spielt P1 links und P2 rechts, P2 tritt mit Enter bei.
+
+                            Links (P1)     Rechts (P2)
+Bewegen und Menüs           W A S D        Pfeiltasten
+Springen, bestätigen        Leertaste      Enter
+Angriff                     F              J
+Spezial                     G              K
+Wurf                        H              L
+Block halten, ausbrechen    R              U
+Super                       T              I
+Pause, zurück               Esc            Esc
+
+Ein Controller und die Tastatur können auch gegeneinander spielen.
+
 Zwei Rundensiege entscheiden das Duell. Nach dem letzten K. o. erscheint die Eingabe für den Abschluss.
 Revanche behält Figuren und Fraktionen. Über „Fraktionen ändern“ und „Figuren ändern“ könnt ihr neu wählen.
 Zurück über Spielauswahl und Kreis zum Startbild, dann Beenden bestätigen. Alt+F4 schließt das Fenster.
@@ -29,6 +43,7 @@ Bei Verbindungsabbruch am freien Controller Kreuz drücken und Weiter bestätige
 Bei Verlust von P1 kann P2 mit Kreis zur Spielauswahl zurückkehren.
 Bei Doppelbelegung Controller-Mapper beenden und die Windows-Geräte prüfen.
 Reagiert kein Pad, die Verbindung in Windows prüfen und das Spiel wieder in den Vordergrund holen.
-Alt+Eingabe wechselt zwischen Fenster und Vollbild. Für weniger Bewegung mit -gsgReduced starten.
+Das Spiel startet im Vollbild. F11 oder Alt+Eingabe wechselt zum Fenster und zurück, das Fenster lässt sich ziehen und maximieren.
+Für weniger Bewegung mit -gsgReduced starten.
 Wenn das Spiel auf dem falschen Bildschirm erscheint, das Fenster mit Windows+Umschalt+Pfeiltaste verschieben.
 Fehlende DLL oder Daten? ZIP erneut vollständig in einen leeren Ordner entpacken.

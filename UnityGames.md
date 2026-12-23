@@ -119,9 +119,9 @@ Im Training übernehmen beide Unity-Szenen die lokalen Schritte direkt. Pause un
 
 ### GSG Console Edition für Windows
 
-Die [lokale Testversion von Golden Kombat](docs/minigames/console-edition.md) verwendet dasselbe Projekt und dieselbe Kampfsimulation. Nur der Einstieg über `ConsoleStart` aktiviert Gamepads und TV-Menüs. Die Smartphone-Vorgaben für die App und die WebGL-Szenenliste bleiben bestehen. Der Windows-Build landet unter `Builds/Console/` und wird weder nach `public/` kopiert noch eingecheckt.
+Die [lokale Testversion von Golden Kombat](docs/minigames/console-edition.md) verwendet dasselbe Projekt und dieselbe Kampfsimulation. Nur der Einstieg über `ConsoleStart` aktiviert Gamepads, Tastatur und TV-Menüs. Die Smartphone-Vorgaben für die App und die WebGL-Szenenliste bleiben bestehen. Der Windows-Build landet unter `Builds/Console/` und wird weder nach `public/` kopiert noch eingecheckt. Nach gemergten Konsolen-Änderungen baut [GitHub Actions](docs/minigames/console-edition.md#automatischer-build-auf-github) das Paket, sobald der Unity-Zugang hinterlegt ist.
 
-Zur Wahl stehen fünf Figuren; die drei Schmiede-Figuren liest `LabFigures` aus dem Paket, The Hot Mili liegt nur im Admin-Paket (`--admin`). Mit virtuellen Gamepads sind beide Pakete als Linux-Prüf-Player durchgespielt. Das Windows-Paket 0.2, echte Controller und die HDMI-Ausgabe am TV noch prüfen. [Übergabe für Claude und nächste Schritte](docs/minigames/console-uebergabe.md).
+Zur Wahl stehen fünf Figuren; die drei Schmiede-Figuren liest `LabFigures` aus dem Paket, The Hot Mili liegt nur im Admin-Paket (`--admin`). Mit virtuellen Gamepads und Tastatur sind beide Pakete als Linux-Prüf-Player durchgespielt. Das Windows-Paket 0.3, echte Controller und die HDMI-Ausgabe am TV noch prüfen. [Übergabe für Claude und nächste Schritte](docs/minigames/console-uebergabe.md).
 
 ### Sonnenschmied in den gemeinsamen Build aufnehmen
 

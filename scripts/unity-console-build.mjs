@@ -79,7 +79,7 @@ else {
     mkdirSync(dirname(copy), { recursive: true });
     copyFileSync(resolve("public", source), copy);
   }
-  const name = `GSGConsole-0.2${admin ? "-Admin" : ""}-${linuxPlayer ? "Linux64" : "Win64"}`;
+  const name = `GSGConsole-0.3${admin ? "-Admin" : ""}-${linuxPlayer ? "Linux64" : "Win64"}`;
   if (windows) run("powershell.exe", ["-NoProfile", "-File", resolve("scripts/console-package.ps1"), "-Player", player, "-Name", name]);
   else run("python3", [resolve("scripts/console-package.py"), player, name]);
 }
