@@ -72,7 +72,7 @@ Der entpackte Windows-Player hat jeweils sechs vollständige Duelle in 1920 × 1
 
 - **Ablauf:** Beide beginnen mit der Streckenwahl: drei feste Strecken und eine Zufallsstrecke (Quadrat würfelt, Dreieck stellt die Nummer ein). Kart Adventure fragt danach nach „Allein gegen fünf Bots“ oder „Zu zweit“ (geteilter Bildschirm, vier Bots). Tricky Tracks startet direkt und fährt gegen die eigene Bestzeit. „Andere Strecke“ in Pause und Ergebnis behält Plätze und Modus. Menüs, Pause, Steuerungsseite, Ergebnis, Revanche und Rückweg nutzt der vorhandene Konsolenablauf (`ConsoleFlow`, `ConsoleView`); `ConsoleStart` reicht nur `RacePad`-Eingaben weiter.
 - **Figuren:** wie in Golden Kombat Wikinger Max und TheGoldenSchmidt, tauschbar vor dem Kart-Rennen. Allein fährt die nicht gewählte Figur als Bot mit.
-- **Geprüft:** Eingabe, Menüwege, Pause bei Verbindungsverlust und Neustart im .NET-Test. Im Editor bei 1920 × 1080 mit zwei virtuellen Gamepads: Menüs, Einzelrennen, geteilter Bildschirm, Pause, Steuerung, Ergebnis und Revanche sowie eine Fahrt in Tricky Tracks.
+- **Geprüft:** Eingabe, Menüwege, Pause bei Verbindungsverlust und Neustart im .NET-Test. Im Editor bei 1920 × 1080 mit zwei virtuellen Gamepads: Menüs, Streckenwahl samt Zufallsstrecke, Einzelrennen, geteilter Bildschirm, Pause, Steuerung, Ergebnis, Revanche und „Andere Strecke“ sowie Fahrten in Tricky Tracks.
 - **Offen:** Der Windows-Player mit allen vier Szenen ist gebaut, aber noch nicht gestartet. `ConsoleCheck.cs` fährt darin nur Golden Kombat; Rennen von Hand prüfen.
 
 ### Offene Hardwaretests
