@@ -245,9 +245,8 @@ namespace GSG.ConsoleEdition
             Text(right, "Kombos und Spezial", 21, Gold, true);
             foreach (var move in KombatSim.DirectionalStrings[faction].Concat(KombatSim.Specials[faction]))
                 Text(right, move.name + "   " + move.input.Replace("Spezial", PadMap.Label(Key.Triangle)).Replace("Super", PadMap.Label(Key.R2)), 14, Paper);
-            var fat = KombatSim.Fatalities[faction];
             string[] dirs = { "", "vor", "zurück", "runter", "hoch" };
-            Text(card, fat.name + " (" + fat.range + ")   " + string.Join(" · ", fat.seq.Select(d => dirs[d])) +
+            foreach (var fat in KombatSim.Fatalities[faction]) Text(card, fat.name + " (" + fat.range + ")   " + string.Join(" · ", fat.seq.Select(d => dirs[d])) +
                 " + " + PadMap.Label(fat.button == "a" ? Key.Square : Key.Triangle), 16, Gold);
             Foot("Links / rechts Platz wechseln     ·     Kreis zurück");
         }

@@ -22,7 +22,9 @@ export const FL = {
   /** Dive: a long flat lunge in facing direction (over two-tile gaps), then a moment on the belly. */
   diveMs: 480, diveSpeed: 6.6, proneMs: 450, diveCooldown: 3500,
   /** Coyote time: a jump this soon after falling through a hole (not into the lava) still takes off from the floor above. */
-  coyoteMs: 120
+  coyoteMs: 120,
+  /** Foothold: a runner in motion is still carried by a tile its centre misses by at most this much (its body is `radius` wide). */
+  foothold: .15, footholdSpeed: 1
 } as const;
 export interface Runner {
   id: string; x: number; y: number;
@@ -98,7 +100,21 @@ function lava(s: MatchState<LavaGame>, r: Runner) {
   Object.assign(r, { vx: 0, vy: 0, slideUntil: 0, shoveUntil: 0, diveUntil: 0, proneUntil: 0, airUntil: 0, dropUntil: 0, alive: false, outAt: s.time });
   emit(s, "out", by.length > 1 ? "Reingeschubst!" : "In die Lava!", by);
 }
-const outside = (r: Runner) => r.x < 0 || r.y < 0 || r.x > FL.cols || r.y > FL.rows;
+/**
+ * Tile that carries a grounded runner: the one under its centre or, over a hole, the nearest standing one
+ * within `foothold` of it (jumps landing a hair short, the last step off an edge). It cracks like any
+ * trodden tile. Not while standing still (no resting on seams) and not while sliding after a shove.
+ */
+function carrier(s: MatchState<LavaGame>, r: Runner) {
+  const g = s.game, own = index(r.x, r.y, r.floor), standing = (i: number) => g.tiles[i] === "1" || g.tiles[i] === "2";
+  if (standing(own) || s.time < r.slideUntil || Math.hypot(r.vx, r.vy) < FL.footholdSpeed) return own;
+  const fx = r.x - Math.floor(r.x), fy = r.y - Math.floor(r.y);
+  const near = ([[fx, -1, 0], [1 - fx, 1, 0], [fy, 0, -1], [1 - fy, 0, 1]] as const)
+    .filter(([gap, dx, dy]) => gap <= FL.foothold && !outside({ x: r.x + dx, y: r.y + dy }) && standing(index(r.x + dx, r.y + dy, r.floor)))
+    .sort((a, b) => a[0] - b[0])[0];
+  return near ? index(r.x + near[1], r.y + near[2], r.floor) : own;
+}
+const outside = (r: Pick<Runner, "x" | "y">) => r.x < 0 || r.y < 0 || r.x > FL.cols || r.y > FL.rows;
 
 export const floorIsLava: MatchModule<LavaGame> = {
   id: "lava",
@@ -176,7 +192,7 @@ export const floorIsLava: MatchModule<LavaGame> = {
       if (!grounded(s, r) || !r.alive) continue;
       // Off the edge: straight down past every floor into the lava.
       if (outside(r)) { lava(s, r); continue; }
-      const i = index(r.x, r.y, r.floor), tile = g.tiles[i];
+      const i = carrier(s, r), tile = g.tiles[i];
       if (tile === "1") { if (s.time >= r.invulnUntil) { setTile(g, i, "2"); g.timers[i] = s.time + FL.crackMs; } }
       else if ((tile === "0" || tile === "3") && s.time >= r.invulnUntil) {
         if (r.floor >= FL.floors - 1) lava(s, r);

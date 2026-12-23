@@ -64,6 +64,8 @@ body:has(.combat-pilot) { padding:0; }
 .combat-pilot .combat-pilot__play { width:54px; }
 
 .combat-pilot .combat-pilot__cameras { grid-template-columns:repeat(4,minmax(0,1fr)); }
+/* All stages in one row: on the phone the panel below the stage shows little, a wrapped stage stays out of sight. */
+.combat-pilot .combat-pilot__tiers { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .combat-pilot .figure-styles + h3 { margin-top:12px; }
 .combat-pilot .figure-combat .combat-pilot__clip, .combat-pilot__combos .combat-pilot__clip { grid-template-areas:"name name" "code time" "status status"; }
 .combat-pilot__clip em { grid-area:status; justify-self:start; color:var(--quiet); font:500 .68rem/1.3 var(--iw-font-ui); font-style:normal; }

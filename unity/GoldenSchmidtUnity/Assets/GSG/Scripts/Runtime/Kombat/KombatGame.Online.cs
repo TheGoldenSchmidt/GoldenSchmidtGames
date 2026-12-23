@@ -29,13 +29,15 @@ namespace GSG.Kombat
         [Serializable] class Snap
         {
             public double time, phaseAt, roundStart; public int round, nextId; public bool training, done, decided, flawless;
-            public string phase, roundWinner, roundEnd, winner, loser, finisher;
+            public string phase, roundWinner, roundEnd, winner, loser, finisher, fatality;
             public SnapFighter[] fighters; public SnapShot[] shots; public OnlineEvent[] events;
         }
 
         class Tap { public float at; public string kind; public int value, number; public double x, y; public bool ha, hb; }
 
         readonly List<(float at, KombatInput input)> inputLog = new();
+        /// <summary>The last stick direction, so a tap just after letting go still carries it (as the app's kombatPackets).</summary>
+        readonly CombatKit.AimMemory aim = new();
         readonly List<Tap> taps = new();
         int sentA, sentB, sentN, baseA = -1, baseB, baseN, lastEvent = -1;
         /// <summary>Seconds a snapshot lags behind this device's input (measured from tap to the room counting it).</summary>
@@ -49,6 +51,7 @@ namespace GSG.Kombat
             float now = Time.unscaledTime;
             inputLog.Add((now, input));
             while (inputLog.Count > 0 && now - inputLog[0].at > 2f) inputLog.RemoveAt(0);
+            aim.Track(input.x, input.y, now * 1000.0);
             MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, input.hb);
             if (me >= 0) sim.inputs[me] = input;
             if (hud.Pressed("a")) Send("a", 0, input);
@@ -59,15 +62,21 @@ namespace GSG.Kombat
             if (hud.Pressed("th")) Send("n", KombatSim.CmdThrow, input);
         }
 
-        /// <summary>A tap to the room (after the current stick, which the rules read at the tap) and at once to the prediction.</summary>
+        /// <summary>A tap to the room (after the current stick, which the rules read at the tap) and at once to the prediction.
+        /// The app gives a tap without direction the one let go just before; the prediction does the same.</summary>
         void Send(string kind, int value, KombatInput input)
         {
             MatchBridge.Input((float)input.x, (float)input.y, 0f, 0f, input.ha, input.hb, now: true);
             if (kind == "n") MatchBridge.Command(value); else MatchBridge.Press(kind);
             if (training) return;
+            var (x, y) = aim.AtTap(input.x, input.y, Time.unscaledTime * 1000.0);
             int number = kind == "a" ? ++sentA : kind == "b" ? ++sentB : ++sentN;
-            taps.Add(new Tap { at = Time.unscaledTime, kind = kind, value = value, number = number, x = input.x, y = input.y, ha = input.ha, hb = input.hb });
-            if (me >= 0) sim.Press(me, kind, value);
+            taps.Add(new Tap { at = Time.unscaledTime, kind = kind, value = value, number = number, x = x, y = y, ha = input.ha, hb = input.hb });
+            if (me < 0) return;
+            var held = sim.inputs[me];
+            sim.inputs[me] = new KombatInput { x = x, y = y, ha = input.ha, hb = input.hb };
+            sim.Press(me, kind, value);
+            sim.inputs[me] = held;
         }
 
         KombatInput InputAt(float at)
@@ -116,7 +125,7 @@ namespace GSG.Kombat
                 // Keep the picture continuous: the difference fades out (not across new rounds or teleports).
                 v.offset = !training && built && jump.magnitude < 1.5f ? jump : Vector2.zero;
                 if (nextStep && elapsed == 0 && b.x == v.curX && b.y == v.curY) continue;
-                bool blend = nextStep && !(b.act == "sSchritt" && b.fired)
+                bool blend = nextStep && !((b.act == "sSchritt" || b.act == "sPort") && b.fired)
                     && CombatKit.TrainingBlend(elapsed, KombatSim.StepMs, b.x - v.curX, b.y - v.curY);
                 v.prevX = blend ? v.curX : b.x; v.prevY = blend ? v.curY : b.y;
                 v.curX = b.x; v.curY = b.y;
@@ -166,7 +175,7 @@ namespace GSG.Kombat
             sim.shots = (snap.shots ?? new SnapShot[0]).Select(s => new KombatShot { id = s.id, kind = s.kind, owner = s.owner, x = s.x, y = s.y, vx = s.vx, born = s.born }).ToList();
             sim.time = snap.time; sim.phase = snap.phase ?? "select"; sim.phaseAt = snap.phaseAt; sim.round = snap.round; sim.roundStart = snap.roundStart;
             sim.roundWinner = snap.roundWinner ?? ""; sim.roundEnd = Opt(snap.roundEnd); sim.flawless = snap.flawless;
-            sim.nextId = snap.nextId; sim.winner = Opt(snap.winner); sim.loser = Opt(snap.loser); sim.finisher = snap.finisher ?? "";
+            sim.nextId = snap.nextId; sim.winner = Opt(snap.winner); sim.loser = Opt(snap.loser); sim.finisher = snap.finisher ?? ""; sim.fatality = Opt(snap.fatality);
             sim.decided = snap.decided; sim.done = snap.done;
             sim.events.Clear();
         }

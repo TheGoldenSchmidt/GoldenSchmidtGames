@@ -1,5 +1,5 @@
 import { PRACTICE_STATIONS } from "../../shared/matches/proberaumCourse";
-import { PRACTICE_LOOPS, practiceShotsFor } from "../matches/practiceAnimations";
+import { PRACTICE_LOOPS, PRACTICE_SHOTS } from "../matches/practiceAnimations";
 import * as T from "three";
 import { blinkOpen, blinkWarn, boxAt, course, gooAt, routeAt, routeFace, routeStretch, sweeperAngle, windState, type Box, type Look } from "../../shared/matches/parcoursCourses";
 import { turnPoint } from "../../shared/matches/parcoursFrame";
@@ -275,7 +275,7 @@ export function createParcoursWorld(host: HTMLElement, read: () => MatchWorldFra
       v.pose = r.pose;
       if(c.practice && p.id===f.viewer && f.local.practiceLoop!==undefined){
         loop(v,PRACTICE_LOOPS[f.local.practiceLoop]?.clip??"idle");
-        if(f.local.practiceShotSeq && f.local.practiceShotSeq!==lastPreview){lastPreview=f.local.practiceShotSeq;v.fig.play(practiceShotsFor(f.characters[p.id])[f.local.practiceShot]?.clip??"cheer");}
+        if(f.local.practiceShotSeq && f.local.practiceShotSeq!==lastPreview){lastPreview=f.local.practiceShotSeq;v.fig.play(PRACTICE_SHOTS[f.local.practiceShot]?.clip??"cheer");}
       }
       else if (r.pose === "done") loop(v, "dance");
       else if (r.pose === "climb") loop(v, "climb", .67 / (PC.climbMs / 1000) * .9);

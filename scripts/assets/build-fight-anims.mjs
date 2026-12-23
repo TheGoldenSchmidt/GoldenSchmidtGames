@@ -1,16 +1,18 @@
 /** Unity combat packs. Use the same keys, markers and ground correction as the pilot.
  * Keep weapon and locomotion extras from the CC0 library. Never thin authored attacks.
- * Run from the repository root with node scripts/assets/build-fight-anims.mjs.
+ * Arms and legs that stand in the own body are moved out on the bodies that play the pack (solid-clips.ts).
+ * Run from the repository root with npx tsx scripts/assets/build-fight-anims.mjs.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { bakeCombat } from "./bake-combat.mjs";
-import { PILOT } from "./combat-pilot-poses.mjs";
-import { STAGE2 } from "./combat-pilot2-poses.mjs";
-import { variants } from "./combat-codex-poses.mjs";
+import { pathOf } from "./combat-pilot-timeline.mjs";
+import { PAIRS as SCENES } from "./combat-pilot4-poses.mjs";
+import { GAME, PAIRS } from "./combat-pilot5-poses.mjs";
 import { FIGHT_CLIPS, keepFrames, libraryClips, thinKeys } from "./fight-cc0.mjs";
+import { solidClips } from "./solid-clips.ts";
 import { chainOf, quaterniusClips } from "./max-animation-styles.mjs";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
@@ -39,8 +41,8 @@ const fight = libraryClips(libraries);
 const bones = new T.Group();
 libraries[0].scene.traverse(o => { if (o.isBone && !o.parent?.isBone) bones.add(o.clone(true)); });
 
-const alternatives = [...variants[1], ...variants[2]];
-const entries = [...PILOT, ...STAGE2].map(e => alternatives.find(v => v.id === e.id) ?? e);
+// The set of stage 5: the approved clips of the older stages in the new guard, the reworked ones in their place.
+const entries = GAME;
 const max = await load("public/models/max_hornhelm.glb"), kit = await load("public/models/anims.glb");
 const sources = [...kit.animations.filter(c => c.name === "idle" || BASE_FOR_MAX.includes(c.name)), ...fight];
 const wanted = new Set([...BASE_FOR_MAX, "hang", ...Object.values(FIGHT_CLIPS)]);
@@ -54,9 +56,19 @@ const combine = (base, poses) => {
 };
 const humans = await bakeCombat(kit.scene, true, entries, libraries[0].animations.find(c => c.name === "Punch_Cross"));
 const own = await bakeCombat(max.scene, false, entries);
-await write("fight_anims.glb", bones, combine(fight, humans));
-await write("max_fight.glb", chainOf(max.scene), combine(transferred, own));
+const loops = new Set([...entries.filter(e => e.loop).map(e => e.id), "pistolIdle", "swordIdle", "spellIdle", "hang", "ninjaAir", "dizzy", "dance"]);
+const pack = await solidClips(combine(fight, humans), ["rig_jonas", "rig_lena", "rig_kiki_komet"], loops);
+// The rounder body last: what clears it clears the slim ones.
+const packMax = await solidClips(combine(transferred, own), ["rig_max", "lab_max_forge", "lab_schmidt_forge", "rig_sonnenschmied", "lab_kroesus"], loops);
+await write("fight_anims.glb", bones, pack);
+await write("max_fight.glb", chainOf(max.scene), packMax);
 
+/** Clips for two: the other one's distance (m) and way (m, forward and up per frame), the blows of a scene (ms). */
+function pair(e, seconds) {
+  const scene = SCENES.find(p => p.attacker === e.id || p.victim === e.id), held = PAIRS.find(p => p.victim === e.id);
+  return { ...((held || scene?.victim === e.id) && { grip: (held ?? scene).distance }), ...((held || scene) && { path: pathOf(e.path, seconds).flat() }),
+    ...(scene?.attacker === e.id && { blows: scene.contacts.map(([t]) => Math.round(t * 1000)), caught: Math.round(scene.headCaught * 1000) }) };
+}
 // Time in the animation, never a rule time. Only superPunch starts from a held charge.
 const clips = entries.map((e, i) => {
   const seconds = humans[i].duration;
@@ -66,6 +78,8 @@ const clips = entries.map((e, i) => {
     ...(contact != null && { peak: +(contact / seconds).toFixed(6) }),
     ...(e.markers?.ground != null && { ground: +(e.markers.ground / seconds).toFixed(6) }),
     ...(e.chain && { linkIn: +(e.chain.in / seconds).toFixed(6), linkOut: +(e.chain.out / seconds).toFixed(6) }),
+    ...(e.markers?.release != null && { release: +(e.markers.release / seconds).toFixed(6) }),
+    ...pair(e, seconds),
     ...(e.id === "superPunch" && { start: +(e.chain.in / seconds).toFixed(6) }) };
 });
-writeFileSync(`${OUT}/../Resources/GSG/CombatClips.json`, JSON.stringify({ clips }, null, 2) + "\n");
+writeFileSync(`${OUT}/../Resources/GSG/CombatClips.json`, JSON.stringify({ clips }, null, 2).replace(/"(path|blows)": \[[^"]*?\]/g, block => block.replace(/\s+/g, " ")) + "\n");

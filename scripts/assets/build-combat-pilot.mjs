@@ -9,9 +9,15 @@
  *
  * Stage 2 (combat-pilot2-poses.mjs, --stage=2): combat-pilot2.{kit,max}.glb and combatPilot2.json;
  * the packs also carry the stage-1 clips the sequences and checks need (`support`).
+ * Stage 3 (combat-pilot3-poses.mjs, --stage=3): combat-pilot3.{kit,max}.glb and combatPilot3.json,
+ * the moves that still borrow another clip in the games.
+ * Stage 4 (combat-pilot4-poses.mjs, --stage=4): combat-pilot4.{kit,max}.glb and combatPilot4.json,
+ * second versions of three stage-1 clips, a special and a fatality for two figures (`path`, `pairs`).
+ * Stage 5 (combat-pilot5-poses.mjs, --stage=5): combat-pilot5.{kit,max}.glb and combatPilot5.json, the
+ * reworked clips as the games play them (new guard, both throws as pairs).
  *
  * --codex selects only the alternative poses and writes separate lab packs and catalogues.
- * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2] [--probe] [--only=id,id]
+ * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2|3|4|5] [--probe] [--only=id,id]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
@@ -21,6 +27,10 @@ import { chainOf } from "./max-animation-styles.mjs";
 import { bakeCombat, FPS } from "./bake-combat.mjs";
 import { CATEGORIES, COMBOS, PILOT } from "./combat-pilot-poses.mjs";
 import { CATEGORIES as CATEGORIES2, SEQUENCES, STAGE2, SUPPORT } from "./combat-pilot2-poses.mjs";
+import { CATEGORIES as CATEGORIES3, SEQUENCES as SEQUENCES3, STAGE3, SUPPORT as SUPPORT3 } from "./combat-pilot3-poses.mjs";
+import { CATEGORIES as CATEGORIES4, PAIRS, SEQUENCES as SEQUENCES4, STAGE4, SUPPORT as SUPPORT4 } from "./combat-pilot4-poses.mjs";
+import { CATEGORIES as CATEGORIES5, GAME, PAIRS as PAIRS5, SEQUENCES as SEQUENCES5, STAGE5, SUPPORT as SUPPORT5 } from "./combat-pilot5-poses.mjs";
+import { catalogueEntry } from "./combat-pilot-timeline.mjs";
 
 globalThis.self = globalThis;
 globalThis.FileReader = class { async readAsArrayBuffer(blob) { this.result = await blob.arrayBuffer(); this.onloadend(); } };
@@ -29,17 +39,22 @@ const args = process.argv.slice(2), probe = args.includes("--probe");
 const only = args.find(a => a.startsWith("--only="))?.slice(7).split(",");
 const stage = Number(args.find(a => a.startsWith("--stage="))?.slice(8) ?? 1);
 const STAGES = {
-  1: { clips: PILOT, support: [], categories: CATEGORIES, combos: COMBOS, pack: "combat-pilot", catalogue: "combatPilot.json" },
-  2: { clips: STAGE2, support: SUPPORT, categories: CATEGORIES2, combos: SEQUENCES, pack: "combat-pilot2", catalogue: "combatPilot2.json" }
+  1: { clips: PILOT, support: [], categories: CATEGORIES, combos: COMBOS, pack: "combat-pilot", catalogue: "combatPilot.json", poses: "combat-pilot-poses.mjs" },
+  2: { clips: STAGE2, support: SUPPORT, categories: CATEGORIES2, combos: SEQUENCES, pack: "combat-pilot2", catalogue: "combatPilot2.json", poses: "combat-pilot2-poses.mjs" },
+  3: { clips: STAGE3, support: SUPPORT3, categories: CATEGORIES3, combos: SEQUENCES3, pack: "combat-pilot3", catalogue: "combatPilot3.json", poses: "combat-pilot3-poses.mjs" },
+  4: { clips: STAGE4, support: SUPPORT4, categories: CATEGORIES4, combos: SEQUENCES4, pairs: PAIRS, pack: "combat-pilot4", catalogue: "combatPilot4.json", poses: "combat-pilot4-poses.mjs" },
+  5: { clips: STAGE5, support: SUPPORT5, from: GAME, categories: CATEGORIES5, combos: SEQUENCES5, pairs: PAIRS5, pack: "combat-pilot5", catalogue: "combatPilot5.json", poses: "combat-pilot5-poses.mjs" }
 };
 const base = STAGES[stage];
 if (!base) throw new Error(`Unbekannte Stufe ${stage}`);
 const codex = args.includes("--codex");
 const S = codex ? {
   clips: (await import("./combat-codex-poses.mjs")).variants[stage], support: [], categories: base.categories, combos: [],
-  pack: base.pack + "-codex", catalogue: base.catalogue.replace(".json", "Codex.json")
+  pack: base.pack + "-codex", catalogue: base.catalogue.replace(".json", "Codex.json"), poses: base.poses
 } : base;
-const ALL = [...S.clips, ...S.support.map(id => PILOT.find(e => e.id === id))];
+const ALL = [...S.clips, ...S.support.map(id => (S.from ?? PILOT).find(e => e.id === id))];
+
+const ms = t => Math.round(t * 1000);
 
 const kit = await load("public/models/anims.glb");
 const fist = (await load("src/3DModels/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb")).animations.find(c => c.name === "Punch_Cross");
@@ -76,20 +91,15 @@ if (!only) {
   await write(`${S.pack}.kit.glb`, kit.scene.children[0], kitClips);
   await write(`${S.pack}.max.glb`, chainOf(max.scene), maxClips);
   const catalogue = {
-    note: codex ? `Erzeugt mit scripts/assets/build-combat-pilot.mjs --stage=${stage} --codex aus combat-codex-poses.mjs. Nicht von Hand ändern.` : `Erzeugt von scripts/assets/build-combat-pilot.mjs${stage === 1 ? "" : ` --stage=${stage}`} aus ${stage === 1 ? "combat-pilot-poses.mjs" : "combat-pilot2-poses.mjs"}; nicht von Hand ändern.`,
+    note: codex ? `Erzeugt mit scripts/assets/build-combat-pilot.mjs --stage=${stage} --codex aus combat-codex-poses.mjs. Nicht von Hand ändern.` : `Erzeugt von scripts/assets/build-combat-pilot.mjs${stage === 1 ? "" : ` --stage=${stage}`} aus ${S.poses}; nicht von Hand ändern.`,
     fps: FPS, categories: S.categories,
-    clips: S.clips.map(e => {
-      const duration = kitClips.find(c => c.name === e.id).duration;
-      const at = t => ({ ms: Math.round(t * 1000), phase: Math.round(t / duration * 1000) / 1000 });
-      const markers = Object.fromEntries(Object.entries(e.markers ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v.map(at) : at(v)]));
-      for (const v of Object.values(markers).flat()) if (v.ms < 0 || v.ms > Math.round(duration * 1000)) throw new Error(`Marke außerhalb: ${e.id}`);
-      return { id: e.id, name: e.name, category: e.category, status: e.status, old: e.old, version: e.status === "behalten" ? 1 : 2,
-        ms: Math.round(duration * 1000), loop: Boolean(e.loop), start: e.start, end: e.end, limb: e.limb, source: e.source ?? `Eigene Posen (${stage === 1 ? "combat-pilot-poses.mjs" : "combat-pilot2-poses.mjs"})`,
-        note: e.note ?? "", markers, chain: e.chain ? { out: at(e.chain.out), in: at(e.chain.in) } : undefined };
-    }),
+    clips: S.clips.map(e => catalogueEntry(e, kitClips.find(c => c.name === e.id).duration, S.poses)),
     combos: S.combos,
-    ...(S.support.length ? { support: S.support } : {})
+    ...(S.support.length ? { support: S.support } : {}),
+    ...(S.pairs ? { pairs: S.pairs.map(p => ({ ...p, ...Object.fromEntries(["headOff", "headCaught", "from", "release"].filter(k => k in p).map(k => [k, ms(p[k])])), ...(p.holes ? { holes: p.holes.map(ms) } : {}), contacts: p.contacts.map(([t, hands, part, how, rest]) => ({ ms: ms(t), hands, part, how, ...(rest ? { rest } : {}) })) })) } : {})
   };
-  writeFileSync(`src/figures/${S.catalogue}`, JSON.stringify(catalogue, null, 2) + "\n");
+  // Paths stay one line per clip.
+  const text = JSON.stringify(catalogue, null, 2).replace(/"path": \[[^"]*?\n {6}\]/g, block => block.replace(/\s+/g, " "));
+  writeFileSync(`src/figures/${S.catalogue}`, text + "\n");
   console.log(`src/figures/${S.catalogue}`, catalogue.clips.length, "Einträge,", catalogue.combos.length, "Kombos");
 }

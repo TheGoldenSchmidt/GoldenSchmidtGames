@@ -74,6 +74,8 @@ export interface MatchClient {
   chase?: boolean;
   /** Text overlay for the 3D world (the canvas draws its own). */
   banner?(view: MatchState, viewer: string): { title: string; text: string } | undefined;
+  /** Countdown hint when it depends on the viewer's layout; otherwise `meta.controls`. */
+  controls?(view: MatchState): string | undefined;
 }
 
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

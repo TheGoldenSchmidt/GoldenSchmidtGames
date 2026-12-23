@@ -5,14 +5,14 @@
  *
  *   node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp,roll --figures=rig_jonas,rig_max
  *
- * --stage=1|2         pilot stage (default 1)
+ * --stage=1|2|3|4     pilot stage (default 1)
  * --clips=a,b|all     clip ids of the stage (default all)
  * --figures=a,b       figure ids (default rig_jonas,rig_max); Kit and Max skeleton both covered
  * --views=side,front  side, mirror, angle, front (default side; side is the game's view)
  * --frames=marks      frame 0, every marker and the last frame (default); a number for evenly spaced
  *                     frames; all for every frame at 30 fps
  * --codex             pilot and alternative on one clock, with the same camera and markers of the alternative
- * --old               add a row with the existing clip at the same phase
+ * --old               add a row with the existing clip (stage 4: the reworked stage-1 clip) at the same phase
  * --size=200 --cols=12 cell size in px and cells per line
  * --out=DIR           output folder (default: <system temp>/gsg-combat-sheets)
  *
@@ -28,8 +28,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)), repo = resolve(here, "../..");
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, "").split("="); return [k, v ?? "true"]; }));
 const stage = Number(args.stage ?? 1);
-if (stage !== 1 && stage !== 2) throw new Error("--stage=1 oder --stage=2");
-const catalogueOf = suffix => JSON.parse(readFileSync(join(repo, "src/figures", `combatPilot${stage === 2 ? "2" : ""}${suffix}.json`), "utf8"));
+if (![1, 2, 3, 4].includes(stage)) throw new Error("--stage=1, 2, 3 oder 4");
+const catalogueOf = suffix => JSON.parse(readFileSync(join(repo, "src/figures", `combatPilot${stage === 1 ? "" : stage}${suffix}.json`), "utf8"));
 const pilot = catalogueOf(""), catalogue = args.codex ? catalogueOf("Codex") : pilot;
 const FPS = catalogue.fps;
 const ids = !args.clips || args.clips === "all" ? catalogue.clips.map(c => c.id) : args.clips.split(",");
@@ -78,7 +78,7 @@ try {
         { label: `${figure} · ${entry.name} (${id}) · Pilot · ${pilot.clips.find(e => e.id === id).ms} ms · ${view}`, tier: stage, clip: id, view },
         { label: `Codex · ${entry.ms} ms · ${view} · gleicher Start`, tier: stage, clip: id, view, codex: true }
       ] : [{ label: `${entry.name} (${id}), neu, ${view}`, tier: stage, clip: id, view }]),
-      ...(args.old && entry.old ? [{ label: `bisher ${entry.old}, gleiche Phase, ${view}`, tier: 0, clip: entry.old, view, phase: true }] : [])
+      ...(args.old && entry.old ? [{ label: `bisher ${entry.old}, gleiche Phase, ${view}`, tier: entry.oldStage ?? 0, clip: entry.old, view, phase: true }] : [])
     ]);
     const { times, labels } = frames(entry);
     const url = await page.evaluate(s => window.sheets.sheet(s), { figure, rows, times, labels, duration: entry.ms / 1000, size, cols });

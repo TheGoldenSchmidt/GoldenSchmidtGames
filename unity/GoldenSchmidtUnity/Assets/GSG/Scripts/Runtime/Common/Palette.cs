@@ -101,6 +101,9 @@ namespace GSG
         public static readonly Color KombatVoid = Hex("#0b0614");
         public static readonly Color KombatPlum = Hex("#110b1d");
         public static readonly Color KombatEmber = Hex("#ff8a4c");
+        // What a fatality spills: blood, molten gold from Krösus.
+        public static readonly Color Blood = Hex("#a30d14");
+        public static readonly Color Molten = Hex("#ff7a10");
         public static readonly Color Glass = new Color(0.12f, 0.11f, 0.33f, 0.74f);
 
         /// <summary>Player colours of the app (src/matches/client.ts PLAYER_HEX).</summary>

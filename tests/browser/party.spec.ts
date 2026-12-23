@@ -56,10 +56,10 @@ for(const mini of ACTION_MINI_IDS)test(`3D-Minispiel ${mini}: eigene Figur mit e
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
   const session=await practiceSession(page,mini);
   try{
-    const dialog=page.getByRole("dialog");
-    await expect(dialog.locator('.party-action-world[data-webgl="ready"] canvas')).toBeVisible({timeout:15000});
-    await expect(dialog.locator(".party-action-countdown")).toHaveCount(0,{timeout:10000});
-    const read=()=>dialog.locator(".party-action-world").getAttribute("data-actors").then(value=>JSON.parse(value??"[]")[0]);
+    // The practice round runs in the room's own minigame view, like the real minigame.
+    await expect(page.locator('.party-action-world[data-webgl="ready"] canvas')).toBeVisible({timeout:15000});
+    await expect(page.locator(".party-action-countdown")).toHaveCount(0,{timeout:10000});
+    const read=()=>page.locator(".party-action-world").getAttribute("data-actors").then(value=>(JSON.parse(value??"[]") as {id:string}[]).find(actor=>actor.id===session.ids[0]) as Record<string,number>);
     const start=await read();
     const direction=mini==="crates"?"ArrowRight":"ArrowUp";
     await page.keyboard.down(direction);await page.waitForTimeout(380);await page.keyboard.up(direction);
@@ -68,10 +68,18 @@ for(const mini of ACTION_MINI_IDS)test(`3D-Minispiel ${mini}: eigene Figur mit e
     if(ARENA_META[mini].jump){const before=(await read()).jumpAt;await page.keyboard.down("Space");await expect.poll(async()=>(await read())?.jumpAt).toBeGreaterThan(before);await page.keyboard.up("Space");}
     if(ARENA_META[mini].punch){const before=(await read()).punchAt;await page.keyboard.down("e");await expect.poll(async()=>(await read())?.punchAt).toBeGreaterThan(before);await page.keyboard.up("e");}
     // Pointer movement on the on-screen stick works on phones and desktop.
-    const stick=await dialog.getByRole("group",{name:"Bewegungsstick"}).boundingBox();
+    const stick=await page.getByRole("group",{name:"Bewegungsstick"}).boundingBox();
     await page.mouse.move(stick!.x+stick!.width/2,stick!.y+stick!.height/2);await page.mouse.down();await page.mouse.move(stick!.x+stick!.width*.75,stick!.y+stick!.height/2);await page.waitForTimeout(200);await page.mouse.up();
     await page.screenshot({path:info.outputPath(`party-3d-${mini}.png`),fullPage:false,animations:"disabled"});
-    await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);
+    // Nobody lost the connection during the practice round.
+    expect((await session.state()).partyGame!.pausedAt).toBe(0);
+    await expect(page.getByText("Wir warten auf die Verbindung",{exact:true})).toHaveCount(0);
+    // The host ends the practice for everyone; all return to the minigame intro.
+    await minigameMenu(page).click();
+    await page.getByRole("button",{name:"Übung für alle beenden",exact:true}).click();
+    await expect(page.locator(".party-action-world")).toHaveCount(0);
+    await expect(page.getByText("Übungsrunde vorbei",{exact:true})).toBeVisible();
+    expect((await session.state()).partyGame!.phase).toBe("mini-intro");
     expect(errors).toEqual([]);
   }finally{session.close();}
 });
@@ -80,13 +88,15 @@ test("Neigung: ausdrückliche Freigabe, Kalibrierung und Sensorsteuerung",async(
   await page.addInitScript(()=>{Object.defineProperty(DeviceOrientationEvent,"requestPermission",{configurable:true,value:async()=>{(window as unknown as {sensorRequests:number}).sensorRequests=((window as unknown as {sensorRequests:number}).sensorRequests??0)+1;return "granted";}});});
   const session=await practiceSession(page,"tilt");
   try{
-    await expect(page.getByRole("dialog").locator(".party-action-countdown")).toHaveCount(0,{timeout:15000});
+    // First the arena must exist, otherwise "no countdown" is trivially true.
+    await expect(page.locator(".party-action-world")).toBeVisible({timeout:15000});
+    await expect(page.locator(".party-action-countdown")).toHaveCount(0,{timeout:15000});
     expect(await page.evaluate(()=>(window as unknown as {sensorRequests?:number}).sensorRequests??0)).toBe(0);
     await page.getByRole("button",{name:"Neigung aktivieren",exact:true}).click();
     await page.evaluate(()=>window.dispatchEvent(new DeviceOrientationEvent("deviceorientation",{beta:30,gamma:0})));
     await expect(page.getByText(/Neigung aktiv\. Halte/)).toBeVisible();
     await page.evaluate(()=>{for(let i=0;i<8;i++)window.dispatchEvent(new DeviceOrientationEvent("deviceorientation",{beta:30,gamma:14}));});
-    await expect.poll(()=>page.getByRole("dialog").locator(".party-action-world").getAttribute("data-actors").then(value=>JSON.parse(value??"[]")[0]?.x)).toBeGreaterThan(.3);
+    await expect.poll(()=>page.locator(".party-action-world").getAttribute("data-actors").then(value=>(JSON.parse(value??"[]") as {id:string;x:number}[]).find(actor=>actor.id===session.ids[0])?.x)).toBeGreaterThan(.3);
     await page.getByRole("button",{name:"Gerade halten & kalibrieren",exact:true}).click();
     await page.getByRole("button",{name:"Neigung ausschalten",exact:true}).click();
     await expect(page.getByRole("button",{name:"Neigung aktivieren",exact:true})).toBeEnabled();
@@ -100,9 +110,10 @@ test("Verweigerte Sensorfreigabe und ausbleibende Daten erhalten Ersatzsteuerung
   try{
     await page.getByRole("button",{name:"Neigung aktivieren",exact:true}).click();
     await expect(page.getByText(/Sensorfreigabe abgelehnt/)).toBeVisible();
-    await expect(page.getByRole("dialog").locator(".party-action-countdown")).toHaveCount(0,{timeout:15000});
+    await expect(page.locator(".party-action-world")).toBeVisible({timeout:15000});
+    await expect(page.locator(".party-action-countdown")).toHaveCount(0,{timeout:15000});
     await page.keyboard.down("ArrowUp");await page.waitForTimeout(350);await page.keyboard.up("ArrowUp");
-    await expect.poll(()=>page.getByRole("dialog").locator(".party-action-world").getAttribute("data-actors").then(value=>JSON.parse(value??"[]")[0]?.z)).toBeLessThan(1.8);
+    await expect.poll(()=>page.locator(".party-action-world").getAttribute("data-actors").then(value=>(JSON.parse(value??"[]") as {id:string;z:number}[]).find(actor=>actor.id===session.ids[0])?.z)).toBeLessThan(1.8);
     await page.evaluate(()=>Object.defineProperty(DeviceOrientationEvent,"requestPermission",{configurable:true,value:async()=>"granted"}));
     await page.getByRole("button",{name:"Neigung aktivieren",exact:true}).click();
     await expect(page.getByText(/Kein Sensorsignal verfügbar/)).toBeVisible({timeout:5000});

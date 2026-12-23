@@ -37,11 +37,13 @@ export const CHARACTERS = [...CLASSIC_CHARACTERS, ...RIGGED_CHARACTERS] as const
 /**
  * Entwürfe aus der Figurengalerie, die nur Admins in der Figurenwahl sehen (Aussehen: `LAB_FIGURES` in
  * src/three/riggedFigure.ts, Modelle in models/lab/, Porträts in characters/lab/). Nicht in `CHARACTERS`:
- * Bots, Zufallswahl und Ersatzfiguren nehmen sie nie. `credit` nennt fremde Teile, die eine Namensnennung verlangen.
+ * Bots, Zufallswahl und Ersatzfiguren nehmen sie nie.
  */
 export const ADMIN_CHARACTERS = [
-  {id:"lab_mili",name:"hot Mili (Claude)",color:"#f08a3a",credit:"Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0)"},
-  {id:"lab_mili_codex",name:"hot Mili (Codex)",color:"#e2683c",credit:"Haar nach „Hazel Hair“ von Elvaerwyn (CC BY 4.0)"}
+  {id:"lab_mili",name:"The Hot Mili",color:"#f08a3a"},
+  {id:"lab_schmidt_forge",name:"TheGoldenSchmidt (neu)",color:"#1f7a5f"},
+  {id:"lab_max_forge",name:"Wikinger Max (neu)",color:"#7a4fd0"},
+  {id:"lab_kroesus",name:"Krösus",color:"#ff7a10"}
 ] as const;
 export type ClassicCharacterId=typeof CLASSIC_CHARACTERS[number]["id"];
 export type RiggedCharacterId=typeof RIGGED_CHARACTERS[number]["id"];
@@ -56,7 +58,9 @@ export const selectableCharacters=(admin:boolean)=>admin?[...CHARACTERS,...ADMIN
 /** Darf diese Person die Figur wählen (Admin-Entwürfe nur Admins)? */
 export const isSelectableCharacter=(id:unknown,admin:boolean):id is CharacterId=>isCharacterId(id)&&(admin||!isAdminCharacter(id));
 export const characterEntry=(id:unknown)=>[...CHARACTERS,...ADMIN_CHARACTERS].find(c=>c.id===id);
-export const characterId=(id:unknown,index=0):CharacterId=>isCharacterId(id)?id:CHARACTERS[index%CHARACTERS.length].id;
+/** Eine gespeicherte Wahl, soweit es die Figur noch gibt; `lab_mili_codex` (frühere zweite Fassung) wird zu The Hot Mili. */
+export const savedCharacter=(id:unknown):CharacterId|undefined=>isCharacterId(id)?id:id==="lab_mili_codex"?"lab_mili":undefined;
+export const characterId=(id:unknown,index=0):CharacterId=>savedCharacter(id)??CHARACTERS[index%CHARACTERS.length].id;
 export const characterName=(id:unknown)=>characterEntry(id)?.name??"Figur wählen";
 export const characterPortrait=(id:CharacterId)=>isAdminCharacter(id)?`/characters/lab/${id}.png`:`/characters/${id}.png`;
 export const randomCharacter=(random:()=>number=Math.random):CharacterId=>CHARACTERS[Math.min(CHARACTERS.length-1,Math.max(0,Math.floor(random()*CHARACTERS.length)))].id;

@@ -21,7 +21,7 @@ import { RoomScreen } from "./screens/RoomScreen";
 import { RichsUniverseScreen } from "./richs-universe/RichsUniverseScreen";
 import { playMenuClick, setSoundEnabled } from "./matches/sfx";
 import { GameIntro } from "./components/GameIntro";
-import type {CharacterId} from "../shared/characters";
+import {savedCharacter,type CharacterId} from "../shared/characters";
 import type { UnityGameId } from "./unityGames";
 import { useBackStep } from "./lib/backNavigation";
 import { useWakeLock } from "./lib/wakeLock";
@@ -75,8 +75,10 @@ export default function App() {
   /** Which list „Lokal spielen“ shows; kept when returning from a Unity game. */
   const [localSection,setLocalSection]=useState<LocalSection>("games");
 
-  function acceptAccount(next?: Account) {
+  function acceptAccount(accepted?: Account) {
     accountRevision.current++;
+    // A saved figure that no longer exists would make the server refuse every later change of the settings.
+    const next = accepted && { ...accepted, settings: { ...accepted.settings, characterId: savedCharacter(accepted.settings.characterId) } };
     const current = profileRef.current;
     if (next && !current.id.startsWith("acct_")) saveProfile(current);
     const nextProfile = next ? accountProfile(next) : loadGuestProfile();

@@ -195,6 +195,20 @@ for (let seed = 1; seed < 30; seed++) {
   assert.equal(quit.game.bombers.p2.alive, false);
 }
 
+// Eingabepuffer: Tipp kurz vor der eigenen Explosion legt die nächste Bombe gleich danach; zu früh verfällt er, ein Doppeltipp legt keine zweite auf das Nachbarfeld.
+for (const early of [100, 400]) {
+  const s = make(2); clear(s); put(s, "p0", 1, 1); put(s, "p1", 9, 13);
+  s.game.bombs = [{ id: 90, x: 9, y: 1, owner: "p0", at: s.time + early, range: 1, passFor: [] }];
+  bomb(s, "p0"); assert.equal(s.game.bombs.length, 1, "Alle Bomben liegen noch");
+  step(s, early + 50);
+  assert.equal(s.game.bombs.filter(o => o.x === 1 && o.y === 1).length, early === 100 ? 1 : 0, `Tipp ${early} ms vorher`);
+}
+{
+  const s = make(2); clear(s); put(s, "p0", 1, 1); put(s, "p1", 9, 13); s.game.bombers.p0.maxBombs = 2;
+  bomb(s, "p0"); bomb(s, "p0"); send(s, "p0", { x: 1 }); step(s, BA.moveMs + 50);
+  assert.equal(s.game.bombs.length, 1, "Doppeltipp: nur eine Bombe");
+}
+
 // Komplette Partien mit Bots über die Party (2, 4, 6), Neustart und Determinismus.
 for (const count of [2, 4, 6]) {
   const players = Array.from({ length: count }, (_, i) => ({ id: `b${i}`, name: `Bot ${i}`, bot: true }));
@@ -209,4 +223,4 @@ for (const count of [2, 4, 6]) {
   const a = play(), b = play();
   assert.deepEqual(a.game.points, b.game.points); assert.equal(a.time, b.time);
 }
-console.log("Bomb Arena erfolgreich: Arena, Rasterbewegung, Blockaden, Bomben, Kreuzflammen, Kisten, Kettenreaktion, Einfachschaden, sicherer Respawn, K.o.-Punkte, Power-ups, Kick, Schrumpfen, Zeitablauf, geteilter Bonus, Sudden Death, Aufgeben, Bots und Determinismus.");
+console.log("Bomb Arena erfolgreich: Arena, Eingabepuffer, Rasterbewegung, Blockaden, Bomben, Kreuzflammen, Kisten, Kettenreaktion, Einfachschaden, sicherer Respawn, K.o.-Punkte, Power-ups, Kick, Schrumpfen, Zeitablauf, geteilter Bonus, Sudden Death, Aufgeben, Bots und Determinismus.");

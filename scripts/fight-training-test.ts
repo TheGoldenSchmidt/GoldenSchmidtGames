@@ -71,10 +71,10 @@ function session(game: TrainingGame, mode: TrainingMode, factions?: Parameters<t
   checkMoves("platform", { cmd: 2 }, "block roll parry parry parry roll blockLow blockLow blockLow");
   checkMoves("garde", { a: true }, "gS1 gFS gS1 gS1 gS1 gBS gDS gDS gDS");
   checkMoves("garde", { b: true }, "gT1 gFT gT1 gT1 gT1 gBT gDT gDT gDT");
-  checkMoves("garde", { cmd: GK_CMD.special }, "gTaler gTaler gTaler gTaler gTaler gSchild gSturz gSturz gSturz");
+  checkMoves("garde", { cmd: GK_CMD.special }, "gTaler gBann gStatue gStatue gStatue gSchild gSturz gSturz gSturz");
   checkMoves("schatten", { a: true }, "sS1 sFS sS1 sS1 sS1 sBS sDS sDS sDS");
   checkMoves("schatten", { b: true }, "sT1 sFT sT1 sT1 sT1 sBT sDT sDT sDT");
-  checkMoves("schatten", { cmd: GK_CMD.special }, "sKlinge sKlinge sKlinge sKlinge sKlinge sRutsch sSchritt sSchritt sSchritt");
+  checkMoves("schatten", { cmd: GK_CMD.special }, "sKlinge sKette sFontaene sFontaene sFontaene sRutsch sSchritt sSchritt sSchritt");
   for (const faction of ["garde", "schatten"] as const)
     checkMoves(faction, { cmd: GK_CMD.block, ha: true }, Array(directions.length).fill("guard").join(" "));
   console.log(`Kampfsteuerung geprüft. In allen ${cases} Fällen mit Joystick oder Richtungstasten stimmen Zug oder Deckung.`);

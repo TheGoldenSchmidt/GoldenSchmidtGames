@@ -139,7 +139,7 @@ function kombatData() {
     return `new KombatHit { ${f.join(", ")} }`;
   };
   const moves = Object.entries(gk.MOVES as Record<string, gk.Move>).map(([act, d]): [string, string] => {
-    only(act, d, ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise"]);
+    only(act, d, ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "port"]);
     const f = [`ms = ${num(d.ms, `${act}.ms`)}`];
     if (d.low) f.push("low = true");
     if (d.air) f.push("air = true");
@@ -147,6 +147,8 @@ function kombatData() {
     if (d.inv) f.push(`inv = new double[] { ${nums(d.inv, `${act}.inv`)} }`);
     if (d.step) f.push(`step = new double[] { ${nums(d.step, `${act}.step`)} }`);
     if (d.rise) f.push(`rise = new double[] { ${nums(d.rise, `${act}.rise`)} }`);
+    if (d.dive) f.push(`dive = new double[] { ${nums(d.dive, `${act}.dive`)} }`);
+    if (d.port !== undefined) f.push(`port = ${num(d.port, `${act}.port`)}`);
     if (d.shot) { only(`${act}.shot`, d.shot, ["at", "kind"]); f.push(`shotKind = ${str(d.shot.kind)}`, `shotAt = ${num(d.shot.at, `${act}.shot.at`)}`); }
     if (d.hits) f.push(`hits = new[] { ${d.hits.map((h, i) => hit(h, `${act}.hits[${i}]`)).join(", ")} }`);
     if (d.next) {
@@ -159,14 +161,18 @@ function kombatData() {
     return [act, `new KombatMove { ${f.join(", ")} }`];
   });
   const shots = Object.entries(gk.SHOTS).map(([kind, d]): [string, string] => {
-    only(kind, d, ["speed", "r", "y", "hit"]);
-    return [kind, `new KombatShotDef { speed = ${num(d.speed, `${kind}.speed`)}, r = ${num(d.r, `${kind}.r`)}, y = ${num(d.y, `${kind}.y`)}, hit = ${hit(d.hit, `${kind}.hit`)} }`];
+    const def: gk.ShotDef = d;
+    only(kind, def, ["speed", "r", "y", "hit", "life", "spawn", "target", "arm", "pull"]);
+    const f = [`speed = ${num(def.speed, `${kind}.speed`)}`, `r = ${num(def.r, `${kind}.r`)}`, `y = ${num(def.y, `${kind}.y`)}`];
+    for (const k of ["life", "spawn", "arm", "pull"] as const) if (def[k] !== undefined) f.push(`${k} = ${num(def[k], `${kind}.${k}`)}`);
+    if (def.target) f.push("target = true");
+    return [kind, `new KombatShotDef { ${f.join(", ")}, hit = ${hit(def.hit, `${kind}.hit`)} }`];
   });
-  const fatalities = gk.FACTIONS.map((f): [string, string] => {
-    const d = gk.FATALITIES[f];
-    only(`FATALITIES.${f}`, d, ["name", "seq", "button", "range", "min", "max"]);
-    return [f, `new FatalityDef { name = ${str(d.name)}, seq = new[] { ${d.seq.map((v, i) => int(v, `FATALITIES.${f}.seq[${i}]`)).join(", ")} }, button = ${str(d.button)}, range = ${str(d.range)}, min = ${num(d.min, `${f}.min`)}, max = ${num(d.max, `${f}.max`)} }`];
-  });
+  const fatalities = gk.FACTIONS.map((f): [string, string] => [f, `new[] { ${gk.FATALITIES[f].map(d => {
+    const at = `FATALITIES.${f}.${d.id}`;
+    only(at, d, ["id", "name", "seq", "button", "range", "min", "max"]);
+    return `new FatalityDef { id = ${str(d.id)}, name = ${str(d.name)}, seq = new[] { ${d.seq.map((v, i) => int(v, `${at}.seq[${i}]`)).join(", ")} }, button = ${str(d.button)}, range = ${str(d.range)}, min = ${num(d.min, `${at}.min`)}, max = ${num(d.max, `${at}.max`)} }`;
+  }).join(", ")} }`]);
   const slots = gk.FACTIONS.map((f): [string, string] => [f, `new Dictionary<string, string> { ${Object.entries(gk.ACT[f]).map(([slot, act]) => `[${str(slot)}] = ${str(act)}`).join(", ")} }`]);
   const bots = gk.FACTIONS.map((f): [string, string] => [f, `new[] { ${gk.BOT_STRINGS[f].map((b, i) => {
     only(`BOT_STRINGS.${f}[${i}]`, b, ["open", "dir", "rest"]);
@@ -196,7 +202,7 @@ function kombatData() {
     `public static readonly string[] AirSlots = { ${gk.AIR_SLOTS.map(str).join(", ")} };`,
     `public static readonly string[] Factions = { ${gk.FACTIONS.map(str).join(", ")} };`,
     `public static readonly Dictionary<string, string> FactionNames = ${dictionary("string", gk.FACTIONS.map(f => [f, str(gk.FACTION_INFO[f].name)]))};`,
-    `public static readonly Dictionary<string, FatalityDef> Fatalities = ${dictionary("FatalityDef", fatalities)};`,
+    `public static readonly Dictionary<string, FatalityDef[]> Fatalities = ${dictionary("FatalityDef[]", fatalities)};`,
     "",
     "/// <summary>All moves (MOVES in the TypeScript rules), prefixed by faction: g = Goldene Garde, s = Schattenklan.</summary>",
     `public static readonly Dictionary<string, KombatMove> Moves = ${dictionary("KombatMove", moves)};`,

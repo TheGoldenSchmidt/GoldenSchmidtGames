@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { byId, inWindow } from "../shared/matches/combat/contact";
-import { PRESS_MAX, duelDir, freshPresses, platformDir, platformHigh, queuePress } from "../shared/matches/combat/input";
+import { AIM_MEMORY, PRESS_MAX, aimAtTap, duelDir, freshPresses, newAim, platformDir, platformHigh, queuePress, trackAim } from "../shared/matches/combat/input";
 import { GOLDEN_KOMBAT_SCENARIOS } from "./fight-scenarios/goldenKombat";
 import type { Scenario } from "./fight-scenarios/runner";
 import { SCHULTERKAMPF_SCENARIOS } from "./fight-scenarios/schulterkampf";
@@ -42,6 +42,18 @@ const duel: [number, number, 1 | -1, number][] = [
   [.7, .7, 1, 3], [.7, -.7, -1, 4], [.71, .7, 1, 1], [-.71, -.7, 1, 2]
 ];
 for (const [x, y, face, dir] of duel) assert.equal(duelDir(x, y, face), dir, `duelDir(${x}, ${y}, ${face})`);
+
+// Direction memory: a tap without direction carries one let go at most AIM_MEMORY ms before; a light touch counts as let go.
+{
+  const aim = newAim(), at = (x: number, y: number, t: number) => { trackAim(aim, x, y, t); return aimAtTap(aim, x, y, t); };
+  assert.deepEqual(at(0, 0, 0), { x: 0, y: 0 }, "ohne vorherige Richtung neutral");
+  trackAim(aim, 1, 0, 10); trackAim(aim, 0, 0, 40);
+  assert.deepEqual(at(0, 0, 40 + AIM_MEMORY), { x: 1, y: 0 }, "losgelassen, noch im Gedächtnis");
+  assert.deepEqual(at(0, 0, 41 + AIM_MEMORY), { x: 0, y: 0 }, "zu lange her");
+  trackAim(aim, .7, .7, 200);
+  assert.deepEqual(at(.3, .2, 230), { x: .7, y: .7 }, "leichte Berührung zählt als losgelassen");
+  assert.deepEqual(at(-1, 0, 240), { x: -1, y: 0 }, "eine gehaltene Richtung gilt selbst");
+}
 
 // ---- Press buffer: at most PRESS_MAX wait, a press expires after `buffer` ms.
 const queue: { k: string; at: number }[] = [];

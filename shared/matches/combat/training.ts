@@ -24,7 +24,7 @@ export interface TrainingContact {
   at: number; by: string; o: string; act: string;
   /** The hit circle (projectiles: their own; throws have none) and the hit fighter's body box at contact time. */
   hit?: Circle; body: Box;
-  outcome: "Treffer" | "Block" | "Parade";
+  outcome: "Treffer" | "Block" | "Parade" | "Gelöst";
   dmg: number;
 }
 export interface CombatTraining { mode: TrainingMode; last?: TrainingContact }
