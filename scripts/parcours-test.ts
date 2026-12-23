@@ -61,6 +61,20 @@ for (const id of ALL) {
   assert.equal(r.falls, 0, "Über den Graben gesprungen"); assert.ok(r.z > 32);
 }
 
+// Coyote-Zeit: kurz nach der Kante zählt ein Sprung noch, danach nicht mehr – und nie als Doppelsprung.
+for (const [late, jumps] of [[50, 1], [100, 1], [200, 0]] as const) {
+  const s = make("tuerenlotto", 2, 40 + late); park(s); const r = s.game.racers.p0;
+  put(r, 0, 0, 27.5, { checkpoint: 2 });
+  while (r.grounded) run(s, 50, () => send(s, "p0", forward));
+  // `r.lastGround`: letzter Bodenkontakt (auf den Teilschritt genau).
+  const edge = r.lastGround;
+  while (s.time + 50 - edge <= late) run(s, 50, () => send(s, "p0", forward));
+  const before = s.eventSeq; send(s, "p0", forward, "a"); run(s, 50);
+  const jumped = () => s.events.filter(e => e.seq > before && e.kind === "jump").length;
+  assert.equal(jumped(), jumps, `Sprung ${late} ms nach der Kante`);
+  if (jumps) { assert.ok(r.vy > PC.jump * .7, "Volle Sprungkraft"); send(s, "p0", forward, "a"); run(s, 100); assert.equal(jumped(), 1, "Kein Doppelsprung"); }
+}
+
 // Hechten: weiter Satz nach vorn, danach kurz am Boden; nur einmal pro Sprung.
 {
   const s = make("tuerenlotto"); park(s); const r = s.game.racers.p0;
