@@ -92,6 +92,8 @@ namespace GSG.Racing
         }
 
         /// <summary>A push down into the springs (landing).</summary>
+        /// <summary>Steering wheel that turns by itself (Goldpfeil only).</summary>
+        [System.NonSerialized] public Transform steering;
         public void Bump(float strength) => squatSpeed -= strength;
         public Vector3 RearLeft => hubs[2].position; public Vector3 RearRight => hubs[3].position;
 

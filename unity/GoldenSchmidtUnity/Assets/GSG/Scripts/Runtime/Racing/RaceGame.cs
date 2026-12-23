@@ -6,7 +6,7 @@ namespace GSG.Racing
     public abstract class RaceGame : MatchGame
     {
         protected abstract RaceChoice Choice { get; }
-        public RaceTrack track;
+        [System.NonSerialized] public RaceTrack track;
         /// <summary>The next scene starts at once: the track was chosen on the title card just now.</summary>
         static bool go;
         TrackCard card;

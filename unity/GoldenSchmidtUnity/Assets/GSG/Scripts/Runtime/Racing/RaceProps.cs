@@ -55,6 +55,17 @@ namespace GSG.Racing
             bag.Home();
         }
 
+        /// <summary>No other part of the track passes below or above this place beside the road.</summary>
+        public static bool Free(RaceTrack track, float s, Vector3 at, float radius)
+        {
+            for (int j = 0; j < track.Count; j += 3)
+            {
+                var p = track.samples[j].pos; float dx = p.X - at.x, dz = p.Z - at.z;
+                if (dx * dx + dz * dz < radius * radius && Mathf.Abs(track.Ahead(s, j * track.ds)) > 45f) return false;
+            }
+            return true;
+        }
+
         /// <summary>Stepped stand full of cheering fans; looks along the local z axis.</summary>
         public static void Stand(MeshBag bag, Vector3 at, Quaternion rot, int columns, int rows, int seed)
         {
@@ -123,7 +134,7 @@ namespace GSG.Racing
             for (int i = 0; i < 3; i++)
             {
                 float a = seed * 1.7f + i * 2.1f, r = i == 0 ? 0f : 0.62f;
-                bag.Rock(at + new Vector3(Mathf.Cos(a) * r, i == 0 ? 0.1f : -0.06f, Mathf.Sin(a) * r) * size, new Vector3(1.5f, 0.62f, 1.3f) * (size * (i == 0 ? 1f : 0.72f)), Palette.CloudShade, Palette.Cloud, seed * 3 + i);
+                bag.Rock(at + new Vector3(Mathf.Cos(a) * r, i == 0 ? 0.1f : -0.06f, Mathf.Sin(a) * r) * size, new Vector3(1.6f, 0.95f, 1.4f) * (size * (i == 0 ? 1f : 0.72f)), Color.Lerp(Palette.CloudShade, Palette.Cloud, 0.55f), Palette.Cloud, seed * 3 + i);
             }
         }
 

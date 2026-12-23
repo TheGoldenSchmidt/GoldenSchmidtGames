@@ -79,7 +79,8 @@ namespace GSG.Racing
                 for (int k = 0; k < 2; k++)
                 {
                     float s = track.start - 12f + k * 26f; var o = track.At(s); var look = Quaternion.LookRotation(-o.right.U() * side);
-                    RaceProps.Stand(bag, o.pos.U() + o.right.U() * (side * (o.half + 6.2f)) - Vector3.up * 0.6f, look, 20, 4, k * 2 + (side > 0f ? 11 : 10));
+                    var at = o.pos.U() + o.right.U() * (side * (o.half + 6.2f)) - Vector3.up * 0.6f;
+                    if (RaceProps.Free(track, s, at, 21f)) RaceProps.Stand(bag, at, look, 20, 4, k * 2 + (side > 0f ? 11 : 10));
                 }
             for (int i = 0; i < 26; i++)
             {
@@ -140,7 +141,7 @@ namespace GSG.Racing
             for (int i = 0; i < track.Count; i += 18)
             {
                 var q = track.samples[i];
-                if (Home ? q.zone != RaceTracks.Forge && q.zone != RaceTracks.Viaduct : q.bridge || q.ground == Ground.None || i / 18 % 3 != 0) continue;
+                if (Home ? q.zone != RaceTracks.Forge && q.zone != RaceTracks.Viaduct : q.bridge || q.ground == Ground.None || q.up.Y < 0.97f || i / 18 % 3 != 0) continue;
                 float side = i / 18 % 2 == 0 ? 1f : -1f;
                 RaceProps.Lamp(bag, lamps, q.pos.U() + q.right.U() * (side * (q.half + Mathf.Max(q.shoulderL, q.shoulderR) + 0.2f)), Quaternion.LookRotation(-q.right.U() * side).eulerAngles.y, 4.4f);
             }
@@ -161,7 +162,7 @@ namespace GSG.Racing
         void Greenery(MeshBag bag)
         {
             var random = new System.Random(21);
-            for (int i = 0; i < 120; i++) if (land.Spot(random, 2.5f, 26f, out var at) && at.y is > -0.6f and < 9f && (at - new Vector3(Volcano.x, at.y, Volcano.y)).magnitude > 50f) RaceProps.Palm(bag, at, 0.9f + (float)random.NextDouble() * 0.7f, i);
+            for (int i = 0; i < 120; i++) if (land.Spot(random, 4.6f, 28f, out var at) && at.y is > -0.6f and < 9f && (at - new Vector3(Volcano.x, at.y, Volcano.y)).magnitude > 50f) RaceProps.Palm(bag, at, 0.9f + (float)random.NextDouble() * 0.7f, i);
             for (int i = 0; i < 60; i++) if (land.Spot(random, 2f, 30f, out var at) && at.y > -2.5f) { float s = 0.8f + (float)random.NextDouble() * 2.2f; bag.Rock(at, new Vector3(s, s * 0.8f, s), Palette.IsleCliffDeep, Palette.IsleCliff, i); }
             for (int i = 0; i < 22; i++) if (land.Spot(random, 2f, 20f, out var at) && at.y > -0.4f) RaceProps.Crystal(bag, at, 0.6f + (float)random.NextDouble() * 0.7f, i);
             for (int i = 0; i < 80; i++)

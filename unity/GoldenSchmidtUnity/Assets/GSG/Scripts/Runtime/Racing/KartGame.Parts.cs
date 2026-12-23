@@ -25,7 +25,7 @@ namespace GSG.Racing
             foreach (var d in track.trampolines) Drum(d);
             foreach (var r in track.barrels) Rollers(bag, r);
             foreach (var f in track.forks) Island(bag, f);
-            foreach (var x in track.stretches) { if (x.part == Part.Cannon) Gun(bag, x); else if (x.part == Part.Glider) Start(bag, x); }
+            foreach (var x in track.stretches) { if (x.part == Part.Cannon) Gun(bag, x); else if (x.part == Part.Glider) Ramp(bag, x); }
             bag.Build(world, "Bauteile");
         }
 
@@ -95,7 +95,7 @@ namespace GSG.Racing
         {
             float mid = f.s + f.length / 2f; var rot = track.Facing(mid); var plate = new MeshBag(); plate.Place(track.On(mid, f.lat, 0.05f), rot); bag.Place(track.On(mid, f.lat), rot);
             plate.Quad(new Vector3(-f.half, 0f, -f.length / 2f), new Vector3(f.half, 0f, -f.length / 2f), new Vector3(f.half, 0f, f.length / 2f), new Vector3(-f.half, 0f, f.length / 2f), Vector3.up, Color.white);
-            foreach (float q in new[] { -1f, 1f }) { bag.Box(new Vector3(q * (f.half + 0.12f), 0.05f, 0f), new Vector3(0.24f, 0.14f, f.length + 0.4f), Palette.Gold); bag.Box(new Vector3(0f, 0.05f, q * (f.length / 2f + 0.1f)), new Vector3(f.half * 2f, 0.12f, 0.2f), Palette.Gold); bag.Box(new Vector3(q * (f.half - 0.12f), 2.1f, f.length / 2f), new Vector3(0.18f, 4.2f, 0.18f), Palette.Gold); }
+            foreach (float q in new[] { -1f, 1f }) { bag.Box(new Vector3(q * (f.half + 0.12f), 0.05f, 0f), new Vector3(0.24f, 0.14f, f.length + 0.4f), Palette.Gold); bag.Box(new Vector3(0f, 0.05f, q * (f.length / 2f + 0.1f)), new Vector3(f.half * 2f, 0.12f, 0.2f), Palette.Gold); }
             bag.Home();
             var glow = new Material(Kit.Toon(Palette.Rune, 0f, 0f, Palette.Rune * 0.6f)) { name = "Glücksfeld" }; plate.Build(world, "Glücksfeld", glow, false);
             var wheel = Cast("Glücksrad", true, m =>
@@ -103,7 +103,7 @@ namespace GSG.Racing
                 m.Prism(new Vector3(-1.36f, 0f, 0f), 0.86f, 0.86f, 0.14f, 12, Palette.Gold, Palette.GoldDeep, Quaternion.Euler(0f, 0f, -90f)); m.Prism(new Vector3(1.22f, 0f, 0f), 0.86f, 0.86f, 0.14f, 12, Palette.Gold, Palette.GoldDeep, Quaternion.Euler(0f, 0f, -90f));
                 for (int i = 0; i < 4; i++) { var q = Quaternion.Euler(-90f * i, 0f, 0f); Sign(m, (LuckFace)i, q * new Vector3(0f, 0f, -0.6f), q); }
             });
-            wheel.transform.SetPositionAndRotation(track.On(mid, f.lat, 3.6f) + rot * Vector3.forward * (f.length / 2f), rot);
+            wheel.transform.SetPositionAndRotation(track.On(mid, f.lat, 4f) + rot * Vector3.forward * (f.length / 2f), rot);
             wheels.Add((wheel.transform, glow, f, new[] { -1 }));
         }
 
@@ -200,7 +200,7 @@ namespace GSG.Racing
             bag.Home();
         }
 
-        void Start(MeshBag bag, Stretch x)
+        void Ramp(MeshBag bag, Stretch x)
         {
             // Two poles with wind socks and a striped sail over the ramp.
             var lights = new MeshBag(); RaceProps.Gate(bag, lights, track, x.s - 13f, Palette.Player(1), Palette.Paper, 6.4f); lights.Build(world, "Segeltor", Glow(Palette.Tile, 1.2f), false);

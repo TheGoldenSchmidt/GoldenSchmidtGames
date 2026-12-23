@@ -5,22 +5,23 @@ using System.Numerics;
 namespace GSG.Racing
 {
     /// <summary>
-    /// Makes a track from a number. The same number always means the same track. It lays the parts of the kit one
-    /// after the other, takes back what does not fit, and then lets <see cref="TrackCheck"/> drive the result:
-    /// only a track that has really been driven to the finish leaves this class. Should every try fail, a
-    /// hand-made track takes the place, so there is always something to race on.
+    /// Makes a track from a number. It lays the parts of the kit one after the other, takes back what does not
+    /// fit, and then lets <see cref="TrackCheck"/> drive the result: only a track that has really been driven to
+    /// the finish leaves this class. All numbers were driven beforehand (<see cref="TrackTable"/>), so the same
+    /// number is the same track on every device, and at once. A device that arrives at another shape drives
+    /// itself. Should every try fail, a hand-made track takes the place: there is always something to race on.
     /// </summary>
     public static class TrackGenerator
     {
-        public const int Numbers = 100000, Tries = 60;
+        public const int Numbers = 10000, Tries = 60;
         const uint TrickyGame = 0x51F15E5Du, KartGame = 0x2C1B3C6Du;
 
         public struct Result
         {
             public RaceTrack track;
-            /// <summary>The test driver's lap (Tricky Tracks): medals and ghost need it anyway.</summary>
-            public TrickyRun pace;
             public int tries;
+            /// <summary>Taken from the table: driven beforehand, not now.</summary>
+            public bool known;
             public bool fallback;
             /// <summary>Why the thrown away tries failed, for the test.</summary>
             public List<string> rejected;
@@ -33,37 +34,42 @@ namespace GSG.Racing
             return r;
         }
 
-        public static Result Tricky(int number)
+        public static Result Tricky(int number) => Make(false, number);
+        public static Result Kart(int number) => Make(true, number);
+
+        static RaceTrack Plan(bool kart, int number, int attempt, out string wrong) =>
+            kart ? KartPlan(Dice(number, attempt, KartGame), out wrong) : TrickyPlan(Dice(number, attempt, TrickyGame), out wrong);
+
+        /// <param name="drive">Ignore the table and drive every try; <paramref name="more"/> asks for further proof (table tool).</param>
+        public static Result Make(bool kart, int number, bool drive = false, Func<RaceTrack, string> more = null)
         {
-            var result = new Result { rejected = new List<string>() };
+            var result = new Result { rejected = new List<string>() }; string wrong;
+            if (!drive && TrackTable.Find(kart, number, out int attempt, out char mark))
+            {
+                var t = Plan(kart, number, attempt, out wrong);
+                if (wrong == null && Mark(t) == mark) { result.tries = attempt + 1; result.known = true; result.track = Sign(t, kart, number); return result; }
+            }
             for (int i = 0; i < Tries; i++)
             {
                 result.tries = i + 1;
-                var t = TrickyPlan(Dice(number, i, TrickyGame), out string wrong);
-                wrong ??= TrackCheck.Tricky(t, out result.pace, 25f, 54f);
-                if (wrong == null) { result.track = Sign(t, false, number); return result; }
+                var t = Plan(kart, number, i, out wrong);
+                wrong ??= kart ? TrackCheck.Kart(t) : TrackCheck.Tricky(t, out _, 25f, 54f);
+                wrong ??= more?.Invoke(t);
+                if (wrong == null) { result.track = Sign(t, kart, number); return result; }
                 result.rejected.Add(wrong);
             }
             result.fallback = true;
-            result.track = Sign(RaceTracks.Tricky[number % RaceTracks.Tricky.Length](), false, number);
-            result.pace = TrickyDriver.Lap(result.track);
+            var made = kart ? RaceTracks.Kart : RaceTracks.Tricky;
+            result.track = Sign(made[number % made.Length](), kart, number);
             return result;
         }
 
-        public static Result Kart(int number)
+        /// <summary>Short check mark of a shape: another length or other parts mean another mark.</summary>
+        public static char Mark(RaceTrack t)
         {
-            var result = new Result { rejected = new List<string>() };
-            for (int i = 0; i < Tries; i++)
-            {
-                result.tries = i + 1;
-                var t = KartPlan(Dice(number, i, KartGame), out string wrong);
-                wrong ??= TrackCheck.Kart(t);
-                if (wrong == null) { result.track = Sign(t, true, number); return result; }
-                result.rejected.Add(wrong);
-            }
-            result.fallback = true;
-            result.track = Sign(RaceTracks.Kart[number % RaceTracks.Kart.Length](), true, number);
-            return result;
+            int sum = (int)(t.Length / 10f) * 5 + t.theme * 3 + t.stretches.Count * 11 + t.pads.Count * 7;
+            foreach (var x in t.stretches) sum += (int)x.part * 13;
+            return TrackTable.Letters[sum % TrackTable.Letters.Length];
         }
 
         static readonly string[] First = { "Donner", "Funken", "Drachen", "Adler", "Hammer", "Blitz", "Wolfs", "Gold", "Glut", "Sturm", "Runen", "Raben", "Teufels", "Kristall", "Schatten", "Amboss" };

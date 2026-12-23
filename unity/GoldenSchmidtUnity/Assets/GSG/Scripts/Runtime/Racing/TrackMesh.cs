@@ -55,8 +55,9 @@ namespace GSG.Racing
             Strip(-ha + ka, -mid, -hb + ka, -mid, road); Strip(mid, ha - ka, mid, hb - ka, road);
             Strip(-mid, mid, -mid, mid, !dirt && !ice && i % 14 < 5 ? look.line : road);
             // Polished streaks lie across the ice, so everybody sees it early.
-            if (ice && i / 3 % 3 == 0) Strip(-ha * 0.7f, -ha * 0.2f, -hb * 0.52f, -hb * 0.02f, look.line, 0.02f);
-            if (ice && i / 3 % 4 == 1) Strip(ha * 0.3f, ha * 0.62f, hb * 0.46f, hb * 0.78f, look.line, 0.02f);
+            var shine = Color.Lerp(look.ice, Color.white, 0.6f);
+            if (ice && i / 3 % 5 < 2) Strip(-ha * 0.62f, -ha * 0.5f, -hb * 0.54f, -hb * 0.42f, shine, 0.02f);
+            if (ice && i / 3 % 7 is >= 3 and <= 5) Strip(ha * 0.3f, ha * 0.36f, hb * 0.36f, hb * 0.42f, shine, 0.02f);
             var grass = i / 14 % 2 == 0 ? look.shoulder : look.shoulderAlt;
             if (a.shoulderL > 0.05f || b.shoulderL > 0.05f) Strip(-ha - a.shoulderL, -ha, -hb - b.shoulderL, -hb, grass);
             if (a.shoulderR > 0.05f || b.shoulderR > 0.05f) Strip(ha, ha + a.shoulderR, hb, hb + b.shoulderR, grass);
@@ -173,12 +174,13 @@ namespace GSG.Racing
         readonly float x0, z0, cell;
         readonly int nx, nz;
         readonly float[] h, away;
+        readonly RaceTrack track;
 
         /// <param name="shape">Height from (road height nearby, distance to the road edge, x, z).</param>
         /// <param name="below">How far the land lies under free standing stretches (≤ 0: they do not touch the land at all).</param>
         public RaceLand(RaceTrack track, float cell, float margin, float below, System.Func<float, float, float, float, float> shape)
         {
-            this.cell = cell;
+            this.cell = cell; this.track = track;
             float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
             foreach (var o in track.samples) { minX = Mathf.Min(minX, o.pos.X); maxX = Mathf.Max(maxX, o.pos.X); minZ = Mathf.Min(minZ, o.pos.Z); maxZ = Mathf.Max(maxZ, o.pos.Z); }
             x0 = minX - margin; z0 = minZ - margin;
@@ -223,6 +225,18 @@ namespace GSG.Racing
             return away[k * nx + i];
         }
 
+        /// <summary>No road within the distance, bridges overhead included: the grid is too coarse for that.</summary>
+        bool Clear(Vector3 at, float from)
+        {
+            for (int i = 0; i < track.Count; i += 4)
+            {
+                ref readonly var o = ref track.samples[i];
+                float dx = o.pos.X - at.x, dz = o.pos.Z - at.z, r = o.half + Mathf.Max(o.shoulderL, o.shoulderR) + from;
+                if (dx * dx + dz * dz < r * r) return false;
+            }
+            return true;
+        }
+
         /// <summary>A repeatable random place at the given distance from the road.</summary>
         public bool Spot(System.Random random, float from, float to, out Vector3 at)
         {
@@ -230,7 +244,7 @@ namespace GSG.Racing
             {
                 float x = x0 + (float)random.NextDouble() * (nx - 1) * cell, z = z0 + (float)random.NextDouble() * (nz - 1) * cell, d = Away(x, z);
                 at = new Vector3(x, Height(x, z), z);
-                if (d >= from && d <= to) return true;
+                if (d >= from && d <= to && Clear(at, from)) return true;
             }
             at = default;
             return false;

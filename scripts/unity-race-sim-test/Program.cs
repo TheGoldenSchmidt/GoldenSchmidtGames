@@ -2,6 +2,9 @@
 //   dotnet run --project scripts/unity-race-sim-test --artifacts-path .artifacts/unity-race-sim-test
 //   … -- trace   schreibt die Fahrt des Testfahrers mit (Abstimmung)
 //   … -- svg     legt beide Strecken als SVG in das aktuelle Verzeichnis
+//   … -- mass 200  Trefferquote und Ablehnungsgründe des Zufallsgenerators
+//   … -c Release -- table <TrackTable.g.cs>  fährt alle Nummern Probe und schreibt die Tabelle neu (rund 15 Minuten);
+//                nötig nach Änderungen an Generator, Bauteilen, Fahrphysik oder Bots
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -26,6 +29,7 @@ var karts = RaceTracks.Kart.Select(make => make()).ToArray();
 
 if (args.Contains("svg")) { foreach (var t in trickys.Concat(karts)) Svg(t, t.id + ".svg"); return 0; }
 if (args.Contains("mass")) { Mass(args.Select(a => int.TryParse(a, out int k) ? k : 0).Max()); return 0; }
+if (args.Contains("table")) { Table(args.Last()); return 0; }
 if (args.Contains("bots")) { foreach (var t in karts) Bots(t); return 0; }
 if (args.Contains("trace")) { Trace(trickys.FirstOrDefault(t => args.Contains(t.id)) ?? canyon); return 0; }
 
@@ -130,31 +134,58 @@ foreach (var t in trickys)
     var tricky = new TrackGenerator.Result[count]; var kart = new TrackGenerator.Result[count]; var bad = new System.Collections.Concurrent.ConcurrentBag<string>();
     Parallel.For(0, count * 2, i =>
     {
-        int number = (i / 2) * 811 + 7;
+        int number = (i / 2) * 83 + 7;
         if (i % 2 == 0)
         {
             var r = tricky[i / 2] = TrackGenerator.Tricky(number); string wrong = TrackCheck.Tricky(r.track, out _);
             if (wrong != null) bad.Add($"Tricky {number}: {wrong}");
-            var run = Beginner(r.track, (uint)number, out int falls);
-            if (!run) bad.Add($"Tricky {number}: Anfänger kommt nicht an ({falls} Stürze)");
+            wrong = More(r.track, number);
+            if (wrong != null) bad.Add($"Tricky {number}: {wrong}");
         }
         else
         {
             var r = kart[i / 2] = TrackGenerator.Kart(number); string wrong = TrackCheck.Kart(r.track);
             if (wrong != null) bad.Add($"Kart {number}: {wrong}");
-            var sim = new KartSim(r.track, 6, 0, (uint)number) { running = true };
-            while (sim.finishers < 6 && sim.Clock < 260f) sim.Step(Array.Empty<RaceInput>());
-            if (sim.finishers < 6) bad.Add($"Kart {number}: volles Rennen, nur {sim.finishers} im Ziel");
+            wrong = More(r.track, number);
+            if (wrong != null) bad.Add($"Kart {number}: {wrong}");
         }
     });
     Check($"Zufall: {count} Strecken je Spiel, alle spielbar", bad.IsEmpty, string.Join("; ", bad.Take(6)));
+    Check("Zufall: Tabelle passt zum Generator (sonst „-- table“)", tricky.Concat(kart).All(r => r.known), $"{tricky.Concat(kart).Count(r => r.known)} von {count * 2} aus der Tabelle");
+    int size = TrackGenerator.Numbers, gaps = Enumerable.Range(0, size * 2).Count(i => !TrackTable.Find(i % 2 == 1, i / 2, out _, out _));
+    Check($"Zufall: alle {size} Nummern je Spiel sind Probe gefahren", gaps == 0, $"{gaps} fehlen");
+    Check("Zufall: ohne Tabelle fährt der Generator selbst und kommt zum selben Ergebnis", Enumerable.Range(0, 6).All(i => Same(TrackGenerator.Make(i % 2 == 1, 7 + i * 83, true, t => More(t, 7 + i * 83)).track, (i % 2 == 1 ? kart : tricky)[i].track)));
     Check("Zufall: nie auf eine feste Strecke zurückgefallen", !tricky.Concat(kart).Any(r => r.fallback), $"Versuche höchstens {tricky.Max(r => r.tries)} und {kart.Max(r => r.tries)}");
     Check("Zufall: jedes Bauteil kommt vor", tricky.SelectMany(r => r.track.Parts()).ToHashSet().SetEquals(TrackKit.Tricky.Select(p => p.part)) && kart.SelectMany(r => r.track.Parts()).ToHashSet().SetEquals(TrackKit.Kart.Select(p => p.part)));
     Check("Zufall: jede Strecke mit mehreren Bauteilen", tricky.Min(r => r.track.Parts().Count) >= 5 && kart.Min(r => r.track.Parts().Count) >= 4);
     Check("Zufall: alle drei Welten", tricky.Select(r => r.track.theme).Distinct().Count() == 3 && kart.Select(r => r.track.theme).Distinct().Count() == 3);
     Check("Zufall: verschiedene Strecken", tricky.Select(r => r.track.Length).Distinct().Count() > count * 0.95f && kart.Select(r => r.track.Length).Distinct().Count() > count * 0.95f);
-    bool Same(RaceTrack a, RaceTrack b) => a.name == b.name && a.Count == b.Count && a.samples.Zip(b.samples, (x, y) => x.pos == y.pos && x.ground == y.ground).All(x => x);
-    Check("Zufall: gleiche Nummer, gleiche Strecke", Same(TrackGenerator.Tricky(818).track, tricky[1].track) && Same(TrackGenerator.Kart(818).track, kart[1].track));
+    static bool Same(RaceTrack a, RaceTrack b) => a.name == b.name && a.Count == b.Count && a.samples.Zip(b.samples, (x, y) => x.pos == y.pos && x.ground == y.ground).All(x => x);
+    Check("Zufall: gleiche Nummer, gleiche Strecke", Same(TrackGenerator.Tricky(90).track, tricky[1].track) && Same(TrackGenerator.Kart(90).track, kart[1].track));
+}
+
+// Zusätzlicher Beweis neben TrackCheck: Tricky mit einem unsicheren Anfänger, Kart als ganzes Rennen mit anderem Glück.
+static string More(RaceTrack t, int number)
+{
+    if (!t.closed) return Beginner(t, (uint)number, out int falls) ? null : $"Anfänger kommt nicht an ({falls} Stürze)";
+    var sim = new KartSim(t, 6, 0, (uint)number + 1u) { running = true };
+    while (sim.finishers < 6 && sim.Clock < 260f) sim.Step(Array.Empty<RaceInput>());
+    return sim.finishers < 6 ? $"volles Rennen, nur {sim.finishers} im Ziel" : null;
+}
+
+// Fährt jede Nummer beider Spiele Probe und schreibt den gelungenen Versuch samt Formzeichen in die Tabelle.
+static void Table(string file)
+{
+    int size = TrackGenerator.Numbers, done = 0; var rows = new[] { new char[size * 2], new char[size * 2] }; var tries = new int[size * 2];
+    Parallel.For(0, size * 2, i =>
+    {
+        bool kart = i % 2 == 1; int number = i / 2; var r = TrackGenerator.Make(kart, number, true, t => More(t, number));
+        rows[i % 2][number * 2] = r.fallback ? '-' : TrackTable.Letters[r.tries - 1]; rows[i % 2][number * 2 + 1] = TrackGenerator.Mark(r.track); tries[i] = r.fallback ? 99 : r.tries;
+        int n = System.Threading.Interlocked.Increment(ref done); if (n % 1000 == 0) Console.WriteLine($"{n} von {size * 2}");
+    });
+    string Text(char[] all) => string.Join(" +\n", Enumerable.Range(0, (all.Length + 199) / 200).Select(k => $"            \"{new string(all, k * 200, Math.Min(200, all.Length - k * 200))}\""));
+    File.WriteAllText(file, "// Erzeugt mit: dotnet run -c Release --project scripts/unity-race-sim-test --artifacts-path .artifacts/unity-race-sim-test -- table <diese Datei>\nnamespace GSG.Racing\n{\n    public static partial class TrackTable\n    {\n        const string Tricky =\n" + Text(rows[0]) + ";\n        const string Kart =\n" + Text(rows[1]) + ";\n    }\n}\n");
+    Console.WriteLine($"Versuche Ø {tries.Average():0.00}, höchstens {tries.Max()}, Rückfälle {tries.Count(n => n == 99)}");
 }
 
 // Ein Anfänger: reagiert 0,15 s zu spät, verreißt das Lenkrad und bremst zaghaft. Er darf stürzen, muss aber ankommen.
@@ -321,8 +352,8 @@ static void Mass(int count)
     foreach (bool kart in new[] { false, true })
     {
         var all = new TrackGenerator.Result[count]; var time = new double[count];
-        Parallel.For(0, count, i => { var w = System.Diagnostics.Stopwatch.StartNew(); all[i] = kart ? TrackGenerator.Kart(i) : TrackGenerator.Tricky(i); time[i] = w.Elapsed.TotalMilliseconds; });
-        Console.WriteLine($"{(kart ? "Kart" : "Tricky")}: {count} Nummern, Rückfall {all.Count(r => r.fallback)}, Versuche Ø {all.Average(r => r.tries):0.0} max {all.Max(r => r.tries)}, Dauer Ø {time.Average():0} ms max {time.Max():0} ms, Länge {all.Min(r => r.track.Length):0}–{all.Max(r => r.track.Length):0} m" + (kart ? "" : $", Fahrzeit {all.Min(r => r.pace.result):0.0}–{all.Max(r => r.pace.result):0.0} s"));
+        Parallel.For(0, count, i => { var w = System.Diagnostics.Stopwatch.StartNew(); all[i] = TrackGenerator.Make(kart, i, true); time[i] = w.Elapsed.TotalMilliseconds; });
+        Console.WriteLine($"{(kart ? "Kart" : "Tricky")}: {count} Nummern, Rückfall {all.Count(r => r.fallback)}, Versuche Ø {all.Average(r => r.tries):0.0} max {all.Max(r => r.tries)}, Dauer Ø {time.Average():0} ms max {time.Max():0} ms, Länge {all.Min(r => r.track.Length):0}–{all.Max(r => r.track.Length):0} m");
         Console.WriteLine("  verworfen: " + string.Join(", ", all.SelectMany(r => r.rejected).GroupBy(w => System.Text.RegularExpressions.Regex.Replace(w, "[0-9.,/()]+", "#")).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}")));
         foreach (string w in all.SelectMany(r => r.rejected).Where(w => w.Contains("Bots") || w.Contains("Ring") || w.Contains("Testfahrer") || w.Contains("Kontrollpunkt")).Take(12)) Console.WriteLine("    " + w);
         Console.WriteLine("  Bauteile: " + string.Join(", ", all.SelectMany(r => r.track.Parts()).GroupBy(p => p).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count() * 100 / count}%")) + $"; je Strecke {all.Min(r => r.track.Parts().Count)}–{all.Max(r => r.track.Parts().Count)}");

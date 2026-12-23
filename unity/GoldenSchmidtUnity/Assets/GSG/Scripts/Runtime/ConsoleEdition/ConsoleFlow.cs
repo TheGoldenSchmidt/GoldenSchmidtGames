@@ -1,10 +1,11 @@
 using System;
 using GSG.Kombat;
+using GSG.Racing;
 
 namespace GSG.ConsoleEdition
 {
-    public enum Page { Home, Games, Mode, Join, Loading, Duel, Pause, Help, Confirm, Result, Missing, Error }
-    public enum Request { None, Start, Games, Quit }
+    public enum Page { Home, Games, Track, Mode, Join, Loading, Duel, Pause, Help, Confirm, Result, Missing, Error }
+    public enum Request { None, Start, Games, Tracks, Quit }
     public enum Key { None, Left, Right, Up, Down, Cross, Circle, Square, Triangle, R1, R2, Options }
 
     /// <summary>What one controller asks of its vehicle. Restart and respawn stay set until the race has used them.</summary>
@@ -27,6 +28,14 @@ namespace GSG.ConsoleEdition
         public string Target => Games[Game].target;
         public bool Racing => Target != "goldenkombat";
         public readonly RacePad[] Race = new RacePad[2];
+        /// <summary>The tracks of the chosen racing game; the last card is the random one.</summary>
+        public RaceChoice Tracks => Target == "kart" ? RaceChoice.Kart : RaceChoice.Tricky;
+        /// <summary>Digit of the track number being dialled (0 = left), −1 = none.</summary>
+        public int Digit { get; private set; } = -1;
+        public const int Digits = 4;
+        readonly Random dice = new Random();
+        /// <summary>„Andere Strecke“: seats and mode stay as they are.</summary>
+        bool same;
         public (string title, string text, (uint rgb, string name, string value)[] rows, string again) Outcome { get; private set; }
         /// <summary>A race is loaded; <see cref="raceDone"/> while its result is shown.</summary>
         bool raceOn, raceDone;
@@ -77,8 +86,9 @@ namespace GSG.ConsoleEdition
                 devices[1] = -1;
                 disconnected[0] = disconnected[1] = -1;
                 Two = false;
-                rematch = null;
+                rematch = null; same = false;
             }
+            else if (action == Request.Tracks) same = true;
             else if (action == Request.Quit) { Pending = action; return; }
             Match = null;
             raceOn = raceDone = false;
@@ -88,7 +98,7 @@ namespace GSG.ConsoleEdition
         }
 
         public Request TakeRequest() { var result = Pending; Pending = Request.None; return result; }
-        public void AtMenu() => Show(Error == null ? Page.Games : Page.Error, Error == null ? Game : 0);
+        public void AtMenu() => Show(Error != null ? Page.Error : same ? Page.Track : Page.Games, Error != null ? 0 : same ? Tracks.Index : Game);
         public void Fail(string message) { Error = message; Load(Request.Games); }
 
         public void Attach(KombatSim sim)
@@ -183,6 +193,22 @@ namespace GSG.ConsoleEdition
             else if (Screen != Page.Loading && i == 0) Show(Page.Home);
         }
 
+        /// <summary>Up and down turn one digit of the track number, left and right choose it.</summary>
+        void Dial(Key key, int delta)
+        {
+            if (key == Key.Left) Digit = Math.Max(0, Digit - 1);
+            else if (key == Key.Right) Digit = Math.Min(Digits - 1, Digit + 1);
+            else if (delta != 0)
+            {
+                int unit = 1;
+                for (int i = Digit; i < Digits - 1; i++) unit *= 10;
+                int now = Tracks.Number / unit % 10;
+                Tracks.Dial(Tracks.Number + ((now - delta + 10) % 10 - now) * unit);
+            }
+            else if (key == Key.Square) Tracks.Dial(dice.Next(1, TrackGenerator.Numbers));
+            else Digit = -1;
+        }
+
         void Ask(Request action)
         {
             previous = Screen; previousFocus = Focus; confirm = action;
@@ -257,13 +283,24 @@ namespace GSG.ConsoleEdition
                     if (back) { Show(Page.Home); break; }
                     if (!ok) break;
                     Game = Focus;
-                    if (Target == "trickytracks") { Two = false; Load(Request.Start); }
+                    if (Racing) Show(Page.Track, Tracks.Index);
                     else Show(Page.Mode, Two ? 1 : 0);
+                    break;
+                case Page.Track:
+                    if (Digit >= 0) { Dial(key, delta); break; }
+                    if (horizontal) delta = key == Key.Right ? 1 : -1;
+                    Move(Tracks.Count); Tracks.Select(Focus);
+                    if (key == Key.Square) { Focus = Tracks.Fixed; Tracks.Select(Focus); Tracks.Dial(dice.Next(1, TrackGenerator.Numbers)); }
+                    else if (key == Key.Triangle) { Focus = Tracks.Fixed; Tracks.Select(Focus); Digit = Digits - 1; }
+                    else if (back) { same = false; devices[1] = -1; Two = false; Show(Page.Games, Game); }
+                    else if (ok && Target == "trickytracks") { Two = false; Load(Request.Start); }
+                    else if (ok && same && Missing < 0) Load(Request.Start);
+                    else if (ok) Show(Page.Mode, Two ? 1 : 0);
                     break;
                 case Page.Mode:
                     Move(2); Two = Focus == 1;
                     if (horizontal) Swap = !Swap;
-                    if (back) Show(Page.Games, Game);
+                    if (back) { if (Racing) Show(Page.Track, Tracks.Index); else Show(Page.Games, Game); }
                     else if (ok && Two) Show(Page.Join);
                     else if (ok) Load(Request.Start);
                     break;
@@ -271,10 +308,10 @@ namespace GSG.ConsoleEdition
                     if (back) Show(Page.Mode, 1);
                     break;
                 case Page.Pause:
-                    Move(4);
+                    Move(Racing ? 5 : 4);
                     if (back || key == Key.Options || ok && Focus == 0) Show(Page.Duel);
                     else if (ok && Focus == 1) { HelpSide = Owner; Show(Page.Help); }
-                    else if (ok) Ask(Focus == 2 ? Request.Start : Request.Games);
+                    else if (ok) Ask(Focus == 2 ? Request.Start : Racing && Focus == 3 ? Request.Tracks : Request.Games);
                     break;
                 case Page.Help:
                     if (horizontal) HelpSide = 1 - HelpSide;
@@ -287,9 +324,10 @@ namespace GSG.ConsoleEdition
                     else if (ok) Load(confirm);
                     break;
                 case Page.Result:
-                    Move(raceOn ? 2 : 3);
-                    if (back || ok && Focus == (raceOn ? 1 : 2)) Load(Request.Games);
+                    Move(3);
+                    if (back || ok && Focus == 2) Load(Request.Games);
                     else if (ok && Focus == 0) Again();
+                    else if (ok && raceOn) Load(Request.Tracks);
                     else if (ok) Load(Request.Start);
                     break;
                 case Page.Error:

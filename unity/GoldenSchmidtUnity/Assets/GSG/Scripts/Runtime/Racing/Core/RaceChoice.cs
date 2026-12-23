@@ -25,7 +25,7 @@ namespace GSG.Racing
         public void Select(int index) => Index = ((index % Count) + Count) % Count;
         public void Dial(int number) => Number = ((number % TrackGenerator.Numbers) + TrackGenerator.Numbers) % TrackGenerator.Numbers;
 
-        /// <summary>The track of a card; a random one is built and test driven the first time.</summary>
+        /// <summary>The track of a card; a random one is built the first time.</summary>
         public RaceTrack Track(int index)
         {
             if (index < Fixed) return made[index] ??= (kart ? RaceTracks.Kart : RaceTracks.Tricky)[index]();
@@ -33,8 +33,10 @@ namespace GSG.Racing
             return dice.track;
         }
         public RaceTrack Current => Track(Index);
-        public bool Ready => !Random || diceOf == Number;
+        public bool Ready => !Random || Built;
+        /// <summary>The random track with the current number is there; building it takes a moment.</summary>
+        public bool Built => diceOf == Number;
         /// <summary>The test driver's lap on the chosen track (Tricky Tracks).</summary>
-        public TrickyRun Pace() { var t = Current; return Random && dice.pace != null ? dice.pace : TrickyDriver.Lap(t); }
+        public TrickyRun Pace() => TrickyDriver.Lap(Current);
     }
 }

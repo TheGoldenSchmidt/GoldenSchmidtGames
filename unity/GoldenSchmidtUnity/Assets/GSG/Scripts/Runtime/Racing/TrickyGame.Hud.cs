@@ -44,8 +44,8 @@ namespace GSG.Racing
             speed = RaceUi.Label(speedArc, "0", 28f * k, Palette.Paper, true, TextAnchor.MiddleCenter, 2f);
             RaceUi.Label(speedArc, "km/h", 11f * k, Palette.Paper, false, TextAnchor.MiddleCenter, 1f);
 
-            // What is different right now stays readable as long as it lasts.
-            var ground = RaceUi.Box(face).At(0f, null, 0f, OnTV ? 104f : 68f); ground.style.alignItems = Align.Center;
+            // What is different right now stays readable beside the speed as long as it lasts.
+            var ground = RaceUi.Box(face).At(null, null, null, OnTV ? 30f : 16f); ground.style.left = Length.Percent(OnTV ? 59f : 60f);
             stateBox = RaceUi.Box(ground).Edge(Palette.Ink, 12f * k, 3f).Pad(12f * k, 3f * k); state = RaceUi.Label(stateBox, "", 14f * k, Palette.Ink); stateBox.Show(false);
 
             var middle = RaceUi.Box(face).At(0f, null, 0f); middle.style.top = Length.Percent(27f); middle.style.alignItems = Align.Center;
@@ -101,7 +101,7 @@ namespace GSG.Racing
             clock.Set(text[..^3]); tenths.Set(text[^3..]);
             float v = run.car.Speed * 3.6f * 1.2f;
             if (Mathf.Abs(v - shownSpeed) > 0.6f) { shownSpeed = v; speed.Set(Mathf.RoundToInt(v).ToString()); speedArc.MarkDirtyRepaint(); }
-            string now = run.finished ? "" : run.EngineOff ? "Motor aus · rollen lassen" : run.Pace < 1f ? "Zeitlupe" : run.car.body.grounded && (run.car.body.spot.effect & Effect.Magnet) != 0 ? "Magnetbahn" : run.car.body.grounded && run.car.body.spot.ground == Ground.Ice ? "Eis" : "";
+            string now = run.finished ? "" : run.EngineOff ? "Motor aus" : run.Pace < 1f ? "Zeitlupe" : run.car.body.grounded && (run.car.body.spot.effect & Effect.Magnet) != 0 ? "Magnetbahn" : run.car.body.grounded && run.car.body.spot.ground == Ground.Ice ? "Eis" : "";
             stateBox.Show(now != "");
             if (now != "" && state.text != now) { state.text = now; stateBox.style.backgroundColor = run.EngineOff ? Palette.PartEngine : now == "Magnetbahn" ? Palette.Hold : Palette.Ice; }
             note.Tick(Time.unscaledDeltaTime); split.Tick(Time.unscaledDeltaTime);

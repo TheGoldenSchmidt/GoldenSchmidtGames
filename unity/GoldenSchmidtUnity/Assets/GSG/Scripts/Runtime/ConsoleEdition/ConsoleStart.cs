@@ -43,6 +43,7 @@ namespace GSG.ConsoleEdition
             FightLayer.StretchToParentSize();
             root.Add(FightLayer);
             view = new ConsoleView(root);
+            Racing.RaceMemory.Load(Racing.RaceChoice.Kart); Racing.RaceMemory.Load(Racing.RaceChoice.Tricky);
             changes = new InputAction("Console", InputActionType.PassThrough);
             foreach (var binding in PadMap.Buttons) changes.AddBinding("<Gamepad>/" + binding.control);
             changes.AddBinding("<Gamepad>/leftStick");
@@ -141,6 +142,7 @@ namespace GSG.ConsoleEdition
             {
                 FightLayer.Clear();
                 Freeze(false);
+                if (request == Request.Start && Flow.Racing) Racing.RaceMemory.Save(Flow.Tracks);
                 SceneManager.LoadScene(request == Request.Start ? GameSwitch.Scene(Flow.Target) : "ConsoleStart");
             }
             if (!focused && Flow.Screen == Page.Duel) Flow.LostFocus();

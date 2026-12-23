@@ -49,11 +49,16 @@ namespace GSG.Racing
             bag.Box(new Vector3(0f, 0.8f, -0.2f), new Vector3(0.86f, 0.05f, 1.05f), Palette.Ink);
             bag.Quad(new Vector3(-0.46f, 0.74f, 0.62f), new Vector3(0.46f, 0.74f, 0.62f), new Vector3(0.36f, 1.02f, 0.3f), new Vector3(-0.36f, 1.02f, 0.3f), new Vector3(0f, 1f, 1f), Palette.Tile);
             bag.Quad(new Vector3(-0.46f, 0.74f, 0.61f), new Vector3(0.46f, 0.74f, 0.61f), new Vector3(0.36f, 1.02f, 0.29f), new Vector3(-0.36f, 1.02f, 0.29f), new Vector3(0f, -1f, -1f), Palette.Tile);
-            bag.Arc(new Vector3(0f, 1.03f, -0.2f), Quaternion.Euler(28f, 0f, 0f), 0.15f, 0.026f, 0f, 360f, 10, Palette.Ink); bag.Box(new Vector3(0f, 0.93f, -0.06f), new Vector3(0.05f, 0.05f, 0.34f), Palette.Ink, Quaternion.Euler(36f, 0f, 0f));
+            bag.Box(new Vector3(0f, 0.93f, -0.06f), new Vector3(0.05f, 0.05f, 0.34f), Palette.Ink, Quaternion.Euler(36f, 0f, 0f));
             bag.Arc(new Vector3(0f, 0.82f, -0.78f), Quaternion.identity, 0.44f, 0.05f, 0f, 180f, 10, gold);
             bag.Box(new Vector3(0f, 0.92f, -1.18f), new Vector3(0.62f, 0.22f, 0.6f), deep);
             for (int i = 0; i < 3; i++) foreach (float s in new[] { -1f, 1f }) bag.Prism(new Vector3(s * 0.2f, 1.0f, -1.0f - i * 0.18f), 0.06f, 0.075f, 0.16f, 7, gold, Palette.Ink, Quaternion.Euler(0f, 0f, -s * 24f));
             bag.Build(v.body, "Hülle", null, true, true);
+            // The wheel turns by itself and comes closer for the view from the cockpit; golden at the top, so its angle can be read.
+            var rim = new MeshBag();
+            rim.Arc(Vector3.zero, Quaternion.identity, 0.19f, 0.021f, 108f, 432f, 20, Palette.Ink, null, 6); rim.Arc(Vector3.zero, Quaternion.identity, 0.19f, 0.025f, 72f, 108f, 4, gold, null, 6);
+            foreach (float a in new[] { 0f, 180f, 270f }) rim.Box(Quaternion.Euler(0f, 0f, a) * new Vector3(0.1f, 0f, 0f), new Vector3(0.17f, 0.04f, 0.015f), deep, Quaternion.Euler(0f, 0f, a));
+            v.steering = rim.Build(v.body, "Lenkrad", null, false).transform;
             var lamps = new MeshBag();
             lamps.Box(new Vector3(0f, 0.64f, -1.97f), new Vector3(0.9f, 0.08f, 0.05f), Color.white);
             lamps.Build(v.body, "Rücklicht", Kit.Toon(Palette.Pusher, 0f, 0f, Palette.Pusher * 1.8f), false);

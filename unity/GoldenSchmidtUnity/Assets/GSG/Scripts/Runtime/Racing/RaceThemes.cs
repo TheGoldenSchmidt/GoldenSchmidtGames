@@ -21,14 +21,14 @@ namespace GSG.Racing
         };
         public static readonly RaceTheme Frost = new()
         {
-            skyTop = Palette.Hex("#2f6fd6"), skyHorizon = Palette.Hex("#ffe0cf"), skyBottom = Palette.Hex("#a9c8f0"), sun = Palette.Hex("#fff3cf"), sunSize = 8f,
+            skyTop = Palette.Hex("#2f7be6"), skyHorizon = Palette.Hex("#d9ecff"), skyBottom = Palette.Hex("#a9c8f0"), sun = Palette.Hex("#fff3cf"), sunSize = 8f,
             key = new Color(1f, 0.94f, 0.84f), light = 1.3f, from = new Vector3(34f, 40f, 0f),
             ambientSky = new Color(0.56f, 0.66f, 0.98f), ambientEquator = new Color(0.76f, 0.76f, 0.9f), ambientGround = new Color(0.46f, 0.52f, 0.7f),
             fog = new Color(0.8f, 0.87f, 0.99f), fogStart = 130f, fogEnd = 600f, bloom = 0.45f, exposure = 0f
         };
         public static readonly RaceTheme Sky = new()
         {
-            skyTop = Palette.Hex("#2f7df0"), skyHorizon = Palette.Hex("#ffd9ea"), skyBottom = Palette.Hex("#cfe0ff"), sun = Palette.Hex("#fff2c4"), sunSize = 8f,
+            skyTop = Palette.Hex("#1f6ff0"), skyHorizon = Palette.Hex("#c4e6ff"), skyBottom = Palette.Hex("#cfe0ff"), sun = Palette.Hex("#fff2c4"), sunSize = 8f,
             key = new Color(1f, 0.95f, 0.86f), light = 1.35f, from = new Vector3(44f, -42f, 0f),
             ambientSky = new Color(0.64f, 0.7f, 1f), ambientEquator = new Color(0.86f, 0.78f, 0.9f), ambientGround = new Color(0.6f, 0.62f, 0.78f),
             fog = new Color(0.88f, 0.88f, 1f), fogStart = 160f, fogEnd = 560f, bloom = 0.45f, exposure = 0.12f
@@ -44,7 +44,7 @@ namespace GSG.Racing
         /// <summary>Repaints sky, sun, ambience, fog and glow of the running scene.</summary>
         public void Apply()
         {
-            var look = Object.FindFirstObjectByType<SceneLook>();
+            var look = Object.FindAnyObjectByType<SceneLook>();
             if (look)
             {
                 var sky = new Material(look.sky) { name = "Himmel" };
@@ -54,9 +54,9 @@ namespace GSG.Racing
                 look.Apply();
             }
             var lamp = RenderSettings.sun;
-            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) lamp = l;
+            foreach (var l in Object.FindObjectsByType<Light>()) if (l.type == LightType.Directional) lamp = l;
             if (lamp) { lamp.color = key; lamp.intensity = light; lamp.transform.rotation = Quaternion.Euler(from); }
-            var volume = Object.FindFirstObjectByType<Volume>();
+            var volume = Object.FindAnyObjectByType<Volume>();
             if (!volume) return;
             // „profile“ is a copy for this scene; the asset stays as it is.
             if (volume.profile.TryGet<Bloom>(out var b)) b.intensity.Override(bloom);

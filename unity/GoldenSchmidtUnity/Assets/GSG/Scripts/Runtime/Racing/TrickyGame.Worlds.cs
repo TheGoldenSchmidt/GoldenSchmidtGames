@@ -113,9 +113,9 @@ namespace GSG.Racing
             River(new Color(0.75f, 1.7f, 2.2f), new Color(0.08f, 0.3f, 0.62f));
             Tunnel(bag, Palette.FrostRockDeep, Palette.FrostShade, Palette.FrostSnow, Palette.Ice);
             var random = new System.Random(29);
-            for (int i = 0; i < 170; i++) if (land.Spot(random, 4f, 46f, out var at)) RaceProps.Pine(bag, at, 1.1f + (float)random.NextDouble() * 1.5f, i, Palette.FrostPine, Palette.FrostSnow);
-            for (int i = 0; i < 70; i++) if (land.Spot(random, 5f, 60f, out var at)) { float s = 1.5f + (float)random.NextDouble() * 4.5f; bag.Rock(at + Vector3.up * s * 0.15f, new Vector3(s, s * 0.9f, s), Palette.FrostRock, Palette.FrostSnow, i); }
-            for (int i = 0; i < 44; i++) if (land.Spot(random, 4f, 26f, out var at)) RaceProps.Crystal(bag, at, 1f + (float)random.NextDouble() * 2f, i, Palette.Ice, Palette.NeonBlue, Palette.FrostSnow);
+            for (int i = 0; i < 170; i++) if (land.Spot(random, 5.8f, 48f, out var at)) RaceProps.Pine(bag, at, 1.1f + (float)random.NextDouble() * 1.5f, i, Palette.FrostPine, Palette.FrostSnow);
+            for (int i = 0; i < 70; i++) if (land.Spot(random, 7f, 60f, out var at)) { float s = 1.5f + (float)random.NextDouble() * 4.5f; bag.Rock(at + Vector3.up * s * 0.15f, new Vector3(s, s * 0.9f, s), Palette.FrostRock, Palette.FrostSnow, i); }
+            for (int i = 0; i < 44; i++) if (land.Spot(random, 8f, 30f, out var at)) RaceProps.Crystal(bag, at, 1f + (float)random.NextDouble() * 2f, i, Palette.Ice, Palette.NeonBlue, Palette.FrostSnow);
             // Horns of rock and ice against the sky.
             for (int i = 0; i < 22; i++)
             {
@@ -126,7 +126,7 @@ namespace GSG.Racing
             for (int i = 14; i < track.Count; i += 34)
             {
                 var o = track.samples[i];
-                if (o.bridge || o.ground == Ground.None || o.zone == RaceTracks.Tunnel) continue;
+                if (o.bridge || o.ground == Ground.None || o.up.Y < 0.97f || o.zone == RaceTracks.Tunnel) continue;
                 float side = i / 34 % 2 == 0 ? 1f : -1f;
                 // Snow poles show the way in the white.
                 bag.Place(o.pos.U() + o.right.U() * (side * (o.half + 1.6f)), Quaternion.LookRotation(o.fwd.U()));

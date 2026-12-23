@@ -151,7 +151,7 @@ namespace GSG.Racing
                     y += h / parts;
                 }
             }
-            for (int i = 0; i < 46; i++) if (land.Spot(random, 4f, 24f, out var at)) RaceProps.Crystal(bag, at, 0.8f + (float)random.NextDouble() * 1.6f, i);
+            for (int i = 0; i < 46; i++) if (land.Spot(random, 7f, 28f, out var at)) RaceProps.Crystal(bag, at, 0.8f + (float)random.NextDouble() * 1.6f, i);
             for (int i = 0; i < 60; i++)
             {
                 if (!land.Spot(random, 5f, 34f, out var at)) continue;
@@ -188,7 +188,7 @@ namespace GSG.Racing
                 {
                     float s = track.finish - 52f + k * 24f; var o = track.At(s);
                     var p = o.pos.U() + o.right.U() * (side * (o.half + 5.5f)) - Vector3.up * 0.7f; var look = Quaternion.LookRotation(-o.right.U() * side);
-                    RaceProps.Stand(bag, p, look, 20, 5, k * 2 + (side > 0f ? 1 : 0));
+                    if (RaceProps.Free(track, s, p, 21f)) RaceProps.Stand(bag, p, look, 20, 5, k * 2 + (side > 0f ? 1 : 0));
                     RaceProps.Flag(bag, o.pos.U() + track.At(s + 12f).fwd.U() * 12f + o.right.U() * (side * (o.half + 2.4f)) - Vector3.up * 0.5f, look.eulerAngles.y + 90f, Palette.Players[(k * 2 + (side > 0f ? 1 : 0)) % 6]);
                 }
         }

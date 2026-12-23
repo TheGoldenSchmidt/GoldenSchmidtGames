@@ -27,7 +27,7 @@ namespace GSG.Racing
             var e = new VisualElement { pickingMode = PickingMode.Ignore };
             if (width >= 0f) e.style.width = width;
             if (height >= 0f) e.style.height = height;
-            parent.Add(e);
+            parent?.Add(e);
             return e;
         }
 

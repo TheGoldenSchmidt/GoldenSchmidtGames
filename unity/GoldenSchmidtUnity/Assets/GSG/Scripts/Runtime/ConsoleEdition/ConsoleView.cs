@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using GSG.Kombat;
+using GSG.Racing;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -19,7 +20,8 @@ namespace GSG.ConsoleEdition
         static readonly string Cross = PadMap.Label(Key.Cross), Circle = PadMap.Label(Key.Circle);
         static readonly string Nav = $"{Cross} bestätigen     ·     {Circle} zurück";
         ConsoleFlow flow;
-        (Page, int, int, int, bool, bool, int, string, string, int, int, bool, object) last;
+        (Page, int, int, int, bool, bool, int, string, string, int, int, bool, object, int, int, bool) last;
+        int waiting;
         VisualElement stage;
 
         public ConsoleView(VisualElement parent)
@@ -120,7 +122,10 @@ namespace GSG.ConsoleEdition
             var state = (f.Screen, f.Focus, f.Missing, f.Owner, f.Swap, f.Two, f.HelpSide,
                 select ? sim.players[0].faction : null, select ? sim.players[1].faction : null,
                 select ? time * 4 + (f.Choice(0) == "garde" ? 0 : 1) + (f.Choice(1) == "garde" ? 0 : 2) : -1,
-                f.Game, f.Running, (object)f.Outcome.rows);
+                f.Game, f.Running, (object)f.Outcome.rows, f.Racing ? f.Tracks.Number : 0, f.Digit, f.Racing && f.Tracks.Built);
+            // The random track is built one frame after its card says so.
+            if (f.Screen != Page.Track || f.Digit >= 0 || f.Tracks.Ready) waiting = 0;
+            else if (last == state && ++waiting > 2) { waiting = 0; _ = f.Tracks.Current; return; }
             if (last == state && stage != null) return;
             last = state; flow = f;
             layer.Clear();
@@ -154,6 +159,7 @@ namespace GSG.ConsoleEdition
                     later.style.marginTop = 12; later.style.justifyContent = Justify.Center;
                     Text(later, "In Arbeit: " + string.Join(", ", ConsoleFlow.Games.Skip(ConsoleFlow.Playable).Select(g => g.title)), 17, Paper);
                     Foot(f.Device(0) < 0 ? $"P1 · Controller verbinden und {Cross} drücken" : Nav); break;
+                case Page.Track: Tracks(); break;
                 case Page.Mode: case Page.Join:
                     card = Panel(ConsoleFlow.Games[f.Game].title, 796, 395);
                     if (f.Screen == Page.Mode)
@@ -170,9 +176,9 @@ namespace GSG.ConsoleEdition
                     Text(card, "Nach Ablauf der Zeit entscheidet der Zufall.", 15, Paper);
                     Foot($"Links / rechts wählen     ·     {Cross} bereit     ·     Options pausieren"); break;
                 case Page.Pause:
-                    card = Panel($"Pause   ·   {f.Label(f.Owner)}", 510, 365);
+                    card = Panel($"Pause   ·   {f.Label(f.Owner)}", 510, f.Racing ? 418 : 365);
                     Button(card, "Weiter", 0); Button(card, f.Racing ? "Steuerung" : "Steuerung & Kombos", 1);
-                    Button(card, "Neu starten", 2); Button(card, "Zur Spielauswahl", 3);
+                    Button(card, "Neu starten", 2); if (f.Racing) Button(card, "Andere Strecke", 3); Button(card, "Zur Spielauswahl", f.Racing ? 4 : 3);
                     Foot(Nav); break;
                 case Page.Help: if (f.Racing) Keys(); else Help(); break;
                 case Page.Confirm:
@@ -214,6 +220,50 @@ namespace GSG.ConsoleEdition
             Text(card, hint, 14, focus ? Ink : Paper).style.marginTop = 2;
         }
 
+        /// <summary>The tracks of a racing game side by side; the last card is the random track with its number.</summary>
+        void Tracks()
+        {
+            var choice = flow.Tracks; bool dial = flow.Digit >= 0;
+            var card = Panel(ConsoleFlow.Games[flow.Game].title + "   ·   Strecke wählen", 878, 418);
+            var row = Row(card, 834, 236);
+            for (int i = 0; i < choice.Count; i++) Track(row, i);
+            bool random = choice.Random, ready = !random || choice.Built;
+            var parts = Box(card, 820, 66, Color.clear); parts.style.marginTop = 6;
+            if (dial)
+            {
+                Text(parts, "Gleiche Nummer, gleiche Strecke. So fahrt ihr auf dem Handy und hier dasselbe Rennen.", 17, Paper);
+                Text(parts, "Links / rechts Stelle wählen   ·   hoch / runter Ziffer ändern", 16, Gold).style.marginTop = 4;
+            }
+            else
+            {
+                var list = Text(parts, ready ? string.Join("   ·   ", TrackKit.Names(choice.Current)) : "Wird gebaut …", 17, Paper);
+                list.style.width = 800; list.style.whiteSpace = WhiteSpace.Normal;
+            }
+            Foot(dial ? $"{Cross} fertig" : $"{Cross} wählen     ·     {PadMap.Label(Key.Square)} Zufallsstrecke würfeln     ·     {PadMap.Label(Key.Triangle)} Nummer     ·     {Circle} zurück");
+        }
+
+        void Track(VisualElement parent, int index)
+        {
+            var choice = flow.Tracks; bool focus = flow.Focus == index, random = index == choice.Fixed, there = !random || choice.Built;
+            var card = Box(parent, 202, focus ? 236 : 218, focus ? Gold : Stone, 20); var ink = focus ? Ink : Paper;
+            card.style.justifyContent = Justify.FlexStart; card.style.alignSelf = Align.Center;
+            Outline(card, focus ? Paper : Palette.WithAlpha(Paper, .3f), focus ? 4 : 2);
+            var map = Box(card, focus ? 194 : 198, focus ? 142 : 128, Palette.Hex("#4b3f86"), 15);
+            if (there) { var track = choice.Track(index); map.generateVisualContent += ctx => TrackMap.Draw(ctx.painter2D, track, map.contentRect, 14f, 5f); }
+            else Text(map, "?", 80, Gold, true);
+            Text(card, random && !there ? "Zufallsstrecke" : choice.NameOf(index), 19, ink, true).style.marginTop = 8;
+            if (!random || flow.Digit < 0)
+            {
+                if (random) Text(card, $"Zufall Nr. {choice.Number}", 14, ink).style.marginTop = 2;
+                if (there) Text(card, Length(choice.Track(index)), 14, ink).style.marginTop = 2;
+                return;
+            }
+            var digits = Row(card, 122, 30); string number = choice.Number.ToString("0000");
+            for (int i = 0; i < ConsoleFlow.Digits; i++) { var cell = Box(digits, 27, 30, i == flow.Digit ? Ink : Palette.WithAlpha(Ink, .14f), 7); Text(cell, number[i].ToString(), 21, i == flow.Digit ? Gold : Ink, true); }
+        }
+
+        static string Length(RaceTrack t) => $"{t.Length / 1000f:0.0} km".Replace('.', ',') + (t.closed ? $" · {t.laps} Runden" : "");
+
         void Keys()
         {
             var card = Panel("Steuerung", 640, 392);
@@ -237,8 +287,8 @@ namespace GSG.ConsoleEdition
                 var dot = Box(left, 16, 16, new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255), 8); dot.style.marginRight = 12; Outline(dot, Ink, 2);
                 Text(left, name, 18, Paper); Text(row, value, 19, Gold, true);
             }
-            var buttons = Row(card, 640, 62); buttons.style.marginTop = 6;
-            Button(buttons, o.again, 0); Button(buttons, "Zur Spielauswahl", 1);
+            var buttons = Row(card, 756, 62); buttons.style.marginTop = 6;
+            Button(buttons, o.again, 0, 244); Button(buttons, "Andere Strecke", 1, 244); Button(buttons, "Zur Spielauswahl", 2, 244);
             Foot(Nav);
         }
 

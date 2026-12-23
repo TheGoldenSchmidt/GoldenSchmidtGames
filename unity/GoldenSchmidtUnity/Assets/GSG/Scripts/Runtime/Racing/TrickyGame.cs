@@ -21,6 +21,8 @@ namespace GSG.Racing
         protected override RaceChoice Choice => RaceChoice.Tricky;
         protected override (string, System.Action)? PauseExtra => ("Strecke wechseln", OtherTrack);
         string BestKey => "gsg.tricky." + track.id + ".";
+        float turned;
+
         /// <summary>Editor checks: the test driver holds the wheel.</summary>
         [System.NonSerialized] public TrickyDriver autopilot;
         public TrickyRun Run => run;
@@ -273,6 +275,9 @@ namespace GSG.Racing
             chase.Follow(car.transform.position, way, car.transform.up, Mathf.Clamp01(c.Speed / 82f), !c.body.grounded, Mathf.Max(dt, 0.0001f), car.transform.forward);
             // The own head would be in the picture.
             bool head = chase.Inside < 0.35f;
+            float close = Mathf.Clamp01(chase.Inside * 2f - 1f);
+            car.steering.localPosition = Vector3.Lerp(new Vector3(0f, 1.03f, -0.2f), new Vector3(0f, 0.97f, 0.24f), close); car.steering.localScale = Vector3.one * Mathf.Lerp(0.8f, 1f, close);
+            car.steering.localRotation = Quaternion.Euler(24f, 0f, -80f * turned); turned = Mathf.Lerp(turned, c.drifting ? c.steer * 0.6f - c.driftDir * 0.5f : c.steer, 1f - Mathf.Exp(-12f * dt));
             if (car.driver && car.driver.gameObject.activeSelf != head) { car.driver.gameObject.SetActive(head); if (head) car.driver.Loop("drive", 0f); }
         }
 

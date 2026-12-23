@@ -3,7 +3,7 @@ using UnityEngine.UIElements;
 
 namespace GSG.Racing
 {
-    /// <summary>A track from above, for the choice of tracks and the map during the race. The big parts have their own colour.</summary>
+    /// <summary>A track from above for the choice of tracks. The big parts have their own colour.</summary>
     public static class TrackMap
     {
         public static Color Tint(Part part) => part switch
@@ -21,17 +21,21 @@ namespace GSG.Racing
 
         public static void Draw(Painter2D p, RaceTrack track, Rect r, float margin, float thick = 4.5f)
         {
-            float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue; int n = track.Count;
-            foreach (var o in track.samples) { minX = Mathf.Min(minX, o.pos.X); maxX = Mathf.Max(maxX, o.pos.X); minZ = Mathf.Min(minZ, o.pos.Z); maxZ = Mathf.Max(maxZ, o.pos.Z); }
-            float w = Mathf.Max(1f, maxX - minX), h = Mathf.Max(1f, maxZ - minZ);
-            // Long tracks lie down in a wide picture.
-            bool turn = (w > h) != (r.width > r.height);
-            float scale = Mathf.Min((r.width - 2f * margin) / (turn ? h : w), (r.height - 2f * margin) / (turn ? w : h));
-            Vector2 At(int i)
+            int n = track.Count; float best = 0f, cos = 1f, sin = 0f; Vector2 centre = default;
+            // The track turns until it fills the picture best.
+            for (int k = 0; k < 18; k++)
             {
-                var o = track.samples[i % n].pos; float x = o.X - (minX + maxX) / 2f, z = o.Z - (minZ + maxZ) / 2f;
-                return r.center + (turn ? new Vector2(z, x) : new Vector2(x, -z)) * scale;
+                float c = Mathf.Cos(k * Mathf.PI / 18f), d = Mathf.Sin(k * Mathf.PI / 18f), minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+                for (int i = 0; i < n; i += 5)
+                {
+                    var o = track.samples[i].pos; float x = o.X * c - o.Z * d, y = -(o.X * d + o.Z * c);
+                    minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x); minY = Mathf.Min(minY, y); maxY = Mathf.Max(maxY, y);
+                }
+                float fit = Mathf.Min((r.width - 2f * margin) / Mathf.Max(1f, maxX - minX), (r.height - 2f * margin) / Mathf.Max(1f, maxY - minY));
+                if (fit <= best) continue;
+                best = fit; cos = c; sin = d; centre = new Vector2(minX + maxX, minY + maxY) / 2f;
             }
+            Vector2 At(int i) { var o = track.samples[i % n].pos; return r.center + (new Vector2(o.X * cos - o.Z * sin, -(o.X * sin + o.Z * cos)) - centre) * best; }
             void Line(int from, int to, float width, Color color)
             {
                 p.lineWidth = width; p.strokeColor = color; p.BeginPath(); p.MoveTo(At(from));
