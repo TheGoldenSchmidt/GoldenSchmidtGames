@@ -15,7 +15,7 @@ namespace GSG.Racing
         protected override string Kicker => "Unity-Test · Du gegen 5 Bots";
         protected override int PlayerCount => 6;
         protected override string Intro => "Das Kart gibt von selbst Gas. Halte „Drift“ in der Kurve: Je länger, desto stärker der Turbo beim Loslassen. Goldwürfel geben Items. Ziehst du den Stick nach unten, wirfst du nach hinten.";
-        protected override string ResultText => sim.karts[0].place == 1 ? "Goldene Runde: Erster nach drei Runden." : "Drei Runden, fünf Gegner und eine Menge Glück.";
+        protected override string ResultText => ""; // Six rows need the whole panel in landscape.
 
         public KartSim Sim => sim;
         ConsoleStart console;
@@ -208,7 +208,7 @@ namespace GSG.Racing
                 case KartEvent.Finish:
                     if (!own) break;
                     kart.Say(n.value == 1 ? "Sieg!" : $"Platz {n.value}", n.value <= 3 ? Palette.Accent : Palette.Paper, 2.4f);
-                    if (OnTV) Sfx.Play(n.value == 1 ? "fanfare" : "sting"); else Sfx.Play("sting"); Fx.Confetti(at + Vector3.up * 2f, 70);
+                    if (OnTV) Sfx.Play(n.value == 1 ? "fanfare" : "sting"); else { Sfx.Play("sting"); hud.SetControlsVisible(false); } Fx.Confetti(at + Vector3.up * 2f, 70);
                     if (view.car.driver) view.car.driver.Shot("cheer", 3f);
                     break;
             }

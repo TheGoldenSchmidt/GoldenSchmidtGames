@@ -99,7 +99,7 @@ namespace GSG.Racing
             bag.Arc(new Vector3(0f, 0.2f, 0.72f), Quaternion.Euler(90f, 0f, 0f), 0.56f, 0.05f, 25f, 155f, 8, gold);
             bag.Arc(new Vector3(0f, 0.28f, -0.62f), Quaternion.Euler(90f, 0f, 0f), 0.62f, 0.05f, 205f, 335f, 8, gold);
             // Seat, engine, wheel and the anvil crest on the nose.
-            bag.Box(new Vector3(0f, 0.3f, -0.28f), new Vector3(0.56f, 0.16f, 0.5f), dark); bag.Box(new Vector3(0f, 0.58f, -0.54f), new Vector3(0.56f, 0.52f, 0.1f), dark, Quaternion.Euler(-10f, 0f, 0f)); bag.Box(new Vector3(0f, 0.84f, -0.585f), new Vector3(0.6f, 0.06f, 0.13f), gold, Quaternion.Euler(-10f, 0f, 0f));
+            bag.Box(new Vector3(0f, 0.3f, -0.28f), new Vector3(0.56f, 0.16f, 0.5f), dark); bag.Box(new Vector3(0f, 0.5f, -0.54f), new Vector3(0.6f, 0.36f, 0.1f), dark, Quaternion.Euler(-10f, 0f, 0f)); bag.Box(new Vector3(0f, 0.68f, -0.57f), new Vector3(0.64f, 0.06f, 0.13f), gold, Quaternion.Euler(-10f, 0f, 0f));
             bag.Box(new Vector3(0f, 0.38f, -0.8f), new Vector3(0.5f, 0.3f, 0.32f), Palette.Stone2); bag.Prism(new Vector3(0f, 0.52f, -0.8f), 0.15f, 0.13f, 0.12f, 8, gold);
             bag.Arc(new Vector3(0f, 0.68f, 0.16f), Quaternion.Euler(28f, 0f, 0f), 0.16f, 0.028f, 0f, 360f, 12, Palette.Ink); bag.Box(new Vector3(0f, 0.58f, 0.26f), new Vector3(0.05f, 0.05f, 0.28f), Palette.Ink, Quaternion.Euler(-40f, 0f, 0f));
             bag.Box(new Vector3(0f, 0.5f, 0.78f), new Vector3(0.24f, 0.02f, 0.1f), gold, Quaternion.Euler(8f, 0f, 0f)); bag.Box(new Vector3(0f, 0.5f, 0.68f), new Vector3(0.1f, 0.02f, 0.12f), gold, Quaternion.Euler(8f, 0f, 0f));

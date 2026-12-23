@@ -101,16 +101,16 @@ namespace GSG.Racing
             {
                 if (track.samples[i].zone != RaceTracks.Tunnel || track.samples[i + 4].zone != RaceTracks.Tunnel) continue;
                 var a = track.samples[i]; var b = track.samples[i + 4]; const int sides = 7;
-                Vector3 P(TrackSample o, int k, float grow)
+                Vector3 P(TrackSample o, int at, int k, float grow)
                 {
-                    float w = Mathf.PI * k / sides, r = o.half + 1.6f + grow + 0.5f * Noise(i + k * 9f, k * 7f, 6f, 2f);
+                    float w = Mathf.PI * k / sides, r = o.half + 1.6f + grow + 0.5f * Noise(at + k * 9f, k * 7f, 6f, 2f);
                     return o.pos.U() + o.right.U() * (Mathf.Cos(w) * r) + Vector3.up * (Mathf.Sin(w) * r * 0.92f - 0.8f);
                 }
                 for (int k = 0; k < sides; k++)
                 {
-                    Vector3 pa = P(a, k, 0f), pb = P(a, k + 1, 0f), pc = P(b, k + 1, 0f), pd = P(b, k, 0f), mid = (pa + pb + pc + pd) / 4f, core = (a.pos.U() + b.pos.U()) / 2f + Vector3.up * 3f;
+                    Vector3 pa = P(a, i, k, 0f), pb = P(a, i, k + 1, 0f), pc = P(b, i + 4, k + 1, 0f), pd = P(b, i + 4, k, 0f), mid = (pa + pb + pc + pd) / 4f, core = (a.pos.U() + b.pos.U()) / 2f + Vector3.up * 3f;
                     bag.Quad(pa, pb, pc, pd, core - mid, (k + i / 4) % 2 == 0 ? Palette.CanyonPlum : Color.Lerp(Palette.CanyonPlum, Palette.Night, 0.35f));
-                    Vector3 oa = P(a, k, 2.2f), ob = P(a, k + 1, 2.2f), oc = P(b, k + 1, 2.2f), od = P(b, k, 2.2f);
+                    Vector3 oa = P(a, i, k, 2.2f), ob = P(a, i, k + 1, 2.2f), oc = P(b, i + 4, k + 1, 2.2f), od = P(b, i + 4, k, 2.2f);
                     bag.Quad(oa, ob, oc, od, mid - core, (k + i / 4) % 3 == 0 ? Palette.CanyonRed : Palette.CanyonOrange);
                     bool first = track.samples[Mathf.Max(0, i - 4)].zone != RaceTracks.Tunnel, last = i + 8 >= track.Count || track.samples[i + 8].zone != RaceTracks.Tunnel;
                     if (first) bag.Quad(pa, pb, ob, oa, -a.fwd.U(), Palette.CanyonCream);

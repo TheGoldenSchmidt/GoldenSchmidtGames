@@ -33,7 +33,6 @@ namespace GSG.Racing
         ChaseCam chase;
         RaceSound sound;
         List<GhostFrame> ghost;
-        bool ghostIsOwn;
         float best, lag, waiting, sinceFinish, air, slideFx;
         float[] bestSplits = System.Array.Empty<float>();
         System.Numerics.Vector3 lastPos, lastFwd, lastUp;
@@ -61,8 +60,8 @@ namespace GSG.Racing
             LoadBest();
             BuildWorld();
             car = RaceGarage.Arrow(world, Palette.Wall, Palette.Accent);
-            car.AddMarks(0.92f, -1.22f, 0.3f); car.AddFlames(1.5f);
-            car.Board(seats[0], 0.72f, 0.5f, -0.3f);
+            car.AddMarks(0.92f, -1.22f, 0.3f); car.AddFlames(1.25f);
+            car.Board(seats[0], 0.86f, 0.5f, -0.3f);
             focus = car.transform;
             BuildGhost();
             chase = ChaseCam.Create();
@@ -196,6 +195,7 @@ namespace GSG.Racing
         {
             Split(run.splits.Count - 1);
             medalBefore = medals.Of(best);
+            if (!OnTV) hud.SetControlsVisible(false);
             Sfx.Play("fanfare"); Fx.Confetti(car.transform.position + Vector3.up * 2f + car.transform.forward * 8f, 90);
             Fx.HitStop(0.08f);
             if (best <= 0f || run.result < best) SaveBest();
@@ -219,7 +219,7 @@ namespace GSG.Racing
                 car.Animate(c.ForwardSpeed, c.drifting ? c.steer * 0.6f - c.driftDir * 0.5f : c.steer, (c.drifting ? c.driftDir * -5f : 0f) - c.steer * 2.5f, b.grounded ? (c.turbo > 0f ? -3f : ReadBrake() ? 2.5f : -0.8f) : 0f, dt);
                 car.Marks(b.grounded && c.drifting && b.spot.ground == Ground.Road);
                 sound.Drive(v, !ReadBrake(), b.grounded ? slide : 0f, !b.grounded, c.turbo > 0f, dt);
-                car.Burn(c.turbo > 0f ? c.turboPower > 50f ? 1.5f : 1.1f : 0f, c.turboPower > 50f ? Palette.BarLow : Palette.LavaGlow);
+                car.Burn(c.turbo > 0f ? c.turboPower > 50f ? 1.15f : 0.85f : 0f, c.turboPower > 50f ? Palette.Rune : Palette.Hot);
                 slideFx -= dt;
                 if (slideFx <= 0f && b.grounded)
                 {
@@ -273,13 +273,13 @@ namespace GSG.Racing
             foreach (var p in parts.Split(';')) if (float.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float f)) list.Add(f);
             bestSplits = list.ToArray();
             if (bestSplits.Length != track.checkpoints.Count + 1) { best = 0f; bestSplits = System.Array.Empty<float>(); }
-            ghost = pace.ghost; ghostIsOwn = false;
+            ghost = pace.ghost;
         }
 
         void SaveBest()
         {
             best = run.result; bestSplits = run.splits.ToArray();
-            ghost = new List<GhostFrame>(run.ghost); ghostIsOwn = true;
+            ghost = new List<GhostFrame>(run.ghost);
             PlayerPrefs.SetFloat(BestKey + "zeit", best);
             PlayerPrefs.SetString(BestKey + "teile", string.Join(";", System.Array.ConvertAll(bestSplits, s => s.ToString("R", System.Globalization.CultureInfo.InvariantCulture))));
             PlayerPrefs.Save();

@@ -18,7 +18,7 @@ namespace GSG.Racing
             land.Build(world, "Gelände", Paint);
             TrackMesh.Build(track, new TrackLook
             {
-                road = Palette.RaceRoad, roadAlt = Palette.RaceRoadAlt, line = Palette.Paper, curbA = Palette.Player(0), curbB = Palette.Paper,
+                road = Palette.KartRoad, roadAlt = Palette.KartRoadAlt, line = Palette.Paper, curbA = Palette.Player(0), curbB = Palette.Paper,
                 dirt = Palette.IslePlank, dirtAlt = Palette.IslePlankDeep, shoulder = Palette.IsleGrass, shoulderAlt = Color.Lerp(Palette.IsleGrass, Palette.IsleGrassDeep, 0.35f),
                 wall = Palette.Paper, wallAlt = Palette.Player(0), rail = Palette.Gold, side = Palette.IsleCliffDeep, arrow = Palette.Accent, wallHeight = 0.8f
             }, world, land.Height);
@@ -29,7 +29,7 @@ namespace GSG.Racing
             water.Build(world, "Meer", sea, false);
 
             var bag = new MeshBag(90f); var lamps = new MeshBag();
-            Start(bag, lamps); Village(bag, lamps); Forge(bag, lamps); Greenery(bag);
+            StartLine(bag, lamps); Village(bag, lamps); Forge(bag, lamps); Greenery(bag);
             bag.Build(world, "Kulisse");
             forgeGlow = new Material(Kit.Toon(Palette.LavaGlow, 0f, 0f, Palette.LavaGlow * 1.5f)) { name = "Glut" };
             lamps.Build(world, "Glut", forgeGlow, false);
@@ -56,7 +56,7 @@ namespace GSG.Racing
             return Color.Lerp(Palette.IsleGrass, Palette.IsleGrassDeep, Mathf.Round(grain * 3f) / 3f * 0.8f);
         }
 
-        void Start(MeshBag bag, MeshBag lamps)
+        void StartLine(MeshBag bag, MeshBag lamps)
         {
             RaceProps.Gate(bag, lamps, track, track.start + 1.2f, Palette.Player(0), Palette.Accent, 7f);
             RaceProps.Checker(bag, track, track.start, 2.4f);

@@ -16,7 +16,7 @@ namespace GSG.Racing
         void BuildViews()
         {
             views = new KartView[sim.karts.Length];
-            for (int i = 0; i < views.Length; i++) views[i] = new KartView(sim.karts[i], seats[i], world);
+            for (int i = 0; i < views.Length; i++) views[i] = new KartView(sim.karts[i], seats[i], world, i < humans);
             for (int i = 0; i < humans; i++)
             {
                 var cam = ChaseCam.Create(i, humans == 1 ? null : new Rect(i * 0.5f, 0f, 0.5f, 1f));
@@ -40,12 +40,12 @@ namespace GSG.Racing
         static readonly Dictionary<string, GameObject> molds = new();
 
         /// <summary>A copy of a mesh object that is built on first use (the original stays hidden).</summary>
-        GameObject Cast(string name, bool outline, System.Action<MeshBag> make)
+        GameObject Cast(string name, bool outline, System.Action<MeshBag> make, bool shadow = false)
         {
             if (!molds.TryGetValue(name, out var mold) || !mold)
             {
                 var bag = new MeshBag(); make(bag);
-                molds[name] = mold = bag.Build(world, name, null, true, outline);
+                molds[name] = mold = bag.Build(world, name, null, shadow, outline);
                 mold.SetActive(false);
             }
             var go = Instantiate(mold, world); go.name = name; go.SetActive(true);
@@ -102,20 +102,26 @@ namespace GSG.Racing
 
         GameObject ShotView(Shot s) => s.kind switch
         {
-            KartItem.Tracker => Cast("Spürhammer", true, b => { b.Box(new Vector3(0f, 0.12f, 0.1f), new Vector3(0.9f, 0.46f, 0.46f), Palette.Pusher, null, Palette.BarLow); b.Box(new Vector3(0.42f, 0.12f, 0.1f), new Vector3(0.14f, 0.54f, 0.54f), Palette.Gold); b.Box(new Vector3(-0.42f, 0.12f, 0.1f), new Vector3(0.14f, 0.54f, 0.54f), Palette.Gold); b.Box(new Vector3(0f, 0.12f, -0.5f), new Vector3(0.14f, 0.14f, 0.9f), Palette.IslePlank); }),
+            KartItem.Tracker => Cast("Spürhammer", true, b => { b.Box(new Vector3(0f, 0.12f, 0.1f), new Vector3(0.9f, 0.46f, 0.46f), Palette.Pusher, null, Palette.BarLow); b.Box(new Vector3(0.42f, 0.12f, 0.1f), new Vector3(0.14f, 0.54f, 0.54f), Palette.Gold); b.Box(new Vector3(-0.42f, 0.12f, 0.1f), new Vector3(0.14f, 0.54f, 0.54f), Palette.Gold); b.Box(new Vector3(0f, 0.12f, -0.5f), new Vector3(0.14f, 0.14f, 0.9f), Palette.IslePlank); }, true),
             KartItem.Oil => Cast("Ölpfütze", false, b => { b.Prism(Vector3.zero, 1.45f, 1.25f, 0.05f, 11, Palette.Ink, Palette.Hex("#2b1c45")); b.Prism(new Vector3(0.9f, 0f, 0.7f), 0.55f, 0.45f, 0.05f, 8, Palette.Ink, Palette.Hex("#2b1c45")); b.Prism(new Vector3(-0.4f, 0.04f, 0.3f), 0.4f, 0.3f, 0.03f, 8, Palette.Hold); }),
             KartItem.Anvil => Cast("Amboss", true, b =>
             {
                 b.Box(new Vector3(0f, 0.25f, 0f), new Vector3(2f, 0.5f, 1.3f), Palette.Stone2); b.Box(new Vector3(0f, 0.8f, 0f), new Vector3(1.1f, 0.7f, 0.9f), Palette.Stone2); b.Box(new Vector3(0f, 1.4f, 0f), new Vector3(2.5f, 0.6f, 1.2f), Palette.Stone2, null, Palette.Gold);
                 b.Prism(new Vector3(1.25f, 1.45f, 0f), 0.3f, 0f, 1f, 7, Palette.Gold, null, Quaternion.Euler(0f, 0f, -90f));
-            }),
-            _ => Cast("Goldklumpen", true, b => { b.Rock(Vector3.zero, Vector3.one * 0.95f, Palette.GoldDeep, Palette.Accent, 4); })
+            }, true),
+            _ => Cast("Goldklumpen", true, b => { b.Rock(Vector3.zero, Vector3.one * 0.95f, Palette.GoldDeep, Palette.Accent, 4); }, true)
         };
 
         void Draw(float dt)
         {
             float share = Mathf.Clamp01(lag / KartSim.Dt), t = Time.time;
             foreach (var k in sim.karts) views[k.index].Draw(share, dt, sim.running && k.place == 1 && !k.finished && k.respawn <= 0f);
+            foreach (var v in views)
+            {
+                bool near = false;
+                foreach (var c in cams) near |= (c.view.transform.position - v.Base).sqrMagnitude < 18f * 18f;
+                v.car.Near(near);
+            }
             for (int r = 0; r < boxViews.Length; r++)
                 for (int i = 0; i < boxViews[r].Length; i++)
                 {

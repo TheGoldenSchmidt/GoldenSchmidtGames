@@ -31,17 +31,17 @@ namespace GSG.Racing
 
             // Next goal: the medal above the own best time.
             var goal = RaceUi.Box(face).Glass(13f * k);
-            if (OnTV) goal.At(null, 22f, 26f); else goal.At(182f, 14f);
+            if (OnTV) goal.At(null, 22f, 26f); else { goal.At(null, 14f); goal.style.left = Length.Percent(50f); goal.style.marginLeft = 94f; }
             goal.style.flexDirection = FlexDirection.Row; goal.style.alignItems = Align.Center; goal.Pad(9f * k, 5f * k);
             targetIcon = RaceUi.Box(goal, 18f * k, 18f * k).Edge(Palette.Ink, 9f * k, 2f); targetIcon.style.marginRight = 6f * k;
             target = RaceUi.Label(goal, "", 13f * k, Palette.Paper);
 
             // Speed in the bottom middle, between the thumbs.
-            speedArc = RaceUi.Box(face, 148f * k, 74f * k).At(null, null, null, OnTV ? 20f : 6f);
-            speedArc.style.left = Length.Percent(50f); speedArc.style.marginLeft = -74f * k;
+            speedArc = RaceUi.Box(face, 116f * k, 58f * k).At(null, null, null, OnTV ? 20f : 5f);
+            speedArc.style.left = Length.Percent(50f); speedArc.style.marginLeft = -58f * k;
             speedArc.style.alignItems = Align.Center; speedArc.style.justifyContent = Justify.FlexEnd;
             speedArc.generateVisualContent += DrawSpeed;
-            speed = RaceUi.Label(speedArc, "0", 32f * k, Palette.Paper, true, TextAnchor.MiddleCenter, 2f);
+            speed = RaceUi.Label(speedArc, "0", 28f * k, Palette.Paper, true, TextAnchor.MiddleCenter, 2f);
             RaceUi.Label(speedArc, "km/h", 11f * k, Palette.Paper, false, TextAnchor.MiddleCenter, 1f);
 
             var middle = RaceUi.Box(face).At(0f, null, 0f); middle.style.top = Length.Percent(27f); middle.style.alignItems = Align.Center;
@@ -58,11 +58,11 @@ namespace GSG.Racing
         {
             var p = ctx.painter2D; var r = speedArc.contentRect;
             var c = new Vector2(r.width / 2f, r.height - 3f); float R = r.width / 2f - 7f;
-            p.lineCap = LineCap.Butt; p.lineWidth = 11f;
+            p.lineCap = LineCap.Butt; p.lineWidth = 9f;
             p.strokeColor = Palette.WithAlpha(Palette.Night, 0.72f); p.BeginPath(); p.Arc(c, R, 180f, 360f); p.Stroke();
             float share = Mathf.Clamp01(shownSpeed / 400f);
             if (share <= 0.01f) return;
-            p.lineWidth = 7f;
+            p.lineWidth = 5.5f;
             p.strokeColor = run != null && run.car.turbo > 0f ? Palette.Rune : share > 0.72f ? Palette.Warn : Palette.Accent;
             p.BeginPath(); p.Arc(c, R, 180f, 180f + 180f * share); p.Stroke();
         }
@@ -71,7 +71,7 @@ namespace GSG.Racing
         {
             if (face == null) return;
             int medal = medals.Of(best);
-            if (medal < 4) { target.Set($"{Medals.Names[medal + 1]} {RaceUi.Time(medals.Time(medal + 1))}"); targetIcon.style.backgroundColor = MedalColors[medal + 1]; }
+            if (medal < 4) { target.Set($"{Medals.Names[medal + 1].Split('-')[0]} {RaceUi.Time(medals.Time(medal + 1))}"); targetIcon.style.backgroundColor = MedalColors[medal + 1]; }
             else { target.Set($"Bestzeit {RaceUi.Time(best)}"); targetIcon.style.backgroundColor = MedalColors[4]; }
         }
 
@@ -107,17 +107,15 @@ namespace GSG.Racing
             int medal = medals.Of(run.result); bool record = Mathf.Approximately(best, run.result);
             string heading = medal > 0 ? medal == 4 ? "Schmidt-Medaille!" : $"{Medals.Names[medal]}!" : "Im Ziel";
             string body = record ? medal > medalBefore && medalBefore > 0 ? $"Neue Bestzeit und zum ersten Mal {Medals.Names[medal]}." : "Neue Bestzeit. Ab jetzt fährt dein eigener Geist mit." : $"Dir fehlen {RaceUi.Delta(run.result - best)[1..]} s auf deine Bestzeit.";
-            if (medal < 4) body += $" Für {Medals.Names[medal + 1]} brauchst du {RaceUi.Time(medals.Time(medal + 1))}.";
-            var rows = new List<(Color, string, string)>
-            {
-                (record ? Palette.TileSafe : Palette.Player(0), "Deine Zeit", RaceUi.Time(run.result, true)), (Palette.Accent, "Bestzeit", RaceUi.Time(best, true))
-            };
+            if (medal < 4) body += $" Für {(medal == 3 ? "die " : "")}{Medals.Names[medal + 1]} brauchst du {RaceUi.Time(medals.Time(medal + 1))}.";
+            var rows = new List<(Color, string, string)>();
+            if (OnTV) { rows.Add((record ? Palette.TileSafe : Palette.Player(0), "Deine Zeit", RaceUi.Time(run.result, true))); rows.Add((Palette.Accent, "Bestzeit", RaceUi.Time(best, true))); }
             for (int m = 4; m >= 1; m--) rows.Add((MedalColors[m], Medals.Names[m], RaceUi.Time(medals.Time(m)) + (run.result <= medals.Time(m) ? "  ✓" : "")));
             Sfx.Play(medal > 0 ? "chime" : "blip");
             if (OnTV) { console.Flow.RaceResult(heading, body, rows.ConvertAll(r => (RaceUi.Rgb(r.Item1), r.Item2, r.Item3)).ToArray(), "Noch eine Fahrt"); return; }
             phase = Phase.Ended;
             hud.SetControlsVisible(false); hud.ReleaseAll();
-            panel = hud.Panel("Tricky Tracks · " + track.name, heading, body, new List<(string, Hud.Tone, System.Action)> { ("Noch eine Fahrt", Hud.Tone.Gold, Again) });
+            panel = hud.Panel("Tricky Tracks · " + track.name, $"{heading} {RaceUi.Time(run.result, true)}", record ? "Neue Bestzeit! Ab jetzt fährt dein eigener Geist mit." : $"{RaceUi.Delta(run.result - best)[1..]} s hinter deiner Bestzeit.", new List<(string, Hud.Tone, System.Action)> { ("Noch eine Fahrt", Hud.Tone.Gold, Again) });
             foreach (var (color, name, value) in rows) hud.AddRow(panel, color, name, value);
         }
     }

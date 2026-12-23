@@ -40,7 +40,7 @@ namespace GSG.Racing
                     float a = s * 72f; var q = Quaternion.Euler(a, 0f, 0f);
                     bag.Box(new Vector3(-side * (w * 0.5f + 0.045f), 0f, 0f) + q * new Vector3(0f, r * 0.34f, 0f), new Vector3(0.03f, r * 0.5f, r * 0.17f), Palette.Ink, q);
                 }
-                var wheel = bag.Build(hubs[i], "Rad", null, true, true);
+                var wheel = bag.Build(hubs[i], "Rad", null, false, true);
                 wheels[i] = wheel.transform;
             }
         }
@@ -86,7 +86,7 @@ namespace GSG.Racing
                 if (f.gameObject.activeSelf != on) f.gameObject.SetActive(on);
                 if (on) f.localScale = new Vector3(1f, 1f, Fx.Reduced ? 1f : 0.75f + 0.5f * Random.value) * strength;
             }
-            if (strength > 0.02f) { flame.SetColor("_BaseColor", color); flame.SetColor("_EmissionColor", color * 1.8f); }
+            if (strength > 0.02f) { flame.SetColor("_BaseColor", color); flame.SetColor("_EmissionColor", color * 0.9f); }
         }
 
         /// <summary>A push down into the springs (landing).</summary>
@@ -111,13 +111,31 @@ namespace GSG.Racing
         }
 
         /// <summary>The driver sits: base humans with their driving pose, own figures sink into the cockpit.</summary>
-        public void Board(Seat who, float scale, float height, float back)
+        public void Board(Seat who, float scale, float height, float back, bool own = true)
         {
             driver = Figure.Spawn(who.figureId, who.slot, seat);
             driver.transform.localScale = Vector3.one * scale;
             bool stands = System.Array.IndexOf(Figure.OwnIds, who.figureId) >= 0;
             driver.transform.localPosition = new Vector3(0f, stands ? height - 0.42f * scale : height, back);
             driver.Loop("drive", 0f);
+            // The hull already throws the shadow; the face of the others is never seen up close.
+            foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; if (!own && r.name.StartsWith("Eyebrows")) r.enabled = false; }
+            if (own) return;
+            foreach (var r in driver.GetComponentsInChildren<Renderer>())
+            {
+                var with = r.sharedMaterials;
+                if (with.Length > 1) contours.Add((r, with, new[] { with[0] }));
+            }
+        }
+
+        readonly System.Collections.Generic.List<(Renderer r, Material[] with, Material[] without)> contours = new();
+        bool near = true;
+        /// <summary>Far drivers are drawn without their ink contour (half the triangles, no visible difference).</summary>
+        public void Near(bool on)
+        {
+            if (near == on) return;
+            near = on;
+            foreach (var c in contours) if (c.r) c.r.sharedMaterials = on ? c.with : c.without;
         }
     }
 }

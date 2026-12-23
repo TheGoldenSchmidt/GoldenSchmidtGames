@@ -13,7 +13,7 @@ namespace GSG.Racing
         readonly Label place, lap, coins, itemName;
         readonly RaceUi.Pop note, place2; readonly float k;
         readonly Hud touch;
-        KartItem shown; int shownLeft, lastPlace, face = 1; float dieFor, tick; bool rolled;
+        KartItem shown; int shownLeft = -1, lastPlace, face = 1; float dieFor, tick; bool rolled;
         static readonly Color[] PlaceColors = { Palette.Gold, Palette.Hex("#dfe6f5"), Palette.Hex("#e0a074"), Palette.Paper, Palette.Paper, Palette.Paper };
 
         public VisualElement Root => root;
@@ -51,9 +51,9 @@ namespace GSG.Racing
                 if (kart.roulette > 0f) KartIcons.Draw(ctx, (KartItem)(1 + (int)(Time.time * 14f) % 10), item.contentRect, 3);
                 else KartIcons.Draw(ctx, kart.item, item.contentRect, kart.itemLeft);
             };
-            var middle = RaceUi.Box(root).At(0f, null, 0f); middle.style.top = Length.Percent(tv ? 22f : 21f); middle.style.alignItems = Align.Center;
+            var middle = RaceUi.Box(root).At(0f, null, 0f); middle.style.top = Length.Percent(tv ? 15f : 14f); middle.style.alignItems = Align.Center;
+            die = RaceUi.Box(middle, 58f * k, 58f * k); die.generateVisualContent += ctx => KartIcons.Die(ctx, die.contentRect, face, rolled ? face == 1 ? Palette.BarLow : Palette.Accent : Palette.Paper); die.Show(false);
             note = new RaceUi.Pop(middle, 34f * k, 3f);
-            die = RaceUi.Box(middle, 74f * k, 74f * k); die.style.marginTop = 4f; die.generateVisualContent += ctx => KartIcons.Die(ctx, die.contentRect, face, rolled ? face == 1 ? Palette.BarLow : Palette.Accent : Palette.Paper); die.Show(false);
             place2 = new RaceUi.Pop(root, 22f * k, 2f); place2.Element.At(null, null, null, tv ? 100f : null); if (tv) place2.Element.style.left = 28f; else place2.Element.At(78f, 72f);
         }
 
@@ -80,7 +80,7 @@ namespace GSG.Racing
             else if (shown != kart.item || shownLeft != kart.itemLeft)
             {
                 shown = kart.item; shownLeft = kart.itemLeft; item.MarkDirtyRepaint();
-                itemName.Set(touch == null ? KartIcons.Names[(int)kart.item] : kart.item == KartItem.None ? "Item" : "Einsetzen");
+                itemName.Set(touch == null ? KartIcons.Names[(int)kart.item] : "Item");
                 touch?.SetActionEnabled("item", kart.item != KartItem.None);
             }
             if (kart.dice > 0f) { rolled = false; dieFor = 0.3f; if ((tick -= dt) <= 0f) { tick = 0.06f; face = 1 + (face + 2) % 6; die.MarkDirtyRepaint(); Sfx.Play("tick", 0.5f, 0.8f); } }

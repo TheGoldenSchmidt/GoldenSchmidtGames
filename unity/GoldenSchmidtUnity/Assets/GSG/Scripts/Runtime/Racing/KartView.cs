@@ -15,19 +15,19 @@ namespace GSG.Racing
         /// <summary>Drawn place without hop and spin: the camera follows this.</summary>
         public Vector3 Base { get; private set; }
 
-        public KartView(Kart kart, Seat seat, Transform parent)
+        public KartView(Kart kart, Seat seat, Transform parent, bool own)
         {
             this.kart = kart;
             car = RaceGarage.Kart(parent, seat.Color);
             car.name = "Kart " + seat.name;
             car.AddMarks(0.62f, -0.66f, 0.22f); car.AddFlames(1f);
-            car.Board(seat, 0.72f, 0.24f, -0.16f);
+            car.Board(seat, 1.02f, 0.27f, -0.2f, own);
             hull = car.body.GetComponentsInChildren<MeshRenderer>();
             var bag = new MeshBag(); RaceProps.Balloon(bag, new Vector3(0f, 3.4f, 0f), 0.55f, seat.Color, Palette.Paper);
             balloon = bag.Build(car.transform, "Rettungsballon"); balloon.SetActive(false);
             var top = new MeshBag();
             top.Prism(Vector3.zero, 0.2f, 0.24f, 0.14f, 8, Palette.Gold); for (int i = 0; i < 4; i++) top.Prism(Quaternion.Euler(0f, i * 90f, 0f) * new Vector3(0f, 0.12f, 0.19f), 0.07f, 0f, 0.18f, 5, Palette.Accent);
-            crown = top.Build(car.transform, "Krone", null, false, true); crown.transform.localPosition = new Vector3(0f, 1.95f, -0.15f); crown.SetActive(false);
+            crown = top.Build(car.transform, "Krone", null, false, true); crown.transform.localPosition = new Vector3(0f, 2.15f, -0.2f); crown.SetActive(false);
             Remember();
         }
 
@@ -41,7 +41,7 @@ namespace GSG.Racing
             Base = Vector3.Lerp(lastPos.U(), k.body.pos.U(), share);
             Vector3 fwd = Vector3.Slerp(lastFwd.U(), k.fwd.U(), share), up = Vector3.Slerp(lastUp.U(), k.up.U(), share), pos = Base + up * k.hop;
             bool saved = k.respawn > 0f && k.respawn < 0.75f;
-            if (saved) pos += Vector3.up * (k.respawn / 0.75f * 5f);
+            if (saved) pos += Vector3.up * (k.respawn / 0.75f * 3f);
             var rot = Quaternion.LookRotation(fwd, up) * Quaternion.Euler(0f, k.lean * Mathf.Rad2Deg, 0f);
             if (k.spin > 0f) rot *= Quaternion.Euler(0f, Ease.OutCubic(1f - k.spin / k.SpinTime) * 720f, 0f);
             if (trick < 1f) { trick = Mathf.Min(1f, trick + dt / 0.45f); if (!Fx.Reduced) rot *= Quaternion.Euler(0f, 0f, Ease.OutCubic(trick) * 360f); }
@@ -72,7 +72,7 @@ namespace GSG.Racing
         {
             if (gold == on) return;
             gold = on;
-            if (!golden) golden = new Material(Kit.Toon(Palette.Gold, 0f, 0.9f, Palette.GoldDeep * 0.6f)) { name = "Goldrüstung" };
+            if (!golden) golden = new Material(Kit.Toon(Palette.Hex("#ffb61e"), 0f, 0.35f, Palette.GoldDeep * 0.12f)) { name = "Goldrüstung" };
             foreach (var r in hull) if (r && r.name == "Hülle") r.sharedMaterial = on ? golden : MeshBag.Painted;
         }
     }

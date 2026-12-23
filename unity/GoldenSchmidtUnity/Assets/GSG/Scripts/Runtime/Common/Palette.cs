@@ -115,6 +115,8 @@ namespace GSG
         public static readonly Color CanyonFloor = Hex("#dd9153");
         public static readonly Color RaceRoad = Hex("#554c84");
         public static readonly Color RaceRoadAlt = Hex("#5d548e");
+        public static readonly Color KartRoad = Hex("#756ea4");
+        public static readonly Color KartRoadAlt = Hex("#7e77ae");
         public static readonly Color RaceTimber = Hex("#8f5a4a");
         // Drift charge of the karts, level 1 to 3.
         public static readonly Color[] DriftSparks = { Hex("#57e4cb"), Hex("#ffb347"), Hex("#ff5fd0") };
