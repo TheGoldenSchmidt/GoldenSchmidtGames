@@ -59,11 +59,18 @@ namespace GSG.EditorTools
 
             var scenes = web ? EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray()
                 : new[] { "Assets/GSG/Scenes/ConsoleStart.unity", "Assets/GSG/Scenes/GoldenKombat.unity" };
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                target = target, scenes = scenes, options = BuildOptions.None,
-                locationPathName = Path.Combine(output, web ? "WebCheck" : linux ? "Player/GSGConsole.x86_64" : "Player/GSGConsole.exe")
-            });
-            var summary = report.summary;
+            // Title of the window. The project itself keeps its name.
+            string name = PlayerSettings.productName;
+            BuildSummary summary;
+            try
+            {
+                if (!web) PlayerSettings.productName = "GSG Console";
+                summary = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+                    target = target, scenes = scenes, options = BuildOptions.None,
+                    locationPathName = Path.Combine(output, web ? "WebCheck" : linux ? "Player/GSGConsole.x86_64" : "Player/GSGConsole.exe")
+                }).summary;
+            }
+            finally { PlayerSettings.productName = name; }
             if (summary.result != BuildResult.Succeeded || summary.totalErrors != 0 || summary.platform != target)
                 throw new InvalidOperationException($"{target}: {summary.result}, {summary.totalErrors} Fehler.");
             File.WriteAllText(Path.Combine(output, "report.txt"), $"{Application.unityVersion} {target} {summary.result} {summary.totalSize}");

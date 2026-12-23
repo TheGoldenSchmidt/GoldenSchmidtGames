@@ -639,7 +639,7 @@ def paint(fig, path):
     c.on("buckle").gold(GOLD, .22, .55, tarnish=.7)
     c.on("coins").gold(GOLD, .24, .55, tarnish=.85)
     c.glow_strength = 3.4
-    return fig.export(c, path, extras={"figure": "Krösus"}, bones=EXTRA, quality=(80, 74, 78))
+    return fig.export(c, path, extras={"figure": "Krösus"}, bones=EXTRA, quality=(76, 80, 78))
 
 
 def golden(layer, mask):

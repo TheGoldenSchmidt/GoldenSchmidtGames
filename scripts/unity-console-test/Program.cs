@@ -220,6 +220,102 @@ foreach (bool timeout in new[] { false, true })
     f.Disconnect(31); f.Press(9, Cross);
     Check(f.Screen == Page.Games && f.Device(0) == 9 && f.Device(1) < 0, "A7 P1 getrennt: P2 beginnt als P1 von vorn");
 }
+{
+    // Keyboard: as ConsoleStart passes the keys on.
+    var held = new System.Collections.Generic.HashSet<string>();
+    void Type(ConsoleFlow f, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            held.Add(name);
+            if (name == KeyMap.Escape) { var (id, back) = KeyMap.Back(f); f.Press(id, back, KeyMap.Read(f, id, held.Contains)); }
+            else
+            {
+                var (half, key) = KeyMap.Controls[name];
+                int id = KeyMap.Device(f, half);
+                f.Press(id, key, KeyMap.Read(f, id, held.Contains));
+            }
+            held.Remove(name);
+        }
+    }
+    void Go(ConsoleFlow f)
+    {
+        if (f.TakeRequest() != Request.Start) throw new Exception("Kein Start " + f.Screen);
+        f.Attach(new KombatSim(new[] { "p0", "p1" }, 45));
+    }
+    Check(KeyMap.Controls.Count == 20 && !KeyMap.Controls.ContainsKey("y") && !KeyMap.Controls.ContainsKey("z")
+        && PadMap.Buttons.Where(b => b.key != Options).All(b => KeyMap.Controls.Values.Count(c => c.key == b.key) == 2), "A14 jede Aktion auf beiden Tastaturhälften, ohne Y und Z");
+    var f = new ConsoleFlow();
+    Check(KeyMap.Join(f) == "Kreuz am Controller oder Leertaste", "A14 Startbild nennt beide Wege");
+    Type(f, "enter");
+    Check(f.Screen == Page.Games && f.Device(0) == KeyMap.Left && KeyMap.Label(f, 0, Cross) == "Leertaste", "A14 Tastatur wird P1, gleich mit welcher Hälfte");
+    Type(f, "space"); Type(f, "enter");
+    Check(f.Screen == Page.Figures && !f.Two && f.Device(1) < 0, "A14 allein ohne Controller bis zur Figurenwahl");
+    Type(f, "rightArrow"); Type(f, "a"); Type(f, "s", "upArrow");
+    Check(f.FigureId(0) == ConsoleFlow.Max, "A14 WASD und Pfeile steuern dieselbe Wahl");
+    Type(f, "space", "enter"); Go(f);
+    Check(f.Screen == Page.Duel && !f.Two, "A14 Duell gegen den Bot");
+    Type(f, "d", "space");
+    Until(f, () => f.Match.phase == "fight");
+    Check(f.Match.players[0].faction == "schatten", "A14 Fraktion mit der Tastatur");
+    held.UnionWith(new[] { "w", "rightArrow", "u" });
+    f.Hold(f.Slot(KeyMap.Left), KeyMap.Read(f, KeyMap.Left, held.Contains));
+    var own = f.Match.inputs[0];
+    Check(own.ha && Math.Abs(own.x - .7071) < .001 && Math.Abs(own.y + .7071) < .001, "A14 beide Hälften zusammen: Richtung und Block");
+    held.Clear(); held.Add("a"); held.Add("d");
+    Check(KeyMap.Read(f, KeyMap.Left, held.Contains).x == 0, "A14 links und rechts zugleich hebt sich auf");
+    held.Clear(); held.Add("s");
+    Type(f, "f", "k");
+    Check(f.Match.players[0].queue.Select(q => q.k).SequenceEqual(new[] { "attack", "sp2" }) && f.Match.players[0].queue[0].y == 1, "A14 Angriff und Spezial mit gehaltener Richtung");
+    held.Clear();
+    Check(KeyMap.Label(f, 0, Square, true) == "F / J" && KeyMap.Label(f, 1, Square) == "F" && KeyMap.Label(f, 0, Options) == "Esc", "A14 Tasten in der Hilfe, auch auf der Seite des Bots");
+    Type(f, "escape");
+    Check(f.Screen == Page.Pause && f.Owner == 0, "A14 Esc pausiert");
+    Type(f, "escape");
+    Check(f.Screen == Page.Duel, "A14 Esc setzt fort");
+    f.Press(8, Cross); f.Disconnect(8);
+    Check(f.Screen == Page.Duel, "A14 fremder Controller ohne Wirkung");
+
+    // Two players on one keyboard.
+    f = new ConsoleFlow();
+    Type(f, "space", "space", "s", "space");
+    Check(f.Screen == Page.Join && KeyMap.Join(f) == "Kreuz am Controller oder Enter", "A14 zweiter Platz: Enter");
+    Type(f, "space");
+    Check(f.Screen == Page.Join, "A14 linke Hälfte tritt nicht doppelt bei");
+    Type(f, "enter");
+    Check(f.Screen == Page.Figures && f.Device(0) == KeyMap.Left && f.Device(1) == KeyMap.Right && KeyMap.Label(f, 1, Square, true) == "J"
+        && KeyMap.Steering(f, 0) == "WASD" && KeyMap.Name(f, 1) == "Tastatur rechts", "A14 zwei Plätze auf einer Tastatur");
+    Type(f, "space", "enter"); Go(f);
+    Type(f, "space", "enter");
+    Until(f, () => f.Match.phase == "fight");
+    held.UnionWith(new[] { "d", "leftArrow", "u" });
+    foreach (int id in new[] { KeyMap.Left, KeyMap.Right }) f.Hold(f.Slot(id), KeyMap.Read(f, id, held.Contains));
+    Check(f.Match.inputs[0].x == 1 && !f.Match.inputs[0].ha && f.Match.inputs[1].x == -1 && f.Match.inputs[1].ha, "A14 getrennte Hälften");
+    held.Clear();
+    Type(f, "f", "j", "k");
+    Check(f.Match.players[0].queue.Count == 1 && f.Match.players[1].queue.Select(q => q.k).SequenceEqual(new[] { "attack", "sp2" }), "A14 getrennte Befehle");
+    Type(f, "escape", "enter");
+    Check(f.Screen == Page.Pause && f.Owner == 0, "A14 Pause gehört P1");
+
+    // Controller and keyboard mixed.
+    f = new ConsoleFlow();
+    f.Press(31, Cross); f.Press(31, Cross); f.Press(31, Down); f.Press(31, Cross);
+    Type(f, "enter");
+    Check(f.Device(0) == 31 && f.Device(1) == KeyMap.Left && KeyMap.Label(f, 0, Square) == "Quadrat" && KeyMap.Label(f, 1, Square) == "F"
+        && KeyMap.Steering(f, 1) == "WASD / Pfeile", "A14 Controller gegen Tastatur");
+    f.Press(31, Cross); Type(f, "enter"); Go(f);
+    f.Press(31, Cross); Type(f, "enter");
+    Until(f, () => f.Match.phase == "fight");
+    Type(f, "escape");
+    Check(f.Screen == Page.Pause && f.Owner == 1, "A14 Esc pausiert auch für P2");
+    Type(f, "escape"); f.Disconnect(31);
+    Check(f.Screen == Page.Missing && KeyMap.Join(f) == "Kreuz am Controller oder Enter", "A14 Controller getrennt");
+    Type(f, "enter");
+    Check(f.Screen == Page.Pause && f.Device(0) == KeyMap.Right && f.Device(1) == KeyMap.Left, "A14 freie Hälfte übernimmt den Platz");
+    f = new ConsoleFlow();
+    Type(f, "space"); f.Disconnect(KeyMap.Left);
+    Check(f.Screen == Page.Home && f.Device(0) < 0, "A14 Tastatur getrennt");
+}
 foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" })
 {
     bool rejected = false;

@@ -19,6 +19,7 @@ namespace GSG.ConsoleEdition
         InputAction changes;
         ConsoleView view;
         ConsoleStage stage;
+        ConsoleWindow window;
         PanelSettings panel;
         int changedFrame = -1;
         bool focused = true;
@@ -33,7 +34,7 @@ namespace GSG.ConsoleEdition
             // Handle focus separately. Losing focus must not unpair physically connected pads.
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             Application.targetFrameRate = 60;
-            Cursor.visible = false;
+            window = new ConsoleWindow();
             Fx.Reduced = Array.IndexOf(Environment.GetCommandLineArgs(), "-gsgReduced") >= 0;
             panel = Instantiate(Resources.Load<PanelSettings>("GSG/UI/Panel"));
             panel.referenceResolution = new Vector2Int(960, 540);
@@ -52,6 +53,8 @@ namespace GSG.ConsoleEdition
             foreach (var binding in PadMap.Buttons) changes.AddBinding("<Gamepad>/" + binding.control);
             changes.AddBinding("<Gamepad>/leftStick");
             changes.AddBinding("<Gamepad>/dpad");
+            foreach (string key in KeyMap.Controls.Keys) changes.AddBinding("<Keyboard>/" + key);
+            changes.AddBinding("<Keyboard>/" + KeyMap.Escape);
             changes.performed += Changed;
             changes.Enable();
             InputSystem.onDeviceChange += DeviceChanged;
@@ -92,18 +95,45 @@ namespace GSG.ConsoleEdition
             return PadMap.Read(stick.x, stick.y, dpad.x, dpad.y, pad.rightShoulder.isPressed);
         }
 
+        static Func<string, bool> Held(Keyboard board) => name => board[name].IsPressed();
+
+        PadEdges Edges(int id) => edges.TryGetValue(id, out var state) ? state : edges[id] = new PadEdges();
+
         // A pass-through event retains the direction of each press even between two rendered frames.
         void Changed(InputAction.CallbackContext ctx)
         {
+            if (ctx.control.device is Keyboard board) { Typed(board, ctx.control.name, ctx.ReadValue<float>()); return; }
             if (!(ctx.control.device is Gamepad pad)) return;
             int id = pad.deviceId;
-            if (!edges.TryGetValue(id, out var state)) edges[id] = state = new PadEdges();
+            var state = Edges(id);
             var input = Read(pad);
             Key key = Key.None;
             if (ctx.control == pad.leftStick || ctx.control == pad.dpad) key = state.Direction(input);
             else foreach (var button in PadMap.Buttons)
                 if (ctx.control == pad[button.control] && state.Pressed(button.key, ctx.ReadValue<float>()))
                     key = button.key;
+            Press(id, key, input);
+        }
+
+        void Typed(Keyboard board, string name, float value)
+        {
+            if (name == KeyMap.Escape)
+            {
+                if (!Edges(KeyMap.Left).Pressed(Key.Options, value)) return;
+                var (device, back) = KeyMap.Back(Flow);
+                Press(device, back, KeyMap.Read(Flow, device, Held(board)));
+                return;
+            }
+            var (half, key) = KeyMap.Controls[name];
+            // Each half has its own edges, also while both play the same seat.
+            if (!Edges(half == 0 ? KeyMap.Left : KeyMap.Right).Pressed(key, value)) return;
+            if (name == "enter" && board.altKey.isPressed) return; // switches between window and full screen
+            int id = KeyMap.Device(Flow, half);
+            Press(id, key, KeyMap.Read(Flow, id, Held(board)));
+        }
+
+        void Press(int id, Key key, Kombat.KombatInput input)
+        {
             if (!focused || key == Key.None || changedFrame == Time.frameCount) return;
             var before = Flow.Screen;
             Flow.Press(id, key, input);
@@ -112,10 +142,12 @@ namespace GSG.ConsoleEdition
 
         void DeviceChanged(InputDevice device, InputDeviceChange change)
         {
-            if (device is Gamepad && change is (InputDeviceChange.Removed or InputDeviceChange.Disconnected or InputDeviceChange.Disabled))
+            if (!(change is InputDeviceChange.Removed or InputDeviceChange.Disconnected or InputDeviceChange.Disabled)) return;
+            var gone = device is Gamepad ? new[] { device.deviceId } : device is Keyboard ? new[] { KeyMap.Right, KeyMap.Left } : new int[0];
+            foreach (int id in gone)
             {
-                edges.Remove(device.deviceId);
-                Flow.Disconnect(device.deviceId);
+                edges.Remove(id);
+                Flow.Disconnect(id);
             }
         }
 
@@ -133,6 +165,8 @@ namespace GSG.ConsoleEdition
 
         void Update()
         {
+            window.Update();
+            if (Keyboard.current?.f11Key.wasPressedThisFrame == true) window.Toggle();
             var request = Flow.TakeRequest();
             if (request == Request.Quit) { Application.Quit(); return; }
             if (request != Request.None)
@@ -146,6 +180,9 @@ namespace GSG.ConsoleEdition
             if (Fx.Paused != Flow.Frozen) Freeze(Flow.Frozen);
             foreach (var pad in Gamepad.all)
                 Flow.Hold(Flow.Slot(pad.deviceId), Read(pad));
+            if (Keyboard.current == null) return;
+            foreach (int id in new[] { KeyMap.Left, KeyMap.Right })
+                if (Flow.Slot(id) >= 0) Flow.Hold(Flow.Slot(id), KeyMap.Read(Flow, id, Held(Keyboard.current)));
         }
 
         /// <summary>The arena takes its fighters complete: wait for figures whose file is still being read.</summary>

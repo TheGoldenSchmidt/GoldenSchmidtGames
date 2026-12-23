@@ -8,6 +8,7 @@ using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
 using static UnityEngine.InputSystem.LowLevel.GamepadButton;
+using Keys = UnityEngine.InputSystem.Key;
 
 namespace GSG.ConsoleEdition
 {
@@ -20,6 +21,7 @@ namespace GSG.ConsoleEdition
         // but bodies only deform in drawn frames: draw all of them before a picture.
         readonly int interval = SystemInfo.graphicsDeviceName.Contains("llvmpipe") ? 8 : 1;
         Gamepad a, b;
+        Keyboard board;
         readonly RenderTexture world = new(Screen.width, Screen.height, 24);
         readonly RenderTexture overlay = new(Screen.width, Screen.height, 24);
         readonly Texture2D pixels = new(Screen.width, Screen.height, TextureFormat.RGBA32, false);
@@ -84,6 +86,17 @@ namespace GSG.ConsoleEdition
             yield return null;
             InputSystem.QueueStateEvent(pad, new GamepadState());
             yield return null;
+        }
+
+        IEnumerator Type(params Keys[] keys)
+        {
+            foreach (var key in keys)
+            {
+                InputSystem.QueueStateEvent(board, new KeyboardState(key));
+                yield return null;
+                InputSystem.QueueStateEvent(board, new KeyboardState());
+                yield return null;
+            }
         }
 
         IEnumerator Shot(string name, int after = 0)
@@ -206,12 +219,53 @@ namespace GSG.ConsoleEdition
                 yield return Tap(a, East);
                 Require(flow.Screen == Page.Games && flow.Device(1) < 0, "Zurück gibt P2 frei");
             }
-            yield return Tap(a, East);
-            yield return Tap(a, DpadDown);
-            yield return Tap(a, South);
-            yield return Tap(a, DpadDown);
-            Require(flow.Screen == Page.Confirm && flow.Focus == 1, $"PASS · {duels.Count + 3} Duelle und Rückkehr");
-            yield return Tap(a, South);
+            yield return Typed();
+            yield return Type(Keys.Escape, Keys.S, Keys.Space, Keys.DownArrow);
+            Require(flow.Screen == Page.Confirm && flow.Focus == 1, $"PASS · {duels.Count + 5} Duelle und Rückkehr");
+            yield return Type(Keys.Enter);
+        }
+
+        /// <summary>Without any controller: one player on the whole keyboard against the bot, then two on its halves.</summary>
+        IEnumerator Typed()
+        {
+            InputSystem.RemoveDevice(a);
+            InputSystem.RemoveDevice(b);
+            Require(flow.Screen == Page.Home && flow.Device(0) < 0, "Kein Controller mehr");
+            board = InputSystem.AddDevice<Keyboard>();
+            yield return Shot("20-Tastatur-Start");
+            foreach (bool two in new[] { false, true })
+            {
+                string prefix = two ? "22" : "21";
+                if (!two) yield return Type(Keys.Space);
+                yield return Type(Keys.Enter);
+                Require(flow.Screen == Page.Mode && flow.Device(0) == KeyMap.Left, "Tastatur ist P1");
+                yield return Type(two ? Keys.DownArrow : Keys.W);
+                if (flow.Two != two) yield return Type(Keys.W);
+                yield return Type(Keys.Space);
+                if (two) { yield return Shot(prefix + "-Tastatur-Beitritt"); yield return Type(Keys.Enter); }
+                yield return AwaitPage(Page.Figures);
+                yield return Shot(prefix + "-Tastatur-Figuren");
+                yield return Type(Keys.Space, Keys.Enter);
+                yield return AwaitPage(Page.Duel);
+                yield return Shot(prefix + "-Tastatur-Wahl");
+                yield return Type(Keys.Space, Keys.Enter);
+                var sim = flow.Match;
+                for (int i = 0; i < 180 && sim.phase != "fight"; i++) yield return null;
+                InputSystem.QueueStateEvent(board, two ? new KeyboardState(Keys.D, Keys.LeftArrow) : new KeyboardState(Keys.RightArrow));
+                double gap = System.Math.Abs(sim.players[1].x - sim.players[0].x);
+                for (int i = 0; i < 90 && System.Math.Abs(sim.players[1].x - sim.players[0].x) > 1.05; i++) yield return null;
+                Require(sim.phase == "fight" && System.Math.Abs(sim.players[1].x - sim.players[0].x) < gap - 1, "Laufen mit der Tastatur");
+                double dealt = sim.players[0].dealt;
+                for (int i = 0; i < 60 && sim.players[0].dealt == dealt; i++) yield return Type(two ? Keys.F : Keys.J);
+                Require(sim.players[0].dealt > dealt, "Treffer mit der Tastatur");
+                yield return Drawn();
+                Capture(prefix + "-Tastatur-Treffer");
+                yield return Type(Keys.Escape, Keys.S, Keys.Space);
+                Require(flow.Screen == Page.Help && flow.Owner == 0, "Hilfe mit der Tastatur");
+                yield return Shot(prefix + "-Tastatur-Hilfe");
+                yield return Type(Keys.Escape, Keys.S, Keys.S, Keys.Space, Keys.D, Keys.S, Keys.Space);
+                yield return AwaitPage(Page.Games);
+            }
         }
 
         /// <summary>Waits until every figure on offer that comes from a file has been read.</summary>

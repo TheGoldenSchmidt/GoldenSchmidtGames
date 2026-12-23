@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using GSG.Kombat;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -15,11 +16,13 @@ namespace GSG.ConsoleEdition
         readonly Texture2D valley = Art("valley"), island = Art("island"), poster = Art("golden-kombat");
         static readonly Color Glass = Palette.Hex("#1f1c54ee"), Stone = Palette.Hex("#605575");
         static readonly Color Gold = Palette.Gold, Ink = Palette.Ink, Paper = Palette.Paper;
-        static readonly string Cross = PadMap.Label(Key.Cross), Circle = PadMap.Label(Key.Circle);
-        static readonly string Nav = $"{Cross} bestätigen     ·     {Circle} zurück";
         ConsoleFlow flow;
+        /// <summary>Who steers the page: P1, in a pause its owner.</summary>
+        int Lead => flow.Screen is Page.Pause or Page.Help or Page.Confirm ? flow.Owner : 0;
+        string Back => KeyMap.BackLabel(flow, Lead);
+        string Nav => $"{KeyMap.Label(flow, Lead, Key.Cross)} bestätigen     ·     {Back} zurück";
         readonly Texture2D[] portraits = ConsoleFlow.Figures.Select(f => Art("portraits/" + f.id)).ToArray();
-        (Page, int, int, int, int, bool, int, string, string, int) last;
+        (Page, int, int, int, int, bool, int, string, string, int, int, int) last;
         VisualElement stage;
 
         public ConsoleView(VisualElement parent)
@@ -120,7 +123,7 @@ namespace GSG.ConsoleEdition
             var state = (f.Screen, f.Focus, f.Missing, f.Owner,
                 f.FigureIndex(0) + 16 * f.FigureIndex(1) + (f.Chosen(0) ? 256 : 0) + (f.Chosen(1) ? 512 : 0), f.Two, f.HelpSide,
                 select ? sim.players[0].faction : null, select ? sim.players[1].faction : null,
-                select ? time * 4 + (f.Choice(0) == "garde" ? 0 : 1) + (f.Choice(1) == "garde" ? 0 : 2) : -1);
+                select ? time * 4 + (f.Choice(0) == "garde" ? 0 : 1) + (f.Choice(1) == "garde" ? 0 : 2) : -1, f.Device(0), f.Device(1));
             if (last == state && stage != null) return;
             last = state; flow = f;
             layer.Clear();
@@ -144,7 +147,7 @@ namespace GSG.ConsoleEdition
                     var cover = Box(home, 446, 446, Color.clear, 30);
                     cover.style.backgroundImage = island;
                     Outline(cover, Palette.WithAlpha(Gold, .8f), 2);
-                    Foot(f.Device(0) < 0 ? $"Controller verbinden und {Cross} drücken" : Nav);
+                    Foot(f.Device(0) < 0 ? KeyMap.Join(f) + " drücken" : Nav);
                     break;
                 case Page.Games:
                     card = Panel("Spielauswahl", 858, 406);
@@ -165,22 +168,22 @@ namespace GSG.ConsoleEdition
                         var hint = Text(preview, g.hint, 13, Paper);
                         hint.style.width = 184; hint.style.whiteSpace = WhiteSpace.Normal;
                     }
-                    Foot(f.Device(0) < 0 ? $"P1 · Controller verbinden und {Cross} drücken" : Nav); break;
+                    Foot(f.Device(0) < 0 ? $"P1 · {KeyMap.Join(f)} drücken" : Nav); break;
                 case Page.Mode: case Page.Join:
                     card = Panel("Golden Kombat", 796, 395);
                     if (f.Screen == Page.Mode)
                     {
                         Button(card, "Gegen Bot", 0); Button(card, "Zu zweit", 1);
                     }
-                    else Text(card, $"Spieler 2 · {Cross} am zweiten Controller drücken", 21, Paper);
+                    else Text(card, $"Spieler 2 · {KeyMap.Join(f)} drücken", 21, Paper);
                     Seats(card, false);
-                    Foot(f.Screen == Page.Mode ? Nav : $"{Circle} zurück zur Moduswahl"); break;
+                    Foot(f.Screen == Page.Mode ? Nav : $"{Back} zurück zur Moduswahl"); break;
                 case Page.Figures: Figures(pictures); break;
                 case Page.Duel:
                     card = Panel($"Fraktion wählen   ·   {time} s", 848, 312);
                     Seats(card, true);
                     Text(card, "Nach Ablauf der Zeit entscheidet der Zufall.", 15, Paper);
-                    Foot($"Links / rechts wählen     ·     {Cross} bereit     ·     Options pausieren"); break;
+                    Foot($"Links / rechts wählen     ·     {Each(i => KeyMap.Label(f, i, Key.Cross))} bereit     ·     {KeyMap.Label(f, 0, Key.Options)} pausieren"); break;
                 case Page.Pause:
                     card = Panel($"Pause   ·   {f.Label(f.Owner)}", 510, 365);
                     Button(card, "Weiter", 0); Button(card, "Steuerung & Kombos", 1);
@@ -200,14 +203,14 @@ namespace GSG.ConsoleEdition
                     Foot(Nav); break;
                 case Page.Missing:
                     card = Panel(f.Device(0) < 0 && f.Device(1) < 0 && f.Two ? "Beide Controller getrennt" : $"{f.Label(f.Missing)} fehlt", 730, 200);
-                    Text(card, $"{f.Label(f.Missing)} · Controller verbinden und {Cross} drücken", 21, Paper);
-                    if (f.Device(0) >= 0 || f.Device(1) >= 0) Foot($"{Circle} zur Spielauswahl");
+                    Text(card, $"{f.Label(f.Missing)} · {KeyMap.Join(f)} drücken", 21, Paper);
+                    if (f.Device(0) >= 0 || f.Device(1) >= 0) Foot($"{KeyMap.BackLabel(f, 1 - f.Missing)} zur Spielauswahl");
                     break;
                 case Page.Error:
                     card = Panel("Duell konnte nicht starten", 798, 280);
                     var error = Text(card, f.Error, 17, Paper);
                     error.style.width = 740; error.style.whiteSpace = WhiteSpace.Normal;
-                    Foot($"{Circle} zur Spielauswahl"); break;
+                    Foot($"{Back} zur Spielauswahl"); break;
                 case Page.Loading: Panel("Einen Moment …", 460, 140); break;
             }
         }
@@ -228,8 +231,12 @@ namespace GSG.ConsoleEdition
                 for (int n = first; n < Math.Min(first + ConsoleFlow.Columns, flow.Offered); n++) Portrait(line, n);
             }
             Fighter(row, 1, pictures);
-            Foot($"Steuerkreuz wählen     ·     {Nav}");
+            string steer = Each(i => KeyMap.Steering(flow, i)), choose = Each(i => KeyMap.Label(flow, i, Key.Cross));
+            Foot($"{steer} wählen     ·     {choose} bestätigen     ·     {Back} zurück");
         }
+
+        /// <summary>One name while both players press the same, else one for each.</summary>
+        string Each(Func<int, string> name) => !flow.Two || name(0) == name(1) ? name(0) : $"P1 {name(0)}, P2 {name(1)}";
 
         void Portrait(VisualElement line, int figure)
         {
@@ -292,7 +299,7 @@ namespace GSG.ConsoleEdition
                     Text(side, faction == "garde" ? "Harte Treffer und Konter" : "Tempo und lange Kombos", 15, Paper);
                     Text(side, ready ? "Bereit" : "Wählt …", 17, ready ? Palette.TileSafe : Paper);
                 }
-                else Text(side, !flow.Human(i) ? "Computer" : flow.Device(i) >= 0 ? "Verbunden" : "Zweiter Controller benötigt", 16, Gold);
+                else Text(side, flow.Human(i) ? KeyMap.Name(flow, i) : "Computer", 16, Gold);
             }
         }
 
@@ -313,19 +320,24 @@ namespace GSG.ConsoleEdition
             var left = Box(cols, 316, 344, Color.clear);
             var right = Box(cols, 440, 344, Color.clear);
             left.style.justifyContent = right.style.justifyContent = Justify.FlexStart;
-            foreach (var key in PadMap.Buttons) Line(left, 316, key.label, key.action);
-            Text(left, $"Vor = zum Gegner     ·     A = {PadMap.Label(Key.Square)}", 14, Gold).style.marginTop = 8;
+            string Name(Key key) => KeyMap.Label(flow, side, key);
+            Line(left, 316, KeyMap.Steering(flow, side), "Bewegen und Richtung");
+            foreach (var key in PadMap.Buttons) Line(left, 316, KeyMap.Label(flow, side, key.key, true), key.action);
+            // On a keyboard A is also a direction: the lists name the key itself.
+            bool keys = Name(Key.Square) != PadMap.Label(Key.Square);
+            string attack = keys ? Name(Key.Square) : "A";
+            Text(left, "Vor = zum Gegner" + (keys ? "" : $"     ·     A = {Name(Key.Square)}"), 14, Gold).style.marginTop = 8;
             Text(left, "Fatality bei „FINISH IT!“", 21, Gold, true).style.marginTop = 16;
             string[] dirs = { "", "vor", "zurück", "runter", "hoch" };
             foreach (var fat in KombatSim.Fatalities[faction])
             {
                 Line(left, 316, fat.name, fat.range).style.marginTop = 6;
-                Line(left, 316, "", string.Join(" · ", fat.seq.Select(d => dirs[d])) + " + " + PadMap.Label(fat.button == "a" ? Key.Square : Key.Triangle));
+                Line(left, 316, "", string.Join(" · ", fat.seq.Select(d => dirs[d])) + " + " + Name(fat.button == "a" ? Key.Square : Key.Triangle));
             }
             Text(right, "Kombos und Spezial", 21, Gold, true).style.marginBottom = 4;
             foreach (var move in KombatSim.DirectionalStrings[faction].Concat(KombatSim.Specials[faction]))
-                Line(right, 440, move.name, move.input.Replace("Spezial", PadMap.Label(Key.Triangle)).Replace("Super", PadMap.Label(Key.R2)));
-            Foot("Links / rechts Platz wechseln     ·     Kreis zurück");
+                Line(right, 440, move.name, Regex.Replace(move.input, @"\bA\b", attack).Replace("Spezial", Name(Key.Triangle)).Replace("Super", Name(Key.R2)));
+            Foot($"Links / rechts Platz wechseln     ·     {Back} zurück");
         }
     }
 }
