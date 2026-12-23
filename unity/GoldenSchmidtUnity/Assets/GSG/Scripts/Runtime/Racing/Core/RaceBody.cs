@@ -50,7 +50,10 @@ namespace GSG.Racing
             landed = bumped = touch = 0f;
             float before = height;
             bool was = grounded;
-            vel.Y -= gravity * dt;
+            // A magnetic road pulls towards itself, wherever it leads.
+            bool magnet = (spot.effect & Effect.Magnet) != 0 && height < 3f;
+            if (magnet) vel -= spot.up * (gravity * dt); else vel.Y -= gravity * dt;
+            float hold = magnet ? 400f : stick;
             pos += vel * dt;
             spot = track.Locate(pos, ref s);
             lat = spot.lat; height = spot.height;
@@ -62,6 +65,15 @@ namespace GSG.Racing
                 if (spot.wallR && lat > right - 0.08f) touch = 1f; else if (spot.wallL && lat < left + 0.08f) touch = -1f;
                 if (spot.wallR && lat > right) Hit(right, 1f);
                 else if (spot.wallL && lat < left) Hit(left, -1f);
+                foreach (var f in track.forks)
+                {
+                    float d = track.Ahead(f.s, s);
+                    if (d <= 0f || d >= f.length) continue;
+                    float side = lat >= f.lat ? 1f : -1f, edge = (f.half + radius) * f.Half(d) / f.half;
+                    if ((lat - f.lat) * side >= edge) continue;
+                    touch = -side;
+                    Hit(f.lat + side * edge, -side);
+                }
             }
 
             var n = spot.up;
@@ -73,7 +85,7 @@ namespace GSG.Racing
                 if (leave < 0f) vel -= n * leave;
                 Down();
             }
-            else if (spot.onGround && was && height < 0.5f && leave <= stick * dt)
+            else if (spot.onGround && was && height < 0.5f && leave <= hold * dt)
             {
                 // The road falls away gently: stay on it.
                 pos -= n * height;
@@ -82,7 +94,7 @@ namespace GSG.Racing
             }
             else
             {
-                if (was && spot.onGround) vel -= n * Math.Min(leave, stick * dt);
+                if (was && spot.onGround) vel -= n * Math.Min(leave, hold * dt);
                 grounded = false;
                 airTime += dt;
             }

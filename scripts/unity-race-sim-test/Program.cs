@@ -21,11 +21,16 @@ void Check(string name, bool ok, string detail = "")
 var canyon = RaceTracks.GoldenCanyon();
 var island = RaceTracks.ForgeIsland();
 
-if (args.Contains("svg")) { Svg(canyon, "tricky.svg"); Svg(island, "kart.svg"); return 0; }
-if (args.Contains("trace")) { Trace(); return 0; }
+var trickys = RaceTracks.Tricky.Select(make => make()).ToArray();
+var karts = RaceTracks.Kart.Select(make => make()).ToArray();
+
+if (args.Contains("svg")) { foreach (var t in trickys.Concat(karts)) Svg(t, t.id + ".svg"); return 0; }
+if (args.Contains("mass")) { Mass(args.Select(a => int.TryParse(a, out int k) ? k : 0).Max()); return 0; }
+if (args.Contains("bots")) { foreach (var t in karts) Bots(t); return 0; }
+if (args.Contains("trace")) { Trace(trickys.FirstOrDefault(t => args.Contains(t.id)) ?? canyon); return 0; }
 
 // ---- Strecken ---------------------------------------------------------------------------------
-foreach (var t in new[] { canyon, island })
+foreach (var t in trickys.Concat(karts))
 {
     Check($"{t.name}: Länge", t.Length > 900f && t.Length < 3000f, $"{t.Length:0} m");
     Check($"{t.name}: keine Überschneidung", t.Collisions().Count == 0, string.Join(" ", t.Collisions().Select(c => $"{c.a:0}/{c.b:0}")));
@@ -34,6 +39,136 @@ foreach (var t in new[] { canyon, island })
     bool projected = true;
     for (float s = 5f; s < t.Length - 5f; s += 7f) { float near = s + 2f; var spot = t.Locate(t.Point(s, 2f, 1f), ref near); projected &= MathF.Abs(t.Ahead(near, s)) < 0.15f && MathF.Abs(spot.lat - 2f) < 0.1f && MathF.Abs(spot.height - 1f) < 0.1f; }
     Check($"{t.name}: Punkt findet zur Strecke zurück", projected);
+}
+foreach (var t in trickys)
+{
+    string wrong = TrackCheck.Tricky(t, out var pace);
+    Check($"{t.name}: Prüfregeln", wrong == null, wrong ?? $"{pace.result:0.0} s, {string.Join(", ", t.Parts())}");
+}
+foreach (var t in karts)
+{
+    string wrong = TrackCheck.Kart(t);
+    Check($"{t.name}: Prüfregeln", wrong == null, wrong ?? $"{t.laps} Runden, ohne Lenken {TrackCheck.Lazy(t):0} s, {string.Join(", ", t.Parts())}");
+}
+
+// ---- Bauteile ---------------------------------------------------------------------------------
+foreach (var (game, tracks, kit) in new[] { ("Tricky", trickys, TrackKit.Tricky), ("Kart", karts, TrackKit.Kart) })
+{
+    var used = tracks.SelectMany(t => t.Parts()).ToHashSet(); var all = kit.Select(p => p.part).ToHashSet();
+    Check($"{game}: jedes Bauteil der Liste steht auf einer Strecke", all.SetEquals(used), $"{all.Count} Bauteile" + string.Concat(all.Except(used).Select(p => $", fehlt {p}")) + string.Concat(used.Except(all).Select(p => $", nicht gelistet {p}")));
+    Check($"{game}: keine Strecke hat alle Bauteile", tracks.All(t => t.Parts().Count < all.Count), string.Join(", ", tracks.Select(t => $"{t.name} {t.Parts().Count}")));
+}
+Part[] gates = { Part.EngineOff, Part.Cockpit, Part.SlowMotion };
+foreach (var t in trickys)
+{
+    var run = TrickyDriver.Lap(t); int Seen(TrickyEvent e) => run.events.Count(x => x == e);
+    bool pairs = Seen(TrickyEvent.EngineOff) == Seen(TrickyEvent.EngineOn) && Seen(TrickyEvent.CockpitOn) == Seen(TrickyEvent.CockpitOff) && Seen(TrickyEvent.SlowOn) == Seen(TrickyEvent.SlowOff);
+    bool each = gates.Zip(new[] { TrickyEvent.EngineOff, TrickyEvent.CockpitOn, TrickyEvent.SlowOn }, (p, e) => t.Parts().Contains(p) == Seen(e) > 0).All(x => x);
+    Check($"{t.name}: Motor, Cockpit und Zeitlupe gehen an und wieder aus", pairs && each);
+}
+{
+    // Ohne Motor bringt Gas nichts, ein Schubfeld aber schon.
+    var plain = new TrackBuilder(Vector3.Zero, 0f).Width(500f).Straight(40f).Effect(Effect.EngineOff).Straight(1500f).Build("aus");
+    TrickyCar Coast(bool gas) { var car = new TrickyCar(); car.Place(plain, 100f, 0f, 45f); for (int i = 0; i < 300; i++) car.Step(plain, new RaceInput { gas = gas }, 0.01f, new List<TrickyEvent>()); return car; }
+    float with = Coast(true).Speed, without = Coast(false).Speed;
+    Check("Motor aus: Gas wirkt nicht, der Wagen rollt aus", MathF.Abs(with - without) < 0.01f && with < 45f && with > 38f, $"nach 3 s {with:0.0} m/s");
+    var frozen = new TrackBuilder(Vector3.Zero, 0f).Width(500f).Surface(Ground.Ice).Straight(3000f).Build("Eis");
+    float Turned(RaceTrack t) { var car = new TrickyCar(); car.Place(t, 100f, 0f, 50f); for (int i = 0; i < 100; i++) car.Step(t, new RaceInput { gas = true, steer = 0.7f }, 0.01f, new List<TrickyEvent>()); return MathF.Acos(Vector3.Dot(Vector3.Normalize(car.body.vel), Vector3.UnitZ)); }
+    var asphalt = new TrackBuilder(Vector3.Zero, 0f).Width(500f).Straight(3000f).Build("Asphalt");
+    Check("Eis: dreht deutlich träger als Asphalt", Turned(frozen) < Turned(asphalt) * 0.62f, $"{Turned(frozen) * 57.3f:0}° statt {Turned(asphalt) * 57.3f:0}°");
+    var still = new TrickyRun(trickys[2]); still.Step(default); var off = trickys[2].stretches.First(x => x.part == Part.EngineOff);
+    still.next = 2; still.car.Place(trickys[2], off.s + 60f, 0f, 0f);
+    for (int i = 0; i < 1500; i++) still.Step(new RaceInput { gas = true });
+    Check("Motor aus: selbst aus dem Stand geht es weiter", still.car.body.s > off.s + 100f || still.events.Contains(TrickyEvent.Respawn), $"nach 15 s bei {still.car.body.s:0} m");
+}
+{
+    // Ein Kart, dessen Spieler nur Gas gibt, durch jedes Bauteil: ein Rundkurs je Bauteil.
+    (KartSim sim, Kart k) Through(KartPiece piece, float limit = 100f, int count = 1)
+    {
+        var ring = new KartRing(); foreach (var c in new[] { (0f, 0f), (0f, 220f), (220f, 220f), (220f, 0f) }) ring.corners.Add(new KartRing.Corner(c.Item1, c.Item2, 10f, 36f));
+        foreach (var p in new[] { KartPieces.Start(), piece, KartPieces.Link(), KartPieces.Gold(1f) }) ring.pieces.Add(p);
+        var t = ring.Build("Probe", out _); var sim = new KartSim(t, count, count, 3, 1) { running = true }; var gas = Enumerable.Repeat(new RaceInput { gas = true }, count).ToArray();
+        while (!sim.karts[0].finished && sim.Clock < limit) sim.Step(gas);
+        return (sim, sim.karts[0]);
+    }
+    bool Has((KartSim sim, Kart k) r, KartEvent e) => r.sim.news.Any(n => n.kind == e);
+    var gun = Through(KartPieces.Cannon(80f)); Check("Fasskanone: trägt jeden hinüber", gun.k.finished && Has(gun, KartEvent.CannonOut) && !Has(gun, KartEvent.Fall), $"{gun.k.time:0.0} s");
+    var sail = Through(KartPieces.Glider(90f)); Check("Gleitschirm: trägt auch ohne Lenken", sail.k.finished && Has(sail, KartEvent.GlideEnd) && !Has(sail, KartEvent.Fall), $"{sail.k.time:0.0} s");
+    var drum = Through(KartPieces.Drums(13f)); Check("Trommeln: schleudern über das Loch", drum.k.finished && Has(drum, KartEvent.Bounce) && !Has(drum, KartEvent.Fall));
+    foreach (var (name, piece) in new[] { ("Looping", KartPieces.Loop(1f)), ("Korkenzieher", KartPieces.Roll(-1f)), ("Weggabelung", KartPieces.Fork(1f)), ("Schanze", KartPieces.Jump(13f)) })
+    { var r = Through(piece); Check($"{name}: ohne Lenken zu schaffen", r.k.finished && !Has(r, KartEvent.Fall), $"{r.k.time:0.0} s"); }
+    foreach (var (name, piece) in new[] { ("Förderbänder", KartPieces.Belts(1f)), ("Rollfässer", KartPieces.Barrels(2)), ("Hämmer", KartPieces.Hammers(1f)), ("Glücksfeld", KartPieces.LuckRow(0)) })
+    { var r = Through(piece); Check($"{name}: Durchkommen gesichert", r.k.finished, $"{r.k.time:0.0} s"); }
+
+    var road = new TrackBuilder(Vector3.Zero, 0f).Width(12f).Straight(900f).Build("Gerade");
+    road.belts.Add(new Belt { s = 100f, length = 500f, lat = 4f, half = 3f, push = 8f }); road.belts.Add(new Belt { s = 100f, length = 500f, lat = -4f, half = 3f, push = -7f });
+    var pair = new KartSim(road, 2, 2, 1, 1) { running = true }; pair.karts[0].Place(road, 110f, 4f); pair.karts[1].Place(road, 110f, -4f);
+    for (int i = 0; i < 500; i++) pair.Step(new[] { new RaceInput { gas = true }, new RaceInput { gas = true } });
+    Check("Förderbänder: eines schiebt, eines bremst", pair.karts[0].body.s > pair.karts[1].body.s + 60f, $"{pair.karts[0].body.s - pair.karts[1].body.s:0} m Unterschied nach 5 s");
+    var faces = new HashSet<int>();
+    for (int beat = 0; beat < 4; beat++)
+    {
+        var lucky = new TrackBuilder(Vector3.Zero, 0f).Width(12f).Straight(900f).Build("Glück"); lucky.lucks.Add(new LuckField { s = 120f, length = 4f, half = 2f, phase = beat });
+        var one = new KartSim(lucky, 1, 1, 1, 1) { running = true }; one.karts[0].Place(lucky, 119f, 0f);
+        for (int i = 0; i < 60; i++) one.Step(new[] { new RaceInput { gas = true } });
+        foreach (var n in one.news) if (n.kind == KartEvent.LuckField && n.value == (int)new LuckField { phase = beat }.At(0f)) faces.Add(n.value);
+    }
+    Check("Glücksfeld: gibt, was es zeigt", faces.Count == 4);
+    var barrel = new TrackBuilder(Vector3.Zero, 0f).Width(12f).Straight(900f).Build("Fass"); barrel.barrels.Add(new Barrel { s = 120f, from = 0f, to = 0f, radius = 1.15f, period = 3f });
+    var bowled = new KartSim(barrel, 1, 1, 1, 1) { running = true }; bowled.karts[0].Place(barrel, 112f, 0f);
+    for (int i = 0; i < 200; i++) bowled.Step(new[] { new RaceInput { gas = true } });
+    Check("Rollfass: wirft aus der Bahn", bowled.news.Any(n => n.kind == KartEvent.BarrelHit) && bowled.news.Any(n => n.kind == KartEvent.Spin));
+    var pull = new TrackBuilder(Vector3.Zero, 0f).Width(12f).Effect(Effect.Magnet).Straight(900f).Build("Magnet");
+    var rub = new KartSim(pull, 2, 2, 1, 1) { running = true }; rub.karts[0].Place(pull, 120f, -1.2f); rub.karts[1].Place(pull, 120f, 1.2f);
+    for (int i = 0; i < 200; i++) rub.Step(new[] { new RaceInput { gas = true, steer = 0.3f }, new RaceInput { gas = true, steer = -0.3f } });
+    Check("Magnetbahn: Rempeln lädt beide auf", rub.news.Any(n => n.kind == KartEvent.MagnetHit));
+}
+
+// ---- Zufallsgenerator --------------------------------------------------------------------------
+{
+    const int count = 120;
+    var tricky = new TrackGenerator.Result[count]; var kart = new TrackGenerator.Result[count]; var bad = new System.Collections.Concurrent.ConcurrentBag<string>();
+    Parallel.For(0, count * 2, i =>
+    {
+        int number = (i / 2) * 811 + 7;
+        if (i % 2 == 0)
+        {
+            var r = tricky[i / 2] = TrackGenerator.Tricky(number); string wrong = TrackCheck.Tricky(r.track, out _);
+            if (wrong != null) bad.Add($"Tricky {number}: {wrong}");
+            var run = Beginner(r.track, (uint)number, out int falls);
+            if (!run) bad.Add($"Tricky {number}: Anfänger kommt nicht an ({falls} Stürze)");
+        }
+        else
+        {
+            var r = kart[i / 2] = TrackGenerator.Kart(number); string wrong = TrackCheck.Kart(r.track);
+            if (wrong != null) bad.Add($"Kart {number}: {wrong}");
+            var sim = new KartSim(r.track, 6, 0, (uint)number) { running = true };
+            while (sim.finishers < 6 && sim.Clock < 260f) sim.Step(Array.Empty<RaceInput>());
+            if (sim.finishers < 6) bad.Add($"Kart {number}: volles Rennen, nur {sim.finishers} im Ziel");
+        }
+    });
+    Check($"Zufall: {count} Strecken je Spiel, alle spielbar", bad.IsEmpty, string.Join("; ", bad.Take(6)));
+    Check("Zufall: nie auf eine feste Strecke zurückgefallen", !tricky.Concat(kart).Any(r => r.fallback), $"Versuche höchstens {tricky.Max(r => r.tries)} und {kart.Max(r => r.tries)}");
+    Check("Zufall: jedes Bauteil kommt vor", tricky.SelectMany(r => r.track.Parts()).ToHashSet().SetEquals(TrackKit.Tricky.Select(p => p.part)) && kart.SelectMany(r => r.track.Parts()).ToHashSet().SetEquals(TrackKit.Kart.Select(p => p.part)));
+    Check("Zufall: jede Strecke mit mehreren Bauteilen", tricky.Min(r => r.track.Parts().Count) >= 5 && kart.Min(r => r.track.Parts().Count) >= 4);
+    Check("Zufall: alle drei Welten", tricky.Select(r => r.track.theme).Distinct().Count() == 3 && kart.Select(r => r.track.theme).Distinct().Count() == 3);
+    Check("Zufall: verschiedene Strecken", tricky.Select(r => r.track.Length).Distinct().Count() > count * 0.95f && kart.Select(r => r.track.Length).Distinct().Count() > count * 0.95f);
+    bool Same(RaceTrack a, RaceTrack b) => a.name == b.name && a.Count == b.Count && a.samples.Zip(b.samples, (x, y) => x.pos == y.pos && x.ground == y.ground).All(x => x);
+    Check("Zufall: gleiche Nummer, gleiche Strecke", Same(TrackGenerator.Tricky(818).track, tricky[1].track) && Same(TrackGenerator.Kart(818).track, kart[1].track));
+}
+
+// Ein Anfänger: reagiert 0,15 s zu spät, verreißt das Lenkrad und bremst zaghaft. Er darf stürzen, muss aber ankommen.
+static bool Beginner(RaceTrack t, uint seed, out int falls)
+{
+    var run = new TrickyRun(t); var driver = new TrickyDriver { nerve = 0.7f }; var random = new RaceRandom(seed + 1u); var late = new Queue<RaceInput>(); float shake = 0f; falls = 0;
+    while (!run.finished && run.Time < 240f)
+    {
+        if (run.steps % 20 == 0) shake = random.Range(-0.3f, 0.3f);
+        var want = driver.Drive(run); want.steer = Math.Clamp(want.steer + shake, -1f, 1f); late.Enqueue(want);
+        run.Step(late.Count > 15 ? late.Dequeue() : new RaceInput { gas = true });
+    }
+    falls = run.falls;
+    return run.finished;
 }
 
 // ---- Tricky Tracks ----------------------------------------------------------------------------
@@ -165,9 +300,9 @@ Console.WriteLine($"     ganzes Kart-Rennen gerechnet in {watch.ElapsedMilliseco
 Console.WriteLine(failed == 0 ? "Alle Prüfungen bestanden." : $"{failed} Prüfung(en) fehlgeschlagen.");
 return failed == 0 ? 0 : 1;
 
-void Trace()
+void Trace(RaceTrack track)
 {
-    var run = new TrickyRun(canyon); var d = new TrickyDriver();
+    var run = new TrickyRun(track); var d = new TrickyDriver();
     while (!run.finished && run.Time < 80f)
     {
         var inp = d.Drive(run);
@@ -178,6 +313,29 @@ void Trace()
         run.events.Clear();
     }
     Console.WriteLine($"Ziel {run.result:0.000}");
+}
+
+// Zufallsgenerator über viele Nummern: Trefferquote, Ablehnungsgründe, Bauteile, Dauer.
+static void Mass(int count)
+{
+    foreach (bool kart in new[] { false, true })
+    {
+        var all = new TrackGenerator.Result[count]; var time = new double[count];
+        Parallel.For(0, count, i => { var w = System.Diagnostics.Stopwatch.StartNew(); all[i] = kart ? TrackGenerator.Kart(i) : TrackGenerator.Tricky(i); time[i] = w.Elapsed.TotalMilliseconds; });
+        Console.WriteLine($"{(kart ? "Kart" : "Tricky")}: {count} Nummern, Rückfall {all.Count(r => r.fallback)}, Versuche Ø {all.Average(r => r.tries):0.0} max {all.Max(r => r.tries)}, Dauer Ø {time.Average():0} ms max {time.Max():0} ms, Länge {all.Min(r => r.track.Length):0}–{all.Max(r => r.track.Length):0} m" + (kart ? "" : $", Fahrzeit {all.Min(r => r.pace.result):0.0}–{all.Max(r => r.pace.result):0.0} s"));
+        Console.WriteLine("  verworfen: " + string.Join(", ", all.SelectMany(r => r.rejected).GroupBy(w => System.Text.RegularExpressions.Regex.Replace(w, "[0-9.,/()]+", "#")).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}")));
+        foreach (string w in all.SelectMany(r => r.rejected).Where(w => w.Contains("Bots") || w.Contains("Ring") || w.Contains("Testfahrer") || w.Contains("Kontrollpunkt")).Take(12)) Console.WriteLine("    " + w);
+        Console.WriteLine("  Bauteile: " + string.Join(", ", all.SelectMany(r => r.track.Parts()).GroupBy(p => p).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count() * 100 / count}%")) + $"; je Strecke {all.Min(r => r.track.Parts().Count)}–{all.Max(r => r.track.Parts().Count)}");
+    }
+}
+
+// Wie die Bots durch jede Strecke kommen: Stürze, Dreher und Ereignisse der Bauteile.
+static void Bots(RaceTrack t)
+{
+    var all = new KartSim[12];
+    Parallel.For(0, all.Length, i => { var sim = all[i] = new KartSim(t, 6, 0, (uint)i + 1) { running = true }; while (sim.finishers < 6 && sim.Clock < 400f) sim.Step(Array.Empty<RaceInput>()); });
+    Console.WriteLine($"{t.name}: {t.Length:0} m, {t.laps} Runden, Sieger {all.Average(r => r.karts.Min(k => k.time)):0.0} s, Letzter {all.Average(r => r.karts.Max(k => k.time)):0.0} s, im Ziel {all.Sum(r => r.finishers)}/72");
+    Console.WriteLine("  je Rennen: " + string.Join(", ", all.SelectMany(r => r.news).GroupBy(n => n.kind).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count() / 12f:0.0}")));
 }
 
 static void Svg(RaceTrack t, string file)

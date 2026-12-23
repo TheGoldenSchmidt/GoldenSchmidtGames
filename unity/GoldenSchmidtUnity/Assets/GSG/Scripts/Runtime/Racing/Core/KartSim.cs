@@ -9,7 +9,8 @@ namespace GSG.Racing
     public enum KartEvent : byte
     {
         Hop, DriftStart, DriftLevel, DriftBoost, Boost, Pad, Coin, CoinsLost, Box, ItemReady, Use, Hit, Spin, Squash, Block, Bump, Wall,
-        Land, Trick, Fall, Respawn, Lap, Finish, Shrunk, Dice, Swap, StartBoost, StartStall, Slipstream, GoldRush
+        Land, Trick, Fall, Respawn, Lap, Finish, Shrunk, Dice, Swap, StartBoost, StartStall, Slipstream, GoldRush,
+        LuckField, Bounce, CannonIn, CannonOut, Glide, GlideEnd, MagnetHit, BarrelHit
     }
 
     /// <summary>What happened, to whom, with one number (drift level, item, dice pips, lap …).</summary>
@@ -45,6 +46,9 @@ namespace GSG.Racing
         public float way;
         public bool finished; public float time;
         public float respawn, stuck;
+        /// <summary>Seconds in the cannon barrel or in flight out of it (0 = not), its stretch, and hanging on the glider.</summary>
+        public float cannon, flown; public Stretch shot; public bool gliding;
+        public float luckWait, slide;
         public Vector3 push;
         public bool held, hopHeld;
 
@@ -57,7 +61,7 @@ namespace GSG.Racing
         {
             body.Place(track, s, lat, 0f);
             fwd = body.spot.fwd; up = body.spot.up;
-            speed = steer = lean = hop = hopSpeed = charge = 0f; drift = level = 0;
+            speed = steer = lean = hop = hopSpeed = charge = cannon = slide = 0f; drift = level = 0; gliding = false;
         }
     }
 
@@ -95,9 +99,9 @@ namespace GSG.Racing
 
         public float Clock => steps * Dt;
 
-        public KartSim(RaceTrack track, int count, int humans, uint seed, int laps = 3)
+        public KartSim(RaceTrack track, int count, int humans, uint seed, int laps = 0)
         {
-            this.track = track; this.humans = humans; this.laps = laps;
+            this.track = track; this.humans = humans; this.laps = laps > 0 ? laps : track.laps;
             random = new RaceRandom(seed * 2654435761u + 77u);
             karts = new Kart[count]; bots = new Bot[count];
             boxes = new float[track.items.Count][];
@@ -160,7 +164,9 @@ namespace GSG.Racing
             if (k.shrink > 0f && (k.shrink -= Dt) <= 0f) k.shrink = 0f;
             Roulette(k);
             if (k.dice > 0f && (k.dice -= Dt) <= 0f) { k.dice = 0f; Luck(k); }
+            k.luckWait = Math.Max(0f, k.luckWait - Dt);
             if (k.respawn > 0f) { Rescue(k); return; }
+            if (k.cannon > 0f) { Shoot(k, input); return; }
             if (k.spin > 0f) { k.spin = Math.Max(0f, k.spin - Dt); input = new RaceInput(); }
             if (k.squash > 0f) input.item = input.drift = false;
 
@@ -171,7 +177,11 @@ namespace GSG.Racing
 
             bool wasDown = b.grounded, slow = b.grounded && !b.spot.onRoad;
             float top = Top(k, slow);
-            if (b.grounded) Roll(k, input, top, slow); else Fly(k, input);
+            if (b.grounded) Roll(k, input, top, slow);
+            else if ((b.spot.effect & Effect.Glider) != 0 && track.Find(Part.Glider, b.s, out var sail)) Glide(k, input, sail);
+            else Fly(k, input);
+            if (b.grounded && k.gliding) { k.gliding = false; Tell(KartEvent.GlideEnd, k); }
+            if (b.grounded && (b.spot.effect & Effect.Cannon) != 0 && track.Find(Part.Cannon, b.s, out var barrel) && track.Ahead(barrel.s, b.s) < 5f) { Load(k, barrel); return; }
 
             // The hop is only shown; contact with the road stays, so the drift direction is caught reliably.
             if (k.hop > 0f || k.hopSpeed > 0f)
@@ -181,6 +191,12 @@ namespace GSG.Racing
             }
 
             b.vel += k.push; k.push = Vector3.Zero;
+            if (b.grounded)
+                foreach (var belt in track.belts)
+                {
+                    float d = track.Ahead(belt.s, b.s);
+                    if (d >= 0f && d <= belt.length && MathF.Abs(b.lat - belt.lat) <= belt.half) b.pos += b.spot.fwd * (belt.push * Dt);
+                }
             float from = b.s;
             b.Step(track, Dt);
             if (b.landed > 3f)
@@ -200,7 +216,8 @@ namespace GSG.Racing
             k.fwd = b.Slide(k.fwd, 3.4f * Dt);
             k.up = Vector3.Normalize(Vector3.Lerp(k.up, b.grounded ? b.spot.up : Vector3.UnitY, 1f - MathF.Exp(-(b.grounded ? 16f : 3f) * Dt)));
 
-            if (b.grounded) Pickups(k, from);
+            if (b.grounded || k.gliding) Pickups(k, from);
+            if (b.grounded) Drums(k);
             Progress(k, track.Ahead(from, b.s));
             k.stuck = input.gas && k.spin <= 0f && MathF.Abs(k.speed) < 1.5f ? k.stuck + Dt : 0f;
             if (b.Lost(track) || k.stuck > 2.5f)
@@ -268,6 +285,7 @@ namespace GSG.Racing
             }
             if (k.spin <= 0f) k.fwd = RaceBody.Rotate(k.fwd, n, turn * Dt);
             right = Vector3.Cross(n, k.fwd);
+            k.slide = side;
             side = Damp(side, 0f, (k.Drifting ? 34f : 60f) * Dt);
             k.body.vel = k.fwd * k.speed + right * side + n * Vector3.Dot(k.body.vel, n);
         }
@@ -287,6 +305,75 @@ namespace GSG.Racing
             float fall = k.body.vel.Y;
             var flat = RaceBody.Rotate(new Vector3(k.body.vel.X, 0f, k.body.vel.Z), Vector3.UnitY, turn);
             k.body.vel = new Vector3(flat.X, fall, flat.Z);
+        }
+
+        /// <summary>
+        /// Under the parasol: everyone reaches the other side. The height follows a long arc above the track, the
+        /// player only steers from side to side and picks coins out of the air.
+        /// </summary>
+        void Glide(Kart k, RaceInput input, Stretch sail)
+        {
+            var b = k.body;
+            if (!k.gliding) { k.gliding = true; Cancel(k); k.slide = Vector3.Dot(b.vel, b.spot.right); Tell(KartEvent.Glide, k); }
+            k.trick = 9f; k.hopHeld = input.drift;
+            if (k.boost > 0f) k.boost -= Dt;
+            float along = Math.Max(0f, Vector3.Dot(b.vel, b.spot.fwd)), rest = Math.Max(0f, track.Ahead(b.s, sail.s + sail.length));
+            along = Damp(along, GlideSpeed * (k.boost > 0f ? 1.2f : 1f), 22f * Dt);
+            float room = b.spot.half - 1.2f;
+            k.slide = Damp(k.slide, k.steer * 10f, 26f * Dt);
+            if ((b.lat > room && k.slide > 0f) || (b.lat < -room && k.slide < 0f)) k.slide = -Math.Sign(b.lat) * 2f;
+            // Height above the line of the track: up on the wind first, then down onto the road.
+            float t = 1f - rest / Math.Max(1f, sail.length), above = 5.5f * MathF.Sin(MathF.PI * MathF.Pow(Math.Clamp(t, 0f, 1f), 0.75f)) - 0.6f * t;
+            float climb = Math.Clamp((above - b.height) * 3f, -10f, 9f) + along * b.spot.fwd.Y;
+            var ahead = Vector3.Normalize(new Vector3(b.spot.fwd.X, 0f, b.spot.fwd.Z)); var right = Vector3.Cross(Vector3.UnitY, ahead);
+            float up = Damp(b.vel.Y, climb, 40f * Dt);
+            b.vel = ahead * along + right * k.slide; b.vel.Y = up + b.gravity * Dt;
+            b.airTime = 0f; k.speed = along;
+            k.fwd = Vector3.Normalize(Vector3.Lerp(k.fwd, Vector3.Normalize(ahead + right * (k.slide / 40f)), 1f - MathF.Exp(-6f * Dt)));
+            k.lean = Damp(k.lean, k.steer * 0.12f, 1.5f * Dt);
+        }
+
+        public const float GlideSpeed = 28f, CannonSpeed = 52f, CannonWait = 0.55f;
+
+        void Load(Kart k, Stretch barrel)
+        {
+            Cancel(k); k.spin = 0f; k.boost = 0f;
+            k.cannon = Dt; k.shot = barrel; k.flown = Math.Max(0f, track.Ahead(barrel.s, k.body.s));
+            Tell(KartEvent.CannonIn, k);
+        }
+
+        /// <summary>The barrel cannon: a short wait in the barrel, then a flight on a fixed arc to the far end.</summary>
+        void Shoot(Kart k, RaceInput input)
+        {
+            var b = k.body; k.held = input.item; k.hopHeld = input.drift;
+            float before = k.cannon, from = b.s; k.cannon += Dt; k.speed = 0f;
+            float length = Math.Max(4f, k.shot.length), mouth = track.Wrap(k.shot.s + 2f);
+            if (k.cannon < CannonWait) k.flown = Math.Min(2f, k.flown + 9f * Dt);
+            else
+            {
+                if (before < CannonWait) { Tell(KartEvent.CannonOut, k); k.safe = Math.Max(k.safe, 1.5f); }
+                k.flown = Math.Max(k.flown, 2f) + CannonSpeed * Dt;
+                k.speed = CannonSpeed;
+            }
+            float t = Math.Clamp((k.flown - 2f) / (length - 2f), 0f, 1f), lat = b.lat * (k.cannon < CannonWait ? 1f - 8f * Dt : 1f);
+            var last = b.pos;
+            float s = track.Wrap(k.shot.s + k.flown);
+            var spot = track.At(s);
+            // Along the line of the track, not by looking for the nearest point: high above a climb that one lies behind.
+            float above = MathF.Sin(MathF.PI * t) * length * 0.16f + 0.9f * (1f - t);
+            b.pos = spot.pos + spot.right * lat + Vector3.UnitY * above;
+            b.vel = k.cannon < CannonWait ? Vector3.Zero : (b.pos - last) / Dt;
+            spot.lat = lat; spot.height = above;
+            b.s = s; b.spot = spot; b.lat = lat; b.height = above; b.grounded = false; b.airTime = 0f; b.landed = b.bumped = b.touch = 0f;
+            var nose = k.cannon < CannonWait ? track.Point(mouth, 0f, 4f) - spot.pos : b.vel;
+            if (nose.LengthSquared() > 0.1f) k.fwd = Vector3.Normalize(Vector3.Lerp(k.fwd, Vector3.Normalize(nose), 1f - MathF.Exp(-14f * Dt)));
+            k.up = Vector3.Normalize(Vector3.Lerp(k.up, Vector3.UnitY, 1f - MathF.Exp(-8f * Dt)));
+            Progress(k, track.Ahead(from, b.s));
+            if (t < 1f) return;
+            k.cannon = 0f;
+            b.Place(track, k.shot.End + 1.5f, Math.Clamp(b.lat, -b.spot.half + 1f, b.spot.half - 1f), Kart.BoostSpeed);
+            k.fwd = b.spot.fwd; k.speed = Kart.BoostSpeed;
+            Boost(k, 0.9f, Kart.BoostSpeed); Tell(KartEvent.Land, k, 9);
         }
 
         /// <summary>End of a hop: with the wheel turned and enough speed the drift begins.</summary>
@@ -371,6 +458,13 @@ namespace GSG.Racing
                 if (k.boost < 0.5f) Tell(KartEvent.Pad, k);
                 Boost(k, 0.85f, Kart.BoostSpeed);
             }
+            foreach (var f in track.lucks)
+            {
+                float d = track.Ahead(f.s, b.s);
+                if (d < 0f || d > f.length || MathF.Abs(b.lat - f.lat) > f.half + 0.4f || k.luckWait > 0f || k.gliding) continue;
+                k.luckWait = 1.5f;
+                Field(k, f.At(Clock));
+            }
             for (int r = 0; r < boxes.Length; r++)
             {
                 if (MathF.Abs(track.Ahead(b.s, track.items[r].s)) > 1.5f) continue;
@@ -388,6 +482,8 @@ namespace GSG.Racing
                 coins[i] = 12f;
                 Coin(k, i);
             }
+            foreach (var r in track.barrels)
+                if (!k.gliding && MathF.Abs(track.Ahead(b.s, r.s)) < r.radius + 0.7f && MathF.Abs(b.lat - r.At(Clock)) < r.radius + 0.6f && !Shielded(k)) { Tell(KartEvent.BarrelHit, k); Spin(k, 0.9f, -1); }
             foreach (var h in track.hammers)
             {
                 if (MathF.Abs(track.Ahead(b.s, h.s)) > 2.2f || MathF.Abs(b.lat - h.lat) > h.half) continue;
@@ -395,6 +491,37 @@ namespace GSG.Racing
                 if (at > 0f && at < 0.1f) Flatten(k);
             }
         }
+
+        /// <summary>A luck field gives what it shows in this moment.</summary>
+        void Field(Kart k, LuckFace face)
+        {
+            Tell(KartEvent.LuckField, k, (int)face);
+            switch (face)
+            {
+                case LuckFace.Turbo: Boost(k, 1.5f, Kart.BoostSpeed + 1.5f); break;
+                case LuckFace.Coins: int before = k.coins; k.coins = Math.Min(MaxCoins, k.coins + 3); if (k.coins > before) Tell(KartEvent.Coin, k, -1); break;
+                case LuckFace.Item: if (k.item == KartItem.None && k.roulette <= 0f) Draw(k); else Boost(k, 0.6f, Kart.BoostSpeed - 3f); break;
+                default: Spin(k, 0.65f, -1); break;
+            }
+        }
+
+        /// <summary>Drums throw the kart up; the drift button in the air makes it a trick.</summary>
+        void Drums(Kart k)
+        {
+            var b = k.body;
+            foreach (var d in track.trampolines)
+            {
+                if (MathF.Abs(track.Ahead(b.s, d.s)) > 1.5f || MathF.Abs(b.lat - d.lat) > d.half + 0.3f) continue;
+                float along = Math.Max(Vector3.Dot(b.vel, b.spot.fwd), DrumSpeed);
+                b.vel = b.spot.fwd * along + b.spot.right * Vector3.Dot(b.vel, b.spot.right); b.vel.Y = Math.Max(b.vel.Y, 0f) + d.power;
+                b.grounded = false; k.trick = 0f; Cancel(k); k.hopHeld = true;
+                Tell(KartEvent.Bounce, k);
+                return;
+            }
+        }
+
+        /// <summary>Drums also give a push forwards, so a slow kart clears the gap behind them as well.</summary>
+        public const float DrumSpeed = 23f;
 
         /// <summary>Beat of a hammer: 0 … 1 through its period, the blow falls at 0.</summary>
         public float HammerAt(Hammer h, float clock)
@@ -425,7 +552,7 @@ namespace GSG.Racing
                 for (int j = i + 1; j < karts.Length; j++)
                 {
                     Kart a = karts[i], b = karts[j];
-                    if (a.respawn > 0f || b.respawn > 0f || (a.finished && b.finished)) continue;
+                    if (a.respawn > 0f || b.respawn > 0f || a.cannon > 0f || b.cannon > 0f || (a.finished && b.finished)) continue;
                     var d = b.body.pos - a.body.pos;
                     float reach = 0.95f * (a.Size + b.Size), len = d.Length();
                     if (len >= reach || len < 1e-3f) continue;
@@ -440,7 +567,13 @@ namespace GSG.Racing
                     if (closing <= 0f) continue;
                     float hit = closing * 0.75f + 1.2f;
                     a.push -= d * hit; b.push += d * hit;
-                    if (closing > 1.5f) Tell(KartEvent.Bump, a, (int)closing, b.index);
+                    // On a magnetic road contact charges both karts instead of costing speed.
+                    if (Magnetic(a) && Magnetic(b) && a.luckWait <= 0f && b.luckWait <= 0f)
+                    {
+                        a.luckWait = b.luckWait = 1f;
+                        Boost(a, 0.6f, Kart.BoostSpeed); Boost(b, 0.6f, Kart.BoostSpeed); Tell(KartEvent.MagnetHit, a, 0, b.index);
+                    }
+                    else if (closing > 1.5f) Tell(KartEvent.Bump, a, (int)closing, b.index);
                 }
             // Slipstream: close behind another kart for a while.
             foreach (var k in karts)
@@ -458,6 +591,8 @@ namespace GSG.Racing
                 k.stream = 0f; Boost(k, 0.8f, Kart.BoostSpeed - 3f); Tell(KartEvent.Slipstream, k);
             }
         }
+
+        static bool Magnetic(Kart k) => k.body.grounded && (k.body.spot.effect & Effect.Magnet) != 0;
 
         void Places()
         {

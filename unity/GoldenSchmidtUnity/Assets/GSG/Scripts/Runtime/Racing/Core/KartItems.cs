@@ -99,7 +99,7 @@ namespace GSG.Racing
         {
             Kart other = null;
             foreach (var o in karts) if (o.place == k.place - 1 && !o.finished && o.respawn <= 0f) other = o;
-            if (other == null || k.respawn > 0f || !k.body.grounded || !other.body.grounded || k.next != other.next || k.lap != other.lap)
+            if (other == null || k.respawn > 0f || k.cannon > 0f || other.cannon > 0f || !k.body.grounded || !other.body.grounded || k.next != other.next || k.lap != other.lap)
             {
                 Boost(k, 1.6f, Kart.BoostSpeed); Tell(KartEvent.Boost, k);
                 return;
@@ -129,7 +129,7 @@ namespace GSG.Racing
 
         void Drop(Kart k, float ahead) => shots.Add(new Shot { id = ++ids, kind = KartItem.Oil, owner = k.index, s = track.Wrap(k.body.s + ahead), lat = k.body.lat, life = 45f });
 
-        public static bool Shielded(Kart k) => k.armor > 0f || k.safe > 0f || k.respawn > 0f || k.squash > 0f;
+        public static bool Shielded(Kart k) => k.armor > 0f || k.cannon > 0f || k.safe > 0f || k.respawn > 0f || k.squash > 0f;
 
         /// <summary>Hit: the kart spins out and drops coins. A short grace time follows, so nobody is juggled.</summary>
         void Spin(Kart k, float time, int by)
@@ -210,7 +210,7 @@ namespace GSG.Racing
             else a.pos = track.Point(a.s, a.lat, 0.04f);
             foreach (var k in karts)
             {
-                if (k.respawn > 0f || k.body.height > 1.6f || (k.index == a.owner && (a.kind == KartItem.Tracker || (a.kind == KartItem.Nugget && a.life > 5.6f) || (a.kind == KartItem.Oil && a.life > 43.8f)))) continue;
+                if (k.respawn > 0f || k.cannon > 0f || k.body.height > 1.6f || (k.index == a.owner && (a.kind == KartItem.Tracker || (a.kind == KartItem.Nugget && a.life > 5.6f) || (a.kind == KartItem.Oil && a.life > 43.8f)))) continue;
                 if (MathF.Abs(track.Ahead(k.body.s, a.s)) > 1.25f || MathF.Abs(k.body.lat - a.lat) > (a.kind == KartItem.Oil ? 1.5f : 1.25f)) continue;
                 a.gone = true;
                 Tell(KartEvent.Hit, k, (int)a.kind, a.owner);

@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace GSG.Racing
 {
-    public enum TrickyEvent { Checkpoint, Finish, Boost, SuperBoost, Wall, Land, Takeoff, Drift, DriftEnd, Fall, Respawn }
+    public enum TrickyEvent { Checkpoint, Finish, Boost, SuperBoost, Wall, Land, Takeoff, Drift, DriftEnd, Fall, Respawn, EngineOff, EngineOn, CockpitOn, CockpitOff, SlowOn, SlowOff }
 
     /// <summary>
     /// The car of Tricky Tracks. Two states on the ground: <b>grip</b> (the car goes where the nose points, the
@@ -19,6 +19,9 @@ namespace GSG.Racing
         public const float Grip = 46f, GripHold = 85f, TightRadius = 8f;
         public const float DriftGrip = 92f, DriftAngle = 0.66f, DriftIdle = 0.17f, DriftCost = 9.5f, DriftFrom = 19f;
         public const float SteerSpeed = 9f, SteerBack = 14f;
+
+        /// <summary>Share of the grip that is left on a surface.</summary>
+        public static float GripOf(Ground ground, bool onRoad = true) => ground == Ground.Ice ? 0.4f : ground == Ground.Dirt || !onRoad ? 0.62f : 1f;
 
         public readonly RaceBody body = new() { gravity = 26f, stick = 14f, radius = 1f, bounce = 0.2f };
         public Vector3 fwd = Vector3.UnitZ, up = Vector3.UnitY;
@@ -83,12 +86,14 @@ namespace GSG.Racing
             var n = body.spot.up;
             fwd = RaceBody.Flatten(fwd, n, body.spot.fwd);
             float vf = Vector3.Dot(body.vel, fwd), vr = Vector3.Dot(body.vel, Vector3.Cross(n, fwd)), v = MathF.Sqrt(vf * vf + vr * vr);
-            bool loose = body.spot.ground == Ground.Dirt || !body.spot.onRoad;
-            float gripShare = loose ? 0.62f : 1f;
+            float gripShare = GripOf(body.spot.ground, body.spot.onRoad);
+            bool loose = gripShare < 1f, off = (body.spot.effect & Effect.EngineOff) != 0;
             // Extra pressure on banked and vertical bends: the surface pushes back, so steep walls hold.
             float press = Math.Clamp(1f + body.spot.curve * body.spot.right.Y * -1f * v * v / 60f, 1f, 2.2f);
 
-            float pull = input.gas && !input.brake ? Engine(vf) : vf > TopSpeed ? Engine(vf) : -1.6f - vf * 0.02f;
+            float pull = input.gas && !input.brake && !off ? Engine(vf) : vf > TopSpeed ? Engine(vf) : -1.6f - vf * 0.02f;
+            // Without the engine the car rolls freely: only the slope and a clean line carry it on.
+            if (off && !input.brake) pull = vf > TopSpeed ? Engine(vf) : -0.3f - vf * 0.012f;
             if (turbo > 0f) { turbo -= dt; pull = Math.Max(pull, 0f) + turboPower * Math.Clamp((92f - vf) / 34f, 0f, 1f); }
             if (!body.spot.onRoad) pull -= vf * 0.35f;
 
@@ -169,7 +174,14 @@ namespace GSG.Racing
         /// <summary>Finish time in seconds, interpolated within the last step.</summary>
         public float result;
         public float topSpeed;
-        float restore;
+        float restore, still;
+        Effect felt;
+
+        /// <summary>Speed of the clock the player sees: the game draws slow motion, the run itself does not change.</summary>
+        public const float SlowPace = 0.45f;
+        public float Pace => !finished && (felt & Effect.SlowMotion) != 0 ? SlowPace : 1f;
+        public bool EngineOff => !finished && (felt & Effect.EngineOff) != 0;
+        public bool Cockpit => !finished && restore <= 0f && (felt & Effect.Cockpit) != 0;
 
         public float Time => finished ? result : steps * Dt;
         /// <summary>Seconds until the car is back on the track after a fall (0 = driving).</summary>
@@ -180,7 +192,7 @@ namespace GSG.Racing
         public void Restart()
         {
             car.Place(track, track.start, 0f, 0f);
-            steps = next = falls = 0; finished = false; result = topSpeed = restore = 0f;
+            steps = next = falls = 0; finished = false; result = topSpeed = restore = 0f; felt = Effect.None;
             events.Clear(); splits.Clear(); ghost.Clear();
         }
 
@@ -209,6 +221,7 @@ namespace GSG.Racing
             if (finished) { car.body.vel *= 1f - 1.1f * Dt; return; }
             steps++;
             topSpeed = Math.Max(topSpeed, car.Speed);
+            Feel(car.body.spot.effect);
             if (next < track.checkpoints.Count && car.body.s >= track.checkpoints[next] && Fair())
             {
                 splits.Add(steps * Dt);
@@ -225,6 +238,18 @@ namespace GSG.Racing
                 events.Add(TrickyEvent.Finish);
             }
             else if (car.body.Lost(track)) { falls++; restore = 0.55f; events.Add(TrickyEvent.Fall); }
+            // Without the engine nobody has to sit on the road: who stands still starts again from the gate.
+            still = EngineOff && car.Speed < 3f ? still + Dt : 0f;
+            if (still > 1.2f) { still = 0f; Respawn(); }
+        }
+
+        void Feel(Effect now)
+        {
+            if (now == felt) return;
+            var other = now ^ felt; felt = now;
+            if ((other & Effect.EngineOff) != 0) events.Add((now & Effect.EngineOff) != 0 ? TrickyEvent.EngineOff : TrickyEvent.EngineOn);
+            if ((other & Effect.Cockpit) != 0) events.Add((now & Effect.Cockpit) != 0 ? TrickyEvent.CockpitOn : TrickyEvent.CockpitOff);
+            if ((other & Effect.SlowMotion) != 0) events.Add((now & Effect.SlowMotion) != 0 ? TrickyEvent.SlowOn : TrickyEvent.SlowOff);
         }
 
         /// <summary>Gates only count when the car passes near the road, not while it falls past.</summary>
@@ -235,7 +260,7 @@ namespace GSG.Racing
 
     /// <summary>
     /// The test driver: follows the middle of the road, brakes for what is too tight and drifts where grip is not
-    /// enough. It sets the medal times, drives the golden ghost and will judge generated tracks.
+    /// enough. It sets the medal times, drives the golden ghost and judges generated tracks.
     /// </summary>
     public sealed class TrickyDriver
     {
@@ -258,8 +283,7 @@ namespace GSG.Racing
             var way = RaceBody.Flatten(body.vel.LengthSquared() > 4f ? body.vel : car.fwd, n, car.fwd);
             float off = MathF.Atan2(Vector3.Dot(to, Vector3.Cross(n, way)), Vector3.Dot(to, way));
             float need = 2f * MathF.Sin(off) / look;
-            bool loose = body.spot.ground == Ground.Dirt;
-            float share = loose ? 0.62f : 1f, press = Math.Clamp(1f - body.spot.curve * body.spot.right.Y * v * v / 60f, 1f, 2.2f);
+            float share = TrickyCar.GripOf(body.spot.ground), press = Math.Clamp(1f - body.spot.curve * body.spot.right.Y * v * v / 60f, 1f, 2.2f);
             float grip = TrickyCar.Grip * share * press / (v * v), drift = TrickyCar.DriftGrip * share * press / (v * v);
 
             if (car.drifting)
@@ -284,8 +308,8 @@ namespace GSG.Racing
                 ref readonly var o = ref track.samples[track.Index(body.s + d)];
                 float k = MathF.Abs(o.curve);
                 if (k < 0.008f || o.up.Y < 0.8f) continue;
-                float limit = TrickyCar.DriftGrip * (o.ground == Ground.Dirt ? 0.62f : 1f) * 0.92f * nerve / k;
-                if (v * v > limit + 2f * TrickyCar.Brakes * 0.7f * d) { input.brake = true; if (!car.drifting) input.steer *= 0.15f; break; }
+                float limit = TrickyCar.DriftGrip * TrickyCar.GripOf(o.ground) * 0.92f * nerve / k;
+                if (v * v > limit + 2f * TrickyCar.Brakes * 0.7f * share * d) { input.brake = true; if (!car.drifting) input.steer *= 0.15f; break; }
             }
             return input;
         }

@@ -7,17 +7,18 @@ namespace GSG.Racing
     /// <summary>
     /// Makes a <see cref="RaceTrack"/> from a chain of pieces (start to finish, with ramps, gaps, steep walls and
     /// loops) or from a ring of control points (circuit). Pieces only bend, climb and tilt; the builder smooths
-    /// bank and width over their joints, so any order of pieces fits together. A generator only has to choose them.
+    /// bank and width over their joints, so any order of pieces fits together. The generator only chooses them.
     /// </summary>
     public sealed class TrackBuilder
     {
-        struct Raw
+        internal struct Raw
         {
             public Vector3 pos, up;
             public float bank, half, shoulderL, shoulderR;
             public bool wallL, wallR, bridge, loop;
             public Ground ground;
             public byte zone;
+            public Effect effect;
         }
 
         const float Fine = 0.25f;
@@ -27,7 +28,38 @@ namespace GSG.Racing
         Raw pen = new() { half = 7f, wallL = true, wallR = true, ground = Ground.Road, bridge = true };
         /// <summary>Features by raw index, turned into distances when the track is finished.</summary>
         readonly List<(int at, Action<RaceTrack, float> add)> marks = new();
-        readonly List<int> joints = new();
+        /// <summary>Parts by raw index, turned into stretches when the track is finished.</summary>
+        readonly List<(int from, int to, Part part)> parts = new();
+        /// <summary>The road hangs upside down after half a roll.</summary>
+        bool over;
+
+        /// <summary>A place to return to when a generated piece does not fit.</summary>
+        public readonly struct Anchor { internal readonly int raw, marks, parts; internal readonly Vector3 pos; internal readonly float yaw, slope; internal readonly bool over; internal readonly Raw pen; internal Anchor(TrackBuilder b) { raw = b.raw.Count; marks = b.marks.Count; parts = b.parts.Count; pos = b.pos; yaw = b.yaw; slope = b.slope; over = b.over; pen = b.pen; } }
+        public Anchor Save() => new(this);
+        public void Back(in Anchor m)
+        {
+            raw.RemoveRange(m.raw, raw.Count - m.raw); marks.RemoveRange(m.marks, marks.Count - m.marks); parts.RemoveRange(m.parts, parts.Count - m.parts);
+            pos = m.pos; yaw = m.yaw; slope = m.slope; over = m.over; pen = m.pen;
+        }
+        public Vector3 Position => pos;
+        public float Yaw => yaw;
+        public float Slope => slope;
+        internal int Points => raw.Count;
+
+        /// <summary>Nothing emitted since the point <paramref name="from"/> comes too close to the road before it.</summary>
+        internal bool Free(int from, float headroom = 7f, float margin = 4f)
+        {
+            const int step = 10; int apart = (int)(48f / Fine);
+            for (int i = from; i < raw.Count; i += step)
+                for (int j = 0; j < i - apart; j += step)
+                {
+                    var a = raw[i]; var b = raw[j]; var d = a.pos - b.pos;
+                    if (MathF.Abs(d.Y) > headroom) continue;
+                    float need = a.half + b.half + Math.Max(a.shoulderL, a.shoulderR) + Math.Max(b.shoulderL, b.shoulderR) + margin;
+                    if (d.X * d.X + d.Z * d.Z < need * need) return false;
+                }
+            return true;
+        }
 
         public TrackBuilder(Vector3 at, float yawDegrees) { pos = at; yaw = yawDegrees * MathF.PI / 180f; }
 
@@ -39,6 +71,8 @@ namespace GSG.Racing
         public TrackBuilder Surface(Ground ground) { pen.ground = ground; return this; }
         public TrackBuilder Zone(byte zone) { pen.zone = zone; return this; }
         public TrackBuilder Bridge(bool on) { pen.bridge = on; return this; }
+        /// <summary>Everything that follows does this to the driver, until it is switched off again.</summary>
+        public TrackBuilder Effect(Effect effect, bool on = true) { pen.effect = on ? pen.effect | effect : pen.effect & ~effect; return this; }
 
         // ---- pieces ------------------------------------------------------------------------------
 
@@ -48,8 +82,42 @@ namespace GSG.Racing
         /// <summary>A bend with its narrowest radius in the middle; bank in degrees leans into the turn.</summary>
         public TrackBuilder Curve(float degrees, float radius, float climb = 0f, float bank = 0f, float end = 0f)
         {
-            float angle = degrees * MathF.PI / 180f;
-            return Emit(MathF.Abs(angle) * radius / (1f - Entry), angle, climb, end, bank * MathF.Sign(degrees));
+            float angle = degrees * MathF.PI / 180f; int from = raw.Count;
+            Emit(CurveLength(degrees, radius), angle, climb, end, bank * MathF.Sign(degrees));
+            if (bank >= 40f) parts.Add((from, raw.Count, Part.SteepWall));
+            return this;
+        }
+
+        public static float CurveLength(float degrees, float radius) => MathF.Abs(degrees) * MathF.PI / 180f * radius / (1f - Entry);
+
+        /// <summary>Way from the start of a bend to the corner of its two tangents.</summary>
+        public static float Tangent(float degrees, float radius)
+        {
+            float angle = MathF.Abs(degrees) * MathF.PI / 180f, length = CurveLength(degrees, radius), z = 0f, x = 0f; const int n = 400;
+            for (int i = 1; i <= n; i++) { float w = angle * Bend((i - 0.5f) / n); x += MathF.Sin(w) * length / n; z += MathF.Cos(w) * length / n; }
+            return z - x / MathF.Tan(angle);
+        }
+
+        /// <summary>Straight on, but the road moves sideways (right positive).</summary>
+        public TrackBuilder Shift(float length, float side, float climb = 0f)
+        {
+            var from = pos; float yaw0 = yaw; int first = raw.Count;
+            Emit(length, 0f, climb, 0f, 0f);
+            var r = new Vector3(MathF.Cos(yaw0), 0f, -MathF.Sin(yaw0)); int n = raw.Count - first;
+            for (int i = 1; i <= n; i++) { float t = i / (float)n; var o = raw[first + i - 1]; o.pos += r * (side * t * t * t * (t * (t * 6f - 15f) + 10f)); raw[first + i - 1] = o; }
+            pos += r * side;
+            return this;
+        }
+
+        /// <summary>A row of round crests that lift the wheels.</summary>
+        public TrackBuilder Waves(int count, float height, float length)
+        {
+            int from = raw.Count, n = (int)(count * length / Fine); float y0 = pos.Y;
+            var f = new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)); var start = pos;
+            for (int i = 1; i <= n; i++) { pos = start + f * (i * Fine) + Vector3.UnitY * (height * (0.5f - 0.5f * MathF.Cos(i / (float)n * count * MathF.PI * 2f))); Push(Vector3.UnitY, 0f, false); }
+            pos.Y = y0; slope = 0f;
+            parts.Add((from, raw.Count, Part.Waves));
+            return this;
         }
 
         /// <summary>Kicker: rises along a widening arc and leaves with its steepest slope.</summary>
@@ -60,7 +128,10 @@ namespace GSG.Racing
         {
             var ground = pen.ground;
             pen.ground = Ground.None;
+            int from = raw.Count;
             Emit(length, 0f, -drop, land, 0f);
+            // Cannon and glider carry everybody across; only a free flight is a jump.
+            if ((pen.effect & (GSG.Racing.Effect.Cannon | GSG.Racing.Effect.Glider)) == 0) parts.Add((from, raw.Count, Part.Jump));
             pen.ground = ground;
             slope = land;
             return this;
@@ -70,7 +141,7 @@ namespace GSG.Racing
         public TrackBuilder Loop(float radius, float shift)
         {
             float length = MathF.PI * 2f * radius;
-            int n = (int)MathF.Ceiling(length / Fine);
+            int n = (int)MathF.Ceiling(length / Fine), first = raw.Count;
             var f = new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)); var r = new Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
             var from = pos;
             for (int i = 1; i <= n; i++)
@@ -80,7 +151,28 @@ namespace GSG.Racing
                 Push(Vector3.UnitY * MathF.Cos(a) - f * MathF.Sin(a), 0f, true);
             }
             slope = 0f;
-            joints.Add(raw.Count);
+            parts.Add((first, raw.Count, Part.Loop));
+            return this;
+        }
+
+        /// <summary>
+        /// The road turns around the axis <paramref name="radius"/> metres above it: ±1 = once around, ±0.5 = onto
+        /// its back and with the next half turn down again. The car is pressed on, so speed alone holds it.
+        /// </summary>
+        public TrackBuilder Roll(float length, float turns, float radius)
+        {
+            int n = (int)MathF.Ceiling(length / Fine), first = raw.Count; float a0 = over ? MathF.PI : 0f, turn = turns * MathF.PI * 2f;
+            var f = new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)); var r = new Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
+            Vector3 Up(float a) => Vector3.UnitY * MathF.Cos(a) - r * MathF.Sin(a);
+            var axis = pos + Up(a0) * radius;
+            for (int i = 1; i <= n; i++)
+            {
+                float t = i / (float)n, up = a0 + turn * t * t * (3f - 2f * t);
+                pos = axis + f * (length * t) - Up(up) * radius;
+                Push(Up(up), 0f, true);
+            }
+            over = MathF.Cos(a0 + turn) < 0f; slope = 0f;
+            parts.Add((first, raw.Count, Part.Roll));
             return this;
         }
 
@@ -93,15 +185,14 @@ namespace GSG.Racing
             for (int i = 1; i <= n; i++)
             {
                 float t = i / (float)n, t2 = t * t, t3 = t2 * t;
-                yaw = yaw0 + angle * Bend(t);
+                yaw = yaw0 + angle * Bend((i - 0.5f) / n);
                 x += MathF.Sin(yaw) * step; z += MathF.Cos(yaw) * step;
                 float y = y0 + m0 * (t3 - 2f * t2 + t) + climb * (3f * t2 - 2f * t3) + m1 * (t3 - t2);
                 pos = new Vector3(x, y, z);
-                Push(Vector3.UnitY, bank, false);
+                Push(over ? -Vector3.UnitY : Vector3.UnitY, over ? 0f : bank, over);
             }
             yaw = yaw0 + angle;
             slope = end;
-            joints.Add(raw.Count);
             return this;
         }
 
@@ -124,7 +215,8 @@ namespace GSG.Racing
 
         // ---- features at the pen's place (offset in metres along the track) --------------------
 
-        TrackBuilder Mark(float offset, Action<RaceTrack, float> add) { marks.Add((raw.Count + (int)(offset / Fine), add)); return this; }
+        /// <summary>Adds anything the track can hold at the pen's place.</summary>
+        public TrackBuilder Mark(float offset, Action<RaceTrack, float> add) { marks.Add((raw.Count + (int)(offset / Fine), add)); return this; }
         public TrackBuilder Start(float offset = 0f) => Mark(offset, (t, s) => t.start = s);
         public TrackBuilder Finish(float offset = 0f) => Mark(offset, (t, s) => t.finish = s);
         public TrackBuilder Checkpoint(float offset = 0f) => Mark(offset, (t, s) => t.checkpoints.Add(s));
@@ -194,12 +286,25 @@ namespace GSG.Racing
             var track = b.Build(name, true, lean, maxBank, out var map);
             var s = new float[n];
             for (int i = 0; i < n; i++) s[i] = map(at[i]);
+            for (int i = 0; i < n; i++) if (nodes[i].gap > 0f) track.stretches.Add(new Stretch { part = Part.Jump, s = s[i], length = nodes[i].gap });
             return (track, s);
         }
 
         // ---- finishing ---------------------------------------------------------------------------
 
         public RaceTrack Build(string name) => Build(name, false, 0f, 0f, out _);
+
+        /// <summary>
+        /// Closes the chain to a circuit: what is missing between the last and the first point is spread over the
+        /// whole lap. <paramref name="error"/> says how much that was; the plan of the ring should make it tiny.
+        /// </summary>
+        public RaceTrack Close(string name, out float error, float lean = 5f, float maxBank = 14f)
+        {
+            var miss = raw[0].pos - raw[^1].pos - Vector3.Normalize(raw[1].pos - raw[0].pos) * Fine;
+            error = miss.Length();
+            for (int i = 0; i < raw.Count; i++) { var o = raw[i]; o.pos += miss * (i / (raw.Count - 1f)); raw[i] = o; }
+            return Build(name, true, lean, maxBank, out _);
+        }
 
         RaceTrack Build(string name, bool closed, float lean, float maxBank, out Func<int, float> distance)
         {
@@ -223,7 +328,7 @@ namespace GSG.Racing
                 ups[i] = Vector3.Normalize(Vector3.Lerp(a.up, b.up, u));
                 bank[i] = a.bank; loop[i] = a.loop;
                 o.half = a.half; o.shoulderL = a.shoulderL; o.shoulderR = a.shoulderR;
-                o.wallL = a.wallL; o.wallR = a.wallR; o.ground = a.ground; o.bridge = a.bridge; o.zone = a.zone;
+                o.wallL = a.wallL; o.wallR = a.wallR; o.ground = a.ground; o.bridge = a.bridge; o.zone = a.zone; o.effect = a.effect;
             }
             distance = index => way[Math.Clamp(index, 0, m)];
 
@@ -269,6 +374,16 @@ namespace GSG.Racing
                 if (o.curve > 0f) o.shoulderR = Math.Clamp(o.shoulderR, 0f, Math.Max(0f, room)); else o.shoulderL = Math.Clamp(o.shoulderL, 0f, Math.Max(0f, room));
             }
             t.finish = t.Length;
+            foreach (var (from, to, part) in parts) t.stretches.Add(new Stretch { part = part, s = distance(from), length = distance(to) - distance(from) });
+            foreach (var (effect, part) in Effects)
+                for (int i = 0; i < n; i++)
+                {
+                    if ((t.samples[i].effect & effect) == 0) continue;
+                    int j = i; while (j + 1 < n && (t.samples[j + 1].effect & effect) != 0) j++;
+                    t.stretches.Add(new Stretch { part = part, s = i * t.ds, length = (j - i) * t.ds });
+                    i = j;
+                }
+            t.stretches.Sort((a, b) => a.s.CompareTo(b.s));
             foreach (var (index, add) in marks) add(t, distance(index));
             t.checkpoints.Sort();
             float low = float.MaxValue;
@@ -276,6 +391,12 @@ namespace GSG.Racing
             t.killY = low - 25f;
             return t;
         }
+
+        static readonly (Effect, Part)[] Effects =
+        {
+            (GSG.Racing.Effect.EngineOff, Part.EngineOff), (GSG.Racing.Effect.Cockpit, Part.Cockpit), (GSG.Racing.Effect.SlowMotion, Part.SlowMotion),
+            (GSG.Racing.Effect.Magnet, Part.Magnet), (GSG.Racing.Effect.Cannon, Part.Cannon), (GSG.Racing.Effect.Glider, Part.Glider)
+        };
 
         /// <summary>Two passes of a box blur over ±window metres.</summary>
         static void Smooth(Func<int, float> get, Action<int, float> set, int n, int window, bool closed)

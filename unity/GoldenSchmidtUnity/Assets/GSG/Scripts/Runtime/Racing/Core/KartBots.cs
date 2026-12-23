@@ -80,6 +80,8 @@ namespace GSG.Racing
                 if (far < best && far < d * 0.4f) { best = far; to = at; }
             }
             foreach (var pad in track.pads) Offer(pad.s + pad.length * 0.5f, pad.lat, 34f);
+            foreach (var belt in track.belts) if (belt.push > 0f) Offer(belt.s + 4f, belt.lat, 34f);
+            foreach (var f in track.lucks) Offer(f.s, f.lat, 26f);
             if (best < 3.2f && bot.skill > 0.4f) return to;
             if (k.item == KartItem.None && k.roulette <= 0f)
                 for (int r = 0; r < boxes.Length; r++) for (int i = 0; i < boxes[r].Length; i++) if (boxes[r][i] <= 0f) Offer(track.items[r].s, track.items[r].lats[i], 40f);
@@ -97,6 +99,20 @@ namespace GSG.Racing
                 float d = track.Ahead(k.body.s, a.s);
                 if (d > 1f && d < 7f + v * 0.7f * bots[k.index].skill && MathF.Abs(a.lat - lat) < 2.2f) lat = a.lat + (a.lat > 0f ? -2.8f : 2.8f);
             }
+            foreach (var r in track.barrels)
+            {
+                float d = track.Ahead(k.body.s, r.s);
+                if (d < 1f || d > 26f || bots[k.index].skill < 0.42f) continue;
+                float at = r.At(Clock + d / v), clear = r.radius + 1.7f;
+                if (MathF.Abs(at - lat) < clear) lat = at + (at - lat > 0f && at - clear > -room || at + clear > room ? -clear : clear);
+            }
+            // A field that shows the blank when the kart arrives is left out.
+            foreach (var f in track.lucks)
+            {
+                float d = track.Ahead(k.body.s, f.s);
+                if (d < 1f || d > 24f || bots[k.index].skill < 0.5f || f.At(Clock + d / v) != LuckFace.Blank || MathF.Abs(lat - f.lat) > f.half + 0.8f) continue;
+                lat = f.lat + (f.lat > 0.5f || (f.lat > -0.5f && lat < f.lat) ? -1f : 1f) * (f.half + 1.2f);
+            }
             foreach (var h in track.hammers)
             {
                 float d = track.Ahead(k.body.s, h.s);
@@ -110,6 +126,14 @@ namespace GSG.Racing
                 if (o == k || o.respawn > 0f) continue;
                 float d = track.Ahead(k.body.s, o.body.s);
                 if (d > 0.5f && d < 7f && o.speed < k.speed - 1f && MathF.Abs(o.body.lat - lat) < 1.9f) lat = o.body.lat + (o.body.lat > lat ? -2.4f : 2.4f);
+            }
+            // The side of a fork is chosen early and then kept.
+            foreach (var f in track.forks)
+            {
+                float d = track.Ahead(k.body.s, f.s);
+                if (d > 24f || d < -f.length) continue;
+                float side = d < 2f ? MathF.Sign(k.body.lat - f.lat + 0.001f) : MathF.Sign(bots[k.index].line + 0.001f), edge = f.half + 1.5f;
+                if ((lat - f.lat) * side < edge) lat = f.lat + side * edge;
             }
             return lat;
         }
