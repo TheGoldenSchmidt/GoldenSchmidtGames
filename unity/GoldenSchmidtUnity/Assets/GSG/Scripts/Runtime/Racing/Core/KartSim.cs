@@ -197,6 +197,7 @@ namespace GSG.Racing
                 k.fwd = Vector3.Normalize(Vector3.Lerp(k.fwd, b.spot.fwd, 0.25f));
                 if (MathF.Abs(b.bumped) > 9f) Cancel(k);
             }
+            k.fwd = b.Slide(k.fwd, 3.4f * Dt);
             k.up = Vector3.Normalize(Vector3.Lerp(k.up, b.grounded ? b.spot.up : Vector3.UnitY, 1f - MathF.Exp(-(b.grounded ? 16f : 3f) * Dt)));
 
             if (b.grounded) Pickups(k, from);
@@ -204,8 +205,9 @@ namespace GSG.Racing
             k.stuck = input.gas && k.spin <= 0f && MathF.Abs(k.speed) < 1.5f ? k.stuck + Dt : 0f;
             if (b.Lost(track) || k.stuck > 2.5f)
             {
-                k.stuck = 0f;
-                k.respawn = 1.5f; Cancel(k); k.boost = 0f; k.spin = 0f; LoseCoins(k, 2); Tell(KartEvent.Fall, k);
+                // Fallen karts drop out of sight first, stuck ones are lifted at once.
+                k.respawn = k.stuck > 2.5f ? Lift + Dt * 0.5f : 1.5f; k.stuck = 0f;
+                Cancel(k); k.boost = 0f; k.spin = 0f; LoseCoins(k, 2); Tell(KartEvent.Fall, k);
             }
         }
 
@@ -307,12 +309,14 @@ namespace GSG.Racing
 
         void Cancel(Kart k) { k.drift = k.level = 0; k.charge = 0f; k.hop = k.hopSpeed = 0f; }
 
+        const float Lift = 0.75f;
+
         /// <summary>A balloon lifts the kart back onto the road.</summary>
         void Rescue(Kart k)
         {
             k.respawn -= Dt;
-            if (k.respawn > 0.75f) { k.body.vel.Y -= 20f * Dt; k.body.pos += k.body.vel * Dt; return; }
-            if (k.respawn + Dt > 0.75f)
+            if (k.respawn > Lift) { k.body.vel.Y -= 20f * Dt; k.body.pos += k.body.vel * Dt; return; }
+            if (k.respawn + Dt > Lift)
             {
                 // Back onto solid road, before the gap or bend that was missed.
                 float s = k.body.s;

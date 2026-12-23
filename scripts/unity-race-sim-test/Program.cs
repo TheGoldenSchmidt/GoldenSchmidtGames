@@ -146,6 +146,19 @@ Check("Kart: Startturbo und Fehlstart", start.k.boost > 1f && start.sim.karts[1]
 var duo = new KartSim(island, 6, 2, 9) { running = true }; duo.Step(new RaceInput[2]); duo.Close();
 Check("Kart: Zielliste vollständig", duo.karts.Select(k => k.place).OrderBy(p => p).SequenceEqual(Enumerable.Range(1, 6)) && duo.karts.All(k => k.time > 0f));
 
+// Wer nie lenkt oder frontal in die Bande fährt, bleibt nicht hängen.
+foreach (float side in new[] { -1f, 1f })
+{
+    var run = new TrickyRun(canyon); run.car.Place(canyon, canyon.start, 4f * side, 0f); run.car.fwd = run.car.body.spot.right * side;
+    for (int i = 0; i < 300; i++) run.Step(new RaceInput { gas = true });
+    var crash = new KartSim(island, 1, 1, 4) { running = true }; var c = crash.karts[0]; c.Place(island, island.start, 4f * side); c.fwd = c.body.spot.right * side;
+    for (int i = 0; i < 300; i++) crash.Step(new[] { new RaceInput { gas = true } });
+    Check($"Bande {(side < 0f ? "links" : "rechts")}: frontal hinein, von selbst wieder heraus", run.car.Speed > 15f && c.speed > 10f && c.respawn <= 0f, $"nach 3 s Tricky {run.car.Speed * 3.6f:0} km/h, Kart {c.speed * 3.6f:0} km/h");
+}
+var idle = new KartSim(island, 1, 1, 4) { running = true };
+for (int i = 0; i < 9000; i++) idle.Step(new[] { new RaceInput { gas = true } });
+Check("Kart: ohne Lenken geht es an der Bande entlang weiter", idle.karts[0].way > island.Length * 0.6f, $"{idle.karts[0].way:0} m in 90 s, Rettungen {idle.news.Count(n => n.kind == KartEvent.Fall)}");
+
 var watch = System.Diagnostics.Stopwatch.StartNew();
 Whole(3);
 Console.WriteLine($"     ganzes Kart-Rennen gerechnet in {watch.ElapsedMilliseconds} ms");

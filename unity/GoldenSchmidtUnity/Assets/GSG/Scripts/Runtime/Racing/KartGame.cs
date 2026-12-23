@@ -73,7 +73,7 @@ namespace GSG.Racing
         protected override void OnPlay()
         {
             // Drift tapped on the „1“ gives a flying start.
-            sim.Launch(0, Time.time - pressedAt);
+            sim.Launch(0, pressedAt < 0f ? -1f : Time.time - pressedAt);
             sim.running = true;
         }
 

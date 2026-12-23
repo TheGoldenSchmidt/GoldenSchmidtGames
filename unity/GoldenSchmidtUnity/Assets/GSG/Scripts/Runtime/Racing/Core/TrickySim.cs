@@ -64,6 +64,7 @@ namespace GSG.Racing
                 fwd = Vector3.Normalize(Vector3.Lerp(fwd, body.spot.fwd * MathF.Sign(Vector3.Dot(fwd, body.spot.fwd) + 0.01f), 0.45f));
                 drifting = false;
             }
+            fwd = body.Slide(fwd, 3.2f * dt);
             var target = body.grounded ? body.spot.up : Vector3.Normalize(Vector3.Lerp(Vector3.UnitY, body.spot.up, 0.5f));
             up = Vector3.Normalize(Vector3.Lerp(up, target, 1f - MathF.Exp(-(body.grounded ? 22f : 2.2f) * dt)));
             if (body.grounded) fwd = RaceBody.Flatten(fwd, body.spot.up, body.spot.fwd);

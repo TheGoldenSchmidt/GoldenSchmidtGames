@@ -27,6 +27,8 @@ namespace GSG.Racing
         public Spot spot;
         /// <summary>Set for one step: impact speed on landing and against a barrier (sign = side).</summary>
         public float landed, bumped;
+        /// <summary>Side of the barrier the body leans on in this step (0 = none).</summary>
+        public float touch;
         /// <summary>Accelerations: gravity, and how hard the body still sucks onto a road that falls away.</summary>
         public float gravity = 26f, stick = 16f;
         /// <summary>Half the vehicle width and the share of speed kept across a barrier hit.</summary>
@@ -45,7 +47,7 @@ namespace GSG.Racing
 
         public void Step(RaceTrack track, float dt)
         {
-            landed = bumped = 0f;
+            landed = bumped = touch = 0f;
             float before = height;
             bool was = grounded;
             vel.Y -= gravity * dt;
@@ -57,6 +59,7 @@ namespace GSG.Racing
             float right = spot.half + spot.shoulderR - radius, left = -spot.half - spot.shoulderL + radius;
             if (spot.ground != Ground.None && height < BarrierHeight && height > -1.2f)
             {
+                if (spot.wallR && lat > right - 0.08f) touch = 1f; else if (spot.wallL && lat < left + 0.08f) touch = -1f;
                 if (spot.wallR && lat > right) Hit(right, 1f);
                 else if (spot.wallL && lat < left) Hit(left, -1f);
             }
@@ -95,6 +98,18 @@ namespace GSG.Racing
             if (into <= 0f) return;
             vel -= spot.right * (into * side * (1f + bounce));
             bumped = into * side;
+        }
+
+        /// <summary>
+        /// Turns a nose that digs into the barrier along the track, so that nobody gets stuck with the gas held;
+        /// head-on it goes the way of the race, only a clear look back stays backwards.
+        /// </summary>
+        public Vector3 Slide(Vector3 nose, float rate)
+        {
+            if (touch == 0f || Vector3.Dot(nose, spot.right) * touch < 0.02f) return nose;
+            var along = Vector3.Dot(nose, spot.fwd) < -0.5f ? -spot.fwd : spot.fwd;
+            float angle = MathF.Atan2(Vector3.Dot(spot.up, Vector3.Cross(nose, along)), Vector3.Dot(nose, along));
+            return Rotate(nose, spot.up, Math.Clamp(angle, -rate, rate));
         }
 
         /// <summary>Fallen beside or below the track.</summary>
