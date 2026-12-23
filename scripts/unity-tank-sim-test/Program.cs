@@ -53,6 +53,18 @@ bounce.Tanks[0].Position = new Vector2(5.6f, 10f);
 Advance(bounce, 4700);
 Check(bullet.Bounces == 3 && bounce.Bullets.Count == 0, "Die Kugel verschwindet am dritten Wandkontakt");
 
+// Dicht an der oberen Wand: schräg prallt die Kugel ab, statt zurückzufliegen oder zu verschwinden.
+foreach (int degrees in new[] { 20, 45, 60, 75 })
+{
+    var close = Fixture();
+    close.Tanks[0].Position = new Vector2(5.6f, 0.09f + TankSim.TankRadius);
+    float angle = degrees * MathF.PI / 180f;
+    close.Step(default, new Vector2(MathF.Cos(angle), -MathF.Sin(angle)), true);
+    Advance(close, 100);
+    var ball = close.Bullets.Single();
+    Check(ball.Bounces == 1 && ball.Velocity.X > 0f && ball.Velocity.Y > 0f, $"Schuss dicht an der Wand prallt ab ({degrees} Grad)");
+}
+
 var self = Fixture();
 self.Tanks[0].Position = new Vector2(5.6f, 1.3f);
 self.Tanks[0].Life = 1;
