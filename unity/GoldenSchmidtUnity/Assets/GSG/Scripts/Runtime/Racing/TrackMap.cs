@@ -12,10 +12,11 @@ namespace GSG.Racing
             Part.EngineOff => Palette.PartEngine, Part.SlowMotion => Palette.PartSlow, Part.Cockpit => Palette.Door, _ => Palette.Paper
         };
 
-        public static VisualElement Create(VisualElement parent, float width, float height, System.Func<RaceTrack> track)
+        /// <param name="side">Room to keep free on the left and right, for buttons on the map.</param>
+        public static VisualElement Create(VisualElement parent, float width, float height, System.Func<RaceTrack> track, System.Func<float> side = null)
         {
             var e = RaceUi.Box(parent, width, height);
-            e.generateVisualContent += ctx => { var t = track(); if (t != null) Draw(ctx.painter2D, t, e.contentRect, 9f); };
+            e.generateVisualContent += ctx => { var t = track(); var r = e.contentRect; float free = side?.Invoke() ?? 0f; if (t != null) Draw(ctx.painter2D, t, new Rect(r.x + free, r.y, r.width - 2f * free, r.height), 9f); };
             return e;
         }
 

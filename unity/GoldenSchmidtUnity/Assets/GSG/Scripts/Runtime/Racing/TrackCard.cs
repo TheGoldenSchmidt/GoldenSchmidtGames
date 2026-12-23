@@ -36,7 +36,7 @@ namespace GSG.Racing
             });
             var row = RaceUi.Box(rows); row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center;
             Round(row, "‹", 30f, () => Leaf(-1)).name = "strecke-zurueck";
-            map = TrackMap.Create(row, -1f, 112f, () => choice.Ready && !busy ? choice.Current : null).Glass(14f, 0f);
+            map = TrackMap.Create(row, -1f, 112f, () => choice.Ready && !busy ? choice.Current : null, () => choice.Random ? 50f : 0f).Glass(14f, 0f);
             map.style.backgroundColor = Palette.Hex("#4b3f86"); map.style.marginLeft = map.style.marginRight = 8f; map.style.flexGrow = 1f; map.style.flexShrink = 1f; map.style.flexBasis = 0f;
             Round(row, "›", 30f, () => Leaf(1)).name = "strecke-weiter";
             // Dice and number lie on the corners of the map: only the random card has them.

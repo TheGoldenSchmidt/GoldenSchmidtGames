@@ -8,7 +8,7 @@ import { loadFightControls, legacyKombat } from "./matches/fightControls";
 
 export const UNITY_BUILD = "/unity/spiele/index.html";
 /** Shown once above the Unity list. */
-export const UNITY_LOAD_NOTE = "Gegen Bots auf diesem Handy. Der erste Start braucht Internet und lädt ca. 13 MB, danach kommen alle Spiele aus dem Cache.";
+export const UNITY_LOAD_NOTE = "Gegen Bots auf diesem Handy. Der erste Start braucht Internet und lädt ca. 17 MB, danach kommen alle Spiele aus dem Cache.";
 export const UNITY_GAME_CATALOG = [
   { id: "parcours", name: "Parcours-Probelevel", text: "15 Stationen mit allen Hindernisarten, gebaut in Unity.", note: "Allein" },
   { id: "lava", name: "Floor is Lava", text: "Drei Etagen über der Lava gegen drei Bots, gebaut in Unity.", note: "Gegen Bots" },
