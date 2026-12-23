@@ -14,7 +14,7 @@ namespace GSG.Kombat
             ["gFS"] = new[] { "hammerFist" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
             ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "sweep" },
             ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" }, ["gDive"] = new[] { "airSlam" },
-            ["gSuper"] = new[] { "punch", "cross", "uppercut" },
+            ["gSuper"] = new[] { "punch", "cross", "uppercut" }, ["gMeteor"] = new[] { "meteorHammer" },
             ["sS1"] = new[] { "punch" }, ["sS2"] = new[] { "cross" }, ["sS3"] = new[] { "bodyCheck" },
             ["sK2"] = new[] { "kickFront" }, ["sS4"] = new[] { "punch" }, ["sK5"] = new[] { "roundhouseKick" },
             ["sT1"] = new[] { "kickFront" }, ["sFS"] = new[] { "cross" }, ["sFT"] = new[] { "kickHigh" },
@@ -72,7 +72,7 @@ namespace GSG.Kombat
                             if (i + 1 < seq.Length) m.Last = clip.linkOut;
                             // The guard rises forwards. Use the high point of the uppercut, then go to
                             // the flight loop when the hit window closes, before the feet settle.
-                            if (act == "gSturz") { m.Peak = 8f / 21; m.Last = 11f / 21; m.AirAt = hit.to; }
+                            if (act == "gSturz") { m.Peak = 8f / 20; m.Last = 10f / 20; m.AirAt = hit.to; }
                         }
                     }
                     else if (act is "gThrow" or "sThrow")

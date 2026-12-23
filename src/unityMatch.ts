@@ -266,7 +266,7 @@ export function unityGoldenKombatSnapshot(s: MatchState) {
     ...(g.training && { training: true }),
     type: "snap", time: s.time, done: s.done, phase: g.phase, phaseAt: g.phaseAt, round: g.round, roundStart: g.roundStart,
     roundWinner: g.roundWinner ?? "", roundEnd: g.roundEnd ?? "", flawless: !!g.flawless, nextId: g.nextId,
-    winner: g.winner ?? "", loser: g.loser ?? "", finisher: g.finisher ?? "", decided: g.decided,
+    winner: g.winner ?? "", loser: g.loser ?? "", finisher: g.finisher ?? "", fatality: g.fatality ?? "", decided: g.decided,
     fighters: s.players.map(p => {
       const b = g.players[p.id];
       return { ...b, usedA: p.usedA, usedB: p.usedB, usedN: p.usedN, gone: p.gone, hitIds: [...b.hitIds], hist: b.hist.map(h => ({ ...h })), queue: b.queue.map(q => ({ ...q })) };

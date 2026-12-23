@@ -13,6 +13,8 @@ namespace GSG.Kombat
     {
         /// <summary>Half the fighter's height: the view root sits at the body's middle so launches tilt around it.</summary>
         const float Half = 0.9f, FigureScale = 1.02f;
+        /// <summary>A thrown fighter is flat on its back after this long in the air, before it lands.</summary>
+        const double FlightMs = 330;
 
         class View
         {
@@ -22,10 +24,12 @@ namespace GSG.Kombat
             public CombatPose blend;
             public float stopUntil = -1;
             public Vector3 contactPosition;
-            public bool overShoulder;
-            // The air reaction that started at airSince came from a throw: play the thrown tumble, not the air hit.
+            // Throws: this fighter has its opponent in the grip. The other one flies out of it: the air reaction that
+            // started at airSince plays this clip instead of the air hit, facing the thrower it left.
+            public bool gripped;
             public double airSince = double.NaN;
-            public bool thrown;
+            public CombatClip thrown;
+            public int thrownFace;
             public bool linked;
             public Transform spine, handR, head;
             public bool bound;
@@ -34,7 +38,7 @@ namespace GSG.Kombat
             public double lastActAt = -1, stunAt, lastStunUntil, victoryAt = -1, takeOff, prevX, prevY, curX, curY;
             public int superStep = -1;
             public Vector2 offset;
-            public float yaw, sink;
+            public float yaw, sink, room;
             public bool wasGround = true, frozen, hidden, statueBurst;
         }
 
@@ -56,7 +60,6 @@ namespace GSG.Kombat
             if (move != null && (b.stun != "" || b.act != move)) return;
             if (Time.unscaledTime >= v.stopUntil) v.contactPosition = v.root.position;
             v.stopUntil = Mathf.Max(v.stopUntil, until);
-            v.overShoulder = move == null && b.stun == "air" && sim.players[1 - index].act == "gThrow";
             v.blend.Cancel(); v.blend.ClearContact();
             if (move != null)
             {
@@ -64,7 +67,7 @@ namespace GSG.Kombat
                 int n = steps.Length - 1;
                 while (n > 0 && !steps[n].Connected(b.hitIds)) n--;
                 var strike = steps[n];
-                v.figure.Sample(strike.State, strike.Peak);
+                v.figure.Sample(strike.State, IsThrow(move) ? ThrowOf(move).release : strike.Peak);
                 var box = KombatSim.MoveOf(move).hits?[n];
                 if (box != null) v.blend.Contact(move, b.face, box.x, box.y, 0);
                 v.lastAct = move; v.lastActAt = b.actAt; v.superStep = n;
@@ -73,22 +76,56 @@ namespace GSG.Kombat
             {
                 if (cls == "parry") v.figure.Sample("k_parry", CombatClips.All["parry"].peak);
                 else if (cls == "block") v.figure.Sample(b.crouch ? "k_blockLowHit" : "k_blockHit", .16f);
-                else v.figure.Sample(b.stun == "air" ? (Thrown(index, b) ? "k_thrown" : "k_airHit") : cls == "heavy" ? "k_hit" : "k_hitLight", .14f);
+                else if (b.stun == "air" && Thrown(index, b) is { } thrown) v.figure.Sample(thrown.State, thrown.release);
+                else v.figure.Sample(b.stun == "air" ? "k_airHit" : cls == "heavy" ? "k_hit" : "k_hitLight", .14f);
                 v.lastStun = b.stun; v.lastStunUntil = b.stunUntil; v.stunAt = sim.time - 45;
             }
             v.figure.Pause();
         }
 
+        // ---- throws: thrower and thrown share one motion (scripts/assets/combat-pilot5-poses.mjs) -----------------
+
+        static bool IsThrow(string act) => act is "gThrow" or "sThrow";
+        /// <summary>The Garde throws over the shoulder, the Schattenklan pushes away.</summary>
+        static CombatClip ThrowOf(string act) => CombatClips.All[act == "gThrow" ? "throwOver" : "throwPush"];
+        static CombatClip ThrownBy(string act) => CombatClips.All[act == "gThrow" ? "thrown" : "thrownPush"];
+        /// <summary>How much of the grip has passed (0…1); the rules hold both fighters for GrabMs.</summary>
+        static double GripAt(Kombatant held, double now) => System.Math.Clamp(1 - (held.stunUntil - now) / KombatSim.GrabMs, 0, 1);
+
         // Decided once per air reaction: the thrower is still in its throw when the victim leaves the ground.
-        bool Thrown(int index, Kombatant b)
+        CombatClip Thrown(int index, Kombatant b)
         {
             var v = views[index];
             if (b.hurtAt != v.airSince)
             {
+                var thrower = sim.players[1 - index];
                 v.airSince = b.hurtAt;
-                v.thrown = sim.players[1 - index].act is "gThrow" or "sThrow";
+                v.thrown = IsThrow(thrower.act) ? ThrownBy(thrower.act) : null;
+                v.thrownFace = -thrower.face;
             }
             return v.thrown;
+        }
+
+        // Reach, then the whole throw while the rules hold the grip, then the follow-through. A miss pulls back.
+        void Throw(View v, Kombatant b, Kombatant foe, double now, double t)
+        {
+            var clip = ThrowOf(b.act);
+            double rest = KombatSim.MoveOf(b.act).ms - KombatSim.ThrowAt;
+            if (foe.stun == "held") v.gripped = true;
+            v.figure.Sample(clip.State, foe.stun == "held" ? CombatClip.Between(clip.peak, clip.release, GripAt(foe, now))
+                : v.gripped ? CombatClip.Between(clip.release, 1f, (t - KombatSim.ThrowAt) / rest)
+                : t < KombatSim.ThrowAt ? CombatClip.Between(0f, clip.peak, t / KombatSim.ThrowAt)
+                : CombatClip.Between(clip.peak, 0f, (t - KombatSim.ThrowAt) / (rest * .6)));
+        }
+
+        /// <summary>Where the gripped fighter is drawn: pulled to the thrower, then along the way of its clip.</summary>
+        static Vector3 GripPosition(Kombatant b, Kombatant thrower, Vector3 from, double now)
+        {
+            var clip = ThrownBy(thrower.act);
+            double k = GripAt(b, now);
+            var (forward, up) = clip.Way((float)k * clip.release);
+            var at = W(thrower.x + thrower.face * (clip.grip - forward), thrower.y + up + Half);
+            return Vector3.Lerp(from, at, Smooth((float)(k * KombatSim.GrabMs / 80)));
         }
 
         void Strike(View v, Kombatant b, KombatMotion[] steps, double t)
@@ -121,6 +158,7 @@ namespace GSG.Kombat
         void LateUpdate()
         {
             foreach (var v in views) if (!v.frozen) v.blend.Apply();
+            LateNail(Time.deltaTime);
         }
 
         static Vector3 W(double x, double y) => new Vector3((float)x, (float)y, 0f);
@@ -136,6 +174,7 @@ namespace GSG.Kombat
                 v.body.localPosition = Vector3.down * Half;
                 v.figure = SpawnFigure(seat, v.body, FigureScale);
                 v.blend = new CombatPose(v.figure, seat.figureId);
+                v.figure.Changed += () => v.blend = new CombatPose(v.figure, seat.figureId);
                 Bind(v);
                 // Player colour on the floor; the own fighter gets the gold arrow above the head.
                 var color = seat.Color;
@@ -173,8 +212,9 @@ namespace GSG.Kombat
             {
                 var v = views[i]; var b = sim.players[i];
                 v.prevX = v.curX = b.x; v.prevY = v.curY = b.y; v.offset = Vector2.zero;
+                meteors[i] = (-1, 0, 0);
                 v.yaw = b.face * 100f; v.lastAct = ""; v.lastActAt = -1; v.victoryAt = -1; v.lastStun = "";
-                v.stopUntil = -1; v.overShoulder = false;
+                v.stopUntil = -1; v.gripped = false;
                 v.wasGround = b.ground; v.takeOff = -10000;
                 v.sink = 0f; v.frozen = v.hidden = v.statueBurst = false; v.superStep = -1;
                 v.figure.gameObject.SetActive(true);
@@ -302,13 +342,14 @@ namespace GSG.Kombat
         void Draw(float dt, float alpha)
         {
             double now = sim.time + (trainingPaused || phase != Phase.Play ? 0 : alpha * KombatSim.StepMs);
+            for (int i = 0; i < views.Count; i++) { Rebind(views[i]); Dress(views[i], sim.players[i].faction); }
+            var scene = Nailing();
             for (int i = 0; i < views.Count; i++)
             {
                 var v = views[i]; var b = sim.players[i];
                 v.curX = b.x; v.curY = b.y;
-                Rebind(v);
-                Dress(v, b.faction);
                 if (sim.gone[i]) { v.root.gameObject.SetActive(false); v.ring.gameObject.SetActive(false); continue; }
+                if (scene != null) { v.blend.Restore(); DrawNail(scene, v, now, dt); continue; }
                 // Between two rules steps; online plus the fading correction of the last snapshot.
                 double x = CombatKit.TrainingPosition(v.prevX, v.curX, alpha, trainingPaused);
                 double y = CombatKit.TrainingPosition(v.prevY, v.curY, alpha, trainingPaused);
@@ -316,10 +357,13 @@ namespace GSG.Kombat
                 var pos = W(x, y + Half) + (Vector3)v.offset + Vector3.down * v.sink;
                 if (trainingPaused || sim.phase is "intro" or "fatality" or "end") v.stopUntil = -1;
                 float since = Time.unscaledTime - v.stopUntil;
-                float blend = Mathf.Clamp01(since / (v.overShoulder ? .14f : .08f));
-                v.root.position = Vector3.Lerp(v.contactPosition, pos, blend);
-                // The Garde changes sides in one rules step. Draw the path over the shoulder.
-                if (v.overShoulder && blend < 1f) v.root.position += Vector3.up * (1.3f * 4f * blend * (1f - blend));
+                var foe = sim.players[1 - i];
+                if (b.stun == "held" && IsThrow(foe.act)) pos = GripPosition(b, foe, pos, now);
+                // The Garde changes sides in one rules step: the thrown fighter leaves the shoulder and joins its flight.
+                bool leaves = b.stun == "air" && Thrown(i, b) != null;
+                float blend = Mathf.Clamp01(since / (leaves ? .2f : .08f));
+                if (b.act == "gMeteor") pos.x -= b.face * MeteorRoom(v, b, foe, now - b.actAt);
+                v.root.position = Vector3.Lerp(v.contactPosition, pos, leaves ? Smooth(blend) : blend);
                 if (training) hitView?.Follow(ids[i], v.root.position.x - (float)b.x, v.root.position.y - Half - (float)b.y);
                 v.ring.position = new Vector3(v.root.position.x, 0.02f, 0f);
                 float k = Mathf.Clamp01(1f - (float)y / 3f);
@@ -332,6 +376,7 @@ namespace GSG.Kombat
                 if (trainingPaused) v.figure.Pause();
             }
             DrawFatality(dt);
+            DrawMeteors(now);
             DrawShots(dt);
             DrawCamera(dt);
         }
@@ -339,17 +384,21 @@ namespace GSG.Kombat
         void Animate(View v, Kombatant b, double now, float dt)
         {
             bool ground = b.ground;
+            int index = views.IndexOf(v);
+            var foe = sim.players[1 - index];
             double t = now - b.actAt;
             v.blend.ClearContact();
             if (b.stun != "" || b.act == "") v.blend.Cancel();
-            // Start the non-sampled actions and effects once per move.
-            if (b.act != "" && (b.act != v.lastAct || b.actAt != v.lastActAt))
+            // Start the non-sampled actions and effects once per move. The rules stop a throw's clock while the grip lasts.
+            bool holds = v.gripped && b.act == v.lastAct && IsThrow(b.act) && b.actAt - v.lastActAt is >= 0 and <= KombatSim.GrabMs;
+            if (b.act != "" && !holds && (b.act != v.lastAct || b.actAt != v.lastActAt))
             {
+                v.gripped = false;
                 v.linked = KombatMotion.Follows(v.lastAct, b.actAt - v.lastActAt, b.act);
                 v.superStep = -1; v.blend.Cancel();
                 if (b.act == "fatality") v.figure.Shot(b.Faction == "garde" ? "k_aimUp" : "k_spellShoot", 4f, 0.1f, 0.8f);
                 else v.figure.EndShot();
-                if (KombatSim.MoveOf(b.act)?.hits != null || b.act.EndsWith("Throw")) Sfx.Play("shove", OnTV || views.IndexOf(v) == me ? 0.45f : 0.25f, Random.Range(1.15f, 1.45f));
+                if (KombatSim.MoveOf(b.act)?.hits != null || b.act.EndsWith("Throw")) Sfx.Play("shove", OnTV || index == me ? 0.45f : 0.25f, Random.Range(1.15f, 1.45f));
                 if (b.act == "land") { v.figure.Squash(); Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 6); }
                 if (b.act == "sRutsch") Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 10);
             }
@@ -371,15 +420,21 @@ namespace GSG.Kombat
             if (!v.frozen)
             {
                 v.blend.Fist(!winnerPose && b.stun != "ko" && b.act != "fatality" && b.act != "gSchild");
-                if (b.stun == "down") v.figure.Sample("k_knockdown", (float)(1 - (b.stunUntil - now) / KombatSim.DownMs));
+                // A throw ends flat on the back: the fall continues where the back hits the ground.
+                bool flat = v.thrown != null && b.hurtAt == v.airSince;
+                if (b.stun == "down") v.figure.Sample("k_knockdown", CombatClip.Between(flat ? CombatClips.All["knockdown"].ground : 0f, 1f, 1 - (b.stunUntil - now) / KombatSim.DownMs));
+                else if (b.stun == "ko" && flat) v.figure.Sample("k_knockdown", CombatClip.Between(CombatClips.All["knockdown"].ground, 1f, (now - v.stunAt) / 470));
                 else if (b.stun == "ko") v.figure.Sample("k_death", (float)((now - v.stunAt) / CombatClips.All["death"].ms));
                 else if (b.stun == "air")
                 {
-                    bool thrown = Thrown(views.IndexOf(v), b);
-                    v.figure.Sample(thrown ? "k_thrown" : "k_airHit", (float)((now - b.hurtAt) / CombatClips.All[thrown ? "thrown" : "airHit"].ms));
+                    if (Thrown(index, b) is { } thrown) v.figure.Sample(thrown.State, CombatClip.Between(thrown.release, 1f, (now - b.hurtAt) / FlightMs));
+                    else v.figure.Sample("k_airHit", (float)((now - b.hurtAt) / CombatClips.All["airHit"].ms));
                 }
-                // In a grip the thrown fighter waits in the first pose of the throw reaction.
-                else if (b.stun == "held") v.figure.Sample("k_thrown", 0f);
+                else if (b.stun == "held" && IsThrow(foe.act))
+                {
+                    var thrown = ThrownBy(foe.act);
+                    v.figure.Sample(thrown.State, (float)GripAt(b, now) * thrown.release);
+                }
                 else if (b.stun == "block" || b.stun == "hit")
                 {
                     bool block = b.stun == "block";
@@ -389,6 +444,7 @@ namespace GSG.Kombat
                 }
                 else if (b.stun == "dizzy" || (b.stun == "fatal" && b.Faction != "garde")) v.blend.Loop(trainingPaused ? now : -1, "k_dizzy");
                 else if (winnerPose) v.figure.Sample("k_victory", (float)((now - v.victoryAt) / CombatClips.All["cheer"].ms));
+                else if (IsThrow(b.act)) Throw(v, b, foe, now, t);
                 else if (Motions.TryGetValue(b.act, out var steps)) Strike(v, b, steps, t);
                 else if (b.guard) v.blend.Loop(trainingPaused ? now : -1, b.crouch ? "k_blockLow" : "k_blockHigh", .045f);
                 else if (!ground) v.blend.Air(now - v.takeOff, false, trainingPaused ? now : -1);
@@ -397,9 +453,13 @@ namespace GSG.Kombat
                 else v.blend.Loop(trainingPaused ? now : -1, "k_fightIdle", .1f);
             }
 
-            v.yaw = trainingPaused ? b.face * 100f : Mathf.MoveTowardsAngle(v.yaw, b.face * 100f, 900f * dt);
+            // In a grip and on the way out of it the thrown fighter keeps facing the thrower it was gripped by.
+            int face = b.stun == "held" ? -foe.face : b.stun == "air" && Thrown(index, b) != null ? v.thrownFace : b.face;
+            v.yaw = trainingPaused ? face * 100f : Mathf.MoveTowardsAngle(v.yaw, face * 100f, 900f * dt);
             v.root.rotation = Quaternion.Euler(0f, v.yaw, 0f);
             v.figure.Tick(new Vector3((float)b.vx, 0f, 0f), dt);
+
+            if (b.act == "gMeteor") Meteor(index, b, now, t);
 
             // Teleport: gone between leaving and arriving.
             bool vanished = (b.act == "sSchritt" && t >= 200 && t < 300) || (b.act == "sPort" && t >= 100 && t < 170);

@@ -7,10 +7,10 @@ namespace GSG.Kombat
     /// <summary>
     /// The arena "Goldschmiede": a stone floor exactly where the rules put the fight (walls at
     /// x −7…7, the floor at y 0), a dark wall with three glowing forge mouths, a channel of molten
-    /// gold, anvils, braziers, chains and the banners of both factions. Also the two fatality
+    /// gold, anvils, braziers, chains and the banners of both factions. Also two of the fatality
     /// scenes: "Goldene Statue" (the loser turns to gold and bursts into coins) and
-    /// "Schattenschlund" (tendrils pull the loser into a pool of shadow). Reduced motion shows
-    /// each scene's end state at once, with the same result.
+    /// "Schattenschlund" (tendrils pull the loser into a pool of shadow); the third is in
+    /// KombatGame.Nail.cs. Reduced motion shows each scene's end state at once, with the same result.
     /// </summary>
     public partial class KombatGame
     {
@@ -190,6 +190,7 @@ namespace GSG.Kombat
                 tendrils.Add(parts);
             }
             HideFatality();
+            BuildGround();
         }
 
         void HideFatality()
@@ -205,6 +206,7 @@ namespace GSG.Kombat
             foreach (var pair in before) if (pair.Key) pair.Key.sharedMaterials = pair.Value;
             before.Clear();
             burst = puffed = false;
+            EndNail();
             if (beam) HideFatality();
         }
 
@@ -216,10 +218,12 @@ namespace GSG.Kombat
             if (sim.finisher != "fatality" || sim.winner == null || sim.loser == null || (sim.phase != "fatality" && sim.phase != "end")) { if (before.Count > 0 || burst) { ResetFatality(); } return; }
             int w = Seat(sim.winner), l = Seat(sim.loser);
             if (w < 0 || l < 0) return;
+            string scene = sim.Finisher()?.id;
+            if (scene == "nagel") { if (nail != null) NailEffects(nail); return; }
             var loser = views[l];
             float age = sim.phase == "end" || Fx.Reduced ? 99999f : (float)(sim.time - sim.phaseAt);
             float x = loser.root.position.x;
-            if (sim.players[w].Faction == "garde") Statue(loser, x, age);
+            if (scene == "statue") Statue(loser, x, age);
             else Swallow(loser, x, age);
         }
 

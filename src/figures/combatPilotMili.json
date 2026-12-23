@@ -1,0 +1,537 @@
+{
+  "note": "Erzeugt von scripts/assets/build-mili-fight.mjs aus mili-fight-poses.mjs; nicht von Hand ändern. Marken in ms und als Phase 0–1.",
+  "fps": 30,
+  "categories": [
+    "Haltung und Aufladen",
+    "Schläge",
+    "Spezial"
+  ],
+  "clips": [
+    {
+      "id": "fightIdle",
+      "name": "Glutstand",
+      "category": "Haltung und Aufladen",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 1000,
+      "loop": true,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Kampfhaltung: seitlich auf dem Ballen, beide offenen Hände fühlen langsam über die Glut.",
+      "markers": {}
+    },
+    {
+      "id": "charge",
+      "name": "Glut sammeln",
+      "category": "Haltung und Aufladen",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 800,
+      "loop": true,
+      "start": "CHARGE",
+      "end": "CHARGE",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Aufladen: zwei Handflächen kreisen um eine Glutkugel an der hinteren Hüfte, die immer größer wird.",
+      "markers": {}
+    },
+    {
+      "id": "cheer",
+      "name": "Streichholz",
+      "category": "Haltung und Aufladen",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 1000,
+      "loop": false,
+      "start": "GUARD",
+      "end": "VICTORY",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Sieg: Finger am Unterarm anreißen, hochhalten, auspusten.",
+      "markers": {
+        "anticipation": {
+          "ms": 167,
+          "phase": 0.167
+        },
+        "peak": {
+          "ms": 300,
+          "phase": 0.3
+        },
+        "beat": [
+          {
+            "ms": 567,
+            "phase": 0.567
+          },
+          {
+            "ms": 700,
+            "phase": 0.7
+          }
+        ],
+        "stable": {
+          "ms": 933,
+          "phase": 0.933
+        }
+      }
+    },
+    {
+      "id": "punch",
+      "name": "Funkenschlag",
+      "category": "Schläge",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 433,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armL",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Jab: kein Fauststoß, sondern ein Peitschenhieb mit dem Handrücken.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.154
+        },
+        "contact": [
+          {
+            "ms": 133,
+            "phase": 0.308
+          }
+        ],
+        "follow": {
+          "ms": 167,
+          "phase": 0.385
+        },
+        "recovery": {
+          "ms": 300,
+          "phase": 0.692
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 233,
+          "phase": 0.538
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "cross",
+      "name": "Glutstoß",
+      "category": "Schläge",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Gerade: von der Hüfte schöpfen und mit dem Handballen nach vorn schleudern.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.118
+        },
+        "contact": [
+          {
+            "ms": 167,
+            "phase": 0.294
+          }
+        ],
+        "follow": {
+          "ms": 200,
+          "phase": 0.353
+        },
+        "recovery": {
+          "ms": 367,
+          "phase": 0.647
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 233,
+          "phase": 0.412
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.059
+        }
+      }
+    },
+    {
+      "id": "hook",
+      "name": "Backpfeife",
+      "category": "Schläge",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armL",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Haken: eine Ohrfeige mit dem ganzen Körper, die Hand kommt zuletzt.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.235
+        },
+        "contact": [
+          {
+            "ms": 200,
+            "phase": 0.353
+          }
+        ],
+        "follow": {
+          "ms": 233,
+          "phase": 0.412
+        },
+        "recovery": {
+          "ms": 333,
+          "phase": 0.588
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 300,
+          "phase": 0.529
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.059
+        }
+      }
+    },
+    {
+      "id": "uppercut",
+      "name": "Stichflamme",
+      "category": "Schläge",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Aufwärtshaken: tief über die Glut, dann in einer Linie nach oben schießen.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.2
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.35
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.4
+        },
+        "recovery": {
+          "ms": 400,
+          "phase": 0.6
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 400,
+          "phase": 0.6
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.05
+        }
+      }
+    },
+    {
+      "id": "kickFront",
+      "name": "Absatzstoß",
+      "category": "Schläge",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 733,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "legR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Frontkick: der Absatz voran, Rumpf und Arme öffnen sich wie ein Fächer.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.182
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.318
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.364
+        },
+        "recovery": {
+          "ms": 400,
+          "phase": 0.545
+        },
+        "footDown": {
+          "ms": 567,
+          "phase": 0.773
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 567,
+          "phase": 0.773
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.045
+        }
+      }
+    },
+    {
+      "id": "roundhouseKick",
+      "name": "Flammenrad",
+      "category": "Schläge",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 933,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "legR",
+      "source": "Codex (combat-codex-poses.mjs)",
+      "note": "Rundtritt: ganze Drehung auf dem Ballen, aus der das Bein nach vorn peitscht, der Absatz voran.",
+      "markers": {
+        "anticipation": {
+          "ms": 167,
+          "phase": 0.179
+        },
+        "contact": [
+          {
+            "ms": 367,
+            "phase": 0.393
+          }
+        ],
+        "follow": {
+          "ms": 400,
+          "phase": 0.429
+        },
+        "recovery": {
+          "ms": 567,
+          "phase": 0.607
+        },
+        "footDown": {
+          "ms": 733,
+          "phase": 0.786
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 733,
+          "phase": 0.786
+        },
+        "in": {
+          "ms": 67,
+          "phase": 0.071
+        }
+      }
+    },
+    {
+      "id": "shoulder",
+      "name": "Hitzewelle",
+      "category": "Schläge",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Rempler: Hitze an der Hüfte sammeln, dann im langen Ausfallschritt mit beiden Handflächen vor sich herschieben.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.2
+        },
+        "footDown": {
+          "ms": 267,
+          "phase": 0.4
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.4
+          }
+        ],
+        "follow": {
+          "ms": 333,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.65
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 500,
+          "phase": 0.75
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.05
+        }
+      }
+    },
+    {
+      "id": "superPunch",
+      "name": "Supernova",
+      "category": "Spezial",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 767,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Superschlag: die gesammelte Glut bricht aus beiden Händen.",
+      "markers": {
+        "anticipation": {
+          "ms": 200,
+          "phase": 0.261
+        },
+        "contact": [
+          {
+            "ms": 367,
+            "phase": 0.478
+          }
+        ],
+        "follow": {
+          "ms": 400,
+          "phase": 0.522
+        },
+        "recovery": {
+          "ms": 500,
+          "phase": 0.652
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 633,
+          "phase": 0.826
+        },
+        "in": {
+          "ms": 200,
+          "phase": 0.261
+        }
+      }
+    },
+    {
+      "id": "sunPulse",
+      "name": "Feuerring",
+      "category": "Spezial",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 1200,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Spezial: eine Pirouette wickelt den Feuerring über dem Kopf auf, beide Hände treiben ihn auseinander.",
+      "markers": {
+        "anticipation": {
+          "ms": 600,
+          "phase": 0.5
+        },
+        "contact": [
+          {
+            "ms": 700,
+            "phase": 0.583
+          }
+        ],
+        "follow": {
+          "ms": 767,
+          "phase": 0.639
+        },
+        "recovery": {
+          "ms": 867,
+          "phase": 0.722
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 1000,
+          "phase": 0.833
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ],
+  "combos": [
+    {
+      "id": "funken",
+      "name": "Funkenschlag → Glutstoß → Backpfeife",
+      "steps": [
+        "punch",
+        "cross",
+        "hook"
+      ],
+      "reactions": [
+        "hitLight",
+        "hitLight",
+        "hit"
+      ],
+      "blend": 0.07
+    },
+    {
+      "id": "flamme",
+      "name": "Glutstoß → Stichflamme",
+      "steps": [
+        "cross",
+        "uppercut"
+      ],
+      "reactions": [
+        "hitLight",
+        "hit"
+      ],
+      "blend": 0.07
+    },
+    {
+      "id": "rad",
+      "name": "Backpfeife → Flammenrad",
+      "steps": [
+        "hook",
+        "roundhouseKick"
+      ],
+      "reactions": [
+        "hitLight",
+        "knockdown"
+      ],
+      "blend": 0.07
+    }
+  ]
+}

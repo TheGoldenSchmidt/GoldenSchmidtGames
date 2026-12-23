@@ -1,0 +1,390 @@
+{
+  "note": "Erzeugt von scripts/assets/build-combat-pilot.mjs --stage=4 aus combat-pilot4-poses.mjs; nicht von Hand ändern.",
+  "fps": 30,
+  "categories": [
+    "Überarbeitet",
+    "Spezialattacke",
+    "Fatality"
+  ],
+  "clips": [
+    {
+      "id": "uppercut",
+      "name": "Aufwärtshaken, zweite Fassung",
+      "category": "Überarbeitet",
+      "status": "verbessert",
+      "old": "uppercut",
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot4-poses.mjs)",
+      "oldStage": 1,
+      "note": "Faust geht durch das Kinn bis zur vollen Streckung über den Kopf; vorderer Fuß auf den Zehen, hinteres Knie zieht hoch.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.2
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.35
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.4
+        },
+        "recovery": {
+          "ms": 400,
+          "phase": 0.6
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 400,
+          "phase": 0.6
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.05
+        }
+      }
+    },
+    {
+      "id": "hook",
+      "name": "Haken, zweite Fassung",
+      "category": "Überarbeitet",
+      "status": "verbessert",
+      "old": "hook",
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armL",
+      "source": "Eigene Posen (combat-pilot4-poses.mjs)",
+      "oldStage": 1,
+      "note": "Ellenbogen lädt hinter dem Körper, Hüfte und Rumpf drehen zusammen über 100°.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.235
+        },
+        "contact": [
+          {
+            "ms": 200,
+            "phase": 0.353
+          }
+        ],
+        "follow": {
+          "ms": 233,
+          "phase": 0.412
+        },
+        "recovery": {
+          "ms": 333,
+          "phase": 0.588
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 300,
+          "phase": 0.529
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.059
+        }
+      }
+    },
+    {
+      "id": "bodyCheck",
+      "name": "Körpercheck, zweite Fassung",
+      "category": "Überarbeitet",
+      "status": "verbessert",
+      "old": "bodyCheck",
+      "version": 2,
+      "ms": 633,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot4-poses.mjs)",
+      "oldStage": 1,
+      "note": "Schulter und Rücken voran aus tiefem, breitem Stand statt Brust voran mit offener Deckung.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.211
+        },
+        "footDown": {
+          "ms": 300,
+          "phase": 0.474
+        },
+        "contact": [
+          {
+            "ms": 300,
+            "phase": 0.474
+          }
+        ],
+        "follow": {
+          "ms": 367,
+          "phase": 0.579
+        },
+        "recovery": {
+          "ms": 467,
+          "phase": 0.737
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 467,
+          "phase": 0.737
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.053
+        }
+      }
+    },
+    {
+      "id": "meteorHammer",
+      "name": "Meteorhammer",
+      "category": "Spezialattacke",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 1400,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot4-poses.mjs)",
+      "path": [ [ 0, 0 ], [ 0.003, 0 ], [ 0.007, 0 ], [ 0.01, 0 ], [ 0.013, 0 ], [ 0.017, 0 ], [ 0.02, 0 ], [ 0.082, 0.173 ], [ 0.145, 0.324 ], [ 0.207, 0.451 ], [ 0.27, 0.555 ], [ 0.332, 0.636 ], [ 0.395, 0.694 ], [ 0.458, 0.728 ], [ 0.52, 0.74 ], [ 0.576, 0.735 ], [ 0.632, 0.721 ], [ 0.688, 0.697 ], [ 0.744, 0.663 ], [ 0.8, 0.62 ], [ 0.84, 0.551 ], [ 0.88, 0.344 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ], [ 0.92, 0 ] ],
+      "ground": true,
+      "note": "Sprung, Überschlag vorwärts, beide Fäuste schlagen mit dem Knie am Boden ein. Der Weg der Wurzel steht als path im Katalog.",
+      "markers": {
+        "anticipation": {
+          "ms": 167,
+          "phase": 0.119
+        },
+        "pushOff": {
+          "ms": 233,
+          "phase": 0.167
+        },
+        "peak": {
+          "ms": 467,
+          "phase": 0.333
+        },
+        "contact": [
+          {
+            "ms": 733,
+            "phase": 0.524
+          }
+        ],
+        "follow": {
+          "ms": 767,
+          "phase": 0.548
+        },
+        "recovery": {
+          "ms": 933,
+          "phase": 0.667
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 1167,
+          "phase": 0.833
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "nailStrike",
+      "name": "Nägel mit Köpfen, Sieger",
+      "category": "Fatality",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 4600,
+      "loop": false,
+      "start": "GUARD",
+      "end": "TROPHY",
+      "source": "Eigene Posen (combat-pilot4-poses.mjs)",
+      "path": [ [ -0.52, 0 ], [ -0.52, 0 ], [ -0.52, 0 ], [ -0.495, 0 ], [ -0.432, 0 ], [ -0.35, 0 ], [ -0.268, 0 ], [ -0.205, 0 ], [ -0.18, 0 ], [ -0.18, 0 ], [ -0.18, 0 ], [ -0.18, 0 ], [ -0.18, 0 ], [ -0.18, 0 ], [ -0.18, 0 ], [ -0.181, 0 ], [ -0.183, 0 ], [ -0.186, 0 ], [ -0.19, 0 ], [ -0.194, 0 ], [ -0.197, 0 ], [ -0.199, 0 ], [ -0.2, 0 ], [ -0.191, 0 ], [ -0.17, 0 ], [ -0.149, 0 ], [ -0.14, 0 ], [ -0.12, 0.14 ], [ -0.1, 0.24 ], [ -0.08, 0.3 ], [ -0.06, 0.32 ], [ -0.03, 0.307 ], [ 0, 0.27 ], [ 0, 0.202 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ -0.005, 0.114 ], [ -0.01, 0.195 ], [ -0.015, 0.244 ], [ -0.02, 0.26 ], [ -0.013, 0.24 ], [ -0.007, 0.18 ], [ 0, 0.08 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ -0.015, 0 ], [ -0.052, 0 ], [ -0.1, 0 ], [ -0.148, 0 ], [ -0.185, 0 ], [ -0.2, 0 ], [ -0.203, 0 ], [ -0.21, 0 ], [ -0.217, 0 ], [ -0.22, 0 ], [ -0.22, 0 ], [ -0.22, 0 ], [ -0.22, 0 ], [ -0.22, 0 ], [ -0.22, 0 ], [ -0.22, 0 ], [ -0.22, 0 ], [ -0.22, 0 ], [ -0.22, 0 ], [ -0.22, 0 ], [ -0.217, 0 ], [ -0.208, 0 ], [ -0.195, 0 ], [ -0.179, 0 ], [ -0.16, 0 ], [ -0.14, 0 ], [ -0.12, 0 ], [ -0.101, 0 ], [ -0.085, 0 ], [ -0.072, 0 ], [ -0.063, 0 ], [ -0.06, 0 ], [ -0.059, 0 ], [ -0.058, 0 ], [ -0.057, 0 ], [ -0.057, 0 ], [ -0.056, 0 ], [ -0.055, 0 ], [ -0.054, 0 ], [ -0.053, 0 ], [ -0.052, 0 ], [ -0.051, 0 ], [ -0.05, 0 ], [ -0.05, 0 ], [ -0.049, 0 ], [ -0.048, 0 ], [ -0.047, 0 ], [ -0.046, 0 ], [ -0.045, 0 ], [ -0.044, 0 ], [ -0.043, 0 ], [ -0.043, 0 ], [ -0.042, 0 ], [ -0.041, 0 ], [ -0.04, 0 ], [ -0.039, 0 ], [ -0.038, 0 ], [ -0.037, 0 ], [ -0.037, 0 ], [ -0.036, 0 ], [ -0.035, 0 ], [ -0.034, 0 ], [ -0.033, 0 ], [ -0.032, 0 ], [ -0.031, 0 ], [ -0.03, 0 ], [ -0.03, 0 ], [ -0.029, 0 ], [ -0.028, 0 ], [ -0.027, 0 ], [ -0.026, 0 ], [ -0.025, 0 ], [ -0.024, 0 ], [ -0.023, 0 ], [ -0.023, 0 ], [ -0.022, 0 ], [ -0.021, 0 ], [ -0.02, 0 ] ],
+      "note": "Zu zweit mit nailVictim; der Kopf löst sich beim vierten Kontakt und landet in der Hand.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.058
+          },
+          {
+            "ms": 1067,
+            "phase": 0.232
+          },
+          {
+            "ms": 1733,
+            "phase": 0.377
+          },
+          {
+            "ms": 3300,
+            "phase": 0.717
+          }
+        ],
+        "peak": {
+          "ms": 3467,
+          "phase": 0.754
+        },
+        "recovery": {
+          "ms": 4233,
+          "phase": 0.92
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 4600,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "nailVictim",
+      "name": "Nägel mit Köpfen, Verlierer",
+      "category": "Fatality",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 4600,
+      "loop": false,
+      "start": "DIZZY",
+      "end": "NAILED",
+      "source": "Eigene Posen (combat-pilot4-poses.mjs)",
+      "path": [ [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ -0.04, 0.035 ], [ -0.08, 0.06 ], [ -0.12, 0.075 ], [ -0.16, 0.08 ], [ -0.17, 0.075 ], [ -0.18, 0.06 ], [ -0.19, 0.035 ], [ -0.2, 0 ], [ -0.195, 0 ], [ -0.19, 0 ], [ -0.185, 0 ], [ -0.18, 0 ], [ -0.17, 0 ], [ -0.144, 0 ], [ -0.109, 0 ], [ -0.071, 0 ], [ -0.036, 0 ], [ -0.01, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, -0.33 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.44 ], [ 0, -0.755 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ], [ 0, -0.86 ] ],
+      "note": "Beginnt benommen; path versenkt die Figur knietief, dann hüfttief im Boden.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.058
+          },
+          {
+            "ms": 1067,
+            "phase": 0.232
+          },
+          {
+            "ms": 1733,
+            "phase": 0.377
+          },
+          {
+            "ms": 3300,
+            "phase": 0.717
+          }
+        ],
+        "ground": {
+          "ms": 4000,
+          "phase": 0.87
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 4600,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ],
+  "combos": [
+    {
+      "id": "jabCrossUppercut",
+      "name": "Jab → Gerade → Aufwärtshaken",
+      "steps": [
+        "punch",
+        "cross",
+        "uppercut"
+      ],
+      "reactions": [
+        "hitLight",
+        "hitLight",
+        "hit"
+      ],
+      "blend": 0.07
+    },
+    {
+      "id": "hookUppercut",
+      "name": "Haken → Aufwärtshaken",
+      "steps": [
+        "hook",
+        "uppercut"
+      ],
+      "reactions": [
+        "hitLight",
+        "hit"
+      ],
+      "blend": 0.07
+    }
+  ],
+  "support": [
+    "fightIdle",
+    "punch",
+    "cross",
+    "hitLight",
+    "hit"
+  ],
+  "pairs": [
+    {
+      "id": "nail",
+      "name": "Nägel mit Köpfen",
+      "attacker": "nailStrike",
+      "victim": "nailVictim",
+      "distance": 0.66,
+      "hipHeight": 0.83,
+      "holes": [
+        1067,
+        1733
+      ],
+      "headOff": 3300,
+      "headCaught": 4200,
+      "hand": "R",
+      "contacts": [
+        {
+          "ms": 267,
+          "hands": "R",
+          "part": "torso",
+          "how": "touch"
+        },
+        {
+          "ms": 1067,
+          "hands": "both",
+          "part": "head",
+          "how": "over",
+          "rest": true
+        },
+        {
+          "ms": 1733,
+          "hands": "both",
+          "part": "head",
+          "how": "over",
+          "rest": true
+        },
+        {
+          "ms": 3300,
+          "hands": "both",
+          "part": "head",
+          "how": "over"
+        }
+      ]
+    }
+  ]
+}

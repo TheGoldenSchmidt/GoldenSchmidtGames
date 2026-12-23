@@ -47,7 +47,7 @@ function state(s: MatchState<unknown>) {
   return {
     players: s.players.map(p => { const b = g.players[p.id]; return [r(b.x), r(b.y), r(b.vx), r(b.vy), r(b.hp), r(b.meter), r(b.dealt), b.rounds, b.act, r(b.actAt), b.stun, r(b.stunUntil),
       b.combo, b.juggle, b.face, b.ground, b.crouch, b.guard, b.faction, b.fatality, b.landed, b.blocked, b.queue.length, b.hist.length]; }),
-    game: [g.phase, r(g.phaseAt), g.round, r(g.roundStart), g.winner ?? "", g.loser ?? "", g.finisher ?? "", g.roundWinner ?? "", g.decided],
+    game: [g.phase, r(g.phaseAt), g.round, r(g.roundStart), g.winner ?? "", g.loser ?? "", g.finisher ?? "", g.roundWinner ?? "", g.decided, g.fatality ?? ""],
     shots: g.shots.map(x => [x.id, x.kind, r(x.x)]),
     contacts: s.events.filter(e => e.at === s.time && e.hit).map(e => [e.kind, ...e.ids, e.hit!.by, e.hit!.move, e.hit!.cls, e.hit!.x, e.hit!.y]),
     done: s.done

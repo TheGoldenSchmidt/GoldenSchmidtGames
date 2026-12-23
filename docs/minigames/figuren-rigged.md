@@ -135,9 +135,9 @@ node scripts/assets/build-max-styles.mjs   # schreibt public/models/lab/max_horn
 - Die Dateien enthalten nur Knochen und Clips (Spuren nach Knochennamen) und liegen nicht im PWA-Cache; die Galerie lädt sie beim ersten Antippen des Stils. Die Größe der Figur richtet sich in jedem Stil nach Max' eigener Stehpose.
 - In der Galerie bleibt der laufende Zustand beim Stilwechsel erhalten, wenn der Stil ihn hat; sonst steht Max.
 
-### Entwürfe (Galerie; The Hot Mili auch im Spiel für Admins)
+### Entwürfe (Galerie; einige auch im Spiel für Admins)
 
-Varianten zum Vergleich, z. B. wie gut ein Modell nach Foto gelingt. Sie stehen in `LAB_FIGURES`/`FIGURE_SPECS` (`src/three/riggedFigure.ts`). Die Max-Entwürfe sind nicht wählbar und nicht in Unity; `loadCharacterKit` lädt sie nur mit `{ lab: true }` (Galerie). The Hot Mili steht zusätzlich in `ADMIN_CHARACTERS` (`shared/characters.ts`, nicht in `CHARACTERS`): Admins wählen sie in jeder Figurenwahl (`AdminFigures` aus `App.tsx`, `selectableCharacters`), Räume nehmen sie an, und Spiele laden ihre Datei wie die eines eigenen Modells (`loadFigure`, `figureCharacter`). Ohne geladene Datei zeigt `riggedFigure` einen Basismenschen. Unity lädt dieselbe Datei zur Laufzeit (`LabFigures.cs`, [UnityGames](../../UnityGames.md#regeln)). Dateien in `models/lab/`, `models/tex/lab/` und `characters/lab/`, nicht im PWA-Cache; die Galerie lädt sie beim ersten Antippen.
+Varianten zum Vergleich, z. B. wie gut ein Modell nach Foto gelingt. Sie stehen in `LAB_FIGURES`/`FIGURE_SPECS` (`src/three/riggedFigure.ts`). The Hot Mili und drei [Schmiede-Figuren](#schmiede-figuren) stehen zusätzlich in `ADMIN_CHARACTERS` (`shared/characters.ts`, nicht in `CHARACTERS`): Admins wählen sie in jeder Figurenwahl (`AdminFigures` aus `App.tsx`, `selectableCharacters`), Räume nehmen sie an, und Spiele laden ihre Datei wie die eines eigenen Modells (`loadFigure`, `figureCharacter`). Die übrigen Entwürfe sind nicht wählbar und nicht in Unity; `loadCharacterKit` lädt sie nur mit `{ lab: true }` (Galerie). Ohne geladene Datei zeigt `riggedFigure` einen Basismenschen. Unity lädt die wählbaren zur Laufzeit aus derselben Datei (`LabFigures.cs`, [UnityGames](../../UnityGames.md#regeln)). Dateien in `models/lab/`, `models/tex/lab/` und `characters/lab/`, nicht im PWA-Cache; die Galerie lädt sie beim ersten Antippen.
 
 - `lab_max_claude` – Wikinger Max (Claude): unabhängig vom Codex-Modell von Claude nach einem Foto modelliert, auf Max' Skelett (27 Knochen, gleiche Eltern) mit seinen Clips und allen drei Stilen. Formen als Abstandsfelder in `scripts/assets/build-max-claude.mjs` (Werkzeuge `scripts/assets/sdf-model.mjs`: Glättung, Netz, verdeckte Flächen entfernen, Vereinfachen), Gewichte nach Körperzonen, Hände mit offenen Fingern. Das Gesicht ist gemalt: Bartstoppeln, Brauen, Lidstriche, Lippen, Zähne und Iris liegen in einer 512-px-Textur (oben die Farbfelder à 16 px, darunter Augen- und Gesichtsbereich), die das Skript beim Bauen auf die Kopfform projiziert. Ergebnis ≈ 42 000 Dreiecke, 1,3 MB plus 111 KB Textur. Die Fotos liegen nicht im Repo.
 - `lab_max_q` – Wikinger Max (Q-Kopf): derselbe Entwurf (Körper, Kleidung, Brille), aber mit dem Kopf der Quaternius-Grundfigur *Superhero Male* (Universal Base Characters, CC0) aus `public/models/body_m.glb`, damit Wangen, Kinn, Nase und Lider natürlicher wirken. `scripts/assets/max-quaternius-head.mjs` setzt ihn an den Augen auf Max' Kopf, formt ihn nach den Fotos um (volleres Untergesicht, breitere Nasenspitze, Lächeln mit geöffneten Lippen, entspanntere Lider) und malt die Haut neu: hellerer Teint, Bartstoppeln mit Schnurrbart, gerade Brauen (statt des Brauennetzes der Vorlage), graublaue Iris. Grundlage ist die Farbtextur der Vorlage aus `src/3DModels/Universal Base Characters[Standard]/`, halb aufgelöst in einer 1024 × 512-Textur (links Gesicht, rechts Farbfelder und Iris). Zähne als eigene Teile, der Hals unter dem Kinn entfällt (Kapuze und Hoodie verdecken ihn). Ergebnis ≈ 42 000 Dreiecke, 1,3 MB plus 342 KB Textur.
@@ -154,6 +154,27 @@ node scripts/assets/build-max-claude.mjs --quaternius-kopf  # public/models/lab/
 node scripts/assets/build-mili.mjs                          # public/models/lab/mili.glb und mili.quaternius.glb
 ```
 
+#### Schmiede-Figuren
+
+Vier Entwürfe von Claude zum Vergleich mit den Figuren im Spiel (`FORGE_FIGURES` in `riggedFigure.ts`). TheGoldenSchmidt, Wikinger Max und Krösus können Admins auch im Spiel wählen, Lil Schmidt nur in der Galerie:
+
+| Kennung | Figur | Dreiecke | Datei | Knochen |
+| --- | --- | ---: | ---: | ---: |
+| `lab_schmidt_forge` | TheGoldenSchmidt: Sonnenschmied mit Lederschürze, Schulterplatte, glühendem Schmiedearm und Umhang | 43.673 | 4,7 MB | 40 |
+| `lab_max_forge` | Wikinger Max: gesteppte Jacke mit Fellkragen, Kapuze unter dem Hornhelm, Wadenwickel | 41.221 | 4,8 MB | 27 |
+| `lab_lil_forge` | Lil Schmidt: Strickmütze, Kapuzenpullover, Goldkette; Mütze und Hose in Spielerfarbe | 43.407 | 4,3 MB | 27 |
+| `lab_kroesus` | Krösus, neue Figur: König aus erkaltender Lava, dessen Berührung zu Gold wird; glühende Risse, Krone, versengter Umhang | 44.251 | 6,4 MB | 40 |
+
+- **Entstehung:** `scripts/assets/forge/` baut jede Figur in Python: Formen als Abstandsfelder und Flächen (`shapes.py`, `anatomy.py`, `garments.py`), ein feines Modell mit bis zu 1,5 Mio. Dreiecken, daraus ein vereinfachtes mit gebackener Normal- und Verdeckungskarte (`forge.py`, Blender als `bpy`), Farbe, Rauheit und Metall gemalt auf die gebackenen Karten (`paint.py`). Der Kopf geht auf die CC0-Grundfigur von Quaternius zurück und ist je Figur umgeformt.
+- **Skelett:** Max' 27 Knochen, dadurch passen seine Clips, Stile und Kampfpakete. Schmidt und Krösus haben zusätzlich `PauldronR` und zwölf `Cape`-Knochen in vier Ketten am oberen Rückenknochen.
+- **Umhang:** `clothChains.ts` bewegt die Ketten mit Trägheit, Schwerkraft, Körper- und Bodenkontakt. In Standbildern und bei reduzierter Bewegung hängt er ruhig, in Unity folgt er starr dem Rücken.
+- **Materialien:** eine Textur je Karte für die ganze Figur (`main`), Brillengläser (`glass`) und bei Lil ein Material `tint`, das die Spielerfarbe annimmt.
+
+```bash
+python3 -m venv /tmp/forge-venv && /tmp/forge-venv/bin/pip install bpy numpy scipy scikit-image pillow   # nicht im Projekt
+/tmp/forge-venv/bin/python -B scripts/assets/forge/build.py schmidt   # auch wikinger, lil, kroesus; je knapp 2 Minuten
+```
+
 Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben Bühne wie die Auswahlporträts (`CharacterPreview`); `render-rigged-portraits.mjs` erreicht Entwürfe nicht; Admin-Entwürfe nutzen dieselben Porträts auch in der Figurenwahl (`characterPortrait`).
 
 ## Sonnenschmied
@@ -166,9 +187,9 @@ Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben 
 
 Entwickler und Admins öffnen sie über die Schatztruhe im Startbild (`HomeScreen.tsx`, Tippfläche `.expedition-chest` folgt der gemalten Truhe bei jeder Bildschirmgröße). Für Spieler und Gäste ist die Truhe nur Bild. Ansicht `src/screens/FigureGalleryScreen.tsx`, Bühne `src/three/figureGallery.ts` (eine WebGL-Fläche, Figur auf kleiner schwebender Insel).
 
-- Alle zwölf Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die Entwürfe (siehe oben; `ADMIN_ONLY` nur für Admins), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
+- Alle Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die Entwürfe (siehe oben; `ADMIN_ONLY` nur für Admins), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
 - Die Clips der Figur mit deutschem Namen, Kennung und Länge: aus `anims.glb` alle 23, bei eigenen Modellen deren eigene (Max: Stehen, Laufen, In der Luft, Springen, Absprung, Landung, Schlagen; „Hintern zeigen“ ist ausgegraut, solange der Stil keinen Clip dafür hat). Bei Max und seinen Entwürfen wählt „Animationsstil“ zwischen Codex, Claude und Quaternius (siehe oben), bei The Hot Mili zwischen Claude und Quaternius. Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
-- Bei Figuren mit Kampfpaket öffnet **Kampf-Pilot öffnen** die Abnahmeansicht der überarbeiteten Kampfclips mit Alt/Neu-Vergleich ([Kampfanimationen-Pilot](kampfanimationen-pilot.md)).
+- Bei Figuren mit Kampfpaket und bei The Hot Mili öffnet **Kampf-Pilot öffnen** die Abnahmeansicht der überarbeiteten Kampfclips, mit Alt/Neu-Vergleich, wo es einen Vorgänger gibt ([Kampfanimationen-Pilot](kampfanimationen-pilot.md)).
 - Pause, Tempo 1×/½×/¼×, Drehen (auch durch seitliches Ziehen), Spielerfarbe. Die Kamera hebt sich mit der Hüfte, damit Hochziehen im Bild bleibt.
 - Zoom bis 6× mit zwei Fingern oder +/−: Die Kamera geht dabei von der ganzen Figur zum Gesicht und folgt dem Kopfknochen durch jede Animation (Quaternius-Kopfknochen am Kiefer, Max' Prototyp-Skelett an der Nase; Bolt und Glubschi nach Mitte und Höhe ihres Kopfs, große Köpfe halten mehr Abstand). Vergrößert verschiebt Ziehen nach oben/unten den Ausschnitt. Der Zoom bleibt beim Figurwechsel, damit Gesichter gleich groß vergleichbar sind.
 - „Aussehen“ bei Figuren, die es mitbringen (The Hot Mili mit der Farbe des Kleids): wechselt ohne Neustart der Animation und bleibt je Figur beim Figurwechsel erhalten.
@@ -188,12 +209,12 @@ Laufen, Sprung mit Landung, ein Schlag) in `approved-characters.spec.ts`, im Pro
 `practice-world.spec.ts`. `scripts/party-characters-test.ts` prüft eigene Modelle (Clips,
 Materialien, Größe, Blickrichtung, Sprungteile ohne Hüfthub) und ihre Animationsstile (Spuren
 treffen Knochen, vollständige Clips, gleiche Größe, fehlende Zustände stehen), bei Entwürfen
-zusätzlich die Einschränkungen für Unity und die Figurenwahl; für Mili, dass Unity dieselbe Datei lädt und eine gespeicherte Wahl der früheren zweiten Fassung (`lab_mili_codex`) zu ihr wird. Die Tests prüfen Admin-Zugang,
+zusätzlich die Einschränkungen für Unity und die Figurenwahl, bei Schmiede-Figuren Max' Skelett samt Umhangknochen und ihre Materialien; für Mili, dass Unity dieselbe Datei lädt und eine gespeicherte Wahl der früheren zweiten Fassung (`lab_mili_codex`) zu ihr wird. Die Tests prüfen Admin-Zugang,
 höchstens 45 000 sichtbare Dreiecke und die Brustfedern beim Joggen, im Stand und mit
 reduzierter Bewegung. Sie vergleichen die Gewichte von Haut und Stoff sowie die Gesäßkontur, dazu das
 Prototyp-Skelett, die Netze und die Farben des Kleids.
 Die Galerie-Spec prüft auch, dass Entwickler Mili nicht sehen; `admin-figures.spec.ts`, dass Admins sie in Figurenwahl,
-Vorschau, Lobby und Proberaum wählen, Mitspieler ohne Rolle sie im Spiel sehen und sie in deren Wahl fehlt;
+Vorschau, Lobby und Proberaum wählen, Mitspieler ohne Rolle sie im Spiel sehen, die Admin-Figuren in deren Wahl fehlen und Mili im Schulterkampf ihre eigenen Clips spielt;
 `party-test-online-test.ts`, dass Räume sie annehmen und Bots sie nie bekommen; `unity-games.spec.ts`, dass Unity sie unter der CSP lädt.
 Produktionsprüfung: Figurendateien im PWA-Cache und ausgeliefert, Labordateien ausgeliefert, aber nicht im Cache.
 

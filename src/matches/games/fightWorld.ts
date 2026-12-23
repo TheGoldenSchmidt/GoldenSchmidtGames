@@ -1,7 +1,7 @@
 import * as T from "three";
 import { SK, type FightGame } from "../../../shared/matches/schulterkampf";
-import { FIGURE_SPECS, loadCharacterKit, ownLoopClip, riggedFigure, riggedIdFor } from "../../three/riggedFigure";
-import { loadClipUrl } from "../../three/animationStyles";
+import { FIGURE_SPECS, loadCharacterKit, ownLoopClip, playedIdFor, riggedFigure } from "../../three/riggedFigure";
+import { BROAD_PACKS, MILI_PACK, loadClipUrl, loadClips, withTracks } from "../../three/animationStyles";
 import { PLAYER_COLORS } from "../../three/sceneKit";
 import type { MatchFrame, MatchWorldFactory } from "../client";
 import { fightPose } from "./fightMotion";
@@ -17,7 +17,7 @@ type Render = (ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale: 
 export function fightWorld(render: Render): MatchWorldFactory {
   return (host, read, fail) => {
     const first = read();
-    const roster = first.cur.players.map(p => ({ ...p, figure: riggedIdFor(first.characters[p.id], p.style) }));
+    const roster = first.cur.players.map(p => ({ ...p, figure: playedIdFor(first.characters[p.id], p.style) }));
     const scene = new T.Scene(), camera = new T.OrthographicCamera();
     const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
     const key = new T.DirectionalLight(0xffedd7, 2.2);
@@ -99,15 +99,17 @@ export function fightWorld(render: Render): MatchWorldFactory {
     };
     renderer.domElement.addEventListener("webglcontextlost", fail);
     const load = async () => {
-      const [kit, packs] = await Promise.all([loadCharacterKit(roster.map(p => p.figure)),
-        Promise.all(roster.map(p => loadClipUrl(FIGURE_SPECS[p.figure].kind === "own" ? maxUrl : kitUrl)))]);
+      const [kit, packs, broad] = await Promise.all([loadCharacterKit(roster.map(p => p.figure)),
+        Promise.all(roster.map(p => p.figure === "lab_mili" ? loadClips(MILI_PACK) : loadClipUrl(FIGURE_SPECS[p.figure].kind === "own" ? maxUrl : kitUrl))),
+        // Without its corrections a broad figure still fights: the arms only stand closer to the body.
+        Promise.all(roster.map(p => BROAD_PACKS[p.figure] ? loadClips(BROAD_PACKS[p.figure]!).catch(() => undefined) : undefined))]);
       if (disposed) return;
       roster.forEach((p, i) => {
         const model = riggedFigure(kit, p.figure, p.style, PLAYER_COLORS[p.style % PLAYER_COLORS.length], SK.height);
         const spec = FIGURE_SPECS[p.figure], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
         const clips = new Map((own?.clips ?? kit.clips).map(c => [c.name, c]));
         if (own) for (const loop of ["jog", "sprint"] as const) clips.set(loop, clips.get(ownLoopClip(p.figure, loop))!);
-        for (const c of packs[i].clips) clips.set(c.name, c);
+        for (const c of broad[i] ? withTracks(packs[i].clips, broad[i]!.clips) : packs[i].clips) clips.set(c.name, c);
         actors.set(p.id, { model, clips });
         scene.add(model.group);
       });

@@ -153,8 +153,9 @@ export function fightDataProblems(tables: FightTables = FIGHT_TABLES): string[] 
   const orphans = Object.keys(moves).filter(act => !reachable.has(act));
   if (orphans.length) out.push(`Golden Kombat nicht erreichbar: ${orphans.join(", ")}`);
   for (const faction of gk.FACTIONS) {
-    const f = gk.FATALITIES[faction];
-    if (!(f.seq.length >= 3 && f.min < f.max)) out.push(`Golden Kombat ${faction}: Fatality`);
+    const list = gk.FATALITIES[faction], inputs = list.map(f => `${f.seq.join()}${f.button}`);
+    if (!list.length || new Set(inputs).size < list.length) out.push(`Golden Kombat ${faction}: Fatality fehlt oder doppelte Eingabe`);
+    for (const f of list) if (!(f.seq.length >= 3 && f.min < f.max)) out.push(`Golden Kombat ${faction}: Fatality ${f.id}`);
   }
   return out;
 }

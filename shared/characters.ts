@@ -40,7 +40,10 @@ export const CHARACTERS = [...CLASSIC_CHARACTERS, ...RIGGED_CHARACTERS] as const
  * Bots, Zufallswahl und Ersatzfiguren nehmen sie nie.
  */
 export const ADMIN_CHARACTERS = [
-  {id:"lab_mili",name:"The Hot Mili",color:"#f08a3a"}
+  {id:"lab_mili",name:"The Hot Mili",color:"#f08a3a"},
+  {id:"lab_schmidt_forge",name:"TheGoldenSchmidt (neu)",color:"#1f7a5f"},
+  {id:"lab_max_forge",name:"Wikinger Max (neu)",color:"#7a4fd0"},
+  {id:"lab_kroesus",name:"Krösus",color:"#ff7a10"}
 ] as const;
 export type ClassicCharacterId=typeof CLASSIC_CHARACTERS[number]["id"];
 export type RiggedCharacterId=typeof RIGGED_CHARACTERS[number]["id"];

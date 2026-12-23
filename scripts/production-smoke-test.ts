@@ -63,7 +63,7 @@ try {
   }
   // Only the lab variants stay outside the precache. Both combat packs ship with the game.
   for(const folder of ["models/lab/","models/tex/lab/","characters/lab/"])assert.ok(!workerSource.includes(folder),`${folder} gehört nicht in den PWA-Cache`);
-  for(const file of ["models/lab/max_hornhelm.claude.glb","models/lab/max_hornhelm.quaternius.glb","models/lab/max_claude.glb","models/tex/lab/max_claude.png","characters/lab/lab_max_claude.png","models/lab/max_claude_q.glb","models/tex/lab/max_claude_q.png","characters/lab/lab_max_q.png","models/lab/mili.glb","models/lab/mili.quaternius.glb","characters/lab/lab_mili.png"]){const response=await fetch(`${origin}/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>100);}
+  for(const file of ["models/lab/max_hornhelm.claude.glb","models/lab/max_hornhelm.quaternius.glb","models/lab/max_claude.glb","models/tex/lab/max_claude.png","characters/lab/lab_max_claude.png","models/lab/max_claude_q.glb","models/tex/lab/max_claude_q.png","characters/lab/lab_max_q.png","models/lab/mili.glb","models/lab/mili.quaternius.glb","characters/lab/lab_mili.png",...["schmidt_forge","wikinger_forge","lil_forge","kroesus","combat-pilot4.kit","combat-pilot4.max"].map(f=>`models/lab/${f}.glb`),...["schmidt_forge","max_forge","lil_forge","kroesus"].map(f=>`characters/lab/lab_${f}.png`)]){const response=await fetch(`${origin}/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>100);}
   for(const response of await Promise.all(worldModules.map(module=>fetch(`${origin}/${module}`)))){
     assert.equal(response.status,200);assert.match(response.headers.get("content-type")??"",/javascript/);assert.ok((await response.text()).length>1000);
   }
@@ -102,6 +102,8 @@ try {
     if (file.startsWith("Build/")) assert.match(response.headers.get("cache-control") ?? "", /immutable/, `Unity: ${file} mit Inhalts-Hash dauerhaft cachebar`);
     // gzip files are unpacked by the browser itself; WebAssembly compiles while it streams in.
     if (file.endsWith(".unityweb")) assert.equal(response.headers.get("content-encoding"), "gzip", `Unity: ${file} mit Content-Encoding gzip`);
+    // boot.js finds the engine's timer ticks by this name (frame pacing on 90 and 144 Hz screens).
+    if (file.includes(".framework.js")) assert.match(await (await fetch(`${origin}${folder}${file}`)).text(), /function MainLoop_runner\(/, "Unity: boot.js erkennt den Bildtakt der Engine nicht mehr");
     if (file.endsWith(".wasm.unityweb")) assert.equal(response.headers.get("content-type"), "application/wasm", `Unity: ${file} als WebAssembly`);
   }
   console.log(`Produktionsprüfung erfolgreich: HTML, Manifest, Service Worker, 3D-Module im PWA-Cache, Unity-Tests und Health-Check auf Port ${port}`);

@@ -31,9 +31,11 @@ static class MotionTests
             .Deserialize<CombatClip[]>(new JsonSerializerOptions { IncludeFields = true }).ToDictionary(c => c.id);
         var all = KombatMotion.Bind(clips);
         Check(KombatSim.Moves.Keys.Except(all.Keys).SequenceEqual(new[] { "fatality" }), "Zugliste");
+        // High point in frame 8, off to the flight loop in frame 10 of the uppercut.
         var rise = all["gSturz"][0];
-        Check(rise.State == "k_uppercut" && rise.Peak == 8f / 21 && rise.AirAt == KombatSim.Moves["gSturz"].hits[0].to
-            && rise.Phase(rise.AirAt, false, false) == 11f / 21, "Aufwärtsschlag und Übergang in den Flug");
+        float frames = MathF.Round(clips["uppercut"].ms * .03f);
+        Check(rise.State == "k_uppercut" && Math.Abs(rise.Peak - 8 / frames) < .00001 && rise.AirAt == KombatSim.Moves["gSturz"].hits[0].to
+            && Math.Abs(rise.Phase(rise.AirAt, false, false) - 10 / frames) < .00001, "Aufwärtsschlag und Übergang in den Flug");
         var partialSuper = new System.Collections.Generic.List<string> { "p:0", "p:2" };
         Check(all["gSuper"][0].Connected(partialSuper) && !all["gSuper"][1].Connected(partialSuper)
             && all["gSuper"][2].Connected(partialSuper), "Mittlerer Treffer der Superfolge verfehlt");
@@ -76,6 +78,14 @@ static class MotionTests
                 chains++;
             }
         }
+        // One slam: up with the jump of the rules, down on the ground when its window opens.
+        var slam = all["gMeteor"].Single(); var fall = KombatSim.Moves["gMeteor"].hits[0];
+        Check(slam.State == "k_meteorHammer" && slam.Peak == clips["meteorHammer"].peak && slam.Contact >= fall.from && slam.Contact < fall.to, "Meteorhammer");
+        // Both clips of the scene run on one clock and end before the result is shown.
+        var (strike, victim) = (clips["nailStrike"], clips["nailVictim"]);
+        Check(strike.ms == victim.ms && strike.blows.Length == 4 && strike.blows.SequenceEqual(strike.blows.OrderBy(t => t)) && strike.blows[3] < strike.caught && strike.caught < strike.ms
+            && strike.ms <= KombatSim.FatalityMs + KombatSim.EndMs - 400, "Nägel mit Köpfen: Ablauf");
+        Check(victim.grip > .5f && victim.Way(1).up < -.7f && Math.Abs(strike.Way(1).up) < .001f && strike.Way(0).forward < -.4f, "Nägel mit Köpfen: Wege");
         Check(all["gFS"][0].State == clips["hammerFist"].State && all["gFS"][0].Peak == clips["hammerFist"].peak, "Hammerfaust");
         Check(all["gDT"][0].State == clips["sweep"].State && all["gDT"][0].Peak == clips["sweep"].peak, "Fußfeger");
         foreach (var (act, clip) in new[] { ("gThrow", "throwOver"), ("sThrow", "throwPush") })

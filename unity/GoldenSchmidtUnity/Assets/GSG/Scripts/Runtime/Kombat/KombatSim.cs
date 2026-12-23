@@ -76,8 +76,15 @@ namespace GSG.Kombat
     public sealed partial class KombatSim
     {
         // Numbers and tables (moves, shots, factions, fatalities, input slots, bot strings): KombatData.g.cs, written from the TypeScript rules.
-        public sealed class FatalityDef { public string name; public int[] seq; public string button, range; public double min, max; }
+        public sealed class FatalityDef { public string id, name; public int[] seq; public string button, range; public double min, max; }
         public static string ActFor(string faction, string slot) => ActBySlot[faction == "" ? "garde" : faction][slot];
+        static bool IsSuper(string act) => act == "gSuper" || act == "sSuper" || act == "gMeteor";
+        /// <summary>The fatality that ended this match, once there is a winner (fatalityOf in the rules).</summary>
+        public FatalityDef Finisher()
+        {
+            var by = finisher == "fatality" && winner != null ? ById(winner) : null;
+            return by == null ? null : Fatalities[by.Faction].FirstOrDefault(f => f.id == fatality) ?? Fatalities[by.Faction][0];
+        }
         public static KombatMove MoveOf(string act) => act != null && act != "" && Moves.TryGetValue(act, out var m) ? m : null;
 
         // ---- state ---------------------------------------------------------------------------
@@ -94,6 +101,8 @@ namespace GSG.Kombat
         public List<KombatShot> shots = new List<KombatShot>();
         public int nextId = 1;
         public string winner, loser, finisher;
+        /// <summary>Which fatality runs (null on older hosts: the first one of the faction).</summary>
+        public string fatality;
         public bool decided, done;
         public double time;
         public readonly List<KombatEvent> events = new List<KombatEvent>();
@@ -387,7 +396,7 @@ namespace GSG.Kombat
             if (q.k == "su")
             {
                 if (me.meter < MeterMax) return;
-                me.meter = 0; StartAct(me, SlotAct(me, "Super"), now);
+                me.meter = 0; StartAct(me, SlotAct(me, dir == 4 ? "UpSuper" : "Super"), now);
                 Emit("super", "", me.id);
                 return;
             }
@@ -400,14 +409,14 @@ namespace GSG.Kombat
 
         bool TryFatality(Kombatant me, Kombatant opp, string button, double now)
         {
-            var def = Fatalities[me.Faction]; double dist = Math.Abs(opp.x - me.x);
-            if (button != def.button || dist < def.min || dist > def.max) return false;
+            double dist = Math.Abs(opp.x - me.x);
             var recent = me.hist.Where(h => now - h.at <= HistoryMs).Select(h => h.d).ToList();
-            if (recent.Count < def.seq.Length) return false;
-            for (int i = 0; i < def.seq.Length; i++) if (recent[recent.Count - def.seq.Length + i] != def.seq[i]) return false;
+            var def = Fatalities[me.Faction].FirstOrDefault(f => button == f.button && dist >= f.min && dist <= f.max
+                && recent.Count >= f.seq.Length && recent.Skip(recent.Count - f.seq.Length).SequenceEqual(f.seq));
+            if (def == null) return false;
             me.fatality = true; me.queue = new List<KombatQueued>(); me.vx = 0; StartAct(me, "fatality", now);
             opp.stun = "fatal"; opp.vx = 0;
-            finisher = "fatality";
+            finisher = "fatality"; fatality = def.id;
             SetPhase("fatality", now);
             Emit("fatality", "", me.id, opp.id);
             return true;
@@ -564,7 +573,7 @@ namespace GSG.Kombat
             o.hp = Math.Max(0, o.hp - amount); o.hurtAt = now;
             by.dealt += dealt;
             // The super pays with the whole meter; its own hits do not refill it (act: the move that hit).
-            if (act != "gSuper" && act != "sSuper") by.meter = Math.Min(MeterMax, by.meter + amount * .9);
+            if (!IsSuper(act)) by.meter = Math.Min(MeterMax, by.meter + amount * .9);
             o.meter = Math.Min(MeterMax, o.meter + amount * .6);
         }
 
@@ -913,6 +922,7 @@ namespace GSG.Kombat
             var me = players[index];
             if (phase == "finish" && intent.pressB) return new KombatIntent { command = CmdSpecialV2 };
             if (intent.command == CmdSpecial) { intent.command = CmdSpecialV2; intent.hb = true; return intent; }
+            if (intent.command == CmdSuper && intent.y != 0) { intent.hb = true; return intent; }
             if (intent.pressA || intent.pressB)
             {
                 var def = MoveOf(me.act);
@@ -945,7 +955,7 @@ namespace GSG.Kombat
             if (phase == "finish")
             {
                 if (winner != id || phaseAt < 0) return default;
-                var fat = Fatalities[me.Faction]; bool wants = Hash(id + ":" + Js(phaseAt)) % 3 != 0; double since = time - phaseAt;
+                uint mood = Hash(id + ":" + Js(phaseAt)); var fats = Fatalities[me.Faction]; var fat = fats[mood % (uint)fats.Length]; bool wants = mood % 3 != 0; double since = time - phaseAt;
                 if (!wants) return dx > 1.3 ? new KombatIntent { x = fwd } : since > 900 ? new KombatIntent { pressA = true } : default;
                 if (dx > fat.max - .3) return new KombatIntent { x = fwd };
                 if (dx < fat.min + .3) return new KombatIntent { x = -fwd };
@@ -996,6 +1006,8 @@ namespace GSG.Kombat
             // Jump-in: the air special when above or close to the opponent.
             if (!me.ground && !me.airUsed && dx < 2.4 && roll > .55) return new KombatIntent { command = CmdSpecial };
             if (me.meter >= MeterMax && dx < 2.2 && beat) return new KombatIntent { command = CmdSuper };
+            // From a little further off, the Garde's Meteorhammer now and then.
+            if (me.meter >= MeterMax && me.Faction == "garde" && dx < 3.2 && beat && opp.ground && roll > .55) return new KombatIntent { command = CmdSuper, y = -1 };
             if (dx > 4.2)
             {
                 if (beat && roll < .18 && !shooting) return new KombatIntent { command = CmdSpecial };
