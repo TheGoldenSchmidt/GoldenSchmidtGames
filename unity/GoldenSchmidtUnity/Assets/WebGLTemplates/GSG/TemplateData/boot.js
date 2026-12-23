@@ -63,6 +63,24 @@
     showBanner: function (message, type) { if (type === "error") fail(message); }
   };
 
+  // Frame pacing: Unity aims at 60 frames per second. On screens whose rate is no multiple of 60 (90 Hz
+  // is common on Android, also 75 and 144 Hz) its main loop falls back to `setTimeout`, which drifts
+  // against the screen: frames show for one refresh, then for two. Those ticks run with the screen
+  // instead: every refresh up to about 100 Hz, every second one above. Longer waits (30 frames per
+  // second while loading, 4 while idle) keep their timer.
+  var TICK_MAX = 17, FRAME_MIN = 9.5;
+  var timer = window.setTimeout, lastTick = 0;
+  window.setTimeout = function (run, ms) {
+    if (typeof run !== "function" || run.name !== "MainLoop_runner" || !(ms <= TICK_MAX) || document.visibilityState !== "visible") return timer.apply(window, arguments);
+    window.gsgPaced = true;
+    requestAnimationFrame(function tick(now) {
+      if (now - lastTick < FRAME_MIN) { requestAnimationFrame(tick); return; }
+      lastTick = now;
+      run();
+    });
+    return 0;
+  };
+
   var script = document.createElement("script");
   script.src = d.loader;
   script.onerror = function () { fail("Ladeprogramm nicht erreichbar."); };
