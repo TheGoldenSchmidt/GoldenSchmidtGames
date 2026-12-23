@@ -3,7 +3,8 @@
   "fps": 30,
   "categories": [
     "Goldene Garde",
-    "Schattenklan"
+    "Schattenklan",
+    "Beide Fraktionen"
   ],
   "clips": [
     {
@@ -279,6 +280,92 @@
         "out": {
           "ms": 433,
           "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "dashStep",
+      "name": "Vorstoß",
+      "category": "Beide Fraktionen",
+      "status": "neu",
+      "old": "advance",
+      "version": 2,
+      "ms": 300,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot6-poses.mjs)",
+      "oldStage": 1,
+      "note": "Das hintere Bein drückt ab, der Körper schießt flach nach vorn. Den Weg macht das Spiel.",
+      "markers": {
+        "anticipation": {
+          "ms": 33,
+          "phase": 0.111
+        },
+        "follow": {
+          "ms": 100,
+          "phase": 0.333
+        },
+        "footDown": {
+          "ms": 167,
+          "phase": 0.556
+        },
+        "recovery": {
+          "ms": 233,
+          "phase": 0.778
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 167,
+          "phase": 0.556
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "backStep",
+      "name": "Ausweichschritt",
+      "category": "Beide Fraktionen",
+      "status": "neu",
+      "old": "retreat",
+      "version": 2,
+      "ms": 333,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot6-poses.mjs)",
+      "oldStage": 2,
+      "note": "Der vordere Fuß stößt ab, die Hüfte flieht zuerst, das hintere Bein fängt tief ab.",
+      "markers": {
+        "anticipation": {
+          "ms": 33,
+          "phase": 0.1
+        },
+        "follow": {
+          "ms": 100,
+          "phase": 0.3
+        },
+        "footDown": {
+          "ms": 167,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 267,
+          "phase": 0.8
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 267,
+          "phase": 0.8
         },
         "in": {
           "ms": 0,

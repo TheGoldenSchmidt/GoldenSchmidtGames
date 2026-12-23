@@ -46,6 +46,35 @@ export function duelDir(x: number, y: number, face: 1 | -1): DuelDir {
   return x * face > .5 ? 1 : x * face < -.5 ? 2 : 0;
 }
 
+/**
+ * Double tap of a side (dash and evade step): the first tap lasts at most `TAP_HOLD` ms, the second starts
+ * at most `TAP_GAP` ms after letting go. Generous, because a thumb on glass lifts or slides back in between.
+ */
+export const TAP_HOLD = 220, TAP_GAP = 250;
+/** A side counts as let go only below this deflection, so a thumb trembling at the threshold taps once. */
+export const TAP_RELEASE = .35;
+
+/** The taps of one thumb: the held side and since when, the side tapped last and when it was let go (C#: `CombatKit.SideTap`). */
+export interface SideTap { side: -1 | 0 | 1; since: number; tapped: -1 | 0 | 1; let: number }
+export const newSideTap = (): SideTap => ({ side: 0, since: -Infinity, tapped: 0, let: -Infinity });
+/** An action button or a lost thumb: the next tap is a first one again. */
+export function clearSideTap(tap: SideTap) { tap.tapped = 0; tap.since = -Infinity; }
+
+/** Follows the stick: the side (−1 left, 1 right) the moment it is tapped for the second time, otherwise 0. */
+export function trackSideTap(tap: SideTap, x: number, y: number, now: number): -1 | 0 | 1 {
+  const dir = duelDir(x, y, 1), side = dir === 1 ? 1 : dir === 2 ? -1 : 0;
+  if (tap.side) {
+    if (side === tap.side || (!dir && Math.abs(x) >= TAP_RELEASE)) return 0;
+    tap.tapped = !dir && now - tap.since <= TAP_HOLD ? tap.side : 0;
+    tap.let = now; tap.side = 0;
+  }
+  if (!side) { if (dir) tap.tapped = 0; return 0; }
+  const twice = tap.tapped === side && now - tap.let <= TAP_GAP;
+  // The second tap is used up: a third one starts over.
+  tap.side = side; tap.since = twice ? -Infinity : now; tap.tapped = 0;
+  return twice ? side : 0;
+}
+
 /** A tap without a direction still takes a direction let go at most this many ms earlier (profile „Duell“). */
 export const AIM_MEMORY = 100;
 

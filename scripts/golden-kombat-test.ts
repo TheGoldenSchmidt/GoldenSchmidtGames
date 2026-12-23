@@ -403,7 +403,7 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
     }
     return s;
   };
-  let fatalities = 0, meteors = 0;
+  let fatalities = 0, meteors = 0, dashes = 0, evades = 0;
   const winners = new Set<string>();
   for (let i = 0; i < 8; i++) {
     const ids: [string, string] = [`bot-a${i}`, `bot-b${i}`];
@@ -413,6 +413,8 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
     winners.add(s.game.players[s.game.winner!].faction);
     if (s.game.finisher === "fatality") fatalities++;
     meteors += seen.has("gMeteor") ? 1 : 0;
+    dashes += seen.has("gDash") || seen.has("sDash") ? 1 : 0;
+    evades += seen.has("gEvade") || seen.has("sEvade") ? 1 : 0;
     if (i < 2) {
       const again = play(ids, 100 + i, 30000);
       assert.deepEqual(again.game, s.game, "Neustart aus JSON setzt exakt fort");
@@ -420,6 +422,7 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
   }
   assert.ok(fatalities >= 2, `Bots zeigen Fatalities (${fatalities})`);
   assert.ok(meteors >= 1, "Bots schlagen auch mit dem Meteorhammer zu");
+  assert.ok(dashes >= 4 && evades >= 4, `Bots stoßen vor und weichen aus (${dashes}, ${evades})`);
   assert.equal(winners.size, 2, "beide Fraktionen gewinnen");
 }
 

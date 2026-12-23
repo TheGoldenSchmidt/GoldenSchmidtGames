@@ -399,6 +399,11 @@ namespace GSG.Kombat
                 if (b.act == "fatality") v.figure.Shot(b.Faction == "garde" ? "k_aimUp" : "k_spellShoot", 4f, 0.1f, 0.8f);
                 else v.figure.EndShot();
                 if (KombatSim.MoveOf(b.act)?.hits != null || b.act.EndsWith("Throw")) Sfx.Play("shove", OnTV || index == me ? 0.45f : 0.25f, Random.Range(1.15f, 1.45f));
+                if (KombatSim.IsStep(b.act))
+                {
+                    Sfx.Play("shove", OnTV || index == me ? 0.4f : 0.22f, Random.Range(1.6f, 1.8f));
+                    Fx.Dust(W(b.x - b.face * (b.act.EndsWith("Dash") ? .25 : -.25), 0.05), Palette.StoneShadow, 8);
+                }
                 if (b.act == "land") { v.figure.Squash(); Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 6); }
                 if (b.act == "sRutsch") Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 10);
             }

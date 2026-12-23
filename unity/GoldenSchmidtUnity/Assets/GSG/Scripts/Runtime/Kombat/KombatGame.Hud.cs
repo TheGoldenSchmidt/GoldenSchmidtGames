@@ -433,6 +433,7 @@ namespace GSG.Kombat
             {
                 foreach (var fat in KombatSim.Fatalities[faction]) Row(a, string.Join(" · ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
                     (fat.range == "nah" ? "nah dran" : "mit mindestens drei Metern Abstand") + ", nach FINISH IT!");
+                if (V2) foreach (var step in KombatSim.Steps) Row(a, step.input, step.name, step.note);
                 Row(b, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
                 Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
                 Row(b, "Wurf", "Wurf", "packt aus der Nähe, auch durch den Block");

@@ -57,6 +57,15 @@ static void CheckKit(JsonElement kit)
         cases++;
     }
     if (CombatKit.AimMemoryMs != kit.GetProperty("aimMemory").GetDouble()) throw new InvalidOperationException($"AimMemoryMs {CombatKit.AimMemoryMs}, erwartet {kit.GetProperty("aimMemory")}");
+    if (CombatKit.TapHoldMs != kit.GetProperty("tapHold").GetDouble() || CombatKit.TapGapMs != kit.GetProperty("tapGap").GetDouble())
+        throw new InvalidOperationException($"Doppeltipp {CombatKit.TapHoldMs}/{CombatKit.TapGapMs}, erwartet {kit.GetProperty("tapHold")}/{kit.GetProperty("tapGap")}");
+    var taps = new CombatKit.SideTap();
+    foreach (var c in kit.GetProperty("taps").EnumerateArray())
+    {
+        if (c[3].GetInt32() == 1) taps.Clear();
+        int side = taps.Track(c[0].GetDouble(), c[1].GetDouble(), c[2].GetDouble());
+        if (side != c[4].GetInt32()) throw new InvalidOperationException($"SideTap bei {c[2]} ms: {side}, erwartet {c[4]}");
+    }
     var aim = new CombatKit.AimMemory();
     foreach (var c in kit.GetProperty("aims").EnumerateArray())
     {

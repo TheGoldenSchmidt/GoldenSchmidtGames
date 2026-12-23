@@ -34,6 +34,7 @@ namespace GSG.ConsoleEdition
         readonly int[] devices = { -1, -1 };
         readonly int[] disconnected = { -1, -1 };
         readonly bool[] shadow = { false, true };
+        readonly CombatKit.SideTap[] steps = { new(), new() };
         string[] rematch;
         Request confirm;
         Page previous;
@@ -115,6 +116,14 @@ namespace GSG.ConsoleEdition
             Match.inputs[i] = Active(i) ? input : new KombatInput { hb = true };
         }
 
+        /// <summary>The held stick of one frame; two quick taps to one side are a step.</summary>
+        public void Hold(int i, KombatInput input, double now)
+        {
+            Hold(i, input);
+            if (i < 0 || steps[i].Track(input.x, input.y, now) == 0) return;
+            if (Screen == Page.Duel && Human(i) && Match.phase == "fight") Match.Press(i, "n", KombatSim.CmdDash);
+        }
+
         bool Active(int i) => Match.phase == "fight" ||
             (Match.phase == "finish" && Match.phaseAt >= 0 && Match.winner == Match.players[i].id);
 
@@ -189,6 +198,7 @@ namespace GSG.ConsoleEdition
                 else if (Active(i))
                 {
                     Hold(i, input);
+                    if (key == Key.Square || PadMap.Command(key) != null) steps[i].Clear();
                     if (key == Key.Square) Match.Press(i, "a");
                     else if (PadMap.Command(key) is int cmd) Match.Press(i, "n", cmd);
                 }

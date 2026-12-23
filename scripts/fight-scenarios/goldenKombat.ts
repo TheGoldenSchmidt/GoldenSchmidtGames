@@ -1,10 +1,10 @@
 /** Golden Kombat scenarios: one family per rule area. */
 import assert from "node:assert/strict";
-import { GK, GK_CMD, type Faction } from "../../shared/matches/goldenKombat";
+import { GK, GK_CMD, MOVES, type Faction } from "../../shared/matches/goldenKombat";
 import { DOWN, LEFT, NEUTRAL, RIGHT, UP, actsOf, command, eventsOf, final, hold, least, most, series, tapA, tapB } from "./helpers";
 import type { PutValue, Scenario } from "./runner";
 
-const { special: SPECIAL, specialV2: SPECIAL_V2, super: SUPER, throw: THROW, block: BLOCK, garde: GARDE, schatten: SCHATTEN } = GK_CMD;
+const { special: SPECIAL, specialV2: SPECIAL_V2, super: SUPER, throw: THROW, block: BLOCK, dash: DASH, garde: GARDE, schatten: SCHATTEN } = GK_CMD;
 /** Both on the floor: p0 at x0 looking right, p1 at x1 looking left. */
 const at = (x0: number, x1: number, a: Record<string, PutValue> = {}, b: Record<string, PutValue> = {}) => ({ 0: { x: x0, face: 1, ...a }, 1: { x: x1, face: -1, ...b } });
 const GG: [Faction, Faction] = ["garde", "garde"], GS: [Faction, Faction] = ["garde", "schatten"], SG: [Faction, Faction] = ["schatten", "garde"];
@@ -42,6 +42,47 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
   gk({ id: "gk-v2-finale-schatten", family: "finish", title: "Schatten schließt mit Spezial ab", factions: SG, put: decider(),
     cues: [tapA(0, 0, { hb: true }), hold(500, 0, LEFT), hold(1600, 0, DOWN), hold(1700, 0, LEFT), command(1800, 0, GK_CMD.specialV2)], ms: 2500,
     check: r => { assert.ok(final(r, 0).fatality); assert.equal(r.s.game.phase, "fatality"); } }),
+
+  // ---- Doppeltipp: Vorstoß und Ausweichschritt
+  gk({ id: "gk-dash", family: "schritt", title: "Beide Fraktionen stoßen vor, der Klan weiter und schneller", put: at(-3, 3),
+    cues: [command(0, 0, DASH, RIGHT), hold(50, 0, NEUTRAL), command(0, 1, DASH, LEFT), hold(50, 1, NEUTRAL)], ms: 700,
+    check: r => {
+      assert.deepEqual([actsOf(r, 0), actsOf(r, 1)], [["gDash"], ["sDash"]]);
+      const garde = final(r, 0).x + 3, klan = 3 - final(r, 1).x;
+      assert.ok(garde > 1.5 && garde < 2 && klan > garde && klan < 2.3, `${garde}/${klan}`);
+    } }),
+  gk({ id: "gk-dash-schlag", family: "schritt", title: "Ein Angriff bricht den Vorstoß ab, früh gedrückt wartet er auf das Fenster", put: at(0, 2.6),
+    cues: [command(0, 0, DASH, RIGHT), tapA(50, 0, { hb: true })], ms: 700,
+    check: r => {
+      assert.deepEqual(actsOf(r, 0), ["gDash", "gS1"]);
+      const steps = series(r, 0), dash = steps.find(me => me.act === "gDash")!.actAt as number, punch = steps.find(me => me.act === "gS1")!.actAt as number;
+      assert.equal(punch - dash, MOVES.gDash.cancel); assert.ok(hp(r, 1) < 100, "Vorstoß bringt den Schlag in Reichweite");
+    } }),
+  gk({ id: "gk-dash-block", family: "schritt", title: "Gehaltener Block beendet den Vorstoß und wehrt ab", put: at(0, 2.4),
+    cues: [command(0, 0, DASH, { ...RIGHT, ha: true }), hold(50, 0, { ha: true }), tapA(150, 1, { ...LEFT })], ms: 700,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gDash"]); assert.equal(eventsOf(r, "block", 0).length, 1); assert.equal(eventsOf(r, "hit").length, 0); } }),
+  gk({ id: "gk-dash-halt", family: "schritt", title: "Der Vorstoß hält am Gegner und schiebt ihn nicht", factions: SG, put: at(0, 1),
+    cues: [command(0, 0, DASH, RIGHT), hold(50, 0, NEUTRAL)], ms: 500,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["sDash"]); assert.ok(final(r, 1).x < 1.06, `${final(r, 1).x}`); } }),
+  gk({ id: "gk-ausweichen", family: "schritt", title: "Der Ausweichschritt entgeht einem Schlag, der im Stehen trifft", put: at(0, 1),
+    cues: [tapA(0, 1, { hb: true }), command(50, 0, DASH, LEFT), hold(100, 0, NEUTRAL)], ms: 700,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gEvade"]); assert.equal(hp(r, 0), 100); assert.ok(final(r, 0).x < -1.2); } }),
+  gk({ id: "gk-ausweichen-strafe", family: "schritt", title: "Der Sichelrutsch holt einen Ausweichschritt nach dessen Schutz ein", put: at(0, 1.5),
+    cues: [command(0, 0, DASH, LEFT), hold(50, 0, NEUTRAL), command(0, 1, SPECIAL_V2, RIGHT)], ms: 600,
+    check: r => {
+      assert.deepEqual([actsOf(r, 0), actsOf(r, 1)], [["gEvade"], ["sRutsch"]]); assert.ok(hp(r, 0) < 100);
+      const start = series(r, 0).find(me => me.act === "gEvade")!.actAt as number;
+      assert.ok((final(r, 0).hurtAt as number) - start >= MOVES.gEvade.inv[1]);
+    } }),
+  gk({ id: "gk-dash-spaeter", family: "schritt", title: "Ein wartender Doppeltipp hält den nächsten Schlag der Kette nicht auf", put: at(0, 1),
+    cues: [tapA(0, 0, { ...RIGHT, hb: true }), command(200, 0, DASH, RIGHT), tapA(250, 0, { ...RIGHT, hb: true })], ms: 900,
+    check: r => assert.deepEqual(actsOf(r, 0), ["gFS", "gFS2"]) }),
+  gk({ id: "gk-dash-luft", family: "schritt", title: "Kein Vorstoß in der Luft", put: at(0, 4),
+    cues: [command(0, 0, GK_CMD.jump), command(150, 0, DASH, RIGHT)], ms: 500,
+    check: r => assert.deepEqual(actsOf(r, 0), []) }),
+  gk({ id: "gk-dash-finale", family: "finish", title: "Im Finale bleibt die doppelte Richtung der Fatality", put: decider(),
+    cues: [tapA(0, 0, { hb: true }), hold(600, 0, RIGHT), hold(650, 0, NEUTRAL), command(700, 0, DASH, RIGHT), hold(750, 0, DOWN), tapA(800, 0, { hb: true })], ms: 1500,
+    check: r => { assert.ok(!actsOf(r, 0).includes("gDash")); assert.ok(final(r, 0).fatality); } }),
 
   // ---- Fraktionswahl
   gk({ id: "gk-wahl-zufall", family: "wahl", title: "Ohne Wahl entscheidet nach 15 s der Zufall", factions: null, cues: [], ms: GK.selectMs + GK.vsMs + 500,

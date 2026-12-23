@@ -664,7 +664,7 @@ test("Kampf-Pilot Stufe 6: Spezialangriffe von Golden Kombat gegen den geliehene
   await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
   await button(/^Stufe 6/).tap();
   await expect(pilot).toHaveAttribute("data-tier", "6");
-  await expect(page.locator(".combat-pilot__clip")).toHaveCount(6);
+  await expect(page.locator(".combat-pilot__clip")).toHaveCount(8);
   await expect(page.getByRole("heading", { name: "Folgen", exact: true })).toHaveCount(0);
   await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:goldBind$/);
   await expect(page.getByText("Neu, ohne Vorgänger: nichts zum Vergleichen.")).toBeVisible();
@@ -678,8 +678,10 @@ test("Kampf-Pilot Stufe 6: Spezialangriffe von Golden Kombat gegen den geliehene
   await button("Wikinger Max").tap();
   await button(/^Goldsturz/).tap();
   await expect(stage).toHaveAttribute("data-figures", "rig_max:airSlam rig_max:neu:goldDive");
+  await button(/^Vorstoß/).tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:advance rig_max:neu:dashStep");
   await button("Note 5 von 5").tap();
-  await expect(page.getByText(/^1 von 6 bewertet/)).toBeVisible();
+  await expect(page.getByText(/^1 von 8 bewertet/)).toBeVisible();
   expect(requests).toContain("lab/combat-pilot6.kit.glb"); expect(requests).toContain("lab/combat-pilot6.max.glb");
   expect(errors).toEqual([]);
 });
