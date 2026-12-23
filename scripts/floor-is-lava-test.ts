@@ -268,9 +268,22 @@ for (const late of [false, true]) {
   assert.equal(r.floor, late ? 1 : 0, late ? "Nach der Coyote-Zeit bleibt der Sturz" : "Coyote-Sprung von oben");
   if (!late) { assert.ok(r.dropUntil === 0 && r.airUntil === s.time + FL.jumpMs); send(s, "p0", { x: 1 }); step(s, FL.jumpMs + 50); assert.equal(r.floor, 0, "Über die Lücke auf intakte Platte"); }
 }
+// Halt an der Plattenkante: knapp neben der Platte trägt sie in Bewegung noch (und bröselt); weiter weg, im Stand und im Rutschen nicht.
+for (const [x, values, carried, why] of [
+  [5.1, { vx: 3 }, true, "Knapp hinter der Kante in Bewegung"], [5.3, { vx: 3 }, false, "Zu weit neben der Platte"],
+  [5.1, {}, false, "Im Stand kein Ausruhen auf der Fuge"], [5.1, { vx: 5, slideUntil: 1e9 }, false, "Geschubste fallen wie bisher"]
+] as const) {
+  const s = make(2); noRegen(s); put(s, "p1", 1.5, 1.5, 0); park(s, "p1"); step(s, 50);
+  put(s, "p0", x, 6.5, 0); hole(s, [at(5.5, 6.5, 0)]);
+  if ("vx" in values) send(s, "p0", { x: .01 });
+  const r = Object.assign(s.game.runners.p0, values); r.x -= r.vx * .05 * .6;
+  step(s, 50);
+  assert.equal(r.floor, carried ? 0 : 1, why);
+  if (carried) assert.equal(tile(s, 4.5, 6.5, 0), "2", "Die tragende Platte bröselt");
+}
 {
   const play = () => { const s = make(4, 51); for (let t = 50, n = 0; !s.done && t < 200000; t += 50) { for (const p of s.players) setMatchControl(s, p.id, botMatchInput(s, p.id), ++n, t); advanceMatch(s, t); } return s; };
   const a = play(), b = play();
   assert.deepEqual(a.game.points, b.game.points); assert.equal(a.time, b.time);
 }
-console.log("Floor is Lava erfolgreich: Startplätze, Eingabepuffer, Coyote-Zeit, Etagen (Durchfallen, Lava nur unten, getrennte Kontakte, Randeinsturz), Plattenzustände, Regeneration, Sprung über Lücken, Abklingzeit, Hechten mit Liegen, Lava ohne Respawn, Sturz über den Rand, Startschutz, Randabbruch, Zeitablauf mit geteilter Platzierung, gleichzeitiges Ausscheiden, Stechrunde, Schubser (Stoß, Abklingzeit, Rutschen, Gutschrift, Ausweichen, Schutz), Aufgeben, Bots und Determinismus.");
+console.log("Floor is Lava erfolgreich: Startplätze, Eingabepuffer, Coyote-Zeit, Halt an der Plattenkante, Etagen (Durchfallen, Lava nur unten, getrennte Kontakte, Randeinsturz), Plattenzustände, Regeneration, Sprung über Lücken, Abklingzeit, Hechten mit Liegen, Lava ohne Respawn, Sturz über den Rand, Startschutz, Randabbruch, Zeitablauf mit geteilter Platzierung, gleichzeitiges Ausscheiden, Stechrunde, Schubser (Stoß, Abklingzeit, Rutschen, Gutschrift, Ausweichen, Schutz), Aufgeben, Bots und Determinismus.");
