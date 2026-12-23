@@ -25,7 +25,9 @@ namespace GSG.Racing
             root = layer;
             // Place: the big number everybody looks for.
             var corner = RaceUi.Box(root); corner.style.flexDirection = FlexDirection.Row; corner.style.alignItems = Align.FlexEnd;
-            if (tv) corner.At(24f, null, null, 18f); else corner.At(74f, 6f);
+            // The second player's number sits at the outer edge: the map lies between the two halves.
+            bool right = tv && split && kart.index == 1;
+            if (right) corner.At(null, null, 24f, 18f); else if (tv) corner.At(24f, null, null, 18f); else corner.At(74f, 6f);
             place = RaceUi.Label(corner, "6", 58f * k, Palette.Paper, true, TextAnchor.LowerLeft, 3f);
             var of = RaceUi.Label(corner, "/6", 22f * k, Palette.Paper, true, TextAnchor.LowerLeft, 2f); of.style.marginBottom = 9f * k;
             var status = RaceUi.Box(root); status.style.flexDirection = FlexDirection.Row;
@@ -37,7 +39,7 @@ namespace GSG.Racing
             {
                 var slot = RaceUi.Box(root, 82f * k, 82f * k).Glass(41f * k, 4f).At(20f, 18f); slot.style.alignItems = Align.Center; slot.style.justifyContent = Justify.Center;
                 item = RaceUi.Box(slot, 54f * k, 54f * k);
-                itemName = RaceUi.Label(root, "", 14f, Palette.Paper, false, TextAnchor.MiddleLeft, 1f).At(28f + 82f * k, 18f + 32f * k);
+                itemName = RaceUi.Label(root, "", 20f, Palette.Paper, true, TextAnchor.MiddleLeft, 2f).At(28f + 82f * k, 18f + 28f * k);
             }
             else
             {
@@ -53,8 +55,8 @@ namespace GSG.Racing
             };
             var middle = RaceUi.Box(root).At(0f, null, 0f); middle.style.top = Length.Percent(tv ? 15f : 14f); middle.style.alignItems = Align.Center;
             die = RaceUi.Box(middle, 58f * k, 58f * k); die.generateVisualContent += ctx => KartIcons.Die(ctx, die.contentRect, face, rolled ? face == 1 ? Palette.BarLow : Palette.Accent : Palette.Paper); die.Show(false);
-            note = new RaceUi.Pop(middle, 34f * k, 3f);
-            place2 = new RaceUi.Pop(root, 22f * k, 2f); place2.Element.At(null, null, null, tv ? 100f : null); if (tv) place2.Element.style.left = 28f; else place2.Element.At(78f, 72f);
+            note = new RaceUi.Pop(middle, (tv ? 46f : 34f) * k, 3f);
+            place2 = new RaceUi.Pop(root, 22f * k, 2f); place2.Element.At(null, null, null, tv ? 100f : null); if (right) { place2.Element.style.right = 28f; place2.Element.style.left = StyleKeyword.Auto; } else if (tv) place2.Element.style.left = 28f; else place2.Element.At(78f, 72f);
         }
 
         Label Chip(VisualElement parent)

@@ -97,5 +97,18 @@ namespace GSG.Racing
             var lens = cam.Lens; lens.FieldOfView = Mathf.Lerp(fov, fovFast, zoom) + 9f * kick; cam.Lens = lens;
             var emission = streaks.emission; emission.rateOverTime = Fx.Reduced ? 0f : 130f * Mathf.Clamp01((zoom - 0.62f) / 0.38f + kick * 0.8f);
         }
+
+        /// <summary>After the finish: swings from behind to the front of the vehicle and stays there while it rolls on.</summary>
+        public void Circle(Vector3 target, Vector3 way, float since, float dt)
+        {
+            way = Vector3.ProjectOnPlane(way, Vector3.up).normalized; var from = Vector3.ProjectOnPlane(fwd, Vector3.up).normalized;
+            fwd = Vector3.Slerp(from, way, 1f - Mathf.Exp(-4f * dt)); up = Vector3.up; offset = 0f; pos = target;
+            float turn = Mathf.SmoothStep(0f, 1f, since / 3.6f), look = 1f - Mathf.SmoothStep(0f, 1f, since / 1.2f);
+            zoom = Mathf.Lerp(zoom, 0f, 1f - Mathf.Exp(-3f * dt)); kick = 0f; roll = 0f;
+            transform.position = target + Quaternion.AngleAxis(180f + 145f * turn, up) * fwd * distance + up * Mathf.Lerp(height, height * 0.62f, turn);
+            transform.rotation = Quaternion.LookRotation(target + fwd * (ahead * look) + up * Mathf.Lerp(aim * 0.8f, aim, look) - transform.position);
+            var lens = cam.Lens; lens.FieldOfView = Mathf.Lerp(Mathf.Lerp(fov, fovFast, zoom), fov * 0.86f, turn); cam.Lens = lens;
+            var emission = streaks.emission; emission.rateOverTime = 0f;
+        }
     }
 }

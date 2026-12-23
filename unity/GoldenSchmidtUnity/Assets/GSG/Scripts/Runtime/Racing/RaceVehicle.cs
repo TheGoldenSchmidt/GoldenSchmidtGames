@@ -6,6 +6,8 @@ namespace GSG.Racing
     public class RaceVehicle : MonoBehaviour
     {
         public Transform body, seat;
+        /// <summary>Where a driver sits, grips the wheel and puts the feet (right side), relative to the body.</summary>
+        public Vector3 hips, hand, foot;
         /// <summary>Front left, front right, rear left, rear right.</summary>
         public readonly Transform[] wheels = new Transform[4], hubs = new Transform[4];
         public readonly System.Collections.Generic.List<Transform> pipes = new();
@@ -110,13 +112,21 @@ namespace GSG.Racing
             body.localRotation = Quaternion.Euler(pitch, 0f, lean);
         }
 
-        /// <summary>The driver sits: base humans with their driving pose, own figures sink into the cockpit.</summary>
+        /// <summary>Cheers behind the wheel.</summary>
+        public void Cheer(float seconds)
+        {
+            if (!driver) return;
+            driver.Shot("cheer", seconds);
+            if (driver.TryGetComponent<DriverPose>(out var pose)) pose.free = seconds;
+        }
+
+        /// <summary>The driver sits: base humans with their driving animation, all others through <see cref="DriverPose"/>.</summary>
         public void Board(Seat who, float scale, float height, float back, bool own = true)
         {
             driver = Figure.Spawn(who.figureId, who.slot, seat);
             driver.transform.localScale = Vector3.one * scale;
-            bool stands = System.Array.IndexOf(Figure.OwnIds, who.figureId) >= 0;
-            driver.transform.localPosition = new Vector3(0f, stands ? height - 0.42f * scale : height, back);
+            driver.transform.localPosition = new Vector3(0f, height, back);
+            if (System.Array.IndexOf(Figure.BaseIds, who.figureId) < 0) DriverPose.Seat(driver, body, hips, hand, foot);
             driver.Loop("drive", 0f);
             // The hull already throws the shadow; the face of the others is never seen up close.
             foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; if (!own && r.name.StartsWith("Eyebrows")) r.enabled = false; }

@@ -37,8 +37,9 @@ namespace GSG.Racing
             seats = new List<Seat>();
             for (int i = 0; i < PlayerCount; i++)
             {
-                bool player = i < humans; string id = player ? console.Flow.FigureId(i) : Figure.BaseIds[(i - humans) % Figure.BaseIds.Length];
-                seats.Add(new Seat { slot = i, index = i, isPlayer = player, figureId = id, name = player ? console.Flow.Name(i) : char.ToUpperInvariant(id[4]) + id.Substring(5) });
+                // Alone, the figure not chosen drives along as the first bot.
+                bool star = i < 2; string id = star ? console.Flow.FigureId(i) : Figure.BaseIds[(i - 2) % Figure.BaseIds.Length];
+                seats.Add(new Seat { slot = i, index = i, isPlayer = i < humans, figureId = id, name = star ? console.Flow.Name(i) : char.ToUpperInvariant(id[4]) + id.Substring(5) });
             }
             Setup();
             console.Flow.AttachRace();
@@ -209,7 +210,7 @@ namespace GSG.Racing
                     if (!own) break;
                     kart.Say(n.value == 1 ? "Sieg!" : $"Platz {n.value}", n.value <= 3 ? Palette.Accent : Palette.Paper, 2.4f);
                     if (OnTV) Sfx.Play(n.value == 1 ? "fanfare" : "sting"); else { Sfx.Play("sting"); hud.SetControlsVisible(false); } Fx.Confetti(at + Vector3.up * 2f, 70);
-                    if (view.car.driver) view.car.driver.Shot("cheer", 3f);
+                    view.car.Cheer(3f);
                     break;
             }
         }
@@ -238,7 +239,7 @@ namespace GSG.Racing
 
         void Look(int i, float dt)
         {
-            var cam = cams[i]; var k = sim.karts[i]; var car = views[i].car.transform;
+            var cam = cams[i]; var k = sim.karts[i];
             if (!OnTV && phase == Phase.Title)
             {
                 float a = Fx.Reduced ? 0.5f : Time.unscaledTime * 0.1f; var mid = track.On(track.start - 10f, 0f);
@@ -248,9 +249,7 @@ namespace GSG.Racing
             }
             if (k.finished && !Fx.Reduced)
             {
-                float a = (Time.time * 24f + 150f) % 360f; var at = car.position + Quaternion.Euler(0f, a, 0f) * Vector3.forward * 5.6f + Vector3.up * 2.2f;
-                cam.transform.position = Vector3.Lerp(cam.transform.position, at, 1f - Mathf.Exp(-4f * dt));
-                cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(car.position + Vector3.up * 0.7f - cam.transform.position), 1f - Mathf.Exp(-7f * dt));
+                cam.Circle(views[i].Base, k.fwd.U(), sim.Clock - k.time, dt);
                 return;
             }
             cam.Follow(views[i].Base, k.fwd.U(), k.up.U(), Mathf.Clamp01(k.speed / 40f), !k.body.grounded, dt);

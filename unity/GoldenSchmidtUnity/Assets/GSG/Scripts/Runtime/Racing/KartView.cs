@@ -21,13 +21,13 @@ namespace GSG.Racing
             car = RaceGarage.Kart(parent, seat.Color);
             car.name = "Kart " + seat.name;
             car.AddMarks(0.62f, -0.66f, 0.22f); car.AddFlames(1f);
-            car.Board(seat, 1.02f, 0.27f, -0.2f, own);
+            car.Board(seat, 1.02f, 0.05f, -0.06f, own);
             hull = car.body.GetComponentsInChildren<MeshRenderer>();
             var bag = new MeshBag(); RaceProps.Balloon(bag, new Vector3(0f, 3.4f, 0f), 0.55f, seat.Color, Palette.Paper);
             balloon = bag.Build(car.transform, "Rettungsballon"); balloon.SetActive(false);
             var top = new MeshBag();
             top.Prism(Vector3.zero, 0.2f, 0.24f, 0.14f, 8, Palette.Gold); for (int i = 0; i < 4; i++) top.Prism(Quaternion.Euler(0f, i * 90f, 0f) * new Vector3(0f, 0.12f, 0.19f), 0.07f, 0f, 0.18f, 5, Palette.Accent);
-            crown = top.Build(car.transform, "Krone", null, false, true); crown.transform.localPosition = new Vector3(0f, 2.15f, -0.2f); crown.SetActive(false);
+            crown = top.Build(car.transform, "Krone", null, false, true); crown.transform.localPosition = new Vector3(0f, 1.95f, -0.2f); crown.SetActive(false);
             Remember();
         }
 

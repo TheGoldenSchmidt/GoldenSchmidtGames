@@ -61,7 +61,7 @@ namespace GSG.Racing
             BuildWorld();
             car = RaceGarage.Arrow(world, Palette.Wall, Palette.Accent);
             car.AddMarks(0.92f, -1.22f, 0.3f); car.AddFlames(1.25f);
-            car.Board(seats[0], 0.86f, 0.5f, -0.3f);
+            car.Board(seats[0], 0.86f, 0.38f, -0.28f);
             focus = car.transform;
             BuildGhost();
             chase = ChaseCam.Create();
@@ -251,11 +251,7 @@ namespace GSG.Racing
             }
             if (run.finished && sinceFinish > 0.4f && !Fx.Reduced)
             {
-                float a = sinceFinish * 0.35f + 2.4f;
-                var side = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f) * car.transform.forward;
-                var at = car.transform.position + side * 7f + Vector3.up * 2.4f;
-                chase.transform.position = Vector3.Lerp(chase.transform.position, at, 1f - Mathf.Exp(-3f * dt));
-                chase.transform.rotation = Quaternion.Slerp(chase.transform.rotation, Quaternion.LookRotation(car.transform.position + Vector3.up * 0.8f - chase.transform.position), 1f - Mathf.Exp(-6f * dt));
+                chase.Circle(car.transform.position, car.transform.forward, sinceFinish - 0.4f, Mathf.Max(dt, 0.0001f));
                 return;
             }
             // While driving the camera looks where the car goes; a drift therefore shows its side.

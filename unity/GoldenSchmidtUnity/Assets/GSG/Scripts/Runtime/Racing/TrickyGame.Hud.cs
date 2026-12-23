@@ -48,8 +48,8 @@ namespace GSG.Racing
             note = new RaceUi.Pop(middle, 36f * k, 3f);
             if (OnTV)
             {
-                var keys = RaceUi.Label(face, "R2 Gas · L2 Bremse · Quadrat Drift · Dreieck Neustart · Kreis Kontrollpunkt", 13f, Palette.Paper, false, TextAnchor.MiddleCenter, 1f);
-                keys.At(26f, null, null, 22f);
+                var help = RaceUi.Box(face).Glass(12f).Pad(12f, 7f).At(22f, null, null, 20f);
+                RaceUi.Label(help, "R2 Gas · L2 Bremse · Quadrat Drift\nDreieck Neustart · Kreis Kontrollpunkt", 14f, Palette.Paper, false, TextAnchor.MiddleLeft);
             }
             ResetHud();
         }

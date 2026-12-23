@@ -49,6 +49,7 @@ namespace GSG.Racing
             bag.Box(new Vector3(0f, 0.8f, -0.2f), new Vector3(0.86f, 0.05f, 1.05f), Palette.Ink);
             bag.Quad(new Vector3(-0.46f, 0.74f, 0.62f), new Vector3(0.46f, 0.74f, 0.62f), new Vector3(0.36f, 1.02f, 0.3f), new Vector3(-0.36f, 1.02f, 0.3f), new Vector3(0f, 1f, 1f), Palette.Tile);
             bag.Quad(new Vector3(-0.46f, 0.74f, 0.61f), new Vector3(0.46f, 0.74f, 0.61f), new Vector3(0.36f, 1.02f, 0.29f), new Vector3(-0.36f, 1.02f, 0.29f), new Vector3(0f, -1f, -1f), Palette.Tile);
+            bag.Arc(new Vector3(0f, 1.03f, -0.2f), Quaternion.Euler(28f, 0f, 0f), 0.15f, 0.026f, 0f, 360f, 10, Palette.Ink); bag.Box(new Vector3(0f, 0.93f, -0.06f), new Vector3(0.05f, 0.05f, 0.34f), Palette.Ink, Quaternion.Euler(36f, 0f, 0f));
             bag.Arc(new Vector3(0f, 0.82f, -0.78f), Quaternion.identity, 0.44f, 0.05f, 0f, 180f, 10, gold);
             bag.Box(new Vector3(0f, 0.92f, -1.18f), new Vector3(0.62f, 0.22f, 0.6f), deep);
             for (int i = 0; i < 3; i++) foreach (float s in new[] { -1f, 1f }) bag.Prism(new Vector3(s * 0.2f, 1.0f, -1.0f - i * 0.18f), 0.06f, 0.075f, 0.16f, 7, gold, Palette.Ink, Quaternion.Euler(0f, 0f, -s * 24f));
@@ -56,6 +57,7 @@ namespace GSG.Racing
             var lamps = new MeshBag();
             lamps.Box(new Vector3(0f, 0.64f, -1.97f), new Vector3(0.9f, 0.08f, 0.05f), Color.white);
             lamps.Build(v.body, "Rücklicht", Kit.Toon(Palette.Pusher, 0f, 0f, Palette.Pusher * 1.8f), false);
+            v.hips = new Vector3(0f, 0.78f, -0.5f); v.hand = new Vector3(0.15f, 1.04f, -0.2f); v.foot = new Vector3(0.14f, 0.62f, 0.2f);
             v.AddWheels(0.88f, 1.28f, -1.22f, 0.36f, 0.32f, gold);
             foreach (float s in new[] { -0.3f, 0.3f }) { var p = new GameObject("Auspuff").transform; p.SetParent(v.body, false); p.localPosition = new Vector3(s, 0.54f, -2.25f); v.pipes.Add(p); }
             return v;
@@ -101,9 +103,10 @@ namespace GSG.Racing
             // Seat, engine, wheel and the anvil crest on the nose.
             bag.Box(new Vector3(0f, 0.3f, -0.28f), new Vector3(0.56f, 0.16f, 0.5f), dark); bag.Box(new Vector3(0f, 0.5f, -0.54f), new Vector3(0.6f, 0.36f, 0.1f), dark, Quaternion.Euler(-10f, 0f, 0f)); bag.Box(new Vector3(0f, 0.68f, -0.57f), new Vector3(0.64f, 0.06f, 0.13f), gold, Quaternion.Euler(-10f, 0f, 0f));
             bag.Box(new Vector3(0f, 0.38f, -0.8f), new Vector3(0.5f, 0.3f, 0.32f), Palette.Stone2); bag.Prism(new Vector3(0f, 0.52f, -0.8f), 0.15f, 0.13f, 0.12f, 8, gold);
-            bag.Arc(new Vector3(0f, 0.68f, 0.16f), Quaternion.Euler(28f, 0f, 0f), 0.16f, 0.028f, 0f, 360f, 12, Palette.Ink); bag.Box(new Vector3(0f, 0.58f, 0.26f), new Vector3(0.05f, 0.05f, 0.28f), Palette.Ink, Quaternion.Euler(-40f, 0f, 0f));
+            bag.Arc(new Vector3(0f, 0.82f, 0.05f), Quaternion.Euler(32f, 0f, 0f), 0.17f, 0.03f, 0f, 360f, 12, Palette.Ink); bag.Box(new Vector3(0f, 0.67f, 0.2f), new Vector3(0.06f, 0.06f, 0.46f), Palette.Ink, Quaternion.Euler(46f, 0f, 0f)); bag.Box(new Vector3(0f, 0.82f, 0.05f), new Vector3(0.3f, 0.05f, 0.03f), gold, Quaternion.Euler(32f, 0f, 0f));
             bag.Box(new Vector3(0f, 0.5f, 0.78f), new Vector3(0.24f, 0.02f, 0.1f), gold, Quaternion.Euler(8f, 0f, 0f)); bag.Box(new Vector3(0f, 0.5f, 0.68f), new Vector3(0.1f, 0.02f, 0.12f), gold, Quaternion.Euler(8f, 0f, 0f));
             bag.Build(v.body, "Hülle", null, true, true);
+            v.hips = new Vector3(0f, 0.44f, -0.3f); v.hand = new Vector3(0.16f, 0.84f, 0.03f); v.foot = new Vector3(0.15f, 0.24f, 0.3f);
             v.AddWheels(0.62f, 0.68f, -0.66f, 0.24f, 0.24f, light, 1.18f);
             foreach (float s in new[] { -0.22f, 0.22f }) { var p = new GameObject("Auspuff").transform; p.SetParent(v.body, false); p.localPosition = new Vector3(s, 0.56f, -1.26f); v.pipes.Add(p); }
             return v;
