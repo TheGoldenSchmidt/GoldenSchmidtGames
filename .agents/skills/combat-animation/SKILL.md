@@ -22,10 +22,10 @@ description: Kampfanimationen für Kit- und Max-Skelett erstellen, überarbeiten
 | --- | --- |
 | `scripts/assets/max-animation-styles.mjs` | Posenlöser: +X links, +Y oben, +Z vorn, Grad, Euler YXZ; `Hips.p` in m; Bein-IK `ikL`/`ikR` mit `footL`/`footR` und `kneeOut`. Auch von anderen Generatoren genutzt. |
 | `scripts/assets/combat-pilot-timeline.mjs` | Schlüssel auf 1/30 s, Easing (`strike`, `snap`, `brake`, `settle` …), Verzögerung `lag` je Kanal |
-| `scripts/assets/combat-pilot-poses.mjs`, `combat-pilot2-poses.mjs`, `combat-pilot3-poses.mjs` | Posen, Übergangsposen, Katalogeinträge, Kombos und Folgen je Stufe |
+| `scripts/assets/combat-pilot-poses.mjs`, `combat-pilot2-poses.mjs` bis `combat-pilot6-poses.mjs` | Posen, Übergangsposen, Katalogeinträge, Kombos und Folgen je Stufe; neue Clips in der `GUARD` der Stufe 5 |
 | `scripts/assets/build-combat-pilot.mjs` | Generator je Stufe: GLBs und `src/figures/combatPilot*.json` (generiert, nie von Hand ändern) |
 | `src/three/combatPilot.ts`, `src/three/bodyContact.ts`, `src/screens/CombatPilotView.tsx` | Vorschau, Kombo-Ablauf, Körpermodell, Abstand und Rückstoß |
-| `scripts/combat-pilot-test.ts`, `scripts/combat-pilot2-test.ts`, `scripts/combat-pilot3-test.ts` | Prüfung je Stufe, läuft in `npm run test:rules` |
+| `scripts/combat-pilot-test.ts`, `scripts/combat-pilot2-test.ts` bis `scripts/combat-pilot6-test.ts` | Prüfung je Stufe, läuft in `npm run test:rules` |
 | `scripts/assets/render-combat-sheets.mjs` | Kontaktbögen für die Sichtprüfung |
 
 ## Ablauf je Änderung

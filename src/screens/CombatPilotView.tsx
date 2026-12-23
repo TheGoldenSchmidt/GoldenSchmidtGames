@@ -11,6 +11,7 @@ import catalog2 from "../figures/combatPilot2.json";
 import catalog3 from "../figures/combatPilot3.json";
 import catalog4 from "../figures/combatPilot4.json";
 import catalog5 from "../figures/combatPilot5.json";
+import catalog6 from "../figures/combatPilot6.json";
 import catalogMili from "../figures/combatPilotMili.json";
 import { combatFile, loadClips } from "../three/animationStyles";
 import { BASE_HUMANS, FORGE_FIGURES, LAB_FIGURES, isLabFigure, loadCharacterKit, type ClipSet, type FigureId } from "../three/riggedFigure";
@@ -42,18 +43,19 @@ interface Combo extends ComboSpec { id: string; name: string }
 type DuoSpec = PairSpec | GripSpec;
 const isGrip = (pair: DuoSpec | undefined): pair is GripSpec => Boolean(pair && "release" in pair);
 interface Tier { entries: Entry[]; combos: Combo[]; categories: string[]; ratingsKey: string; pairs?: DuoSpec[] }
-/** Stage 1: the attacks with their combos; stage 2: movement, defence, reactions and round end with test sequences; stage 3: the moves the games still borrow a clip for; stage 4: three attacks anew, a special attack and a fatality for two; stage 5: guard, charging, blows and throws as the games play them. */
+/** Stage 1: the attacks with their combos; stage 2: movement, defence, reactions and round end with test sequences; stage 3: the moves the games still borrow a clip for; stage 4: three attacks anew, a special attack and a fatality for two; stage 5: guard, charging, blows and throws as the games play them; stage 6: the specials of Golden Kombat that still borrow a clip; 7: The Hot Mili's own clips. */
 const TIERS: Record<PilotTier, Tier> = {
   1: { entries: catalog1.clips as unknown as Entry[], combos: catalog1.combos as Combo[], categories: catalog1.categories, ratingsKey: "gsg-combat-pilot-ratings" },
   2: { entries: catalog2.clips as unknown as Entry[], combos: catalog2.combos as Combo[], categories: catalog2.categories, ratingsKey: "gsg-combat-pilot2-ratings" },
   3: { entries: catalog3.clips as unknown as Entry[], combos: catalog3.combos as Combo[], categories: catalog3.categories, ratingsKey: "gsg-combat-pilot3-ratings" },
   4: { entries: catalog4.clips as unknown as Entry[], combos: catalog4.combos as Combo[], categories: catalog4.categories, ratingsKey: "gsg-combat-pilot4-ratings", pairs: catalog4.pairs as PairSpec[] },
   5: { entries: catalog5.clips as unknown as Entry[], combos: catalog5.combos as Combo[], categories: catalog5.categories, ratingsKey: "gsg-combat-pilot5-ratings", pairs: catalog5.pairs as GripSpec[] },
-  6: { entries: catalogMili.clips as unknown as Entry[], combos: catalogMili.combos as Combo[], categories: catalogMili.categories, ratingsKey: "gsg-combat-pilot-mili-ratings" }
+  6: { entries: catalog6.clips as unknown as Entry[], combos: catalog6.combos as Combo[], categories: catalog6.categories, ratingsKey: "gsg-combat-pilot6-ratings" },
+  7: { entries: catalogMili.clips as unknown as Entry[], combos: catalogMili.combos as Combo[], categories: catalogMili.categories, ratingsKey: "gsg-combat-pilot-mili-ratings" }
 };
-const TIER_IDS = [1, 2, 3, 4, 5, 6] as const, TIER_NOTES: Record<PilotTier, string> = { 1: "Angriffe und Kombos", 2: "Bewegung, Abwehr, Reaktionen", 3: "Bisher geliehene Züge", 4: "Neue Fassungen, Spezial, Fatality", 5: "Haltung, Schläge, Würfe im Spiel", 6: "Eigene Haltung und Schläge" };
+const TIER_IDS = [1, 2, 3, 4, 5, 6, 7] as const, TIER_NOTES: Record<PilotTier, string> = { 1: "Angriffe und Kombos", 2: "Bewegung, Abwehr, Reaktionen", 3: "Bisher geliehene Züge", 4: "Neue Fassungen, Spezial, Fatality", 5: "Haltung, Schläge, Würfe im Spiel", 6: "Spezialangriffe Golden Kombat", 7: "Eigene Haltung und Schläge" };
 const byTier = <V,>(make: (tier: PilotTier) => V) => Object.fromEntries(TIER_IDS.map(t => [t, make(t)])) as Record<PilotTier, V>;
-const CODEX: Record<PilotTier, Entry[]> = { 1: codex1.clips as unknown as Entry[], 2: codex2.clips as unknown as Entry[], 3: [], 4: [], 5: [], 6: [] };
+const CODEX: Record<PilotTier, Entry[]> = { 1: codex1.clips as unknown as Entry[], 2: codex2.clips as unknown as Entry[], 3: [], 4: [], 5: [], 6: [], 7: [] };
 const FPS = catalog1.fps;
 /** Clips a sequence's target plays that are not pilot entries themselves. */
 const SUPPORT_NAMES: Record<string, string> = { fightIdle: "Kampfhaltung", blockHigh: "Deckung oben", jumpStart: "Absprung" };
@@ -62,8 +64,8 @@ const SUPPORT_NAMES: Record<string, string> = { fightIdle: "Kampfhaltung", block
 const FIGURES: RiggedCharacterId[] = RIGGED_CHARACTERS.filter(c => combatFile(c.id)).map(c => c.id);
 /** The forge figures load when picked, like in the gallery. */
 const DRAFTS: readonly FigureId[] = FORGE_FIGURES;
-/** Stage 6 is hers alone: her skeleton plays no other pack, no other skeleton plays hers. Admins only, like in the gallery. */
-const MILI: FigureId = "lab_mili", MILI_TIER: PilotTier = 6;
+/** The last stage is hers alone: her skeleton plays no other pack, no other skeleton plays hers. Admins only, like in the gallery. */
+const MILI: FigureId = "lab_mili", MILI_TIER: PilotTier = 7;
 const nameOf = (id: FigureId) => (RIGGED_CHARACTERS.find(c => c.id === id) ?? LAB_FIGURES.find(f => f.id === id))?.name ?? id;
 const portraitOf = (id: FigureId) => isLabFigure(id) ? `/characters/lab/${id}.png` : characterPortrait(id);
 /** Who falls to a fatality: a base human (another one than the winner) or a draft. */
@@ -72,12 +74,12 @@ const familyOf = (id: FigureId) => id === MILI ? "Eigenes Skelett (31 Knochen)" 
 
 const MARKERS: Record<string, string> = {
   anticipation: "Ausholen endet", contact: "Kontakt", follow: "Durchziehen endet", recovery: "Erholung beginnt", footDown: "Fuß setzt auf",
-  peak: "Höhepunkt", stable: "Stabil", pushOff: "Absprung", beat: "Takt", footUp: "Fuß oben", ground: "Bodenkontakt"
+  peak: "Höhepunkt", stable: "Stabil", pushOff: "Absprung", beat: "Takt", footUp: "Fuß oben", ground: "Bodenkontakt", pull: "Zug", vanish: "Verschwindet"
 };
 const STATUS: Record<string, string> = { neu: "Neu", verbessert: "Verbessert", behalten: "Behalten" };
 const POSES: Record<string, string> = {
   GUARD: "Kampfhaltung", SHIELD: "Deckung", AIR: "Luft (gehockt)", Schrittstellung: "Schrittstellung", DUCK: "Ducken", SHIELD_LOW: "Tiefe Deckung",
-  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", DIZZY: "Benommen", CHARGE: "Ladepose", GRIP: "Im Griff", BACKFALL: "Rückenlage", STOMP: "Stampfhaltung", VICTORY: "Siegerpose"
+  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", DIZZY: "Benommen", CHARGE: "Ladepose", GRIP: "Im Griff", BACKFALL: "Rückenlage", STOMP: "Stampfhaltung", VICTORY: "Siegerpose", DIVE: "Sturzflug", KICKFALL: "Trittflug"
 };
 const SPEEDS = [{ value: 1, text: "1×", label: "Normales Tempo" }, { value: .8, text: "80 %", label: "80 % Tempo" }, { value: .25, text: "¼×", label: "Viertel Tempo" }];
 const CAMERAS: { id: PilotCamera; name: string }[] = [{ id: "side", name: "Seite" }, { id: "mirror", name: "Gegenseite" }, { id: "angle", name: "Schräg" }, { id: "front", name: "Vorne" }];
@@ -431,7 +433,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
           </div>)}
         </section>
 
-        <section className="iw-card figure-card">
+        {COMBOS.length + PAIRS.length > 0 && <section className="iw-card figure-card">
           <h2 className="iw-plank iw-card__title">{sequences ? "Folgen" : "Kombos"}</h2>
           <p className="iw-card__lead">{sequences
             ? "Angriff und Reaktion im Zusammenspiel: Das Ziel blockt oder wird getroffen, erholt sich und spielt seine Folgeclips bis zum Ende."
@@ -446,7 +448,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
               <em data-status="kombo">{!codex && (sequences ? "Folge" : "Kombo")}{grade(`kombo:${c.id}`)}</em>
             </button></li>)}
           </ul>
-        </section>
+        </section>}
 
         <section className="iw-card figure-card">
           <h2 className="iw-plank iw-card__title">Daten</h2>
