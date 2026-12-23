@@ -1,4 +1,4 @@
-import { emit, hash, inputOfPlayer, presence, rank, random, type MatchModule, type MatchPlayer, type MatchState } from "./types";
+import { emit, hash, inputOfPlayer, presence, rank, random, PRESS_BUFFER, type MatchModule, type MatchPlayer, type MatchState } from "./types";
 
 /**
  * Bomb Arena – Explosive Maze. Cell-based movement with smooth interpolation,
@@ -241,11 +241,15 @@ export const bombArena: MatchModule<BombGame> = {
     const alive = Object.values(g.bombers).filter(b => b.alive);
     if (alive.length <= 1 || roundTime >= (g.sudden ? BA.suddenMax : BA.roundMax)) endRound(s);
   },
+  /** A bomb tapped just before the own one explodes (all bombs in use) is still laid. */
+  pressBuffer: PRESS_BUFFER,
   press(s, p, kind) {
     const g = s.game, b = g.bombers[p.id];
     if (kind !== "a" || g.phase !== "play" || !b?.alive) return;
     const [x, y] = cellOf(b);
-    if (g.bombs.some(o => o.x === x && o.y === y) || g.bombs.filter(o => o.owner === p.id).length >= b.maxBombs) return;
+    // A second tap on the own bomb is dropped, never queued: it would land on the next cell and block the way out.
+    if (g.bombs.some(o => o.x === x && o.y === y)) return;
+    if (g.bombs.filter(o => o.owner === p.id).length >= b.maxBombs) return false;
     const here = Object.values(g.bombers).filter(o => o.alive && cellOf(o)[0] === x && cellOf(o)[1] === y).map(o => o.id);
     g.bombs.push({ id: g.nextId++, x, y, owner: p.id, at: s.time + BA.fuse, range: b.range, passFor: here });
     emit(s, "bomb", "", [p.id]);

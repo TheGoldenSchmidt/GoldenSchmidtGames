@@ -102,6 +102,8 @@ try {
     if (file.startsWith("Build/")) assert.match(response.headers.get("cache-control") ?? "", /immutable/, `Unity: ${file} mit Inhalts-Hash dauerhaft cachebar`);
     // gzip files are unpacked by the browser itself; WebAssembly compiles while it streams in.
     if (file.endsWith(".unityweb")) assert.equal(response.headers.get("content-encoding"), "gzip", `Unity: ${file} mit Content-Encoding gzip`);
+    // boot.js finds the engine's timer ticks by this name (frame pacing on 90 and 144 Hz screens).
+    if (file.includes(".framework.js")) assert.match(await (await fetch(`${origin}${folder}${file}`)).text(), /function MainLoop_runner\(/, "Unity: boot.js erkennt den Bildtakt der Engine nicht mehr");
     if (file.endsWith(".wasm.unityweb")) assert.equal(response.headers.get("content-type"), "application/wasm", `Unity: ${file} als WebAssembly`);
   }
   console.log(`Produktionsprüfung erfolgreich: HTML, Manifest, Service Worker, 3D-Module im PWA-Cache, Unity-Tests und Health-Check auf Port ${port}`);
