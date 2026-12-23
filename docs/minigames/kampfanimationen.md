@@ -19,7 +19,7 @@ Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken.
 
 Golden Kombat spielt in Unity für die Überkopf-Hammerfaust `gFS` den Clip `hammerFist` und für den Fußfeger `gDT` den Clip `sweep` aus [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge). Die Garde wirft mit `throwOver` über die Schulter nach hinten, der Schattenklan stößt mit `throwPush` nach vorn; beide greifen beim Wurfzeitpunkt der Regeln (110 ms). Die geworfene Figur spielt `thrown`. Beide Clips teilen sich die Griffpose aus [Pilot Stufe 5](kampfanimationen-pilot.md#stufe-5-haltung-schläge-und-würfe-des-spiels). Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein.
 
-Der Meteorhammer `gMeteor` und die Fatality „Nägel mit Köpfen“ spielen ihre eigenen Clips aus [Pilot Stufe 4](kampfanimationen-pilot.md#stufe-4-zweite-fassungen-spezialattacke-und-fatality). Die Spezialangriffe aus Paket B haben noch keine; für sie gelten diese Ersatzbewegungen:
+Der Meteorhammer `gMeteor` und die Fatality „Nägel mit Köpfen“ spielen ihre eigenen Clips aus [Pilot Stufe 4](kampfanimationen-pilot.md#stufe-4-zweite-fassungen-spezialattacke-und-fatality). Für die Spezialangriffe aus Paket B liegen eigene Clips in [Pilot Stufe 6](kampfanimationen-pilot.md#stufe-6-spezialangriffe-von-golden-kombat) zur Abnahme; bis dahin gelten diese Ersatzbewegungen:
 
 | Zug | Ersatz in Unity | Ersatz im Web | Befund |
 | --- | --- | --- | --- |
