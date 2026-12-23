@@ -2,7 +2,7 @@
 
 **Galerie „Kampf“ mit 42 Vergleichsclips pro Skelett**, davon 20 aus den CC0-Bibliotheken von Quaternius und 22 selbst animiert. In der Entwickleransicht **Schatztruhe → Figurengalerie → Animationen → Kampf** wählen. Beim Wechsel der Figur bleibt die Bewegung erhalten. Seitlich drehen, pausieren oder mit ¼× abspielen, um Höhe, Reichweite und Rückkehr in die Deckung zu vergleichen.
 
-Überarbeitete Fassungen von 49 Clips in drei Stufen mit Kontaktmarken, zwei Kombos und vier Folgen sind als [Kampfanimationen-Pilot](kampfanimationen-pilot.md) abgenommen. Das Spiel verwendet 32 Pilotclips und für 17 Clips die [Codex-Varianten](kampfanimationen-pilot.md#codex-varianten-beider-stufen); deren Spielfreigabe ist offen ([B11](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Galerie bietet den Vergleich über **Kampf-Pilot öffnen**. Super Schulterkampf nutzt in Web und Unity dieselbe Auswahl. Golden Kombat verwendet im Web weiterhin eigene 2D-Posen.
+Überarbeitete Fassungen mit Kontaktmarken, Kombos und Folgen stehen im [Kampfanimationen-Pilot](kampfanimationen-pilot.md). Das Spiel verwendet die 12 Clips der [Stufe 5](kampfanimationen-pilot.md#stufe-5-haltung-schläge-und-würfe-des-spiels) und die übrigen aus den Stufen 1 bis 3 in deren neuer Haltung, wo vorhanden als [Codex-Variante](kampfanimationen-pilot.md#codex-varianten-beider-stufen) ([B11](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Galerie bietet den Vergleich über **Kampf-Pilot öffnen**. Super Schulterkampf nutzt in Web und Unity dieselbe Auswahl. Golden Kombat verwendet im Web weiterhin eigene 2D-Posen.
 
 Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Spielvarianten dieselben Eingaben und Trefferfenster. In der Galerie laufen die Clips einzeln in Schleife. Im Spiel steuert der Kampfzustand den Ablauf. Bei fehlendem WebGL oder während des Ladens zeigt die Webansicht einfache 2D-Figuren. Die Figurenfreigabe bleibt unverändert.
 
@@ -17,9 +17,9 @@ Alle 41 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeo
 
 Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken. Die Werte in `FightMotion.json` bezeichnen das erste, das treffende und das letzte Bild bei 30 Bildern pro Sekunde. Die Webansicht verwendet weiterhin die ursprüngliche Zeitaufteilung der Waffenclips. Der Zauberstab und der Trank sitzen links, der gemeinsame Wurf beginnt rechts. Das Aufheben greift auf Tischhöhe und bleibt bei Bodenobjekten ein Kompromiss.
 
-Golden Kombat spielt in Unity für die Überkopf-Hammerfaust `gFS` den Clip `hammerFist` und für den Fußfeger `gDT` den Clip `sweep` aus [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge). Die Garde wirft mit `throwOver` über die Schulter nach hinten, der Schattenklan stößt mit `throwPush` nach vorn; beide greifen beim Wurfzeitpunkt der Regeln (110 ms). Die geworfene Figur spielt `thrown`. Die Rollen haben keine paarweise abgestimmten Griffposen. Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein.
+Golden Kombat spielt in Unity für die Überkopf-Hammerfaust `gFS` den Clip `hammerFist` und für den Fußfeger `gDT` den Clip `sweep` aus [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge). Die Garde wirft mit `throwOver` über die Schulter nach hinten, der Schattenklan stößt mit `throwPush` nach vorn; beide greifen beim Wurfzeitpunkt der Regeln (110 ms). Die geworfene Figur spielt `thrown`. Beide Clips teilen sich die Griffpose aus [Pilot Stufe 5](kampfanimationen-pilot.md#stufe-5-haltung-schläge-und-würfe-des-spiels). Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein.
 
-Die Spezialangriffe aus Paket B haben noch keine eigenen Clips. Bis Pilot Stufe 4 gelten diese Ersatzbewegungen:
+Der Meteorhammer `gMeteor` und die Fatality „Nägel mit Köpfen“ spielen ihre eigenen Clips aus [Pilot Stufe 4](kampfanimationen-pilot.md#stufe-4-zweite-fassungen-spezialattacke-und-fatality). Die Spezialangriffe aus Paket B haben noch keine; für sie gelten diese Ersatzbewegungen:
 
 | Zug | Ersatz in Unity | Ersatz im Web | Befund |
 | --- | --- | --- | --- |
@@ -160,7 +160,7 @@ Außerhalb der Kampfphase (Fraktionswahl, Ansage, Rundenende) verfallen Tasten s
 | Jede andere laufende Bewegung, auch Spezialattacken, Würfe und Angriffe ins Leere | jede | Wartet auf ihr Ende; Sprungangriffe enden erst bei der Landung | `gk-kein-abbruch-ins-leere`, `gk-kein-abbruch-aus-spezial`, `gk-sprungangriff` |
 | Frei in der Luft | Angriff, mit Abwärtsrichtung Tritt (klassisch Schlag oder Tritt), oder Spezial | Eine Luftaktion je Sprung: Sprungangriff oder Luft-Spezial (Goldsturz, Schattensprung) | `gk-v2-sprung`, `gk-goldsturz`, `gk-schattensprung`, `gk-sprungangriff` |
 | Frei in der Luft | Sprung, Super, Wurf; nach der Luftaktion auch Angriff und Spezial | Verfällt | `gk-sprungangriff` |
-| Finish, als Sieger | Angriff für die Garde, Spezial für den Klan (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
+| Finish, als Sieger | Angriff für die Garde, Spezial für den Klan (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-nagel`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
 | Frei am Boden, ohne Deckung | Sprung (klassisch Stick hoch) | Einmal springen, mit seitlichem Stick in Stickrichtung | `gk-v2-sprung`, `gk-v2-haken` |
 | Frei am Boden | Angriff (klassisch Schlag oder Tritt) | [Neutral oder acht Richtungen](kampfsystem-plan.md#anhang-b--golden-kombat), klassisch neutral, vor, zurück oder unten | `gk-v2-haken`, `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
 | Neutraler Eröffner, höchstens 50 ms alt, noch ohne Treffer | Richtung (Angriffstaste der neuen Belegung) | Wird zum Angriff dieser Richtung, ab demselben Start; später bleibt der Eröffner | `gk-spaet-vorwaerts`, `gk-spaet-zu-spaet`, `gk-spaet-tief` |
@@ -196,12 +196,14 @@ Die Spezialbewegungen sind eigenständige Körperanimationen. Licht, Druckwelle,
 | [combat.kit.glb](../../public/models/combat.kit.glb) | Sechs Basismenschen, MC Goldie, Lil Schmidt, Kiki Komet, Bolt und Glubschi |
 | [combat.max.glb](../../public/models/combat.max.glb) | Wikinger Max, TheGoldenSchmidt und die beiden Max-Entwürfe |
 
-Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die PWA speichert beide Pakete beim ersten vollständigen Laden für den Offline-Betrieb. Die Galerie liest das passende Paket bei Auswahl von **Kampf**. Das Spiel lädt die ausgewählten [Kampfpakete](../../UnityGames.md#kampfanimationen-für-unity). Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. Der Mili-Entwurf hat eine abweichende Ruhepose und benötigt eine eigene Übertragung. Die klassischen Figuren haben kein passendes Skelett.
+Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die PWA speichert beide Pakete beim ersten vollständigen Laden für den Offline-Betrieb. Die Galerie liest das passende Paket bei Auswahl von **Kampf**. Das Spiel lädt die ausgewählten [Kampfpakete](../../UnityGames.md#kampfanimationen-für-unity). Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. The Hot Mili hat eine andere Ruhelage und deshalb ein [eigenes Paket](kampfanimationen-pilot.md#the-hot-mili-eigene-haltung-und-schläge), das Galerie und Spiele laden. Die klassischen Figuren haben kein passendes Skelett.
 
 Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihenfolge fest. Die [Posen](../../scripts/assets/combat-poses.mjs) werden mit etwa 30 Bildern pro Sekunde für beide Skelette einzeln gelöst. Die Webpakete beziehen ihre CC0-Clips aus `anims.glb` und den ursprünglichen Quaternius-Bibliotheken. Die [Unity-Pakete](../../UnityGames.md#kampfanimationen-für-unity) lassen sich unabhängig davon neu erzeugen.
 
 ```sh
-node scripts/assets/build-fight-anims.mjs
+npx tsx scripts/assets/build-fight-anims.mjs
+npx tsx scripts/assets/build-mili-fight.mjs
+npx tsx scripts/assets/build-broad-fight.mjs
 node scripts/assets/build-combat-library.mjs
 npm run test:rules
 npm run build

@@ -22,12 +22,12 @@ export async function checkUnityCombatClips() {
   const mapped = [...moves, ...items].map(m => m.act).concat(special);
   assert.deepEqual(mapped.sort(), Object.keys(platform).sort(), "Alle Züge genau einmal zuordnen");
   const ids = new Set(clips.map(c => c.id));
-  assert.equal(ids.size, 49);
+  assert.equal(ids.size, 53);
   assert.equal(clips.length, ids.size);
   for (const [rig, file] of [["kit", "fight_anims"], ["max", "max_fight"]]) {
     const pack = await load(root + "Models/" + file + ".glb");
     assert.equal(new Set(pack.map(c => c.name)).size, pack.length);
-    const bases = rig === "kit" ? ["body_m", "body_f"] : ["max_hornhelm", "TheGoldenSchmidt_Sonnenschmied_Mobile"];
+    const bases = rig === "kit" ? ["body_m", "body_f"] : ["max_hornhelm", "TheGoldenSchmidt_Sonnenschmied_Mobile", "lab/schmidt_forge", "lab/wikinger_forge", "lab/kroesus"];
     const sources = rig === "kit" ? [...await load("public/models/anims.glb"), ...pack] : pack;
     for (const id of [...items.map(m => m.clip), "pistolIdle", "swordIdle", "spellIdle", "ninjaStart", "ninjaAir", "hitHead"]) {
       assert.ok(sources.some(c => c.name === id && c.duration > 0), rig + " / " + id);
@@ -52,20 +52,33 @@ export async function checkUnityCombatClips() {
       }
     }
     const visited = new Set<string>();
-    // Stage 3 has no Codex variants.
-    for (const stage of ["", "2", "3"]) {
+    let checked = 0;
+    // Stage 5 replaces its predecessors, stage 4 adds the Meteorhammer and "Nägel mit Köpfen"; stages 3 to 5 have no Codex variants. The packs hold the older clips in
+    // the new guard and with the arms and legs out of the body: trunk and head move as in the pilot, limbs by their own keys.
+    const trunk = /^(pelvis|spine_0\d|neck_01|Head|Hips|Spine|Chest|Neck)\./;
+    for (const stage of ["5", "", "2", "3", "4"]) {
       const prefix = "public/models/lab/combat-pilot" + stage;
       const pilot = await load(prefix + "." + rig + ".glb");
-      const variants = stage === "3" ? [] : await load(prefix + "-codex." + rig + ".glb");
+      const alone = ["3", "4", "5"].includes(stage);
+      const variants = alone ? [] : await load(prefix + "-codex." + rig + ".glb");
       const catalog = JSON.parse(await readFile("src/figures/combatPilot" + stage + ".json", "utf8"));
-      const codex = stage === "3" ? { clips: [] } : JSON.parse(await readFile("src/figures/combatPilot" + stage + "Codex.json", "utf8"));
+      const codex = alone ? { clips: [] } : JSON.parse(await readFile("src/figures/combatPilot" + stage + "Codex.json", "utf8"));
       for (const entry of catalog.clips) {
         const { id } = entry;
+        if (visited.has(id)) continue;
         const variant = codex.clips.find((v: { id: string }) => v.id === id);
         const source = (variant ? variants : pilot).find(c => c.name === id)!;
         const actual = pack.find(c => c.name === id)!;
         assert.ok(actual?.validate(), id);
-        assert.deepEqual(actual.tracks.map(t => [t.name, t.times, t.values]), source.tracks.map(t => [t.name, t.times, t.values]), id);
+        for (const t of source.tracks) {
+          const own = actual.tracks.find(a => a.name === t.name);
+          assert.ok(own, id + " / " + t.name);
+          if (!trunk.test(t.name)) continue;
+          checked++;
+          // The roll lies on its hands, which the new guard holds elsewhere: the ground correction lifts it a little.
+          const lifted = (i: number) => id === "roll" && t.name.endsWith(".position") && i % 3 === 2; // Up in the space of both root bones.
+          assert.ok(own.values.length === t.values.length && own.values.every((v, i) => Math.abs(v - t.values[i]) < (lifted(i) ? .04 : 1e-4)), id + " / " + t.name);
+        }
         const meta = clips.find(c => c.id === id)!;
         assert.equal(meta.ms, Math.round(actual.duration * 1000));
         const ref = variant ?? entry;
@@ -74,12 +87,24 @@ export async function checkUnityCombatClips() {
           assert.ok(Math.abs(meta.linkIn! - ref.chain.in.phase) < .001, id + " Einstieg");
           assert.ok(Math.abs(meta.linkOut! - ref.chain.out.phase) < .001, id + " Ausstieg");
         }
+        if (ref.markers.release) assert.ok(Math.abs(meta.release! - ref.markers.release.phase) < .001, id + " Loslassen");
+        if (ref.path && meta.path) {
+          assert.equal(meta.path!.length, 2 * ref.path.length, id + " Weg je Bild");
+          assert.ok(ref.path.flat().every((v: number, i: number) => Math.abs(v - meta.path![i]) < .001), id + " Weg");
+        }
         if (ref.markers.ground) assert.ok(Math.abs(meta.ground! - ref.markers.ground.phase) < .001, id + " Boden");
         if (id === "superPunch") assert.ok(Math.abs(meta.start! - ref.chain.in.phase) < .001);
         visited.add(id);
       }
     }
     assert.deepEqual(visited, ids);
+    // The fatality plays both clips on one clock: ways of both, the distance, and blows and catch where the pilot has them.
+    const fatality = JSON.parse(await readFile("src/figures/combatPilot4.json", "utf8")).pairs.find((p: { attacker: string }) => p.attacker === "nailStrike"), strike = clips.find(c => c.id === "nailStrike")!, victim = clips.find(c => c.id === "nailVictim")!;
+    assert.deepEqual(strike.blows, fatality.contacts.map((c: { ms: number }) => c.ms));
+    assert.equal(strike.caught, fatality.headCaught);
+    assert.equal(victim.grip, fatality.distance);
+    assert.ok(strike.path!.length && victim.path!.length && strike.ms === victim.ms, "Nägel mit Köpfen: Wege und gemeinsame Uhr");
+    assert.ok(checked > 4 * ids.size, rig + ": Rumpfspuren verglichen");
   }
   for (const m of moves) {
     assert.ok(ids.has(m.clip), m.act);
@@ -100,6 +125,7 @@ export async function checkUnityCombatClips() {
   for (const [act, clip] of [["jabRun", "jabRun"], ["airUp", "airUp"]]) assert.equal(moves.find(m => m.act === act)?.clip, clip, act);
   assert.match(view, /clips\[act == "gThrow" \? "throwOver" : "throwPush"\]/, "Würfe beider Fraktionen");
   const views = await readFile(root + "Scripts/Runtime/Kombat/KombatGame.Views.cs", "utf8");
-  assert.match(views, /thrown \? "k_thrown" : "k_airHit"/, "Geworfene Figur");
-  console.log("Unity-Kampfclips: beide Skelette, alle Pilotspuren und Kontaktmarken, Kampffolgen geprüft.");
+  assert.match(views, /act == "gThrow" \? "throwOver" : "throwPush"/, "Wurf beider Fraktionen");
+  assert.match(views, /act == "gThrow" \? "thrown" : "thrownPush"/, "Geworfene Figur je Wurf");
+  console.log("Unity-Kampfclips: beide Skelette, Rumpfspuren, Kontaktmarken und Wurfwege des Piloten, Kampffolgen geprüft.");
 }

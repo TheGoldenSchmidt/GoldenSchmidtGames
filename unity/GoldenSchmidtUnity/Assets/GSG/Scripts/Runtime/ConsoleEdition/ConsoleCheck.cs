@@ -266,7 +266,7 @@ namespace GSG.ConsoleEdition
         {
             var sim = flow.Match;
             var fighter = sim.players[seat];
-            var def = Kombat.KombatSim.Fatalities[fighter.Faction];
+            var def = Kombat.KombatSim.Fatalities[fighter.Faction][0];
             Time.captureDeltaTime = .05f;
             yield return Stick(pad, Vector2.zero, 18);
             yield return Shot(prefix + "-Finish");

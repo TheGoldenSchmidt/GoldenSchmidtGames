@@ -1,0 +1,575 @@
+{
+  "note": "Erzeugt von scripts/assets/build-combat-pilot.mjs --stage=5 aus combat-pilot5-poses.mjs; nicht von Hand ändern.",
+  "fps": 30,
+  "categories": [
+    "Haltung und Aufladen",
+    "Schläge",
+    "Würfe"
+  ],
+  "clips": [
+    {
+      "id": "fightIdle",
+      "name": "Kampfhaltung",
+      "category": "Haltung und Aufladen",
+      "status": "verbessert",
+      "old": "fightIdle",
+      "version": 2,
+      "ms": 1000,
+      "loop": true,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 1,
+      "note": "Hintere Faust neben dem Kinn, Ellenbogen vor den Rippen, Gewicht wandert auf den Ballen.",
+      "markers": {}
+    },
+    {
+      "id": "charge",
+      "name": "Aufladen",
+      "category": "Haltung und Aufladen",
+      "status": "verbessert",
+      "old": "charge",
+      "version": 2,
+      "ms": 800,
+      "loop": true,
+      "start": "CHARGE",
+      "end": "CHARGE",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 2,
+      "note": "Wie ein gespannter Bogen: Zielarm vorn, Faust hinter dem Ohr, der Körper schraubt sich ein und zittert.",
+      "markers": {}
+    },
+    {
+      "id": "cross",
+      "name": "Gerade",
+      "category": "Schläge",
+      "status": "verbessert",
+      "old": "cross",
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 1,
+      "note": "Hüfte, Rumpf, Faust nacheinander; die Deckungshand bleibt an der Wange statt in den Rippen.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.118
+        },
+        "contact": [
+          {
+            "ms": 167,
+            "phase": 0.294
+          }
+        ],
+        "follow": {
+          "ms": 200,
+          "phase": 0.353
+        },
+        "recovery": {
+          "ms": 367,
+          "phase": 0.647
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 233,
+          "phase": 0.412
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.059
+        }
+      }
+    },
+    {
+      "id": "shoulder",
+      "name": "Rempler",
+      "category": "Schläge",
+      "status": "verbessert",
+      "old": "shoulder",
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 1,
+      "note": "Ellenbogen und Schulter als Rammbock, der Körper dreht sich quer und lehnt sich in den Gegner.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.2
+        },
+        "footDown": {
+          "ms": 267,
+          "phase": 0.4
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.4
+          }
+        ],
+        "follow": {
+          "ms": 333,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.65
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 500,
+          "phase": 0.75
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.05
+        }
+      }
+    },
+    {
+      "id": "superPunch",
+      "name": "Superschlag",
+      "category": "Schläge",
+      "status": "verbessert",
+      "old": "superPunch",
+      "version": 2,
+      "ms": 767,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 2,
+      "note": "Der gespannte Bogen schnellt los; die vordere Faust reißt als Gegengewicht nach hinten, statt im Rumpf zu stecken.",
+      "markers": {
+        "anticipation": {
+          "ms": 200,
+          "phase": 0.261
+        },
+        "contact": [
+          {
+            "ms": 367,
+            "phase": 0.478
+          }
+        ],
+        "follow": {
+          "ms": 400,
+          "phase": 0.522
+        },
+        "recovery": {
+          "ms": 500,
+          "phase": 0.652
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 633,
+          "phase": 0.826
+        },
+        "in": {
+          "ms": 200,
+          "phase": 0.261
+        }
+      }
+    },
+    {
+      "id": "uppercut",
+      "name": "Aufwärtshaken",
+      "category": "Schläge",
+      "status": "verbessert",
+      "old": "uppercut",
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 1,
+      "note": "Faust geht durch das Kinn bis zur vollen Streckung über den Kopf; vorderer Fuß auf den Zehen, hinteres Knie zieht hoch.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.2
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.35
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.4
+        },
+        "recovery": {
+          "ms": 400,
+          "phase": 0.6
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 400,
+          "phase": 0.6
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.05
+        }
+      }
+    },
+    {
+      "id": "hook",
+      "name": "Haken",
+      "category": "Schläge",
+      "status": "verbessert",
+      "old": "hook",
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armL",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 1,
+      "note": "Ellenbogen lädt hinter dem Körper, Hüfte und Rumpf drehen zusammen über 100°.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.235
+        },
+        "contact": [
+          {
+            "ms": 200,
+            "phase": 0.353
+          }
+        ],
+        "follow": {
+          "ms": 233,
+          "phase": 0.412
+        },
+        "recovery": {
+          "ms": 333,
+          "phase": 0.588
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 300,
+          "phase": 0.529
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.059
+        }
+      }
+    },
+    {
+      "id": "bodyCheck",
+      "name": "Körpercheck",
+      "category": "Schläge",
+      "status": "verbessert",
+      "old": "bodyCheck",
+      "version": 2,
+      "ms": 633,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 1,
+      "note": "Schulter und Rücken voran aus tiefem, breitem Stand statt Brust voran mit offener Deckung.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.211
+        },
+        "footDown": {
+          "ms": 300,
+          "phase": 0.474
+        },
+        "contact": [
+          {
+            "ms": 300,
+            "phase": 0.474
+          }
+        ],
+        "follow": {
+          "ms": 367,
+          "phase": 0.579
+        },
+        "recovery": {
+          "ms": 467,
+          "phase": 0.737
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 467,
+          "phase": 0.737
+        },
+        "in": {
+          "ms": 33,
+          "phase": 0.053
+        }
+      }
+    },
+    {
+      "id": "throwOver",
+      "name": "Wurf über die Schulter",
+      "category": "Würfe",
+      "status": "verbessert",
+      "old": "throwOver",
+      "version": 2,
+      "ms": 733,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 3,
+      "note": "Griff an beiden Oberarmen, tief unterlaufen, dann hebt der ganze Körper den Gegner über den Kopf.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 100,
+            "phase": 0.136
+          }
+        ],
+        "release": {
+          "ms": 400,
+          "phase": 0.545
+        },
+        "recovery": {
+          "ms": 533,
+          "phase": 0.727
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 533,
+          "phase": 0.727
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "throwPush",
+      "name": "Wurf nach vorn",
+      "category": "Würfe",
+      "status": "verbessert",
+      "old": "throwPush",
+      "version": 2,
+      "ms": 700,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 3,
+      "note": "Heranziehen, Knie in den Bauch, dann mit beiden Händen und dem ganzen hinteren Bein wegstoßen.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 100,
+            "phase": 0.143
+          }
+        ],
+        "knee": {
+          "ms": 233,
+          "phase": 0.333
+        },
+        "release": {
+          "ms": 367,
+          "phase": 0.524
+        },
+        "recovery": {
+          "ms": 533,
+          "phase": 0.762
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 533,
+          "phase": 0.762
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "thrown",
+      "name": "Geworfen, über die Schulter",
+      "category": "Würfe",
+      "status": "verbessert",
+      "old": "thrown",
+      "version": 2,
+      "ms": 600,
+      "loop": false,
+      "start": "GRIP",
+      "end": "BACKFALL",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "oldStage": 3,
+      "path": [ [ 0, 0 ], [ 0.02, 0 ], [ 0.04, 0 ], [ 0.06, 0 ], [ 0.1, 0.05 ], [ 0.14, 0.1 ], [ 0.38, 0.25 ], [ 0.62, 0.7 ], [ 0.83, 0.94 ], [ 1.04, 1.02 ], [ 1.253, 1.002 ], [ 1.467, 0.949 ], [ 1.68, 0.86 ], [ 1.8, 0.836 ], [ 1.92, 0.764 ], [ 2.04, 0.645 ], [ 2.16, 0.478 ], [ 2.28, 0.263 ], [ 2.4, 0 ] ],
+      "note": "Gehört zu throwOver: klammert sich an die greifenden Arme, dann kopfüber über den Werfer.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "release": {
+          "ms": 300,
+          "phase": 0.5
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 600,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "thrownPush",
+      "name": "Geworfen, nach vorn",
+      "category": "Würfe",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "GRIP",
+      "end": "BACKFALL",
+      "source": "Eigene Posen (combat-pilot5-poses.mjs)",
+      "path": [ [ 0, 0 ], [ 0.03, 0 ], [ 0.06, 0 ], [ 0.025, 0.06 ], [ -0.01, 0.08 ], [ -0.03, 0.06 ], [ -0.05, 0 ], [ -0.095, 0.03 ], [ -0.14, 0.06 ], [ -0.285, 0.165 ], [ -0.43, 0.24 ], [ -0.575, 0.285 ], [ -0.72, 0.3 ], [ -0.836, 0.288 ], [ -0.952, 0.252 ], [ -1.068, 0.192 ], [ -1.184, 0.108 ], [ -1.3, 0 ] ],
+      "note": "Gehört zu throwPush: klappt über dem Knie zusammen und fliegt rückwärts davon.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 0,
+            "phase": 0
+          }
+        ],
+        "knee": {
+          "ms": 133,
+          "phase": 0.235
+        },
+        "release": {
+          "ms": 267,
+          "phase": 0.471
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 567,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ],
+  "combos": [
+    {
+      "id": "jabCrossHook",
+      "name": "Jab → Gerade → Haken",
+      "steps": [
+        "punch",
+        "cross",
+        "hook"
+      ],
+      "reactions": [
+        "hitLight",
+        "hitLight",
+        "hit"
+      ],
+      "blend": 0.07
+    },
+    {
+      "id": "crossUppercut",
+      "name": "Gerade → Aufwärtshaken",
+      "steps": [
+        "cross",
+        "uppercut"
+      ],
+      "reactions": [
+        "hitLight",
+        "hit"
+      ],
+      "blend": 0.07
+    },
+    {
+      "id": "hookCheck",
+      "name": "Haken → Rempler",
+      "steps": [
+        "hook",
+        "shoulder"
+      ],
+      "reactions": [
+        "hitLight",
+        "hit"
+      ],
+      "blend": 0.07
+    }
+  ],
+  "support": [
+    "punch",
+    "hitLight",
+    "hit",
+    "knockdown"
+  ],
+  "pairs": [
+    {
+      "id": "throwOver",
+      "name": "Wurf über die Schulter",
+      "attacker": "throwOver",
+      "victim": "thrown",
+      "distance": 0.78,
+      "from": 100,
+      "release": 400,
+      "contacts": [
+        {
+          "ms": 100,
+          "hands": "both",
+          "part": "torso",
+          "how": "touch"
+        }
+      ]
+    },
+    {
+      "id": "throwPush",
+      "name": "Wurf nach vorn",
+      "attacker": "throwPush",
+      "victim": "thrownPush",
+      "distance": 0.78,
+      "from": 100,
+      "release": 367,
+      "contacts": [
+        {
+          "ms": 100,
+          "hands": "both",
+          "part": "torso",
+          "how": "touch"
+        }
+      ]
+    }
+  ]
+}

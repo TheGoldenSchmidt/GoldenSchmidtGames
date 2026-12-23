@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, SHOTS, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
-  type Act, type Faction, type KombatGame, type KombatState, type Kombatant, type Move, type ShotKind
+  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, SHOTS, fatalitiesOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
+  type Act, type Faction, type FatalityId, type KombatGame, type KombatState, type Kombatant, type Move, type ShotKind
 } from "../../../shared/matches/goldenKombat";
 import { usesKombatV2 } from "../fightControls";
 import { trainingDirName } from "../fightTraining";
@@ -111,7 +111,9 @@ const S = {
   airKick: pose({ hip: 1.0, lean: -14, fh: [.25, 1.6], bh: [-.15, 1.5], ff: [.86, .55], bf: [-.1, .55] }),
   breaker: pose({ lean: -10, head: -10, fh: [.55, 1.95], bh: [-.45, 1.9] }),
   raise: pose({ lean: -4, head: -18, fh: [.22, 2.22], bh: [.12, 1.25] }),
-  cast: pose({ lean: 12, head: -6, fh: [.96, 1.46], bh: [.86, 1.24], ff: [.38, 0] })
+  cast: pose({ lean: 12, head: -6, fh: [.96, 1.46], bh: [.86, 1.24], ff: [.38, 0] }),
+  hammerWind: pose({ hip: .98, lean: -14, head: -4, fh: [.1, 2.12], bh: [-.04, 2.08], ff: [.32, .34], bf: [-.16, .3] }),
+  meteor: pose({ hip: .46, hx: .06, lean: 58, head: -42, fh: [.72, .08], bh: [.6, .06], ff: [.38, 0], bf: [-.42, 0] })
 };
 
 interface ActPose { strike?: Pose; seq?: readonly Pose[]; wind?: Pose; after?: Pose; at?: readonly [number, number] }
@@ -124,7 +126,7 @@ const ACT_POSE: Partial<Record<Exclude<Act, "">, ActPose>> = {
   gThrow: { strike: S.grab, after: S.lift, at: [50, GK.throwAt] }, gTaler: { strike: S.coin, wind: S.coinWind },
   gSturz: { strike: S.rise, wind: S.upperWind }, gSchild: { strike: S.shield, at: GK.parry }, gKonter: { strike: S.cross, at: [90, 260] },
   gBann: { strike: S.coin, wind: S.coinWind }, gStatue: { strike: S.raise, wind: S.coinWind }, gDive: { strike: S.airKick },
-  gSuper: { seq: [S.cross, S.jab, S.upper] },
+  gSuper: { seq: [S.cross, S.jab, S.upper] }, gMeteor: { strike: S.meteor, wind: S.hammerWind },
   sS1: { strike: S.jab }, sS2: { strike: S.cross }, sS3: { strike: S.palm, wind: S.hookWind }, sK2: { strike: S.kick, wind: S.chamber },
   sS4: { strike: S.jab }, sK5: { strike: S.high, wind: S.chamber }, sT1: { strike: S.kick, wind: S.chamber }, sFS: { strike: S.palm },
   sFT: { strike: S.axe, wind: S.axeWind }, sBS: { strike: S.cross }, sBT: { strike: S.kick, wind: S.chamber }, sBT2: { strike: S.axe, wind: S.axeWind },
@@ -227,7 +229,7 @@ function skeleton(p: Pose): Sk {
 
 // ---- drawing a fighter --------------------------------------------------------------------------
 
-function drawFighter(ctx: CanvasRenderingContext2D, v: View, x: number, y: number, face: 1 | -1, sk: Sk, look: Look, faction: Faction | "", now: number) {
+function drawFighter(ctx: CanvasRenderingContext2D, v: View, x: number, y: number, face: 1 | -1, sk: Sk, look: Look, faction: Faction | "", now: number, part: "all" | "body" | "head" = "all") {
   const s = v.s, ol = Math.max(1.5, s * .028);
   const px = (q: V) => v.X(x + face * q[0]), py = (q: V) => v.Y(y + q[1]);
   const path = (pts: readonly V[]) => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(px(q), py(q)) : ctx.moveTo(px(q), py(q))); };
@@ -257,6 +259,7 @@ function drawFighter(ctx: CanvasRenderingContext2D, v: View, x: number, y: numbe
   const Hd = (a: number, b: number): V => [sk.head[0] + hp[0] * a + sk.hd[0] * b, sk.head[1] + hp[1] * a + sk.hd[1] * b];
   ctx.lineCap = "round"; ctx.lineJoin = "round";
 
+  if (part !== "head") {
   // Far side: arm and leg in the darker shades.
   limb(sk.bs, sk.be, sk.bh, W.up, W.fo, heavy ? look.under : look.cloth2, heavy ? look.metal2 : look.cloth2);
   dot(sk.bh, W.fist, heavy ? look.metal2 : look.under);
@@ -290,8 +293,10 @@ function drawFighter(ctx: CanvasRenderingContext2D, v: View, x: number, y: numbe
     stroke([T(sk.pel, -.11, .1), T(sk.pel, .1, .1)], .04, look.metal2);
     dot(T(sk.pel, .1, .09), .035, look.metal);
   }
+  }
   // Head: crowned helmet with T-visor, or hood with glowing eyes.
-  if (heavy) {
+  if (part === "body") dot(T(sk.neck, 0, .01), .055, BLOOD);
+  else if (heavy) {
     // Helmet with a cream plume, a crown band and a face plate with the eye slit.
     stroke([Hd(-.04, .13), Hd(-.2, .1), Hd(-.3, -.06)], .075, look.cloth);
     dot(sk.head, .155, look.metal);
@@ -309,6 +314,7 @@ function drawFighter(ctx: CanvasRenderingContext2D, v: View, x: number, y: numbe
     ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(ex, ey, .11 * s, 0, Math.PI * 2); ctx.fill();
     stroke([Hd(.05, .025), Hd(.15, .02)], .035, look.glow, false);
   } else dot(sk.head, .15, look.cloth);
+  if (part === "head") return;
   // Near arm on top.
   limb(sk.sh, sk.fe, sk.fh, W.up, W.fo, heavy ? look.under : look.cloth, heavy ? look.metal : look.cloth);
   if (shade) for (const k of [.35, .65]) { const a = mixV(sk.fe, sk.fh, k); stroke([[a[0] - .04, a[1] - .03], [a[0] + .04, a[1] + .03]], .022, look.metal2, false); }
@@ -643,9 +649,79 @@ function coins(ctx: CanvasRenderingContext2D, v: View, x: number, age: number) {
   }
 }
 
-function fatalityBack(ctx: CanvasRenderingContext2D, v: View, faction: Faction, x: number, age: number) {
+/**
+ * "Nägel mit Köpfen": the winner closes in, two hammer blows drive the loser into the floor, the last one takes the
+ * head, which lands in the winner's hand. Times in ms of the scene, as the clips in the Unity view.
+ */
+const NAIL = { gut: 647, blows: [1447, 2113], off: 3680, caught: 4580, gap: .82 } as const;
+const BLOOD = "#a30d14";
+const NAIL_POSES: readonly (readonly [number, Pose])[] = [
+  [0, STANCE], [380, S.hookWind], [560, S.hookWind], [NAIL.gut, S.hook], [NAIL.gut + 160, S.hook], [1230, S.hammerWind],
+  [NAIL.blows[0], pose({ hip: .84, lean: 26, fh: [.84, 1.5], bh: [.74, 1.46], ff: [.42, 0], bf: [-.34, 0] })], [NAIL.blows[0] + 170, pose({ hip: .76, lean: 32, fh: [.82, 1.24], bh: [.72, 1.2], ff: [.42, 0], bf: [-.34, 0] })],
+  [1920, S.hammerWind], [NAIL.blows[1], pose({ hip: .7, lean: 40, fh: [.84, 1.12], bh: [.74, 1.08], ff: [.44, 0], bf: [-.36, 0] })],
+  [NAIL.blows[1] + 200, pose({ hip: .6, lean: 46, fh: [.82, .84], bh: [.72, .8], ff: [.44, 0], bf: [-.36, 0] })], [2850, STANCE],
+  [3420, pose({ lean: 10, hip: .68, hx: -.08, fh: [.2, 1.1], bh: [-.36, .96], ff: [.38, 0], bf: [-.36, 0] })],
+  [NAIL.off, pose({ lean: 34, hip: .62, hx: .1, fh: [.2, 1.0], bh: [.84, .86], ff: [.48, 0], bf: [-.36, 0] })],
+  [NAIL.off + 220, pose({ lean: 18, hip: .74, fh: [.3, 1.3], bh: [.6, 1.5], ff: [.4, 0] })], [NAIL.caught - 160, S.raise]
+];
+function nailPose(age: number): Pose {
+  let k = 0;
+  while (k < NAIL_POSES.length && NAIL_POSES[k][0] <= age) k++;
+  if (k === NAIL_POSES.length) return S.raise;
+  const [from, a] = NAIL_POSES[Math.max(0, k - 1)], [to, b] = NAIL_POSES[k];
+  return mix(a, b, ease((age - from) / Math.max(1, to - from)));
+}
+/** How deep the loser stands in the floor (to the knees, then to the hips), and the pose above it. */
+const nailDepth = (age: number) => .42 * ease((age - NAIL.blows[0]) / 90) + .4 * ease((age - NAIL.blows[1]) / 90);
+const NAILED = pose({ lean: 0, head: 0, fh: [.12, .86], bh: [-.12, .86], ff: [.08, 0], bf: [-.1, 0] });
+const SLUMPED = pose({ lean: -66, head: 0, fh: [-.75, 1.25], bh: [-.3, .84], ff: [.08, 0], bf: [-.1, 0] });
+function nailedPose(age: number, dizzy: Pose): Pose {
+  if (age < NAIL.blows[0]) return mix(mix(dizzy, P.crouchHit, ease((age - NAIL.gut) / 60)), dizzy, ease((age - NAIL.gut - 260) / 260));
+  const wave = Math.sin(age / 90) * .1, reach = pose({ lean: 4, head: -8, fh: [.46, 1.2 + wave], bh: [.3, 1.24 - wave], ff: [.08, 0], bf: [-.1, 0] });
+  if (age < NAIL.off) return mix(NAILED, reach, ease((age - NAIL.blows[1] - 250) / 300));
+  return mix(reach, SLUMPED, ease((age - NAIL.off - 350) / 450));
+}
+
+/** Broken floor slabs around `x`: the far half behind the body, the near half in front of it. */
+function crater(ctx: CanvasRenderingContext2D, v: View, x: number, r: number, age: number, near: boolean, fade = 1) {
+  if (age < 0 || fade <= 0) return;
+  const s = v.s, k = ease(age / 110), y0 = v.Y(0);
+  ctx.save(); ctx.globalAlpha *= fade; ctx.lineJoin = "round"; ctx.strokeStyle = "#1b1330"; ctx.lineWidth = Math.max(1.5, s * .025);
+  if (!near) {
+    ctx.fillStyle = "#1b1330"; ctx.beginPath(); ctx.ellipse(v.X(x), y0, r * s * k, r * .2 * s * k, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  for (let i = 0; i < (near ? 5 : 4); i++) {
+    const u = ((i + .5) / (near ? 5 : 4) - .5) * 2, cx = v.X(x + u * r * 1.05), low = y0 + (near ? .13 : -.02) * s * (1 - u * u * .7);
+    const width = r * .27 * s, up = (.1 + .12 * Math.abs(u) + .05 * rnd(i, near ? 31 : 32)) * s * k, tilt = u * .13 * s * k;
+    ctx.fillStyle = near ? "#8a5a4a" : "#5d3a3c";
+    ctx.beginPath(); ctx.moveTo(cx - width, low); ctx.lineTo(cx - width + tilt, low - up); ctx.lineTo(cx + width + tilt, low - up * .82); ctx.lineTo(cx + width, low); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // Chips fly off with the blow.
+  if (near && !v.reduced && age < 700) for (let i = 0; i < 9; i++) {
+    const tau = age / 1000, vx = (rnd(i, 33) - .5) * 5, vy = 2 + rnd(i, 34) * 3, cy = Math.max(0, vy * tau - 7 * tau * tau), size = (.03 + .04 * rnd(i, 35)) * s;
+    ctx.fillStyle = "#8a5a4a"; ctx.fillRect(v.X(x + vx * tau) - size, v.Y(cy) - size, size * 2, size * 2);
+  }
+  ctx.restore();
+}
+
+/** Drops from the neck, a trail behind the head and the spots they leave; the end picture only keeps the spots. */
+function blood(ctx: CanvasRenderingContext2D, v: View, x: number, face: number, age: number) {
+  const since = age - NAIL.off;
+  if (since < 0) return;
+  ctx.fillStyle = BLOOD;
+  for (let i = 0; i < 46; i++) {
+    const tau = (since - i * 24) / 1000, vx = (rnd(i, 41) - .35) * 1.7 * face, vy = 1.4 + rnd(i, 42) * 2.4, y0 = .62;
+    if (tau < 0) continue;
+    const land = (vy + Math.sqrt(vy * vy + 19.6 * y0)) / 9.8, t = Math.min(tau, land), r = (.018 + .022 * rnd(i, 43)) * v.s, cx = v.X(x + vx * t);
+    if (tau < land) { if (v.reduced) continue; ctx.beginPath(); ctx.arc(cx, v.Y(y0 + vy * t - 4.9 * t * t), r, 0, Math.PI * 2); ctx.fill(); }
+    else if (i % 3 === 0) { ctx.beginPath(); ctx.ellipse(cx, v.Y(0) + 3, r * 2.4, r * .8, 0, 0, Math.PI * 2); ctx.fill(); }
+  }
+}
+
+function fatalityBack(ctx: CanvasRenderingContext2D, v: View, id: FatalityId, x: number, age: number) {
   const s = v.s;
-  if (faction === "garde") {
+  if (id === "nagel") NAIL.blows.forEach((at, i) => crater(ctx, v, x, .42 + i * .16, age - at, false));
+  else if (id === "statue") {
     const a = ease(age / 400) * (1 - ease((age - 2500) / 500));
     if (a <= 0) return;
     const x0 = v.X(x) - .6 * s, grad = ctx.createLinearGradient(0, 0, 0, v.Y(0));
@@ -662,9 +738,10 @@ function fatalityBack(ctx: CanvasRenderingContext2D, v: View, faction: Faction, 
   }
 }
 
-function fatalityFront(ctx: CanvasRenderingContext2D, v: View, faction: Faction, x: number, age: number) {
+function fatalityFront(ctx: CanvasRenderingContext2D, v: View, id: FatalityId, x: number, age: number) {
   const s = v.s;
-  if (faction === "garde") {
+  if (id === "nagel") NAIL.blows.forEach((at, i) => crater(ctx, v, x, .42 + i * .16, age - at, true));
+  else if (id === "statue") {
     if (age >= 2100 && age < STATUE_AT) {
       // Cracks run through the statue just before it bursts.
       const k = ease((age - 2100) / 600);
@@ -789,13 +866,16 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
   // Fatality scene timing; reduced motion shows the end state at once.
   const winner = g.winner ? g.players[g.winner] : undefined, loser = g.loser ? g.players[g.loser] : undefined;
   const scene = g.finisher === "fatality" && winner && loser && (g.phase === "fatality" || g.phase === "end")
-    ? { faction: factionOf(winner), age: g.phase === "end" || f.reduced ? 99999 : now - g.phaseAt, at: pos(loser) } : undefined;
-  if (scene) fatalityBack(ctx, v, scene.faction, scene.at.x, scene.age);
+    ? { def: fatalityOf(g), age: g.phase === "end" || f.reduced ? 99999 : now - g.phaseAt, at: pos(loser), face: loser.x >= winner.x ? 1 as const : -1 as const } : undefined;
+  const nailing = scene?.def?.id === "nagel" && scene;
+  // The winner comes close enough for the hammer blows.
+  if (nailing) for (const [i, me] of list.entries()) if (me === winner) at[i] = { ...at[i], x: lerp(at[i].x, nailing.at.x - nailing.face * NAIL.gap, ease(nailing.age / 360)) };
+  if (scene?.def) fatalityBack(ctx, v, scene.def.id, scene.at.x, scene.age);
 
   // Shadows and player rings.
   list.forEach((me, i) => {
     const { x, y } = at[i], k = Math.max(.4, 1 - y / 4);
-    if (scene && me === loser && scene.age > (scene.faction === "garde" ? STATUE_AT : 2600)) return;
+    if (scene?.def && me === loser && scene.age > { statue: STATUE_AT, nagel: NAIL.blows[0], schlund: 2600 }[scene.def.id]) return;
     ctx.fillStyle = "#0b061466"; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0) + 2, .5 * s * k, .1 * s * k, 0, 0, Math.PI * 2); ctx.fill();
     const player = s0.players.find(p => p.id === me.id);
     if (player) { ctx.strokeStyle = playerColor(player.style); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0) + 2, .52 * s, .13 * s, 0, 0, Math.PI * 2); ctx.stroke(); }
@@ -805,13 +885,15 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
   const order = list.map((me, i) => ({ me, i })).sort((a, b) => (a.me.act ? 1 : 0) - (b.me.act ? 1 : 0));
   for (const { me, i } of order) {
     const { x, y } = at[i], faction = me.faction, look = lookOf(g, me), t = now - me.actAt;
-    const base = basePose(me, now, g.phaseAt), p = me.stun === "" || me.act === "getup" ? actPose(me, t, base) : base;
+    const base = basePose(me, now, g.phaseAt), still = nailing ? me === winner ? nailPose(nailing.age) : nailedPose(nailing.age, base) : me.stun === "" || me.act === "getup" ? actPose(me, t, base) : base;
+    // The Meteorhammer turns over once on the way up.
+    const p = me.act === "gMeteor" && !f.reduced && t > 230 && t < 620 ? { ...still, spin: -360 * ease((t - 230) / 390) } : still;
     const drawn = at[i];
     const sk = skeleton(drawn.pose ? mix(drawn.pose, p, drawn.blend) : p);
     // Special glow behind the body while a special move or the super runs.
     const def = me.act ? MOVES[me.act] as Move : undefined;
     if (def?.special || me.act === "breaker" || me.act === "fatality") {
-      const cx = v.X(x + me.face * sk.sh[0]), cy = v.Y(y + sk.sh[1] - .2), r = (me.act === "gSuper" || me.act === "sSuper" ? 1.3 : .9) * s;
+      const cx = v.X(x + me.face * sk.sh[0]), cy = v.Y(y + sk.sh[1] - .2), r = (me.act === "gSuper" || me.act === "sSuper" || me.act === "gMeteor" ? 1.3 : .9) * s;
       const aura = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
       aura.addColorStop(0, faction === "schatten" ? "#c18ef266" : "#ffd77766"); aura.addColorStop(1, "#ffd77700");
       ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
@@ -820,7 +902,18 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     if (me.act === "sSchritt") alpha = t < 260 ? 1 - clamp01(t / 220) : clamp01((t - 260) / 120);
     if (me.act === "sPort") alpha = t < 150 ? 1 - clamp01(t / 130) : clamp01((t - 150) / 100);
     if (scene && me === loser) {
-      if (scene.faction === "garde") {
+      if (nailing) {
+        const { age, face } = nailing, off = age >= NAIL.off, deep = nailDepth(age);
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, v.Y(0)); ctx.clip(); drawFighter(ctx, v, x, y - deep, me.face, sk, look, faction, now, off ? "body" : "all"); ctx.restore();
+        blood(ctx, v, x, face, age);
+        if (!off) continue;
+        // The head flies in an arc from the neck into the winner's hand.
+        const hand = skeleton(S.raise).fh, u = clamp01((age - NAIL.off) / (NAIL.caught - NAIL.off)), turn = -Math.PI * 2 * (1 - ease(u));
+        const from: V = [x, .78], to: V = [x - face * (NAIL.gap - hand[0]), hand[1] + .15];
+        drawFighter(ctx, v, lerp(from[0], to[0], u), lerp(from[1], to[1], u) + 1.5 * u * (1 - u), me.face, { ...sk, head: [0, 0], hd: [Math.sin(turn), Math.cos(turn)] }, look, faction, now, "head");
+        continue;
+      }
+      if (scene.def?.id === "statue") {
         if (scene.age >= STATUE_AT) continue;
         drawFighter(ctx, v, x, y, me.face, sk, look, faction, now);
         const k = ease((scene.age - 500) / 1600);
@@ -836,6 +929,7 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     drawFighter(ctx, v, x, y, me.face, sk, look, faction, now);
     if (now - me.hurtAt >= 0 && now - me.hurtAt < 110) { ctx.globalAlpha = .45 * alpha; drawFighter(ctx, v, x, y, me.face, sk, FLASH, faction, now); }
     ctx.globalAlpha = 1;
+    if (me.act === "gMeteor" && t >= 700) crater(ctx, v, x + me.face * .6, .5, t - 700, true, 1 - ease((t - 1150) / 250));
     // Goldschild: a disc of light in the parry window.
     if (me.act === "gSchild" && t >= GK.parry[0] && t < GK.parry[1]) {
       ctx.strokeStyle = GOLD_HI; ctx.lineWidth = 4; ctx.fillStyle = "#ffd77744";
@@ -882,7 +976,7 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
       for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(v.X(o.x + (k - 2) * .2), v.Y(o.y + .4 + (k % 2) * .5), (.25 + age / 600) * s, 0, Math.PI * 2); ctx.fill(); }
     }
   }
-  if (scene) fatalityFront(ctx, v, scene.faction, scene.at.x, scene.age);
+  if (scene?.def) fatalityFront(ctx, v, scene.def.id, scene.at.x, scene.age);
 
   if (f.debug) {
     drawCombatDebug(ctx, kombatDebug(s0 as KombatState, f.viewer), v, { x: 8, y: hudBottom + 4, names: f.names,
@@ -891,6 +985,8 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
   // HUD and announcer (no shake).
   drawHud(ctx, f, g, list, top);
   const big = Math.min(32, h * .08), cy = hudBottom + big * .56 + 4, age = now - g.phaseAt;
+  // The head held up stands where the call usually goes: it moves over the crater beside it.
+  const cx = nailing ? Math.max(w * .24, Math.min(w * .76, v.X(nailing.at.x + nailing.face * .75))) : w / 2;
   const name = (id?: string) => id ? (id === f.viewer ? "Du" : (f.names[id] ?? "?").slice(0, 14)) : "";
   switch (g.phase) {
     case "select": ctx.fillStyle = "#110b1d99"; ctx.fillRect(0, 0, w, h); break;
@@ -912,17 +1008,17 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
       else if (age < 800 && g.winner !== f.viewer) callout(ctx, v, "FINISH IT!", w / 2, cy, big * .9, age, [PAPER, EMBER]);
       break;
     case "fatality": {
-      const show = scene ? (scene.faction === "garde" ? STATUE_AT - 200 : 2700) : 0;
-      if (scene && (scene.age >= show || f.reduced)) {
-        callout(ctx, v, "FATALITY", w / 2, cy, big, scene.age - show, [GOLD_HI, EMBER]);
-        pill(ctx, FATALITIES[scene.faction].name, w / 2, cy + big, 14);
+      const show = scene?.def ? { statue: STATUE_AT - 200, nagel: NAIL.off + 250, schlund: 2700 }[scene.def.id] : 0;
+      if (scene?.def && (scene.age >= show || f.reduced)) {
+        callout(ctx, v, "FATALITY", cx, cy, big, scene.age - show, [GOLD_HI, EMBER]);
+        pill(ctx, scene.def.name, cx, cy + big, 14);
       }
       break;
     }
     case "end": {
-      if (g.finisher === "fatality") callout(ctx, v, "FATALITY", w / 2, cy, big, 999, [GOLD_HI, EMBER]);
+      if (g.finisher === "fatality") callout(ctx, v, "FATALITY", cx, cy, big, 999, [GOLD_HI, EMBER]);
       else if (g.winner) callout(ctx, v, g.finisher === "hit" ? "Erledigt!" : "Sieg", w / 2, cy, big * .8, age);
-      pill(ctx, g.winner ? `${name(g.winner)} ${g.winner === f.viewer ? "gewinnst" : "gewinnt"} den Kampf` : "Unentschieden", w / 2, cy + big, 14);
+      pill(ctx, g.winner ? `${name(g.winner)} ${g.winner === f.viewer ? "gewinnst" : "gewinnt"} den Kampf` : "Unentschieden", cx, cy + big, 14);
       break;
     }
   }
@@ -997,7 +1093,7 @@ function FactionPick({ v2, g, me, viewer, io, active, now }: { v2: boolean; g: K
           <strong>{info.name}</strong>
           <span id={`gk-card-${faction}`}>{info.text}</span>
           <ul aria-hidden="true">{[...list.strings.slice(0, 2), ...list.specials.slice(0, 2)].map(e => <li key={e.name}><b>{e.name}</b> {moveKeys(e.input)}</li>)}</ul>
-          <small aria-hidden="true">Fatality „{FATALITIES[faction].name}“</small>
+          <small aria-hidden="true">Fatality {FATALITIES[faction].map(def => `„${def.name}“`).join(" oder ")}</small>
           {picked && <em>Gewählt ✓</em>}
         </button>;
       })}
@@ -1007,7 +1103,7 @@ function FactionPick({ v2, g, me, viewer, io, active, now }: { v2: boolean; g: K
 }
 
 function MovePanel({ v2, faction, onClose }: { v2: boolean; faction: Faction; onClose: () => void }) {
-  const list = (v2 ? V2_MOVE_LIST : MOVE_LIST)[faction], fat = FATALITIES[faction];
+  const list = (v2 ? V2_MOVE_LIST : MOVE_LIST)[faction];
   const row = (e: { input: string; name: string; note: string }) => <li key={e.input}><b>{e.name}</b><kbd>{moveKeys(e.input)}</kbd><span>{e.note}</span></li>;
   return <section className="gk-moves" aria-label={`Kombos der ${FACTION_INFO[faction].name}`}>
     <header><h3>{FACTION_INFO[faction].name}</h3><button type="button" onClick={onClose}>Schließen</button></header>
@@ -1016,7 +1112,7 @@ function MovePanel({ v2, faction, onClose }: { v2: boolean; faction: Faction; on
       <h4>Kombos</h4><ul>{list.strings.map(row)}</ul>
       <h4>Spezial</h4><ul>{list.specials.map(row)}</ul>
       <h4>Fatality</h4>
-      <ul><li><b>{fat.name}</b><kbd>{fat.seq.map(d => DIR_NAMES[d]).join(" · ")} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : "mit mindestens drei Metern Abstand"}, nach FINISH IT!</span></li></ul>
+      <ul>{FATALITIES[faction].map(fat => <li key={fat.id}><b>{fat.name}</b><kbd>{fat.seq.map(d => DIR_NAMES[d]).join(" · ")} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : "mit mindestens drei Metern Abstand"}, nach FINISH IT!</span></li>)}</ul>
       <h4>Allgemein</h4>
       <ul>
         <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
@@ -1029,15 +1125,23 @@ function MovePanel({ v2, faction, onClose }: { v2: boolean; faction: Faction; on
 }
 
 function FinishHint({ v2, me, opp, now }: { v2: boolean; me: Kombatant; opp: Kombatant; now: number }) {
-  const def = fatalityOf(me), arrows = fatalityArrows(def, me.face);
-  const recent = me.hist.filter(e => now - e.at <= GK.historyMs).map(e => e.d);
-  let done = 0;
-  for (let k = Math.min(def.seq.length, recent.length); k > 0; k--) if (def.seq.slice(0, k).every((d, i) => recent[recent.length - k + i] === d)) { done = k; break; }
-  const dist = Math.abs(opp.x - me.x), inRange = dist >= def.min && dist <= def.max, button = finishButton(def.button, v2);
-  return <div className="gk-finish" role="status" aria-label={`Fatality ${def.name}: ${def.seq.map(d => DIR_NAMES[d]).join(", ")}, dann ${button}`}>
-    <b>FINISH IT! · {def.name}</b>
-    <ol>{arrows.map((a, i) => <li key={i} className={i < done ? "is-done" : ""}>{a}</li>)}<li className="gk-finish__key">{button}</li></ol>
-    <span className={inRange ? "is-ok" : ""}>{inRange ? "Abstand passt ✓" : def.range === "nah" ? "Näher heran" : "Mehr Abstand"}</span>
+  const list = fatalitiesOf(me), recent = me.hist.filter(e => now - e.at <= GK.historyMs).map(e => e.d), dist = Math.abs(opp.x - me.x);
+  const entered = (seq: readonly number[]) => {
+    for (let k = Math.min(seq.length, recent.length); k > 0; k--) if (seq.slice(0, k).every((d, i) => recent[recent.length - k + i] === d)) return k;
+    return 0;
+  };
+  // All fatalities of a faction share their range.
+  const { min, max, range } = list[0], inRange = dist >= min && dist <= max;
+  const spoken = list.map(def => `${def.name}: ${def.seq.map(d => DIR_NAMES[d]).join(", ")}, dann ${finishButton(def.button, v2)}`).join(" oder ");
+  return <div className={`gk-finish${list.length > 1 ? " gk-finish--two" : ""}`} role="status" aria-label={`Fatality ${spoken}`}>
+    <b>FINISH IT!{list.length === 1 && ` · ${list[0].name}`}</b>
+    <div className="gk-finish__list">{list.map(def => {
+      const done = entered(def.seq);
+      return <div key={def.id}>{list.length > 1 && <em>{def.name}</em>}
+        <ol>{fatalityArrows(def, me.face).map((a, i) => <li key={i} className={i < done ? "is-done" : ""}>{a}</li>)}<li className="gk-finish__key">{finishButton(def.button, v2)}</li></ol>
+      </div>;
+    })}</div>
+    <span className={inRange ? "is-ok" : ""}>{inRange ? "Abstand passt ✓" : range === "nah" ? "Näher heran" : "Mehr Abstand"}</span>
   </div>;
 }
 
@@ -1085,7 +1189,7 @@ function status(view: MatchState, viewer: string) {
       if (!g.roundWinner) return `Runde ${g.round}: unentschieden`;
       return !me ? `Runde ${g.round} entschieden` : g.roundWinner === viewer ? `Runde ${g.round} geht an dich` : `Runde ${g.round} geht an dein Gegenüber`;
     case "finish": return !me ? "FINISH IT!" : g.winner === viewer ? "FINISH IT! Gib die Fatality ein" : "Du bist benommen …";
-    case "fatality": return `Fatality: ${g.winner ? fatalityOf(g.players[g.winner]).name : ""}`;
+    case "fatality": return `Fatality: ${fatalityOf(g)?.name ?? ""}`;
     case "end": return !g.winner ? "Unentschieden" : !me ? "Kampf entschieden" : g.winner === viewer ? "Du gewinnst den Kampf!" : "Kampf verloren";
   }
 }

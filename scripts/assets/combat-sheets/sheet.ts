@@ -10,7 +10,7 @@ import { codexFile, pilotFile, withFist } from "../../../src/three/combatPilot";
 
 type View = "side" | "mirror" | "angle" | "front";
 /** One row of a sheet: a clip from the pilot pack of `tier` (0 = the existing pack) seen from `view`. */
-type Row = { label: string; tier: 0 | 1 | 2 | 3; clip: string; view: View; phase?: boolean; codex?: boolean };
+type Row = { label: string; tier: 0 | 1 | 2 | 3 | 4; clip: string; view: View; phase?: boolean; codex?: boolean };
 type Sheet = { figure: FigureId; rows: Row[]; times: number[]; labels: string[]; duration: number; size: number; cols: number };
 
 /** Camera directions in XZ as in the pilot stage: the side view sees a figure facing +Z from its left. */

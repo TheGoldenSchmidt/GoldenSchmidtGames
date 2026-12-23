@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { advanceMatch, botMatchInput, createMatch, matchStandings, publicMatch, removeMatchPlayer, setMatchControl } from "../shared/matches/framework";
-import { FATALITIES, fatalityArrows, GK, GK_CMD, goldenKombat, MOVES, type Faction, type KombatGame, type Kombatant } from "../shared/matches/goldenKombat";
+import { FATALITIES, fatalityArrows, fatalityOf, GK, GK_CMD, goldenKombat, MOVES, type Faction, type KombatGame, type Kombatant } from "../shared/matches/goldenKombat";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 import { isPlayableMini, miniPool, NEW_MATCH_IDS, PLAYABLE_MINI_IDS } from "../shared/minigameCatalog";
 import { fixedMini, isTileMode, MINIGAME_DEFAULTS } from "../shared/minigameModes";
@@ -233,6 +233,30 @@ function place(s: KS, x0: number, x1: number) {
   send(u, "p0", {}, { cmd: GK_CMD.super }); run(u, 1600, hold(u));
   assert.equal(me(u).meter, 0);
   assert.equal(me(u, "p1").hp, GK.hp - 10 - 8 - Math.round(12 * .9), "drei Treffer, der letzte skaliert");
+  // Meteorhammer (hoch + Super): springt heran, ein schwerer Überkopfschlag; stehend geblockt oder übersprungen.
+  const meteor = (distance: number, other: Partial<MatchInput> = {}, jumpAt = -1) => {
+    const m = fight("garde", "schatten");
+    place(m, 0, distance); put(m, "p0", { meter: GK.meterMax });
+    send(m, "p0", { y: -1, hb: true }, { cmd: GK_CMD.super });
+    const start = m.time; let top = 0, jumped = false;
+    run(m, 1600, () => {
+      if (!jumped && jumpAt >= 0 && m.time - start >= jumpAt) { jumped = true; send(m, "p1", {}, { cmd: GK_CMD.jump }); } else send(m, "p1", other);
+      send(m, "p0"); top = Math.max(top, me(m).y);
+      if (m.time - start === 700) assert.equal(me(m).act, "gMeteor");
+    });
+    assert.ok(top > .8 && top < 1.2, `Sprunghöhe ${top}`); assert.equal(me(m).act, ""); assert.ok(me(m).ground); assert.ok(me(m).meter < 5);
+    return m;
+  };
+  assert.equal(me(meteor(2.4), "p1").hp, GK.hp - 28, "voller Treffer");
+  assert.equal(me(meteor(2.4, { ha: true }), "p1").hp, GK.hp - 7, "stehend geblockt");
+  assert.equal(me(meteor(2.4, { ha: true, y: 1 }), "p1").hp, GK.hp - 28, "geduckte Deckung hilft nicht");
+  assert.equal(me(meteor(2.4, {}, 550), "p1").hp, GK.hp, "übersprungen");
+  assert.equal(me(meteor(6), "p1").hp, GK.hp, "zu weit weg");
+  // Der Klan hat nur einen Super.
+  const twice = fight("schatten", "garde");
+  place(twice, -1.5, 1.5); put(twice, "p0", { meter: GK.meterMax });
+  send(twice, "p0", { y: -1, hb: true }, { cmd: GK_CMD.super }); tick(twice);
+  assert.equal(me(twice).act, "sSuper");
   // Ausbrecher.
   const b = fight("schatten", "garde");
   place(b, -.6, .6); put(b, "p1", { meter: 60 });
@@ -307,23 +331,35 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
 
 // Fatality: richtige Eingabe im richtigen Abstand; sonst beendet ein normaler Treffer den Kampf.
 {
-  assert.deepEqual(fatalityArrows(FATALITIES.garde, 1), ["→", "→", "↓"]);
-  assert.deepEqual(fatalityArrows(FATALITIES.schatten, -1), ["→", "↓", "→"]);
+  const [statue, nail] = FATALITIES.garde, [maw] = FATALITIES.schatten;
+  assert.deepEqual(fatalityArrows(statue, 1), ["→", "→", "↓"]);
+  assert.deepEqual(fatalityArrows(nail, 1), ["↓", "→", "↓"]);
+  assert.deepEqual(fatalityArrows(maw, -1), ["→", "↓", "→"]);
   const s = finishIt("garde", 1.4);
-  enter(s, FATALITIES.garde.seq, FATALITIES.garde.button);
+  assert.equal(fatalityOf(s.game), undefined);
+  enter(s, statue.seq, statue.button);
   assert.equal(s.game.phase, "fatality"); assert.equal(s.game.finisher, "fatality"); assert.ok(me(s).fatality);
+  assert.equal(fatalityOf(s.game), statue);
   assert.equal(me(s, "p1").stun, "fatal");
   run(s, GK.fatalityMs + GK.endMs + 200, hold(s));
   assert.ok(s.done);
   const top = matchStandings(s)[0];
   assert.equal(top.id, "p0"); assert.match(top.detail ?? "", /Fatality/); assert.equal(top.score, 2);
+  // Die zweite der Garde: eigene Folge, gleiche Taste. Ein älterer Stand ohne Kennung zeigt die erste.
+  const hammer = finishIt("garde", 1.4);
+  enter(hammer, nail.seq, nail.button);
+  assert.equal(hammer.game.phase, "fatality"); assert.equal(hammer.game.fatality, "nagel"); assert.equal(fatalityOf(hammer.game), nail);
+  assert.equal(fatalityOf({ ...hammer.game, fatality: undefined }), statue);
+  const away = finishIt("garde", 2.4);
+  enter(away, nail.seq, nail.button);
+  assert.notEqual(away.game.finisher, "fatality");
   // Schattenklan aus der Ferne.
   const far = finishIt("schatten", 3.6);
-  enter(far, FATALITIES.schatten.seq, FATALITIES.schatten.button);
-  assert.equal(far.game.finisher, "fatality");
+  enter(far, maw.seq, maw.button);
+  assert.equal(far.game.finisher, "fatality"); assert.equal(fatalityOf(far.game), maw);
   // Falscher Abstand: der Tritt ist ein normaler Treffer.
   const near = finishIt("schatten", .8);
-  enter(near, FATALITIES.schatten.seq, FATALITIES.schatten.button);
+  enter(near, maw.seq, maw.button);
   assert.equal(near.game.finisher, "hit"); assert.equal(near.game.phase, "end");
   // Falsche Folge.
   const wrong = finishIt("garde", 1.4);
@@ -354,17 +390,20 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
 
 // Bots: komplette Partien enden rechtzeitig, deterministisch und nach JSON-Neustart identisch.
 {
+  let seen = new Set<string>();
   const play = (ids: [string, string], seed: number, restartAt?: number) => {
+    seen = new Set();
     let s = createMatch("goldenkombat", [{ id: ids[0], style: 0, bot: true }, { id: ids[1], style: 1, bot: true }], seed) as KS;
     const seq: Record<string, number> = {};
     while (!s.done && s.time < goldenKombat.meta.seconds * 1000) {
       for (const id of ids) setMatchControl(s, id, botMatchInput(s, id), seq[id] = (seq[id] ?? 0) + 1, s.time);
       advanceMatch(s, s.time + 50);
+      for (const id of ids) seen.add(s.game.players[id].act);
       if (restartAt !== undefined && s.time === restartAt) s = JSON.parse(JSON.stringify(s));
     }
     return s;
   };
-  let fatalities = 0;
+  let fatalities = 0, meteors = 0;
   const winners = new Set<string>();
   for (let i = 0; i < 8; i++) {
     const ids: [string, string] = [`bot-a${i}`, `bot-b${i}`];
@@ -373,12 +412,14 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
     assert.ok(s.game.winner, "Bots spielen bis zur Entscheidung");
     winners.add(s.game.players[s.game.winner!].faction);
     if (s.game.finisher === "fatality") fatalities++;
+    meteors += seen.has("gMeteor") ? 1 : 0;
     if (i < 2) {
       const again = play(ids, 100 + i, 30000);
       assert.deepEqual(again.game, s.game, "Neustart aus JSON setzt exakt fort");
     }
   }
   assert.ok(fatalities >= 2, `Bots zeigen Fatalities (${fatalities})`);
+  assert.ok(meteors >= 1, "Bots schlagen auch mit dem Meteorhammer zu");
   assert.equal(winners.size, 2, "beide Fraktionen gewinnen");
 }
 

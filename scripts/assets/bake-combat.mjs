@@ -17,7 +17,7 @@ const load = path => new GLTFLoader().parseAsync(Uint8Array.from(readFileSync(pa
  */
 async function groundBodies(files) {
   return Promise.all(files.map(async file => {
-    const { scene } = await load(`public/models/${file}`), meshes = [];
+    const { scene } = typeof file === "string" ? await load(`public/models/${file}`) : file, meshes = [];
     scene.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
     return { scene, meshes, mixer: new T.AnimationMixer(scene) };
   }));
@@ -55,13 +55,14 @@ function ground(root, isKit, clips, bodies, entries) {
   }
 }
 
-export async function bakeCombat(root, isKit, entries, fist) {
+/** `bodies`: loaded models (or files) the floor contact is measured on; default are the bodies the shared packs are made for. */
+export async function bakeCombat(root, isKit, entries, fist, bodies = isKit ? ["body_m.glb", "body_f.glb"] : ["max_hornhelm.glb"]) {
   const clips = entries.map(entry => {
     if (entry.keep) return poseLibrary(root, { [entry.id]: combatPoses[entry.keep] }, isKit)[0];
     const { duration, sample } = timeline(entry.keys, { loop: entry.loop, lag: entry.lag });
     return bakePoses(root, entry.id, duration, sample, { kit: isKit, fps: FPS });
   });
-  if (entries.some(e => e.ground)) ground(root, isKit, clips, await groundBodies(isKit ? ["body_m.glb", "body_f.glb"] : ["max_hornhelm.glb"]), entries);
+  if (entries.some(e => e.ground)) ground(root, isKit, clips, await groundBodies(bodies), entries);
   if (isKit) closeFists(clips.filter(c => !entries.find(e => e.id === c.name).openHands), fist);
   for (const clip of clips) if (!clip.validate() || clip.tracks.some(t => !t.values.every(Number.isFinite))) throw new Error(`Ungültiger Clip ${clip.name}`);
   return clips;

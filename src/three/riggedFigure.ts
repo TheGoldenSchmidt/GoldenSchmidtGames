@@ -4,6 +4,8 @@ import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "t
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ADMIN_CHARACTERS, isAdminCharacter, isRiggedCharacter, RIGGED_CHARACTERS, type RiggedCharacterId } from "../../shared/characters";
+import { Body as SolidBody, solveTrack, type SolvedTrack } from "./bodySolver";
+import { clothChains } from "./clothChains";
 import { clothing, clothSurface, type Garment } from "./garments";
 
 /**
@@ -54,9 +56,10 @@ interface Built { kind: "robot" | "monster" }
  * Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png,
  * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares,
  * `rig` describes an own rig in one line; `parts` names pieces taken from elsewhere, with their licence.
- * `textured`: its own materials and textures inside the file (no palette).
+ * `textured`: its own materials and textures inside the file (no palette). `tint`: its material of that name
+ * takes the player colour.
  */
-interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string; textured?: boolean }
+interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string; textured?: boolean; tint?: boolean }
 type Spec = Human | Built | Own;
 
 export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
@@ -84,23 +87,35 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
   rig_sonnenschmied: { kind: "own", textured: true, file: "TheGoldenSchmidt_Sonnenschmied_Mobile", source: "scripts/assets/build-sonnenschmied.mjs", by: "Codex", rig: "Max-Rig mit zwei Tuch- und zwei Augenknochen", parts: "Körper und Kopf nach Quaternius (CC0)" }
 };
 /**
- * Design variants for comparison, shown in the developer gallery. The Max variants are not selectable:
- * the games never load their files and show a base human instead. The Hot Mili is selectable by
- * admins only (`ADMIN_CHARACTERS` in shared/characters.ts); the games load her file when she is chosen.
+ * Design variants for comparison, shown in the developer gallery. Those in `ADMIN_CHARACTERS`
+ * (shared/characters.ts) admins may choose in games, which load their files then; of the others
+ * the games never load a file and show a base human instead.
  * Files in models/lab/, not precached.
  */
 export const LAB_FIGURES = [
+  ...ADMIN_CHARACTERS.filter(c => c.id !== "lab_mili"),
+  { id: "lab_lil_forge", name: "Lil Schmidt (Claude)" },
   { id: "lab_max_claude", name: "Wikinger Max (Claude)" },
   { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" },
-  ...ADMIN_CHARACTERS
+  ...ADMIN_CHARACTERS.filter(c => c.id === "lab_mili")
 ] as const;
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
-/** Design variants only admins see, in the gallery (developers do not) and in the figure choice. */
-export const ADMIN_ONLY: readonly LabFigureId[] = ADMIN_CHARACTERS.map(c => c.id);
+/** Figures of the forge (scripts/assets/forge): modelled in Python with Blender, painted from baked maps, on Max' skeleton. */
+export const FORGE_FIGURES: readonly LabFigureId[] = ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus"];
+/** Design variants only admins see in the gallery (developers do not). Whom admins may choose in games: `ADMIN_CHARACTERS`. */
+export const ADMIN_ONLY: readonly LabFigureId[] = ["lab_mili"];
+const FORGE_HEAD = "Kopf nach Universal Base Characters von Quaternius (CC0), umgeformt; Körper, Kleidung und Texturen eigene Formen";
 export const FIGURE_SPECS: Record<FigureId, Spec> = {
   ...RIGGED_SPECS,
+  // The forge figures stand on Max' skeleton, so all clips for it fit; a cape hangs on bone chains of its own (`clothChains`).
+  lab_schmidt_forge: { kind: "own", file: "lab/schmidt_forge", source: "scripts/assets/forge/schmidt.py", by: "Claude", textured: true,
+    rig: "Skelett von Wikinger Max plus Schulterplatte und zwölf Umhangknochen", parts: FORGE_HEAD },
+  lab_max_forge: { kind: "own", file: "lab/wikinger_forge", source: "scripts/assets/forge/wikinger.py", by: "Claude", textured: true, skeleton: "Wikinger Max", parts: FORGE_HEAD },
+  lab_lil_forge: { kind: "own", file: "lab/lil_forge", source: "scripts/assets/forge/lil.py", by: "Claude", textured: true, tint: true, skeleton: "Wikinger Max", parts: FORGE_HEAD },
+  lab_kroesus: { kind: "own", file: "lab/kroesus", source: "scripts/assets/forge/kroesus.py", by: "Claude", textured: true,
+    rig: "Skelett von Wikinger Max plus Schulterplatte und zwölf Umhangknochen", parts: FORGE_HEAD },
   // Viking Max modelled independently from the photo by Claude, on the rig of rig_max (same clips).
   lab_max_claude: { kind: "own", file: "lab/max_claude", source: "scripts/assets/build-max-claude.mjs", by: "Claude", skeleton: "Wikinger Max" },
   // The same, but with the head of Quaternius' base character, reshaped and repainted after the photos.
@@ -144,6 +159,8 @@ export const ownShotClip = (id: FigureId, state: OneShot) =>
 export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe"];
 /** The rigged character a player shows: the chosen one, or a base human by slot. */
 export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => isRiggedCharacter(chosen) ? chosen : BASE_HUMANS[((slot % BASE_HUMANS.length) + BASE_HUMANS.length) % BASE_HUMANS.length];
+/** The figure a game with skeletons shows: as `riggedIdFor`, plus the drafts admins may choose. */
+export const playedIdFor = (chosen: unknown, slot: number): FigureId => isAdminCharacter(chosen) ? chosen : riggedIdFor(chosen, slot);
 const HAIRS = ["simpleparted", "buns", "buzzed", "long", "buzzedfemale", "beard"] as const;
 
 /** A loaded own model; `textured` keeps the materials of its file. */
@@ -294,6 +311,12 @@ export interface RiggedFigure {
   stopShot(): void;
   /** Optionally sample the active external clip at a normalized phase of the game action. */
   update(dt: number, phase?: number): void;
+  /** Keeps arms and legs of previewed clips out of the own body from now on (bodySolver.ts); measures the body the first time. */
+  setSolid(on: boolean): SolidBody | undefined;
+  /** The parts of `update`, for scenes that solve several figures together: the clip's pose, the limbs out of the body, then everything that hangs on it. */
+  pose(dt: number, phase?: number): void;
+  free(): void;
+  settle(dt: number): void;
   /** Shows the chosen looks of an own model that brings some (`looksOf`); others ignore it. */
   setLook(choice: LookChoice): void;
   dispose(): void;
@@ -486,7 +509,13 @@ function outline(mesh: T.SkinnedMesh, width: number, wide?: Outfit) {
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { gWide, gaOn });
     shader.vertexShader = (garments ? "attribute vec4 _ga;\nuniform vec4 gWide;\nuniform vec4 gaOn;\n" : "") + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-      transformed += normalize(objectNormal) * (${width.toFixed(4)}${garments ? " + dot(_ga * gaOn, gWide)" : ""});`);
+      // Basic materials only have \`objectNormal\` with bones; a part cut off the body (severedHead.ts) has none.
+      #ifdef USE_SKINNING
+        vec3 outward = objectNormal;
+      #else
+        vec3 outward = normal;
+      #endif
+      transformed += normalize(outward) * (${width.toFixed(4)}${garments ? " + dot(_ga * gaOn, gWide)" : ""});`);
   };
   material.customProgramCacheKey = () => `rigged-outline-${garments}-${width}`;
   hull.material = material; hull.castShadow = false; hull.frustumCulled = false;
@@ -800,8 +829,8 @@ function buildParts(kit: CharacterKit, kind: Built["kind"], player: number, mate
   return { model, pelvis };
 }
 
-/** Own model: a copy of the loaded scene with the shared palette materials (fixed colours), or the file's own ones (`textured`); `face` sets its expression. */
-function buildOwn(own: OwnModel, spec: Own) {
+/** Own model: a copy of the loaded scene with the shared palette materials (fixed colours), or the file's own ones (`textured`, with a material `tint` in the player colour); `face` sets its expression. */
+function buildOwn(own: OwnModel, spec: Own, color: number, materials: T.Material[]) {
   const model = cloneSkinned(own.scene) as T.Object3D;
   // SkeletonUtils clones a skeleton for each mesh. Parts using the same skin can upload
   // one bone texture per character. Separate instances still have independent poses.
@@ -813,6 +842,10 @@ function buildOwn(own: OwnModel, spec: Own) {
       const skin = mesh.skeleton, shared = skins.get(skin.boneInverses);
       if (shared && shared.bones.length === skin.bones.length && shared.bones.every((b, i) => b === skin.bones[i])) mesh.skeleton = shared;
       else skins.set(skin.boneInverses, skin);
+    }
+    if (spec.tint && (mesh.material as T.Material).name === "tint") {
+      const material = (mesh.material as T.MeshStandardMaterial).clone();
+      material.color.set(color); materials.push(material); mesh.material = material;
     }
     if (!own.textured) mesh.material = own.materials[(mesh.material as T.Material).name] ?? own.materials.fabric;
     mesh.castShadow = true; mesh.frustumCulled = false;
@@ -883,7 +916,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
   if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = FIGURE_SPECS[id]; }
   const group = new T.Group(), materials: T.Material[] = [], textures: T.Texture[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
-  const { model, pelvis } = own ? buildOwn(own, spec as Own) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
+  const { model, pelvis } = own ? buildOwn(own, spec as Own, color, materials) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
   mergeStatic(model);
   group.add(model); group.userData.characterId = id;
   // Own models with looks start with the first of each.
@@ -901,7 +934,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   // Game state → action: by name, for own models via their nearest clip; what is missing stands.
   const loopAction = (state: LoopState) => actions.get(mapped ? ownLoopClip(id, state) : state) ?? actions.get("idle")!;
   const shotAction = (name: OneShot) => actions.get(mapped ? ownShotClip(id, name) ?? STAND.clip : name) ?? (own ? actions.get(STAND.clip) : undefined);
-  let previewClip: T.AnimationClip | undefined;
+  let previewClip: T.AnimationClip | undefined, body: SolidBody | undefined, measured: SolidBody | undefined, solved: SolvedTrack | undefined;
   let loop: LoopState = "idle", shot: T.AnimationAction | undefined;
   // The running state (one-shot before loop), for tests and data attributes.
   const mark = (name?: OneShot) => { group.userData.animation = name ?? loop; };
@@ -918,7 +951,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   if (measure !== loopAction("idle")) { measure.stop(); mixer.uncacheAction(measure.getClip()); }
   loopAction("idle").play(); mark();
   // Breasts swing along (decoration: rigid with reduced motion, the body animation stays); helper bones follow always.
-  const springs = reducedMotion() ? undefined : breastSprings(model), follow = followers(model);
+  const springs = reducedMotion() ? undefined : breastSprings(model), follow = followers(model), cloth = clothChains(model, { calm: reducedMotion() });
 
   const fadeTo = (next: T.AnimationAction, from?: T.AnimationAction) => { next.reset().setEffectiveWeight(1).fadeIn(FADE).play(); if (from && from !== next) from.fadeOut(FADE); };
   mixer.addEventListener("finished", event => {
@@ -929,6 +962,7 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
     group, height,
     // The gallery and platform fighter drive the same external clips.
     preview(clip) {
+      body?.restore(); solved = undefined;
       mixer.stopAllAction();
       if (previewClip) mixer.uncacheAction(previewClip);
       previewClip = !own && Math.abs(pelvis - 1) >= 1e-3 ? scaleHips(clip, pelvis) : clip;
@@ -965,17 +999,34 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
       fadeTo(loopAction(loop), ended); mark();
     },
     // Body animations explain actions (running, being hit), so they also run with reduced motion.
-    update(dt, phase) {
+    update(dt, phase) { this.pose(dt, phase); this.free(); this.settle(dt); },
+    free() {
+      if (!body || !previewClip) return;
+      const clip = previewClip, action = mixer.clipAction(clip), now = action.time;
+      if (!solved) { solved = solveTrack([body], clip.duration, loops(clip), t => { action.time = Math.min(t, clip.duration - 1e-4); mixer.update(0); }); action.time = now; mixer.update(0); }
+      solved.apply(now);
+    },
+    pose(dt, phase) {
+      // The solver's turns come off first: the mixer writes only what the clip changes.
+      body?.restore();
       if (previewClip && phase !== undefined) {
         mixer.clipAction(previewClip).time = phase * previewClip.duration;
         mixer.update(0);
       } else mixer.update(dt);
-      follow?.(); springs?.(dt);
+    },
+    settle(dt) { follow?.(); springs?.(dt); cloth?.(dt); },
+    setSolid(on) {
+      body?.restore();
+      body = on ? measured ??= SolidBody.of(group, height) : undefined; if (!on) solved = undefined;
+      return body;
     },
     setLook(choice) { look?.(choice); },
     dispose() { mixer.stopAllAction(); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); }
   };
 }
+
+/** A clip that ends where it starts runs in circles. */
+const loops = (clip: T.AnimationClip) => clip.tracks.every(t => { const n = t.getValueSize(), v = t.values; for (let i = 0; i < n; i++) if (Math.abs(v[i] - v[v.length - n + i]) > 1e-3) return false; return true; });
 
 /** Names for tests and data attributes. */
 export const riggedName = (id: RiggedCharacterId) => RIGGED_CHARACTERS.find(c => c.id === id)?.name ?? id;

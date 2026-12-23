@@ -60,6 +60,12 @@
 .gk-finish li.is-done { background:#ffd777; box-shadow:0 0 0 2px #fff8ea; }
 .gk-finish li.gk-finish__key { font-size:.72rem; background:#dcaefc; }
 .gk-finish .is-ok { color:#ffd777; }
+/* Zwei Fatalitys zur Wahl: je Zeile Name und Eingabe, untereinander ausgerichtet. */
+.gk-finish--two { border-radius:20px; }
+.gk-finish--two .gk-finish__list { display:grid; gap:4px; }
+.gk-finish--two .gk-finish__list > div { display:grid; grid-template-columns:minmax(8.2em, 1fr) auto; align-items:center; gap:8px; }
+.gk-finish em { font:400 .88rem var(--iw-font-display); }
+.gk-finish--two li { min-width:26px; height:26px; }
 
 /* Fraktionswahl: zwei gleichrangige Tafeln, Gold und Amethyst. */
 .gk-pick { position:absolute; z-index:3; top:calc(var(--match-top) + 6px); left:var(--gk-l); right:var(--gk-r); bottom:var(--gk-b); display:grid; grid-template-rows:auto minmax(0, 1fr) auto; gap:8px;

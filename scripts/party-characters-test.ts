@@ -4,8 +4,8 @@ import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { ADMIN_CHARACTERS, CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterEntry, characterId, characterName, characterPortrait, isAdminCharacter, isCharacterId, isRiggedCharacter, isSelectableCharacter, randomCharacter, savedCharacter, selectableCharacters } from "../shared/characters";
-import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
-import { ANIMATION_STYLES } from "../src/three/animationStyles";
+import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, FORGE_FIGURES, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
+import { ANIMATION_STYLES, MILI_PACK } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { checkCombatAnimations } from "./combat-animations-test";
@@ -13,6 +13,10 @@ import { checkUnityCombatClips } from "./unity-combat-clips-test";
 import { checkCombatPilot } from "./combat-pilot-test";
 import { checkCombatPilot2 } from "./combat-pilot2-test";
 import { checkCombatPilot3 } from "./combat-pilot3-test";
+import { checkCombatPilot4 } from "./combat-pilot4-test";
+import { checkCombatPilot5 } from "./combat-pilot5-test";
+import { checkMiliFight } from "./mili-fight-test";
+import { checkCombatSolid } from "./combat-solid-test";
 import { checkSonnenschmied } from "./sonnenschmied-test";
 import { access } from "node:fs/promises";
 import { getFigure,preloadFigures } from "../src/figures/catalog";
@@ -44,29 +48,35 @@ assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,26,"Namen sind eindeuti
 // Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen einen Menschen je Farbplatz.
 assert.equal(riggedIdFor("rig_bolt",3),"rig_bolt");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_amara");assert.equal(riggedIdFor(undefined,7),"rig_amara");
 
-// Entwürfe: in der Galerie. Die Max-Entwürfe sind nicht wählbar (im Spiel ein Basismensch, nicht in Unity); The Hot
-// Mili wählen nur Admins (ADMIN_CHARACTERS), Spiele laden dann ihre Datei, Unity dieselbe Datei zur Laufzeit
-// (LabFigures.cs, nicht im Build). Nicht im allgemeinen Register.
+// Entwürfe: in der Galerie. Admins wählen einige davon auch im Spiel (ADMIN_CHARACTERS: The Hot Mili und die Schmiede-
+// Figuren), Spiele laden dann ihre Datei, Unity dieselbe Datei zur Laufzeit (LabFigures.cs, nicht im Build). Die
+// übrigen sind nicht wählbar (im Spiel ein Basismensch, nicht in Unity). Nicht im allgemeinen Register.
+const PLAYED_DRAFTS=["lab_mili","lab_schmidt_forge","lab_max_forge","lab_kroesus"];
 const figureJs=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8");
 const labUnity=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/LabFigures.cs`,import.meta.url),"utf8");
 for(const {id} of LAB_FIGURES){
-  const admin=(ADMIN_ONLY as readonly string[]).includes(id);
+  const admin=PLAYED_DRAFTS.includes(id);
   assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isRiggedCharacter(id)&&!ALL_CHARACTERS.some(c=>c.id===id),`${id}: nicht im allgemeinen Register`);
   assert.equal(isCharacterId(id),admin,`${id}: ${admin?"für Admins wählbar":"nicht wählbar"}`);
-  assert.equal(isSelectableCharacter(id,true),admin,`${id}: Admins wählen nur The Hot Mili`);assert.equal(isSelectableCharacter(id,false),false,`${id}: nicht für Spieler und Entwickler`);
+  assert.equal(isSelectableCharacter(id,true),admin,`${id}: Wahl der Admins`);assert.equal(isSelectableCharacter(id,false),false,`${id}: nicht für Spieler und Entwickler`);
   assert.equal(riggedIdFor(id,1),"rig_amara",`${id}: Skelettwahl ohne Entwurf bleibt ein Basismensch`);
   await access(new URL(`../public/characters/lab/${id}.png`,import.meta.url));
   const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
   assert.ok(!figureJs.includes(id),`${id}: kein Prefab in Unity`);
-  const unity=labUnity.match(new RegExp(`new Spec \\{ id = "${id}", file = "([^"]+)" \\}`));
+  const unity=labUnity.match(new RegExp(`new Spec \\{ id = "${id}", file = "([^"]+)"(?:, rig = "([a-z_]+)")?(?:, fight = "([^"]+)")? \\}`));
   assert.equal(!!unity,admin,`${id}: ${admin?"Unity lädt die Datei der App":"nicht in Unity"}`);
-  if(unity)assert.equal(unity[1],spec.file,`${id}: Unity lädt dieselbe Datei wie die App`);
+  if(unity){
+    assert.equal(unity[1],spec.file,`${id}: Unity lädt dieselbe Datei wie die App`);
+    // Kampfclips: über das Max-Skelett aus dem Build oder aus einer eigenen Datei der App.
+    assert.equal(unity[2],id==="lab_mili"?undefined:"rig_max",`${id}: Zustände in Unity`);
+    assert.equal(unity[3]&&`${unity[3]}.glb`,id==="lab_mili"?MILI_PACK:undefined,`${id}: eigene Kampfclips in Unity`);
+  }
 }
 assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
-// The Hot Mili sehen nur Admins: Galerie (ADMIN_ONLY) und Figurenwahl (ADMIN_CHARACTERS), mit Porträt aus
+// The Hot Mili sehen auch in der Galerie nur Admins (ADMIN_ONLY). Figurenwahl (ADMIN_CHARACTERS) mit Porträt aus
 // characters/lab/. Bots, Zufallswahl und Ersatzfiguren nehmen sie nie.
 assert.deepEqual(ADMIN_ONLY,["lab_mili"]);assert.equal(characterName("lab_mili"),"The Hot Mili");assert.ok(ADMIN_ONLY.every(isLabFigure));
-assert.deepEqual(ADMIN_CHARACTERS.map(c=>c.id),ADMIN_ONLY);
+assert.deepEqual(ADMIN_CHARACTERS.map(c=>c.id),PLAYED_DRAFTS);
 for(const entry of ADMIN_CHARACTERS){
   assert.ok(isAdminCharacter(entry.id)&&!isAdminCharacter("rig_max"));
   assert.equal(LAB_FIGURES.find(f=>f.id===entry.id)?.name,entry.name,`${entry.id}: Galerie und Figurenwahl mit demselben Namen`);
@@ -114,8 +124,8 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   }
   const clips=new Map(gltf.animations.map(c=>[c.name,c]));
   for(const clip of [...Object.values(OWN_LOOPS).map(l=>l.clip),...Object.entries(OWN_SHOTS).filter(([shot])=>shot!=="taunt").map(([,clip])=>clip),"idle","run","jump","punch"])assert.ok(clips.has(clip!),`${id}: Clip ${clip}`);
-  // Hintern zeigen bringt nur der Stil Claude mit; mit den Clips des Modells (Codex) steht Max dafür. Milis eigene Clips sind Claudes.
-  const claudeOwn=id==="lab_mili",breasts=id==="lab_mili";
+  // Hintern zeigen bringt nur der Stil Claude mit; mit den Clips des Modells (Codex) steht Max dafür. Milis eigene Clips und die der Schmiede-Figuren sind Claudes.
+  const forge=(FORGE_FIGURES as readonly string[]).includes(id),caped=forge&&!spec.skeleton,claudeOwn=id==="lab_mili"||forge,breasts=id==="lab_mili";
   assert.equal(clips.has("taunt"),claudeOwn,`${id}: taunt-Clip nur bei Claudes eigenen Clips`);
   // Unity: dieselbe Figur mit einem Material (Kontur als zweites Material), Prefab und Zulassung in Figure.Spawn.
   const unity=`../unity/GoldenSchmidtUnity/Assets/GSG`;
@@ -133,7 +143,9 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   for(const [state,{clip}] of Object.entries(OWN_LOOPS))assert.equal(clip,state==="jog"||state==="sprint"?"run":state==="air"?"air":"idle",`${id}: ${state}`);
   assert.deepEqual(Object.keys(OWN_SHOTS).sort(),["jump","jumpStart","land","punch","taunt"]);
   const materials=new Set<string>();gltf.scene.traverse(o=>{if(o instanceof T.Mesh)materials.add((o.material as T.Material).name);});
-  if(spec.textured)assert.ok(materials.size>5&&![...materials].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
+  // Schmiede-Figuren: eine gebackene Textur für alles, dazu Glas (Brille) und, wo die Spielerfarbe wirkt, "tint".
+  if(forge)assert.deepEqual([...materials].filter(n=>n!=="glass").sort(),["main",...(spec.tint?["tint"]:[])],`${id}: Materialien`);
+  else if(spec.textured)assert.ok(materials.size>5&&![...materials].some(n=>["fabric","hardware"].includes(n)),`${id}: eigene Materialien bleiben`);
   else assert.deepEqual([...materials].sort(),["fabric","hardware"],`${id}: Materialien`);
   // Handytauglich: höchstens 45 000 sichtbare Dreiecke, bei Aussehen, das Netze ein- und ausblendet, in jeder Zusammenstellung.
   // Gemalte Texturen (Gesichter der Entwürfe) weich gefiltert, Farbpaletten scharf.
@@ -151,12 +163,17 @@ for(const [id,spec] of Object.entries(FIGURE_SPECS)){
   // Prototyp-Skelett: Bodenknochen als erstes Gelenk, drei Rückenknochen (Hals und Schultern am oberen), Daumen und Fingergruppe mit Gewichten.
   const skinned:T.SkinnedMesh[]=[];gltf.scene.traverse(o=>{if((o as T.SkinnedMesh).isSkinnedMesh)skinned.push(o as T.SkinnedMesh);});
   const joints=skinned[0].skeleton.bones,parentOf=(name:string)=>joints.find(b=>b.name===name)?.parent?.name;
-  assert.equal(joints[0].name,"Root",`${id}: Bodenknochen zuerst`);assert.equal(joints.length,breasts?31:27,`${id}: ${breasts?31:27} Knochen`);
+  assert.equal(joints[0].name,"Root",`${id}: Bodenknochen zuerst`);const count=breasts?31:caped?40:27;assert.equal(joints.length,count,`${id}: ${count} Knochen`);
   // Entwürfe auf Max' Skelett: dieselben Knochen an denselben Eltern, damit seine Clips und Stile passen (sie binden per Name).
   // Mili: dasselbe Prototyp-Skelett plus zwei Brustknochen am oberen Rückenknochen und zwei Pobacken an der Hüfte, die zwei
   // Drittel der Oberschenkeldrehung mitgehen (eigene Ruhelage, daher eigene Clips).
   const tree=joints.map(b=>`${b.name==="Root"?"-":parentOf(b.name)}>${b.name}`).sort();
   if(id==="rig_max")maxBones.push(...tree);else if(spec.skeleton)assert.deepEqual(tree,maxBones,`${id}: Skelett von Wikinger Max`);
+  // Mit Umhang: dasselbe Skelett plus Schulterplatte und vier Ketten zu drei Knochen am oberen Rückenknochen (clothChains).
+  else if(caped){
+    const extra=/>(PauldronR|Cape\d+)$/;
+    assert.deepEqual(tree.filter(b=>!extra.test(b)),maxBones,`${id}: Skelett von Wikinger Max`);assert.equal(tree.filter(b=>extra.test(b)).length,13,`${id}: Schulterplatte und Umhang`);
+  }
   else if(breasts){
     assert.deepEqual(tree.filter(b=>!/>(Breast|Glute)[LR]$/.test(b)),maxBones,`${id}: Prototyp-Skelett`);
     for(const side of ["L","R"]){
@@ -399,6 +416,10 @@ await checkUnityCombatClips();
 await checkCombatPilot();
 await checkCombatPilot2();
 await checkCombatPilot3();
+await checkCombatPilot4();
+await checkCombatPilot5();
+await checkMiliFight();
+await checkCombatSolid();
 console.log(`Figuren: ${CHARACTERS.length} Modelle, Hierarchien, Größen, Animationen und Varianten geprüft.`);
 
 // Clips whose last keyframe is non-neutral still blend back without snapping.

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { CHARACTERS } from "../../shared/characters";
+import { ADMIN_CHARACTERS, CHARACTERS } from "../../shared/characters";
 import { loginTestOwner } from "./account-session";
 import { matchStarted, onlineSession } from "./party-session";
 import { selectEntryCharacter } from "./select-entry-character";
@@ -34,14 +34,14 @@ test("Admins wählen The Hot Mili: Proberaum, Figurenwahl, Vorschau und Lobby", 
   await selectEntryCharacter(page, "The Hot Mili");
   await page.getByRole("button", { name: "Neuen Raum erstellen" }).tap();
 
-  // Lobby: the draft behind all approved figures, portrait from characters/lab/.
+  // Lobby: the drafts behind all approved figures, portrait from characters/lab/.
   const summary = page.locator(".room summary").filter({ hasText: "Deine Spielfigur" });
   await expect(summary).toContainText("The Hot Mili");
   await expect(page.locator(".player-row").first()).toContainText("The Hot Mili");
   await summary.click();
   const grid = page.getByRole("group", { name: "Deine Spielfigur", exact: true });
-  await expect(grid.getByRole("button")).toHaveCount(CHARACTERS.length + 1);
-  await expect(grid.getByRole("button").last()).toHaveText("The Hot Mili");
+  await expect(grid.getByRole("button")).toHaveCount(CHARACTERS.length + ADMIN_CHARACTERS.length);
+  await expect(grid.getByRole("button").nth(CHARACTERS.length)).toHaveText("The Hot Mili");
   expect(await grid.locator(`img[src="/characters/lab/lab_mili.png"]`).evaluate((img: HTMLImageElement) => img.complete ? img.naturalWidth : -1), "Porträt").toBeGreaterThan(0);
 
   // The shared preview loads her model.
@@ -76,6 +76,59 @@ test("Mitspieler ohne Admin-Rolle sehen The Hot Mili im Spiel", async ({ page },
   } finally { session.close(); }
 });
 
+test("Super Schulterkampf mit The Hot Mili und Krösus: eigene Kampfclips, Schläge auf beiden Seiten", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(120000);
+  const errors: string[] = [], packs = new Set<string>();
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
+  page.on("request", r => { if (/fight/.test(r.url()) && r.url().endsWith(".glb")) packs.add(r.url().split("/").pop()!); });
+  const session = await onlineSession(page, false, ["lab_mili", "lab_kroesus"], false, "free-minigame", { miniId: "schulterkampf" });
+  try {
+    await page.getByRole("group", { name: "Variante" }).getByRole("button", { name: /Web/ }).tap();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
+    const world = page.locator(".match-game--schulterkampf .match-world");
+    await expect(world).toHaveAttribute("data-fight-clip", "fightIdle", { timeout: 60000 });
+    // Her pack beside the one of the Max skeleton; the base humans' pack stays out.
+    expect([...packs].some(f => f === "mili.fight.glb") && [...packs].some(f => f.startsWith("max_fight")), [...packs].join()).toBe(true);
+    await page.screenshot({ path: info.outputPath("schulterkampf-haltung.png") });
+    const attack = page.getByRole("button", { name: "Angriff", exact: true });
+    await attack.tap();
+    await expect(world).toHaveAttribute("data-fight-clip", "punch");
+    await page.screenshot({ path: info.outputPath("schulterkampf-funkenschlag.png") });
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
+test("Super Schulterkampf mit Glubschi: breite Figuren laden ihre Arm- und Beinspuren", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(120000);
+  const errors: string[] = [], packs = new Set<string>();
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
+  page.on("request", r => { if (/fight/.test(r.url()) && r.url().endsWith(".glb")) packs.add(r.url().split("/").pop()!); });
+  const session = await onlineSession(page, false, ["rig_glubschi", "rig_jonas"], false, "free-minigame", { miniId: "schulterkampf" });
+  try {
+    await page.getByRole("group", { name: "Variante" }).getByRole("button", { name: /Web/ }).tap();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
+    const world = page.locator(".match-game--schulterkampf .match-world");
+    await expect(world).toHaveAttribute("data-fight-clip", "fightIdle", { timeout: 60000 });
+    // Glubschi's own tracks on top of the shared pack, nobody else's.
+    expect([...packs].filter(f => f.endsWith(".fight.glb"))).toEqual(["glubschi.fight.glb"]);
+    expect([...packs].some(f => f.startsWith("fight_anims")), [...packs].join()).toBe(true);
+    await page.getByRole("button", { name: "Angriff", exact: true }).tap();
+    await expect(world).toHaveAttribute("data-fight-clip", "punch");
+    await page.screenshot({ path: info.outputPath("schulterkampf-glubschi.png") });
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
 test("Ohne Admin-Rolle fehlt The Hot Mili in der Figurenwahl", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Online spielen/ }).tap();
@@ -83,5 +136,5 @@ test("Ohne Admin-Rolle fehlt The Hot Mili in der Figurenwahl", async ({ page }) 
   await page.locator("summary").filter({ hasText: "Deine Spielfigur" }).click();
   const grid = page.getByRole("group", { name: "Deine Spielfigur", exact: true });
   await expect(grid.getByRole("button")).toHaveCount(CHARACTERS.length);
-  await expect(grid.getByRole("button", { name: /Hot Mili/ })).toHaveCount(0);
+  await expect(grid.getByRole("button", { name: /Hot Mili|\(neu\)|Krösus/ })).toHaveCount(0);
 });

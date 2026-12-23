@@ -24,7 +24,7 @@ namespace GSG.Kombat
 
         readonly Plate[] plates = new Plate[2];
         VisualElement top, pick, vs, moves, finishHint, superRing, movesButton;
-        Label clock, roundLabel, announce, announceSub, note, pickStatus, finishRange;
+        Label clock, roundLabel, announce, announceSub, note, pickStatus, finishRange, finishCall;
         readonly VisualElement[] pickCards = new VisualElement[2];
         readonly Label[] pickTags = new Label[2];
         VisualElement finishArrows;
@@ -337,9 +337,9 @@ namespace GSG.Kombat
                     break;
                 case "fatality":
                 {
-                    bool garde = sim.winner != null && sim.players[Mathf.Max(0, Seat(sim.winner))].Faction == "garde";
-                    float show = garde ? StatueAt - 200f : 2700f;
-                    if (age >= show || Fx.Reduced) { text = "FATALITY"; color = Palette.Gold; sub = KombatSim.Fatalities[garde ? "garde" : "schatten"].name; }
+                    var scene = sim.Finisher();
+                    double show = scene?.id == "statue" ? StatueAt - 200f : scene?.id == "nagel" ? NailSlide + NailStrike.blows[3] + 250f : 2700f;
+                    if (age >= show || Fx.Reduced) { text = "FATALITY"; color = Palette.Gold; sub = scene?.name ?? ""; }
                     break;
                 }
                 case "end":
@@ -354,6 +354,8 @@ namespace GSG.Kombat
             {
                 bool popped = text != "" && text != announce.text;
                 announceKey = key;
+                // The head held up stands in the middle: the call moves over the crater beside it.
+                announce.parent.style.translate = nail != null && text == "FATALITY" ? new Translate(Length.Percent(nail.face * 24.5f), 12f) : new Translate(0f, 0f);
                 announce.text = text; announce.style.color = color;
                 announceSub.text = sub; announceSub.style.display = sub == "" ? DisplayStyle.None : DisplayStyle.Flex;
                 if (popped && !Fx.Reduced) StartCoroutine(Ease.Tween(0.3f, k => announce.style.scale = new Scale(Vector3.one * Mathf.LerpUnclamped(1.12f, 1f, k)), Ease.OutBack));
@@ -377,14 +379,17 @@ namespace GSG.Kombat
             hud.Tap(movesButton, () => { Sfx.Play("click"); ShowMoves(moves == null); });
         }
 
-        void ShowMoves(bool on)
+        static readonly string[] MovePages = { "Kombos", "Spezial", "Fatality" };
+
+        /// <summary>The move list on three pages, so that every row stays readable on a phone held sideways.</summary>
+        void ShowMoves(bool on, int page = 0)
         {
             if (moves != null) { hud.Untap(moves); moves.RemoveFromHierarchy(); moves = null; }
             if (!on || Own == null) return;
             string faction = Own.Faction;
             moves = new VisualElement { name = "kombat-moves" };
             moves.AddToClassList("gsg-block");
-            moves.style.position = Position.Absolute; moves.style.left = Length.Percent(12); moves.style.right = Length.Percent(12);
+            moves.style.position = Position.Absolute; moves.style.left = Length.Percent(5); moves.style.right = Length.Percent(5);
             moves.style.top = 64; moves.style.bottom = 10;
             moves.style.backgroundColor = Palette.Paper; Round(moves, 16); Border(moves, 3, Palette.Ink); moves.style.borderBottomWidth = 6;
             moves.style.paddingLeft = moves.style.paddingRight = 16; moves.style.paddingTop = 8; moves.style.paddingBottom = 8;
@@ -392,39 +397,47 @@ namespace GSG.Kombat
             var head = Div(moves);
             head.style.flexDirection = FlexDirection.Row; head.style.alignItems = Align.Center; head.style.justifyContent = Justify.SpaceBetween;
             Text(head, KombatSim.FactionNames[faction], 22, Palette.Ink, true);
-            var close = new VisualElement();
-            close.style.height = 44; close.style.paddingLeft = close.style.paddingRight = 14; close.style.justifyContent = Justify.Center;
-            close.style.backgroundColor = Palette.Gold; Round(close, 22); Border(close, 2, Palette.Ink);
-            Text(close, "Schließen", 13, Palette.Ink);
-            head.Add(close);
-            hud.Tap(close, () => { Sfx.Play("click"); ShowMoves(false); });
+            var pills = Div(head);
+            pills.style.flexDirection = FlexDirection.Row;
+            void Pill(string label, Color back, Color ink, System.Action tap)
+            {
+                var pill = new VisualElement { name = "kombat-moves-" + label };
+                pill.style.height = 44; pill.style.paddingLeft = pill.style.paddingRight = 13; pill.style.marginLeft = 6; pill.style.justifyContent = Justify.Center;
+                pill.style.backgroundColor = back; Round(pill, 22); Border(pill, 2, Palette.Ink);
+                Text(pill, label, 13, ink).style.whiteSpace = WhiteSpace.NoWrap;
+                pills.Add(pill);
+                hud.Tap(pill, () => { Sfx.Play("click"); tap(); });
+            }
+            for (int i = 0; i < MovePages.Length; i++) { int at = i; Pill(MovePages[i], i == page ? Palette.Ink : Palette.Paper, i == page ? Palette.Paper : Palette.Ink, () => ShowMoves(true, at)); }
+            Pill("Schließen", Palette.Gold, Palette.Ink, () => ShowMoves(false));
             Text(moves, (V2 ? "A = Angriff. " : "") + "„vor“ heißt zum Gegenüber, „zurück“ weg. Tasten im Takt drücken.", 11, Palette.Stone2);
             var cols = Div(moves);
             cols.style.flexDirection = FlexDirection.Row; cols.style.flexGrow = 1; cols.style.marginTop = 4;
             var a = Div(cols); a.style.flexGrow = 1; a.style.flexBasis = 0; a.style.marginRight = 12;
             var b = Div(cols); b.style.flexGrow = 1; b.style.flexBasis = 0;
-            void Heading(VisualElement col, string t) { var h = Text(col, t, 14, Palette.Ink, true); h.style.marginTop = 4; }
             void Row(VisualElement col, string input, string name, string what)
             {
                 var r = Div(col);
-                r.style.marginTop = 2;
-                var line = Text(r, $"<b>{name}</b>  {input}", 12, Palette.Ink);
+                r.style.marginTop = 3; r.style.flexShrink = 0;
+                var line = Text(r, $"<b>{name}</b>  {input}", 13, Palette.Ink);
                 line.enableRichText = true;
-                Text(r, what, 10, Palette.Stone2);
+                Text(r, what, 11, Palette.Stone2);
             }
-            Heading(a, "Kombos");
-            foreach (var e in Strings[faction]) Row(a, e.input, e.name, e.note);
-            Heading(b, "Spezial");
-            foreach (var e in KombatSim.Specials[faction]) Row(b, e.input, e.name, e.note);
-            var fat = KombatSim.Fatalities[faction];
-            Heading(b, "Fatality");
-            Row(b, string.Join(" · ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
-                (fat.range == "nah" ? "nah dran" : "mit mindestens drei Metern Abstand") + ", nach FINISH IT!");
-            Heading(b, "Allgemein");
-            Row(b, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
-            Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
-            Row(b, "Wurf", "Wurf", "packt aus der Nähe, auch durch den Block");
-            Row(b, "Wurf", "Wurf lösen", "sofort tippen, wenn du gepackt wirst");
+            void Rows((string input, string name, string note)[] list)
+            {
+                for (int i = 0; i < list.Length; i++) Row(i < (list.Length + 1) / 2 ? a : b, list[i].input, list[i].name, list[i].note);
+            }
+            if (page == 0) Rows(Strings[faction].Select(e => (e.input, e.name, e.note)).ToArray());
+            else if (page == 1) Rows(KombatSim.Specials[faction].Select(e => (e.input, e.name, e.note)).ToArray());
+            else
+            {
+                foreach (var fat in KombatSim.Fatalities[faction]) Row(a, string.Join(" · ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
+                    (fat.range == "nah" ? "nah dran" : "mit mindestens drei Metern Abstand") + ", nach FINISH IT!");
+                Row(b, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
+                Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
+                Row(b, "Wurf", "Wurf", "packt aus der Nähe, auch durch den Block");
+                Row(b, "Wurf", "Wurf lösen", "sofort tippen, wenn du gepackt wirst");
+            }
             AddLayer(moves);
             movesFaction = faction;
         }
@@ -469,9 +482,9 @@ namespace GSG.Kombat
                     var l = Text(list, $"<b>{e.name}</b>  {e.input}", 11, ink);
                     l.enableRichText = true;
                 }
-                var fat = Text(card, $"Fatality „{KombatSim.Fatalities[faction].name}“", 11, garde ? Palette.KombatBronzeDeep : Amethyst);
+                var fat = Text(card, "Fatality " + string.Join(" oder ", KombatSim.Fatalities[faction].Select(f => $"„{f.name}“")), 11, garde ? Palette.KombatBronzeDeep : Amethyst);
                 fat.style.marginTop = 6;
-                pickTags[i] = Text(card, "Gewählt ✓", 13, ink, true);
+                pickTags[i] = Text(card, "Gewählt", 13, ink, true);
                 pickTags[i].style.display = DisplayStyle.None;
                 pickTags[i].style.marginTop = 4;
                 row.Add(card);
@@ -542,36 +555,46 @@ namespace GSG.Kombat
             // narrow screens wrap the distance check under the input.
             card.style.flexDirection = FlexDirection.Row; card.style.alignItems = Align.Center;
             card.style.flexWrap = Wrap.Wrap; card.style.justifyContent = Justify.Center; card.style.maxWidth = Length.Percent(100);
+            // The winner gets a single card with the inputs, never a second call over it.
+            finishCall = Text(card, "FINISH IT!", 14, Ember, true);
+            finishCall.style.marginRight = 10;
             finishArrows = Div(card);
-            finishArrows.style.flexDirection = FlexDirection.Row; finishArrows.style.alignItems = Align.Center;
             finishRange = Text(card, "", 12, Palette.Paper);
             finishRange.style.marginLeft = 12;
             finishHint.style.display = DisplayStyle.None;
             AddLayer(finishHint);
         }
 
-        /// <summary>Arrows for the fatality input as the own fighter faces now; filled ones are entered.</summary>
+        /// <summary>One line per fatality: its input as arrows as the own fighter faces now; filled ones are entered.</summary>
         void FillFinishHint(Kombatant b)
         {
             finishArrows.Clear();
-            var def = KombatSim.Fatalities[b.Faction];
-            // The winner gets a single line with the sequence, never a second call over it.
-            Text(finishArrows, OnTV ? console.Flow.Label(b.slot) + " · FINISH IT!" : "FINISH IT!", 14, Ember, true).style.marginRight = 8;
-            Text(finishArrows, def.name, 14, Palette.Gold, true).style.marginRight = 8;
-            for (int i = 0; i < def.seq.Length; i++)
+            finishCall.text = OnTV ? console.Flow.Label(b.slot) + " · FINISH IT!" : "FINISH IT!";
+            var defs = KombatSim.Fatalities[b.Faction];
+            // Two inputs stay as low as possible: the card must not cover the heads.
+            float size = defs.Length > 1 ? 28f : 34f;
+            foreach (var def in defs)
             {
-                int d = def.seq[i];
-                var key = Div(finishArrows);
-                key.name = "pfeil";
-                key.style.width = key.style.height = 34; key.style.marginLeft = key.style.marginRight = 3;
-                Round(key, 8); Border(key, 2, Palette.Gold);
-                // Screen direction: forward is towards the opponent.
-                float angle = d == 3 ? 90f : d == 4 ? -90f : (d == 1) == (b.face == 1) ? 0f : 180f;
-                key.generateVisualContent += ctx => DrawArrow(ctx, key.contentRect, angle, key.userData is bool done && done ? Palette.Ink : Palette.Gold);
+                var line = Div(finishArrows);
+                line.style.flexDirection = FlexDirection.Row; line.style.alignItems = Align.Center;
+                if (defs.Length > 1) line.style.height = size + 4f;
+                var name = Text(line, def.name, 14, Palette.Gold, true);
+                name.style.marginRight = 8;
+                if (defs.Length > 1) name.style.width = 128;
+                for (int i = 0; i < def.seq.Length; i++)
+                {
+                    int d = def.seq[i];
+                    var key = Div(line);
+                    key.name = "pfeil";
+                    key.style.width = key.style.height = size; key.style.marginLeft = key.style.marginRight = 3;
+                    Round(key, 8); Border(key, 2, Palette.Gold);
+                    // Screen direction: forward is towards the opponent.
+                    float angle = d == 3 ? 90f : d == 4 ? -90f : (d == 1) == (b.face == 1) ? 0f : 180f;
+                    key.generateVisualContent += ctx => DrawArrow(ctx, key.contentRect, angle, key.userData is bool done && done ? Palette.Ink : Palette.Gold);
+                }
+                var label = OnTV ? ConsoleEdition.PadMap.Label(def.button == "a" ? ConsoleEdition.Key.Square : ConsoleEdition.Key.Triangle) : FinishButton(def.button);
+                Text(line, "+ " + label, 15, Palette.Paper, true).style.marginLeft = 8;
             }
-            var label = OnTV ? ConsoleEdition.PadMap.Label(def.button == "a" ? ConsoleEdition.Key.Square : ConsoleEdition.Key.Triangle) : FinishButton(def.button);
-            var button = Text(finishArrows, "+ " + label, 15, Palette.Paper, true);
-            button.style.marginLeft = 8;
             finishFaction = b.Faction;
             lastFace = b.face;
         }
@@ -595,31 +618,27 @@ namespace GSG.Kombat
             finishHint.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             if (!on) return;
             if (finishFaction != own.Faction || lastFace != own.face || finishArrows.childCount == 0) FillFinishHint(own);
-            var def = KombatSim.Fatalities[own.Faction];
+            var defs = KombatSim.Fatalities[own.Faction];
             var opp = sim.OpponentOf(own.id);
-            // How much of the sequence is entered (the newest directions match its start).
+            // How much of each sequence is entered (the newest directions match its start).
             var recent = own.hist.Where(h => sim.time - h.at <= KombatSim.HistoryMs).Select(h => h.d).ToList();
-            int done = 0;
-            for (int k = Mathf.Min(def.seq.Length, recent.Count); k > 0; k--)
+            for (int row = 0; row < defs.Length; row++)
             {
-                bool match = true;
-                for (int i = 0; i < k; i++) if (recent[recent.Count - k + i] != def.seq[i]) { match = false; break; }
-                if (match) { done = k; break; }
-            }
-            int index = 0;
-            foreach (var key in finishArrows.Children().Where(e => e.name == "pfeil"))
-            {
-                bool filled = index++ < done;
-                if (!(key.userData is bool was) || was != filled)
+                var seq = defs[row].seq;
+                int done = Mathf.Min(seq.Length, recent.Count), index = 0;
+                while (done > 0 && !recent.Skip(recent.Count - done).SequenceEqual(seq.Take(done))) done--;
+                foreach (var key in finishArrows[row].Children().Where(e => e.name == "pfeil"))
                 {
+                    bool filled = index++ < done;
+                    if (key.userData is bool was && was == filled) continue;
                     key.userData = filled;
                     key.style.backgroundColor = filled ? Palette.Gold : Palette.WithAlpha(Plum, 0.6f);
                     key.MarkDirtyRepaint();
                 }
             }
             double dist = opp != null ? System.Math.Abs(opp.x - own.x) : 0;
-            bool inRange = dist >= def.min && dist <= def.max;
-            finishRange.text = inRange ? (OnTV ? "Abstand passt" : "Abstand passt ✓") : def.range == "nah" ? "Näher heran" : "Mehr Abstand";
+            bool inRange = defs.Any(def => dist >= def.min && dist <= def.max);
+            finishRange.text = inRange ? "Abstand passt" : defs[0].range == "nah" ? "Näher heran" : "Mehr Abstand";
             finishRange.style.color = inRange ? Palette.TileSafe : Palette.Paper;
         }
 

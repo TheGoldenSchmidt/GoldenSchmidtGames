@@ -3,7 +3,7 @@
 // object-space patterns (checker, scrolling chevrons, hazard stripes) and the outfit mask
 // of the approved base humans (underwear in the player colour, like the three.js figures).
 // Figures loaded at runtime (admin figures, LabFigures.cs) also use an alpha mask (hair cards,
-// lashes), both sides and vertex colours; all three are off by default.
+// lashes), both sides, vertex colours and a glow texture (molten cracks); all are off by default.
 Shader "GSG/Toon"
 {
     Properties
@@ -14,6 +14,8 @@ Shader "GSG/Toon"
         _RimColor ("Kantenlicht", Color) = (1,0.93,0.82,1)
         _RimPower ("Kantenlicht Staerke", Range(0,1)) = 0.22
         [HDR] _EmissionColor ("Leuchten", Color) = (0,0,0,1)
+        _GlowMap ("Leuchttextur", 2D) = "black" {}
+        _GlowOn ("Staerke der Leuchttextur (0 = aus)", Float) = 0
         _EdgeColor ("Konturfarbe", Color) = (0.14,0.07,0.25,1)
         _EdgeWidth ("Konturbreite px (0 = aus)", Range(0,4)) = 0
         _Pattern ("Muster 0 aus 1 Karo 2 Pfeile 3 Streifen", Float) = 0
@@ -52,6 +54,7 @@ Shader "GSG/Toon"
             float _OutfitOn;
             float _Cutoff;
             float _VertexColor;
+            float _GlowOn;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -81,6 +84,7 @@ Shader "GSG/Toon"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_OutfitMap); SAMPLER(sampler_OutfitMap);
+            TEXTURE2D(_GlowMap); SAMPLER(sampler_GlowMap);
 
             struct Attributes
             {
@@ -169,6 +173,7 @@ Shader "GSG/Toon"
                 }
 
                 color += _EmissionColor.rgb;
+                if (_GlowOn > 0) color += SAMPLE_TEXTURE2D(_GlowMap, sampler_GlowMap, uv).rgb * _GlowOn;
                 color = MixFog(color, i.fog);
                 return half4(color, 1);
             }
