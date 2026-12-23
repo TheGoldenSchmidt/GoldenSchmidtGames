@@ -10,12 +10,18 @@ namespace GSG
         public float ms, peak, ground, start, linkIn, linkOut;
         /// <summary>Throws: the pose in which the hands let go, for thrower and thrown.</summary>
         public float release;
-        /// <summary>The thrown one: distance in the grip (m), then its way per frame as pairs (forward, up) in metres.</summary>
+        /// <summary>
+        /// Clips for two (throws, "Nägel mit Köpfen"): the other one's distance (m), then the way per frame as pairs
+        /// (towards the other one, up) in metres.
+        /// </summary>
         public float grip;
         public float[] path;
+        /// <summary>The winner's blows in the scene and the moment the head is caught (ms).</summary>
+        public float[] blows;
+        public float caught;
         public string State => id == "punch" ? "k_jab" : id == "cheer" ? "k_victory" : "k_" + id;
 
-        /// <summary>Way of a thrown figure at a phase: towards the thrower and up.</summary>
+        /// <summary>Way of a figure in a clip for two at a phase: towards the other one and up.</summary>
         public (float forward, float up) Way(float phase)
         {
             if (path == null || path.Length < 2) return (0f, 0f);

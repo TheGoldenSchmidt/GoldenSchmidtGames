@@ -17,9 +17,9 @@ Alle 41 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeo
 
 Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken. Die Werte in `FightMotion.json` bezeichnen das erste, das treffende und das letzte Bild bei 30 Bildern pro Sekunde. Die Webansicht verwendet weiterhin die ursprüngliche Zeitaufteilung der Waffenclips. Der Zauberstab und der Trank sitzen links, der gemeinsame Wurf beginnt rechts. Das Aufheben greift auf Tischhöhe und bleibt bei Bodenobjekten ein Kompromiss.
 
-Golden Kombat spielt in Unity für die Überkopf-Hammerfaust `gFS` den Clip `hammerFist` und für den Fußfeger `gDT` den Clip `sweep` aus [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge). Die Garde wirft mit `throwOver` über die Schulter nach hinten, der Schattenklan stößt mit `throwPush` nach vorn; beide greifen beim Wurfzeitpunkt der Regeln (110 ms). Die geworfene Figur spielt `thrown`. Die Rollen haben keine paarweise abgestimmten Griffposen. Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein.
+Golden Kombat spielt in Unity für die Überkopf-Hammerfaust `gFS` den Clip `hammerFist` und für den Fußfeger `gDT` den Clip `sweep` aus [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge). Die Garde wirft mit `throwOver` über die Schulter nach hinten, der Schattenklan stößt mit `throwPush` nach vorn; beide greifen beim Wurfzeitpunkt der Regeln (110 ms). Die geworfene Figur spielt `thrown`. Beide Clips teilen sich die Griffpose aus [Pilot Stufe 5](kampfanimationen-pilot.md#stufe-5-haltung-schläge-und-würfe-des-spiels). Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein.
 
-Die Spezialangriffe aus Paket B haben noch keine eigenen Clips. Bis Pilot Stufe 4 gelten diese Ersatzbewegungen:
+Der Meteorhammer `gMeteor` und die Fatality „Nägel mit Köpfen“ spielen ihre eigenen Clips aus [Pilot Stufe 4](kampfanimationen-pilot.md#stufe-4-zweite-fassungen-spezialattacke-und-fatality). Die Spezialangriffe aus Paket B haben noch keine; für sie gelten diese Ersatzbewegungen:
 
 | Zug | Ersatz in Unity | Ersatz im Web | Befund |
 | --- | --- | --- | --- |
@@ -160,7 +160,7 @@ Außerhalb der Kampfphase (Fraktionswahl, Ansage, Rundenende) verfallen Tasten s
 | Jede andere laufende Bewegung, auch Spezialattacken, Würfe und Angriffe ins Leere | jede | Wartet auf ihr Ende; Sprungangriffe enden erst bei der Landung | `gk-kein-abbruch-ins-leere`, `gk-kein-abbruch-aus-spezial`, `gk-sprungangriff` |
 | Frei in der Luft | Angriff, mit Abwärtsrichtung Tritt (klassisch Schlag oder Tritt), oder Spezial | Eine Luftaktion je Sprung: Sprungangriff oder Luft-Spezial (Goldsturz, Schattensprung) | `gk-v2-sprung`, `gk-goldsturz`, `gk-schattensprung`, `gk-sprungangriff` |
 | Frei in der Luft | Sprung, Super, Wurf; nach der Luftaktion auch Angriff und Spezial | Verfällt | `gk-sprungangriff` |
-| Finish, als Sieger | Angriff für die Garde, Spezial für den Klan (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
+| Finish, als Sieger | Angriff für die Garde, Spezial für den Klan (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-nagel`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
 | Frei am Boden, ohne Deckung | Sprung (klassisch Stick hoch) | Einmal springen, mit seitlichem Stick in Stickrichtung | `gk-v2-sprung`, `gk-v2-haken` |
 | Frei am Boden | Angriff (klassisch Schlag oder Tritt) | [Neutral oder acht Richtungen](kampfsystem-plan.md#anhang-b--golden-kombat), klassisch neutral, vor, zurück oder unten | `gk-v2-haken`, `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
 | Neutraler Eröffner, höchstens 50 ms alt, noch ohne Treffer | Richtung (Angriffstaste der neuen Belegung) | Wird zum Angriff dieser Richtung, ab demselben Start; später bleibt der Eröffner | `gk-spaet-vorwaerts`, `gk-spaet-zu-spaet`, `gk-spaet-tief` |
@@ -203,6 +203,7 @@ Die [Galerieliste](../../src/figures/combatAnimations.json) legt Namen und Reihe
 ```sh
 npx tsx scripts/assets/build-fight-anims.mjs
 npx tsx scripts/assets/build-mili-fight.mjs
+npx tsx scripts/assets/build-broad-fight.mjs
 node scripts/assets/build-combat-library.mjs
 npm run test:rules
 npm run build

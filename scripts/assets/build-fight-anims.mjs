@@ -9,7 +9,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { bakeCombat } from "./bake-combat.mjs";
 import { pathOf } from "./combat-pilot-timeline.mjs";
-import { GAME, GRIP, PAIRS } from "./combat-pilot5-poses.mjs";
+import { PAIRS as SCENES } from "./combat-pilot4-poses.mjs";
+import { GAME, PAIRS } from "./combat-pilot5-poses.mjs";
 import { FIGHT_CLIPS, keepFrames, libraryClips, thinKeys } from "./fight-cc0.mjs";
 import { solidClips } from "./solid-clips.ts";
 import { chainOf, quaterniusClips } from "./max-animation-styles.mjs";
@@ -62,6 +63,12 @@ const packMax = await solidClips(combine(transferred, own), ["rig_max", "lab_max
 await write("fight_anims.glb", bones, pack);
 await write("max_fight.glb", chainOf(max.scene), packMax);
 
+/** Clips for two: the other one's distance (m) and way (m, forward and up per frame), the blows of a scene (ms). */
+function pair(e, seconds) {
+  const scene = SCENES.find(p => p.attacker === e.id || p.victim === e.id), held = PAIRS.find(p => p.victim === e.id);
+  return { ...((held || scene?.victim === e.id) && { grip: (held ?? scene).distance }), ...((held || scene) && { path: pathOf(e.path, seconds).flat() }),
+    ...(scene?.attacker === e.id && { blows: scene.contacts.map(([t]) => Math.round(t * 1000)), caught: Math.round(scene.headCaught * 1000) }) };
+}
 // Time in the animation, never a rule time. Only superPunch starts from a held charge.
 const clips = entries.map((e, i) => {
   const seconds = humans[i].duration;
@@ -72,7 +79,7 @@ const clips = entries.map((e, i) => {
     ...(e.markers?.ground != null && { ground: +(e.markers.ground / seconds).toFixed(6) }),
     ...(e.chain && { linkIn: +(e.chain.in / seconds).toFixed(6), linkOut: +(e.chain.out / seconds).toFixed(6) }),
     ...(e.markers?.release != null && { release: +(e.markers.release / seconds).toFixed(6) }),
-    ...(PAIRS.some(p => p.victim === e.id) && { grip: GRIP, path: pathOf(e.path, seconds).flat() }),
+    ...pair(e, seconds),
     ...(e.id === "superPunch" && { start: +(e.chain.in / seconds).toFixed(6) }) };
 });
-writeFileSync(`${OUT}/../Resources/GSG/CombatClips.json`, JSON.stringify({ clips }, null, 2).replace(/"path": \[[^"]*?\]/g, block => block.replace(/\s+/g, " ")) + "\n");
+writeFileSync(`${OUT}/../Resources/GSG/CombatClips.json`, JSON.stringify({ clips }, null, 2).replace(/"(path|blows)": \[[^"]*?\]/g, block => block.replace(/\s+/g, " ")) + "\n");

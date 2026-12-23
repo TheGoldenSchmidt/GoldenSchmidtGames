@@ -168,11 +168,11 @@ function kombatData() {
     if (def.target) f.push("target = true");
     return [kind, `new KombatShotDef { ${f.join(", ")}, hit = ${hit(def.hit, `${kind}.hit`)} }`];
   });
-  const fatalities = gk.FACTIONS.map((f): [string, string] => {
-    const d = gk.FATALITIES[f];
-    only(`FATALITIES.${f}`, d, ["name", "seq", "button", "range", "min", "max"]);
-    return [f, `new FatalityDef { name = ${str(d.name)}, seq = new[] { ${d.seq.map((v, i) => int(v, `FATALITIES.${f}.seq[${i}]`)).join(", ")} }, button = ${str(d.button)}, range = ${str(d.range)}, min = ${num(d.min, `${f}.min`)}, max = ${num(d.max, `${f}.max`)} }`];
-  });
+  const fatalities = gk.FACTIONS.map((f): [string, string] => [f, `new[] { ${gk.FATALITIES[f].map(d => {
+    const at = `FATALITIES.${f}.${d.id}`;
+    only(at, d, ["id", "name", "seq", "button", "range", "min", "max"]);
+    return `new FatalityDef { id = ${str(d.id)}, name = ${str(d.name)}, seq = new[] { ${d.seq.map((v, i) => int(v, `${at}.seq[${i}]`)).join(", ")} }, button = ${str(d.button)}, range = ${str(d.range)}, min = ${num(d.min, `${at}.min`)}, max = ${num(d.max, `${at}.max`)} }`;
+  }).join(", ")} }`]);
   const slots = gk.FACTIONS.map((f): [string, string] => [f, `new Dictionary<string, string> { ${Object.entries(gk.ACT[f]).map(([slot, act]) => `[${str(slot)}] = ${str(act)}`).join(", ")} }`]);
   const bots = gk.FACTIONS.map((f): [string, string] => [f, `new[] { ${gk.BOT_STRINGS[f].map((b, i) => {
     only(`BOT_STRINGS.${f}[${i}]`, b, ["open", "dir", "rest"]);
@@ -202,7 +202,7 @@ function kombatData() {
     `public static readonly string[] AirSlots = { ${gk.AIR_SLOTS.map(str).join(", ")} };`,
     `public static readonly string[] Factions = { ${gk.FACTIONS.map(str).join(", ")} };`,
     `public static readonly Dictionary<string, string> FactionNames = ${dictionary("string", gk.FACTIONS.map(f => [f, str(gk.FACTION_INFO[f].name)]))};`,
-    `public static readonly Dictionary<string, FatalityDef> Fatalities = ${dictionary("FatalityDef", fatalities)};`,
+    `public static readonly Dictionary<string, FatalityDef[]> Fatalities = ${dictionary("FatalityDef[]", fatalities)};`,
     "",
     "/// <summary>All moves (MOVES in the TypeScript rules), prefixed by faction: g = Goldene Garde, s = Schattenklan.</summary>",
     `public static readonly Dictionary<string, KombatMove> Moves = ${dictionary("KombatMove", moves)};`,

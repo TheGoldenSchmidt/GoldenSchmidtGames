@@ -36,7 +36,8 @@ const planted: [string, (t: Loose) => void, RegExp][] = [
   ["Kettenende mit Fortsetzung", t => { t.gk.MOVES.gK3.next = { a: "gS1", from: 100 }; }, /gK3: Kettenende ohne Fortsetzung/],
   ["Kettenende fehlt in der Zugliste", t => { t.gk.MOVES.sS3.name = "Nebelstoß"; }, /Nebelstoß fehlt in der Zugliste/],
   ["Geschoss", t => { t.gk.MOVES.gTaler.shot = { at: 260, kind: "stein" }; }, /gTaler: Geschoss stein fehlt/],
-  ["Fatality", t => { t.gk.FATALITIES.garde.seq = [1]; }, /garde: Fatality/]
+  ["Fatality", t => { t.gk.FATALITIES.garde[0].seq = [1]; }, /garde: Fatality statue/],
+  ["Fatality mit gleicher Eingabe", t => { t.gk.FATALITIES.garde[1].seq = [...t.gk.FATALITIES.garde[0].seq]; }, /garde: Fatality fehlt oder doppelte Eingabe/]
 ];
 for (const [what, plant, expected] of planted) {
   const tables = structuredClone(FIGHT_TABLES) as FightTables;

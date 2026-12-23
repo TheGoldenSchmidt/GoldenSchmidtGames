@@ -80,8 +80,8 @@ foreach (var trace in doc.RootElement.EnumerateArray())
                 throw new InvalidOperationException($"{where}: {b.id} Zustand {state} ({b.actAt}, {b.stunUntil}), erwartet {want} ({expected[9]}, {expected[11]})");
         }
         var g = step.GetProperty("game");
-        string game = $"{sim.phase}/{sim.round}/{sim.winner ?? ""}/{sim.loser ?? ""}/{sim.finisher ?? ""}/{sim.roundWinner ?? ""}/{sim.decided}";
-        string wantGame = $"{g[0].GetString()}/{g[2].GetInt32()}/{g[4].GetString()}/{g[5].GetString()}/{g[6].GetString()}/{g[7].GetString()}/{g[8].GetBoolean()}";
+        string game = $"{sim.phase}/{sim.round}/{sim.winner ?? ""}/{sim.loser ?? ""}/{sim.finisher ?? ""}/{sim.roundWinner ?? ""}/{sim.decided}/{sim.fatality}";
+        string wantGame = $"{g[0].GetString()}/{g[2].GetInt32()}/{g[4].GetString()}/{g[5].GetString()}/{g[6].GetString()}/{g[7].GetString()}/{g[8].GetBoolean()}/{g[9].GetString()}";
         if (game != wantGame || Math.Abs(sim.phaseAt - g[1].GetDouble()) > Tolerance || Math.Abs(sim.roundStart - g[3].GetDouble()) > Tolerance)
             throw new InvalidOperationException($"{where}: Ablauf {game} ({sim.phaseAt}, {sim.roundStart}), erwartet {wantGame} ({g[1]}, {g[3]})");
         var shots = step.GetProperty("shots");
@@ -151,7 +151,7 @@ foreach (uint seed in new uint[] { 1, 2, 3, 4 })
     }
     sim.Press(0, "b");
     for (int i = 0; i < 3; i++) sim.Advance();
-    Check(sim.phase == "fatality" && sim.finisher == "fatality" && a.fatality, "Schattenschlund: zurück, runter, zurück + Tritt aus der Entfernung");
+    Check(sim.phase == "fatality" && sim.finisher == "fatality" && a.fatality && sim.Finisher().id == "schlund", "Schattenschlund: zurück, runter, zurück + Tritt aus der Entfernung");
     while (!sim.done) sim.Advance();
     Check(sim.Standings()[0].id == "a", "Sieger vorn in der Wertung");
 }

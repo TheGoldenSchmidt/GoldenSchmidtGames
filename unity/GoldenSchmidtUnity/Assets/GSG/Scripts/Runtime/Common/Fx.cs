@@ -14,7 +14,7 @@ namespace GSG
         /// <summary>Reduced motion: no shake, no hit-stop, fewer particles (same game result).</summary>
         public static bool Reduced;
 
-        ParticleSystem dust, sparks, confetti, shards, splash, glow;
+        ParticleSystem dust, sparks, confetti, shards, splash, glow, drops;
         CinemachineImpulseSource impulse;
         Coroutine stop;
 
@@ -36,10 +36,12 @@ namespace GSG
             confetti = Make("Confetti", square, 1.1f, 1.8f, 5f, 11f, 0.12f, 0.24f, 1.4f, true);
             shards = Make("Shards", square, 0.6f, 1.2f, 3f, 7f, 0.12f, 0.3f, 2.2f, true);
             splash = Make("Splash", soft, 0.35f, 0.7f, 3f, 6f, 0.14f, 0.3f, 2.4f);
+            drops = Make("Drops", soft, 0.5f, 0.9f, 1.4f, 3.4f, 0.05f, 0.11f, 1.3f);
             glow = Make("Glow", bright, 0.4f, 0.9f, 0.6f, 2.2f, 0.18f, 0.4f, -0.4f);
             var cone = confetti.shape; cone.shapeType = ParticleSystemShapeType.Cone; cone.angle = 28f; cone.radius = 0.3f;
             cone.rotation = new Vector3(-90f, 0f, 0f);
             var up = splash.shape; up.shapeType = ParticleSystemShapeType.Cone; up.angle = 35f; up.radius = 0.25f; up.rotation = new Vector3(-90f, 0f, 0f);
+            var jet = drops.shape; jet.shapeType = ParticleSystemShapeType.Cone; jet.angle = 22f; jet.radius = 0.03f; jet.rotation = new Vector3(-90f, 0f, 0f);
             var rise = glow.shape; rise.shapeType = ParticleSystemShapeType.Cone; rise.angle = 20f; rise.radius = 0.4f; rise.rotation = new Vector3(-90f, 0f, 0f);
             impulse = gameObject.AddComponent<CinemachineImpulseSource>();
             impulse.ImpulseDefinition.ImpulseShape = CinemachineImpulseDefinition.ImpulseShapes.Bump;
@@ -93,6 +95,7 @@ namespace GSG
         public static void Sparks(Vector3 at, Color color, int count = 12) => Emit(Instance?.sparks, at, color, count);
         public static void Shards(Vector3 at, Color color, int count = 14) => Emit(Instance?.shards, at, color, count);
         public static void Splash(Vector3 at, Color color, int count = 18) => Emit(Instance?.splash, at, color, count);
+        public static void Drops(Vector3 at, Color color, int count = 6) => Emit(Instance?.drops, at, color, count);
         public static void Glow(Vector3 at, Color color, int count = 8) => Emit(Instance?.glow, at, color, count);
 
         public static void Confetti(Vector3 at, int count = 45)

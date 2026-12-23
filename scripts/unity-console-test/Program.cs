@@ -135,7 +135,7 @@ foreach (bool timeout in new[] { false, true })
     if (!timeout)
     {
         a.x = -1; b.x = seat == 0 ? 0 : 3;
-        foreach (var d in KombatSim.Fatalities[a.Faction].seq)
+        foreach (var d in KombatSim.Fatalities[a.Faction][0].seq)
         {
             f.Hold(seat, d == 3 ? new KombatInput { y = 1 } : new KombatInput { x = d == 1 ? a.face : -a.face });
             s.Advance(); s.Advance(); f.Hold(seat, default); s.Advance(); s.Advance();

@@ -29,7 +29,7 @@ namespace GSG.Kombat
         [Serializable] class Snap
         {
             public double time, phaseAt, roundStart; public int round, nextId; public bool training, done, decided, flawless;
-            public string phase, roundWinner, roundEnd, winner, loser, finisher;
+            public string phase, roundWinner, roundEnd, winner, loser, finisher, fatality;
             public SnapFighter[] fighters; public SnapShot[] shots; public OnlineEvent[] events;
         }
 
@@ -175,7 +175,7 @@ namespace GSG.Kombat
             sim.shots = (snap.shots ?? new SnapShot[0]).Select(s => new KombatShot { id = s.id, kind = s.kind, owner = s.owner, x = s.x, y = s.y, vx = s.vx, born = s.born }).ToList();
             sim.time = snap.time; sim.phase = snap.phase ?? "select"; sim.phaseAt = snap.phaseAt; sim.round = snap.round; sim.roundStart = snap.roundStart;
             sim.roundWinner = snap.roundWinner ?? ""; sim.roundEnd = Opt(snap.roundEnd); sim.flawless = snap.flawless;
-            sim.nextId = snap.nextId; sim.winner = Opt(snap.winner); sim.loser = Opt(snap.loser); sim.finisher = snap.finisher ?? "";
+            sim.nextId = snap.nextId; sim.winner = Opt(snap.winner); sim.loser = Opt(snap.loser); sim.finisher = snap.finisher ?? ""; sim.fatality = Opt(snap.fatality);
             sim.decided = snap.decided; sim.done = snap.done;
             sim.events.Clear();
         }

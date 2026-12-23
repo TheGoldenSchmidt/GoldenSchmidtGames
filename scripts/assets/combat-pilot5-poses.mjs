@@ -206,8 +206,9 @@ export const PAIRS = [
   { id: "throwPush", name: "Wurf nach vorn", attacker: "throwPush", victim: "thrownPush", distance: GRIP, from: 3 * F, release: 11 * F, contacts: [[3 * F, "both", "torso", "touch"]] }
 ];
 
-/** Everything the fight packs of the games hold, in the order of the older stages; the older poses in the new guard. */
+/** Everything the fight packs of the games hold, in the order of the older stages; the older poses in the new guard. The super and the fatality of stage 4 come last. */
 const alternatives = [...variants[1], ...variants[2]];
 export const GAME = [...[...PILOT, ...STAGE2].map(e => alternatives.find(v => v.id === e.id) ?? e), ...STAGE3]
-  .map(e => STAGE5.find(n => n.id === e.id) ?? reguard(e)).concat(STAGE5.find(e => e.id === "thrownPush"));
+  .map(e => STAGE5.find(n => n.id === e.id) ?? reguard(e))
+  .concat(STAGE5.find(e => e.id === "thrownPush"), ...["meteorHammer", "nailStrike", "nailVictim"].map(id => reguard(STAGE4.find(e => e.id === id))));
 export { AIR, OLD_CHARGE };

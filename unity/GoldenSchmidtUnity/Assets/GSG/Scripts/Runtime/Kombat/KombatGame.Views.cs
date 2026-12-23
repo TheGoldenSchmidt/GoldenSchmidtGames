@@ -38,7 +38,7 @@ namespace GSG.Kombat
             public double lastActAt = -1, stunAt, lastStunUntil, victoryAt = -1, takeOff, prevX, prevY, curX, curY;
             public int superStep = -1;
             public Vector2 offset;
-            public float yaw, sink;
+            public float yaw, sink, room;
             public bool wasGround = true, frozen, hidden, statueBurst;
         }
 
@@ -158,6 +158,7 @@ namespace GSG.Kombat
         void LateUpdate()
         {
             foreach (var v in views) if (!v.frozen) v.blend.Apply();
+            LateNail(Time.deltaTime);
         }
 
         static Vector3 W(double x, double y) => new Vector3((float)x, (float)y, 0f);
@@ -211,6 +212,7 @@ namespace GSG.Kombat
             {
                 var v = views[i]; var b = sim.players[i];
                 v.prevX = v.curX = b.x; v.prevY = v.curY = b.y; v.offset = Vector2.zero;
+                meteors[i] = (-1, 0, 0);
                 v.yaw = b.face * 100f; v.lastAct = ""; v.lastActAt = -1; v.victoryAt = -1; v.lastStun = "";
                 v.stopUntil = -1; v.gripped = false;
                 v.wasGround = b.ground; v.takeOff = -10000;
@@ -340,13 +342,14 @@ namespace GSG.Kombat
         void Draw(float dt, float alpha)
         {
             double now = sim.time + (trainingPaused || phase != Phase.Play ? 0 : alpha * KombatSim.StepMs);
+            for (int i = 0; i < views.Count; i++) { Rebind(views[i]); Dress(views[i], sim.players[i].faction); }
+            var scene = Nailing();
             for (int i = 0; i < views.Count; i++)
             {
                 var v = views[i]; var b = sim.players[i];
                 v.curX = b.x; v.curY = b.y;
-                Rebind(v);
-                Dress(v, b.faction);
                 if (sim.gone[i]) { v.root.gameObject.SetActive(false); v.ring.gameObject.SetActive(false); continue; }
+                if (scene != null) { v.blend.Restore(); DrawNail(scene, v, now, dt); continue; }
                 // Between two rules steps; online plus the fading correction of the last snapshot.
                 double x = CombatKit.TrainingPosition(v.prevX, v.curX, alpha, trainingPaused);
                 double y = CombatKit.TrainingPosition(v.prevY, v.curY, alpha, trainingPaused);
@@ -359,6 +362,7 @@ namespace GSG.Kombat
                 // The Garde changes sides in one rules step: the thrown fighter leaves the shoulder and joins its flight.
                 bool leaves = b.stun == "air" && Thrown(i, b) != null;
                 float blend = Mathf.Clamp01(since / (leaves ? .2f : .08f));
+                if (b.act == "gMeteor") pos.x -= b.face * MeteorRoom(v, b, foe, now - b.actAt);
                 v.root.position = Vector3.Lerp(v.contactPosition, pos, leaves ? Smooth(blend) : blend);
                 if (training) hitView?.Follow(ids[i], v.root.position.x - (float)b.x, v.root.position.y - Half - (float)b.y);
                 v.ring.position = new Vector3(v.root.position.x, 0.02f, 0f);
@@ -372,6 +376,7 @@ namespace GSG.Kombat
                 if (trainingPaused) v.figure.Pause();
             }
             DrawFatality(dt);
+            DrawMeteors(now);
             DrawShots(dt);
             DrawCamera(dt);
         }
@@ -453,6 +458,8 @@ namespace GSG.Kombat
             v.yaw = trainingPaused ? face * 100f : Mathf.MoveTowardsAngle(v.yaw, face * 100f, 900f * dt);
             v.root.rotation = Quaternion.Euler(0f, v.yaw, 0f);
             v.figure.Tick(new Vector3((float)b.vx, 0f, 0f), dt);
+
+            if (b.act == "gMeteor") Meteor(index, b, now, t);
 
             // Teleport: gone between leaving and arriving.
             bool vanished = (b.act == "sSchritt" && t >= 200 && t < 300) || (b.act == "sPort" && t >= 100 && t < 170);

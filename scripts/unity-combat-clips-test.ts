@@ -22,7 +22,7 @@ export async function checkUnityCombatClips() {
   const mapped = [...moves, ...items].map(m => m.act).concat(special);
   assert.deepEqual(mapped.sort(), Object.keys(platform).sort(), "Alle Züge genau einmal zuordnen");
   const ids = new Set(clips.map(c => c.id));
-  assert.equal(ids.size, 50);
+  assert.equal(ids.size, 53);
   assert.equal(clips.length, ids.size);
   for (const [rig, file] of [["kit", "fight_anims"], ["max", "max_fight"]]) {
     const pack = await load(root + "Models/" + file + ".glb");
@@ -53,13 +53,13 @@ export async function checkUnityCombatClips() {
     }
     const visited = new Set<string>();
     let checked = 0;
-    // Stage 5 replaces its predecessors; stages 3 and 5 have no Codex variants. The packs hold the older clips in
+    // Stage 5 replaces its predecessors, stage 4 adds the Meteorhammer and "Nägel mit Köpfen"; stages 3 to 5 have no Codex variants. The packs hold the older clips in
     // the new guard and with the arms and legs out of the body: trunk and head move as in the pilot, limbs by their own keys.
     const trunk = /^(pelvis|spine_0\d|neck_01|Head|Hips|Spine|Chest|Neck)\./;
-    for (const stage of ["5", "", "2", "3"]) {
+    for (const stage of ["5", "", "2", "3", "4"]) {
       const prefix = "public/models/lab/combat-pilot" + stage;
       const pilot = await load(prefix + "." + rig + ".glb");
-      const alone = stage === "3" || stage === "5";
+      const alone = ["3", "4", "5"].includes(stage);
       const variants = alone ? [] : await load(prefix + "-codex." + rig + ".glb");
       const catalog = JSON.parse(await readFile("src/figures/combatPilot" + stage + ".json", "utf8"));
       const codex = alone ? { clips: [] } : JSON.parse(await readFile("src/figures/combatPilot" + stage + "Codex.json", "utf8"));
@@ -88,7 +88,7 @@ export async function checkUnityCombatClips() {
           assert.ok(Math.abs(meta.linkOut! - ref.chain.out.phase) < .001, id + " Ausstieg");
         }
         if (ref.markers.release) assert.ok(Math.abs(meta.release! - ref.markers.release.phase) < .001, id + " Loslassen");
-        if (ref.path) {
+        if (ref.path && meta.path) {
           assert.equal(meta.path!.length, 2 * ref.path.length, id + " Weg je Bild");
           assert.ok(ref.path.flat().every((v: number, i: number) => Math.abs(v - meta.path![i]) < .001), id + " Weg");
         }
@@ -98,6 +98,12 @@ export async function checkUnityCombatClips() {
       }
     }
     assert.deepEqual(visited, ids);
+    // The fatality plays both clips on one clock: ways of both, the distance, and blows and catch where the pilot has them.
+    const fatality = JSON.parse(await readFile("src/figures/combatPilot4.json", "utf8")).pairs.find((p: { attacker: string }) => p.attacker === "nailStrike"), strike = clips.find(c => c.id === "nailStrike")!, victim = clips.find(c => c.id === "nailVictim")!;
+    assert.deepEqual(strike.blows, fatality.contacts.map((c: { ms: number }) => c.ms));
+    assert.equal(strike.caught, fatality.headCaught);
+    assert.equal(victim.grip, fatality.distance);
+    assert.ok(strike.path!.length && victim.path!.length && strike.ms === victim.ms, "Nägel mit Köpfen: Wege und gemeinsame Uhr");
     assert.ok(checked > 4 * ids.size, rig + ": Rumpfspuren verglichen");
   }
   for (const m of moves) {

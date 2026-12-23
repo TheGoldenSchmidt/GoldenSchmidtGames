@@ -21,7 +21,7 @@ namespace GSG
     /// one with a skeleton of its own keeps the clips of its file (legacy Animation, played by <see cref="Figure"/>)
     /// and loads its fight clips from a second file (<see cref="Spec.fight"/>). The first option of each look of the
     /// file is shown (Mili: dress, mandarin, brown hair) and <see cref="LabRig"/> adds the breast springs and the
-    /// followers from the file's extras. Until the file is there (or if it fails) a base human stands in.
+    /// followers from the file's extras and moves the capes. Until the file is there (or if it fails) a base human stands in.
     /// </summary>
     public static class LabFigures
     {
@@ -332,8 +332,10 @@ namespace GSG
     /// <summary>
     /// Procedural parts of an admin figure after its clip, as in the app (riggedFigure.ts): breast bones swing on
     /// damped springs towards a lagging tip (BREAST_SPRING; off with reduced motion), helper bones turn part of the
-    /// way with another bone (Mili's GluteL/R follow each thigh). Rest poses are taken when the template is built.
+    /// way with another bone (Mili's GluteL/R follow each thigh), the forge figures' <see cref="Cape"/> swings. Rest poses
+    /// are taken when the template is built. Runs after the games' own corrections of the pose (CombatPose).
     /// </summary>
+    [DefaultExecutionOrder(100)]
     public class LabRig : MonoBehaviour
     {
         const float Hz = 3f, Damping = 0.38f, MaxAngle = 0.38f;
@@ -346,6 +348,8 @@ namespace GSG
         /// <summary>Response of a spring to the same lag (extras spring.gain, default 1), within the same angular limit.</summary>
         [SerializeField] float[] gains = { };
         [SerializeField] Quaternion[] followRest = { }, targetRestInverse = { };
+        [SerializeField] Cape cape = new Cape();
+        Transform stand;
 
         Vector3[] pos, vel, last;
         bool[] ready;
@@ -375,6 +379,7 @@ namespace GSG
             shares = f.Select(x => x.Item3).ToArray();
             followRest = followBones.Select(b => b.localRotation).ToArray();
             targetRestInverse = followTargets.Select(b => Quaternion.Inverse(b.localRotation)).ToArray();
+            cape.Setup(nodes, transform);
         }
 
         void LateUpdate()
@@ -386,6 +391,9 @@ namespace GSG
                 followBones[i].localRotation = followRest[i] * Quaternion.Slerp(Quaternion.identity, turn, shares[i]);
             }
             Springs(Time.deltaTime);
+            if (!cape.Worn) return;
+            if (!stand) { var figure = GetComponentInParent<Figure>(); stand = figure ? figure.transform : transform; }
+            cape.Tick(Time.deltaTime, stand.position.y);
         }
 
         void Springs(float dt)
