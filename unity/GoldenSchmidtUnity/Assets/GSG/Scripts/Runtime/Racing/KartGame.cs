@@ -17,6 +17,7 @@ namespace GSG.Racing
         protected override string Intro => "Das Kart gibt von selbst Gas. Halte „Drift“ in der Kurve: Je länger, desto stärker der Turbo beim Loslassen. Goldwürfel geben Items. Ziehst du den Stick nach unten, wirfst du nach hinten.";
         protected override string ResultText => sim.karts[0].place == 1 ? "Goldene Runde: Erster nach drei Runden." : "Drei Runden, fünf Gegner und eine Menge Glück.";
 
+        public KartSim Sim => sim;
         ConsoleStart console;
         bool OnTV => console != null;
         RaceTrack track;

@@ -19,6 +19,9 @@ namespace GSG.Racing
         protected override string Intro => "Das Auto gibt von selbst Gas. Links lenken, rechts bremsen: Tippst du die Bremse in der Kurve kurz an, driftest du. Lenken steuert den Driftwinkel, Gegenlenken fängt das Auto.";
 
         const string BestKey = "gsg.tricky.goldene-schlucht.";
+        /// <summary>Editor checks: the test driver holds the wheel.</summary>
+        [System.NonSerialized] public TrickyDriver autopilot;
+        public TrickyRun Run => run;
         ConsoleStart console;
         bool OnTV => console != null;
 
@@ -156,7 +159,7 @@ namespace GSG.Racing
             {
                 lag -= TrickyRun.Dt;
                 Remember();
-                run.Step(input);
+                run.Step(autopilot != null ? autopilot.Drive(run) : input);
                 if (run.events.Count == 0) continue;
                 foreach (var e in run.events) React(e);
                 run.events.Clear();
