@@ -9,24 +9,24 @@ import { GOLD, GOLD_LIGHT, GOLD_WARM, SHADOW, SHADOW_MID, UP, VIOLET, VIOLET_LIG
  * up on its fist; the Schattenklan throws a star of sickles, slides behind a bow of shadow and walks through the floor.
  * Places are given as seen from the side: along the fighting line, up, and towards the viewer.
  */
-const W = (along: number, up: number, near = 0, out = new T.Vector3()) => out.set(-near, up, along);
+export const W = (along: number, up: number, near = 0, out = new T.Vector3()) => out.set(-near, up, along);
 const DUST = 0xd8c6a0, BRONZE = 0xb4690f, TURN = Math.PI * 2;
 /** Repeatable numbers per part: the same part always flies the same way. */
-const dice = (seed: number, count: number, faces: number) => { const random = randomFrom(seed); return Array.from({ length: count }, () => Array.from({ length: faces }, random)); };
+export const dice = (seed: number, count: number, faces: number) => { const random = randomFrom(seed); return Array.from({ length: count }, () => Array.from({ length: faces }, random)); };
 /** Paints into one mesh for every picture; `eye` turns the bands to the camera. */
-function painter({ own, object }: Stage, draw: (t: number, brush: Brush) => void): Part {
+export function painter({ own, object }: Stage, draw: (t: number, brush: Brush) => void): Part {
   const brush = createBrush(own, object);
   return (t, eye) => { brush.begin(eye); draw(t, brush); brush.end(); };
 }
 /** A group in the picture plane of the side view: x along the line, y up, z towards the viewer. */
 function plane(parent: T.Object3D) { const g = new T.Group(); g.rotation.y = -Math.PI / 2; parent.add(g); return g; }
 /** The crown of the Garde as a flat plate, about 2 wide and 1.6 high. */
-function crownPlate(own: Own) {
+export function crownPlate(own: Own) {
   const shape = new T.Shape([[-.9, -.7], [.9, -.7], [1.08, .55], [.5, .02], [0, .9], [-.5, .02], [-1.08, .55]].map(([x, y]) => new T.Vector2(x, y))), plate = own.keep(new T.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false }));
   plate.translate(0, 0, -.5); return plate;
 }
 /** Light that streams into the hand while an attack is wound up. */
-function gather(seed: number, end: number, reach: number, outer: number, inner: number, calm: boolean) {
+export function gather(seed: number, end: number, reach: number, outer: number, inner: number, calm: boolean) {
   const rolls = dice(seed, 11, 3), at = new T.Vector3();
   return (t: number, to: T.Vector3, brush: Brush) => {
     if (t < 0 || t > end) return;
@@ -43,15 +43,15 @@ function flight(stage: Stage, lift: T.Vector3, hold: (t: number, out: T.Vector3)
   const { scene } = stage, { cast, hit } = scene, from = hold(cast, new T.Vector3()).clone().add(lift), start = W(.7, 1.3), to = W(scene.foe!.at - .24, 1.3, .12), straight = new T.Vector3();
   return { from, to, at: (t: number, out: T.Vector3) => t < cast ? hold(t, out).add(lift) : out.copy(from).lerp(straight.copy(start).lerp(to, clamp((t - cast) / (hit - cast), 0, 1)), Math.min(1, (t - cast) / .06)) };
 }
-const trail = (stage: Stage, way: (t: number, out: T.Vector3) => void, from: number, to: number, size: number, colors: [number, number], reach: number): Part => {
+export const trail = (stage: Stage, way: (t: number, out: T.Vector3) => void, from: number, to: number, size: number, colors: [number, number], reach: number): Part => {
   if (stage.calm) return () => {};
   const tail = comet(way, from, to, size, colors, reach); stage.object.add(tail.object); stage.own.keep(tail); return t => tail.update(t);
 };
 /** Little coins that tumble, fall and shrink. */
-const coins = (stage: Stage, metal: T.Material, c: { t: number; at: T.Vector3 | (() => T.Vector3); count: number; speed: number; up: number; life: number; size: number; along?: T.Vector3; seed: number }) =>
+export const coins = (stage: Stage, metal: T.Material, c: { t: number; at: T.Vector3 | (() => T.Vector3); count: number; speed: number; up: number; life: number; size: number; along?: T.Vector3; seed: number }) =>
   bits(stage, { ...c, heavy: 1.1, look: metal, shape: stage.own.keep(new T.CylinderGeometry(1, 1, .22, 12)) });
 /** A cut of light seen from the side: a lens along a bow, bright inside. */
-function cut(brush: Brush, at: T.Vector3, degrees: number, half: number, bend: number, wide: number, outer: number, inner: number, cover: number) {
+export function cut(brush: Brush, at: T.Vector3, degrees: number, half: number, bend: number, wide: number, outer: number, inner: number, cover: number) {
   const a = degrees * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), p = new T.Vector3();
   for (const layer of [0, 1]) brush.band(18, (row, u) => { const k = u * 2 - 1, lens = 1 - k * k; row.p.copy(at).add(W(c * half * k - s * bend * lens, s * half * k + c * bend * lens, .02 * layer, p)); row.wide = wide * lens * (layer ? .42 : 1) + .001; row.cover = Math.min(1, lens * 2.5); }, layer ? inner : outer, cover, layer ? .4 : .8);
 }
