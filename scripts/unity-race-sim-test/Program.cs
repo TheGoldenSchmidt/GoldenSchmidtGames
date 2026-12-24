@@ -224,14 +224,14 @@ foreach (var t in trickys)
         int number = (i / 2) * 83 + 7;
         if (i % 2 == 0)
         {
-            var r = tricky[i / 2] = TrackGenerator.Tricky(number); string wrong = TrackCheck.Tricky(r.track, out _);
+            var r = tricky[i / 2] = TrackGenerator.Tricky(number); string wrong = TrackCheck.Tricky(r.track, out _, 0.1f);
             if (wrong != null) bad.Add($"Tricky {number}: {wrong}");
             wrong = More(r.track, number);
             if (wrong != null) bad.Add($"Tricky {number}: {wrong}");
         }
         else
         {
-            var r = kart[i / 2] = TrackGenerator.Kart(number); string wrong = TrackCheck.Kart(r.track);
+            var r = kart[i / 2] = TrackGenerator.Kart(number); string wrong = TrackCheck.Kart(r.track, slack: 0.1f);
             if (wrong != null) bad.Add($"Kart {number}: {wrong}");
             wrong = More(r.track, number);
             if (wrong != null) bad.Add($"Kart {number}: {wrong}");

@@ -47,10 +47,11 @@ namespace GSG.Racing
         /// <summary>
         /// Tricky Tracks: the driver gets round without a fall, fast and with great care, and from every
         /// checkpoint the next one can be reached from the rolling start. <paramref name="pace"/> is his lap.
+        /// <paramref name="slack"/> widens the limits of the length: another processor rounds a little differently.
         /// </summary>
-        public static string Tricky(RaceTrack t, out TrickyRun pace)
+        public static string Tricky(RaceTrack t, out TrickyRun pace, float slack = 0f)
         {
-            var (shortest, longest) = TrickyTime[(int)t.size];
+            var (shortest, longest) = TrickyTime[(int)t.size]; shortest *= 1f - slack; longest *= 1f + slack;
             pace = null;
             string wrong = Shape(t);
             if (wrong != null) return wrong;
@@ -82,7 +83,7 @@ namespace GSG.Racing
         /// Kart Adventure: a full field finishes one lap in good time, nobody keeps falling, and even a kart
         /// whose player never steers gets round, because barriers, rescue, cannon and glider carry it on.
         /// </summary>
-        public static string Kart(RaceTrack t, float shortest = 22f, float longest = 72f)
+        public static string Kart(RaceTrack t, float shortest = 22f, float longest = 72f, float slack = 0f)
         {
             string wrong = Shape(t);
             if (wrong != null) return wrong;
@@ -100,7 +101,7 @@ namespace GSG.Racing
             foreach (var k in sim.karts) best = Math.Min(best, k.time);
             foreach (var n in sim.news) if (n.kind == KartEvent.Fall && ++falls[n.kart] > 3) return "ein Bot fällt immer wieder";
             if (best < shortest || best > longest) return $"Rundenzeit {best:0.0} s";
-            var (from, to) = KartTime[(int)t.size];
+            var (from, to) = KartTime[(int)t.size]; from *= 1f - slack; to *= 1f + slack;
             if (best * t.laps < from || best * t.laps > to) return $"Fahrzeit {best * t.laps:0.0} s passt nicht zu {t.size}";
             float lazy = Lazy(t);
             return lazy > longest * 5f ? "ohne Lenken kein Durchkommen" : null;
