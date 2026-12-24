@@ -91,8 +91,8 @@ const stepping = (rule: readonly number[]): SpecialScene => { const way = step(r
 
 type Seen = Pick<Kombatant, "x" | "y" | "face" | "act" | "actAt" | "stun" | "stunUntil" | "hurtAt" | "fired"> & { shot?: number };
 /**
- * The supers both factions had before the ultis, as the rules kept them: still in the pilot, next to the ultis, until one of
- * the two is chosen. The games no longer play them.
+ * The supers both factions had before the ultis, as the rules kept them: still in the pilot, under
+ * "Nicht im Spiel". The games no longer play them.
  */
 export const FORMER_SUPERS = {
   gSuper: { ms: 1150, special: true, inv: [0, 220], step: [0, 260, 9], hits: [
@@ -195,7 +195,7 @@ function shadowStep(): SpecialScene {
 }
 
 
-// ---- supers and fatalities -------------------------------------------------------------------------
+// ---- ultis, old and new, and fatalities -------------------------------------------------------------------------
 
 /** Phases of the blows a super strings together (CombatClips.json): entry in a chain, contact, where the next one takes over. */
 const CHAIN: Record<string, [number, number, number]> = { punch: [0, .308, .538], cross: [.059, .294, .412], hook: [.059, .353, .529], uppercut: [.05, .35, .6], kickHigh: [.048, .429, .857] };

@@ -155,7 +155,7 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, GrÃ¶Ã
   expect(large[0].box.width).toBeGreaterThan(keys[0].box.width);
   await page.screenshot({ path: info.outputPath("richtungstasten-gross.png") });
 
-  // Golden Kombat: six keys incl. Wurf and Super on the edges, the combo list above the direction keys.
+  // Golden Kombat: six keys incl. Wurf and Ulti on the edges, the combo list above the direction keys.
   await (await openMenu(page)).getByRole("button", { name: "Mittel", exact: true }).tap();
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
   await page.getByRole("radio", { name: "Golden Kombat" }).check();
@@ -164,7 +164,7 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, GrÃ¶Ã
   await expect(page.locator(".match-game--goldenkombat")).toBeVisible();
   await expect(page.locator(".fight-controls")).toHaveAttribute("data-pad", "dpad");
   const kombat = await arcBoxes(page);
-  expect(kombat.map(key => key.name)).toEqual(["Angriff", "Sprung", "Spezial", "Block", "Wurf", "Super"]);
+  expect(kombat.map(key => key.name)).toEqual(["Angriff", "Sprung", "Spezial", "Block", "Wurf", "Ulti"]);
   checkArc(kombat, view, 220);
   const combos = (await page.getByRole("button", { name: "Kombos", exact: true }).boundingBox())!, gkPad = (await page.getByRole("group", { name: "Richtungstasten" }).boundingBox())!;
   expect(combos.y + combos.height).toBeLessThanOrEqual(gkPad.y);
@@ -261,7 +261,7 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, GrÃ¶Ã
   await page.getByRole("radio", { name: "Golden Kombat" }).check();
   await page.getByRole("button", { name: "Training starten" }).tap();
   await expect(page.locator(".match-game--goldenkombat")).toBeVisible();
-  expect((await arcBoxes(page)).map(key => key.name)).toEqual(["Schlag", "Tritt", "Spezial", "Block", "Wurf", "Super"]);
+  expect((await arcBoxes(page)).map(key => key.name)).toEqual(["Schlag", "Tritt", "Spezial", "Block", "Wurf", "Ulti"]);
   await page.getByRole("button", { name: "Kombos", exact: true }).tap();
   expect(await help.locator("kbd").evaluateAll(keys => keys.some(key => /Schlag/.test(key.textContent!) && key.querySelector("[aria-label=runter]")))).toBe(true);
   expect(errors).toEqual([]);

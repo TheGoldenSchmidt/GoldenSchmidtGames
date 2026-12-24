@@ -113,7 +113,7 @@ namespace GSG.Kombat
             hud.AddFightAction("sp", Hud.Icon.Spark, "Spezial", Hud.Tone.Cyan, Hud.FightSlot.Diag);
             hud.AddFightAction("bl", Hud.Icon.Shield, "Block", Hud.Tone.Stone, Hud.FightSlot.Up);
             hud.AddFightAction("th", Hud.Icon.Grab, "Wurf", Hud.Tone.Stone, Hud.FightSlot.EdgeUp);
-            hud.AddFightAction("su", Hud.Icon.Flame, "Super", Hud.Tone.Stone, Hud.FightSlot.EdgeLeft);
+            hud.AddFightAction("su", Hud.Icon.Flame, "Ulti", Hud.Tone.Stone, Hud.FightSlot.EdgeLeft);
             // The super's ring fills with the meter.
             var super = hud.Root.Q("btn-su");
             if (super != null)
@@ -265,7 +265,7 @@ namespace GSG.Kombat
                 plate.meter.style.width = Length.Percent(meter * 100f);
                 plate.meter.style.backgroundColor = meter >= 1f ? Palette.Gold : Amethyst;
                 bool full = meter >= 1f, comeback = !full && b.faction != "" && KombatSim.ComebackReady(b);
-                string state = full ? "Super" : comeback ? "Comeback" : "";
+                string state = full ? "Ulti" : comeback ? "Comeback" : "";
                 if (plate.state.text != state) { plate.state.text = state; plate.state.style.color = full ? Palette.Gold : Ember; }
                 if (plate.rounds != b.rounds)
                 {
@@ -399,7 +399,7 @@ namespace GSG.Kombat
             hud.Tap(movesButton, () => { Sfx.Play("click"); ShowMoves(moves == null); });
         }
 
-        static readonly string[] MovePages = { "Kombos", "Spezial", "Fatality" };
+        static readonly string[] MovePages = { "Kombos", "Spezial", "Ulti", "Fatality" };
         static readonly Dictionary<string, float> WordAngles = new()
         {
             ["vor"] = 0f, ["zurück"] = 180f, ["runter"] = 90f, ["hoch"] = -90f,
@@ -438,9 +438,10 @@ namespace GSG.Kombat
         }
 
         string MovesHint(int page) => page == 1 && V2 ? "Mit „+“: Block halten, kostet ein Drittel der Leiste."
+            : page == 2 ? "Die Ulti geht nur mit voller Leiste und lässt sich blocken."
             : (V2 ? "A = Angriff. " : "") + $"Dein Gegner steht {(listFace == 1 ? "rechts" : "links")} von dir. Wechselt ihr die Seiten, drehen sich die Pfeile mit. Tasten im Takt drücken.";
 
-        /// <summary>The move list on three pages, so that every row stays readable on a phone held sideways.</summary>
+        /// <summary>The move list on four pages, so that every row stays readable on a phone held sideways.</summary>
         void ShowMoves(bool on, int page = 0)
         {
             bool was = moves != null;
@@ -497,14 +498,18 @@ namespace GSG.Kombat
             }
             if (page == 0) Rows(Strings[faction].Select(e => (e.input, e.name, e.note)).ToArray());
             else if (page == 1) Rows(KombatSim.Specials[faction].Select(e => (e.input, e.name, V2 && KombatSim.BoostNotes.TryGetValue(e.name, out var more) ? $"{e.note}\n<b>+</b> {more}" : e.note)).ToArray());
+            else if (page == 2)
+            {
+                foreach (var move in KombatSim.Ultis[faction]) Row(a, move.input, move.name, move.note);
+                foreach (var use in KombatSim.MeterUses.Skip(1)) Row(b, use.input, use.name, use.note);
+                Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
+            }
             else
             {
                 foreach (var fat in KombatSim.Fatalities[faction]) Row(a, string.Join(" ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
                     (fat.range == "nah" ? "nah dran" : "mit mindestens drei Metern Abstand") + ", nach FINISH IT!");
-                if (V2) foreach (var step in KombatSim.Steps) Row(a, step.input, step.name, step.note);
-                Row(a, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
-                foreach (var use in KombatSim.MeterUses.Skip(V2 ? 0 : 1)) Row(b, use.input, use.name, use.note);
-                Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
+                if (V2) foreach (var step in KombatSim.Steps) Row(b, step.input, step.name, step.note);
+                Row(b, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
                 Row(b, "Wurf", "Wurf", "packt aus der Nähe, auch durch den Block");
                 Row(b, "Wurf", "Wurf lösen", "sofort tippen, wenn du gepackt wirst");
             }

@@ -158,22 +158,22 @@ Außerhalb der Kampfphase (Fraktionswahl, Ansage, Rundenende) verfallen Tasten s
 
 | Zustand | Taste | Ergebnis | Belege |
 | --- | --- | --- | --- |
-| Treffer- oder Luftstarre in der Kampfphase, mindestens halbe Leiste, nicht nach dem Treffer eines Supers oder einer Ulti | Block | Ausbrecher; in jedem anderen Zustand verfällt die Taste | `gk-ausbrecher`, `gk-ausbrecher-ohne-leiste` |
+| Treffer- oder Luftstarre in der Kampfphase, mindestens halbe Leiste, nicht nach einem Treffer der Ulti-Taste und nicht in der Ulti | Block | Ausbrecher; in jedem anderen Zustand verfällt die Taste | `gk-ausbrecher`, `gk-ausbrecher-ohne-leiste` |
 | Im Griff eines Wurfs | Wurf | Wurf lösen, auch hinter anderen wartenden Tasten: beide weichen auseinander; nach dem Griff zu spät | `gk-wurf-loesen`, `gk-wurf-loesen-gemischt`, `gk-wurf-zu-spaet` |
 | Starre jeder Art (Treffer, Block, Griff, Luft, am Boden) | jede andere | Wartet | `gk-starre-wartet` |
 | Kettenglied ab seinem Kettenfenster | Angriff, nach dem ersten neutralen Schlag vor + Angriff für den Trittzweig (klassisch Schlag oder Tritt) | Nächstes Glied sofort, auch ins Leere oder in den Block | `gk-v2-mischung`, `gk-v2-nachtsichel`, `gk-goldkette`, `gk-schattenwirbel`, `gk-kette-ins-leere` |
-| Normaler Angriff am Boden, der getroffen hat oder geblockt wurde | Spezial oder Super | Bricht ab und startet sofort | `gk-abbruch` |
-| Vorstoß ab seinem Abbruchfenster (Garde 150 ms, Klan 120 ms, Flammenteufel 135 ms) | Angriff, Spezial, Wurf, Super, Sprung oder gehaltener Block | Der Vorstoß endet, die Eingabe gilt sofort | `gk-dash-schlag`, `gk-dash-block` |
+| Normaler Angriff am Boden, der getroffen hat oder geblockt wurde | Spezial oder Ulti | Bricht ab und startet sofort | `gk-abbruch` |
+| Vorstoß ab seinem Abbruchfenster (Garde 150 ms, Klan 120 ms, Flammenteufel 135 ms) | Angriff, Spezial, Wurf, Ulti, Sprung oder gehaltener Block | Der Vorstoß endet, die Eingabe gilt sofort | `gk-dash-schlag`, `gk-dash-block` |
 | Jede andere laufende Bewegung, auch Spezialattacken, Würfe, Ausweichschritt und Angriffe ins Leere | jede | Wartet auf ihr Ende; ein wartender Doppeltipp macht einer späteren Taste Platz; Sprungangriffe enden erst bei der Landung | `gk-kein-abbruch-ins-leere`, `gk-kein-abbruch-aus-spezial`, `gk-dash-spaeter`, `gk-sprungangriff` |
 | Frei in der Luft | Angriff, mit Abwärtsrichtung Tritt (klassisch Schlag oder Tritt), oder Spezial | Eine Luftaktion je Sprung: Sprungangriff oder Luft-Spezial (Goldsturz, Schattensprung, Sternschnuppe) | `gk-v2-sprung`, `gk-goldsturz`, `gk-schattensprung`, `gk-sprungangriff` |
-| Frei in der Luft | Sprung, Doppeltipp, Super, Wurf; nach der Luftaktion auch Angriff und Spezial | Verfällt | `gk-sprungangriff`, `gk-dash-luft` |
+| Frei in der Luft | Sprung, Doppeltipp, Ulti, Wurf; nach der Luftaktion auch Angriff und Spezial | Verfällt | `gk-sprungangriff`, `gk-dash-luft` |
 | Frei am Boden, auch mit gehaltener Deckung | Richtung zweimal tippen (neue Belegung) | Zum Gegner Vorstoß, von ihm weg Ausweichschritt, zu Beginn unverwundbar; im Finish ohne Wirkung | `gk-dash`, `gk-dash-halt`, `gk-ausweichen`, `gk-ausweichen-strafe`, `gk-dash-finale` |
 | Finish, als Sieger | Angriff für die Garde, Spezial für Klan und Flammenteufel (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-nagel`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
 | Frei am Boden, ohne Deckung | Sprung (klassisch Stick hoch) | Einmal springen, mit seitlichem Stick in Stickrichtung | `gk-v2-sprung`, `gk-v2-haken` |
 | Frei am Boden | Angriff (klassisch Schlag oder Tritt) | [Neutral oder acht Richtungen](kampfsystem-plan.md#anhang-b--golden-kombat), klassisch neutral, vor, zurück oder unten | `gk-v2-haken`, `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
 | Neutraler Eröffner, höchstens 50 ms alt, noch ohne Treffer | Richtung (Angriffstaste der neuen Belegung) | Wird zum Angriff dieser Richtung, ab demselben Start; später bleibt der Eröffner | `gk-spaet-vorwaerts`, `gk-spaet-zu-spaet`, `gk-spaet-tief` |
 | Frei am Boden | Wurf | Griff, nach 300 ms der Wurf; greifen beide zugleich oder steckt der Gegriffene im eigenen Wurfanlauf, lösen sich beide | `gk-wurf-gegen-block`, `gk-wurf-ausser-reichweite`, `gk-wurf-griff`, `gk-wurf-gegenseitig`, `gk-wurf-gegen-anlauf` |
-| Frei am Boden | Super | Mit voller Leiste oder einmal als Comeback; sitzt der erste Schlag, folgt die [Ulti](konzept.md#ultis-in-golden-kombat), in der keine Taste mehr wirkt | `gk-super`, `gk-ulti-kein-ausweg`, `gk-ulti-geblockt`, `gk-ulti-uhr`, `gk-super-ohne-leiste` |
+| Frei am Boden | Ulti | Mit voller Leiste oder einmal als Comeback; sitzt der erste Schlag, folgt die [Ulti](konzept.md#ultis-in-golden-kombat), in der keine Taste mehr wirkt | `gk-super`, `gk-ulti-kein-ausweg`, `gk-ulti-geblockt`, `gk-ulti-uhr`, `gk-super-ohne-leiste` |
 | Frei am Boden | Spezial | Je Hauptrichtung eine Spezialattacke, neutral das Geschoss; Geschosse nur, solange kein eigenes unterwegs ist | `gk-taler`, `gk-sturz`, `gk-schild-konter`, `gk-rutsch`, `gk-taler-nur-einer` |
 
 ## Zeitmarken für die neuen Bewegungen

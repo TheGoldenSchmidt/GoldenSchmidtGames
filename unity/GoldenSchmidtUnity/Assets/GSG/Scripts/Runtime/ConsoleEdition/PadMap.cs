@@ -11,7 +11,7 @@ namespace GSG.ConsoleEdition
             (Key.Square, "buttonWest", "Quadrat", "Angriff", null),
             (Key.Triangle, "buttonNorth", "Dreieck", "Spezial", KombatSim.CmdSpecialV2),
             (Key.R1, "rightShoulder", "R1", "Block halten / Ausbrechen", KombatSim.CmdBlock),
-            (Key.R2, "rightTrigger", "R2", "Super", KombatSim.CmdSuper),
+            (Key.R2, "rightTrigger", "R2", "Ulti", KombatSim.CmdSuper),
             (Key.Options, "start", "Options", "Pause", null)
         };
         public static int? Command(Key key) => Array.Find(Buttons, b => b.key == key).command;

@@ -91,7 +91,7 @@ export function gameEntry(id: string): Entry {
 const comboOf = (id: string) => SOURCES.findLast(s => s.pack.from === "stage" && s.combos.some(c => c.id === id))!.combos.find(c => c.id === id)!;
 const PAIRS = STAGES.flatMap(s => s.pairs ?? []);
 
-/** Specials, supers and fatalities without a clip of their own: moves borrowed from other clips, put on stage by the rules. */
+/** Specials, ultis and fatalities without a clip of their own: moves borrowed from other clips, put on stage by the rules. */
 const MOVE_SCENES: Partial<Record<SpecialId, { name: string; ms: number; note: string }>> = {
   goldCoin: { name: "Goldtaler", ms: MOVES.gTaler.ms, note: "Die Bewegung ist der Wurf (throw)." },
   goldShield: { name: "Goldschild mit Konter", ms: MOVES.gSchild.ms, note: `Die Bewegungen sind Parade (parry) und Haken (hook). Der Schild fängt von ${GK.parry[0]} bis ${GK.parry[1]} ms.` },
@@ -99,10 +99,10 @@ const MOVE_SCENES: Partial<Record<SpecialId, { name: string; ms: number; note: s
   shadowBlade: { name: "Schattenklinge", ms: MOVES.sKlinge.ms, note: "Die Bewegung ist der Wurf (throw)." },
   shadowStep: { name: "Schattenschritt", ms: MOVES.sSchritt.ms, note: "Die Bewegung ist die Gerade (cross) hinter dem Gegner." },
   shadowSlide: { name: "Sichelrutsch", ms: MOVES.sRutsch.ms, note: "Die Bewegung ist das Rutschen der Sprungspiele (slideStart)." },
-  goldFist: { name: "Goldene Faust", ms: FORMER_SUPERS.gSuper.ms, note: "Bisheriger Super der Garde, drei Treffer. Zur Wahl gegen die Ulti Amboss der Sonne, die das Spiel zeigt. Die Bewegungen sind Schlag, Gerade und Aufwärtshaken." },
-  sunAnvil: { name: "Amboss der Sonne", ms: MOVES.gUlti.ms, note: "Neue Ulti der Garde, Ablauf und Effekte wie im Spiel: Trifft der erste Schlag des Supers, gibt es kein Entkommen. Zur Wahl gegen Goldene Faust." },
-  thousandShadows: { name: "Tausend Schatten", ms: FORMER_SUPERS.sSuper.ms, note: "Bisheriger Super des Schattenklans, vier Treffer. Zur Wahl gegen die Ulti Nacht der tausend Klingen, die das Spiel zeigt. Die Bewegungen sind Schlag, Gerade, Haken und hoher Kick." },
-  thousandBlades: { name: "Nacht der tausend Klingen", ms: MOVES.sUlti.ms, note: "Neue Ulti des Schattenklans, Ablauf und Effekte wie im Spiel: Trifft der erste Schlag des Supers, gibt es kein Entkommen. Zur Wahl gegen Tausend Schatten." },
+  goldFist: { name: "Goldene Faust", ms: FORMER_SUPERS.gSuper.ms, note: "Nicht im Spiel: frühere Ulti der Garde, drei Treffer. An ihrer Stelle steht Amboss der Sonne. Die Bewegungen sind Schlag, Gerade und Aufwärtshaken." },
+  sunAnvil: { name: "Amboss der Sonne", ms: MOVES.gUlti.ms, note: "Ulti der Garde, Ablauf und Effekte wie im Spiel: nur mit voller Leiste, lässt sich blocken. Trifft der erste Schlag, gibt es kein Entkommen." },
+  thousandShadows: { name: "Tausend Schatten", ms: FORMER_SUPERS.sSuper.ms, note: "Nicht im Spiel: frühere Ulti des Schattenklans, vier Treffer. An ihrer Stelle steht Nacht der tausend Klingen. Die Bewegungen sind Schlag, Gerade, Haken und hoher Kick." },
+  thousandBlades: { name: "Nacht der tausend Klingen", ms: MOVES.sUlti.ms, note: "Ulti des Schattenklans, Ablauf und Effekte wie im Spiel: nur mit voller Leiste, lässt sich blocken. Trifft der erste Schlag, gibt es kein Entkommen." },
   statueFinish: { name: "Goldene Statue", ms: GK.fatalityMs, note: "Wie im Spiel: Das Gold wächst mit dem Ring, die Statue reißt und zerspringt in Münzen." },
   shadowMaw: { name: "Schattenschlund", ms: GK.fatalityMs, note: "Wie im Spiel: Fangarme ziehen den Verlierer hinab, dann schnappt der Schlund zu." }
 };
@@ -132,10 +132,12 @@ function item(key: string): Item {
   return { key, name: NAMES[key] ?? gameEntry(key).name, kind: "clip", special, versions: versionsOf(key) };
 }
 
-/** Ten themes, each with its items in small groups. */
+/** Takes the full meter like the ulti, but is a single blow that lets the opponent go. */
+const METEOR = "Mit voller Leiste und ↑";
+/** Ten themes, each with its items in small groups; the factions keep specials, ulti and fatality apart. */
 const ORDER: [id: string, name: string, groups: [name: string, keys: string[]][]][] = [
-  ["garde", "Garde", [["Spezialangriffe der Goldenen Garde", ["goldCoin", "goldBind", "goldShield", "goldCrown", "goldDive", "goldStatue"]], ["Super zur Wahl", ["goldFist", "sunAnvil"]], ["Super und Fatality", ["meteorHammer", "statueFinish", "paar:nail", "nailStrike", "nailVictim"]]]],
-  ["schatten", "Schatten", [["Spezialangriffe des Schattenklans", ["shadowBlade", "chainHook", "shadowStep", "portKick", "shadowSlide", "shadowGeyser"]], ["Super zur Wahl", ["thousandShadows", "thousandBlades"]], ["Fatality", ["shadowMaw"]]]],
+  ["garde", "Garde", [["Spezialangriffe der Goldenen Garde", ["goldCoin", "goldBind", "goldShield", "goldCrown", "goldDive", "goldStatue"]], ["Ulti", ["sunAnvil"]], [METEOR, ["meteorHammer"]], ["Fatality", ["statueFinish", "paar:nail", "nailStrike", "nailVictim"]], ["Nicht im Spiel", ["goldFist"]]]],
+  ["schatten", "Schatten", [["Spezialangriffe des Schattenklans", ["shadowBlade", "chainHook", "shadowStep", "portKick", "shadowSlide", "shadowGeyser"]], ["Ulti", ["thousandBlades"]], ["Fatality", ["shadowMaw"]], ["Nicht im Spiel", ["thousandShadows"]]]],
   ["schlaege", "Schläge", [["Fäuste", ["punch", "cross", "hook", "uppercut", "jabRun", "hammerFist"]], ["Aufladen", ["charge", "superPunch"]], ["Mit dem Körper", ["shoulder", "bodyCheck"]], ["Mit der Sonne", ["sunPulse", "sunQuake"]]]],
   ["tritte", "Tritte", [["Tritte am Boden", ["kickFront", "kickHigh", "roundhouseKick", "kickLow", "sweep"]]]],
   ["luft", "Luft", [["Angriffe in der Luft", ["airPunch", "airUp", "jumpKick", "airSlam"]], ["Mit Wucht", ["rocket", "stomp", "stompLand"]]]],
@@ -148,7 +150,7 @@ const ORDER: [id: string, name: string, groups: [name: string, keys: string[]][]
 export const THEMES: Theme[] = ORDER.map(([id, name, groups]) => ({ id, name, groups: groups.map(([label, keys]) => ({ name: label, items: keys.map(item) })) }));
 
 /** What the Flammenteufel fight with; where the other themes have it too, it stands here. */
-const FLAMES: typeof ORDER[number] = ["flammen", "Flammen", [["Spezialangriffe der Flammenteufel", ["fireBall", "gasThrow", "gasCloud", "fireLeap", "sunPulse"]], ["Super und Fatality", ["meteorHammer", "paar:fireKiss"]]]];
+const FLAMES: typeof ORDER[number] = ["flammen", "Flammen", [["Spezialangriffe der Flammenteufel", ["fireBall", "gasThrow", "gasCloud", "fireLeap", "sunPulse"]], [METEOR, ["meteorHammer"]], ["Fatality", ["paar:fireKiss"]]]];
 /** Her throw has its opponent with it, so it takes the place of the throw for two. */
 const THROWS: typeof ORDER[number] = ["wuerfe", "Würfe", [["Zu zweit", ["paar:throwOver", "throwPush"]], ["Einzeln", ["throwOver", "thrown", "thrownPush"]]]];
 /** The Hot Mili plays every clip on her own skeleton, first her own faction's; her own clips and sequences have their own names. One version each. */
@@ -162,7 +164,7 @@ export const MILI_THEMES: Theme[] = [FLAMES, ...ORDER].map(([id, name, groups]) 
   };
   const step = (x: string) => MILI.clips.find(c => c.id === x) ?? gameEntry(x);
   if (id === "kombos") return { id, name, groups: [{ name: "Milis Schlagfolgen", items: MILI.combos.map(combo => ({ key: `kombo:${combo.id}`, name: combo.name, kind: "combo" as const, versions: [{ ...spiel, combo, step, grade: grade(`kombo:${combo.id}`) }] })) }] };
-  const flames = FLAMES[2].flatMap(g => g[1]), own = id === "flammen" ? groups : id === "wuerfe" ? THROWS[2] : groups.map(([label, keys]) => [label, keys.filter(k => !flames.includes(k))] as [string, string[]]);
+  const flames = FLAMES[2].flatMap(g => g[1]), own = id === "flammen" ? groups : id === "wuerfe" ? THROWS[2] : groups.map(([label, keys]) => [label, keys.filter(k => !flames.includes(k))] as [string, string[]]).filter(g => g[1].length);
   return { id, name, groups: own.map(([label, keys]) => ({ name: label, items: keys.map(hers) })) };
 });
 export const itemsOf = (themes: Theme[]) => themes.flatMap(t => t.groups.flatMap(g => g.items));

@@ -399,9 +399,9 @@ test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern
   for (const part of [...await themes.all(), ...await page.getByRole("tab").all(), stage, page.getByRole("slider"), clips.first()]) await expect(part).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("pilot-themen.png") });
   // Every special attack of a faction stands together in its theme.
-  await expect(clips).toHaveText([/^Goldtaler/, /^Goldbann/, /^Goldschild/, /^Kronensturz/, /^Goldsturz/, /^Goldstatue/, /^Goldene Faust/, /^Amboss der Sonne/, /^Meteorhammer/, /^Goldene Statue/, /^Nägel mit Köpfen/, /^Sieger/, /^Verlierer/]);
+  await expect(clips).toHaveText([/^Goldtaler/, /^Goldbann/, /^Goldschild/, /^Kronensturz/, /^Goldsturz/, /^Goldstatue/, /^Amboss der Sonne/, /^Meteorhammer/, /^Goldene Statue/, /^Nägel mit Köpfen/, /^Sieger/, /^Verlierer/, /^Goldene Faust/]);
   await themes.filter({ hasText: "Schatten" }).tap();
-  await expect(clips).toHaveText([/^Schattenklinge/, /^Schattenkette/, /^Schattenschritt/, /^Schattensprung/, /^Sichelrutsch/, /^Schattenfontäne/, /^Tausend Schatten/, /^Nacht der tausend Klingen/, /^Schattenschlund/]);
+  await expect(clips).toHaveText([/^Schattenklinge/, /^Schattenkette/, /^Schattenschritt/, /^Schattensprung/, /^Sichelrutsch/, /^Schattenfontäne/, /^Nacht der tausend Klingen/, /^Schattenschlund/, /^Tausend Schatten/]);
   // Looking into a theme does not change the stage; every animation is offered exactly once.
   await expect(pilot).toHaveAttribute("data-item", "goldCoin");
   const names: string[] = [];
@@ -416,7 +416,7 @@ test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern
   await button("Nächste Animation").tap();
   await button("Nächste Animation").tap();
   await expect(stage).toHaveAttribute("data-figures", /^rig_mc_goldie:spiel:goldBind /);
-  await choose("Garde", "Verlierer");
+  await choose("Garde", "Goldene Faust");
   await button("Nächste Animation").tap();
   await expect(pilot).toHaveAttribute("data-item", "shadowBlade");
   await expect(clips.filter({ hasText: "Schattenklinge" })).toHaveAttribute("aria-pressed", "true");
@@ -443,7 +443,7 @@ test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern
   expect(errors).toEqual([]);
 });
 
-test("Kampf-Pilot: Spezialangriffe, Supers und Fatalities beider Fraktionen mit Effekten und Gegner über die ganze Zeitleiste, beides abschaltbar", async ({ page }, info) => {
+test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit Effekten und Gegner über die ganze Zeitleiste, beides abschaltbar", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   const { errors, packs, button, stage, slider, tab, group, choose, figure, contacts, phase, at } = await openPilot(page);
   const all = [["Garde", "Goldtaler", "goldCoin"], ["Garde", "Goldbann", "goldBind"], ["Garde", "Goldschild", "goldShield"], ["Garde", "Kronensturz", "goldCrown"], ["Garde", "Goldsturz", "goldDive"], ["Garde", "Goldstatue", "goldStatue"],

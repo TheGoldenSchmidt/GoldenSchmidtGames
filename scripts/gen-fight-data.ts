@@ -185,7 +185,7 @@ function kombatData() {
   // The Unity font doesn't cover diagonal arrows.
   const label = (value: string) => value.replace(/[→←↓↑↗↖↘↙]/g, arrow =>
     ["vor", "zurück", "runter", "hoch", "vor-hoch", "zurück-hoch", "vor-runter", "zurück-runter"]["→←↓↑↗↖↘↙".indexOf(arrow)] + " ").replace(/ +/g, " ");
-  const help = (name: string, list: typeof gk.MOVE_LIST, field: "strings" | "specials") => {
+  const help = (name: string, list: typeof gk.MOVE_LIST, field: "strings" | "specials" | "ultis") => {
     const type = "(string input, string name, string note)[]";
     const rows = gk.FACTIONS.map((f): [string, string] => [f, "new[] { " + list[f][field].map(e =>
       "(" + [label(e.input), e.name, e.note].map(str).join(", ") + ")").join(", ") + " }"]);
@@ -202,6 +202,8 @@ function kombatData() {
     help("Strings", gk.MOVE_LIST, "strings"),
     help("DirectionalStrings", gk.V2_MOVE_LIST, "strings"),
     help("Specials", gk.MOVE_LIST, "specials"),
+    "/// <summary>What takes a full meter: the ulti, then the blow with ↑ (not every faction has it).</summary>",
+    help("Ultis", gk.MOVE_LIST, "ultis"),
     "/// <summary>Double taps of a direction (STEP_LIST), the same for all factions.</summary>",
     `public static readonly (string input, string name, string note)[] Steps = { ${gk.STEP_LIST.map(e => `(${[label(e.input).trim(), e.name, e.note].map(str).join(", ")})`).join(", ")} };`,
     "/// <summary>What the meter pays for and the comeback (METER_LIST), the same for all factions.</summary>",

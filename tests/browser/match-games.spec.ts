@@ -1029,10 +1029,13 @@ test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Angriff, Block halte
     await expect.poll(async () => (await own()).input.ha, { timeout: 3000 }).toBe(true);
     await page.mouse.up();
     await expect.poll(async () => (await own()).input.ha, { timeout: 3000 }).toBe(false);
-    await expect(page.getByRole("button", { name: "Super", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Ulti", exact: true })).toBeDisabled();
     await page.screenshot({ path: testInfo.outputPath("golden-kombat-kampf.png") });
     await page.getByRole("button", { name: "Kombos", exact: true }).tap();
-    await expect(page.getByRole("region", { name: "Kombos der Goldene Garde" })).toContainText("Goldkette");
+    const list = page.getByRole("region", { name: "Kombos der Goldene Garde" });
+    await expect(list).toContainText("Goldkette");
+    // The three kinds of attack stand apart from each other.
+    await expect(list.getByRole("heading", { level: 4 })).toHaveText(["Kombos", "Spezialangriffe", "Ulti", "Fatality", "Allgemein"]);
     await page.screenshot({ path: testInfo.outputPath("golden-kombat-web.png") });
     await page.getByRole("button", { name: "Schließen", exact: true }).tap();
     await session.action({ type: "finish" }, session.ids[1]);

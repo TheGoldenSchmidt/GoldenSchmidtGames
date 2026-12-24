@@ -69,9 +69,14 @@ export async function checkPilotThemes() {
     for (const name of listed) assert.ok(shown.some(i => i.name.startsWith(name)), `${theme}: ${name} fehlt`);
     for (const i of shown) assert.ok(i.special && SPECIAL_SCENES[i.special].foe || i.key === "goldStatue", `${i.key}: Szene mit Gegner`);
   }
-  // So do its supers and fatalities, by the names of the games' lists.
-  for (const faction of ["garde", "schatten"] as const) for (const name of [...MOVE_LIST[faction].specials.filter(m => m.input.includes("Super")).map(m => m.name), ...FATALITIES[faction].map(f => f.name)])
-    assert.ok(itemsOf(THEMES.filter(t => t.id === faction)).some(i => i.name.startsWith(name)), `${faction}: ${name} fehlt`);
+  // The three kinds stay apart: each group holds what the games' lists name, the ulti first among those of the full meter.
+  for (const faction of ["garde", "schatten"] as const) {
+    const groups = THEMES.find(t => t.id === faction)!.groups, group = (name: string) => groups.find(g => g.name === name)?.items.map(i => i.name) ?? [], [ulti, ...more] = MOVE_LIST[faction].ultis.map(m => m.name);
+    assert.deepEqual(group("Ulti"), [ulti], `${faction}: Ulti`); assert.deepEqual(group("Mit voller Leiste und ↑").map(n => n.split(" ")[0]), more, `${faction}: Schlag mit ↑`);
+    for (const { name } of FATALITIES[faction]) assert.ok(group("Fatality").some(n => n.startsWith(name)), `${faction}: ${name} fehlt`);
+    const listed = [...MOVE_LIST[faction].specials, ...MOVE_LIST[faction].ultis, ...FATALITIES[faction]].map(m => m.name);
+    for (const name of group("Nicht im Spiel")) assert.ok(!listed.includes(name), `${faction}: ${name} ist im Spiel`);
+  }
   assert.deepEqual(sorted(items.filter(i => i.special).map(i => i.special!)), sorted(Object.keys(SPECIAL_SCENES)));
 
   // The games' clips as their generator lists them: same names, same data as shown under "Im Spiel".
