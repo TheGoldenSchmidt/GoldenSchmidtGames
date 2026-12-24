@@ -2,7 +2,8 @@
  * Unity test games: one shared WebGL build of the Unity project in `unity/GoldenSchmidtUnity`,
  * served from `public/unity/spiele/`; `?spiel=<id>` picks the game (engine and shared assets
  * load once and stay cached). They run alone on one phone against bots, outside rooms, the
- * random pool and the offline cache, and are listed only under "Frei ausprobieren".
+ * random pool and the offline cache. Entries with `released` are open to everyone under
+ * "Lokal spielen → Rennspiele"; all others are test entries for developers and admins.
  */
 import { loadFightControls, legacyKombat } from "./matches/fightControls";
 
@@ -25,8 +26,10 @@ export const UNITY_GAME_CATALOG = [
   { id: "tanks", name: "Tank Trouble", text: "Nutze Abpraller und spreng Ziegelmauern im Panzerlabyrinth.", note: "Gegen Bots" },
   { id: "schulterkampf", name: "Super Schulterkampf", text: "Plattform-Prügelei auf der Schulterinsel mit Waffen vom Himmel, Handy quer.", note: "Gegen Bots", wide: true },
   { id: "goldenkombat", name: "Golden Kombat", text: "Eins gegen eins in der Goldschmiede: zwei Fraktionen, Kombos und Fatality, Handy quer.", note: "Gegen Bot", wide: true },
-  { id: "kart", name: "Kart Adventure", text: "Party-Kart auf dem Schmiede-Eiland: driften, Items werfen, Glück haben, Handy quer.", note: "Gegen Bots", wide: true },
-  { id: "trickytracks", name: "Tricky Tracks", text: "Zeitfahren durch die Goldene Schlucht mit Drift, Looping und Sprüngen, Handy quer.", note: "Allein", wide: true }
+  { id: "kart", name: "Kart Adventure", text: "Party-Kart gegen fünf Bots: driften, Items werfen, Glück haben. Drei Strecken und Zufallsstrecken.", note: "5 Bots · Rennen", wide: true, released: true,
+    rules: "Halte dein Handy quer. Das Kart gibt von selbst Gas, du lenkst mit dem Stick. Halte „Drift“ in der Kurve. Sobald die Hinterräder bunte Funken sprühen, gibt Loslassen einen Turbo; je länger der Drift, desto stärker. Goldwürfel geben Items, mit dem Stick nach unten wirfst du sie nach hinten. Münzen machen dich etwas schneller, Treffer kosten welche. Tippe auf einer Schanze „Drift“ für einen Trick mit Turbo bei der Landung. Wähle eine von drei Strecken oder würfle eine Zufallsstrecke: Gleiche Nummer heißt gleiche Strecke." },
+  { id: "trickytracks", name: "Tricky Tracks", text: "Zeitfahren mit Drift, Looping und Sprüngen. Drei Strecken und Zufallsstrecken.", note: "Allein · Zeitfahren", wide: true, released: true,
+    rules: "Halte dein Handy quer und fahre die Strecke so schnell du kannst. Das Auto gibt von selbst Gas, du lenkst mit dem Stick. Tippe in der Kurve kurz auf „Drift“ und halte den Winkel mit dem Lenken. Fällst du von der Strecke, geht es am letzten Kontrollpunkt weiter. Vier Medaillen warten auf schnelle Zeiten, und beim nächsten Versuch fährt der Geist deiner Bestzeit mit. Wähle eine von drei Strecken oder würfle eine Zufallsstrecke: Gleiche Nummer heißt gleiche Strecke." }
   // Neue Einträge mit `pendingBuild: true` erst zusammen mit dem WebGL-Build freischalten, damit die Galerie keine fehlenden Szenen startet.
 ] as const;
 
@@ -34,6 +37,12 @@ export const UNITY_GAMES = UNITY_GAME_CATALOG.filter(game => !("pendingBuild" in
 export type UnityGameId = typeof UNITY_GAMES[number]["id"];
 
 export const isUnityGame = (id: unknown): id is UnityGameId => UNITY_GAMES.some(game => game.id === id);
+
+/** Released games: open to everyone, shown as game tiles instead of test entries. */
+export const RELEASED_UNITY_GAMES = UNITY_GAME_CATALOG.filter(game => "released" in game);
+export const isReleasedUnityGame = (id: UnityGameId) => RELEASED_UNITY_GAMES.some(game => game.id === id);
+/** Remaining test entries for developers and admins. */
+export const TEST_UNITY_GAMES = UNITY_GAMES.filter(game => !("released" in game));
 
 /** Held sideways: in portrait the frame turns by 90°. */
 export const isWideUnityGame = (id: UnityGameId) => UNITY_GAME_CATALOG.some(game => game.id === id && "wide" in game);

@@ -291,6 +291,19 @@ Run(solo, 0.05f, new RaceInput { gas = true });
 Check("Kart: Loslassen zündet den Turbo", !solo.k.Drifting && solo.k.boost > 0.8f);
 Run(solo, 0.4f, new RaceInput { gas = true });
 Check("Kart: Turbo ist spürbar schneller", solo.k.speed > Kart.TopSpeed * 1.25f, $"{solo.k.speed:0.0} m/s");
+// Schon ein kurzer Drift lohnt sich, und voll eingelenkt bleibt er ein Bogen statt einer Kehrtwende.
+var brief = Solo(); Run(brief, 4f, new RaceInput { gas = true });
+Run(brief, 0.95f, new RaceInput { gas = true, steer = 1f, drift = true }); int small = brief.k.level;
+Run(brief, 0.35f, new RaceInput { gas = true });
+Check("Kart: kurzer Drift gibt schon einen kleinen Turbo", small == 1 && brief.k.speed > Kart.TopSpeed * 1.2f, $"{brief.k.speed:0.0} m/s");
+float Radius(bool drift)
+{
+    var bend = Solo(); Run(bend, 4f, new RaceInput { gas = true }); Run(bend, 0.8f, new RaceInput { gas = true, steer = 1f, drift = drift });
+    var way = bend.k.fwd; Run(bend, 0.4f, new RaceInput { gas = true, steer = 1f, drift = drift });
+    return bend.k.speed * 0.4f / MathF.Acos(Math.Clamp(Vector3.Dot(way, bend.k.fwd), -1f, 1f));
+}
+float swing = Radius(true), sweep = Radius(false);
+Check("Kart: Drift zieht enger als Lenken, aber nicht zu stark", swing < sweep * 0.85f && swing > 19f, $"{sweep:0} m → {swing:0} m");
 
 var hit = Solo(); hit.sim.karts[1].Place(flat, 230f, 0f); hit.sim.karts[1].coins = 5; hit.k.item = KartItem.Nugget; hit.k.itemLeft = 1;
 Run(hit, 0.02f, new RaceInput { gas = true, item = true }); Run(hit, 1.6f, new RaceInput { gas = true });

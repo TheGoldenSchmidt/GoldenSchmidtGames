@@ -26,15 +26,15 @@ Je Spiel drei feste Strecken und 10.000 Zufallsstrecken nach Nummer. Bauteile, S
 
 Items in Kart Adventure: Blasebalg (einzeln, dreifach), Goldklumpen (einzeln, dreifach), Spürhammer, Ölkanne, Amboss für den Führenden, Goldrüstung, Schmelzblitz und Glückswürfel mit sechs Ausgängen. Je weiter hinten, desto stärker die Items.
 
-Im Zahlentest zieht der Tricky-Tracks-Drift den Kurvenradius bei 200 km/h von 68 m auf 29 m zusammen und kostet dabei Tempo. Das Kart fährt höchstens 25 m/s, mit Turbo 35 m/s, und hält den Drift von selbst.
+Im Zahlentest zieht der Tricky-Tracks-Drift den Kurvenradius bei 200 km/h von 68 m auf 29 m zusammen und kostet dabei Tempo. Das Kart fährt höchstens 25 m/s, mit Turbo 35 m/s, und hält den Drift von selbst: neutral 38 m Radius, voll eingelenkt 21 m (volles Lenken ohne Drift 28 m), gegengelenkt 80 m. Turbo beim Loslassen ab 0,5 s Drift, stärker ab 1,5 s und 2,8 s; Funken, Flamme und Einblendung zeigen die Stufe in derselben Farbe.
 
 ## Etappen
 
 | Etappe | Inhalt | Stand |
 | --- | --- | --- |
-| R1 Vertical Slice | Beide Spiele mit je einer Strecke, eigenem Fahrgefühl, Anzeige, Ton, Ergebnis; App-Testbereich und Konsole | umgesetzt; geprüft im .NET-Test, im Editor und im WebGL-Build per Touch-Emulation, nicht auf echten Geräten |
-| R2 Gerätetest | Lenkung, Drift und Bildrate auf echten Handys und am TV beurteilen, Werte nachziehen | offen |
-| R3 Bauteile und Zufallsstrecken | 13 Bauteile und drei feste Strecken je Spiel; Zufallsgenerator, der nur Probe gefahrene Strecken herausgibt ([Regeln](rennspiele-bauteile.md#zufallsstrecken)); Streckenwahl in App und Konsole | umgesetzt; geprüft wie R1 |
+| R1 Vertical Slice | Beide Spiele mit je einer Strecke, eigenem Fahrgefühl, Anzeige, Ton, Ergebnis; App und Konsole | umgesetzt und in der App für alle freigegeben |
+| R2 Gerätetest | Lenkung, Drift und Bildrate auf echten Handys und am TV beurteilen, Werte nachziehen | Handy: vom Betreiber gefahren und freigegeben, Kart-Drift danach entschärft; TV mit Gamepad offen |
+| R3 Bauteile und Zufallsstrecken | 13 Bauteile und drei feste Strecken je Spiel; Zufallsgenerator, der nur Probe gefahrene Strecken herausgibt ([Regeln](rennspiele-bauteile.md#zufallsstrecken)); Streckenwahl in App und Konsole | umgesetzt; geprüft im .NET-Test, im Editor und im WebGL-Build per Touch-Emulation |
 | R4 Inhalte | Schwierigkeitsstufen und Längen für Zufallsstrecken, Strecken-Serien mit Medaillenkonto, Grand Prix über mehrere Strecken, Fahrzeugwahl | offen |
 | R5 Gemeinsam | Tricky Tracks: Streckencode und Geister teilen, abwechselnd an einem Gerät. Kart: Räume auf getrennten Handys (braucht Absprache zu `shared/roomCore.ts`) | offen |
 

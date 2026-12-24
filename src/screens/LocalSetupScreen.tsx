@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import { GameTile } from "../components/GameTile";
+import { GameTile, UnityGameTile } from "../components/GameTile";
 import { GAMES, getGame, isPartyMode } from "../../shared/games";
 import type { GameId } from "../../shared/types";
 import {isCharacterId,type CharacterId} from "../../shared/characters";
 import { CharacterGallery } from "../components/RoomGalleries";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { IslandWorld } from "../components/IslandWorld";
-import { UNITY_GAMES, UNITY_LOAD_NOTE, type UnityGameId } from "../unityGames";
+import { RELEASED_UNITY_GAMES, TEST_UNITY_GAMES, UNITY_LOAD_NOTE, type UnityGameId } from "../unityGames";
 import { MenuIcon } from "../components/MenuIcon";
 import { useBackStep } from "../lib/backNavigation";
 
@@ -24,6 +24,8 @@ export function LocalSetupScreen({
   onSection,
   onPractice,
   onFightTraining,
+  onRace,
+  online = true,
   onUnity,
   onUnityRollItUp,
   onBack,
@@ -35,7 +37,10 @@ export function LocalSetupScreen({
   onPractice?: () => void;
   /** Developer tool: fight training against a partner with the hit overlay (admins and developers only). */
   onFightTraining?: () => void;
-  /** Unity test games (separate WebGL builds), open to everyone. */
+  /** Released Unity games, open to everyone; they need a connection to load. */
+  onRace: (id: UnityGameId) => void;
+  online?: boolean;
+  /** Unity test games (admins and developers only). */
   onUnity?: (id: UnityGameId) => void;
   /** Developer test: Roll It Up! against bots with the Unity board (admins and developers only). */
   onUnityRollItUp?: () => void;
@@ -115,7 +120,7 @@ export function LocalSetupScreen({
       </div>
       </> : unity ? <nav className="page__content game-shelf" aria-label="Unity-Minispiel auswählen">
         <p className="iw-note game-shelf__note">{UNITY_LOAD_NOTE}</p>
-        {onUnity&&UNITY_GAMES.map(entry=><button key={entry.id} className="practice-entry iw-card" onClick={()=>onUnity(entry.id)}><strong>{entry.name}</strong><span>{entry.text}</span><small>{entry.note}</small></button>)}
+        {onUnity&&TEST_UNITY_GAMES.map(entry=><button key={entry.id} className="practice-entry iw-card" onClick={()=>onUnity(entry.id)}><strong>{entry.name}</strong><span>{entry.text}</span><small>{entry.note}</small></button>)}
         {(onPractice||onFightTraining||onUnityRollItUp)&&<h2 className="iw-plank game-shelf__group">Entwicklung</h2>}
         {onUnityRollItUp&&<button className="practice-entry iw-card" onClick={onUnityRollItUp}><strong>Roll It Up! (Unity)</strong><span>Bauschale oder Grinder als Unity-Brett gegen Bots; Regeln und Minispiele wie im Original.</span><small>Nur Admin/Entwicklung</small></button>}
         {onFightTraining&&<button className="practice-entry iw-card" onClick={onFightTraining}><strong>Kampftraining</strong><span>Super Schulterkampf oder Golden Kombat gegen einen Trainingspartner, mit Trefferbild.</span><small>Nur Admin/Entwicklung · auch offline</small></button>}
@@ -126,6 +131,9 @@ export function LocalSetupScreen({
         {soloGames.map(entry =>
           <GameTile key={entry.id} game={entry} players={entry.id === "schulterkampf" ? `${botRange(entry.maxPlayers)} · Offline` : botRange(entry.maxPlayers)} onSelect={() => onTest(entry.id)}/>
         )}
+        <h2 className="iw-plank game-shelf__group">Rennspiele</h2>
+        <p className="iw-note game-shelf__note">{online ? "Allein auf diesem Handy. Der erste Start lädt ca. 17 MB." : "Die Rennspiele brauchen eine Internetverbindung."}</p>
+        {RELEASED_UNITY_GAMES.map(entry => <UnityGameTile key={entry.id} game={entry} disabled={!online} onSelect={() => onRace(entry.id)}/>)}
         <h2 className="iw-plank game-shelf__group">Ein Handy für alle</h2>
         {GAMES.filter(entry => entry.status === "ready" && !entry.onlineOnly && !isPartyMode(entry.id)).map(entry =>
           <GameTile key={entry.id} game={entry} onSelect={() => {
@@ -135,7 +143,7 @@ export function LocalSetupScreen({
           }}/>
         )}
         {hasLab&&<button className="iw-slab iw-slab--stone shelf-slab" onClick={()=>onSection?.("unity")}>
-          <span className="iw-slab__face"><MenuIcon name="crown"/><span className="shelf-slab__copy"><strong>Unity-Minispiele</strong><small>{UNITY_GAMES.length} Spiele gegen Bots{onPractice?" · Proberaum":""}</small></span><MenuIcon name="next"/></span>
+          <span className="iw-slab__face"><MenuIcon name="crown"/><span className="shelf-slab__copy"><strong>Unity-Minispiele</strong><small>{TEST_UNITY_GAMES.length} Spiele gegen Bots{onPractice?" · Proberaum":""}</small></span><MenuIcon name="next"/></span>
         </button>}
       </nav>}
 

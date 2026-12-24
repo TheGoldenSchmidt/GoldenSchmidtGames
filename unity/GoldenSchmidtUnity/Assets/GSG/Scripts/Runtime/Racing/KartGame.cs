@@ -14,9 +14,9 @@ namespace GSG.Racing
         protected override string GameName => "Kart Adventure";
         protected override RaceChoice Choice => RaceChoice.Kart;
         protected override (string, System.Action)? PauseExtra => null; // „Neu starten“ already leads back to the choice of tracks.
-        protected override string Kicker => "Unity-Test · Du gegen 5 Bots";
+        protected override string Kicker => "Du gegen 5 Bots";
         protected override int PlayerCount => 6;
-        protected override string Intro => "Das Kart gibt von selbst Gas. Halte „Drift“ in der Kurve: Je länger, desto stärker der Turbo. Goldwürfel geben Items, Stick nach unten wirft sie nach hinten.";
+        protected override string Intro => "Das Kart gibt von selbst Gas. Halte „Drift“ in der Kurve: Sprühen die Hinterräder bunte Funken, lass los für einen Turbo. Je länger der Drift, desto stärker. Goldwürfel geben Items, Stick nach unten wirft sie nach hinten.";
         protected override string ResultText => ""; // Six rows need the whole panel in landscape.
 
         public KartSim Sim => sim;
@@ -175,8 +175,9 @@ namespace GSG.Racing
             {
                 case KartEvent.Hop: Sound("jump", 0.45f, 1.25f); break;
                 case KartEvent.DriftStart: Sound("dive", 0.35f, 1.5f); break;
-                case KartEvent.DriftLevel: Sound("blip", 0.7f, 0.8f + 0.25f * n.value); view.Sparks(8, Palette.DriftSparks[n.value - 1]); break;
-                case KartEvent.DriftBoost: Sound("whoosh", 0.8f, 1.2f + 0.15f * n.value); if (own) cams[n.kart].Kick(0.35f + 0.22f * n.value); break;
+                case KartEvent.DriftLevel: Sound("blip", 0.7f, 0.8f + 0.25f * n.value); view.Sparks(16, Palette.DriftSparks[n.value - 1]); break;
+                case KartEvent.DriftBoost: Sound("whoosh", 0.8f, 1.2f + 0.15f * n.value); view.flame = Palette.DriftSparks[n.value - 1]; view.Sparks(12, view.flame);
+                    if (own) cams[n.kart].Kick(0.5f + 0.2f * n.value); kart?.Say(n.value == 3 ? "Mega-Turbo!" : n.value == 2 ? "Super-Turbo!" : "Drift-Turbo!", Palette.DriftSparks[n.value - 1], 0.6f); break;
                 case KartEvent.Pad: case KartEvent.Boost: case KartEvent.Slipstream: Sound("whoosh", 0.8f, 1.4f); if (own) cams[n.kart].Kick(0.7f); if (n.kind == KartEvent.Slipstream) kart?.Say("Windschatten!", Palette.Tile, 0.8f); break;
                 case KartEvent.StartBoost: Sound("whoosh", 1f, 1.1f); if (own) cams[n.kart].Kick(1f); kart?.Say("Blitzstart!", Palette.Accent, 1f); break;
                 case KartEvent.StartStall: Sound("lose", 0.5f, 1.4f); kart?.Say("Abgewürgt", Palette.Warn, 1f); Fx.Dust(at + Vector3.up * 0.4f, Palette.Stone2, 14); break;
