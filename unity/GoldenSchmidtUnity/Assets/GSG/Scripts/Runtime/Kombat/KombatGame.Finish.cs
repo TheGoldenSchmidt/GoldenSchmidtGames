@@ -55,7 +55,7 @@ namespace GSG.Kombat
         sealed class StatueSet : FinishSet
         {
             const int Coins = 60, Shards = 70;
-            readonly Coat gilt = new(); readonly Transform hoop; readonly SolidBrush.Part shard; readonly List<Puff> blaze = new(), dust = new();
+            readonly Coat gilt = new(); readonly Transform hoop; readonly SolidBrush.Part shard; readonly List<Puff> blaze = new();
 
             public StatueSet(KombatGame game) : base(game, "statue")
             {
@@ -66,8 +66,7 @@ namespace GSG.Kombat
 
                 Vector3 At(float y) => V(0f, y, Gap);
                 blaze.AddRange(Puffs.Burst(StatueBurst, At(1f), 54, 4.2f, .27f, .42f, 1f, 402, default, .1f, .35f, .95f, 1.6f, 1.35f, .22f)); blaze.AddRange(Puffs.Ring(StatueBurst, At(.08f), 34, 4f, .16f, .45f, 403, .2f, .4f));
-                var dice = Plates.Dice(421); for (int i = 0; i < 18; i++) { float a = dice() * 6.283f; dust.Add(Puffs.Of(StatueBurst + .03f, .7f + .3f * dice(), At(.2f + .5f * dice()), V(Mathf.Cos(a) * 1.7f, .5f, Mathf.Sin(a) * 1.7f), .26f, .35f, .5f, 1f, 2f, dice())); }
-                Fire(dust, PuffLook.Smoke.Pushed(-.3f)); Fire(blaze, PuffLook.Sun);
+                Fire(blaze, PuffLook.Sun);
                 Flash(0f, At(.2f), GoldInk, 1.6f, .25f); Flash(StatueStill, At(1.1f), GoldLight, 1.9f, .3f); Sparks(StatueStill, At(1f), 40, 1.6f, .5f, .6f, .02f);
                 Flash(StatueBurst, At(1f), GoldLight, 3.4f, .3f); Flash(StatueBurst, At(1f), GoldInk, 2.4f, .45f); Shock(StatueBurst, 2f, GoldLight, .5f); Sparks(StatueBurst, At(1f), 60, 3.6f, 1f, .55f, .022f);
                 Cue(0f, () => Sfx.Play("chime", .7f, .6f)); Cue(StatueRise, () => Sfx.Play("whoosh", .6f, .6f)); Cue(StatueStill, () => Sfx.Play("chime", .9f, .8f));
@@ -123,6 +122,7 @@ namespace GSG.Kombat
                 for (int i = 0; i < 40; i++) Piece(406, i, t - StatueFull - .15f - .6f * i / 40f, 1.1f, .3f, .5f, .022f);
                 for (int i = 0; i < Shards; i++) Piece(422, i, t - StatueBurst, 2.6f, 1.8f, 1.1f, .05f);
                 if (t < StatueBurst) return;
+                g.Smoke(421, t - StatueBurst, At(.2f), Color.Lerp(DustInk, GoldInk, .35f), 16, .5f, .9f, .35f, .8f, 0f, .6f);
                 for (int i = 0; i < Coins; i++)
                 {
                     const float fall = 14f; float from = .2f + 1.5f * Rnd(402, i, 1), up = 1.5f + 4.8f * Rnd(402, i, 2), land = (up + Mathf.Sqrt(up * up + 2f * fall * from)) / fall, s = Mathf.Min(t - StatueBurst, land);
