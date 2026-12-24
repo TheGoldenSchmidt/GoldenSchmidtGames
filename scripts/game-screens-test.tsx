@@ -28,6 +28,9 @@ import { LocalSetupScreen } from "../src/screens/LocalSetupScreen";
 import { ReihenSpielGameScreen } from "../src/screens/ReihenSpielGameScreen";
 import { createWegeGame, finishWegeTactic, moveWegeFigure, nextWegeGame, placeWege, publicWege, type Piece, type WegeGame } from "../shared/fuenfWege";
 import { GameCardFace } from "../src/components/GameCardFace";
+import { QuizGameScreen, quizNumber } from "../src/screens/QuizGameScreen";
+import { answerQuiz, createQuizGame, nextQuiz, publicQuiz, reportQuiz, type QuizGame } from "../shared/quiz";
+import { QUIZ_CATEGORIES, type QuizQuestion } from "../shared/quizPack/types";
 import { getGame } from "../shared/games";
 import { chooseReihenRps, continueReihen, createReihenGame, placeReihenLines, publicReihen, revealReihenLine, type ReihenGame } from "../shared/reihenSpiel";
 import { MinigameSettings } from "../src/components/MinigameSettings";
@@ -173,6 +176,40 @@ assert.doesNotMatch(localSetup,/Das Reihen Spiel/,"Das Reihen Spiel für ein Han
   assert.match(view(tie),/Hat gewählt/);assert.doesNotMatch(view(tie),/Ben.{0,40}Stein/);
   tie=chooseReihenRps(tie,"a","Papier");
   html=view(tie);assert.match(html,/Du gewinnst!/);assert.match(html,/Stichentscheid hast du Papier gewählt, Ben Stein/);assert.match(html,/Zurück zur Lobby/);
+}
+// Goldwissen: Annas Handy zeigt vor der Auflösung nur die Frage, danach Lösung, Quelle und Punkte. Eigene Testfragen, keine aus dem Paket.
+assert.doesNotMatch(localSetup,/Goldwissen/,"Goldwissen braucht getrennte Handys");
+{
+  assert.match(renderToString(<GameCardFace game={getGame("quiz")}/>).replaceAll("<!-- -->",""),/2–6 Spieler · Quiz/);
+  const pack:QuizQuestion[]=Array.from({length:24},(_,i)=>{const base={id:`wd-test-${i}`,category:QUIZ_CATEGORIES[i%4],source:"wikidata" as const,url:`https://www.wikidata.org/wiki/Q${i+1}`};
+    return i%2?{...base,kind:"estimate",text:`Testschätzung ${i}?`,solution:1200,unit:i%4===1?"Meter":""}:{...base,kind:"choice",text:`Testfrage ${i}?`,answers:["Richtig","Falsch eins","Falsch zwei","Falsch drei"]};});
+  const view=(game:QuizGame,id="a",hostId="a")=>{const quizRoom=structuredClone(room);quizRoom.hostId=hostId;quizRoom.config={gameId:"quiz",playerCount:2,quizLength:8};quizRoom.quizGame=publicQuiz(game,id);
+    return renderToString(<QuizGameScreen profile={{...profile,id}} initialRoom={quizRoom} onExit={exit} onLobby={exit}/>).replaceAll("<!-- -->","");};
+  let game=createQuizGame(players,8,pack);
+  const right=game.rounds[0].solution!;
+  let html=view(game);
+  assert.match(html,/Frage 1 von 8/);assert.match(html,/Testfrage \d+\?/);assert.match(html,/Antwort festlegen/);assert.doesNotMatch(html,/Richtige Antwort|Quelle ansehen|wikidata\.org|auflösen/);
+  game=answerQuiz(game,"a",0,right);
+  html=view(game);assert.match(html,/Festgelegt\. Es fehlt noch Ben\./);assert.match(html,/Deine Antwort/);assert.match(html,/Ohne Ben auflösen/);assert.doesNotMatch(html,/Antwort festlegen|Richtige Antwort/);
+  html=view(game,"b");assert.match(html,/Antwort festlegen/);assert.doesNotMatch(html,/Deine Antwort|auflösen/,"Ben sieht Annas Wahl nicht");
+  game=answerQuiz(game,"b",0,(right+1)%4);
+  html=view(game);assert.match(html,/Richtig!<b> \+2 Punkte/);assert.match(html,/Richtige Antwort/);assert.match(html,/Gewählt von Ben/);assert.match(html,/Nächste Frage/);assert.match(html,/Quelle ansehen/);assert.match(html,/Frage melden/);
+  html=view(game,"b");assert.match(html,/Leider falsch\./);assert.match(html,/Anna startet die nächste Frage\./);assert.doesNotMatch(html,/>Nächste Frage</);
+  assert.match(view(reportQuiz(game,"b",0)),/Frage gemeldet/);
+  game=reportQuiz(game,"b",0);
+  while(game.index<2){if(game.phase==="reveal")game=nextQuiz(game,"a",game.index);else for(const {id} of players)game=answerQuiz(game,id,game.index,game.rounds[game.index].solution);}
+  assert.equal(game.rounds[2].kind,"estimate");
+  const unit=game.rounds[2].unit;
+  html=view(game);assert.match(html,/Schätzfrage/);assert.match(html,/inputMode="numeric"/i);assert.match(html,/Schätzung festlegen/);
+  game=answerQuiz(answerQuiz(game,"a",2,1200),"b",2,4000);
+  html=view(game);assert.match(html,/Volltreffer!<b> \+3 Punkte/);assert.ok(html.includes(`Gesucht: ${quizNumber(1200,unit)}. Anna: ${quizNumber(1200,unit)}, Ben: ${quizNumber(4000,unit)}`));
+  assert.match(view(game,"b"),/Andere lagen näher dran\./);
+  const riddle=pack.slice(0,8).map((q,i):QuizQuestion=>({...q,id:`lg-test-${i}`,kind:"choice",category:"Logik",source:"udgam",text:"Testrätsel?",clues:["Testangabe eins.","Testangabe zwei."],answers:["Richtig","Falsch eins","Falsch zwei","Falsch drei"]}));
+  html=view(createQuizGame(players,8,riddle,[],Math.random,"logik"));assert.match(html,/aria-label="Angaben"><li>Testangabe eins\.<\/li><li>Testangabe zwei\.<\/li>/);assert.match(html,/Logik/);
+  while(game.phase!=="finished"){if(game.phase==="question")for(const {id} of players)game=answerQuiz(game,id,game.index,game.rounds[game.index].solution);game=nextQuiz(game,"a",game.index);}
+  html=view(game);assert.match(html,/Du gewinnst!/);assert.match(html,/Siegerpodest/);assert.match(html,/Gemeldete Fragen/);assert.match(html,/wd-test-\d+/);assert.match(html,/CC BY-NC 4\.0/);assert.match(html,/Zurück zur Lobby/);
+  assert.match(view(game,"b"),/Anna gewinnt!/);
+  assert.equal(quizNumber(1989,""),"1989","Jahreszahlen ohne Tausenderpunkt");assert.equal(quizNumber(1234567,"Meter"),"1.234.567 Meter");
 }
 assert.doesNotMatch(localSetup,/Die Fünf Wege/,"Die Fünf Wege für ein Handy liegt in Rich’s Universe");
 // Die Fünf Wege online: Annas Sicht in jeder Phase, Bens Armee bleibt bis zum Aufdecken verdeckt.

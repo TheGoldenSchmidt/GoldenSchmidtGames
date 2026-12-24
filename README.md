@@ -8,6 +8,7 @@ Installierbare Smartphone-PWA für eine Freundesrunde: lokale Tischspiele, Brett
 | --- | --- |
 | Qwixx, Durak, Kribbeln | Zusammen an einem Handy oder online auf getrennten Geräten |
 | Das Reihen Spiel, Die Fünf Wege | Online auf zwei Handys mit verdeckter Aufstellung; an einem Handy in Rich’s Universe |
+| Goldwissen | Quiz für 2–6 Personen auf getrennten Handys: Wissensfragen aus belegten Quellen, nachgerechnete Logikrätsel oder beides ([Regeln und Fragenpaket](docs/quiz.md)) |
 | Inselparty, Roll It Up! | Brettspiele auf getrennten Handys; allein mit 1–5 Bots |
 | Freies Minispiel | Passendes Minispiel direkt wählen |
 | Schlag den GoldenSchmidt | Wettbewerb mit einmaligen verdeckten Einsätzen |

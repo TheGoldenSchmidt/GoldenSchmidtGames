@@ -1,0 +1,82 @@
+/* Goldwissen: die Quizbühne. Farben, Goldtaste, Punktestand und Podest kommen aus studio.css;
+   hier stehen Fragenlampen, Antworttafeln und der Zahlenstrahl der Schätzfragen. */
+.quiz { --quiz-right: #1f7a55; }
+.quiz-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; max-width: 1040px; margin: 0 auto; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+.quiz-header > strong { font: 400 1.15rem var(--iw-font-display); }
+.quiz-leave { min-height: 44px; padding: 0 14px; border: 1px solid var(--gs-line); border-radius: 12px; background: rgb(255 255 255 / .08); color: var(--gs-paper); font: 600 .85rem var(--iw-font-ui); }
+
+/* Lampenreihe über der Bühne: leuchtet für jede Frage mit eigenen Punkten. */
+.quiz-lamps { grid-column: 1 / -1; list-style: none; display: flex; gap: 5px; margin: 6px 0 0; padding: 0; }
+.quiz-lamps li { flex: 1; height: 8px; border-radius: 999px; background: rgb(255 255 255 / .14); }
+.quiz-lamps .is-won { background: var(--gs-gold); box-shadow: 0 0 10px rgb(255 215 119 / .75); }
+.quiz-lamps .is-missed { height: 4px; margin-top: 2px; background: #8d80b8; }
+.quiz-lamps .is-current { background: var(--gs-paper); }
+
+.quiz-stage { max-width: 1040px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+.quiz .quiz-category { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; color: var(--gs-gold); font-size: .9rem; font-weight: 600; }
+.quiz-category span { padding: 3px 10px; border-radius: 999px; background: rgb(193 142 242 / .28); color: var(--gs-paper); font-size: .78rem; }
+.gs-studio.quiz h1 { margin: 8px 0 18px; font-size: clamp(1.45rem, 6.2vw, 2.1rem); line-height: 1.18; text-wrap: balance; hyphens: auto; }
+
+/* Logikrätsel: Angaben als ruhige Zeilen zwischen Frage und Antworten, eine je Hinweis. */
+.quiz-clues { list-style: none; margin: -6px 0 18px; padding: 4px 14px; border-radius: 14px; background: rgb(255 255 255 / .07); }
+.quiz-clues li { padding: 8px 0; font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere; }
+.quiz-clues li + li { border-top: 1px solid rgb(255 255 255 / .1); }
+
+.quiz-answers { list-style: none; display: grid; gap: 10px; margin: 0; padding: 0; }
+.quiz-answer { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 9px 12px 9px 10px; border: 2px solid rgb(255 255 255 / .16); border-radius: 16px; background: var(--gs-glass); color: var(--gs-paper); font: 500 1rem/1.3 var(--iw-font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.quiz-answer:disabled { cursor: default; }
+.quiz-answer > b { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: rgb(255 255 255 / .12); font: 400 1.1rem var(--iw-font-display); }
+.quiz-answer small { display: block; margin-top: 2px; font-size: .75rem; font-weight: 600; color: var(--gs-gold); }
+.quiz-answer:active:not(:disabled) { transform: translateY(2px); }
+.quiz-answer.is-mine { border-color: var(--gs-gold); background: rgb(82 62 74 / .9); }
+.quiz-answer.is-mine > b { background: var(--gs-gold); color: #3d2412; }
+.quiz-answer.is-wrong { background: rgb(31 28 84 / .45); color: var(--gs-muted); }
+.quiz-answer.is-right { border-color: #8ff0c0; background: var(--quiz-right); }
+.quiz-answer.is-right > b { background: #dfffee; color: #0d4a31; }
+.quiz-answer.is-right small { color: #dfffee; }
+.quiz-answer__takers { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 112px; gap: 2px; }
+.quiz-answer__takers .character-avatar { width: 32px; height: 36px; }
+/* Ab drei Figuren stehen sie unter der Antwort, damit lange Texte ihre Breite behalten. */
+.quiz-answer__takers:has(> :nth-child(3)) { grid-column: 2 / -1; justify-content: flex-start; max-width: none; margin-top: -4px; }
+
+.quiz-guess { display: grid; gap: 8px; }
+.quiz-guess label { font-weight: 600; }
+.quiz-guess input { width: 100%; min-height: 76px; padding: 6px 16px; border: 2px solid var(--gs-gold); border-radius: 16px; background: #0d0a22; color: var(--gs-paper); font: 400 2.4rem var(--iw-font-display); letter-spacing: .03em; text-align: center; }
+.quiz-guess input:focus-visible { outline: 3px solid var(--gs-gold); outline-offset: 3px; }
+.quiz-solution { margin: 0 0 6px; color: var(--gs-muted); }
+.quiz-solution strong { display: block; color: var(--gs-gold); font: 400 clamp(2rem, 9vw, 2.8rem)/1.1 var(--iw-font-display); overflow-wrap: anywhere; }
+
+/* Zahlenstrahl: Figuren landen auf ihrer Schätzung, der goldene Zeiger auf der Lösung. */
+.quiz-scale { position: relative; height: calc(var(--lanes) * 50px + 44px); margin: 14px 0 4px; }
+.quiz-scale__line { position: absolute; left: 0; right: 0; bottom: 26px; height: 6px; border-radius: 999px; background: linear-gradient(90deg, #6c4fd8, #c18ef2); }
+.quiz-scale__guess { position: absolute; bottom: calc(34px + var(--lane) * 50px); translate: -50% 0; animation: quiz-drop .45s both ease-in; }
+.quiz-scale__guess .character-avatar { width: 40px; height: 46px; }
+.quiz-scale__guess::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: calc(var(--lane) * 50px + 4px); translate: -50% 0; background: rgb(255 255 255 / .35); }
+.quiz-scale__solution { position: absolute; bottom: 0; width: 22px; height: 30px; translate: -50% 0; background: var(--gs-gold); clip-path: polygon(50% 0, 100% 45%, 100% 100%, 0 100%, 0 45%); animation: quiz-rise .4s .45s both ease-out; }
+@keyframes quiz-drop { from { transform: translateY(-70px); opacity: 0; } }
+@keyframes quiz-rise { from { transform: translateY(26px); opacity: 0; } }
+
+.quiz-verdict { margin: 18px 0 0; font-size: 1.02rem; font-weight: 600; overflow-wrap: anywhere; }
+.quiz-verdict.is-good { color: var(--gs-gold); }
+.quiz-scoreboard__answer { display: block; color: var(--gs-muted); font-size: .8rem; overflow-wrap: anywhere; }
+.quiz-scoreboard li > span small { display: block; font-size: .85rem; }
+.quiz-wait { margin: 18px 0 0; }
+.quiz .quiz-early { width: 100%; min-height: 48px; margin-top: 16px; }
+.quiz-proof { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.quiz-proof :is(a, button) { display: grid; place-content: center; justify-items: center; min-height: 48px; padding: 6px 10px; border: 1px solid var(--gs-line); border-radius: 12px; background: none; color: var(--gs-paper); font: 500 .85rem/1.25 var(--iw-font-ui); text-align: center; text-decoration: none; }
+.quiz-proof small { color: var(--gs-muted); font-size: .72rem; }
+.quiz-proof button:disabled { color: var(--gs-muted); }
+.quiz a:focus-visible { outline: 3px solid var(--gs-gold); outline-offset: 3px; }
+.quiz-reported { margin-top: 26px; }
+.quiz-reported ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; padding: 0; }
+.quiz-reported code { display: block; padding: 6px 10px; border-radius: 8px; background: rgb(255 255 255 / .1); font-size: .75rem; overflow-wrap: anywhere; }
+.quiz-credits { margin-top: 26px; }
+.quiz-credits a { color: var(--gs-paper); }
+
+@media (min-width: 700px) and (orientation: landscape) {
+  .quiz-stage:has(.quiz-side) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .quiz-side > :first-child { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-scale__guess, .quiz-scale__solution { animation: none; }
+}

@@ -10,6 +10,8 @@ import { createSpielraumServer } from "../server/index";
 import { RoomStore, type SavedRoom } from "../server/roomStore";
 import { AccountStore, hashToken } from "../server/accountStore";
 import { resultStatements } from "../server/gameStatistics";
+import { createQuizGame } from "../shared/quiz";
+import { QUIZ_PACK } from "../shared/quizPack";
 import { createQwixxGame } from "../shared/qwixx";
 import { createDurakGame } from "../shared/durak";
 import { createPartyGame } from "../shared/party";
@@ -128,6 +130,10 @@ try {
   assert.deepEqual(resultStatements(sample, "owner").map(statement => typeof statement === "string" ? [] : statement.args?.[2]), [0, 1]);
   sample.durakGame.durakId = null;
   assert.deepEqual(resultStatements(sample, "owner").map(statement => typeof statement === "string" ? [] : statement.args?.[2]), [0, 0]);
+  sample.config.gameId = "quiz"; sample.quizGame = createQuizGame(sample.players, 8, QUIZ_PACK);
+  assert.equal(resultStatements(sample, "owner").length, 0, "Ein laufendes Quiz zählt nicht");
+  sample.quizGame.phase = "finished"; sample.quizGame.winners = [player.account.id];
+  assert.deepEqual(resultStatements(sample, "owner").map(statement => typeof statement === "string" ? [] : statement.args?.[2]), [0, 1]);
   for (const mode of ["party", "roll-it-up", "free-minigame", "goldenschmidt"] as const) {
     sample.config.gameId = mode; sample.partyGame = createPartyGame(sample.players, { rounds: 5 }, true, 123, Date.now(), mode);
     sample.partyGame.phase = "finished"; sample.partyGame.winners = [developer.account.id];

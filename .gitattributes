@@ -5,3 +5,8 @@ src/figures/data/figures/alpha_*.json -text whitespace=cr-at-eol
 docs/minigames/kampfanimationen.md text eol=lf
 unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Fight/FightData.g.cs text eol=lf
 unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatData.g.cs text eol=lf
+
+# Goldwissen: Fragen und Lösungen im Diff verbergen, damit niemand sie beim Durchsehen liest.
+shared/quizPack/wikidata.json -diff linguist-generated=true
+shared/quizPack/uebersetzt.json -diff linguist-generated=true
+shared/quizPack/logik.json -diff linguist-generated=true
