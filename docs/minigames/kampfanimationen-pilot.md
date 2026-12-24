@@ -25,7 +25,7 @@ Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket →
 - **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
 - **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1×, 80 % und ¼×.
 - **Kamera:** standardmäßig die Spielperspektive von der Seite, außerdem Gegenseite, schräg und vorne.
-- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos, das bei jedem Kontakt reagiert und zurückrutscht. Kamerawackeln und Trefferstopp gibt es bewusst nicht. Effekte zeigt nur Stufe 4 (Krater, Feuerschweif, Kopf, Tropfen), abschaltbar mit *Effekte*. *[Feste Körper](#feste-körper)* ist an; ausgeschaltet zeigt die Bühne die Clips unverändert.
+- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos und Spezialangriffen, das bei jedem Kontakt reagiert. Kamerawackeln und Trefferstopp gibt es bewusst nicht. Effekte zeigen Stufe 4 (Krater, Feuerschweif, Kopf, Tropfen) und [Stufe 6](#effekte-der-stufe-6), abschaltbar mit *Effekte*. *[Feste Körper](#feste-körper)* ist an; ausgeschaltet zeigt die Bühne die Clips unverändert.
 - **Bewertung:** Für jeden Clip und jede Kombo oder Folge eine Note von 1 bis 5 und eine Anmerkung, getrennt je Stufe. Beides wird nur auf dem Gerät gespeichert. *Bewertungen kopieren* legt eine Markdown-Tabelle der gewählten Stufe in die Zwischenablage.
 
 Lokal: `npm ci`, `npm run build`, dann den Server mit einem eigenen `GSG_ADMIN_INVITE` starten (siehe [Deployment](../../DEPLOYMENT.md#einrichtung-durch-den-betreiber)) und mit dem Betreiberkonto anmelden.
@@ -315,9 +315,26 @@ Eigene Clips für die [Ersatzbewegungen](kampfanimationen.md#ersatzanimationen-i
 | | Ausweichschritt | `backStep` | `gEvade`, `sEvade` | `retreat` | 333 | GUARD → GUARD | – | Der vordere Fuß stößt ab, die Hüfte flieht zuerst, bei 167 ms fängt das hintere Bein tief ab |
 
 - **DIVE und KICKFALL** sind gehaltene Endposen: Das Spiel zeigt sie bis zur Landung. Goldbann und Schattenkette leihen sich heute `k_throw` aus dem allgemeinen Paket; dafür zeigt die Vorschau „ohne Vorgänger“.
-- **Schritte:** Beide Fraktionen teilen sich den Clip. Er läuft über die Dauer des Zugs (280–360 ms), höchstens ein Sechstel schneller oder langsamer. Den Weg macht das Spiel; in der Vorschau bleibt die Figur am Platz.
-- **Münze, Sichel, Kette, Statue, Ring und Säule** zeichnet das Spiel. Die Vorschau zeigt nur den Körper, am Platz und ohne Flug.
+- **Schritte:** Beide Fraktionen teilen sich den Clip. Er läuft über die Dauer des Zugs (280–360 ms), höchstens ein Sechstel schneller oder langsamer. Den Weg macht das Spiel; die Vorschau zeigt ihn mit den Werten der Garde.
 - Weitere Marken: `pull` (Heranreißen, Hochreißen) und `vanish` (eingerollt, das Spiel blendet die Figur aus).
+
+### Effekte der Stufe 6
+
+Die Clips enthalten nur den Körper. Münze, Kette, Statue, Säule und Rauch rechnet die Vorschau aus der Zeitleiste, dazu einen Gegner, der reagiert (*Ziel*). Stufe 6 öffnet mit *Neu*; bei *Beide* hat nur die neue Fassung Effekte und Gegner.
+
+| Angriff | Effekt |
+| --- | --- |
+| Goldbann | Goldmünze mit zwei Lichtringen und Schweif; am Gegner öffnen sich drei Bänder mit Zeichen, schließen sich und bersten am Ende der Betäubung |
+| Goldstatue | Lichtsäule, daraus steigt ein goldener Wächter mit Sonnenschild und Speer auf einem Sockel; er zerfällt am Ende in Münzen |
+| Goldsturz | goldener Schweif an Faust und Körper, Krater, Druckwelle und Funken bei der Landung |
+| Schattenkette | Sichel kreist an der Hand, schießt an einer Kette aus einzelnen Gliedern los, hakt ein und zieht den Gegner heran |
+| Schattenfontäne | Riss im Boden bis zum Gegner, Schattenstrudel mit Zacken als Vorwarnung, dann eine gewundene Säule, die ihn hochschleudert |
+| Schattensprung | Figur zieht sich zu einem Strich zusammen, Rauch am Abflug und über dem Gegner, violetter Schweif an der Ferse |
+| Vorstoß, Ausweichschritt | Staub am Abdruck und beim Abfangen, kurze Luftstreifen |
+
+- **Zeiten und Orte** kommen aus den Regeln (`src/three/specialScene.ts` liest `MOVES` und `SHOTS`): Abwurf, Flugzeit, Betäubung, Lebensdauer, Zugweite, Sturz und Wurfhöhe. Eine Abweichung ist gewollt: Die Regeln setzen den Gehakten sofort heran, die Vorschau zeigt den Weg in 210 ms.
+- **Zeichnung** in `src/three/specialEffects.ts`, mit Krater und Schweif aus `impactEffects.ts`. Bei reduzierter Bewegung bleiben Münze, Bänder, Statue, Kette, Strudel, Säule und Krater; Schweife, Funken, Blitze und Druckwellen entfallen.
+- **Im Spiel** zeichnet Unity diese Effekte noch einfacher (`KombatGame.Views.cs`). Sie werden mit der Übernahme der Clips angeglichen.
 
 ## The Hot Mili: eigene Haltung und Schläge
 
@@ -487,7 +504,7 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 - Silhouetten gegen Stufe 1 (Werte oben), Bindung an alle Figuren mit Max-Skelett samt Schmiede-Figuren
 - Fatality: gleiche Länge, Reihenfolge, Hammerfäuste über dem Kopf, der Schwung dringt in den Kopf ein, Fang über Kopfhöhe; beim Abtrennen geht kein Dreieck verloren, und die Figur lässt sich wieder zusammensetzen
 
-[combat-pilot6-test.ts](../../scripts/combat-pilot6-test.ts) prüft Stufe 6 gegen die Regeln von Golden Kombat (nur gelesen):
+[combat-pilot6-test.ts](../../scripts/combat-pilot6-test.ts) prüft Stufe 6 samt Beginn und Treffer der Effekte gegen die Regeln von Golden Kombat (nur gelesen):
 
 - Kontakt und Dauer der Bodenzüge höchstens ein halbes Bild neben dem Zug; Luftschläge stehen höchstens drei Bilder nach Beginn des Trefferfensters
 - Geschosse verlassen die Hand vor dem Körper auf ihrer Höhe, Handfläche am Boden, Hochreißen mit der Säule, Einrollen vor dem Versetzen

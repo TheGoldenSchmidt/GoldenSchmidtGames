@@ -18,6 +18,7 @@ import { BASE_HUMANS, FORGE_FIGURES, LAB_FIGURES, isLabFigure, loadCharacterKit,
 import { PLAYER_COLORS } from "../three/sceneKit";
 import type { Limb } from "../three/bodyContact";
 import type { PairSpec } from "../three/fatality";
+import { framesOf, specialScene, type SpecialId, type SpecialScene } from "../three/specialScene";
 import { bakeSequence, codexFile, comboSequence, createCombatPilotStage, gripScene, pilotFile, withFist, withVariants, type ComboSpec, type GripSpec, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotTier, type PilotView } from "../three/combatPilot";
 import "../styles/combatPilot.css";
 
@@ -114,6 +115,20 @@ function comboPlan(combo: Combo, entryOf: (id: string) => Entry, attacker: ClipS
   return { figures, length: plan.length, contacts: plan.contacts, spacing, starts: plan.steps.map(s => s.start) };
 }
 
+/** A clip that stands still at time `t` of another one. */
+function still(clip: T.AnimationClip, t: number) {
+  return new T.AnimationClip(clip.name, 1, clip.tracks.map(track => {
+    const at = (track as unknown as { createInterpolant(): T.Interpolant }).createInterpolant().evaluate(t) as ArrayLike<number>, value = Array.from(at);
+    return new (track.constructor as new (name: string, times: number[], values: number[]) => T.KeyframeTrack)(track.name, [0, 1], [...value, ...value]);
+  }));
+}
+/** The opponent of a special attack: a base human with the pilot's reactions, where the rules put it. */
+function specialFoe(plan: SpecialScene, clips: T.AnimationClip[], figure: FigureId, pane: 0 | 1): PilotFigure[] {
+  const foe = plan.foe; if (!foe) return [];
+  const steps = foe.clips.map(c => { const clip = clips.find(x => x.name === c.id)!; return { clip: c.hold ? still(clip, clip.duration * .35) : clip, start: c.start, from: c.from ?? 0, loop: c.loop, blend: c.blend }; });
+  return [{ id: figure === "rig_jonas" ? "rig_malik" : "rig_jonas", color: PLAYER_COLORS[1], z: foe.at, facing: -1, pane, path: framesOf(t => { const [z, y] = foe.way(t); return [-z, y]; }, plan.length), clip: bakeSequence("ziel", steps, plan.length) }];
+}
+
 /** A one-colour symbol for the transport buttons; their names are the buttons' labels. */
 function Icon({ d, stroke = false }: { d: string; stroke?: boolean }) {
   return <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"
@@ -175,9 +190,11 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
   const baseFile = pilotFile(figure, tier)!, kitPilot = pilotFile("rig_jonas", tier)!;
   const newFile = useVariant ? codexFile(baseFile) : baseFile, oldFile = codex ? baseFile : entry?.oldStage ? pilotFile(figure, entry.oldStage)! : combatFile(figure)!;
   const rivalFile = pilotFile(rival, tier)!;
+  // The specials of Golden Kombat play with their effects and an opponent who answers them.
+  const special = !combo && !pair && tier === 6 ? specialScene(entry?.id) : undefined, foeFile = special ? pilotFile("rig_jonas", special.foe?.tier ?? 5)! : undefined;
   const comboFiles = [...new Set([baseFile, ...(target ? [kitPilot] : [])])];
   const files = combo ? [...comboFiles, ...(useVariant ? comboFiles.map(codexFile) : [])]
-    : pair ? [...new Set([baseFile, rivalFile])] : [newFile, ...(shown === "beide" || (!codex && shown === "alt") ? [oldFile] : [])];
+    : pair ? [...new Set([baseFile, rivalFile])] : [newFile, ...(shown === "beide" || (!codex && shown === "alt") ? [oldFile] : []), ...(foeFile ? [foeFile] : [])];
   const missing = files.filter(f => !sets[f]);
 
   useEffect(() => {
@@ -227,6 +244,15 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
       : entry.old ? sets[oldFile]?.clips.find(c => c.name === entry.old) : undefined;
     if (!clip || (shown !== "neu" && !old)) return undefined;
     const figures: PilotFigure[] = [], d = clip.duration, o = old?.duration ?? d;
+    if (special) {
+      // After its clip the figure stands in its guard again; the air clips give way to it as soon as they land.
+      const idle = fresh.clips.find(c => c.name === "fightIdle")!, back = special.lands === undefined ? d : special.lands + .06, length = special.length, path = special.way && framesOf(special.way, length), pane = shown === "beide" ? 1 : 0;
+      const act = bakeSequence(clip.name, [{ clip, start: 0, from: 0, blend: 0 }, { clip: withFist(figure, idle), start: back, from: 0, loop: true, blend: .22 }], length);
+      if (shown !== "neu") figures.push({ id: figure, color: PLAYER_COLORS[0], clip: old!, rate: phaseSync && shown === "beide" ? o / d : 1, pane: 0, path, hidden: special.hidden });
+      if (shown !== "alt") figures.push({ id: figure, color: PLAYER_COLORS[0], clip: act, pane, path, hidden: special.hidden }, ...(target ? specialFoe(special, sets[foeFile!].clips, figure, pane) : []));
+      return { scene: { figures, length, loops: false, split: shown === "beide", center: (special.from + special.to) / 2, width: special.to - special.from, top: special.top,
+        effects: shown === "alt" ? undefined : { special: { id: entry.id as SpecialId, scene: special, of: shown === "beide" ? 1 : 0, guard: sets[foeFile!].clips.find(c => c.name === "fightIdle") } } } as PilotScene, duration: length, oldDuration: o, clip };
+    }
     const high = entry.path ? 1.75 + Math.max(...entry.path.map(p => p[1])) : undefined, blow = entry.ground ? list(entry.markers.contact)[0].ms / 1000 : undefined;
     if (shown !== "neu") figures.push({ id: figure, color: PLAYER_COLORS[0], clip: old!, loop: entry.loop, rate: phaseSync && shown === "beide" ? o / d : 1, pane: 0 });
     if (shown !== "alt") figures.push({ id: figure, color: PLAYER_COLORS[0], clip, loop: entry.loop, pane: shown === "beide" ? 1 : 0, path: entry.path });
@@ -318,6 +344,8 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
     if (next === tier) return;
     // Stage 3 has no alternatives: its comparison is the clip the games borrow today.
     if (!CODEX[next].length) setCodex(false);
+    // The specials need the room for their effects; the clip they replace is one tap away.
+    if (next === 6) setCompare("neu");
     setTier(next); setCopied(undefined);
   };
 
@@ -409,8 +437,8 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
             <button className="figure-style" aria-pressed={markersOn} onClick={() => setMarkersOn(m => !m)}>Marken</button>
             <button className="figure-style" aria-pressed={grid} onClick={() => setGrid(g => !g)}>Bodenraster</button>
             <button className="figure-style" aria-pressed={solid} onClick={() => setSolid(v => !v)}>Feste Körper</button>
-            <button className="figure-style" disabled={!combo} aria-pressed={Boolean(combo) && target} onClick={() => setTarget(v => !v)}>Ziel</button>
-            {tier === 4 && <button className="figure-style" disabled={!pair && !entry?.ground} aria-pressed={effects && Boolean(pair || entry?.ground)} onClick={() => setEffects(e => !e)}>Effekte</button>}
+            <button className="figure-style" disabled={!combo && !special?.foe} aria-pressed={Boolean(combo || special?.foe) && target} onClick={() => setTarget(v => !v)}>Ziel</button>
+            {(tier === 4 || tier === 6) && <button className="figure-style" disabled={!pair && !entry?.ground && !special} aria-pressed={effects && Boolean(pair || entry?.ground || special)} onClick={() => setEffects(e => !e)}>Effekte</button>}
           </div>
           <p className="figure-style__note">Marken auf der Zeitleiste: Gold Kontakt, Violett Ausholen endet, Grau Erholung beginnt, Weiß Fuß- und Trefferereignisse.</p>
         </section>

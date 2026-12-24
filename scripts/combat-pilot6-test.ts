@@ -13,6 +13,7 @@ import { MOVES, SHOTS } from "../shared/matches/goldenKombat";
 import { bodyPoints } from "../src/three/bodyContact";
 import { pilotFile, type PilotTier } from "../src/three/combatPilot";
 import { RIGGED_SPECS, type FigureId } from "../src/three/riggedFigure";
+import { SPECIAL_SCENES } from "../src/three/specialScene";
 import { MeasuredBody, selfOverlap } from "./body-overlap";
 import { checkBindings, checkMarks, glb, nodeNames } from "./combat-pilot5-test";
 import { nodeClip, nodeFigure } from "./figure-kit";
@@ -65,6 +66,15 @@ export async function checkCombatPilot6() {
   assert.ok(Math.abs(mark("shadowGeyser", "pull") - MOVES.sFontaene.shot.at - SHOTS.fontaene.arm) <= FRAME_MS / 2, "Schattenfontäne: Hochreißen mit der Säule");
   const reach = MOVES.sKette.shot.at + SHOTS.kette.life;
   assert.ok(mark("chainHook", "pull") > mark("chainHook", "contact") + 4 * FRAME_MS && mark("chainHook", "pull") <= reach, "Schattenkette: heranreißen, solange sie draußen ist");
+
+  // The preview's effects start with the clips and reach the opponent where the rules let them hit.
+  assert.deepEqual(Object.keys(SPECIAL_SCENES), ENTRIES.map(e => e.id));
+  for (const id of ["goldBind", "goldStatue", "chainHook", "shadowGeyser"] as const) assert.ok(Math.abs(SPECIAL_SCENES[id].cast * 1000 - mark(id, "contact")) <= FRAME_MS / 2, `${id}: Effekt beginnt mit dem Kontakt`);
+  assert.ok(Math.abs(SPECIAL_SCENES.shadowGeyser.hit * 1000 - mark("shadowGeyser", "pull")) <= FRAME_MS / 2, "Schattenfontäne: Säule mit dem Hochreißen");
+  assert.ok(Math.abs(SPECIAL_SCENES.portKick.hidden![0] * 1000 - mark("portKick", "vanish")) <= FRAME_MS / 2 && SPECIAL_SCENES.portKick.hidden![1] * 1000 >= MOVES.sPort.port, "Schattensprung: verschwindet eingerollt, kommt mit den Regeln wieder");
+  assert.ok(SPECIAL_SCENES.goldDive.hit * 1000 >= MOVES.gDive.hits[0].from && SPECIAL_SCENES.goldDive.hit < SPECIAL_SCENES.goldDive.lands!, "Goldsturz: trifft im Fall");
+  for (const [id, scene] of Object.entries(SPECIAL_SCENES)) assert.ok(scene.length > scene.end && scene.length * 1000 >= entry(id).ms, `${id}: die Szene zeigt den ganzen Clip und das Ende des Effekts`);
+  const hooked = SPECIAL_SCENES.chainHook.foe!; assert.ok(Math.abs(hooked.at + hooked.way(9)[0] - SHOTS.kette.pull) < 1e-9, "Schattenkette: zieht so nah heran wie die Regeln");
 
   // Every figure with a combat pack gets the stage-6 pack of its skeleton.
   assert.deepEqual([...new Set((Object.keys(RIGGED_SPECS) as FigureId[]).map(id => pilotFile(id, 6)!))].sort(), ["lab/combat-pilot6.kit.glb", "lab/combat-pilot6.max.glb"]);
