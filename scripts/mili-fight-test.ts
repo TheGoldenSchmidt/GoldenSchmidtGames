@@ -152,7 +152,7 @@ async function checkSkeletons() {
     assert.ok(bones, `${id}: Skelett`); bones.follow(); bones.group.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(bones.group), size = box.getSize(new T.Vector3()), skull = bones.skull(new T.Vector3()), head = group.getObjectByName("Head")!.getWorldPosition(new T.Vector3());
     assert.ok(shapes.length > 10 && Math.abs(box.min.y) < .08 && size.y > 1.2 && size.y < 1.75, `${id}: Skelett ${box.min.y.toFixed(2)} bis ${box.max.y.toFixed(2)} m`);
-    assert.ok(skull.y > head.y - .02 && skull.distanceTo(head) < .2 && box.max.y - skull.y < .2, `${id}: Schädel am Kopf`);
+    assert.ok(skull.y - head.y > .05 && skull.distanceTo(head) < .2 && box.max.y - skull.y < .2, `${id}: Schädel am Kopf`);
   }
 }
 
