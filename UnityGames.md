@@ -131,9 +131,9 @@ Vorbild ist die [Vorschau](docs/minigames/kampfanimationen-pilot.md#effekte-der-
 
 ### GSG Console Edition für Windows
 
-Die [Console Edition](docs/minigames/console-edition.md) mit Golden Kombat, Kart Adventure und Tricky Tracks verwendet dasselbe Projekt und dieselben Simulationen. Nur der Einstieg über `ConsoleStart` aktiviert Gamepads und TV-Menüs. Die Smartphone-Vorgaben für die App und die WebGL-Szenenliste bleiben bestehen. Der Windows-Build landet unter `Builds/Console/` und wird weder nach `public/` kopiert noch eingecheckt.
+Die [Console Edition](docs/minigames/console-edition.md) mit Golden Kombat, Kart Adventure und Tricky Tracks verwendet dasselbe Projekt und dieselben Simulationen. Nur der Einstieg über `ConsoleStart` aktiviert Gamepads, Tastatur und TV-Menüs. Die Smartphone-Vorgaben für die App und die WebGL-Szenenliste bleiben bestehen. Der Windows-Build landet unter `Builds/Console/` und wird weder nach `public/` kopiert noch eingecheckt.
 
-Golden Kombat hat im entpackten Windows-x64-Player mit virtuellen Gamepads in 1080p und 720p jeweils sechs Duelle bestanden; die Rennspiele sind bisher nur im Editor mit virtuellen Gamepads geprüft, der Windows-Build mit ihnen läuft fehlerfrei durch. Einen und zwei echte Controller sowie die HDMI-Ausgabe am TV noch prüfen. [Übergabe für Claude und nächste Schritte](docs/minigames/console-uebergabe.md).
+In Golden Kombat und Kart Adventure stehen sechs Figuren zur Wahl; die drei Schmiede-Figuren und The Hot Mili liest `LabFigures` aus dem Paket. Mit virtuellen Gamepads und Tastatur ist es als Linux-Prüf-Player durchgespielt. Das Windows-Paket 0.5, echte Controller und die HDMI-Ausgabe am TV noch prüfen. [Übergabe für Claude und nächste Schritte](docs/minigames/console-uebergabe.md).
 
 ### Sonnenschmied in den gemeinsamen Build aufnehmen
 
@@ -250,7 +250,7 @@ dotnet .artifacts/unity-kombat-sim-test/bin/KombatSim.Tests/debug/KombatSim.Test
 - Weitere Spiele auf die Darstellung im Raum umstellen (je Spiel: Schnappschuss in `UNITY_SNAPSHOTS`, `IOnlineMatch` in der Szene, Ansichten in `MINI_LOOKS`, Fall in `tests/browser/unity-match.spec.ts`). Offen: Tower Tumble (+ Survival; Box2D-Verhalten muss vorher in `physics2d.ts`).
 - Parcours-Probelevel: getimtes Festhalten, Lücken länger als Sprung + Hechten, Serpentinen-Glibberflut und Ventilatoren mit Anlauf nachziehen.
 - Kein Offline-Betrieb; ohne Internet übernimmt im Raum die Web-Darstellung.
-- Admin-Figuren in Unity: festes Aussehen (erste Variante der Datei), keine Kontur, The Hot Mili im Autoscooter stehend (kein Sitz-Clip). Ladezeit auf echten Handys prüfen (Mili 2,5 MB und 2,0 MB Kampfclips, Schmiede-Figuren 4,7 bis 6,4 MB).
+- Admin-Figuren in Unity: festes Aussehen (erste Variante der Datei), keine Kontur, The Hot Mili im Autoscooter stehend (kein Sitz-Clip). Ladezeit auf echten Handys prüfen (Mili 2,5 MB und 2,0 MB Kampfclips, Schmiede-Figuren 2,9 bis 4,3 MB).
 - Auf echten Handys (vor allem iPhone) prüfen, ob nach App-Wechsel ein Kontextverlust auftritt und der Wechsel zu Web und das verdeckte Neuladen sich gut anfühlen.
 - Eingabepuffer, Coyote-Zeit und Halt an der Plattenkante in Floor is Lava und Sumo-Stoß in Stickrichtung (`shared/`, [Konzept](docs/minigames/konzept.md#wertung-und-fairness)) wirken im Raum in Web und Unity. Die Ports des Testbereichs (`RingSim`, `SnowSim`, `BombSim`, Tank, `LavaGame` samt „Host rechnet“) beim nächsten Build nachziehen.
 - Roll It Up! (Unity): nur Testpartie mit Bots am lokalen Tisch; Online-Räume, Wiederbeitritt und Handy-Hosting mit Unity-Brett sind nicht geprüft. Kameradrehen per Wischen, Zoomen mit zwei Fingern, Feldinfo per Tipp; die Feldliste/Regeltafel der Web-Bauschale fehlt noch.

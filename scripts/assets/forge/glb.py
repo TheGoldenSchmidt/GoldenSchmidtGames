@@ -105,9 +105,14 @@ class Writer:
         x = np.asarray(x)
         code = next(c for c, t in TYPES.items() if t == x.dtype.type)
         size = x.dtype.itemsize * (x.shape[1] if x.ndim > 1 else 1)
+        packed = x
         if target == 34962 and size % 4:
-            raise ValueError("Eckpunktdaten brauchen 4-Byte-Schritte")
-        a = {"bufferView": self.view(x.tobytes(), target), "componentType": code, "count": len(x), "type": kind}
+            if x.dtype.itemsize != 1:
+                raise ValueError("Eckpunktdaten brauchen 4-Byte-Schritte")
+            packed = np.pad(x, ((0, 0), (0, 4 - size)))
+        a = {"bufferView": self.view(packed.tobytes(), target), "componentType": code, "count": len(x), "type": kind}
+        if packed is not x:
+            self.json["bufferViews"][-1]["byteStride"] = 4
         if normalized:
             a["normalized"] = True
         if bounds:
@@ -115,6 +120,11 @@ class Writer:
             a["max"] = np.atleast_1d(x.max(0)).astype(float).tolist()
         self.json["accessors"].append(a)
         return len(self.json["accessors"]) - 1
+
+    def extension(self, name, required=False):
+        for key in ("extensionsUsed", "extensionsRequired")[:2 if required else 1]:
+            if name not in self.json.setdefault(key, []):
+                self.json[key].append(name)
 
     def texture(self, data, mime, name):
         self.json["images"].append({"bufferView": self.view(data), "mimeType": mime, "name": name})

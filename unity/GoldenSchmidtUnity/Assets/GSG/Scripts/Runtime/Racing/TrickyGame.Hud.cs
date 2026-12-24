@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using GSG.ConsoleEdition;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -53,7 +54,7 @@ namespace GSG.Racing
             if (OnTV)
             {
                 var help = RaceUi.Box(face).Glass(12f).Pad(12f, 7f).At(22f, null, null, 20f);
-                RaceUi.Label(help, "R2 Gas · L2 Bremse · Quadrat Drift\nDreieck Neustart · Kreis Kontrollpunkt", 14f, Palette.Paper, false, TextAnchor.MiddleLeft);
+                RaceUi.Label(help, KeyMap.Reminder(console.Flow), 14f, Palette.Paper, false, TextAnchor.MiddleLeft);
             }
             ResetHud();
         }

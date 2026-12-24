@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using GSG.Kombat;
 using GSG.Racing;
 using UnityEngine;
@@ -17,10 +18,13 @@ namespace GSG.ConsoleEdition
         readonly Texture2D[] posters = { Art("golden-kombat"), Art("kart-adventure"), Art("tricky-tracks") };
         static readonly Color Glass = Palette.Hex("#1f1c54ee"), Stone = Palette.Hex("#605575");
         static readonly Color Gold = Palette.Gold, Ink = Palette.Ink, Paper = Palette.Paper;
-        static readonly string Cross = PadMap.Label(Key.Cross), Circle = PadMap.Label(Key.Circle);
-        static readonly string Nav = $"{Cross} bestätigen     ·     {Circle} zurück";
         ConsoleFlow flow;
-        (Page, int, int, int, bool, bool, int, string, string, int, int, bool, object, int, int, bool) last;
+        /// <summary>Who steers the page: P1, in a pause its owner.</summary>
+        int Lead => flow.Screen is Page.Pause or Page.Help or Page.Confirm ? flow.Owner : 0;
+        string Back => KeyMap.BackLabel(flow, Lead);
+        string Nav => $"{KeyMap.Label(flow, Lead, Key.Cross)} bestätigen     ·     {Back} zurück";
+        readonly Texture2D[] portraits = ConsoleFlow.Figures.Select(f => Art("portraits/" + f.id)).ToArray();
+        (Page, int, int, int, int, bool, int, string, string, int, int, int, int, bool, object, int, int, bool) last;
         int waiting;
         VisualElement stage;
 
@@ -43,7 +47,7 @@ namespace GSG.ConsoleEdition
 
         public void Dispose()
         {
-            foreach (var t in posters.Append(valley).Append(island)) if (t) UnityEngine.Object.Destroy(t);
+            foreach (var t in portraits.Concat(posters).Append(valley).Append(island)) if (t) UnityEngine.Object.Destroy(t);
         }
 
         static VisualElement Box(VisualElement parent, float width, float height, Color bg, int radius = 16)
@@ -114,15 +118,16 @@ namespace GSG.ConsoleEdition
             return card;
         }
 
-        public void Render(ConsoleFlow f)
+        public void Render(ConsoleFlow f, RenderTexture[] pictures)
         {
             var sim = f.Match;
             bool select = f.Screen == Page.Duel && sim != null && sim.phase == "select";
             int time = select ? (int)Math.Ceiling((KombatSim.SelectMs - sim.time + sim.phaseAt) / 1000) : -1;
-            var state = (f.Screen, f.Focus, f.Missing, f.Owner, f.Swap, f.Two, f.HelpSide,
+            var state = (f.Screen, f.Focus, f.Missing, f.Owner,
+                f.FigureIndex(0) + 16 * f.FigureIndex(1) + (f.Chosen(0) ? 256 : 0) + (f.Chosen(1) ? 512 : 0), f.Two, f.HelpSide,
                 select ? sim.players[0].faction : null, select ? sim.players[1].faction : null,
                 select ? time * 4 + (f.Choice(0) == "garde" ? 0 : 1) + (f.Choice(1) == "garde" ? 0 : 2) : -1,
-                f.Game, f.Running, (object)f.Outcome.rows, f.Racing ? f.Tracks.Number : 0, f.Digit, f.Racing && f.Tracks.Built);
+                f.Device(0), f.Device(1), f.Game, f.Running, (object)f.Outcome.rows, f.Racing ? f.Tracks.Number : 0, f.Digit, f.Racing && f.Tracks.Built);
             // The random track is built one frame after its card says so.
             if (f.Screen != Page.Track || f.Digit >= 0 || f.Tracks.Ready) waiting = 0;
             else if (last == state && ++waiting > 2) { waiting = 0; _ = f.Tracks.Current; return; }
@@ -149,7 +154,7 @@ namespace GSG.ConsoleEdition
                     var cover = Box(home, 446, 446, Color.clear, 30);
                     cover.style.backgroundImage = island;
                     Outline(cover, Palette.WithAlpha(Gold, .8f), 2);
-                    Foot(f.Device(0) < 0 ? $"Controller verbinden und {Cross} drücken" : Nav);
+                    Foot(f.Device(0) < 0 ? KeyMap.Join(f) + " drücken" : Nav);
                     break;
                 case Page.Games:
                     card = Panel("Spielauswahl", 878, 418);
@@ -158,23 +163,23 @@ namespace GSG.ConsoleEdition
                     var later = Row(card, 822, 62);
                     later.style.marginTop = 12; later.style.justifyContent = Justify.Center;
                     Text(later, "In Arbeit: " + string.Join(", ", ConsoleFlow.Games.Skip(ConsoleFlow.Playable).Select(g => g.title)), 17, Paper);
-                    Foot(f.Device(0) < 0 ? $"P1 · Controller verbinden und {Cross} drücken" : Nav); break;
+                    Foot(f.Device(0) < 0 ? $"P1 · {KeyMap.Join(f)} drücken" : Nav); break;
                 case Page.Track: Tracks(); break;
                 case Page.Mode: case Page.Join:
                     card = Panel(ConsoleFlow.Games[f.Game].title, 796, 395);
                     if (f.Screen == Page.Mode)
                     {
                         Button(card, f.Racing ? "Allein gegen fünf Bots" : "Gegen Bot", 0, 340); Button(card, f.Racing ? "Zu zweit, geteilter Bildschirm" : "Zu zweit", 1, 340);
-                        Text(card, "Links / rechts   ·   Figuren tauschen", 17, Gold).style.marginTop = 18;
                     }
-                    else Text(card, $"Spieler 2 · {Cross} am zweiten Controller drücken", 21, Paper);
+                    else Text(card, $"Spieler 2 · {KeyMap.Join(f)} drücken", 21, Paper);
                     Seats(card, false);
-                    Foot(f.Screen == Page.Mode ? Nav : $"{Circle} zurück zur Moduswahl"); break;
+                    Foot(f.Screen == Page.Mode ? Nav : $"{Back} zurück zur Moduswahl"); break;
+                case Page.Figures: Figures(pictures); break;
                 case Page.Duel:
                     card = Panel($"Fraktion wählen   ·   {time} s", 848, 312);
                     Seats(card, true);
                     Text(card, "Nach Ablauf der Zeit entscheidet der Zufall.", 15, Paper);
-                    Foot($"Links / rechts wählen     ·     {Cross} bereit     ·     Options pausieren"); break;
+                    Foot($"Links / rechts wählen     ·     {Each(i => KeyMap.Label(f, i, Key.Cross))} bereit     ·     {KeyMap.Label(f, 0, Key.Options)} pausieren"); break;
                 case Page.Pause:
                     card = Panel($"Pause   ·   {f.Label(f.Owner)}", 510, f.Racing ? 418 : 365);
                     Button(card, "Weiter", 0); Button(card, f.Racing ? "Steuerung" : "Steuerung & Kombos", 1);
@@ -188,22 +193,91 @@ namespace GSG.ConsoleEdition
                 case Page.Result when f.Racing: Standings(); break;
                 case Page.Result:
                     int winner = sim.players.FindIndex(p => p.id == sim.winner);
-                    card = Panel(winner < 0 ? "Unentschieden" : $"{f.Label(winner)} gewinnt · {f.Name(winner)}", 800, 346);
+                    card = Panel(winner < 0 ? "Unentschieden" : $"{f.Label(winner)} gewinnt · {f.Name(winner)}", 800, 400);
                     Text(card, $"{f.Name(0)}     {sim.players[0].rounds}  :  {sim.players[1].rounds}     {f.Name(1)}", 23, Paper);
-                    Button(card, "Revanche", 0); Button(card, "Fraktionen ändern", 1); Button(card, "Zur Spielauswahl", 2);
+                    Button(card, "Revanche", 0); Button(card, "Fraktionen ändern", 1);
+                    Button(card, "Figuren ändern", 2); Button(card, "Zur Spielauswahl", 3);
                     Foot(Nav); break;
                 case Page.Missing:
                     card = Panel(f.Device(0) < 0 && f.Device(1) < 0 && f.Two ? "Beide Controller getrennt" : $"{f.Label(f.Missing)} fehlt", 730, 200);
-                    Text(card, $"{f.Label(f.Missing)} · Controller verbinden und {Cross} drücken", 21, Paper);
-                    if (f.Device(0) >= 0 || f.Device(1) >= 0) Foot($"{Circle} zur Spielauswahl");
+                    Text(card, $"{f.Label(f.Missing)} · {KeyMap.Join(f)} drücken", 21, Paper);
+                    if (f.Device(0) >= 0 || f.Device(1) >= 0) Foot($"{KeyMap.BackLabel(f, 1 - f.Missing)} zur Spielauswahl");
                     break;
                 case Page.Error:
                     card = Panel("Spiel konnte nicht starten", 798, 280);
                     var error = Text(card, f.Error, 17, Paper);
                     error.style.width = 740; error.style.whiteSpace = WhiteSpace.Normal;
-                    Foot($"{Circle} zur Spielauswahl"); break;
+                    Foot($"{Back} zur Spielauswahl"); break;
                 case Page.Loading: Panel("Einen Moment …", 460, 140); break;
             }
+        }
+
+        // The fighters stand left and right as in the duel, the choice lies between them.
+        void Figures(RenderTexture[] pictures)
+        {
+            var row = Row(stage, 880, 420);
+            row.style.marginBottom = 34;
+            if (flow.Solo) row.style.justifyContent = Justify.Center;
+            Fighter(row, 0, pictures);
+            var board = Box(row, 324, 420, Glass, 24);
+            Outline(board, Palette.WithAlpha(Gold, .55f), 2);
+            if (flow.Solo) board.style.marginLeft = 22;
+            Text(board, flow.Solo ? "Figur wählen" : "Figuren wählen", 31, Gold, true).style.marginBottom = 14;
+            for (int first = 0; first < ConsoleFlow.Figures.Length; first += ConsoleFlow.Columns)
+            {
+                var line = Row(board, 300, 128);
+                line.style.justifyContent = Justify.Center;
+                for (int n = first; n < Math.Min(first + ConsoleFlow.Columns, ConsoleFlow.Figures.Length); n++) Portrait(line, n);
+            }
+            if (!flow.Solo) Fighter(row, 1, pictures);
+            string steer = Each(i => KeyMap.Steering(flow, i)), choose = Each(i => KeyMap.Label(flow, i, Key.Cross));
+            Foot($"{steer} wählen     ·     {choose} bestätigen     ·     {Back} zurück");
+        }
+
+        /// <summary>One name while both players press the same, else one for each.</summary>
+        string Each(Func<int, string> name) => !flow.Two || name(0) == name(1) ? name(0) : $"P1 {name(0)}, P2 {name(1)}";
+
+        void Portrait(VisualElement line, int figure)
+        {
+            var seats = Enumerable.Range(0, flow.Solo ? 1 : 2).Where(i => flow.FigureIndex(i) == figure).ToArray();
+            var card = Box(line, 92, 112, Ink, 12);
+            card.style.marginLeft = card.style.marginRight = 4;
+            card.style.overflow = Overflow.Hidden;
+            Outline(card, seats.Length == 0 ? Stone : Palette.Player(seats[0]), seats.Length == 0 ? 2 : 4);
+            // Both still on the same figure: each player's colour frames half of it.
+            if (seats.Length == 2) card.style.borderRightColor = card.style.borderBottomColor = Palette.Player(1);
+            if (portraits[figure])
+            {
+                card.style.backgroundImage = portraits[figure];
+                // The app's portraits show the whole figure, only the Sonnenschmied's is a bust. On TV the face has to be readable.
+                bool bust = ConsoleFlow.Figures[figure].id == ConsoleFlow.Sun;
+                card.style.backgroundSize = bust ? new BackgroundSize(BackgroundSizeType.Cover)
+                    : new BackgroundSize(Length.Percent(260), Length.Auto());
+                card.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top, Length.Percent(bust ? 0 : 7));
+            }
+            else
+            {
+                var name = Text(card, ConsoleFlow.Figures[figure].name, 12, Paper);
+                name.style.width = 82; name.style.whiteSpace = WhiteSpace.Normal;
+            }
+            if (seats.Length == 0) return;
+            var tag = Box(card, seats.Length * 38, 21, Ink, 8);
+            tag.style.position = Position.Absolute; tag.style.bottom = 4;
+            Text(tag, string.Join("  ", seats.Select(flow.Label)), 14, Paper, true);
+        }
+
+        void Fighter(VisualElement row, int seat, RenderTexture[] pictures)
+        {
+            bool now = !flow.Chosen(seat) && (flow.Two || flow.Choosing(0) == seat);
+            var side = Box(row, 268, 420, Glass, 24);
+            side.style.justifyContent = Justify.FlexStart;
+            Outline(side, Palette.Player(seat), now ? 4 : 2);
+            var view = Box(side, 260, 320, Color.clear, 20);
+            if (pictures != null) view.style.backgroundImage = Background.FromRenderTexture(pictures[seat]);
+            Text(side, flow.Label(seat), 17, Palette.Player(seat), true).style.marginTop = 2;
+            Text(side, flow.Name(seat), 22, Paper, true);
+            Text(side, flow.Chosen(seat) ? "Bereit" : !now ? "Als Nächstes" : flow.Human(seat) ? "Wählt …" : "Gegner wählen", 16,
+                flow.Chosen(seat) ? Palette.TileSafe : Paper).style.marginTop = 4;
         }
 
         /// <summary>A playable game as a cover: picture, name on a plate, one line about it. The chosen one lies in gold.</summary>
@@ -239,7 +313,8 @@ namespace GSG.ConsoleEdition
                 var list = Text(parts, ready ? string.Join("   ·   ", TrackKit.Names(choice.Current)) : "Wird gebaut …", 17, Paper);
                 list.style.width = 800; list.style.whiteSpace = WhiteSpace.Normal;
             }
-            Foot(dial ? $"{Cross} fertig" : $"{Cross} wählen     ·     {PadMap.Label(Key.Square)} Zufallsstrecke würfeln     ·     {PadMap.Label(Key.Triangle)} Nummer     ·     {Circle} zurück");
+            string Name(Key key) => KeyMap.Label(flow, 0, key);
+            Foot(dial ? $"{Name(Key.Cross)} fertig" : $"{Name(Key.Cross)} wählen     ·     {Name(Key.Square)} Zufallsstrecke würfeln     ·     {Name(Key.Triangle)} Nummer     ·     {Back} zurück");
         }
 
         void Track(VisualElement parent, int index)
@@ -255,24 +330,24 @@ namespace GSG.ConsoleEdition
             if (!random || flow.Digit < 0)
             {
                 if (random) Text(card, $"Zufall Nr. {choice.Number}", 14, ink).style.marginTop = 2;
-                if (there) Text(card, Length(choice.Track(index)), 14, ink).style.marginTop = 2;
+                if (there) Text(card, Distance(choice.Track(index)), 14, ink).style.marginTop = 2;
                 return;
             }
             var digits = Row(card, 122, 30); string number = choice.Number.ToString("0000");
             for (int i = 0; i < ConsoleFlow.Digits; i++) { var cell = Box(digits, 27, 30, i == flow.Digit ? Ink : Palette.WithAlpha(Ink, .14f), 7); Text(cell, number[i].ToString(), 21, i == flow.Digit ? Gold : Ink, true); }
         }
 
-        static string Length(RaceTrack t) => $"{t.Length / 1000f:0.0} km".Replace('.', ',') + (t.closed ? $" · {t.laps} Runden" : "");
+        static string Distance(RaceTrack t) => $"{t.Length / 1000f:0.0} km".Replace('.', ',') + (t.closed ? $" · {t.laps} Runden" : "");
 
         void Keys()
         {
-            var card = Panel("Steuerung", 640, 392);
-            foreach (var (label, action) in flow.Target == "kart" ? PadMap.Kart : PadMap.Tricky)
+            var card = Panel(flow.Two ? "Steuerung   ·   " + flow.Label(flow.HelpSide) : "Steuerung", 640, 392);
+            foreach (var (label, action) in KeyMap.Race(flow, flow.HelpSide))
             {
                 var row = Row(card, 540, 38);
                 Text(row, label, 19, Gold); Text(row, action, 18, Paper);
             }
-            Foot($"{Circle} zurück");
+            Foot((flow.Two ? "Links / rechts Platz wechseln     ·     " : "") + $"{Back} zurück");
         }
 
         void Standings()
@@ -299,7 +374,7 @@ namespace GSG.ConsoleEdition
             {
                 var side = Box(row, 360, pick ? 150 : 90, Palette.WithAlpha(Ink, .8f));
                 Outline(side, Palette.Player(i), 2);
-                Text(side, flow.Label(i) + "   ·   " + flow.Name(i), 23, Paper, true);
+                Text(side, pick ? flow.Label(i) + "   ·   " + flow.Name(i) : flow.Label(i), 23, Paper, true);
                 if (pick)
                 {
                     bool ready = flow.Match.players[i].faction != "";
@@ -310,8 +385,16 @@ namespace GSG.ConsoleEdition
                     Text(side, faction == "garde" ? "Harte Treffer und Konter" : "Tempo und lange Kombos", 15, Paper);
                     Text(side, ready ? "Bereit" : "Wählt …", 17, ready ? Palette.TileSafe : Paper);
                 }
-                else Text(side, !flow.Human(i) ? "Computer" : flow.Device(i) >= 0 ? "Verbunden" : "Zweiter Controller benötigt", 16, Gold);
+                else Text(side, flow.Human(i) ? KeyMap.Name(flow, i) : "Computer", 16, Gold);
             }
+        }
+
+        VisualElement Line(VisualElement parent, int width, string name, string input)
+        {
+            var line = Row(parent, width, 18);
+            Text(line, name, 14, Paper);
+            Text(line, input, 14, Gold);
+            return line;
         }
 
         void Help()
@@ -319,20 +402,29 @@ namespace GSG.ConsoleEdition
             int side = flow.HelpSide;
             string faction = flow.Choice(side);
             var card = Panel(flow.Label(side) + "   ·   " + KombatSim.FactionNames[faction], 852, 424);
-            var cols = Row(card, 802, 317);
-            var left = Box(cols, 330, 317, Color.clear);
-            var right = Box(cols, 452, 317, Color.clear);
-            foreach (var key in PadMap.Buttons) Text(left, key.label + "   " + key.action, 15, Paper);
-            foreach (var step in KombatSim.Steps) Text(left, "Stick " + step.input + "   " + step.name, 15, Paper);
-            Text(left, "Vor = zum Gegner", 16, Gold).style.marginTop = 12;
-            Text(left, "A = " + PadMap.Label(Key.Square), 16, Gold);
-            Text(right, "Kombos und Spezial", 21, Gold, true);
-            foreach (var move in KombatSim.DirectionalStrings[faction].Concat(KombatSim.Specials[faction]))
-                Text(right, move.name + "   " + move.input.Replace("Spezial", PadMap.Label(Key.Triangle)).Replace("Super", PadMap.Label(Key.R2)), 14, Paper);
+            var cols = Row(card, 796, 344);
+            var left = Box(cols, 316, 344, Color.clear);
+            var right = Box(cols, 440, 344, Color.clear);
+            left.style.justifyContent = right.style.justifyContent = Justify.FlexStart;
+            string Name(Key key) => KeyMap.Label(flow, side, key);
+            Line(left, 316, KeyMap.Steering(flow, side), "Bewegen und Richtung");
+            foreach (var key in PadMap.Buttons) Line(left, 316, KeyMap.Label(flow, side, key.key, true), key.action);
+            foreach (var step in KombatSim.Steps) Line(left, 316, step.input.Replace(" ", " · "), step.name);
+            // On a keyboard A is also a direction: the lists name the key itself.
+            bool keys = Name(Key.Square) != PadMap.Label(Key.Square);
+            string attack = keys ? Name(Key.Square) : "A";
+            Text(left, "Vor = zum Gegner" + (keys ? "" : $"     ·     A = {Name(Key.Square)}"), 14, Gold).style.marginTop = 8;
+            Text(left, "Fatality bei „FINISH IT!“", 21, Gold, true).style.marginTop = 16;
             string[] dirs = { "", "vor", "zurück", "runter", "hoch" };
-            foreach (var fat in KombatSim.Fatalities[faction]) Text(card, fat.name + " (" + fat.range + ")   " + string.Join(" · ", fat.seq.Select(d => dirs[d])) +
-                " + " + PadMap.Label(fat.button == "a" ? Key.Square : Key.Triangle), 16, Gold);
-            Foot("Links / rechts Platz wechseln     ·     Kreis zurück");
+            foreach (var fat in KombatSim.Fatalities[faction])
+            {
+                Line(left, 316, fat.name, fat.range).style.marginTop = 6;
+                Line(left, 316, "", string.Join(" · ", fat.seq.Select(d => dirs[d])) + " + " + Name(fat.button == "a" ? Key.Square : Key.Triangle));
+            }
+            Text(right, "Kombos und Spezial", 21, Gold, true).style.marginBottom = 4;
+            foreach (var move in KombatSim.DirectionalStrings[faction].Concat(KombatSim.Specials[faction]))
+                Line(right, 440, move.name, Regex.Replace(move.input, @"\bA\b", attack).Replace("Spezial", Name(Key.Triangle)).Replace("Super", Name(Key.R2)));
+            Foot($"Links / rechts Platz wechseln     ·     {Back} zurück");
         }
     }
 }

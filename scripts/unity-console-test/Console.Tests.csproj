@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="$(RuntimeSources)/ConsoleEdition/ConsoleFlow.cs" />
     <Compile Include="$(RuntimeSources)/ConsoleEdition/PadMap.cs" />
+    <Compile Include="$(RuntimeSources)/ConsoleEdition/KeyMap.cs" />
     <Compile Include="$(RuntimeSources)/Kombat/KombatSim.cs" />
     <Compile Include="$(RuntimeSources)/Kombat/KombatData.g.cs" />
     <Compile Include="$(RuntimeSources)/Common/CombatKit.cs" />

@@ -593,7 +593,7 @@ namespace GSG.Kombat
                     float angle = d == 3 ? 90f : d == 4 ? -90f : (d == 1) == (b.face == 1) ? 0f : 180f;
                     key.generateVisualContent += ctx => DrawArrow(ctx, key.contentRect, angle, key.userData is bool done && done ? Palette.Ink : Palette.Gold);
                 }
-                var label = OnTV ? ConsoleEdition.PadMap.Label(def.button == "a" ? ConsoleEdition.Key.Square : ConsoleEdition.Key.Triangle) : FinishButton(def.button);
+                var label = OnTV ? ConsoleEdition.KeyMap.Label(console.Flow, b.slot, def.button == "a" ? ConsoleEdition.Key.Square : ConsoleEdition.Key.Triangle) : FinishButton(def.button);
                 Text(line, "+ " + label, 15, Palette.Paper, true).style.marginLeft = 8;
             }
             finishFaction = b.Faction;
