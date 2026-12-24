@@ -1,14 +1,18 @@
-GSG Console Edition 0.1 für Windows x64
-Golden Kombat · privater Spieltest
+GSG Console Edition 0.5 für Windows x64
+Golden Kombat, Kart Adventure und Tricky Tracks · privater Spieltest
 
 1. Das ganze ZIP mit „Alle extrahieren“ entpacken. Alle Dateien zusammenlassen.
 2. Fernseher über HDMI als Bildschirm auswählen und bei Bedarf den Spielmodus aktivieren.
-3. Einen oder zwei Controller per USB oder über die Windows-Bluetooth-Einstellungen verbinden.
+3. Einen oder zwei Controller per USB oder über die Windows-Bluetooth-Einstellungen verbinden. Ohne Controller reicht die Tastatur.
 4. Im entpackten Ordner GSGConsole die GSGConsole.exe öffnen. Internet ist zum Spielen nicht erforderlich.
 
 Kreuz bestätigt, Kreis geht zurück. Das erste bestätigende Pad wird P1.
-Steuerkreuz oder linker Stick navigiert. Spielen > Golden Kombat > Gegen Bot oder Zu zweit.
-Links/rechts vertauscht Wikinger Max und TheGoldenSchmidt. Im Modus Zu zweit drückt das zweite Pad Kreuz.
+Steuerkreuz oder linker Stick navigiert. Spielen > Spiel wählen und mit Kreuz öffnen.
+Alles geht auch mit der Tastatur, die Tasten stehen weiter unten.
+
+GOLDEN KOMBAT · Gegen Bot oder Zu zweit
+Im Modus Zu zweit drückt das zweite Pad Kreuz. Danach wählen beide gleichzeitig ihre Figur mit Steuerkreuz und Kreuz.
+Gegen den Bot wählt P1 zuerst die eigene Figur, dann den Gegner. Jede Figur gibt es nur einmal, Kreis nimmt die Wahl zurück.
 Beide Plätze wählen mit links/rechts eine Fraktion und bestätigen mit Kreuz. Nach Ablauf der Frist entscheidet der Zufall.
 
 Steuerkreuz / linker Stick   Bewegen, ducken und Angriffsrichtung
@@ -17,17 +21,70 @@ Dreieck                     Spezial
 Kreuz                       Springen
 Kreis                       Wurf
 R1                          Block halten oder in einer gegnerischen Kombo ausbrechen
-R2                          Super bei voller Leiste
+R2                          Super bei voller Leiste, Goldene Garde mit Stick hoch: Meteorhammer
+Zweimal kurz zum Gegner     Vorstoß; zweimal weg von ihm: Ausweichschritt
 Options                     Pause, Steuerung & Kombos, Neustart, Spielauswahl
 
 Zwei Rundensiege entscheiden das Duell. Nach dem letzten K. o. erscheint die Eingabe für den Abschluss.
-Revanche behält Figuren und Fraktionen. Über „Fraktionen ändern“ könnt ihr neu wählen.
+Revanche behält Figuren und Fraktionen. Über „Fraktionen ändern“ und „Figuren ändern“ könnt ihr neu wählen.
+
+STRECKE WÄHLEN · Beide Rennspiele
+Links/rechts wählt eine der drei Strecken oder die Zufallsstrecke, Kreuz startet.
+Bei der Zufallsstrecke würfelt Quadrat eine neue Nummer. Dreieck stellt sie von Hand ein: links/rechts Stelle, hoch/runter Ziffer.
+Gleiche Nummer heißt gleiche Strecke, auch in der App. „Andere Strecke“ steht im Pausemenü und nach dem Rennen.
+
+KART ADVENTURE · Allein gegen fünf Bots oder zu zweit im geteilten Bildschirm
+Vor dem Rennen wählt jede Person ihre Figur.
+Linker Stick                 Lenken
+R2 oder Kreuz                Gas (kurz vor „LOS!“ gedrückt gibt einen Blitzstart)
+L2                          Bremsen, rückwärts
+R1 oder Quadrat              Hüpfen; beim Lenken halten zum Driften, Loslassen zündet den Turbo
+R1 in der Luft               Trick von Schanze und Trommel, die Landung gibt Turbo
+L1 oder Dreieck              Item einsetzen, mit Stick nach hinten rückwärts werfen
+Options                     Pause, Steuerung, Neustart, Spielauswahl
+
+TRICKY TRACKS · Zeitfahren für eine Person
+Linker Stick                 Lenken
+R2 oder Kreuz                Gas
+L2                          Bremse; kurz antippen beim Lenken startet den Drift
+R1 oder Quadrat              Drift auf Knopfdruck
+Dreieck                     Sofort neu starten
+Kreis                       Zurück zum letzten Kontrollpunkt
+
+TASTATUR · Allein gelten beide Hälften. Zu zweit spielt P1 links und P2 rechts, P2 tritt mit Enter bei.
+Ein Controller und die Tastatur können auch gegeneinander spielen.
+
+                            Links (P1)     Rechts (P2)
+Menüs                       W A S D        Pfeiltasten
+Bestätigen                  Leertaste      Enter
+Pause, zurück               Esc            Esc
+
+Golden Kombat
+Bewegen und Richtung        W A S D        Pfeiltasten
+Springen                    Leertaste      Enter
+Angriff                     F              J
+Spezial                     G              K
+Wurf                        H              L
+Block halten, ausbrechen    R              U
+Super                       T              I
+
+Rennspiele
+Gas, Bremse, Lenken         W S A D        Pfeiltasten
+Hüpfen und Drift            Leertaste      Enter
+Kart: Item einsetzen        F              J
+Kart: Item nach hinten      G              K
+Tricky: sofort neu starten  G              K
+Tricky: Kontrollpunkt       H              L
+
+Streckenwahl: F würfelt eine Zufallsstrecke, G stellt die Nummer ein.
+
 Zurück über Spielauswahl und Kreis zum Startbild, dann Beenden bestätigen. Alt+F4 schließt das Fenster.
 
 Bei Verbindungsabbruch am freien Controller Kreuz drücken und Weiter bestätigen.
 Bei Verlust von P1 kann P2 mit Kreis zur Spielauswahl zurückkehren.
 Bei Doppelbelegung Controller-Mapper beenden und die Windows-Geräte prüfen.
 Reagiert kein Pad, die Verbindung in Windows prüfen und das Spiel wieder in den Vordergrund holen.
-Alt+Eingabe wechselt zwischen Fenster und Vollbild. Für weniger Bewegung mit -gsgReduced starten.
+Das Spiel startet im Vollbild. F11 oder Alt+Eingabe wechselt zum Fenster und zurück, das Fenster lässt sich ziehen und maximieren.
+Für weniger Bewegung mit -gsgReduced starten.
 Wenn das Spiel auf dem falschen Bildschirm erscheint, das Fenster mit Windows+Umschalt+Pfeiltaste verschieben.
 Fehlende DLL oder Daten? ZIP erneut vollständig in einen leeren Ordner entpacken.

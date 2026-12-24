@@ -433,6 +433,7 @@ namespace GSG.Kombat
             {
                 foreach (var fat in KombatSim.Fatalities[faction]) Row(a, string.Join(" · ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
                     (fat.range == "nah" ? "nah dran" : "mit mindestens drei Metern Abstand") + ", nach FINISH IT!");
+                if (V2) foreach (var step in KombatSim.Steps) Row(a, step.input, step.name, step.note);
                 Row(b, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
                 Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
                 Row(b, "Wurf", "Wurf", "packt aus der Nähe, auch durch den Block");
@@ -592,7 +593,7 @@ namespace GSG.Kombat
                     float angle = d == 3 ? 90f : d == 4 ? -90f : (d == 1) == (b.face == 1) ? 0f : 180f;
                     key.generateVisualContent += ctx => DrawArrow(ctx, key.contentRect, angle, key.userData is bool done && done ? Palette.Ink : Palette.Gold);
                 }
-                var label = OnTV ? ConsoleEdition.PadMap.Label(def.button == "a" ? ConsoleEdition.Key.Square : ConsoleEdition.Key.Triangle) : FinishButton(def.button);
+                var label = OnTV ? ConsoleEdition.KeyMap.Label(console.Flow, b.slot, def.button == "a" ? ConsoleEdition.Key.Square : ConsoleEdition.Key.Triangle) : FinishButton(def.button);
                 Text(line, "+ " + label, 15, Palette.Paper, true).style.marginLeft = 8;
             }
             finishFaction = b.Faction;

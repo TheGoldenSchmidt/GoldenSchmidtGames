@@ -1,0 +1,381 @@
+{
+  "note": "Erzeugt von scripts/assets/build-combat-pilot.mjs --stage=6 aus combat-pilot6-poses.mjs; nicht von Hand ändern.",
+  "fps": 30,
+  "categories": [
+    "Goldene Garde",
+    "Schattenklan",
+    "Beide Fraktionen"
+  ],
+  "clips": [
+    {
+      "id": "goldBind",
+      "name": "Goldbann",
+      "category": "Goldene Garde",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 700,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot6-poses.mjs)",
+      "note": "Schwere Münze von unten geschwungen; die Hand läuft über den Kopf aus und schließt sich.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.19
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.381
+          }
+        ],
+        "follow": {
+          "ms": 333,
+          "phase": 0.476
+        },
+        "recovery": {
+          "ms": 467,
+          "phase": 0.667
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 467,
+          "phase": 0.667
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "goldStatue",
+      "name": "Goldstatue",
+      "category": "Goldene Garde",
+      "status": "neu",
+      "old": "sunPulse",
+      "version": 2,
+      "ms": 633,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot6-poses.mjs)",
+      "oldStage": 1,
+      "note": "Aufstampfen, unter den Koloss greifen, mit Beinen und Rücken aus dem Boden heben.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.211
+        },
+        "footDown": {
+          "ms": 233,
+          "phase": 0.368
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.368
+          }
+        ],
+        "peak": {
+          "ms": 367,
+          "phase": 0.579
+        },
+        "recovery": {
+          "ms": 467,
+          "phase": 0.737
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 467,
+          "phase": 0.737
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "goldDive",
+      "name": "Goldsturz",
+      "category": "Goldene Garde",
+      "status": "neu",
+      "old": "airSlam",
+      "version": 2,
+      "ms": 333,
+      "loop": false,
+      "start": "AIR",
+      "end": "DIVE",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot6-poses.mjs)",
+      "oldStage": 2,
+      "note": "Das Spiel hält das letzte Bild bis zur Landung.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.2
+        },
+        "contact": [
+          {
+            "ms": 133,
+            "phase": 0.4
+          }
+        ],
+        "follow": {
+          "ms": 200,
+          "phase": 0.6
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 333,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "chainHook",
+      "name": "Schattenkette",
+      "category": "Schattenklan",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 767,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot6-poses.mjs)",
+      "note": "Sichel schleudern, Kette mit der zweiten Hand fassen, mit dem ganzen Körper heranreißen.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.174
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.304
+          }
+        ],
+        "follow": {
+          "ms": 300,
+          "phase": 0.391
+        },
+        "pull": {
+          "ms": 467,
+          "phase": 0.609
+        },
+        "recovery": {
+          "ms": 533,
+          "phase": 0.696
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 533,
+          "phase": 0.696
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "shadowGeyser",
+      "name": "Schattenfontäne",
+      "category": "Schattenklan",
+      "status": "neu",
+      "old": "sunQuake",
+      "version": 2,
+      "ms": 833,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot6-poses.mjs)",
+      "oldStage": 1,
+      "note": "Handfläche auf den Boden ruft den Ring, das Hochreißen die Säule.",
+      "markers": {
+        "anticipation": {
+          "ms": 133,
+          "phase": 0.16
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.32
+          }
+        ],
+        "pull": {
+          "ms": 533,
+          "phase": 0.64
+        },
+        "follow": {
+          "ms": 600,
+          "phase": 0.72
+        },
+        "recovery": {
+          "ms": 600,
+          "phase": 0.72
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 700,
+          "phase": 0.84
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "portKick",
+      "name": "Schattensprung",
+      "category": "Schattenklan",
+      "status": "neu",
+      "old": "stomp",
+      "version": 2,
+      "ms": 433,
+      "loop": false,
+      "start": "AIR",
+      "end": "KICKFALL",
+      "limb": "legR",
+      "source": "Eigene Posen (combat-pilot6-poses.mjs)",
+      "oldStage": 2,
+      "note": "Einrollen und verschwinden, über dem Gegner öffnen, Ferse nach unten. Das Spiel hält das letzte Bild bis zur Landung.",
+      "markers": {
+        "vanish": {
+          "ms": 100,
+          "phase": 0.231
+        },
+        "anticipation": {
+          "ms": 167,
+          "phase": 0.385
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.538
+          }
+        ],
+        "follow": {
+          "ms": 300,
+          "phase": 0.692
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 433,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "dashStep",
+      "name": "Vorstoß",
+      "category": "Beide Fraktionen",
+      "status": "neu",
+      "old": "advance",
+      "version": 2,
+      "ms": 300,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot6-poses.mjs)",
+      "oldStage": 1,
+      "note": "Das hintere Bein drückt ab, der Körper schießt flach nach vorn. Den Weg macht das Spiel.",
+      "markers": {
+        "anticipation": {
+          "ms": 33,
+          "phase": 0.111
+        },
+        "follow": {
+          "ms": 100,
+          "phase": 0.333
+        },
+        "footDown": {
+          "ms": 167,
+          "phase": 0.556
+        },
+        "recovery": {
+          "ms": 233,
+          "phase": 0.778
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 167,
+          "phase": 0.556
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "backStep",
+      "name": "Ausweichschritt",
+      "category": "Beide Fraktionen",
+      "status": "neu",
+      "old": "retreat",
+      "version": 2,
+      "ms": 333,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot6-poses.mjs)",
+      "oldStage": 2,
+      "note": "Der vordere Fuß stößt ab, die Hüfte flieht zuerst, das hintere Bein fängt tief ab.",
+      "markers": {
+        "anticipation": {
+          "ms": 33,
+          "phase": 0.1
+        },
+        "follow": {
+          "ms": 100,
+          "phase": 0.3
+        },
+        "footDown": {
+          "ms": 167,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 267,
+          "phase": 0.8
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 267,
+          "phase": 0.8
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ],
+  "combos": [],
+  "support": [
+    "fightIdle"
+  ]
+}

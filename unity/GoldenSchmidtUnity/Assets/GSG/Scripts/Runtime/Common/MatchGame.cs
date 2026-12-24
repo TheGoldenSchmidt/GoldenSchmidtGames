@@ -101,12 +101,22 @@ namespace GSG
         protected virtual string ResultText => "";
         protected virtual bool SamePlace(Seat a, Seat b) => false;
 
+        /// <summary>Adds something of its own to the title panel (container „rows“).</summary>
+        protected virtual void OnTitle(VisualElement title) { }
+        /// <summary>The start button was pressed; false when the game does something else first.</summary>
+        protected virtual bool Ready() => true;
+        protected virtual bool SkipTitle => false;
+        /// <summary>One more entry in the pause menu.</summary>
+        protected virtual (string label, System.Action action)? PauseExtra => null;
+
         void ShowTitle()
         {
+            if (SkipTitle) { Begin(); return; }
             phase = Phase.Title;
             hud.SetControlsVisible(false);
             hud.SetTopVisible(false);
-            panel = hud.Panel(Kicker, GameName, Intro, new List<(string, Hud.Tone, System.Action)> { ("Los geht's", Hud.Tone.Gold, Begin) }, true);
+            panel = hud.Panel(Kicker, GameName, Intro, new List<(string, Hud.Tone, System.Action)> { ("Los geht's", Hud.Tone.Gold, () => { if (Ready()) Begin(); }) }, true);
+            OnTitle(panel);
         }
 
         void Begin()
@@ -191,14 +201,15 @@ namespace GSG
 
         void BuildPause()
         {
-            panel = hud.Panel("Pause", "Kurz durchatmen", GameName,
-                new List<(string, Hud.Tone, System.Action)>
+            var entries = new List<(string, Hud.Tone, System.Action)>
                 {
                     ("Weiter", Hud.Tone.Gold, Resume),
                     ("Neu starten", Hud.Tone.Stone, Restart),
                     (Sfx.SfxOn ? "Geräusche aus" : "Geräusche an", Hud.Tone.Stone, () => { Sfx.SfxOn = !Sfx.SfxOn; Sfx.Instance.ApplyGain(); hud.Close(panel); BuildPause(); }),
                     (Sfx.MusicOn ? "Musik aus" : "Musik an", Hud.Tone.Stone, () => { Sfx.MusicOn = !Sfx.MusicOn; Sfx.Instance.ApplyGain(); hud.Close(panel); BuildPause(); })
-                });
+                };
+            if (PauseExtra is { } extra) entries.Insert(2, (extra.label, Hud.Tone.Stone, extra.action));
+            panel = hud.Panel("Pause", "Kurz durchatmen", GameName, entries);
         }
 
         void Resume()
@@ -212,7 +223,7 @@ namespace GSG
         /// <summary>Whether the player's controls show (false while the own figure is out).</summary>
         protected virtual bool ControlsVisible => true;
 
-        protected void Restart()
+        protected virtual void Restart()
         {
             Time.timeScale = 1f; Fx.Paused = false;
             hud.Fade(1f, 0.3f);

@@ -14,8 +14,8 @@ namespace GSG
 {
     /// <summary>
     /// Admin figures (ADMIN_CHARACTERS in shared/characters.ts, docs/approved-character-design.md): not part of the build. The first figure that
-    /// needs one loads the app's own file (public/models/lab/*.glb, next to the build on the same server) with
-    /// glTFast, so every player keeps the small download and Unity always shows the app's current version.
+    /// needs one loads the app's own file (public/models/lab/*.glb, next to the build on the same server, in GSG Console
+    /// from its package) with glTFast, so every player keeps the small download and Unity always shows the app's current version.
     /// Materials become GSG/Toon (base map, alpha mask, two sides, vertex colours, glow map). A figure on the skeleton
     /// of an own figure of the build plays that figure's states, its fight clips included (<see cref="Spec.rig"/>);
     /// one with a skeleton of its own keeps the clips of its file (legacy Animation, played by <see cref="Figure"/>)
@@ -74,17 +74,24 @@ namespace GSG
             else if (ready != null) entry.waiting.Add(ready);
         }
 
-        /// <summary>The figure's file next to the build: /unity/spiele/ → /models/…; in the editor the repository's public folder.</summary>
+        /// <summary>The figure's file next to the build: /unity/spiele/ → /models/…; otherwise a <see cref="Local"/> file.</summary>
         static Uri UrlOf(string file)
         {
             var page = Application.absoluteURL;
             if (!string.IsNullOrEmpty(page) && page.StartsWith("http")) return new Uri(new Uri(page), $"../../models/{file}.glb");
-#if UNITY_EDITOR
-            return new Uri(System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, $"../../../public/models/{file}.glb")));
-#else
-            return null;
-#endif
+            var local = Local(file);
+            return local == null ? null : new Uri(local);
         }
+
+        /// <summary>In the editor the repository's public folder, on a PC the package's copy (scripts/unity-console-build.mjs).</summary>
+        static string Local(string file) =>
+#if UNITY_EDITOR
+            System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, $"../../../public/models/{file}.glb"));
+#elif UNITY_STANDALONE
+            System.IO.Path.Combine(Application.streamingAssetsPath, "Console", "models", file + ".glb");
+#else
+            null;
+#endif
 
         static async void Load(Spec spec, Entry entry)
         {

@@ -65,6 +65,35 @@ namespace GSG
                 => DuelDir(sx, sy, 1) != 0 || held || now - at > AimMemoryMs ? (sx, sy) : (x, y);
         }
 
+        /// <summary>Double tap of a side: longest first tap, longest gap, deflection below which a side counts as let go (TAP_HOLD, TAP_GAP, TAP_RELEASE).</summary>
+        public const double TapHoldMs = 220, TapGapMs = 250, TapRelease = .35;
+
+        /// <summary>The taps of one thumb to the sides (input.ts: trackSideTap, clearSideTap).</summary>
+        public sealed class SideTap
+        {
+            int side, tapped; double since = double.NegativeInfinity, let = double.NegativeInfinity;
+
+            /// <summary>An action button or a lost thumb: the next tap is a first one again.</summary>
+            public void Clear() { tapped = 0; since = double.NegativeInfinity; }
+
+            /// <summary>Follows the stick: the side (-1 left, 1 right) the moment it is tapped for the second time, otherwise 0.</summary>
+            public int Track(double x, double y, double now)
+            {
+                int dir = DuelDir(x, y, 1), next = dir == 1 ? 1 : dir == 2 ? -1 : 0;
+                if (side != 0)
+                {
+                    if (next == side || (dir == 0 && Math.Abs(x) >= TapRelease)) return 0;
+                    tapped = dir == 0 && now - since <= TapHoldMs ? side : 0;
+                    let = now; side = 0;
+                }
+                if (next == 0) { if (dir != 0) tapped = 0; return 0; }
+                bool twice = tapped == next && now - let <= TapGapMs;
+                // The second tap is used up: a third one starts over.
+                side = next; since = twice ? double.NegativeInfinity : now; tapped = 0;
+                return twice ? next : 0;
+            }
+        }
+
         /// <summary>Frame windows are half open: active from <paramref name="from"/> up to, not including, <paramref name="to"/> (inWindow).</summary>
         public static bool InWindow(double t, double from, double to) => t >= from && t < to;
 

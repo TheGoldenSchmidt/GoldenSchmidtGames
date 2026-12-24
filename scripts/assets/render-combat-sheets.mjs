@@ -5,14 +5,14 @@
  *
  *   node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp,roll --figures=rig_jonas,rig_max
  *
- * --stage=1|2|3|4     pilot stage (default 1)
+ * --stage=1…6         pilot stage (default 1)
  * --clips=a,b|all     clip ids of the stage (default all)
  * --figures=a,b       figure ids (default rig_jonas,rig_max); Kit and Max skeleton both covered
  * --views=side,front  side, mirror, angle, front (default side; side is the game's view)
  * --frames=marks      frame 0, every marker and the last frame (default); a number for evenly spaced
  *                     frames; all for every frame at 30 fps
  * --codex             pilot and alternative on one clock, with the same camera and markers of the alternative
- * --old               add a row with the existing clip (stage 4: the reworked stage-1 clip) at the same phase
+ * --old               add a row with the existing clip (from stage 4 on: the clip of the older stage it replaces) at the same phase
  * --size=200 --cols=12 cell size in px and cells per line
  * --out=DIR           output folder (default: <system temp>/gsg-combat-sheets)
  *
@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url)), repo = resolve(here, "../..");
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, "").split("="); return [k, v ?? "true"]; }));
 const stage = Number(args.stage ?? 1);
-if (![1, 2, 3, 4].includes(stage)) throw new Error("--stage=1, 2, 3 oder 4");
+if (![1, 2, 3, 4, 5, 6].includes(stage)) throw new Error("--stage=1 bis 6");
 const catalogueOf = suffix => JSON.parse(readFileSync(join(repo, "src/figures", `combatPilot${stage === 1 ? "" : stage}${suffix}.json`), "utf8"));
 const pilot = catalogueOf(""), catalogue = args.codex ? catalogueOf("Codex") : pilot;
 const FPS = catalogue.fps;

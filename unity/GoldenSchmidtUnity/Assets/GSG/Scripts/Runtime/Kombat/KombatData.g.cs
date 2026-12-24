@@ -62,6 +62,7 @@ namespace GSG.Kombat
         public const int CmdBlock = 4;
         public const int CmdSpecialV2 = 5;
         public const int CmdJump = 6;
+        public const int CmdDash = 7;
         public const int CmdGarde = 10;
         public const int CmdSchatten = 11;
         public static readonly Dictionary<string, (string input, string name, string note)[]> Strings = new Dictionary<string, (string input, string name, string note)[]>
@@ -79,6 +80,8 @@ namespace GSG.Kombat
             ["garde"] = new[] { ("Spezial", "Goldtaler", "Münzwurf"), ("vor Spezial", "Goldbann", "langsame Münze, hält fest für eine Kombo"), ("zurück Spezial", "Goldschild", "fängt einen Treffer und kontert"), ("runter Spezial", "Kronensturz", "steigender Haken, kurz unverwundbar"), ("hoch Spezial", "Goldstatue", "Wächter fängt ein Geschoss oder hält fest"), ("Spezial in der Luft", "Goldsturz", "Sturzflug schräg nach vorn, Überkopf"), ("Super (volle Leiste)", "Goldene Faust", "3 Treffer"), ("hoch Super (volle Leiste)", "Meteorhammer", "Sprung, dann schlagen beide Fäuste auf; Überkopf") },
             ["schatten"] = new[] { ("Spezial", "Schattenklinge", "schnelle Wurfklinge"), ("vor Spezial", "Schattenkette", "Sichelkette zieht heran, Kombo folgt"), ("zurück Spezial", "Sichelrutsch", "tiefer Rutschtritt"), ("runter Spezial", "Schattenschritt", "Teleport hinter den Gegner"), ("hoch Spezial", "Schattenfontäne", "Säule unter dem Gegner, schleudert hoch"), ("Spezial in der Luft", "Schattensprung", "Teleport über den Gegner, Tritt von oben"), ("Super (volle Leiste)", "Tausend Schatten", "4 Treffer") }
         };
+        /// <summary>Double taps of a direction (STEP_LIST), the same for both factions.</summary>
+        public static readonly (string input, string name, string note)[] Steps = { ("vor vor", "Vorstoß", "zweimal tippen, danach sofort Angriff, Wurf oder Block"), ("zurück zurück", "Ausweichschritt", "zweimal tippen, kurz unverwundbar") };
         public static readonly string[] AttackSlots = { "S1", "FS", "BS", "DT", "DS", "FT", "BT", "T1", "DT" };
         public static readonly string[] AirSlots = { "JS", "JS", "JS", "JT", "JS", "JS", "JS", "JT", "JT" };
         public static readonly string[] Factions = { "garde", "schatten" };
@@ -145,6 +148,10 @@ namespace GSG.Kombat
             ["sPort"] = new KombatMove { ms = 1000, air = true, special = true, inv = new double[] { 0, 160 }, port = 150, hits = new[] { new KombatHit { from = 170, to = 1000, x = 0.3, y = 0.15, r = 0.6, dmg = 10, level = "over", stun = 480, block = 260, push = 3, chip = 0.2 } } },
             ["sRutsch"] = new KombatMove { ms = 680, low = true, special = true, step = new double[] { 80, 430, 8 }, hits = new[] { new KombatHit { from = 100, to = 420, x = 0.7, y = 0.3, r = 0.45, dmg = 8, level = "low", stun = 0, block = 280, push = 0, launch = new double[] { 2, 5 }, chip = 0.2 } } },
             ["sSuper"] = new KombatMove { ms = 1250, special = true, inv = new double[] { 0, 240 }, step = new double[] { 0, 240, 10 }, hits = new[] { new KombatHit { from = 150, to = 280, x = 0.85, y = 1.2, r = 0.6, dmg = 8, level = "mid", stun = 1100, block = 420, push = 0, chip = 0.25 }, new KombatHit { from = 450, to = 520, x = 0.9, y = 1.2, r = 0.9, dmg = 5, level = "mid", stun = 900, block = 0, push = 0, link = true }, new KombatHit { from = 650, to = 720, x = 0.9, y = 1.2, r = 0.9, dmg = 5, level = "mid", stun = 700, block = 0, push = 0, link = true }, new KombatHit { from = 850, to = 930, x = 0.9, y = 1.2, r = 0.9, dmg = 9, level = "mid", stun = 0, block = 0, push = 0, launch = new double[] { 6, 9 }, link = true } } },
+            ["gDash"] = new KombatMove { ms = 320, step = new double[] { 0, 140, 7 }, cancel = 150 },
+            ["sDash"] = new KombatMove { ms = 280, step = new double[] { 0, 120, 8 }, cancel = 120 },
+            ["gEvade"] = new KombatMove { ms = 360, inv = new double[] { 0, 150 }, step = new double[] { 0, 120, -6.5 } },
+            ["sEvade"] = new KombatMove { ms = 320, inv = new double[] { 0, 170 }, step = new double[] { 0, 130, -7.2 } },
             ["land"] = new KombatMove { ms = 80 },
             ["getup"] = new KombatMove { ms = 320, inv = new double[] { 0, 320 } },
             ["breaker"] = new KombatMove { ms = 420, inv = new double[] { 0, 420 } },
@@ -164,8 +171,8 @@ namespace GSG.Kombat
         /// <summary>Move of each input slot per faction (ACT).</summary>
         public static readonly Dictionary<string, Dictionary<string, string>> ActBySlot = new Dictionary<string, Dictionary<string, string>>
         {
-            ["garde"] = new Dictionary<string, string> { ["S1"] = "gS1", ["T1"] = "gT1", ["FS"] = "gFS", ["FT"] = "gFT", ["BS"] = "gBS", ["BT"] = "gBT", ["DS"] = "gDS", ["DT"] = "gDT", ["JS"] = "gJS", ["JT"] = "gJT", ["Throw"] = "gThrow", ["Shot"] = "gTaler", ["Fwd"] = "gBann", ["Down"] = "gSturz", ["Back"] = "gSchild", ["Up"] = "gStatue", ["Air"] = "gDive", ["Super"] = "gSuper", ["UpSuper"] = "gMeteor" },
-            ["schatten"] = new Dictionary<string, string> { ["S1"] = "sS1", ["T1"] = "sT1", ["FS"] = "sFS", ["FT"] = "sFT", ["BS"] = "sBS", ["BT"] = "sBT", ["DS"] = "sDS", ["DT"] = "sDT", ["JS"] = "sJS", ["JT"] = "sJT", ["Throw"] = "sThrow", ["Shot"] = "sKlinge", ["Fwd"] = "sKette", ["Down"] = "sSchritt", ["Back"] = "sRutsch", ["Up"] = "sFontaene", ["Air"] = "sPort", ["Super"] = "sSuper", ["UpSuper"] = "sSuper" }
+            ["garde"] = new Dictionary<string, string> { ["S1"] = "gS1", ["T1"] = "gT1", ["FS"] = "gFS", ["FT"] = "gFT", ["BS"] = "gBS", ["BT"] = "gBT", ["DS"] = "gDS", ["DT"] = "gDT", ["JS"] = "gJS", ["JT"] = "gJT", ["Throw"] = "gThrow", ["Shot"] = "gTaler", ["Fwd"] = "gBann", ["Down"] = "gSturz", ["Back"] = "gSchild", ["Up"] = "gStatue", ["Air"] = "gDive", ["Super"] = "gSuper", ["UpSuper"] = "gMeteor", ["Dash"] = "gDash", ["Evade"] = "gEvade" },
+            ["schatten"] = new Dictionary<string, string> { ["S1"] = "sS1", ["T1"] = "sT1", ["FS"] = "sFS", ["FT"] = "sFT", ["BS"] = "sBS", ["BT"] = "sBT", ["DS"] = "sDS", ["DT"] = "sDT", ["JS"] = "sJS", ["JT"] = "sJT", ["Throw"] = "sThrow", ["Shot"] = "sKlinge", ["Fwd"] = "sKette", ["Down"] = "sSchritt", ["Back"] = "sRutsch", ["Up"] = "sFontaene", ["Air"] = "sPort", ["Super"] = "sSuper", ["UpSuper"] = "sSuper", ["Dash"] = "sDash", ["Evade"] = "sEvade" }
         };
 
         /// <summary>The strings a bot plays per faction: the buttons after the opener (BOT_STRINGS).</summary>

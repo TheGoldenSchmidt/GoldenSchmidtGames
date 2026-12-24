@@ -23,7 +23,9 @@ const FRAME = 1 / catalog.fps, FLOOR = .02;
 const first = (m?: Mark | Mark[]) => Array.isArray(m) ? m[0] : m;
 
 export async function checkMiliFight() {
-  assert.equal(combatFile("lab_mili"), undefined); assert.equal(pilotFile("lab_mili", 6), MILI_PACK);
+  assert.equal(combatFile("lab_mili"), undefined); assert.equal(pilotFile("lab_mili", 7), MILI_PACK);
+  // The target of her combos reacts with the clips of stage 5, on its own skeleton.
+  assert.equal(pilotFile("rig_jonas", 7), "lab/combat-pilot5.kit.glb");
   await access(new URL("../scripts/assets/build-mili-fight.mjs", import.meta.url));
   assert.deepEqual(ENTRIES.map(e => e.id), OWN);
   checkMarks(ENTRIES as never, catalog.categories);

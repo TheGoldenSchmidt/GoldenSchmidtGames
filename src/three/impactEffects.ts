@@ -8,12 +8,13 @@ import * as T from "three";
 const GRAVITY = 9.81;
 /** Repeatable pseudo random numbers per effect. */
 export function randomFrom(seed: number) { let s = seed >>> 0 || 1; return () => { s = Math.imul(s ^ s >>> 15, s | 1); s ^= s + Math.imul(s ^ s >>> 7, s | 61); return ((s ^ s >>> 14) >>> 0) / 4294967296; }; }
-const ease = (u: number) => 1 - (1 - T.MathUtils.clamp(u, 0, 1)) ** 3;
+export const ease = (u: number) => 1 - (1 - T.MathUtils.clamp(u, 0, 1)) ** 3;
 const HIDDEN = new T.Matrix4().makeScale(0, 0, 0);
 
 export interface Effect { object: T.Object3D; update(t: number): void; dispose(): void }
 
-function owner() {
+/** Collects what an effect has to free. */
+export function owner() {
   const things: { dispose(): void }[] = [];
   return { keep<X extends { dispose(): void }>(x: X) { things.push(x); return x; }, dispose() { for (const x of things) x.dispose(); } };
 }
@@ -81,8 +82,8 @@ export function crater(at: CraterAt, seed: number, calm: boolean): Effect {
   };
 }
 
-/** A soft round cloud, drawn once per crater. */
-function cloudTexture() {
+/** A soft round cloud, drawn once per effect. */
+export function cloudTexture() {
   const canvas = document.createElement("canvas"), size = canvas.width = canvas.height = 64, ctx = canvas.getContext("2d")!, random = randomFrom(3);
   for (let i = 0; i < 9; i++) {
     const a = i * .7, d = i ? 11 * random() + 4 : 0, x = size / 2 + Math.cos(a) * d, y = size / 2 + Math.sin(a) * d, r = i ? 9 + 6 * random() : 20;
@@ -121,13 +122,13 @@ export function drops(list: Drop[], fluid: Fluid, floor = 0): Effect {
   };
 }
 
-/** Fire behind a moving point: `path` gives its place at a time; it burns from `from` to `to` (s). */
-export function comet(path: (t: number, out: T.Vector3) => void, from: number, to: number, size: number): Effect {
-  const own = owner(), object = new T.Group(), rows = 34, sides = 12, reach = .075, fade = .09;
+/** Fire behind a moving point: `path` gives its place at a time; it burns from `from` to `to` (s). `colors`: outside and core; `reach`: how far back it shines (s). */
+export function comet(path: (t: number, out: T.Vector3) => void, from: number, to: number, size: number, colors: readonly [number, number] = [0xff6a0c, 0xffd45c], reach = .075): Effect {
+  const own = owner(), object = new T.Group(), rows = 34, sides = 12, fade = .09;
   // Two nested tubes along the way, thick and bright at the point, thin and clear at the end.
   const index: number[] = [];
   for (let r = 0; r + 1 < rows; r++) for (let k = 0; k < sides; k++) { const a = r * sides + k, b = r * sides + (k + 1) % sides; index.push(a, a + sides, b, b, a + sides, b + sides); }
-  const layers = [{ color: new T.Color(0xff6a0c), width: 1 }, { color: new T.Color(0xffd45c), width: .5 }].map(l => {
+  const layers = [{ color: new T.Color(colors[0]), width: 1 }, { color: new T.Color(colors[1]), width: .5 }].map(l => {
     const g = own.keep(new T.BufferGeometry()); g.setAttribute("position", new T.BufferAttribute(new Float32Array(rows * sides * 3), 3)); g.setAttribute("color", new T.BufferAttribute(new Float32Array(rows * sides * 4), 4)); g.setIndex(index);
     const mesh = new T.Mesh(g, own.keep(new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }))); mesh.frustumCulled = false; object.add(mesh);
     return { ...l, position: g.attributes.position as T.BufferAttribute, shade: g.attributes.color as T.BufferAttribute };

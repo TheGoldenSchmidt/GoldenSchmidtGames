@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginTestOwner } from "./account-session";
+import { recordActs } from "./fight-acts";
 
 /**
  * Touch controls of the fighting games (web view): movement on either side, the thumb arc opposite,
@@ -180,6 +181,36 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
   await expect.poll(() => dir(page)).toBe("zurück");
   await touch("touchEnd", []);
   await page.screenshot({ path: info.outputPath("kombat-richtungstasten.png") });
+
+  // Two quick taps on an arm are a step: towards the opponent a dash, away from them an evade step. One long press only walks.
+  await page.getByRole("button", { name: "Kombos", exact: true }).tap();
+  await expect(help).toContainText("Vorstoß→→");
+  await expect(help).toContainText("Ausweichschritt←←");
+  await help.getByRole("button", { name: "Schließen" }).tap();
+  const moves = await recordActs(page);
+  const flick = async (from: [number, number], to: [number, number], hold = 60) => {
+    await touch("touchStart", [from]);
+    if (from[0] !== to[0]) await touch("touchMove", [to]);
+    await page.waitForTimeout(hold); await touch("touchEnd", []);
+  };
+  const forward: [number, number] = [gx + gkPad.width * .38, gy], back: [number, number] = [gx - gkPad.width * .38, gy];
+  await flick(forward, forward, 400); await page.waitForTimeout(80); await flick(forward, forward);
+  await page.waitForTimeout(400); expect(await moves.acts()).toEqual([]);
+  await flick(back, back); await page.waitForTimeout(80); await flick(back, back);
+  await expect.poll(moves.acts).toEqual(["gEvade"]);
+  await page.waitForTimeout(500); await moves.clear();
+  await flick(forward, forward); await page.waitForTimeout(80); await flick(forward, forward);
+  await expect.poll(moves.acts).toEqual(["gDash"]);
+  // The same with the joystick: two flicks from anywhere in its zone.
+  await (await openMenu(page)).getByRole("button", { name: "Joystick", exact: true }).tap();
+  await closeMenu(page); await moves.clear();
+  await flick([220, 260], [175, 260]); await page.waitForTimeout(80); await flick([222, 262], [177, 262]);
+  await expect.poll(moves.acts).toEqual(["gEvade"]);
+  await page.waitForTimeout(500); await moves.clear();
+  await flick([220, 260], [265, 260]); await page.waitForTimeout(80); await flick([222, 262], [267, 262]);
+  await expect.poll(moves.acts).toEqual(["gDash"]);
+  await (await openMenu(page)).getByRole("button", { name: "Richtungstasten", exact: true }).tap();
+  await closeMenu(page);
 
   // The six keys and the combo shortcut swap sides too. Pressing the right arm still means forward.
   await (await openMenu(page)).getByRole("button", { name: "Rechts", exact: true }).tap();
