@@ -15,12 +15,14 @@ namespace GSG.Kombat
         /// <summary>One attack on stage. Times in ms of the rules, NaN as long as they have not come.</summary>
         sealed class Special
         {
-            /// <summary>The clip of the attack ("step" for both steps, "burst" for the light where a fall hits).</summary>
+            /// <summary>The clip of the attack ("step" for both steps, "burst" for the light where a fall hits, "boost" for the glow of a boosted one, "bolt" for its Goldtaler or Schattenklinge).</summary>
             public string id;
             public int by, face, seed, cues;
             /// <summary>Start of the move or of its shot, the moment the shot leaves, ends or lands, the hit, and when what is left dissolves.</summary>
             public double at, cast = double.NaN, gone = double.NaN, hit = double.NaN, end = double.NaN;
             public bool live, struck, broken;
+            /// <summary>Paid with a third of the meter: bigger and brighter.</summary>
+            public bool boost;
             /// <summary>Tells the stun of this hit from a later one (hurtAt of the opponent).</summary>
             public double hurt;
             public Vector3 from, to, foeAt;
@@ -133,6 +135,7 @@ namespace GSG.Kombat
         // ---- what runs ------------------------------------------------------------------------------
 
         static string SpecialOfAct(string act) => act switch { "gDive" => "goldDive", "sKette" => "chainHook", "sPort" => "portKick", _ => KombatSim.IsStep(act) ? "step" : null };
+        static string SpecialOfShot(KombatShot shot) => SpecialOfShot(shot.kind) ?? (shot.boost ? "bolt" : null);
         static string SpecialOfShot(string kind) => kind switch { "bann" => "goldBind", "statue" => "goldStatue", "kette" => "chainHook", "fontaene" => "shadowGeyser", _ => null };
 
         /// <summary>Drawn here with an effect of its own: no general sparkle around the fighter.</summary>
@@ -170,13 +173,13 @@ namespace GSG.Kombat
                     if (b.act.EndsWith("Evade")) s.face = -s.face; // Along the way, not the look.
                 }
                 if (s == null) continue;
-                s.at = b.actAt;
+                s.at = b.actAt; s.boost = b.boost;
                 if (id != "chainHook" || double.IsNaN(s.cast)) s.live = true;
             }
             foreach (var shot in sim.shots)
             {
                 int by = Seat(shot.owner);
-                if (by < 0 || SpecialOfShot(shot.kind) is not { } id) continue;
+                if (by < 0 || SpecialOfShot(shot) is not { } id) continue;
                 var s = id == "chainHook" ? specials.FindLast(o => o.id == id && o.by == by && shot.born - o.at is >= 0 and < 700) : Running(id, by, shot.born, 200);
                 if (s == null)
                 {
@@ -185,13 +188,14 @@ namespace GSG.Kombat
                 }
                 if (id != "chainHook") s.at = shot.born;
                 if (double.IsNaN(s.cast)) s.face = shot.vx != 0 ? System.Math.Sign(shot.vx) : s.face;
+                s.boost = shot.boost;
                 s.cast = shot.born; s.live = true; s.gone = double.NaN;
                 // Exactly where the shot is at the drawn moment, between two steps of the rules as well.
                 s.x = (float)(shot.x + shot.vx * (now - sim.time) / 1000); s.y = (float)shot.y; s.flown = Sec(now - shot.born); s.foeAt = new Vector3(s.x, s.y + .03f, 0f);
             }
             foreach (var s in specials)
             {
-                if (s.id is "step" or "goldDive" or "portKick" or "burst") continue;
+                if (s.id is "step" or "goldDive" or "portKick" or "burst" or "boost") continue;
                 if (!s.live && double.IsNaN(s.gone)) s.gone = sim.time;
                 if (double.IsNaN(s.gone) || double.IsNaN(s.cast) || s.struck) continue;
                 var foe = sim.players[1 - s.by];

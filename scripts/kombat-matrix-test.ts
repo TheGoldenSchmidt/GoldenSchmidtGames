@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { duelDir } from "../shared/matches/combat/input";
 import {
-  attackDirection, V2_MOVE_LIST, STEP_LIST, type KombatGame, type Faction, ACT, BOT_STRINGS, FACTIONS, FATALITIES, GK_CMD, MOVES, MOVE_LIST, type Move, type Slot
+  attackDirection, V2_MOVE_LIST, METER_LIST, STEP_LIST, BOOST_MOVES, GK, shotDef, type KombatGame, type Faction, ACT, BOT_STRINGS, FACTIONS, FATALITIES, GK_CMD, MOVES, MOVE_LIST, type Move, type Slot
 } from "../shared/matches/goldenKombat";
 import { NEUTRAL_MATCH_INPUT, type MatchInput } from "../shared/matches/types";
 import { advanceMatch } from "../shared/matches/framework";
@@ -205,6 +205,24 @@ for (const f of FACTIONS) for (const def of FATALITIES[f]) {
   assert.equal(distance, limit.replace(".", ",") + " m");
 }
 same(STEP_LIST.map(e => e.input), slots.filter(row => row[0] === "Dash" || row[0] === "Evade").map(row => row[2]), "Doppeltipp in der Hilfe");
+// Boosted specials: damage and help text of the table are those of the rules, for all twelve.
+{
+  const rows = table("Verstärkt"), specials = FACTIONS.flatMap(f => MOVE_LIST[f].specials.filter(e => e.boost));
+  assert.equal(specials.length, 12);
+  same(rows.map(row => row[0]), specials.map(e => e.name), "Verstärkte Spezialangriffe");
+  const damage = (act: string, boost: boolean) => {
+    if (act === "gSchild") return boost ? GK.boostCounterDmg : GK.counterDmg;
+    const def = (boost && (BOOST_MOVES as Record<string, Move>)[act]) || moves[act];
+    return def.shot ? shotDef(def.shot.kind, boost).hit.dmg : def.hits![0].dmg;
+  };
+  for (const [name, act, dmg, more] of rows) {
+    assert.ok(slots.some(row => row.includes(act)), act);
+    assert.equal(dmg, `${damage(act, false)} → ${damage(act, true)}`, name);
+    assert.ok(damage(act, true) > damage(act, false), `${name}: verstärkt trifft härter`);
+    assert.equal(more, specials.find(e => e.name === name)!.boost, name);
+  }
+  assert.equal(METER_LIST.length, 2);
+}
 const commands = table("Schlüssel"), wire = new Map<string, string>();
 same(commands.map(row => row[0]), Object.keys(GK_CMD).filter(name => name !== "specialV2"), "Befehle");
 for (const [name, old, current] of commands) {

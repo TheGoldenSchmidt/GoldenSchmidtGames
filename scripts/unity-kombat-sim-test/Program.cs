@@ -64,6 +64,9 @@ foreach (var trace in doc.RootElement.EnumerateArray())
         var expectedContacts = step.GetProperty("contacts").GetRawText();
         if (JsonSerializer.Serialize(contacts) != expectedContacts)
             throw new InvalidOperationException($"{scenario} Schritt {n}: {JsonSerializer.Serialize(contacts)} statt {expectedContacts}");
+        var spent = JsonSerializer.Serialize(sim.events.Where(e => e.kind is "boost" or "super" or "clash").Select(e => new[] { e.kind, e.text }.Concat(e.ids)));
+        if (spent != step.GetProperty("meter").GetRawText())
+            throw new InvalidOperationException($"{scenario} Schritt {n}: {spent} statt {step.GetProperty("meter").GetRawText()}");
         sim.events.Clear();
         string where = $"{scenario ?? string.Join("/", ids)}, Schritt {n} ({sim.time} ms, {sim.phase})";
         int k = 0;
@@ -74,8 +77,8 @@ foreach (var trace in doc.RootElement.EnumerateArray())
             for (int f = 0; f < got.Length; f++)
                 if (Math.Abs(got[f] - expected[f].GetDouble()) > Tolerance)
                     throw new InvalidOperationException($"{where}: {b.id} Wert {f} ist {got[f]}, erwartet {expected[f].GetDouble()} (Aktion {b.act}/{b.stun}, erwartet {expected[8].GetString()}/{expected[10].GetString()})");
-            string state = $"{b.rounds}/{b.act}/{b.stun}/{b.combo}/{b.juggle}/{b.face}/{b.ground}/{b.crouch}/{b.guard}/{b.faction}/{b.fatality}/{b.landed}/{b.blocked}/{b.queue.Count}/{b.hist.Count}";
-            string want = $"{expected[7].GetInt32()}/{expected[8].GetString()}/{expected[10].GetString()}/{expected[12].GetInt32()}/{expected[13].GetInt32()}/{expected[14].GetInt32()}/{expected[15].GetBoolean()}/{expected[16].GetBoolean()}/{expected[17].GetBoolean()}/{expected[18].GetString()}/{expected[19].GetBoolean()}/{expected[20].GetInt32()}/{expected[21].GetInt32()}/{expected[22].GetInt32()}/{expected[23].GetInt32()}";
+            string state = $"{b.rounds}/{b.act}/{b.stun}/{b.combo}/{b.juggle}/{b.face}/{b.ground}/{b.crouch}/{b.guard}/{b.faction}/{b.fatality}/{b.landed}/{b.blocked}/{b.queue.Count}/{b.hist.Count}/{b.boost}/{b.comeback}";
+            string want = $"{expected[7].GetInt32()}/{expected[8].GetString()}/{expected[10].GetString()}/{expected[12].GetInt32()}/{expected[13].GetInt32()}/{expected[14].GetInt32()}/{expected[15].GetBoolean()}/{expected[16].GetBoolean()}/{expected[17].GetBoolean()}/{expected[18].GetString()}/{expected[19].GetBoolean()}/{expected[20].GetInt32()}/{expected[21].GetInt32()}/{expected[22].GetInt32()}/{expected[23].GetInt32()}/{expected[24].GetBoolean()}/{expected[25].GetBoolean()}";
             if (state != want || Math.Abs(b.actAt - expected[9].GetDouble()) > Tolerance || Math.Abs(b.stunUntil - expected[11].GetDouble()) > Tolerance)
                 throw new InvalidOperationException($"{where}: {b.id} Zustand {state} ({b.actAt}, {b.stunUntil}), erwartet {want} ({expected[9]}, {expected[11]})");
         }
@@ -85,7 +88,7 @@ foreach (var trace in doc.RootElement.EnumerateArray())
         if (game != wantGame || Math.Abs(sim.phaseAt - g[1].GetDouble()) > Tolerance || Math.Abs(sim.roundStart - g[3].GetDouble()) > Tolerance)
             throw new InvalidOperationException($"{where}: Ablauf {game} ({sim.phaseAt}, {sim.roundStart}), erwartet {wantGame} ({g[1]}, {g[3]})");
         var shots = step.GetProperty("shots");
-        if (shots.GetArrayLength() != sim.shots.Count || shots.EnumerateArray().Zip(sim.shots).Any(p => p.First[0].GetInt32() != p.Second.id || p.First[1].GetString() != p.Second.kind || Math.Abs(p.First[2].GetDouble() - p.Second.x) > Tolerance))
+        if (shots.GetArrayLength() != sim.shots.Count || shots.EnumerateArray().Zip(sim.shots).Any(p => p.First[0].GetInt32() != p.Second.id || p.First[1].GetString() != p.Second.kind || p.First[3].GetBoolean() != p.Second.boost || Math.Abs(p.First[2].GetDouble() - p.Second.x) > Tolerance))
             throw new InvalidOperationException($"{where}: Geschosse {string.Join(",", sim.shots.Select(x => x.kind + "@" + x.x))}, erwartet {shots}");
         if (sim.done != step.GetProperty("done").GetBoolean())
             throw new InvalidOperationException($"{where}: Ende {sim.done}, erwartet {step.GetProperty("done")}");
@@ -154,6 +157,19 @@ foreach (uint seed in new uint[] { 1, 2, 3, 4 })
     Check(sim.phase == "fatality" && sim.finisher == "fatality" && a.fatality && sim.Finisher().id == "schlund", "Schattenschlund: zurück, runter, zurück + Tritt aus der Entfernung");
     while (!sim.done) sim.Advance();
     Check(sim.Standings()[0].id == "a", "Sieger vorn in der Wertung");
+}
+{
+    var sim = new KombatSim(new[] { "a", "b" }, 3);
+    sim.Press(0, "n", KombatSim.CmdGarde); sim.Press(1, "n", KombatSim.CmdSchatten);
+    while (sim.phase != "fight") sim.Advance();
+    var a = sim.players[0]; var b = sim.players[1];
+    a.x = -2; b.x = 2; a.meter = 50; a.hp = 29;
+    sim.inputs[0] = new KombatInput { ha = true };
+    sim.Press(0, "n", KombatSim.CmdSpecialV2);
+    sim.Advance();
+    Check(a.boost && a.meter == 50 - KombatSim.BoostCost && KombatSim.DefOf(a) == KombatSim.MoveOf("gTaler"), "Block und Spezial: verstärkter Goldtaler für ein Drittel der Leiste");
+    Check(KombatSim.SuperReady(a) && !KombatSim.SuperReady(b), "Unter 30 % Energie ist der Super ohne volle Leiste bereit");
+    Check(KombatSim.BoostNotes.Count == 12 && KombatSim.MeterUses.Length == 2, "Hilfe nennt die Verstärkung jedes Spezialangriffs");
 }
 MotionTests.Run();
 Console.WriteLine("Alle C#-Prüfungen bestanden.");

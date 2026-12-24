@@ -385,7 +385,7 @@ namespace GSG.Kombat
             }
             DrawFatality(dt);
             DrawMeteors(now);
-            DrawShots(dt);
+            DrawShots(now, dt);
             DrawCamera(dt);
             specialsDue = true;
         }
@@ -489,7 +489,7 @@ namespace GSG.Kombat
                 v.guard.rotation = Facing(b.face);
                 v.guard.localScale = Vector3.one * (b.crouch ? 0.75f : 1f) * (Fx.Reduced ? 1f : 1f + Mathf.Sin(Time.time * 18f) * 0.03f);
             }
-            bool parry = b.act == "gSchild" && t >= KombatSim.ParryFrom && t < KombatSim.ParryTo;
+            bool parry = KombatSim.Shielded(b, now);
             v.parry.gameObject.SetActive(parry);
             if (parry)
             {
@@ -534,6 +534,7 @@ namespace GSG.Kombat
         {
             bool gold = shot.kind == "taler";
             var root = new GameObject(gold ? "Goldtaler" : "Schattenklinge").transform;
+            if (shot.boost) root.localScale = Vector3.one * 1.4f;
             var spin = new GameObject("Drehung").transform; spin.SetParent(root, false);
             if (gold)
             {
@@ -550,7 +551,7 @@ namespace GSG.Kombat
             return new ShotView { t = root, spin = spin, gold = gold };
         }
 
-        void DrawShots(float dt)
+        void DrawShots(double now, float dt)
         {
             var live = new HashSet<int>();
             foreach (var shot in sim.shots)
@@ -562,7 +563,8 @@ namespace GSG.Kombat
                     s = shotViews[shot.id] = MakeShot(shot);
                     s.t.position = W(shot.x, shot.y);
                 }
-                s.t.position = Vector3.Lerp(s.t.position, W(shot.x, shot.y), 1f - Mathf.Exp(-30f * dt));
+                // A boosted one flies exactly where its comet is drawn (KombatGame.Specials.cs).
+                s.t.position = shot.boost ? W(shot.x + shot.vx * (now - sim.time) / 1000, shot.y) : Vector3.Lerp(s.t.position, W(shot.x, shot.y), 1f - Mathf.Exp(-30f * dt));
                 if (!Fx.Reduced) s.spin.Rotate(0f, 0f, -(float)System.Math.Sign(shot.vx) * (s.gold ? 720f : 900f) * dt, Space.World);
                 if (Random.value < dt * 25f) Fx.Glow(s.t.position, s.gold ? Palette.Gold : Palette.Hold, 1);
             }

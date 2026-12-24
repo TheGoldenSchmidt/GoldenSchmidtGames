@@ -41,6 +41,9 @@ namespace GSG.Kombat
         public const double MeterMax = 100;
         public const double BreakerCost = 50;
         public const double BreakerInv = 450;
+        public const double BoostCost = 33;
+        public const double BoostGrace = 200;
+        public const double ComebackHp = 30;
         public const double DownMs = 650;
         public const double GetupMs = 320;
         public const double LandMs = 80;
@@ -51,6 +54,10 @@ namespace GSG.Kombat
         public const double LateAim = 50;
         public const double ParryFrom = 70;
         public const double ParryTo = 520;
+        public const double BoostParryFrom = 30;
+        public const double BoostParryTo = 640;
+        public const double CounterDmg = 12;
+        public const double BoostCounterDmg = 18;
         public const double HistoryMs = 2200;
         /// <summary>Match length of the module (meta.seconds).</summary>
         public const double Seconds = 360;
@@ -82,6 +89,24 @@ namespace GSG.Kombat
         };
         /// <summary>Double taps of a direction (STEP_LIST), the same for both factions.</summary>
         public static readonly (string input, string name, string note)[] Steps = { ("vor vor", "Vorstoß", "zweimal tippen, danach sofort Angriff, Wurf oder Block"), ("zurück zurück", "Ausweichschritt", "zweimal tippen, kurz unverwundbar") };
+        /// <summary>What the meter pays for and the comeback (METER_LIST), the same for both factions.</summary>
+        public static readonly (string input, string name, string note)[] MeterUses = { ("Block halten + Spezial", "Verstärken", "jeder Spezialangriff wird stärker, kostet ein Drittel der Leiste"), ("Super unter 30 % Energie", "Comeback", "einmal pro Kampf ohne volle Leiste") };
+        /// <summary>What the block adds to each special, by its name (`boost` in the move list).</summary>
+        public static readonly Dictionary<string, string> BoostNotes = new Dictionary<string, string>
+        {
+            ["Goldtaler"] = "mehr Schaden, räumt Geschosse weg",
+            ["Goldbann"] = "schneller, hält länger fest",
+            ["Goldschild"] = "fängt länger, kontert härter",
+            ["Kronensturz"] = "mehr Schaden, länger unverwundbar",
+            ["Goldstatue"] = "steht länger, übersteht Geschosse",
+            ["Goldsturz"] = "mehr Schaden, schleudert hoch",
+            ["Schattenklinge"] = "mehr Schaden, räumt Geschosse weg",
+            ["Schattenkette"] = "mehr Reichweite, hält länger fest",
+            ["Sichelrutsch"] = "mehr Schaden, schleudert hoch",
+            ["Schattenschritt"] = "länger unverwundbar, schleudert hoch",
+            ["Schattenfontäne"] = "breiter, bricht früher aus",
+            ["Schattensprung"] = "mehr Schaden, schleudert hoch"
+        };
         public static readonly string[] AttackSlots = { "S1", "FS", "BS", "DT", "DS", "FT", "BT", "T1", "DT" };
         public static readonly string[] AirSlots = { "JS", "JS", "JS", "JT", "JS", "JS", "JS", "JT", "JT" };
         public static readonly string[] Factions = { "garde", "schatten" };
@@ -157,6 +182,16 @@ namespace GSG.Kombat
             ["breaker"] = new KombatMove { ms = 420, inv = new double[] { 0, 420 } },
             ["fatality"] = new KombatMove { ms = 4600, inv = new double[] { 0, 4600 } }
         };
+        /// <summary>Boosted specials that differ in their own data (BOOST_MOVES).</summary>
+        public static readonly Dictionary<string, KombatMove> BoostMoves = new Dictionary<string, KombatMove>
+        {
+            ["gSturz"] = new KombatMove { ms = 860, special = true, inv = new double[] { 0, 300 }, step = new double[] { 0, 220, 2 }, rise = new double[] { 110, 10 }, hits = new[] { new KombatHit { from = 110, to = 380, x = 0.6, y = 1.8, r = 0.65, dmg = 17, level = "mid", stun = 0, block = 300, push = 0, launch = new double[] { 2, 15.5 }, chip = 0.2 } } },
+            ["gSchild"] = new KombatMove { ms = 760, special = true },
+            ["gDive"] = new KombatMove { ms = 900, air = true, special = true, dive = new double[] { 6, -9 }, hits = new[] { new KombatHit { from = 60, to = 900, x = 0.55, y = 0.45, r = 0.55, dmg = 13, level = "over", stun = 0, block = 300, push = 3, launch = new double[] { 3, 9 }, chip = 0.2 } } },
+            ["sSchritt"] = new KombatMove { ms = 820, special = true, inv = new double[] { 0, 440 }, hits = new[] { new KombatHit { from = 380, to = 460, x = 0.85, y = 1.25, r = 0.52, dmg = 13, level = "mid", stun = 0, block = 300, push = 6, launch = new double[] { 3.5, 9.5 }, chip = 0.2 } } },
+            ["sPort"] = new KombatMove { ms = 1000, air = true, special = true, inv = new double[] { 0, 160 }, port = 150, hits = new[] { new KombatHit { from = 170, to = 1000, x = 0.3, y = 0.15, r = 0.65, dmg = 14, level = "over", stun = 0, block = 300, push = 3, launch = new double[] { 2, 9 }, chip = 0.2 } } },
+            ["sRutsch"] = new KombatMove { ms = 680, low = true, special = true, step = new double[] { 80, 430, 8 }, hits = new[] { new KombatHit { from = 100, to = 420, x = 0.7, y = 0.3, r = 0.5, dmg = 12, level = "low", stun = 0, block = 300, push = 0, launch = new double[] { 2, 10 }, chip = 0.2 } } }
+        };
 
         public static readonly Dictionary<string, KombatShotDef> Shots = new Dictionary<string, KombatShotDef>
         {
@@ -166,6 +201,16 @@ namespace GSG.Kombat
             ["kette"] = new KombatShotDef { speed = 18, r = 0.3, y = 1.25, life = 320, pull = 0.95, hit = new KombatHit { from = 0, to = 0, x = 0, y = 0, r = 0, dmg = 6, level = "mid", stun = 850, block = 220, push = 0, chip = 0.2 } },
             ["statue"] = new KombatShotDef { speed = 0, r = 0.45, y = 1, life = 1200, spawn = 1.1, hit = new KombatHit { from = 0, to = 0, x = 0, y = 0, r = 0, dmg = 4, level = "mid", stun = 900, block = 200, push = 0 } },
             ["fontaene"] = new KombatShotDef { speed = 0, r = 0.42, y = 0.8, life = 440, arm = 280, target = true, hit = new KombatHit { from = 0, to = 0, x = 0, y = 0, r = 0, dmg = 9, level = "mid", stun = 0, block = 260, push = 0, launch = new double[] { 0.5, 12 }, chip = 0.2 } }
+        };
+        /// <summary>The projectiles of boosted specials (BOOST_SHOTS).</summary>
+        public static readonly Dictionary<string, KombatShotDef> BoostShots = new Dictionary<string, KombatShotDef>
+        {
+            ["taler"] = new KombatShotDef { speed = 9, r = 0.42, y = 1.3, strong = true, hit = new KombatHit { from = 0, to = 0, x = 0, y = 0, r = 0, dmg = 12, level = "mid", stun = 480, block = 280, push = 4, chip = 0.25 } },
+            ["klinge"] = new KombatShotDef { speed = 13, r = 0.36, y = 1.3, strong = true, hit = new KombatHit { from = 0, to = 0, x = 0, y = 0, r = 0, dmg = 9, level = "mid", stun = 440, block = 250, push = 3.4, chip = 0.25 } },
+            ["bann"] = new KombatShotDef { speed = 9, r = 0.42, y = 1.2, hit = new KombatHit { from = 0, to = 0, x = 0, y = 0, r = 0, dmg = 7, level = "mid", stun = 1250, block = 280, push = 0, chip = 0.2 } },
+            ["kette"] = new KombatShotDef { speed = 18, r = 0.3, y = 1.25, life = 420, pull = 0.95, hit = new KombatHit { from = 0, to = 0, x = 0, y = 0, r = 0, dmg = 9, level = "mid", stun = 1000, block = 250, push = 0, chip = 0.2 } },
+            ["statue"] = new KombatShotDef { speed = 0, r = 0.55, y = 1, life = 2000, spawn = 1.1, strong = true, hit = new KombatHit { from = 0, to = 0, x = 0, y = 0, r = 0, dmg = 8, level = "mid", stun = 1100, block = 230, push = 0 } },
+            ["fontaene"] = new KombatShotDef { speed = 0, r = 0.6, y = 0.8, life = 440, arm = 220, target = true, hit = new KombatHit { from = 0, to = 0, x = 0, y = 0, r = 0, dmg = 13, level = "mid", stun = 0, block = 300, push = 0, launch = new double[] { 0.5, 13.5 }, chip = 0.2 } }
         };
 
         /// <summary>Move of each input slot per faction (ACT).</summary>

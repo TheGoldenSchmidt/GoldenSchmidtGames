@@ -398,12 +398,12 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
     while (!s.done && s.time < goldenKombat.meta.seconds * 1000) {
       for (const id of ids) setMatchControl(s, id, botMatchInput(s, id), seq[id] = (seq[id] ?? 0) + 1, s.time);
       advanceMatch(s, s.time + 50);
-      for (const id of ids) seen.add(s.game.players[id].act);
+      for (const id of ids) { const b = s.game.players[id]; seen.add(b.act); if (b.boost) seen.add("boost"); if (b.comeback) seen.add("comeback"); }
       if (restartAt !== undefined && s.time === restartAt) s = JSON.parse(JSON.stringify(s));
     }
     return s;
   };
-  let fatalities = 0, meteors = 0, dashes = 0, evades = 0;
+  let fatalities = 0, meteors = 0, dashes = 0, evades = 0, boosts = 0, comebacks = 0;
   const winners = new Set<string>();
   for (let i = 0; i < 8; i++) {
     const ids: [string, string] = [`bot-a${i}`, `bot-b${i}`];
@@ -415,6 +415,8 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
     meteors += seen.has("gMeteor") ? 1 : 0;
     dashes += seen.has("gDash") || seen.has("sDash") ? 1 : 0;
     evades += seen.has("gEvade") || seen.has("sEvade") ? 1 : 0;
+    boosts += seen.has("boost") ? 1 : 0;
+    comebacks += seen.has("comeback") ? 1 : 0;
     if (i < 2) {
       const again = play(ids, 100 + i, 30000);
       assert.deepEqual(again.game, s.game, "Neustart aus JSON setzt exakt fort");
@@ -423,6 +425,7 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
   assert.ok(fatalities >= 2, `Bots zeigen Fatalities (${fatalities})`);
   assert.ok(meteors >= 1, "Bots schlagen auch mit dem Meteorhammer zu");
   assert.ok(dashes >= 4 && evades >= 4, `Bots stoßen vor und weichen aus (${dashes}, ${evades})`);
+  assert.ok(boosts >= 4 && comebacks >= 4, `Bots verstärken Spezialangriffe und nutzen das Comeback (${boosts}, ${comebacks})`);
   assert.equal(winners.size, 2, "beide Fraktionen gewinnen");
 }
 

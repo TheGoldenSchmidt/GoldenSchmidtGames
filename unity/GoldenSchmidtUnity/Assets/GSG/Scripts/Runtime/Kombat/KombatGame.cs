@@ -266,6 +266,13 @@ namespace GSG.Kombat
                     if (a < 0) break;
                     Fx.Glow(Center(a), FactionGlow(a), 24);
                     Sfx.Play("sting", 0.7f, 1.3f);
+                    if (text != "") Callout(text + "!", "", Ember, 1.1f);
+                    break;
+                case "boost":
+                    if (a < 0) break;
+                    Stage("boost", a, sim.time);
+                    Sfx.Play("sting", mine ? 0.6f : 0.4f, 1.8f);
+                    Sfx.Play("whoosh", mine ? 0.7f : 0.45f, 0.6f);
                     break;
                 case "breaker":
                     if (a < 0) break;
