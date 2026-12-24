@@ -184,6 +184,21 @@ namespace GSG
 
         public void Begin() { at.Clear(); normal.Clear(); uv.Clear(); faces.Clear(); }
 
+        /// <summary>A round body along a course of points.</summary>
+        public void Tube(Vector3[] way, float[] wide, int rows, int sides = 7)
+        {
+            int first = at.Count; var side = Vector3.zero;
+            for (int i = 0; i < rows; i++)
+            {
+                var along = (way[Mathf.Min(rows - 1, i + 1)] - way[Mathf.Max(0, i - 1)]).normalized;
+                side = (i == 0 ? Vector3.Cross(along, Mathf.Abs(along.y) < .9f ? Vector3.up : Vector3.right) : Vector3.ProjectOnPlane(side, along)).normalized;
+                var other = Vector3.Cross(along, side);
+                for (int k = 0; k < sides; k++) { float a = k * Mathf.PI * 2f / sides; var n = side * Mathf.Cos(a) + other * Mathf.Sin(a); at.Add(way[i] + n * wide[i]); normal.Add(n); uv.Add(new Vector2(.5f, .5f)); }
+            }
+            for (int i = 0; i < rows - 1; i++)
+                for (int k = 0; k < sides; k++) { int a = first + i * sides + k, b = first + i * sides + (k + 1) % sides; faces.Add(a); faces.Add(b); faces.Add(a + sides); faces.Add(b); faces.Add(b + sides); faces.Add(a + sides); }
+        }
+
         public void Add(Part part, in Matrix4x4 m)
         {
             int first = at.Count;

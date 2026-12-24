@@ -283,8 +283,8 @@ namespace GSG.Kombat
             if (OnTV) return;
             foreach (var g in v.armour) Destroy(g);
             v.armour.Clear();
-            // The Flammenteufel wear their own clothes: no armour, no faction cloth.
-            if (faction == "flammen") { v.figure.SetVisible(!v.hidden); return; }
+            // Figures with fixed skills and the Flammenteufel wear their own clothes: no armour, no faction cloth.
+            if (faction == "flammen" || FixedFaction(v.seat.figureId) != "") { v.figure.SetVisible(!v.hidden); return; }
             var outfit = faction == "garde" ? Palette.KombatCrimson : faction == "schatten" ? Palette.KombatShadow : v.seat.Color;
             foreach (var r in v.figure.GetComponentsInChildren<Renderer>())
                 foreach (var m in r.materials)
@@ -384,7 +384,7 @@ namespace GSG.Kombat
                 Animate(v, b, now, dt);
                 if (trainingPaused) v.figure.Pause();
             }
-            DrawFatality(dt);
+            DrawFatality();
             DrawMeteors(now);
             DrawCamera(dt);
             specialsDue = true;

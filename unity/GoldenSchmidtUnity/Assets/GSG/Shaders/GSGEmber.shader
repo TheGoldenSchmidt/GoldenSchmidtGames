@@ -1,6 +1,6 @@
 // Dark rock with glowing cracks (claws, anvil, shield of the Flammenteufel) and bodies that char and burn away: the
 // surface of GSG/Toon turned by _Char into charred rock, by _Burn eaten away with a glowing rim. It shares the names of
-// the toon properties, so a figure's own materials can be copied onto it. _SrcBlend/_DstBlend/_ZWrite make it see-through.
+// the toon properties, so a figure's own materials can be copied onto it. _Gild covers it with gold up to a height, _Split cracks it. _SrcBlend/_DstBlend/_ZWrite make it see-through.
 Shader "GSG/Ember"
 {
     Properties
@@ -23,6 +23,9 @@ Shader "GSG/Ember"
         _Char ("Verkohlt", Range(0,1)) = 1
         _Burn ("Weggebrannt", Range(0,1.2)) = 0
         _Cover ("Deckung", Range(0,1)) = 1
+        _Gild ("Vergoldet bis Höhe (Welt, m)", Float) = -100
+        _GildColor ("Gold", Color) = (1,0.62,0.13,1)
+        _Split ("Sprünge im Gold", Range(0,1)) = 0
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Quelle", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Ziel", Float) = 0
         _ZWrite ("Tiefe schreiben", Float) = 1
@@ -52,6 +55,9 @@ Shader "GSG/Ember"
             float _Char;
             float _Burn;
             float _Cover;
+            float4 _GildColor;
+            float _Gild;
+            float _Split;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -66,6 +72,18 @@ Shader "GSG/Ember"
         }
         // How far the fire is from this spot: below 0 it is gone.
         float Left(float2 rock) { return (rock.x * .6 + rock.y * .4) * .8 + .1 - _Burn; }
+        // Distance to the border between two cells of a loose grid: the net of cracks in the gold.
+        float3 Seat(float3 p) { return frac(sin(float3(dot(p, float3(127.1, 311.7, 74.7)), dot(p, float3(269.5, 183.3, 246.1)), dot(p, float3(113.5, 271.9, 124.6)))) * 43758.5453); }
+        float Gaps(float3 p)
+        {
+            float3 c = floor(p), f = frac(p); float a = 8., b = 8.;
+            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++)
+            {
+                float3 o = float3(i, j, k); float d = length(o + Seat(c + o) - f);
+                if (d < a) { b = a; a = d; } else if (d < b) b = d;
+            }
+            return b - a;
+        }
         ENDHLSL
 
         Pass
@@ -111,6 +129,9 @@ Shader "GSG/Ember"
                 half shade = dot(albedo, half3(0.299, 0.587, 0.114));
                 albedo = lerp(albedo, _OutfitColor.rgb * (0.55 + 0.9 * shade), SAMPLE_TEXTURE2D(_OutfitMap, sampler_OutfitMap, i.uv).r * _OutfitOn);
 
+                float gilt = step(i.positionWS.y, _Gild);
+                albedo = lerp(albedo, _GildColor.rgb, gilt);
+
                 float n = (rock.x + rock.y) * .5;
                 // Charred in patches first, everywhere at the end.
                 float coal = saturate((_Char * 1.7 - rock.y) * 3.) * step(.001, _Char);
@@ -125,6 +146,14 @@ Shader "GSG/Ember"
                 float crack = 1. - smoothstep(0., .02 + .10 * _Wide, abs(n - .5)), ember = smoothstep(.62, .95, n);
                 float3 glow = _CrackColor.rgb * (crack * crack * 2.4 + crack * .4 + ember * .5 * _Wide) + float3(1., .7, .22) * smoothstep(.75, 1., crack) * .8;
                 color += glow * _Heat * coal;
+                if (gilt > 0)
+                {
+                    // Polished: a hard highlight and a bright rim; the climbing edge glows, light shines out of the cracks.
+                    float3 view = normalize(GetWorldSpaceViewDir(i.positionWS)), middle = normalize(view + light.direction);
+                    color += float3(1.2, .85, .4) * smoothstep(.86, .93, dot(normal, middle)) * (.35 + .65 * light.shadowAttenuation) + _GildColor.rgb * (pow(1. - saturate(dot(normal, view)), 2.5) * .9 + .16 + _Heat);
+                    color += float3(1., .82, .42) * 2.2 * smoothstep(.09, 0., _Gild - i.positionWS.y);
+                    if (_Split > 0) color += float3(1., .8, .4) * 2.4 * (1. - smoothstep(.065 * _Split, .065 * _Split + .03, Gaps(i.positionWS * 5.5))) * smoothstep(0., .25, _Split);
+                }
                 // The rim of the fire that eats the body.
                 if (_Burn > 0) color += float3(1., .32, .05) * 5. * (1. - smoothstep(0., .07, left)) + float3(1., .8, .4) * 4. * (1. - smoothstep(0., .02, left));
                 return half4(MixFog(color, i.fog), _Cover);

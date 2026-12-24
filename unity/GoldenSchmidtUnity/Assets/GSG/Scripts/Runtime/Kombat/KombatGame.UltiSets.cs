@@ -415,6 +415,18 @@ namespace GSG.Kombat
             readonly Dictionary<Renderer, Material[]> before = new(); readonly List<Material> skins = new(); Transform of;
             public void Wear(View v, float charred, float heat, float burn = 0f)
             {
+                Dress(v, false);
+                foreach (var s in skins) { s.SetFloat("_Char", charred); s.SetFloat("_Heat", heat); s.SetFloat("_Burn", burn); }
+            }
+            /// <summary>Gold up to a height in the world (m); `split` opens its cracks, `shine` lights it up from within.</summary>
+            public void Gild(View v, float top, float split, float shine)
+            {
+                Dress(v, true);
+                foreach (var s in skins) { s.SetFloat("_Char", 0f); s.SetFloat("_Gild", top); s.SetFloat("_Split", split); s.SetFloat("_Heat", shine); }
+            }
+            /// <summary>Copies of the figure's own materials that can turn; the comic outline stays if it is wanted.</summary>
+            void Dress(View v, bool outline)
+            {
                 var root = v.figure.transform;
                 if (of != root || skins.Count == 0)
                 {
@@ -425,6 +437,7 @@ namespace GSG.Kombat
                         before[r] = r.sharedMaterials;
                         r.sharedMaterials = r.sharedMaterials.Select(m =>
                         {
+                            if (outline && m && m.shader.name == "GSG/Outline") return m;
                             var skin = new Material(ember) { name = "Verkohlt" };
                             if (m)
                             {
@@ -436,7 +449,6 @@ namespace GSG.Kombat
                         }).ToArray();
                     }
                 }
-                foreach (var s in skins) { s.SetFloat("_Char", charred); s.SetFloat("_Heat", heat); s.SetFloat("_Burn", burn); }
             }
             /// <summary>Lets the light through: only a dark shade of the body is left (the bones shine through it).</summary>
             public void Veil(float cover)

@@ -25,7 +25,7 @@ export const UNITY_GAME_CATALOG = [
   // Im Raum (Partien, Freies Minispiel, „Allein mit Bots“) wählt der Host Unity oder Web; hier die lokalen C#-Fassungen zum Testen.
   { id: "tanks", name: "Tank Trouble", text: "Nutze Abpraller und spreng Ziegelmauern im Panzerlabyrinth.", note: "Gegen Bots" },
   { id: "schulterkampf", name: "Super Schulterkampf", text: "Plattform-Prügelei auf der Schulterinsel mit Waffen vom Himmel, Handy quer.", note: "Gegen Bots", wide: true },
-  { id: "goldenkombat", name: "Golden Kombat", text: "Bisherige Unity-Fassung mit zwei Fraktionen. Alle Figuren, die Flammenteufel und den aktuellen Stand zeigt die Kachel Golden Kombat.", note: "Gegen Bot", wide: true },
+  { id: "goldenkombat", name: "Golden Kombat", text: "Eins gegen eins in der Goldschmiede: drei Fraktionen, Schilde, Ultis und Fatalities, Handy quer.", note: "Gegen Bot", wide: true },
   { id: "kart", name: "Kart Adventure", text: "Party-Kart gegen fünf Bots: driften, Items werfen, Glück haben. Kurze, mittlere und lange Strecken, einzeln oder als Grand Prix.", note: "5 Bots · Rennen", wide: true, released: true,
     rules: "Halte dein Handy quer. Das Kart gibt von selbst Gas, du lenkst mit dem Stick. Halte „Drift“ in der Kurve. Sobald der Auspuff farbig glüht, gibt Loslassen einen Turbo; je länger der Drift, desto stärker. Goldwürfel geben Items, mit dem Stick nach unten wirfst du sie nach hinten. Münzen machen dich etwas schneller, Treffer kosten welche. Tippe auf einer Schanze „Drift“ für einen Trick mit Turbo bei der Landung. Wähle eine feste Strecke oder würfle eine Zufallsstrecke in deiner Wunschlänge: Gleiche Nummer heißt gleiche Strecke. Der Grand Prix reiht drei oder fünf Strecken mit Punkten aneinander." },
   { id: "trickytracks", name: "Tricky Tracks", text: "Zeitfahren mit Drift, Looping und Sprüngen. Kurze, mittlere und lange Strecken, einzeln oder als Grand Prix.", note: "Allein · Zeitfahren", wide: true, released: true,
@@ -47,8 +47,8 @@ export const TEST_UNITY_GAMES = UNITY_GAMES.filter(game => !("released" in game)
 /** Held sideways: in portrait the frame turns by 90°. */
 export const isWideUnityGame = (id: UnityGameId) => UNITY_GAME_CATALOG.some(game => game.id === id && "wide" in game);
 
-/** Figures the Unity build in public/unity/spiele can show; every other one stands in as Malik, in the player's colour. */
-const UNITY_FIGURES: readonly string[] = ["rig_malik", "rig_max", "rig_sonnenschmied", "lab_mili", "lab_schmidt_forge", "lab_max_forge", "lab_kroesus"];
+/** Figures the Unity build in public/unity/spiele can show (the classic ones have no skeleton); every other one stands in as Malik, in the player's colour. */
+const UNITY_FIGURES: readonly string[] = ["rig_malik", "rig_max", "rig_sonnenschmied", "rig_mc_goldie", "rig_lil_schmidt", "rig_kiki_komet", "lab_mili", "lab_schmidt_forge", "lab_max_forge", "lab_kroesus", "lab_goldie_forge"];
 export const unityFigure = (characterId: string | undefined) => characterId && UNITY_FIGURES.includes(characterId) ? characterId : "rig_malik";
 
 /** Address of a game in the shared build, with the chosen figure, the motion preference and (fighting games) the fight controls handed over to Unity. */

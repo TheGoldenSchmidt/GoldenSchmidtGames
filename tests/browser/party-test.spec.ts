@@ -110,8 +110,9 @@ test("Golden Kombat läuft nach Offline-Neuladen mit neuer Belegung gegen einen 
   await page.getByRole("button", { name: "Testpartie mit Bots erstellen" }).tap();
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   const intro = page.locator(".party-mini-intro");
-  // The web view is the only one and lies in the offline cache.
-  await expect(intro.getByRole("group", { name: "Variante" })).toHaveCount(0);
+  // The Unity build is loaded on demand. The web renderer is in the offline cache.
+  await intro.getByRole("button", { name: "Web", exact: true }).tap();
+  await expect(intro.getByRole("button", { name: "Web", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20000 });
   await intro.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   const fight = page.locator(".match-game--goldenkombat");
   await expect(fight.locator(".match-standings li")).toHaveCount(2, { timeout: 15000 });

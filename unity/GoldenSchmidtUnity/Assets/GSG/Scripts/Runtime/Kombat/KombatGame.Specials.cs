@@ -280,7 +280,7 @@ namespace GSG.Kombat
                 if (craterOf[i] == null) specialCraters[i].Hide();
                 if (guardians[i] != null) guardians[i].root.gameObject.SetActive(guardians[i].used);
             }
-            DrawFogs(specialNow); LateUlti(); LateKiss(); DrawShieldFires();
+            DrawFogs(specialNow); LateUlti(); LateKiss(); LateFinish(); DrawShieldFires();
             brush.End(); flames.End();
             foreach (var f in fluids.Values) f.End();
             goldParts.End(); bronzeParts.End(); steelParts.End(); edgeParts.End();

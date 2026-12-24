@@ -244,28 +244,80 @@ test("Super Schulterkampf mit Unity-Darstellung: quer gedreht, Unity-HUD steuert
   } finally { session.close(); }
 });
 
-// Golden Kombat has no Unity view (MINI_LOOKS): nothing to choose, the web view draws the figures and Unity never loads.
-test("Golden Kombat ohne Unity-Darstellung: keine Auswahl, Figuren direkt in der Web-Ansicht", async ({ page }, info) => {
+// Golden Kombat in Unity, held sideways like Super Schulterkampf: the faction card, then stick, Angriff and Block
+// from Unity's own HUD reach the room (a landscape point (x, y) lies at (390 − y, x) on the screen).
+test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert den Raum", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  const session = await onlineSession(page, false, ["rig_max", "rig_mc_goldie"], false, "golden-kombat");
+  const session = await onlineSession(page, false, undefined, false, "golden-kombat");
   try {
-    await expect(page.getByRole("button", { name: "Ich bin bereit", exact: true })).toBeVisible();
-    await expect(page.getByRole("group", { name: "Variante" })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Variante" }).getByRole("button", { name: "Unity", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await unityLoaded(page);
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
     await matchStarted(page);
-    // Both figures have fixed skills: no choice of a faction, straight to the fight.
+    await expect(page.locator(".match-world")).toHaveAttribute("data-ready", "true", { timeout: 150000 });
+    await expect(page.locator(".match-game")).toHaveClass(/is-unity-hud/, { timeout: 30000 });
+    await expect(page.locator(".party-connection")).toHaveCount(0, { timeout: 30000 });
+    await expect(page.locator(".unity-match")).toHaveClass(/is-landscape/);
+    const game = async () => (await session.state()).partyGame!.mini!.match!.game as { phase: string; players: Record<string, { faction: string }> };
+    const own = async () => (await session.state()).partyGame!.mini!.match!.players.find(p => p.id === session.ids[0])!;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchEnd", points: [number, number][]) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })) });
+    const move = (points: [number, number][]) => cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })) });
+    const screen = (x: number, y: number): [number, number] => [390 - y, x];
+    const tap = async (x: number, y: number) => { await touch("touchStart", [screen(x, y)]); await page.waitForTimeout(120); await touch("touchEnd", []); };
+    // Unity displays the cards during its countdown. The room is already in "select" then,
+    // but PickFaction only accepts input after the start signal. Wait for the match clock.
+    await expect.poll(async () => (await session.state()).partyGame!.mini!.match!.time, { timeout: 15000 }).toBeGreaterThan(300);
+    await expect.poll(async () => (await game()).phase, { timeout: 30000 }).toBe("select");
+    await tap(285, 195);
+    await expect.poll(async () => (await game()).players[session.ids[0]].faction, { timeout: 8000 }).toBe("garde");
+    // The other side picks by time; then VS, round call and the fight.
+    await expect.poll(async () => (await game()).phase, { timeout: 40000 }).toBe("fight");
+    await touch("touchStart", [screen(150, 300)]);
+    for (const dx of [15, 30, 45, 60]) await move([screen(150 + dx, 300)]);
+    await expect.poll(async () => (await own()).input.x, { timeout: 5000 }).toBeGreaterThan(.7);
+    await page.screenshot({ path: info.outputPath("unity-golden-kombat.png") });
+    await touch("touchEnd", []);
+    const before = await own();
+    await tap(...unityFightKey("main"));
+    await expect.poll(async () => (await own()).usedA, { timeout: 5000 }).toBeGreaterThan(before.usedA);
+    await tap(...unityFightKey("up"));
+    await expect.poll(async () => (await own()).usedN, { timeout: 5000 }).toBeGreaterThan(before.usedN);
+    await tap(...unityFightKey("left"));
+    await expect.poll(async () => (await own()).input.n, { timeout: 5000 }).toBe(6);
+    await tap(...unityFightKey("diag"));
+    await expect.poll(async () => (await own()).input.n, { timeout: 5000 }).toBe(5);
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
+// Figures with fixed skills skip the choice of a faction; the ones the app assembles itself come from files (LabFigures.cs).
+test("Golden Kombat mit Unity-Darstellung: feste Fraktionen ohne Auswahl, MC Goldie als eigene Figur", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(240000);
+  const errors: string[] = [], files: string[] = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("response", r => { const file = r.url().match(/models\/lab\/(\w+)\.glb/)?.[1]; if (file && r.ok()) files.push(file); });
+  const session = await onlineSession(page, false, ["rig_max", "rig_mc_goldie"], false, "golden-kombat");
+  try {
+    await unityLoaded(page);
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
     const game = async () => (await session.state()).partyGame!.mini!.match!.game as { phase: string; players: Record<string, { faction: string }> };
     await expect.poll(async () => (await game()).phase, { timeout: 20000 }).toBe("fight");
     const { players } = await game();
     expect(session.ids.map(id => players[id].faction)).toEqual(["garde", "schatten"]);
-    await expect(page.locator(".match-world")).toHaveAttribute("data-fighters", "rig_max rig_mc_goldie", { timeout: 60000 });
-    await expect(page.locator(".match-game")).not.toHaveClass(/is-unity/);
-    expect(page.frames().some(f => f.url().includes("spiel="))).toBe(false);
-    await page.screenshot({ path: info.outputPath("golden-kombat-web-figuren.png") });
+    await expect(page.locator(".match-world")).toHaveAttribute("data-ready", "true", { timeout: 150000 });
+    await expect(page.locator(".match-game")).toHaveClass(/is-unity-hud/, { timeout: 30000 });
+    expect(files).toContain("unity_mc_goldie");
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: info.outputPath("golden-kombat-unity-figuren.png") });
     expect(errors).toEqual([]);
   } finally { session.close(); }
 });

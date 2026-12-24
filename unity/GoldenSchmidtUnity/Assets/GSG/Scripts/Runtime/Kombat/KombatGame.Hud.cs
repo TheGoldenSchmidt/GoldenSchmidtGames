@@ -333,7 +333,7 @@ namespace GSG.Kombat
                 case "fatality":
                 {
                     var scene = sim.Finisher();
-                    double show = scene?.id == "statue" ? StatueAt - 200f : scene?.id == "nagel" ? NailSlide + NailStrike.blows[3] + 250f : 2700f;
+                    double show = scene?.id == "statue" ? StatueBurst * 1000 - 200f : scene?.id == "nagel" ? NailSlide + NailStrike.blows[3] + 250f : 2700f;
                     if (age >= show || Fx.Reduced) { text = "FATALITY"; color = Palette.Gold; sub = scene?.name ?? ""; }
                     break;
                 }
