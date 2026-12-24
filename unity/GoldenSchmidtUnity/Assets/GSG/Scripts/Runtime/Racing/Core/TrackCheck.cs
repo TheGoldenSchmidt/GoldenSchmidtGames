@@ -10,6 +10,12 @@ namespace GSG.Racing
     /// </summary>
     public static class TrackCheck
     {
+        /// <summary>
+        /// What „kurz“, „mittel“ and „lang“ mean: seconds of the test driver on Tricky Tracks, seconds of the
+        /// fastest bot over all laps in Kart Adventure. Slower drivers need up to a third more.
+        /// </summary>
+        public static readonly (float from, float to)[] TrickyTime = { (15f, 28.5f), (28.5f, 45f), (45f, 85f) }, KartTime = { (50f, 95f), (95f, 138f), (138f, 215f) };
+
         /// <summary>Why the shape is no track, or null.</summary>
         public static string Shape(RaceTrack t)
         {
@@ -42,14 +48,15 @@ namespace GSG.Racing
         /// Tricky Tracks: the driver gets round without a fall, fast and with great care, and from every
         /// checkpoint the next one can be reached from the rolling start. <paramref name="pace"/> is his lap.
         /// </summary>
-        public static string Tricky(RaceTrack t, out TrickyRun pace, float shortest = 18f, float longest = 75f)
+        public static string Tricky(RaceTrack t, out TrickyRun pace)
         {
+            var (shortest, longest) = TrickyTime[(int)t.size];
             pace = null;
             string wrong = Shape(t);
             if (wrong != null) return wrong;
             pace = TrickyDriver.Lap(t, 1f, longest + 5f);
             if (!pace.finished || pace.falls > 0) return $"Testfahrer {(pace.finished ? "stürzt" : "kommt nicht an")} ({pace.car.body.s:0} m)";
-            if (pace.result < shortest || pace.result > longest) return $"Fahrzeit {pace.result:0.0} s";
+            if (pace.result < shortest || pace.result > longest) return $"Fahrzeit {pace.result:0.0} s passt nicht zu {t.size}";
             var careful = TrickyDriver.Lap(t, 0.5f, longest * 1.6f);
             if (!careful.finished || careful.falls > 0) return $"vorsichtiger Fahrer stürzt ({careful.car.body.s:0} m)";
             for (int gate = 0; gate < t.checkpoints.Count; gate++)
@@ -75,7 +82,7 @@ namespace GSG.Racing
         /// Kart Adventure: a full field finishes one lap in good time, nobody keeps falling, and even a kart
         /// whose player never steers gets round, because barriers, rescue, cannon and glider carry it on.
         /// </summary>
-        public static string Kart(RaceTrack t, float shortest = 22f, float longest = 62f)
+        public static string Kart(RaceTrack t, float shortest = 22f, float longest = 72f)
         {
             string wrong = Shape(t);
             if (wrong != null) return wrong;
@@ -93,6 +100,8 @@ namespace GSG.Racing
             foreach (var k in sim.karts) best = Math.Min(best, k.time);
             foreach (var n in sim.news) if (n.kind == KartEvent.Fall && ++falls[n.kart] > 3) return "ein Bot fällt immer wieder";
             if (best < shortest || best > longest) return $"Rundenzeit {best:0.0} s";
+            var (from, to) = KartTime[(int)t.size];
+            if (best * t.laps < from || best * t.laps > to) return $"Fahrzeit {best * t.laps:0.0} s passt nicht zu {t.size}";
             float lazy = Lazy(t);
             return lazy > longest * 5f ? "ohne Lenken kein Durchkommen" : null;
         }

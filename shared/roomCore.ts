@@ -1,4 +1,4 @@
-import { getGame, isPartyMode } from "./games";
+import { getGame, isPartyMode, RACE_KINDS } from "./games";
 import { checkMinigameSetup, isMinigameMode, minigameOptions, type MinigameOptions } from "./minigameModes";
 import { isPlayableMini, miniPool, type PlayableMiniId } from "./minigameCatalog";
 import type { LavaHostGame } from "./matches/lavaHost";
@@ -12,6 +12,7 @@ import { chooseReihenRps, continueReihen, createReihenGame, isReihenLevel, place
 import { createWegeGame, finishWegeTactic, isWegeFormat, moveWegeFigure, nextWegeGame, placeWege, publicWege, swapWegePriority, type WegeGame } from "./fuenfWege";
 import { answerQuiz, createQuizGame, isQuizLength, isQuizTopics, nextQuiz, publicQuiz, QUIZ_DEFAULT_LENGTH, QUIZ_DEFAULT_TOPICS, reportQuiz, revealQuiz, type QuizGame } from "./quiz";
 import { QUIZ_PACK } from "./quizPack";
+import { checkRaceReport, createRaceGame, endRace, goalRace, nextRace, noteRaceReport, publicRace, raceOptions, readyRace, tickRace, type RaceGame, type RaceOptions } from "./race";
 import { accuseDurak, attackDurak, cheatDefendDurak, cheatThrowInDurak, createDurakGame, defendDurak, finishDurakBout, takeDurak, throwInDurak, transferDurak } from "./durak";
 import {
   QWIXX_COLORS,
@@ -145,6 +146,7 @@ function publicRoom(room: RoomState, viewerId?: string): RoomState {
   if (room.wegeGame) result.wegeGame = publicWege(room.wegeGame, viewerId ?? "");
   if (room.quizGame) result.quizGame = publicQuiz(room.quizGame, viewerId ?? "");
   delete result.quizSeen;
+  if (room.raceGame) result.raceGame = publicRace(room.raceGame, Date.now());
   if (viewerId) {
     result.moveSequence = moveSequences.get(room.code)?.get(viewerId)?.sequence ?? 0;
     result.sessionToken = roomTokens.get(room.code)?.get(viewerId);
@@ -237,6 +239,7 @@ function startRoom(room: RoomState) {
     room.quizGame = createQuizGame(players, room.config.quizLength ?? QUIZ_DEFAULT_LENGTH, QUIZ_PACK, room.quizSeen, () => randomInt(0x100000000) / 0x100000000, room.config.quizTopics ?? QUIZ_DEFAULT_TOPICS);
     room.quizSeen = [...new Set([...room.quizSeen ?? [], ...room.quizGame.rounds.map(round => round.id)])];
   }
+  else if (RACE_KINDS[room.config.gameId]) room.raceGame = createRaceGame(players, RACE_KINDS[room.config.gameId]!, raceOptions(room.config.race), () => randomInt(0x100000000) / 0x100000000, Date.now());
   else if (isPartyMode(room.config.gameId)) {
     players.forEach((p,i)=>p.characterId=characterId(p.characterId,i));
     room.partyGame = createPartyGame(players, room.config.party, true, room.partyTest?.seed??randomInt(0x100000000), Date.now(), room.config.gameId, room.config.minigames);
@@ -318,7 +321,7 @@ hub.onPeer((socket) => {
       reply(result);
     });
   });
-  let lastPartyControl=0;
+  let lastPartyControl=0, lastRaceState=0;
   withPayload("party:session-status",(payload:{code?:string;playerId?:string;partyToken?:string},callback:(ack:Ack<{available:boolean}>)=>void)=>{
     const room=rooms.get(cleanName(payload?.code,"").toUpperCase()),id=cleanPlayerId(payload?.playerId);
     // Also after the end (finished/aborted) until the room is back in its lobby: members return to the end screen.
@@ -482,6 +485,43 @@ hub.onPeer((socket) => {
   withPayload("quiz:report", (payload: { index?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
     runQuizAction(callback, (game, playerId) => reportQuiz(game, playerId, payload.index));
   });
+  // Rennen: Jedes Handy fährt selbst. Der Raum prüft Meldungen und Zielzeiten und gibt Start, Ende und Punkte vor.
+  function runRaceAction(callback: (ack: Ack<{ accepted: boolean }>) => void, action: (game: RaceGame, playerId: string) => RaceGame, hostOnly = false) {
+    const member = socketMembership.get(socket.id);
+    const room = member ? rooms.get(member.roomCode) : undefined;
+    if (!member || !room?.raceGame || room.phase !== "playing") return callback({ ok: false, error: "Das Rennen ist nicht aktiv." });
+    if (hostOnly && room.hostId !== member.playerId) return callback({ ok: false, error: "Das entscheidet der Host." });
+    try {
+      const next = action(room.raceGame, member.playerId);
+      if (next !== room.raceGame) { room.raceGame = next; broadcast(room); }
+      callback({ ok: true, data: { accepted: true } });
+    } catch (error) { callback({ ok: false, error: error instanceof Error ? error.message : "Aktion nicht möglich." }); }
+  }
+  withPayload("race:ready", (payload: { race?: unknown }, callback: (ack: Ack<{ accepted: boolean }>) => void) => {
+    runRaceAction(callback, (game, playerId) => readyRace(game, playerId, payload.race));
+  });
+  withPayload("race:goal", (payload: { race?: unknown; seat?: unknown; time?: unknown }, callback: (ack: Ack<{ accepted: boolean }>) => void) => {
+    runRaceAction(callback, (game, playerId) => goalRace(game, playerId, payload.race, payload.seat, payload.time, Date.now()));
+  });
+  withPayload("race:next", (payload: { race?: unknown }, callback: (ack: Ack<{ accepted: boolean }>) => void) => {
+    runRaceAction(callback, game => nextRace(game, payload.race, Date.now()), true);
+  });
+  withoutPayload("race:end", (callback: (ack: Ack<{ accepted: boolean }>) => void) => {
+    runRaceAction(callback, game => endRace(game, Date.now()), true);
+  });
+  // Fahrmeldungen gehen sofort an die anderen weiter und kommen ohne Bestätigung. `race:state` darf verloren gehen,
+  // `race:news` trägt Ereignisse (Items, Treffer) und muss ankommen.
+  for (const event of ["race:state", "race:news"]) withPayload(event, (payload: Record<string, unknown>) => {
+    const member = socketMembership.get(socket.id), room = member ? rooms.get(member.roomCode) : undefined, now = Date.now();
+    if (!member || !room?.raceGame || (event === "race:state" && now - lastRaceState < 30)) return;
+    const report = checkRaceReport(room.raceGame, member.playerId, payload);
+    if (!report || (event === "race:state" && report.events.length)) return;
+    lastRaceState = now;
+    noteRaceReport(room.raceGame, member.playerId, report, now);
+    transactions.publish(() => {
+      for (const id of hub.members(room.code) ?? []) if (id !== socket.id) hub.peer(id)?.emit(event, { code: room.code, ...report });
+    });
+  }, true);
   // Die Fünf Wege: Aufstellung, Prioritäten und Taktikzüge bleiben beim eigenen Handy (publicRoom).
   // Bewegungen und der Prioritätentausch gehen nur an die ziehende Seite, damit die Gegenseite nicht einmal von ihnen erfährt.
   function runWegeAction(callback: (ack: Ack<RoomState>) => void, action: (game: WegeGame, playerId: string) => WegeGame, shared = true) {
@@ -632,7 +672,7 @@ hub.onPeer((socket) => {
   withPayload(
     "room:configure",
     (
-      payload: { gameId?: GameId; playerCount?: number; durakCheatMode?: boolean; reihenLevel?: unknown; wegeFormat?: unknown; quizLength?: unknown; quizTopics?: unknown; party?: Partial<PartyOptions>; minigames?: Partial<MinigameOptions> },
+      payload: { gameId?: GameId; playerCount?: number; durakCheatMode?: boolean; reihenLevel?: unknown; wegeFormat?: unknown; quizLength?: unknown; quizTopics?: unknown; race?: Partial<Record<keyof RaceOptions, unknown>>; party?: Partial<PartyOptions>; minigames?: Partial<MinigameOptions> },
       callback: (ack: Ack<RoomState>) => void
     ) => {
       const membership = socketMembership.get(socket.id);
@@ -659,6 +699,9 @@ hub.onPeer((socket) => {
       if (game.id === "quiz" && !isQuizLength(quizLength)) return callback({ ok: false, error: "Wähle 8, 12 oder 16 Fragen." });
       const quizTopics = payload.quizTopics ?? room.config.quizTopics ?? QUIZ_DEFAULT_TOPICS;
       if (game.id === "quiz" && !isQuizTopics(quizTopics)) return callback({ ok: false, error: "Wähle Wissen, Logik oder beides." });
+      let race: RaceOptions | undefined;
+      try { if (RACE_KINDS[game.id]) race = raceOptions({ ...room.config.race, ...payload.race }); }
+      catch (error) { return callback({ ok: false, error: error instanceof Error ? error.message : "Ungültige Rennen-Einstellungen." }); }
       const requestedCount = payload.playerCount ?? room.config.playerCount;
       if(!Number.isInteger(requestedCount))return callback({ok:false,error:"Ungültige Spielerzahl."});
       const playerCount = Math.max(game.minPlayers, Math.min(game.maxPlayers, requestedCount));
@@ -675,6 +718,7 @@ hub.onPeer((socket) => {
         ...(game.id === "fuenf-wege" && isWegeFormat(wegeFormat) ? { wegeFormat } : {}),
         ...(game.id === "quiz" && isQuizLength(quizLength) ? { quizLength } : {}),
         ...(game.id === "quiz" && isQuizTopics(quizTopics) ? { quizTopics } : {}),
+        ...(race ? { race } : {}),
         party: options,
         minigames: minis
       };
@@ -707,11 +751,11 @@ hub.onPeer((socket) => {
     const room = membership ? rooms.get(membership.roomCode) : undefined;
     if (!membership || !room) return callback({ ok: false, error: "Du bist in keinem Raum." });
     if (room.phase === "lobby") return callback({ ok: true, data: publicRoom(room, membership.playerId) });
-    const over = room.game?.phase === "finished" || room.durakGame?.phase === "finished" || room.kribbelnGame?.finished || room.reihenGame?.phase === "finished" || room.wegeGame?.phase === "finished" || room.quizGame?.phase === "finished"
+    const over = room.game?.phase === "finished" || room.durakGame?.phase === "finished" || room.kribbelnGame?.finished || room.reihenGame?.phase === "finished" || room.wegeGame?.phase === "finished" || room.quizGame?.phase === "finished" || room.raceGame?.phase === "finished"
       || ["finished", "aborted"].includes(room.partyGame?.phase ?? "");
     if (!over || room.partyTest) return callback({ ok: false, error: "Die Partie läuft noch." });
     room.phase = "lobby";
-    delete room.game; delete room.durakGame; delete room.kribbelnGame; delete room.reihenGame; delete room.wegeGame; delete room.quizGame; delete room.partyGame;
+    delete room.game; delete room.durakGame; delete room.kribbelnGame; delete room.reihenGame; delete room.wegeGame; delete room.quizGame; delete room.raceGame; delete room.partyGame;
     botDrivers.delete(room.code);
     moveSequences.set(room.code, new Map());
     room.players.forEach(player => { player.ready = Boolean(player.bot); player.score = 0; });
@@ -965,6 +1009,10 @@ hub.onPeer((socket) => {
     }
     pulse++;
     for (const room of rooms.values()) {
+      if (room.raceGame && pulse % 2 === 0 && !emptySince.has(room.code)) {
+        const next = tickRace(room.raceGame, new Set(connectedPlayers(room).map(player => player.id)), now);
+        if (next !== room.raceGame) { room.raceGame = next; broadcast(room); }
+      }
       const before = room.partyGame;
       if (!before || emptySince.has(room.code)) continue;
       const realtime = before.phase === "mini-play" && !!(before.mini?.arena || before.mini?.match) && !before.pausedAt;

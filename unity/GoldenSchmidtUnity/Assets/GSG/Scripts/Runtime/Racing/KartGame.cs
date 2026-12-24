@@ -16,7 +16,7 @@ namespace GSG.Racing
         protected override (string, System.Action)? PauseExtra => null; // „Neu starten“ already leads back to the choice of tracks.
         protected override string Kicker => "Du gegen 5 Bots";
         protected override int PlayerCount => 6;
-        protected override string Intro => "Das Kart gibt von selbst Gas. Halte „Drift“ in der Kurve: Glüht der Auspuff farbig, lass los für einen Turbo. Je länger der Drift, desto stärker. Goldwürfel geben Items, Stick nach unten wirft sie nach hinten.";
+        protected override string Intro => "Halte „Drift“ in der Kurve, bis der Auspuff glüht.";
         protected override string ResultText => ""; // Six rows need the whole panel in landscape.
 
         public KartSim Sim => sim;
@@ -51,7 +51,14 @@ namespace GSG.Racing
         protected override void Setup()
         {
             LoadTrack();
-            sim = new KartSim(track, PlayerCount, humans, (uint)Random.Range(1, 1 << 24));
+            // Six karts, fewer figures: the second one of a figure gets a number, so standings stay readable.
+            if (!Online) for (int i = humans; i < seats.Count; i++) { string plain = seats[i].name; int same = seats.FindAll(s => s.index < i && (s.name == plain || s.name.StartsWith(plain + " "))).Count; if (same > 0) seats[i].name = $"{plain} {same + 1}"; }
+            sim = Online ? new KartSim(track, seats.Count, 1, (uint)(MatchBridge.Setup.seed * 7 + roomSeats[0])) : new KartSim(track, PlayerCount, humans, (uint)Random.Range(1, 1 << 24));
+            if (Online)
+            {
+                sim.Join(roomSeats, people); sim.Lead(pilot);
+                for (int i = 0; i < seats.Count; i++) if (KnownTime(i) > 0f) sim.Arrived(sim.karts[i], KnownTime(i));
+            }
             inputs = new RaceInput[humans];
             BuildWorld();
             BuildViews();
@@ -69,7 +76,37 @@ namespace GSG.Racing
             hud.AddAction("drift", Hud.Icon.Turn, "Drift", Hud.Tone.Gold);
         }
 
-        protected override void OnBegin() { pressedAt = -99f; }
+        protected override void OnBegin()
+        {
+            pressedAt = -99f;
+            if (!Online) return;
+            names = new RaceNames(face);
+            for (int i = 1; i < seats.Count; i++) if (roomSeats[i] < people) names.Add(seats[i], views[i].car.transform);
+            JoinRoom();
+        }
+
+        // ---- a race of the room ------------------------------------------------------------------
+
+        protected override bool ControlsVisible => !sim.karts[0].finished;
+        protected override void Lead(bool on) => sim.Lead(on);
+        protected override void Hear(float[] rows, float[] events, float late) => sim.Hear(rows, events, late);
+        protected override void Report(List<float> rows, List<float> events) { sim.Report(rows); events.AddRange(sim.wire); sim.wire.Clear(); }
+        protected override void Resume(RaceRows last)
+        {
+            sim.Hear(last.rows, null, 0f);
+            for (int at = 0; at + RaceGuest.Fields <= last.rows.Length; at += RaceGuest.Fields)
+                if ((int)last.rows[at] == roomSeats[0]) { sim.Return(sim.karts[0], last.rows[at + 13]); views[0].Remember(); cams[0].Snap(); }
+        }
+
+        /// <summary>The clock of the room counts, not the frames of this phone.</summary>
+        void AdvanceOnline()
+        {
+            float behind = RaceClock - sim.Clock;
+            if (behind > 0.35f) { sim.Skip((int)((behind - 0.05f) / KartSim.Dt)); behind = RaceClock - sim.Clock; }
+            lag = 0f; Advance(Mathf.Max(0f, behind));
+            foreach (var k in sim.karts) if (k.finished && k.controller != KartSim.Away) TellGoal(k.index, k.time);
+            TellRoom();
+        }
 
         protected override void OnPlay()
         {
@@ -85,7 +122,29 @@ namespace GSG.Racing
             return order.ConvertAll(k => (seats[k.index], RaceUi.Time(k.time)));
         }
 
-        protected override void Restart() { Sfx.Instance.Tempo(1f); base.Restart(); }
+        protected override void Restart() { Sfx.Instance.Tempo(1f); OtherTrack(); }
+
+        /// <summary>Points for this race and the standings; the places come from <paramref name="ranking"/>.</summary>
+        List<(Color, string, string)> CupRows(List<(Seat seat, string value)> ranking)
+        {
+            Cup.Score(ranking.ConvertAll(r => r.seat.index));
+            return Cup.Order(seats.Count).ConvertAll(i => (seats[i].Color, seats[i].name, $"{Cup.total[i]} (+{Cup.last[i]})"));
+        }
+
+        string CupHeading()
+        {
+            int first = Cup.Order(seats.Count)[0];
+            if (!Cup.Last) return $"{track.name}: {(humans > 1 ? "Zwischenstand" : $"Platz {sim.karts[0].place}")}";
+            return first == 0 && humans == 1 ? "Der Pokal gehört dir!" : $"{seats[first].name} gewinnt den Grand Prix";
+        }
+
+        protected override void ShowResult(string heading, List<(Seat seat, string value)> order)
+        {
+            if (Cup == null) { base.ShowResult(heading, order); return; }
+            var rows = CupRows(order);
+            panel = hud.Panel(CupLine, CupHeading(), null, CupButtons());
+            foreach (var (color, name, value) in rows) hud.AddRow(panel, color, name, value);
+        }
 
         bool Live => OnTV ? console.Flow.Screen == Page.Duel : phase == Phase.Play || phase == Phase.Ended;
 
@@ -107,9 +166,10 @@ namespace GSG.Racing
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             if (!OnTV && phase == Phase.Countdown && hud.Pressed("drift")) pressedAt = Time.time;
             if (OnTV && Live && countdown > 0f) CountDown(dt);
-            if (Live && dt > 0f && sim.running) Advance(dt);
+            if (Live && dt > 0f && sim.running) { if (Online) AdvanceOnline(); else Advance(dt); }
             Draw(dt);
             TickHud(dt);
+            if (Online) { names?.Tick(cams[0].view, 1.9f, phase == Phase.Play); return; }
             if (ended < 0f && Finished()) ended = 0f;
             if (ended < 0f || resultShown || !Live) return;
             ended += dt;
@@ -117,8 +177,14 @@ namespace GSG.Racing
             resultShown = true;
             Sfx.Instance.Tempo(1f);
             if (!OnTV) { Finish(); return; }
-            var rows = new List<(uint, string, string)>();
-            foreach (var (seat, value) in Ranking()) rows.Add((RaceUi.Rgb(seat.Color), seat.name, value));
+            var rows = new List<(uint, string, string)>(); var ranking = Ranking();
+            if (Cup != null)
+            {
+                foreach (var (color, name, value) in CupRows(ranking)) rows.Add((RaceUi.Rgb(color), name, value));
+                console.Flow.RaceResult(CupHeading(), Cup.Last ? CupLine + " · " + track.name : CupLine, rows.ToArray(), Cup.Last ? "Neuer Grand Prix" : "Nächstes Rennen");
+                return;
+            }
+            foreach (var (seat, value) in ranking) rows.Add((RaceUi.Rgb(seat.Color), seat.name, value));
             int place = Mathf.Min(sim.karts[0].place, humans > 1 ? sim.karts[1].place : 99);
             var ahead = humans > 1 && sim.karts[1].place < sim.karts[0].place ? seats[1] : seats[0];
             console.Flow.RaceResult(humans > 1 ? $"{ahead.name} liegt vorn" : place == 1 ? "Gewonnen!" : $"Platz {place}", $"{track.name} · {sim.laps} Runden", rows.ToArray(), "Revanche");

@@ -85,6 +85,9 @@ namespace GSG.Racing
         public Effect effect;
     }
 
+    /// <summary>Kurz, Mittel, Lang: how long a race takes, not how many metres the track has.</summary>
+    public enum RaceLength { Short, Medium, Long }
+
     /// <summary>
     /// A sampled race track. Physics, bots, mesh, minimap and scenery all read these samples; it does not
     /// matter whether they come from hand-made pieces, control points or the generator.
@@ -96,6 +99,8 @@ namespace GSG.Racing
         /// <summary>Key for best times (built-in name or „zufall-“ and the number) and the world it stands in.</summary>
         public string id = "";
         public int theme;
+        /// <summary>How long a race on it takes; <see cref="TrackCheck"/> keeps the limits.</summary>
+        public RaceLength size = RaceLength.Medium;
         /// <summary>Laps of a circuit.</summary>
         public int laps = 3;
         public bool closed;

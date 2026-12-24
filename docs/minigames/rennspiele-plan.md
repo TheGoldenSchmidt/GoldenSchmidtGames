@@ -5,7 +5,7 @@ Zwei eigenständige Rennspiele im gemeinsamen Unity-Projekt, spielbar in der App
 | | GoldenSchmidts Kart Adventure (`kart`) | GoldenSchmidts Tricky Tracks (`trickytracks`) |
 | --- | --- | --- |
 | Versprechen | Party-Rennen mit Chaos, Glück und Items | Zeitrennen auf die Hundertstel, ein Knopf bis zum nächsten Versuch |
-| Gegner | fünf Bots, an der Konsole auch zu zweit | die Uhr, vier Medaillen, Geister |
+| Gegner | fünf Bots, an der Konsole auch zu zweit, im Raum bis zu sechs Personen | die Uhr, vier Medaillen, Geister, im Raum bis zu sechs Personen |
 | Tempo | gemächlich, volles Feld, viel Ablenkung | sehr hoch, freie Strecke, nichts dem Zufall überlassen |
 | Lenkung | verzeihend, Kart folgt der Nase | präzise, Kurvenradius wächst mit dem Quadrat des Tempos |
 | Drift | Hüpfer, dann gehaltene Drift mit Funkenstufen und Turbo beim Loslassen | Bremstipp beim Lenken, echter Schwimmwinkel, enger als Grip, kostet Tempo |
@@ -15,18 +15,35 @@ Zwei eigenständige Rennspiele im gemeinsamen Unity-Projekt, spielbar in der App
 
 `Assets/GSG/Scripts/Runtime/Racing/` trennt Regeln und Darstellung.
 
-- **Kern** (`Core/`, reines C# ohne UnityEngine, 100 Schritte pro Sekunde): Streckenformat, Bodenkontakt, beide Fahrmodelle, Items, Bots. Läuft ohne Editor im .NET-Test. Gleiche Eingaben ergeben dieselbe Fahrt; das ist die Grundlage für Geister, Medaillen und später Online-Rennen.
+- **Kern** (`Core/`, reines C# ohne UnityEngine, 100 Schritte pro Sekunde): Streckenformat, Bodenkontakt, beide Fahrmodelle, Items, Bots. Läuft ohne Editor im .NET-Test. Gleiche Eingaben ergeben dieselbe Fahrt; das ist die Grundlage für Geister, Medaillen und Online-Rennen.
 - **Strecke** (`RaceTrack`): Abtastpunkte im Meterabstand mit Lage, Breite, Neigung, Belag, Banden und Abgründen. Zwei Wege erzeugen sie: eine Bausteinkette für Start-Ziel-Strecken und ein geschlossener Zug aus Bausteinen für Rundkurse. Physik, Streckenmodell, Minikarte und Bots lesen dieselben Daten.
 - **Darstellung**: Streckenmodell, Kulisse, Fahrzeuge, Verfolgerkamera, Anzeige und Ton entstehen zur Laufzeit aus den Streckendaten und der Farbpalette. Für neue Strecken sind deshalb keine Modelle nötig.
 - **Eingabe**: Touch in der App, Gamepad an der Konsole; beide liefern dieselbe `RaceInput`.
 
 ## Strecken
 
-Je Spiel drei feste Strecken und 10.000 Zufallsstrecken nach Nummer. Bauteile, Streckendaten und Generator beschreibt [Bauteile und Strecken](rennspiele-bauteile.md). Die Wahl steht auf der Titelkarte der App bzw. auf einer eigenen Seite der Konsole; das Gerät merkt sich Strecke, Nummer und je Strecke Bestzeit und Geist.
+Vier feste Strecken in Tricky Tracks, drei in Kart Adventure und je Spiel 10.000 Zufallsstrecken nach Nummer, alle in **kurz, mittel und lang** eingeteilt ([Grenzen](rennspiele-bauteile.md#längen)); die Streckenwahl filtert danach. Bauteile, Streckendaten und Generator beschreibt [Bauteile und Strecken](rennspiele-bauteile.md). Die Wahl steht auf der Titelkarte der App bzw. auf einer eigenen Seite der Konsole; das Gerät merkt sich Strecke, Nummer und je Strecke Bestzeit und Geist.
 
 Items in Kart Adventure: Blasebalg (einzeln, dreifach), Goldklumpen (einzeln, dreifach), Spürhammer, Ölkanne, Amboss für den Führenden, Goldrüstung, Schmelzblitz und Glückswürfel mit sechs Ausgängen. Je weiter hinten, desto stärker die Items.
 
 Im Zahlentest zieht der Tricky-Tracks-Drift den Kurvenradius bei 200 km/h von 68 m auf 29 m zusammen und kostet dabei Tempo. Das Kart fährt höchstens 25 m/s, mit Turbo 35 m/s, und hält den Drift von selbst: neutral 38 m Radius, voll eingelenkt 21 m (volles Lenken ohne Drift 28 m), gegengelenkt 80 m. Turbo beim Loslassen ab 0,5 s Drift, stärker ab 1,5 s und 2,8 s; Funken, Flamme und Einblendung zeigen die Stufe in derselben Farbe.
+
+## Grand Prix
+
+Drei oder fünf Strecken hintereinander, ausgelost in der gewählten Länge und keine doppelt; der Würfel zieht andere. Kart Adventure vergibt je Rennen 10, 7, 5, 3, 2 und 1 Punkt, bei Gleichstand zählt das letzte Rennen. Allein gibt es in Tricky Tracks je Strecke einen Versuch, jede Medaille bringt ein bis vier Punkte. App und Konsole nutzen `RaceCup` und `RaceChoice`, der Raum dieselben Punkte aus `shared/race.ts`.
+
+## Online auf getrennten Handys
+
+Eigene Spiele im Raum (`kart`, `tricky-tracks`) für 2–6 Personen, einzeln oder als Grand Prix. Der Host wählt Anzahl, Länge, feste oder Zufallsstrecken und bei Kart Adventure, ob Bots das Feld auf sechs auffüllen.
+
+- **Jedes Handy fährt selbst.** Lenken fühlt sich ohne Verzögerung an, auch bei schlechtem Netz. Jedes Handy rechnet sein eigenes Fahrzeug und meldet rund 14-mal pro Sekunde Ort, Tempo und Zustand (`race:state`, darf verloren gehen). Ereignisse wie Items und Treffer kommen als `race:news` zuverlässig an. Ob ein Kart getroffen ist, entscheidet das Handy, das es fährt.
+- **Bots** fährt ein Handy für alle. Fällt es aus, bestimmt der Raum ein anderes, das gerade meldet.
+- **Der Raum entscheidet** über Strecken, gemeinsamen Start, Zielzeiten, Punkte und Weiterschalten (`shared/race.ts`). Er nimmt Meldungen nur für eigene Plätze an und Zielzeiten nur, wenn sie zur Raumuhr passen und nicht unmöglich schnell sind. Die Fahrt selbst rechnet er nicht nach: Im Freundeskreis reicht das, gegen Manipulation am eigenen Handy schützt es nicht.
+- **Ablauf:** Das Rennen startet, sobald alle verbundenen Handys die Strecke gebaut haben, spätestens nach der Wartezeit mit den fertigen. Ist die erste Person im Ziel, bleiben den anderen 45 Sekunden; wer nicht ankommt, zählt nach gefahrenem Weg. Nach dem Ergebnis geht es von selbst oder per Host weiter.
+- **Wiederbeitritt:** Mit dem Sitzungsschlüssel setzt das Handy an der letzten gemeldeten Stelle ein, die Uhr läuft weiter.
+- **Tricky Tracks:** Die anderen Autos sind durchsichtig und stören nicht; alle fahren gleichzeitig einen Versuch.
+
+Unity-Seite: `RaceGame.Online.cs`, `TrickyGame.Online.cs`, `Core/KartNet.cs`, `Core/RaceGuest.cs`; App: `src/screens/RaceGameScreen.tsx`, `src/raceStage.ts`. Ein Unity-Fenster bleibt für den ganzen Grand Prix offen.
 
 ## Etappen
 
@@ -35,6 +52,7 @@ Im Zahlentest zieht der Tricky-Tracks-Drift den Kurvenradius bei 200 km/h von 68
 | R1 Vertical Slice | Beide Spiele mit je einer Strecke, eigenem Fahrgefühl, Anzeige, Ton, Ergebnis; App und Konsole | umgesetzt und in der App für alle freigegeben |
 | R2 Gerätetest | Lenkung, Drift und Bildrate auf echten Handys und am TV beurteilen, Werte nachziehen | Handy: vom Betreiber gefahren und freigegeben, Kart-Drift danach entschärft; TV mit Gamepad offen |
 | R3 Bauteile und Zufallsstrecken | 13 Bauteile und drei feste Strecken je Spiel; Zufallsgenerator, der nur Probe gefahrene Strecken herausgibt ([Regeln](rennspiele-bauteile.md#zufallsstrecken)); Streckenwahl in App und Konsole | umgesetzt; geprüft im .NET-Test, im Editor und im WebGL-Build per Touch-Emulation |
-| R4 Inhalte | Schwierigkeitsstufen und Längen für Zufallsstrecken, Strecken-Serien mit Medaillenkonto, Grand Prix über mehrere Strecken, Fahrzeugwahl | offen |
-| R5 Gemeinsam | Tricky Tracks: Streckencode und Geister teilen, abwechselnd an einem Gerät. Kart: Räume auf getrennten Handys (braucht Absprache zu `shared/roomCore.ts`) | offen |
+| R4 Längen und Grand Prix | Kurz, mittel und lang für alle Strecken, vierte Tricky-Strecke, Grand Prix in App und Konsole | umgesetzt; geprüft im .NET-Test und im Editor |
+| R5 Online | Beide Spiele im Raum auf getrennten Handys, einzeln oder als Grand Prix | umgesetzt; geprüft mit drei simulierten Handys samt Verzögerung und mit zwei Browser-Handys; echte Handys offen |
+| R6 Inhalte | Schwierigkeitsstufen, Strecken-Serien mit Medaillenkonto, Geister teilen, abwechselnd an einem Gerät, Fahrzeugwahl | offen |
 

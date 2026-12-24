@@ -1,4 +1,4 @@
-export type GameId = "qwixx" | "durak" | "kribbeln" | "reihen-spiel" | "fuenf-wege" | "binokel" | "party" | "roll-it-up" | "free-minigame" | "goldenschmidt" | "schulterkampf" | "golden-kombat" | "quiz";
+export type GameId = "qwixx" | "durak" | "kribbeln" | "reihen-spiel" | "fuenf-wege" | "binokel" | "party" | "roll-it-up" | "free-minigame" | "goldenschmidt" | "schulterkampf" | "golden-kombat" | "quiz" | "kart" | "tricky-tracks";
 
 export type QwixxColor = "red" | "yellow" | "green" | "blue";
 
@@ -101,6 +101,8 @@ export interface RoomConfig {
   quizLength?: import("./quiz").QuizLength;
   /** Goldwissen: Wissensfragen, Logikrätsel oder beides. */
   quizTopics?: import("./quiz").QuizTopics;
+  /** Kart Adventure und Tricky Tracks: Rennen, Strecken und Bots. */
+  race?: import("./race").RaceOptions;
   party?: import("./party").PartyOptions;
   minigames?: import("./minigameModes").MinigameOptions;
 }
@@ -121,6 +123,7 @@ export interface RoomState {
   quizGame?: import("./quiz").QuizGame;
   /** Fragen, die dieser Raum schon hatte; bleibt im Raumkern. */
   quizSeen?: string[];
+  raceGame?: import("./race").RaceGame;
   partyGame?: import("./party").PartyGame;
   /** Private to the receiving player, including while the room is in the lobby. */
   sessionToken?: string;

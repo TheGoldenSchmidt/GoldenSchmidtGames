@@ -22,7 +22,8 @@ namespace GSG.Racing
         float Rubber(Kart k)
         {
             float best = 0f;
-            for (int i = 0; i < Math.Max(1, humans); i++) best = Math.Max(best, karts[i].way);
+            if (Online) { foreach (var o in karts) if (seat[o.index] < people && !Vanished(o)) best = Math.Max(best, o.way); }
+            else for (int i = 0; i < Math.Max(1, humans); i++) best = Math.Max(best, karts[i].way);
             float gap = Math.Clamp((best - k.way) / 90f, -1f, 1f);
             if (k.controller >= 0) return 1f + 0.03f * Math.Clamp((Leader().way - k.way) / 160f, 0f, 1f);
             return 0.93f + 0.045f * bots[k.index].skill + (gap > 0f ? 0.09f * gap : 0.075f * gap);

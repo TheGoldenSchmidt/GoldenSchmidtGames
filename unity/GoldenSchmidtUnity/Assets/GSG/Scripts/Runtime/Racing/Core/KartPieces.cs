@@ -202,7 +202,10 @@ namespace GSG.Racing
         public float Climb(int i) => corners[(i + 1) % corners.Count].y - corners[i].y;
         public bool Fits(int i, in KartPiece piece) => Room(i) >= piece.need && Climb(i) >= piece.low && Climb(i) <= piece.high;
 
-        public RaceTrack Build(string name, out float error)
+        /// <summary>Metres a whole race of each length should have.</summary>
+        public static readonly float[] Metres = { 2150f, 3150f, 4700f };
+
+        public RaceTrack Build(string name, out float error, RaceLength size = RaceLength.Medium)
         {
             int n = corners.Count;
             var dir = Vector2.Normalize(P(1) - P(0)); var at = P(0) + dir * Tangent(0);
@@ -224,7 +227,7 @@ namespace GSG.Racing
                     float dx = t.samples[i].pos.X - t.samples[j].pos.X, dz = t.samples[i].pos.Z - t.samples[j].pos.Z;
                     if (t.samples[i].pos.Y - t.samples[j].pos.Y > 4f && dx * dx + dz * dz < 24f * 24f && MathF.Abs(t.Ahead(i * t.ds, j * t.ds)) > 40f) t.samples[i].bridge = true;
                 }
-            t.laps = Math.Clamp((int)MathF.Round(3100f / t.Length), 2, 4);
+            t.size = size; t.laps = Math.Clamp((int)MathF.Round(Metres[(int)size] / t.Length), 2, 4);
             // Coins never float over a hole, except where everybody flies past them.
             t.coins.RemoveAll(c => { var o = t.At(c.s); return o.ground == Ground.None && (o.effect & Effect.Glider) == 0; });
             return t;

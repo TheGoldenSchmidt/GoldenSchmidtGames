@@ -106,7 +106,22 @@ namespace GSG.Racing
             stateBox.Show(now != "");
             if (now != "" && state.text != now) { state.text = now; stateBox.style.backgroundColor = run.EngineOff ? Palette.PartEngine : now == "Magnetbahn" ? Palette.Hold : Palette.Ice; }
             note.Tick(Time.unscaledDeltaTime); split.Tick(Time.unscaledDeltaTime);
+            if (Online) { target.Set($"Platz {Place()} von {seats.Count}"); targetIcon.style.backgroundColor = seats[0].Color; }
             if (!OnTV) SetTimer(track.Ahead(track.start, run.car.body.s) / (track.finish - track.start));
+        }
+
+        /// <summary>Grand Prix alone: every run so far with its medal, one to four points each.</summary>
+        void ShowCup(int medal)
+        {
+            Cup.Score(track.name, run.result, medal);
+            var rows = Cup.runs.ConvertAll(r => (MedalColors[r.medal], r.track, $"{RaceUi.Time(r.time)} (+{r.medal})"));
+            string heading = Cup.Last ? $"{Cup.total[0]} von {Cup.stops.Count * 4} Punkten" : medal > 0 ? $"{Medals.Names[medal]}!" : "Im Ziel";
+            if (!Cup.Last) rows.Add((Palette.Rune, "Zusammen", $"{Cup.total[0]} von {Cup.stops.Count * 4}"));
+            if (OnTV) { console.Flow.RaceResult(heading, CupLine, rows.ConvertAll(r => (RaceUi.Rgb(r.Item1), r.Item2, r.Item3)).ToArray(), Cup.Last ? "Neuer Grand Prix" : "Nächstes Rennen"); return; }
+            phase = Phase.Ended;
+            hud.SetControlsVisible(false); hud.ReleaseAll();
+            panel = hud.Panel(CupLine, heading, null, CupButtons());
+            foreach (var (color, name, value) in rows) hud.AddRow(panel, color, name, value);
         }
 
         void ShowResult()
@@ -120,6 +135,7 @@ namespace GSG.Racing
             if (OnTV) { rows.Add((record ? Palette.TileSafe : Palette.Player(0), "Deine Zeit", RaceUi.Time(run.result, true))); rows.Add((Palette.Accent, "Bestzeit", RaceUi.Time(best, true))); }
             for (int m = 4; m >= 1; m--) rows.Add((MedalColors[m], Medals.Names[m], RaceUi.Time(medals.Time(m)) + (run.result <= medals.Time(m) ? "  ✓" : "")));
             Sfx.Play(medal > 0 ? "chime" : "blip");
+            if (Cup != null) { ShowCup(medal); return; }
             if (OnTV) { console.Flow.RaceResult(heading, body, rows.ConvertAll(r => (RaceUi.Rgb(r.Item1), r.Item2, r.Item3)).ToArray(), "Noch eine Fahrt"); return; }
             phase = Phase.Ended;
             hud.SetControlsVisible(false); hud.ReleaseAll();

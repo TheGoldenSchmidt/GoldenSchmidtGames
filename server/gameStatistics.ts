@@ -26,6 +26,9 @@ export function resultStatements(room: RoomState, owner: string): InStatement[] 
     case "quiz":
       if (room.quizGame?.phase !== "finished") return [];
       participants = room.quizGame.order; winners = room.quizGame.winners; break;
+    case "kart": case "tricky-tracks":
+      if (room.raceGame?.phase !== "finished" || !room.raceGame.results.length) return [];
+      participants = room.raceGame.seats.filter(seat => !seat.bot).map(seat => seat.id); winners = room.raceGame.winners; break;
     default:
       if (room.partyGame?.phase !== "finished") return [];
       participants = room.partyGame.players.filter(player => !player.bot).map(player => player.id);

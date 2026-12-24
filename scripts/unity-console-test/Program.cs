@@ -421,6 +421,28 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
     f.Press(31, Circle); f.Press(31, Up); f.Press(31, Cross); f.Press(31, Cross);
     Check(f.TakeRequest() == Request.Start && f.Solo && f.FigureId(1) != ConsoleFlow.Mili, "R9 The Hot Mili fährt nie als Bot");
 
+    // Length filter and Grand Prix.
+    f = Pick(1); f.Press(31, Down); Check(f.Tracks.Size == 0 && f.Tracks.Shows(f.Tracks.Index) && f.Focus == f.Tracks.Index, "R12 Steuerkreuz runter: kurze Strecken");
+    f.Press(31, Up); f.Press(31, Up); Check(f.Tracks.Size == 2, "R12 hoch: lange Strecken, im Kreis");
+    f.Press(31, Down); Check(f.Tracks.Size < 0, "R12 wieder alle Längen");
+    f.Press(31, R1); Check(f.Tracks.Cup && !f.Cup && f.Tracks.Plan.stops.Count == 3, "R13 R1 schaltet auf Grand Prix");
+    f.Press(31, Right); Check(f.Tracks.Plan.stops.Count == 5, "R13 fünf Rennen"); f.Press(31, Right);
+    f.Press(31, Triangle); Check(f.Digit < 0, "R13 keine Nummer im Grand Prix"); f.Press(31, Square);
+    var shown = f.Tracks.Plan.stops.ToArray(); int own = f.Tracks.Index;
+    f.Press(31, Cross); f.Press(31, Down); f.Press(31, Cross); f.Press(8, Cross); f.Press(31, Cross); f.Press(8, Cross);
+    Check(f.TakeRequest() == Request.Start && f.Cup && f.Tracks.Index == shown[0].index, "R13 die gezeigte erste Strecke lädt");
+    for (int race = 1; race < 3; race++)
+    {
+        f.AttachRace(); f.RaceResult("", "", new (uint, string, string)[0], "Weiter"); f.Press(31, Cross);
+        Check(f.TakeRequest() == Request.Start && f.Two && f.Tracks.Plan.race == race && f.Tracks.Index == shown[race].index, $"R13 Rennen {race + 1} folgt");
+    }
+    f.AttachRace(); f.RaceResult("", "", new (uint, string, string)[0], "Neuer Grand Prix"); f.Press(31, Cross);
+    Check(f.TakeRequest() == Request.Start && f.Cup && f.Tracks.Plan.race == 0 && f.Tracks.Plan.total[0] == 0, "R13 danach ein neuer Grand Prix mit null Punkten");
+    f.AttachRace(); f.Press(31, Options); f.Press(31, Up); f.Press(31, Up); f.Press(31, Cross);
+    Check(f.Screen == Page.Confirm && f.Question.StartsWith("Grand Prix"), "R13 Pause fragt nach dem Grand Prix");
+    f.Press(31, Down); f.Press(31, Cross); Check(f.TakeRequest() == Request.Tracks && !f.Tracks.Running && !f.Running, "R13 beendet, zurück zur Streckenwahl");
+    f.AtMenu(); f.Press(31, R1); Check(f.Screen == Page.Track && !f.Tracks.Cup && f.Tracks.Index == own, "R13 eigene Strecke steht wieder da");
+
     // Losing a device outside of a race.
     f = Pick(1); f.Press(31, Cross); f.Press(31, Down); f.Press(31, Cross); f.Press(8, Cross); f.Press(31, Cross); f.Press(8, Cross); f.TakeRequest(); f.AttachRace();
     f.RaceResult("", "", new (uint, string, string)[0], ""); f.Press(31, Down); f.Press(31, Cross); f.TakeRequest();

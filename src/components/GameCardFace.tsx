@@ -8,8 +8,8 @@ export function playerRange(game: GameDefinition) {
 /** `players` replaces the player range, e.g. for games against bots on this device. */
 export function GameCardFace({ game, players }: { game: GameDefinition; players?: string }) {
   const kind = { durak: "Karten", qwixx: "Würfel", kribbeln: "Würfel", "reihen-spiel": "Taktik", "fuenf-wege": "Taktik", party: "Brettspiel",
-    "roll-it-up": "Brettspiel", "free-minigame": "Minispiel", goldenschmidt: "Wettbewerb", schulterkampf: "Kampf", "golden-kombat": "Kampf", quiz: "Quiz", binokel: "Karten" }[game.id];
-  return <CardFace art={game.id} name={game.name} meta={`${players ?? playerRange(game)} · ${kind}`}/>;
+    "roll-it-up": "Brettspiel", "free-minigame": "Minispiel", goldenschmidt: "Wettbewerb", schulterkampf: "Kampf", "golden-kombat": "Kampf", quiz: "Quiz", kart: "Rennen", "tricky-tracks": "Rennen", binokel: "Karten" }[game.id];
+  return <CardFace art={game.id === "tricky-tracks" ? "trickytracks" : game.id} name={game.name} meta={`${players ?? playerRange(game)} · ${kind}`}/>;
 }
 
 export function CardFace({ art, name, meta }: { art: string; name: string; meta: string }) {

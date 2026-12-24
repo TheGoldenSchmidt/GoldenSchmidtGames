@@ -51,6 +51,8 @@ namespace GSG.Racing
         public float luckWait, slide;
         public Vector3 push;
         public bool held, hopHeld;
+        /// <summary>Online: the reports of the phone that drives this kart.</summary>
+        public RaceGuest guest;
 
         public bool Drifting => drift != 0;
         public bool Out => spin > 0f || squash > 0f || respawn > 0f;
@@ -119,7 +121,7 @@ namespace GSG.Racing
             }
         }
 
-        void Tell(KartEvent kind, Kart k, int value = 0, int other = -1) => news.Add(new KartNews { kind = kind, kart = k.index, value = value, other = other });
+        void Tell(KartEvent kind, Kart k, int value = 0, int other = -1) { news.Add(new KartNews { kind = kind, kart = k.index, value = value, other = other }); Forward(kind, k, value, other); }
 
         /// <summary>Reward for pressing the gas (or drift on the phone) at the right moment of the countdown; early means a stall.</summary>
         public void Launch(int kart, float before)
@@ -145,6 +147,7 @@ namespace GSG.Racing
             for (int i = 0; i < coins.Length; i++) if (coins[i] > 0f) coins[i] = Math.Max(0f, coins[i] - Dt * (rush ? 2f : 1f));
             foreach (var k in karts)
             {
+                if (k.controller == Away) { Follow(k); continue; }
                 bool bot = k.controller < 0 || k.finished;
                 Move(k, bot ? Think(k) : inputs[k.controller]);
             }
@@ -406,15 +409,7 @@ namespace GSG.Racing
             if (k.respawn + Dt > Lift)
             {
                 // Back onto solid road, before the gap or bend that was missed.
-                float s = k.body.s;
-                for (int i = 0; i < 60; i++)
-                {
-                    ref readonly var o = ref track.samples[track.Index(s)];
-                    ref readonly var a = ref track.samples[track.Index(s + 9f)];
-                    if (o.ground != Ground.None && (a.ground != Ground.None || i > 0)) break;
-                    s = track.Wrap(s + 2f);
-                }
-                float moved = track.Ahead(k.body.s, s);
+                float s = Solid(k.body.s, out float moved);
                 k.Place(track, s, 0f);
                 Progress(k, moved);
             }
@@ -422,6 +417,21 @@ namespace GSG.Racing
             k.respawn = 0f; k.safe = 2f;
             Boost(k, 0.5f, Kart.TopSpeed);
             Tell(KartEvent.Respawn, k);
+        }
+
+        /// <summary>The next place with road under the wheels and in front of them.</summary>
+        float Solid(float from, out float moved)
+        {
+            float s = from;
+            for (int i = 0; i < 60; i++)
+            {
+                ref readonly var o = ref track.samples[track.Index(s)];
+                ref readonly var a = ref track.samples[track.Index(s + 9f)];
+                if (o.ground != Ground.None && (a.ground != Ground.None || i > 0)) break;
+                s = track.Wrap(s + 2f);
+            }
+            moved = track.Ahead(from, s);
+            return s;
         }
 
         void Progress(Kart k, float moved)
@@ -551,22 +561,23 @@ namespace GSG.Racing
             for (int i = 0; i < karts.Length; i++)
                 for (int j = i + 1; j < karts.Length; j++)
                 {
-                    Kart a = karts[i], b = karts[j];
+                    Kart a = karts[i], b = karts[j]; bool here = Mine(a), there = Mine(b);
+                    if (!here && !there || Vanished(a) || Vanished(b)) continue;
                     if (a.respawn > 0f || b.respawn > 0f || a.cannon > 0f || b.cannon > 0f || (a.finished && b.finished)) continue;
                     var d = b.body.pos - a.body.pos;
                     float reach = 0.95f * (a.Size + b.Size), len = d.Length();
                     if (len >= reach || len < 1e-3f) continue;
                     d /= len;
-                    if (a.armor > 0f && b.armor <= 0f) { Spin(b, 1.0f, a.index); continue; }
-                    if (b.armor > 0f && a.armor <= 0f) { Spin(a, 1.0f, b.index); continue; }
-                    if (a.Size > b.Size && a.speed > 8f) { Flatten(b); continue; }
-                    if (b.Size > a.Size && b.speed > 8f) { Flatten(a); continue; }
+                    if (a.armor > 0f && b.armor <= 0f) { if (there) Spin(b, 1.0f, a.index); continue; }
+                    if (b.armor > 0f && a.armor <= 0f) { if (here) Spin(a, 1.0f, b.index); continue; }
+                    if (a.Size > b.Size && a.speed > 8f) { if (there) Flatten(b); continue; }
+                    if (b.Size > a.Size && b.speed > 8f) { if (here) Flatten(a); continue; }
                     float closing = Vector3.Dot(a.body.vel - b.body.vel, d);
                     float open = reach - len;
-                    a.body.pos -= d * open * 0.5f; b.body.pos += d * open * 0.5f;
+                    if (here) a.body.pos -= d * open * 0.5f; if (there) b.body.pos += d * open * 0.5f;
                     if (closing <= 0f) continue;
                     float hit = closing * 0.75f + 1.2f;
-                    a.push -= d * hit; b.push += d * hit;
+                    if (here) a.push -= d * hit; if (there) b.push += d * hit;
                     // On a magnetic road contact charges both karts instead of costing speed.
                     if (Magnetic(a) && Magnetic(b) && a.luckWait <= 0f && b.luckWait <= 0f)
                     {
@@ -578,6 +589,7 @@ namespace GSG.Racing
             // Slipstream: close behind another kart for a while.
             foreach (var k in karts)
             {
+                if (!Mine(k)) continue;
                 bool behind = false;
                 if (k.boost <= 0f && k.body.grounded && k.speed > 19f)
                     foreach (var o in karts)
@@ -596,6 +608,7 @@ namespace GSG.Racing
 
         void Places()
         {
+            if (Online) { OnlinePlaces(); return; }
             foreach (var k in karts)
             {
                 if (k.finished) continue;

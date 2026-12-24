@@ -88,14 +88,14 @@ xvfb-run -a python3 scripts/unity-console-test/player.py unity/GoldenSchmidtUnit
 
 - **A14** prüft die Tastatur: allein mit beiden Hälften, zu zweit mit getrennten Hälften, gegen einen Controller, Esc, Übernahme eines getrennten Platzes und die angezeigten Tasten.
 
-Insgesamt 162 erfolgreiche Prüfungen im separaten .NET-Test, einschließlich der Rennspiele.
+Insgesamt 177 erfolgreiche Prüfungen im separaten .NET-Test, einschließlich der Rennspiele.
 
 ### Rennspiele
 
-- **Ablauf:** Beide beginnen mit der Streckenwahl: drei feste Strecken und eine Zufallsstrecke (Quadrat würfelt, Dreieck stellt die Nummer ein). Kart Adventure fragt danach nach „Allein gegen fünf Bots“ oder „Zu zweit“ (geteilter Bildschirm, vier Bots). Tricky Tracks startet direkt und fährt gegen die eigene Bestzeit. „Andere Strecke“ in Pause und Ergebnis behält Plätze und Modus. Menüs, Pause, Steuerungsseite, Ergebnis, Revanche und Rückweg nutzt der vorhandene Konsolenablauf (`ConsoleFlow`, `ConsoleView`); `ConsoleStart` reicht nur `RacePad`-Eingaben weiter.
+- **Ablauf:** Beide beginnen mit der Streckenwahl: links/rechts wählt eine feste Strecke oder die Zufallsstrecke (Quadrat würfelt, Dreieck stellt die Nummer ein), hoch/runter die Länge (alle, kurz, mittel, lang). R1 schaltet auf den Grand Prix um; dort wählt links/rechts drei oder fünf Rennen und Quadrat lost neu aus. Nach jedem Rennen stehen die Punkte im Ergebnis. Kart Adventure fragt danach nach „Allein gegen fünf Bots“ oder „Zu zweit“ (geteilter Bildschirm, vier Bots). Tricky Tracks startet direkt und fährt gegen die eigene Bestzeit. „Andere Strecke“ in Pause und Ergebnis behält Plätze und Modus. Menüs, Pause, Steuerungsseite, Ergebnis, Revanche und Rückweg nutzt der vorhandene Konsolenablauf (`ConsoleFlow`, `ConsoleView`); `ConsoleStart` reicht nur `RacePad`-Eingaben weiter.
 - **Figuren:** Vor dem Kart-Rennen dieselbe Figurenwahl wie in Golden Kombat. Allein wählt P1 nur die eigene Figur; ein Bot fährt mit einer der übrigen, nie mit The Hot Mili. Tricky Tracks fährt immer TheGoldenSchmidt.
 - **Tastatur:** Hoch ist Gas, runter die Bremse. Damit die Bremse kein Item nach hinten wirft, hat das eine eigene Taste (`KeyMap.ReadRace`).
-- **Geprüft:** Eingabe, Menüwege, Pause bei Verbindungsverlust und Neustart im .NET-Test. Im Editor bei 1920 × 1080 mit zwei virtuellen Gamepads: Menüs, Streckenwahl samt Zufallsstrecke, Einzelrennen, geteilter Bildschirm, Pause, Steuerung, Ergebnis, Revanche und „Andere Strecke“ sowie Fahrten in Tricky Tracks.
+- **Geprüft:** Eingabe, Menüwege, Pause bei Verbindungsverlust und Neustart im .NET-Test. Im Editor bei 1920 × 1080 mit zwei virtuellen Gamepads: Menüs, Streckenwahl samt Längen und Zufallsstrecke, Grand Prix mit Zwischenstand, Einzelrennen, geteilter Bildschirm, Pause, Steuerung, Ergebnis, Revanche und „Andere Strecke“ sowie Fahrten in Tricky Tracks.
 - **Prüf-Player:** `ConsoleCheck.cs` fährt Kart Adventure zu zweit mit Gamepads sowie beide Spiele allein mit der Tastatur an, prüft Pause und Steuerungsseite. Ganze Rennen bis zum Ergebnis von Hand prüfen.
 
 ### Offene Hardwaretests

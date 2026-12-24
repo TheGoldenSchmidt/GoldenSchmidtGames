@@ -117,6 +117,7 @@ namespace GSG.Racing
         {
             float share = Mathf.Clamp01(lag / KartSim.Dt), t = Time.time;
             foreach (var k in sim.karts) views[k.index].Draw(share, dt, sim.running && k.place == 1 && !k.finished && k.respawn <= 0f);
+            if (Online) foreach (var k in sim.karts) { bool there = !sim.Vanished(k); var g = views[k.index].car.gameObject; if (g.activeSelf != there) g.SetActive(there); }
             foreach (var v in views)
             {
                 bool near = false;

@@ -16,10 +16,10 @@ namespace GSG.Racing
         protected override string GameName => "Tricky Tracks";
         protected override string Kicker => "Zeitfahren";
         protected override int PlayerCount => 1;
-        protected override string Intro => "Das Auto gibt von selbst Gas. Links lenken, rechts driften: Tippe die Bremse in der Kurve kurz an und halte mit dem Lenken den Winkel.";
+        protected override string Intro => "Tippe in Kurven „Drift“ kurz an und lenke nach.";
 
         protected override RaceChoice Choice => RaceChoice.Tricky;
-        protected override (string, System.Action)? PauseExtra => ("Strecke wechseln", OtherTrack);
+        protected override (string, System.Action)? PauseExtra => Cup != null ? null : ("Strecke wechseln", OtherTrack);
         string BestKey => "gsg.tricky." + track.id + ".";
         float turned;
 
@@ -57,7 +57,7 @@ namespace GSG.Racing
         protected override void Setup()
         {
             LoadTrack();
-            pace = Choice.Pace();
+            pace = TrickyDriver.Lap(track);
             medals = new Medals(pace.result);
             run = new TrickyRun(track);
             LoadBest();
@@ -79,12 +79,13 @@ namespace GSG.Racing
         void BuildTouch()
         {
             hud.Root.AddToClassList("gsg-root--wide");
-            hud.AddRoundButton("neustart", Hud.Icon.Turn, () => { if (Playing) Again(); });
+            // In a Grand Prix and online every track is driven once.
+            if (Cup == null && !Online) hud.AddRoundButton("neustart", Hud.Icon.Turn, () => { if (Playing) Again(); });
             hud.AddRoundButton("checkpoint", Hud.Icon.Left, () => { if (Playing && waiting <= 0f) run.Respawn(); });
             hud.AddAction("brake", Hud.Icon.Dive, "Drift", Hud.Tone.Gold);
         }
 
-        protected override void OnBegin() { ResetRun(); }
+        protected override void OnBegin() { ResetRun(); if (Online) JoinRivals(); }
         protected override void OnPlay() { waiting = 0f; }
         protected override List<(Seat, string)> Ranking() => new() { (seats[0], RaceUi.Time(run.result, true)) };
 
@@ -108,9 +109,12 @@ namespace GSG.Racing
             Sfx.Play("tick");
         }
 
+        protected override bool ControlsVisible => !run.finished;
+
         /// <summary>„Neu starten“ in the pause menu needs no new title screen.</summary>
         protected override void Restart()
         {
+            if (Cup != null) { OtherTrack(); return; }
             Time.timeScale = 1f; Fx.Paused = false;
             Again();
         }
@@ -131,7 +135,8 @@ namespace GSG.Racing
             if (run == null) return;
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             if (OnTV) ReadPad();
-            if (Live && dt > 0f)
+            if (Online) { if (Playing && dt > 0f) AdvanceOnline(dt); }
+            else if (Live && dt > 0f)
             {
                 if (waiting > 0f)
                 {
@@ -142,7 +147,9 @@ namespace GSG.Racing
             }
             Draw(dt);
             TickHud(dt);
-            if (!run.finished || resultShown || !Live) return;
+            if (Online) DrawRivals(dt);
+            if (run.finished && Online) sinceFinish += dt;
+            if (!run.finished || resultShown || !Live || Online) return;
             sinceFinish += dt;
             if (sinceFinish > 2.2f) ShowResult();
         }
@@ -150,7 +157,7 @@ namespace GSG.Racing
         void ReadPad()
         {
             ref var p = ref console.Flow.Race[0];
-            if (p.restart) { p.restart = false; if (Live) Again(); }
+            if (p.restart) { p.restart = false; if (Live && Cup == null) Again(); }
             if (p.respawn) { p.respawn = false; if (Live && waiting <= 0f) run.Respawn(); }
         }
 
@@ -313,7 +320,7 @@ namespace GSG.Racing
         void DrawGhost()
         {
             float t = run.steps * TrickyRun.Dt / (TrickyRun.Dt * TrickyRun.GhostEvery); int i = (int)t;
-            bool on = !run.finished && waiting <= 0f && i + 1 < ghost.Count && run.steps > 10;
+            bool on = !Online && !run.finished && waiting <= 0f && i + 1 < ghost.Count && run.steps > 10;
             Vector3 at = Vector3.zero;
             if (on)
             {

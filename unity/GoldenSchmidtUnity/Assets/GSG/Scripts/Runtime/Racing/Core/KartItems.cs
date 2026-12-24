@@ -66,14 +66,19 @@ namespace GSG.Racing
                 case KartItem.Anvil:
                     var first = Leader();
                     if (first == k) foreach (var o in karts) if (o.place == 2) first = o;
-                    shots.Add(new Shot { id = ++ids, kind = KartItem.Anvil, owner = k.index, target = first.index, life = 2.2f, s = first.body.s, lat = first.body.lat, height = 22f });
+                    Fire(new Shot { id = ++ids, kind = KartItem.Anvil, owner = k.index, target = first.index, life = 2.2f, s = first.body.s, lat = first.body.lat, height = 22f });
                     break;
                 case KartItem.Armor: k.armor = 6f; break;
                 case KartItem.Shrink:
-                    foreach (var o in karts) if (o != k && !Shielded(o) && !o.finished) { o.shrink = 3.5f + 2.5f * (karts.Length - o.place) / karts.Length; Cancel(o); LoseCoins(o, 1); Tell(KartEvent.Shrunk, o, 0, k.index); }
+                    Shrink(k); Send(Shrinking, k);
                     break;
                 case KartItem.Dice: k.dice = 0.9f; k.pips = random.Range(1, 7); break;
             }
+        }
+
+        void Shrink(Kart by)
+        {
+            foreach (var o in karts) if (o != by && Mine(o) && !Shielded(o) && !o.finished) { o.shrink = 3.5f + 2.5f * (karts.Length - o.place) / karts.Length; Cancel(o); LoseCoins(o, 1); Tell(KartEvent.Shrunk, o, 0, by.index); }
         }
 
         /// <summary>Glückswürfel: one bad face, five good ones.</summary>
@@ -85,6 +90,7 @@ namespace GSG.Racing
             {
                 case 1: Spin(k, 1.0f, k.index); break;
                 case 2:
+                    if (Online) { int luck = random.Range(0, 100000), first = ids + 1; ids += 9; Rain(k, k.body.s, first, luck); Send(Shower, k, 0, -1, k.body.s, first, luck); break; }
                     for (int i = 0; i < 9; i++) rain.Add(new Shot { id = ++ids, s = track.Wrap(k.body.s + 14f + i * 4f), lat = random.Range(-4.5f, 4.5f), life = 9f, height = 9f + i });
                     break;
                 case 3: Boost(k, 2.4f, Kart.BoostSpeed + 2f); Tell(KartEvent.Boost, k); break;
@@ -98,7 +104,7 @@ namespace GSG.Racing
         void Swap(Kart k)
         {
             Kart other = null;
-            foreach (var o in karts) if (o.place == k.place - 1 && !o.finished && o.respawn <= 0f) other = o;
+            foreach (var o in karts) if (o.place == k.place - 1 && !o.finished && o.respawn <= 0f && !Vanished(o)) other = o;
             if (other == null || k.respawn > 0f || k.cannon > 0f || other.cannon > 0f || !k.body.grounded || !other.body.grounded || k.next != other.next || k.lap != other.lap)
             {
                 Boost(k, 1.6f, Kart.BoostSpeed); Tell(KartEvent.Boost, k);
@@ -107,7 +113,7 @@ namespace GSG.Racing
             float s = k.body.s, lat = k.body.lat, v = Math.Max(k.speed, 15f), v2 = Math.Max(other.speed, 15f), way = k.way;
             Cancel(k); Cancel(other);
             k.Place(track, other.body.s, other.body.lat); k.body.vel = k.fwd * v2; k.way = other.way;
-            other.Place(track, s, lat); other.body.vel = other.fwd * v; other.way = way;
+            if (Mine(other)) { other.Place(track, s, lat); other.body.vel = other.fwd * v; other.way = way; } else Send(Swapped, k, 0, other.index, s, lat, v, way);
             k.safe = other.safe = 1f;
             Tell(KartEvent.Swap, k, 0, other.index);
         }
@@ -124,10 +130,10 @@ namespace GSG.Racing
             };
             if (kind == KartItem.Tracker && !back)
                 foreach (var o in karts) if (o.place == k.place - 1) shot.target = o.index;
-            shots.Add(shot);
+            Fire(shot);
         }
 
-        void Drop(Kart k, float ahead) => shots.Add(new Shot { id = ++ids, kind = KartItem.Oil, owner = k.index, s = track.Wrap(k.body.s + ahead), lat = k.body.lat, life = 45f });
+        void Drop(Kart k, float ahead) => Fire(new Shot { id = ++ids, kind = KartItem.Oil, owner = k.index, s = track.Wrap(k.body.s + ahead), lat = k.body.lat, life = 45f });
 
         public static bool Shielded(Kart k) => k.armor > 0f || k.cannon > 0f || k.safe > 0f || k.respawn > 0f || k.squash > 0f;
 
@@ -156,8 +162,8 @@ namespace GSG.Racing
                 c.height = Math.Max(0f, c.height - 14f * Dt); c.life -= Dt;
                 foreach (var k in karts)
                 {
-                    if (c.gone || c.height > 1.5f || k.respawn > 0f || MathF.Abs(track.Ahead(k.body.s, c.s)) > 1.4f || MathF.Abs(k.body.lat - c.lat) > 1.5f) continue;
-                    c.gone = true; Coin(k, -1);
+                    if (c.gone || c.height > 1.5f || !Mine(k) || k.respawn > 0f || MathF.Abs(track.Ahead(k.body.s, c.s)) > 1.4f || MathF.Abs(k.body.lat - c.lat) > 1.5f) continue;
+                    c.gone = true; Take(c, k); Coin(k, -1);
                 }
                 if (c.gone || c.life <= 0f) rain.RemoveAt(i);
             }
@@ -182,7 +188,7 @@ namespace GSG.Racing
             a.pos = track.Point(a.s, a.lat, a.height);
             if (a.life > 0f) return;
             a.gone = true;
-            foreach (var o in karts) if (o.index != a.owner && MathF.Abs(track.Ahead(o.body.s, a.s)) < 3.2f && MathF.Abs(o.body.lat - a.lat) < 3f) Flatten(o);
+            foreach (var o in karts) if (o.index != a.owner && Mine(o) && MathF.Abs(track.Ahead(o.body.s, a.s)) < 3.2f && MathF.Abs(o.body.lat - a.lat) < 3f) Flatten(o);
             Tell(KartEvent.Hit, k, (int)KartItem.Anvil, a.owner);
         }
 
@@ -210,9 +216,9 @@ namespace GSG.Racing
             else a.pos = track.Point(a.s, a.lat, 0.04f);
             foreach (var k in karts)
             {
-                if (k.respawn > 0f || k.cannon > 0f || k.body.height > 1.6f || (k.index == a.owner && (a.kind == KartItem.Tracker || (a.kind == KartItem.Nugget && a.life > 5.6f) || (a.kind == KartItem.Oil && a.life > 43.8f)))) continue;
+                if (!Mine(k) || k.respawn > 0f || k.cannon > 0f || k.body.height > 1.6f || (k.index == a.owner && (a.kind == KartItem.Tracker || (a.kind == KartItem.Nugget && a.life > 5.6f) || (a.kind == KartItem.Oil && a.life > 43.8f)))) continue;
                 if (MathF.Abs(track.Ahead(k.body.s, a.s)) > 1.25f || MathF.Abs(k.body.lat - a.lat) > (a.kind == KartItem.Oil ? 1.5f : 1.25f)) continue;
-                a.gone = true;
+                a.gone = true; Take(a, k);
                 Tell(KartEvent.Hit, k, (int)a.kind, a.owner);
                 Spin(k, a.kind == KartItem.Oil ? 0.95f : 1.15f, a.owner);
                 return;
