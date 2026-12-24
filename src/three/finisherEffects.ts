@@ -5,7 +5,7 @@ import { find, place } from "./fatality";
 import { crater, ease, randomFrom } from "./impactEffects";
 import { W, coins, crownPlate, cut, dice, gather, painter, trail } from "./specialEffectsBase";
 import { GOLD, GOLD_DEEP, GOLD_LIGHT, GOLD_WARM, SHADOW, SHADOW_MID, UP, VIOLET, VIOLET_LIGHT, beamTexture, bits, clamp, flash, glow, gold, hand, lerp, shock, smoke, smooth, swirlTexture, tube, wayOf, type Double, type Own, type Part, type Stage } from "./specialParts";
-import { MAW, STATUE } from "./specialScene";
+import { MAW, STATUE } from "./finishScene";
 
 /**
  * Effects of what ends a fight in Golden Kombat: the supers Goldene Faust and Tausend Schatten, the fatalities Goldene
@@ -186,13 +186,12 @@ export function statueFinish(stage: Stage): Part[] {
     });
     own.keep({ dispose() { for (const skin of skins) skin.removeFromParent(); } });
   }
-  values.uFrom.value.set(0, 0, z);
   const light = own.keep(beamTexture()), shaft = [[.62, 5.2, .75], [.34, 5.4, 1]].map(([r, high, cover]) => { const made = own.keep(new T.MeshBasicMaterial({ map: light, color: r < .5 ? GOLD_LIGHT : GOLD, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false })), mesh = new T.Mesh(own.keep(new T.CylinderGeometry(r, r, high, 32, 1, true)), made); mesh.position.copy(at(high / 2)); object.add(mesh); return { mesh, made, cover }; });
   const hoop = new T.Group(); object.add(hoop); for (const [r, thick] of [[.56, .040], [.70, .016]]) { const ring = new T.Mesh(own.keep(new T.TorusGeometry(r, thick, 10, 56)), metal); ring.rotation.x = Math.PI / 2; ring.castShadow = true; hoop.add(ring); }
   const teeth = own.keep(new T.OctahedronGeometry(.045, 0)); for (let i = 0; i < 12; i++) { const a = i / 12 * TURN, gem = new T.Mesh(teeth, metal); gem.position.set(Math.cos(a) * .63, .02, Math.sin(a) * .63); hoop.add(gem); }
   const height = (t: number) => .04 + 1.98 * smooth(t, start + STATUE.rise[0], start + STATUE.rise[1]), wide = W(1, 0), deep = W(0, 0, 1), motes = dice(403, 26, 3), p = new T.Vector3();
   const parts: Part[] = [t => {
-    values.uTop.value = t < start + STATUE.rise[0] ? -1 : t >= start + STATUE.rise[1] ? 9 : height(t); values.uCrack.value = calm ? 0 : smooth(t, crack, end);
+    object.localToWorld(values.uFrom.value.set(0, 0, z)); values.uTop.value = t < start + STATUE.rise[0] ? -1 : t >= start + STATUE.rise[1] ? 9 : height(t); values.uCrack.value = calm ? 0 : smooth(t, crack, end);
     look.emissiveIntensity = .30 + .5 * (1 - smooth(Math.abs(t - still), 0, .25)) + .9 * smooth(t, end - .25, end);
     const on = smooth(t, start, start + .3) * (1 - smooth(t, start + 1.2, start + STATUE.light[1])); for (const s of shaft) { s.mesh.visible = on > .01; s.made.opacity = on * s.cover * .8; s.mesh.scale.set(.7 + .3 * on, 1, .7 + .3 * on); if (!calm) s.mesh.rotation.y = t * (s.cover === 1 ? .9 : -.6); }
     const u = (t - start - STATUE.rise[0]) / (STATUE.rise[1] - STATUE.rise[0]); hoop.visible = u > 0 && u < 1.06; if (hoop.visible) { hoop.position.copy(at(height(t))); const k = Math.min(1, u * 9) * (1 - smooth(u, 1, 1.06)); hoop.scale.setScalar(Math.max(.01, k * (1.7 - .7 * Math.min(1, u * 9)))); if (!calm) hoop.rotation.y = t * 3.2; }
@@ -214,7 +213,7 @@ export function statueFinish(stage: Stage): Part[] {
 /** Schattenschlund: the floor opens into a dark whirl with fangs, arms of shadow wind around the loser and pull them down, it snaps shut. */
 export function shadowMaw(stage: Stage): Part[] {
   const { own, object, scene, calm } = stage, start = scene.cast, z = scene.foe!.at, shut = scene.end, closed = start + MAW.shut[1], SIZE = 1.15, FLAT = .72, near = new T.Vector3(), ahead = (side: "L" | "R") => place(hand(stage.figure, side), near).z;
-  stage.sample(start + .5); const palm = wayOf(stage, hand(stage.figure, ahead("L") > ahead("R") ? "L" : "R"), 0, scene.length);
+  stage.sample(start + .5); const front = hand(stage.figure, ahead("L") > ahead("R") ? "L" : "R"), palm = stage.live ? (_: number, out: T.Vector3) => object.worldToLocal(place(front, out)) : wayOf(stage, front, 0, scene.length);
   const open = (t: number) => (calm ? Number(t >= start) : ease((t - start) / (MAW.open[1] - MAW.open[0]))) * (1 - smooth(t, shut, closed)), pool = new T.Group(); pool.position.set(0, .012, z); object.add(pool);
   const flat = (r: number, look: T.Material, y: number, inner = 0) => { const mesh = new T.Mesh(own.keep(inner ? new T.RingGeometry(inner, r, 56) : new T.CircleGeometry(r, 56)), look); mesh.rotation.x = -Math.PI / 2; mesh.position.y = y; pool.add(mesh); return mesh; };
   flat(1, own.keep(new T.MeshBasicMaterial({ color: 0x07020f, toneMapped: false })), 0);

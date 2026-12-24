@@ -30,8 +30,9 @@ Arena, Geschosse und HUD zeichnet der Canvas (`goldenKombat.tsx`), dazwischen li
 - **Bewegungen:** `kombatMotion.ts` setzt jede Aktion auf einen Clip und legt dessen Kontaktbild in das Trefferfenster. Figuren mit Quaternius- oder Max-Skelett nutzen die Kampfpakete, The Hot Mili ihr eigenes.
 - **Deckung:** Wer blockt, hebt einen Schild seiner Fraktion (`kombatShield.ts`): Garde Kronenschild, Klan gekreuzte Sicheln, Flammenteufel eine glühende Felsplatte. Er öffnet in 0,1 s, sitzt geduckt tiefer und ruckt bei einem Treffer zurück. Der Goldschild der Garde zeigt ihn größer.
 - **Ultis:** Den Ablauf beider Körper legt `kombatUlti.ts` fest, Requisiten und Effekte `ultiEffects.ts`, Himmel, Blitz und Namenszug `goldenKombat.tsx`. Alles hängt nur von der Zeit seit dem ersten Treffer ab; ein Wiederbeitritt steigt mitten in die Szene ein.
-- **Feuer und Gas** der Flammenteufel kommen aus `miliFight.ts`, die Fatalities mit zwei Körpern aus `kombatFinish.ts`.
-- **Kein Ruckeln:** Vor dem Kampf entstehen alle Teile nacheinander, die Shader kompilieren vorab und jeder Moment der Ultis wird einmal unsichtbar gezeichnet.
+- **Feuer und Gas** der Flammenteufel kommen aus `miliFight.ts`.
+- **Fatalities** baut `kombatFinish.ts`. *Nägel mit Köpfen* und *Brennender Luftkuss* spielen beide Körper gemeinsam in einem eigenen Bezugssystem. Bei *Goldener Statue* und *Schattenschlund* bleiben beide in der Kampfansicht, darum liegen die Effekte der [Vorschau](kampfanimationen-pilot.md#effekte-der-spezialangriffe) (`finisherEffects.ts`) am Platz des Verlierers. Ablauf und Zeiten stehen für Spiel und Vorschau in `finishScene.ts`. Die gezeichneten Fassungen in `goldenKombat.tsx` gelten nur ohne WebGL.
+- **Kein Ruckeln:** Vor dem Kampf entstehen alle Teile nacheinander, die Shader kompilieren vorab und jeder Moment der Ultis und der beiden Fatalities um den Verlierer wird einmal unsichtbar gezeichnet.
 - **Reduzierte Bewegung:** ruhige Kamera, keine Blitze, weniger Partikel, dieselben Treffer und Zeiten.
 
 ## Bewegungsbedarf und Bestand

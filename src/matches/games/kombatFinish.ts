@@ -1,10 +1,12 @@
 import * as T from "three";
 import nail from "../../figures/combatPilot4.json";
 import mili from "../../figures/combatPilotMili.json";
-import type { FatalityId } from "../../../shared/matches/goldenKombat";
+import { GK, type FatalityId } from "../../../shared/matches/goldenKombat";
 import { createFatality, type PairSpec } from "../../three/fatality";
 import { createFireKiss } from "../../three/fireKiss";
-import type { Effect } from "../../three/impactEffects";
+import { shadowMaw, statueFinish } from "../../three/finisherEffects";
+import { FINISHERS, isStaged, stiffens, type StagedFatality } from "../../three/finishScene";
+import { owner, type Effect } from "../../three/impactEffects";
 import type { BurnSpec } from "../../three/miliScene";
 import { pairFit } from "../../three/pairFit";
 import type { FigureId } from "../../three/riggedFigure";
@@ -64,5 +66,40 @@ export function createFinish(id: FatalityId, parent: T.Object3D, winner: FinishA
     },
     rest() { live.update(0); scene.visible = false; },
     dispose() { live.dispose(); scene.removeFromParent(); lights.forEach(l => l.dispose()); }
+  };
+}
+
+/**
+ * Goldene Statue and Schattenschlund: both figures play on as in the fight (kombatWorld.ts), these are only the effects
+ * around them, the same as in the pilot's preview. Laid out with the winner at the origin looking along +Z and the camera
+ * on the -X side, set down at the loser's place, wherever the winner stands.
+ */
+export interface StagedFinish {
+  place(loserX: number, face: 1 | -1): void;
+  /** `t`: seconds of the scene, `camera` in the world; after both figures are posed. */
+  update(t: number, camera: T.Vector3): void;
+  /** Shows the next moment that brings something new on screen, to be drawn once before the fight; false when all were. */
+  warm(camera: T.Vector3): boolean;
+  rest(): void; dispose(): void;
+}
+export function createStagedFinish(id: FatalityId, parent: T.Object3D, winner: FinishActor, loser: FinishActor, calm: boolean): StagedFinish | undefined {
+  if (!isStaged(id) || !winner.has(FINISHERS[id].clip)) return undefined;
+  const { at, hit, end, clip, takes } = FINISHERS[id], own = owner(), frame = new T.Group(), eye = new T.Vector3(); frame.name = `Fatality ${id}`; parent.add(frame);
+  const sample = (t: number) => {
+    winner.group.position.set(0, 0, 0); winner.group.rotation.set(0, 0, 0); loser.group.position.set(0, 0, at); loser.group.rotation.set(0, Math.PI, 0);
+    winner.show(clip, Math.min(.9999, t / takes)); loser.show("dizzy", stiffens(t)); winner.group.updateMatrixWorld(true); loser.group.updateMatrixWorld(true);
+  };
+  const make: Record<StagedFatality, typeof statueFinish> = { statue: statueFinish, schlund: shadowMaw };
+  const parts = make[id]({ own, object: frame, calm, figure: winner.group, foe: loser.group, live: true, sample, scene: { cast: 0, hit, end, length: GK.fatalityMs / 1000, from: 0, to: at, foe: { at, way: () => [0, 0], clips: [] } } });
+  // The gold on the loser hangs on the figure, not on the frame.
+  const skins: T.Object3D[] = []; loser.group.traverse(o => { if (o.userData.gilding && o.visible) skins.push(o); });
+  const show = (on: boolean) => { frame.visible = on; for (const s of skins) s.visible = on; };
+  const update = (t: number, camera: T.Vector3) => { show(true); frame.worldToLocal(eye.copy(camera)); for (const part of parts) part(t, eye); frame.updateMatrixWorld(true); };
+  const waiting = [.6, hit + .3, end - .1, end + .15]; show(false);
+  return {
+    update, rest() { show(false); },
+    place(x, face) { frame.position.set(x - face * at, 0, 0); frame.rotation.y = face * Math.PI / 2; frame.scale.x = face; frame.updateMatrixWorld(true); },
+    warm(camera) { const t = waiting.shift(); if (t !== undefined) update(t, camera); return t !== undefined; },
+    dispose() { frame.removeFromParent(); own.dispose(); }
   };
 }

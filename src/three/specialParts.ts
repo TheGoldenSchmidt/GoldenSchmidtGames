@@ -12,7 +12,7 @@ export type Part = (t: number, eye?: T.Vector3) => void;
 /** A second body of the attacker that plays the same scene: `pose` shows it at a time of the timeline. */
 export interface Double { group: T.Object3D; pose: (t: number) => void; dispose: () => void }
 /** Who plays: the attacker (hands and feet are read from it), its doubles, the opponent if one is shown, and the pose the golden guardian stands in. */
-export interface Actors { figure: T.Object3D; double?: () => Double; foe?: T.Object3D; guard?: T.AnimationClip }
+export interface Actors { figure: T.Object3D; double?: () => Double; foe?: T.Object3D; guard?: T.AnimationClip; /** The figure stands in its pose, wherever the fight left it, when the effect moves. */ live?: boolean }
 /** Everything one special needs to draw itself; `sample` poses the figures at a time and updates their matrices. */
 export interface Stage extends Actors { own: Own; object: T.Group; scene: SpecialScene; sample: (t: number) => void; calm: boolean }
 
