@@ -292,7 +292,9 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
     if (!entry || (!codex && shown === "alt")) return [];
     return Object.entries(entry.markers).flatMap(([kind, m]) => list(m).map(x => ({ t: x.ms / 1000, kind, label: MARKERS[kind] ?? kind })));
   }, [entry, combo, pair, scene, shown, codex]);
-  const near = ticks.find(k => Math.abs(k.t - t) <= .5 / FPS + 1e-6);
+  const frames = Math.floor(length * FPS + 1e-6), frameNow = Math.min(frames, Math.round(t * FPS));
+  // By frame, like the slider: marks are whole milliseconds and lie a hair beside their frame.
+  const near = ticks.find(k => Math.min(frames, Math.round(k.t * FPS)) === frameNow);
   const phaseName = (() => {
     if (!entry || (!codex && shown === "alt")) return near?.label;
     if (near) return near.label;
@@ -337,7 +339,6 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
   };
 
   const title = combo?.name ?? pair?.name ?? entry?.name ?? "";
-  const frames = Math.floor(length * FPS + 1e-6), frameNow = Math.min(frames, Math.round(t * FPS));
   const categories = CATEGORIES.map(name => ({ name, entries: ENTRIES.filter(e => e.category === name) })).filter(c => c.entries.length);
   const sequences = tier !== 1;
   const chooseTier = (next: PilotTier) => {
