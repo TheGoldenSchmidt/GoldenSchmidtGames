@@ -29,7 +29,7 @@ async function driving(page: Page) {
 }
 const heard = (page: Page, type: string) => unity(page).evaluate(name => (window as unknown as { heard: Record<string, number> }).heard[name] ?? 0, type);
 
-async function table(page: Page, guest: Page, game: "kart" | "tricky-tracks", options: Record<string, string>) {
+async function table(page: Page, guest: Page, game: "kart" | "tricky-tracks", options: Record<string, string>, shot: string) {
   await listen(page); await listen(guest);
   await enterRoom(page, "Anna");
   await selectLobbyGame(page, game);
@@ -37,6 +37,8 @@ async function table(page: Page, guest: Page, game: "kart" | "tricky-tracks", op
     const select = page.getByRole("combobox", { name, exact: true });
     await select.selectOption(value); await expect(select).toHaveValue(value);
   }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: shot, fullPage: true });
   await enterRoom(guest, "Ben", await page.locator(".room-code strong").innerText());
   for (const [name, value] of Object.entries(options)) {
     await expect(guest.getByRole("combobox", { name, exact: true })).toBeDisabled();
@@ -51,7 +53,7 @@ test("Kart Adventure auf zwei Handys: gemeinsamer Start, gegenseitige Meldungen,
   const errors: string[] = [], context = await browser.newContext({ viewport: { width: 740, height: 360 }, isMobile: true, hasTouch: true }), guest = await context.newPage();
   for (const device of [page, guest]) device.on("pageerror", error => errors.push(error.message));
   try {
-    await table(page, guest, "kart", { Rennen: "3", "Länge": "kurz", Strecken: "fest", Bots: "ja" });
+    await table(page, guest, "kart", { Rennen: "3", "Länge": "kurz", Strecken: "fest", Bots: "ja" }, info.outputPath("lobby.png"));
     for (const device of [page, guest]) {
       await expect(device.getByText("Rennen 1 von 3", { exact: true })).toBeVisible();
       await expect(device.getByRole("list", { name: "Strecken des Grand Prix" }).getByRole("listitem")).toHaveCount(3);
@@ -81,7 +83,7 @@ test("Tricky Tracks auf zwei Handys: Zielstand, Zwischenstand, Grand Prix beende
   // Ganze Rennen dauern in der Softwaregrafik zu lange: Der Test meldet die Zielzeit wie der Unity-Build.
   const goal = (device: Page, seat: number, time: number) => unity(device).evaluate(payload => window.parent.postMessage({ source: "gsg-unity", payload }, location.origin), { type: "race-goal", seat, time });
   try {
-    await table(page, guest, "tricky-tracks", { Rennen: "3", "Länge": "kurz", Strecken: "gemischt" });
+    await table(page, guest, "tricky-tracks", { Rennen: "3", "Länge": "kurz", Strecken: "gemischt" }, info.outputPath("lobby.png"));
     for (const device of [page, guest]) await driving(device);
     await page.waitForTimeout(20_000);
     await goal(page, 0, 13);

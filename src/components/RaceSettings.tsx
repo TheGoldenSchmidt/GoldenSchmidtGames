@@ -29,8 +29,8 @@ export function RaceSettings({ kind, value = RACE_DEFAULTS, disabled, onChange }
     {kind === "kart" && <label>
       <span>Bots</span>
       <select value={value.bots ? "ja" : "nein"} disabled={disabled} onChange={event => onChange({ bots: event.target.value === "ja" })}>
-        <option value="ja">Feld auf sechs auffüllen</option>
-        <option value="nein">Nur wir</option>
+        <option value="ja">Bis sechs Karts</option>
+        <option value="nein">Ohne Bots</option>
       </select>
     </label>}
     {value.pool === "fest" && fixed < value.races && <p className="iw-note race-settings__note">In dieser Länge gibt es {fixed === 1 ? "nur eine feste Strecke" : `nur ${fixed} feste Strecken`}. Den Rest füllen Zufallsstrecken auf.</p>}
