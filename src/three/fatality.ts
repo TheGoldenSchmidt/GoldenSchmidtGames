@@ -23,8 +23,8 @@ const BLOOD: Fluid = { color: 0xa30d14 };
 const FLUIDS: Partial<Record<FigureId, Fluid>> = { lab_kroesus: { color: 0xff7a10, glow: 0xff4a00 }, rig_bolt: { color: 0x14161c }, rig_glubschi: { color: 0x59c83a, glow: 0x123d08 } };
 export const fluidOf = (id: FigureId) => FLUIDS[id] ?? BLOOD;
 
-const place = (o: T.Object3D | undefined, out: T.Vector3) => o ? out.setFromMatrixPosition(o.matrixWorld) : out;
-const find = (o: T.Object3D, ...names: string[]) => names.map(n => o.getObjectByName(n)).find(Boolean);
+export const place = (o: T.Object3D | undefined, out: T.Vector3) => o ? out.setFromMatrixPosition(o.matrixWorld) : out;
+export const find = (o: T.Object3D, ...names: string[]) => names.map(n => o.getObjectByName(n)).find(Boolean);
 
 /** `sample` poses both figures at a timeline position (s) and updates their world matrices. `towards`: where the trophy looks (the camera's side). */
 export function createFatality(scene: T.Object3D, attacker: T.Object3D, victim: { group: T.Object3D; id: FigureId }, spec: PairSpec, sample: (t: number) => void, calm: boolean): Effect | undefined {

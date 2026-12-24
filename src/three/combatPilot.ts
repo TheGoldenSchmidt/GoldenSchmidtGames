@@ -6,6 +6,8 @@ import { solveTrack, type Body, type SolvedTrack } from "./bodySolver";
 import { comboSpacing, type Hit, type Limb, type Spacing } from "./bodyContact";
 import { createFatality, createSlam, type PairSpec } from "./fatality";
 import type { Effect } from "./impactEffects";
+import { createSpecial } from "./specialEffects";
+import type { SpecialId, SpecialScene } from "./specialScene";
 import { gripAim, pairAim, pairFit, type PairContact } from "./pairFit";
 
 /**
@@ -33,6 +35,8 @@ export interface PilotFigure {
   z?: number; facing?: 1 | -1;
   /** Way of the figure per frame of 1/30 s: along its facing and up (m), added to its place (jumps, sinking into the ground). */
   path?: readonly (readonly number[])[];
+  /** Not to be seen between these times (s). */
+  hidden?: readonly [number, number];
   /** Viewport: with `split`, pane 0 shows the old clip and pane 1 the new one. */
   pane?: 0 | 1;
 }
@@ -49,8 +53,8 @@ export interface PilotScene {
   spacing?: { attacker: number; target: number; hits: Hit[] };
   /** Height the camera keeps in view (m), or its course as [time (s), height]; default is a standing figure. */
   top?: number | [number, number][];
-  /** Ground breaking, drops and the like: `pair` for a fatality of figures 0 and 1, `slam` for a blow into the ground at that time (s); `grip` for a throw: hands and arms hold each other. */
-  effects?: { pair: PairSpec } | { slam: number } | { grip: GripSpec };
+  /** Ground breaking, drops and the like: `pair` for a fatality of figures 0 and 1, `slam` for a blow into the ground at that time (s); `grip` for a throw: hands and arms hold each other; `special` for a special attack of figure `of`, `guard` is the pose of the golden guardian. */
+  effects?: { pair: PairSpec } | { slam: number } | { grip: GripSpec } | { special: { id: SpecialId; scene: SpecialScene; of: number; guard?: T.AnimationClip } };
 }
 /** A throw of figures 0 and 1 (src/figures/combatPilot5.json): the victim's clip starts with the grip at `from`, the hands let go at `release` (ms). */
 export interface GripSpec { id: string; name: string; attacker: string; victim: string; distance: number; from: number; release: number }
@@ -231,8 +235,9 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       const d = f.clip.duration, own = t * (f.rate ?? 1);
       const local = f.loop ? own % d : Math.min(own, d), group = entry.figure.group;
       if (f.path) {
-        const up = at(f.path, local, 1);
-        group.position.set(0, up < 0 ? up * sink : up, (f.z ?? 0) + (f.facing ?? 1) * at(f.path, local, 0) + (i === 0 && fit ? fit(t) : 0));
+        // The way goes on where the clip already holds its last pose.
+        const way = f.loop ? local : t, up = at(f.path, way, 1);
+        group.position.set(0, up < 0 ? up * sink : up, (f.z ?? 0) + (f.facing ?? 1) * at(f.path, way, 0) + (i === 0 && fit ? fit(t) : 0));
       }
       entry.figure.pose(dt, Math.min(local, d - 1e-4) / d);
       if (spacing && i === scene!.spacing!.target) group.position.z = spacing.target(t) + (fit ? fit(t) : 0);
@@ -259,6 +264,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     const of = (i: number) => figures.get(keyOf(next.figures[i]))?.figure.group, sample = (t: number) => { pose(t); kit.scene.updateMatrixWorld(true); };
     if (!next.effects) return;
     if ("slam" in next.effects) { const own = of(next.figures.length - 1); if (own && read().effects) effect = createSlam(kit.scene, own, next.effects.slam, sample, calm); return; }
+    if ("special" in next.effects) { const { id, scene: plan, of: i, guard } = next.effects.special, own = of(i); if (own && read().effects) effect = createSpecial(kit.scene, id, plan, own, sample, calm, guard); return; }
     if ("grip" in next.effects) {
       const { from, release } = next.effects.grip, [a, b] = [0, 1].map(i => figures.get(keyOf(next.figures[i]))?.body);
       if (a && b) {
@@ -315,11 +321,13 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     const panes = layout === "single" ? [{ x: 0, y: 0, w: width, h: height, pane: -1 }]
       : layout === "rows" ? [{ x: 0, y: 0, w: width, h: height / 2, pane: 0 }, { x: 0, y: height / 2, w: width, h: height / 2, pane: 1 }]
       : [{ x: 0, y: 0, w: width / 2, h: height, pane: 0 }, { x: width / 2, y: 0, w: width / 2, h: height, pane: 1 }];
-    const renderer = kit.renderer;
+    const renderer = kit.renderer, away = new Set(scene?.figures.filter(f => f.hidden && time >= f.hidden[0] && time < f.hidden[1]).map(keyOf));
     renderer.setScissorTest(layout !== "single");
     for (const p of panes) {
       if (!p.w || !p.h) continue;
-      for (const [key, entry] of figures) entry.figure.group.visible = p.pane < 0 || key.startsWith(`${p.pane}/`);
+      for (const [key, entry] of figures) entry.figure.group.visible = (p.pane < 0 || key.startsWith(`${p.pane}/`)) && !away.has(key);
+      // In comparison only the new clip has its effects.
+      if (effect && p.pane >= 0) effect.object.visible = p.pane === 1;
       // WebGL counts viewport rows from the bottom.
       const bottom = height - p.y - p.h;
       renderer.setViewport(p.x, bottom, p.w, p.h); renderer.setScissor(p.x, bottom, p.w, p.h);
@@ -380,6 +388,8 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       }
       host.dataset.figures = next.figures.map(f => `${f.id}:${f.clip.name}`).join(" ");
       if (spacing) host.dataset.spacing = spacing.hits.map(h => (h.target - h.attacker).toFixed(3)).join(" "); else delete host.dataset.spacing;
+      const live = effect as Effect | undefined;
+      if (live) host.dataset.effect = live.object.name || "an"; else delete host.dataset.effect;
       pose(); report(true);
     },
     /** Jumps to `t` seconds of the timeline (scrubbing, single frames, restart). */
@@ -392,7 +402,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       cancelAnimationFrame(frame); effect?.dispose();
       for (const entry of figures.values()) entry.figure.dispose();
       figures.clear(); kit.dispose();
-      for (const name of ["figures", "layout", "spacing"]) delete host.dataset[name];
+      for (const name of ["figures", "layout", "spacing", "effect"]) delete host.dataset[name];
     }
   };
 }
