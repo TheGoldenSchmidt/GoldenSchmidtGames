@@ -22,7 +22,7 @@ import { RichsUniverseScreen } from "./richs-universe/RichsUniverseScreen";
 import { playMenuClick, setSoundEnabled } from "./matches/sfx";
 import { GameIntro } from "./components/GameIntro";
 import {savedCharacter,type CharacterId} from "../shared/characters";
-import type { UnityGameId } from "./unityGames";
+import { isReleasedUnityGame, type UnityGameId } from "./unityGames";
 import { useBackStep } from "./lib/backNavigation";
 import { useWakeLock } from "./lib/wakeLock";
 import { LeaveGameDialog } from "./components/LeaveGameDialog";
@@ -378,13 +378,15 @@ export default function App() {
       {view === "practice-world" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Proberaum wird geladen …</p>}><PracticeWorldScreen characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "fight-training" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Kampftraining wird geladen …</p>}><FightTrainingScreen playerId={profile.id} name={displayName(profile)} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "figure-gallery" && canDevelop(account?.role) && <Suspense fallback={<p className="iw-note" role="status">Figurengalerie wird geladen …</p>}><FigureGalleryScreen admin={account?.role==="admin"} onBack={()=>setView("home")}/></Suspense>}
-      {view === "unity" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Unity-Test wird geladen …</p>}><UnityGameScreen game={unityGame} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
+      {view === "unity" && (isReleasedUnityGame(unityGame) || canDevelop(account?.role)) && <Suspense fallback={<p role="status">Spiel wird geladen …</p>}><UnityGameScreen game={unityGame} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "local-setup" && (
         <LocalSetupScreen
           section={localSection}
           onSection={setLocalSection}
           onPractice={canDevelop(account?.role) ? openPractice : undefined}
           onFightTraining={canDevelop(account?.role) ? () => setView("fight-training") : undefined}
+          online={online}
+          onRace={id => { setUnityGame(id); setView("unity"); }}
           onUnity={canDevelop(account?.role) ? id => { setUnityGame(id); setView("unity"); } : undefined}
           onUnityRollItUp={canDevelop(account?.role) ? () => { setUnityBoard(true); setTestGameId("roll-it-up"); setView("test"); } : undefined}
           onTest={gameId => { setUnityBoard(false); setTestGameId(gameId); setView("test"); }}

@@ -9,8 +9,12 @@ export function playerRange(game: GameDefinition) {
 export function GameCardFace({ game, players }: { game: GameDefinition; players?: string }) {
   const kind = { durak: "Karten", qwixx: "Würfel", kribbeln: "Würfel", "reihen-spiel": "Taktik", "fuenf-wege": "Taktik", party: "Brettspiel",
     "roll-it-up": "Brettspiel", "free-minigame": "Minispiel", goldenschmidt: "Wettbewerb", schulterkampf: "Kampf", "golden-kombat": "Kampf", quiz: "Quiz", binokel: "Karten" }[game.id];
+  return <CardFace art={game.id} name={game.name} meta={`${players ?? playerRange(game)} · ${kind}`}/>;
+}
+
+export function CardFace({ art, name, meta }: { art: string; name: string; meta: string }) {
   return <>
-    <span className={`game-art game-art--${game.id}`} aria-hidden="true"/>
-    <span className="game-shelf__caption"><strong>{game.name}</strong><small>{players ?? playerRange(game)} · {kind}</small></span>
+    <span className={`game-art game-art--${art}`} aria-hidden="true"/>
+    <span className="game-shelf__caption"><strong>{name}</strong><small>{meta}</small></span>
   </>;
 }

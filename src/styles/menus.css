@@ -151,6 +151,8 @@
 .game-art--schulterkampf { background-image:url("../assets/expedition/schulterkampf.webp"); background-size:cover; background-position:50% 50%; }
 /* Golden Kombat: a frame from its own canvas view (Goldene Garde vs. Schattenklan). */
 .game-art--golden-kombat { background-image:url("../assets/expedition/golden-kombat.webp"); background-size:cover; background-position:50% 50%; }
+.game-art--kart { background-image:url("../assets/expedition/kart-adventure.webp"); background-size:cover; background-position:50% 50%; }
+.game-art--trickytracks { background-image:url("../assets/expedition/tricky-tracks.webp"); background-size:cover; background-position:50% 50%; }
 .game-art--roll-it-up { background-position:0 0; }
 .game-art--party { background-position:100% 0; }
 .game-art--free-minigame { background-position:0 100%; }
@@ -212,6 +214,7 @@
 .iw-menu .room .lobby-config label > span,.iw-menu .room .ready-mark:not(.is-ready),.iw-menu .room .room-code small { color:#ead7bd; }
 /* Card selection and rules are independent touch targets. */
 .game-tile { position:relative; display:grid; min-width:0; }
+.local-setup .game-tile > button:disabled { cursor:default; filter:grayscale(.7) brightness(.72); }
 .game-shelf .game-help { position:absolute; top:0; left:0; width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:0; background:none; box-shadow:none; }
 .game-help span { display:grid; place-items:center; width:24px; height:24px; border:1px solid #e8bd77; border-radius:50%; background:#262136ed; color:#ffe0a7; font:600 .9rem var(--iw-font-ui); }
 .game-rules { width:min(90vw,400px); padding:22px; margin:auto; color:#fff2d9; border:1px solid #c79f67; border-radius:14px; background:linear-gradient(145deg,#393044,#221e31); box-shadow:0 12px 48px #10101dc9; }

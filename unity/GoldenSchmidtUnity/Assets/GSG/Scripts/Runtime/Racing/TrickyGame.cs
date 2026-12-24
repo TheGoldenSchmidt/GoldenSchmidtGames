@@ -14,7 +14,7 @@ namespace GSG.Racing
     public partial class TrickyGame : RaceGame
     {
         protected override string GameName => "Tricky Tracks";
-        protected override string Kicker => "Unity-Test · Zeitfahren";
+        protected override string Kicker => "Zeitfahren";
         protected override int PlayerCount => 1;
         protected override string Intro => "Das Auto gibt von selbst Gas. Links lenken, rechts driften: Tippe die Bremse in der Kurve kurz an und halte mit dem Lenken den Winkel.";
 

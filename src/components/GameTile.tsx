@@ -1,6 +1,7 @@
-import { useId, useRef } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import type { GameDefinition } from "../../shared/types";
-import { GameCardFace, playerRange } from "./GameCardFace";
+import type { RELEASED_UNITY_GAMES } from "../unityGames";
+import { CardFace, GameCardFace, playerRange } from "./GameCardFace";
 
 const rules: Record<GameDefinition["id"], string> = {
   party: "Das Auftakt-Minispiel legt die Zugreihenfolge fest. Würfle, wähle an Abzweigungen deinen Weg und kaufe Trophäen. Nach jeder Brettrunde spielt ihr um Münzen. Für den Gesamtsieg zählen zuerst die Trophäen.",
@@ -21,16 +22,31 @@ const rules: Record<GameDefinition["id"], string> = {
 export function GameTile({game, selected, disabled, players, onSelect}: {
   game: GameDefinition; selected?: boolean; disabled?: boolean; players?: string; onSelect: () => void;
 }) {
+  return <Tile name={game.name} meta={playerRange(game)} intro={game.shortDescription} rules={rules[game.id]} selected={selected} disabled={disabled} onSelect={onSelect}>
+    <GameCardFace game={game} players={players}/>
+  </Tile>;
+}
+
+/** Tile of a released Unity game: runs only on this phone and has no entry in the room catalogue. */
+export function UnityGameTile({ game, disabled, onSelect }: { game: typeof RELEASED_UNITY_GAMES[number]; disabled?: boolean; onSelect: () => void }) {
+  return <Tile name={game.name} meta={game.note} intro={game.text} rules={game.rules} disabled={disabled} onSelect={onSelect}>
+    <CardFace art={game.id} name={game.name} meta={game.note}/>
+  </Tile>;
+}
+
+function Tile({ name, meta, intro, rules, selected, disabled, onSelect, children }: {
+  name: string; meta: string; intro: string; rules: string; selected?: boolean; disabled?: boolean; onSelect: () => void; children: ReactNode;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   return <div className="game-tile">
-    <button type="button" disabled={disabled} aria-pressed={selected} onClick={onSelect}><GameCardFace game={game} players={players}/></button>
-    <button type="button" className="game-help" aria-label={`Regeln für ${game.name}`} aria-haspopup="dialog"
+    <button type="button" disabled={disabled} aria-pressed={selected} onClick={onSelect}>{children}</button>
+    <button type="button" className="game-help" aria-label={`Regeln für ${name}`} aria-haspopup="dialog"
       onClick={() => dialog.current?.showModal()}><span aria-hidden="true">?</span></button>
     <dialog ref={dialog} className="game-rules" aria-labelledby={heading}>
-      <small>Spielregeln · {playerRange(game)}</small>
-      <h2 id={heading}>{game.name}</h2>
-      <p>{game.shortDescription}</p><p>{rules[game.id]}</p>
+      <small>Spielregeln · {meta}</small>
+      <h2 id={heading}>{name}</h2>
+      <p>{intro}</p><p>{rules}</p>
       <button type="button" onClick={() => dialog.current?.close()}>Schließen</button>
     </dialog>
   </div>;

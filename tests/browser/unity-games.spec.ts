@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { UNITY_GAMES } from "../../src/unityGames";
+import { RELEASED_UNITY_GAMES, UNITY_GAMES, isReleasedUnityGame } from "../../src/unityGames";
 import { loginTestOwner } from "./account-session";
 
-// Unity test area (admin/development only): one shared WebGL build in the app's own frame (?spiel= picks the game).
+// One shared WebGL build in the app's own frame (?spiel= picks the game): test area for admins and developers, released games for everyone.
 test("Unity-Testbereich: ohne Entwicklerkonto keine Unity-Testeinträge", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   await page.goto("/");
@@ -11,20 +11,39 @@ test("Unity-Testbereich: ohne Entwicklerkonto keine Unity-Testeinträge", async 
   await expect(page.getByRole("button", { name: /^Unity-Minispiele/ })).toHaveCount(0);
 });
 
-for (const game of UNITY_GAMES) test(`Unity-Test ${game.name}: Eintrag, Start im App-Rahmen unter der CSP, Rückkehr`, async ({ page }, info) => {
+test("Rennspiele: ohne Konto sichtbar, Regeln lesbar, ohne Internet gesperrt", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  await page.goto("/");
+  await page.getByRole("button", { name: /Lokal spielen/ }).tap();
+  await expect(page.getByRole("heading", { name: "Rennspiele" })).toBeVisible();
+  for (const game of RELEASED_UNITY_GAMES) {
+    await expect(page.getByRole("button", { name: `${game.name} ${game.note}` })).toBeEnabled();
+    await page.getByRole("button", { name: `Regeln für ${game.name}` }).tap();
+    await expect(page.getByRole("dialog", { name: game.name })).toContainText("Zufallsstrecke");
+    await page.getByRole("dialog", { name: game.name }).getByRole("button", { name: "Schließen" }).tap();
+  }
+  await page.screenshot({ path: info.outputPath("rennspiele.png"), fullPage: true });
+  await page.context().setOffline(true);
+  for (const game of RELEASED_UNITY_GAMES) await expect(page.getByRole("button", { name: `${game.name} ${game.note}` })).toBeDisabled();
+  await expect(page.getByText("Die Rennspiele brauchen eine Internetverbindung.")).toBeVisible();
+});
+
+for (const game of UNITY_GAMES) test(`Unity ${game.name}: Eintrag, Start im App-Rahmen unter der CSP, Rückkehr`, async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(180000);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (/CSP-VERSTOSS|\[GSG\] Unbekanntes Spiel/.test(m.text())) errors.push(m.text()); });
   await page.addInitScript(() => document.addEventListener("securitypolicyviolation", e => console.log(`CSP-VERSTOSS ${e.violatedDirective} ${e.blockedURI}`)));
-  await loginTestOwner(page.request);
+  // Released games start without an account, test entries only for developers and admins.
+  const released = isReleasedUnityGame(game.id);
+  if (!released) await loginTestOwner(page.request);
   await page.goto("/");
   await page.getByRole("button", { name: /Lokal spielen/ }).tap();
-  await page.getByRole("button", { name: /^Unity-Minispiele/ }).tap();
+  if (!released) await page.getByRole("button", { name: /^Unity-Minispiele/ }).tap();
   // Name plus the start of the description: "Tower Tumble" must not also match "Tower Tumble – Survival".
   const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const entry = page.getByRole("button", { name: new RegExp(`^${escape(game.name)} ${escape(game.text.split(" ")[0])}`) });
+  const entry = page.getByRole("button", { name: new RegExp(`^${escape(game.name)} ${escape((released ? game.note : game.text).split(" ")[0])}`) });
   await expect(entry).toBeVisible();
   await entry.tap();
   const frame = page.locator("iframe.unity-game__frame");

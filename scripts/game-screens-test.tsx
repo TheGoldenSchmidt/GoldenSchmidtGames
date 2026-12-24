@@ -141,12 +141,15 @@ assert.match(renderToString(<PartyGameScreen profile={profile} initialRoom={room
 for(const id of ACTION_MINI_IDS){const practice=createSoloMini(id);assert.ok(renderToString(<PartyMini game={publicParty(practice,"practice")} id="practice" now={Date.now()} send={()=>{}}/>).length>100);}
 // Neue Match-Spiele: Bühne mit HUD, Zwischenstand, Spielfeld und Touch-Steuerung (Einzelspiel gegen Bots).
 for(const id of MATCH_IDS){const practice=createSoloMini(id),html=renderToString(<PartyMini game={publicParty(practice,"practice")} id="practice" now={practice.mini!.startAt-1000} send={()=>{}}/>);assert.match(html,/match-stage/);assert.match(html,/Zwischenstand/);assert.match(html,new RegExp(MATCH_MODULES[id].meta.name));}
-const localSetup=renderToString(<LocalSetupScreen onTest={exit} onBack={exit} onStart={exit}/>).replaceAll("<!-- -->","");assert.match(localSetup,/Qwixx/);
+const localSetup=renderToString(<LocalSetupScreen onRace={exit} onTest={exit} onBack={exit} onStart={exit}/>).replaceAll("<!-- -->","");assert.match(localSetup,/Qwixx/);
 // Party modes appear only in the bot section: each human still plays on an own device, bots fill the other places.
 // Bot games first, then the shared-phone table games.
 const botSection=localSetup.indexOf("Allein mit Bots"),tableSection=localSetup.indexOf("Ein Handy für alle");assert.ok(botSection>=0&&botSection<tableSection&&tableSection<localSetup.indexOf("Kribbeln"));
 for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt","Super Schulterkampf","Golden Kombat"]){const card=`<strong>${name}</strong>`;assert.ok(localSetup.indexOf(card)>botSection&&localSetup.indexOf(card)<tableSection,name);assert.equal(localSetup.split(card).length,2,`${name} genau einmal`);}
 assert.equal((localSetup.match(/1–5 Bots/g)??[]).length,5);assert.equal((localSetup.match(/1 Bot(?!s)/g)??[]).length,1,"Golden Kombat ist ein Duell gegen einen Bot");assert.doesNotMatch(localSetup,/Minispiele testen/);
+// Freigegebene Unity-Rennspiele stehen ohne Entwicklerkonto im Menü, die übrigen Unity-Testspiele nicht.
+for(const name of ["Kart Adventure","Tricky Tracks"])assert.equal(localSetup.split(`<strong>${name}</strong>`).length,2,`${name} für alle sichtbar`);
+assert.doesNotMatch(localSetup,/Unity-Minispiele|Parcours-Probelevel/);
 assert.doesNotMatch(localSetup,/Das Reihen Spiel/,"Das Reihen Spiel für ein Handy liegt in Rich’s Universe");
 // Das Reihen Spiel online: Annas Sicht in jeder Phase, Bens Aufstellung bleibt verdeckt.
 {

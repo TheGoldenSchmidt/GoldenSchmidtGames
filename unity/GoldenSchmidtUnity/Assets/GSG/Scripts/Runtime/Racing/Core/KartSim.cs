@@ -23,7 +23,7 @@ namespace GSG.Racing
     public sealed class Kart
     {
         public const float TopSpeed = 25f, BoostSpeed = 35f, SlowSpeed = 12.5f, Pull = 15f, BoostPull = 42f, Brakes = 26f;
-        public static readonly float[] DriftLevels = { 0.75f, 1.7f, 2.9f };
+        public static readonly float[] DriftLevels = { 0.5f, 1.5f, 2.8f };
         public static readonly float[] DriftBoosts = { 0.55f, 1.0f, 1.6f };
 
         public int index, controller;
@@ -275,7 +275,7 @@ namespace GSG.Racing
                 int level = 0;
                 while (level < 3 && k.charge >= Kart.DriftLevels[level]) level++;
                 if (level > k.level) { k.level = level; Tell(KartEvent.DriftLevel, k, level); }
-                k.lean = Damp(k.lean, k.drift * (0.34f + 0.16f * into), 2.6f * Dt);
+                k.lean = Damp(k.lean, k.drift * (0.24f + 0.1f * into), 1.8f * Dt);
             }
             else
             {
@@ -290,8 +290,8 @@ namespace GSG.Racing
             k.body.vel = k.fwd * k.speed + right * side + n * Vector3.Dot(k.body.vel, n);
         }
 
-        /// <summary>Curvature of the drift: steering against it opens to a 60 m sweep, into it closes to a 14 m hairpin.</summary>
-        static float DriftCurve(float into) => 0.034f + (into >= 0f ? 0.037f : 0.0175f) * into;
+        /// <summary>Curvature of the drift: held straight a 38 m bend, steering against it opens to 80 m, into it closes to 21 m.</summary>
+        static float DriftCurve(float into) => 0.026f + (into >= 0f ? 0.022f : 0.0135f) * into;
 
         void Fly(Kart k, RaceInput input)
         {
