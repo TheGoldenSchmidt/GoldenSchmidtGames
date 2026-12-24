@@ -11,7 +11,11 @@ namespace GSG.Kombat
     /// </summary>
     public partial class KombatGame
     {
-        Vector3 HandOf(int index) => views[index].figure.Hand ? views[index].figure.Hand.position : views[index].root.position + Vector3.up * .3f;
+        Vector3 HandOf(int index, bool left = false)
+        {
+            var hand = left ? views[index].figure.SpellHand : views[index].figure.Hand;
+            return hand ? hand.position : views[index].root.position + Vector3.up * .3f;
+        }
 
         // ---- parts ------------------------------------------------------------------------------------
 
@@ -271,11 +275,11 @@ namespace GSG.Kombat
             goldParts.Add(crownPlate, Matrix4x4.TRS(at, look, new Vector3(.21f * r, .21f * r, .05f)));
         }
 
-        /// <summary>The counter out of the Goldschild: gold behind the fist.</summary>
+        /// <summary>The counter out of the Goldschild: gold behind the fist of the hook, the left one.</summary>
         bool DrawCounter(Special s, double now)
         {
             float t = Sec(now - s.at);
-            if (t < .30f) s.limb.Add(now, HandOf(s.by));
+            if (t < .30f) s.limb.Add(now, HandOf(s.by, left: true));
             Comet(s.limb, now, s.at, s.at + 280, s.boost ? .30f : .22f, .12f, GoldInk, GoldWarm);
             return t < .45f;
         }
