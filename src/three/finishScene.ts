@@ -1,7 +1,7 @@
 /**
  * Course of the fatalities Goldene Statue and Schattenschlund, in seconds after they start: one source for the web game
  * (kombatFinish.ts), the pilot's preview (specialScene.ts) and their effects (finisherEffects.ts). The Unity port stages
- * the same moments (KombatGame.Arena.cs).
+ * the same moments (KombatGame.Finish.cs).
  */
 export const STATUE = { light: [0, 1.7], rise: [.5, 2.1], still: 1.3, crack: 2.1, burst: 2.9 } as const, MAW = { open: [0, .7], reach: [.4, 1.2], sink: [1.3, 2.7], deep: 2.3, shut: [2.8, 3.3] } as const;
 const clamp = (x: number) => Math.min(1, Math.max(0, x)), smooth = (x: number) => { const u = clamp(x); return u * u * (3 - 2 * u); };

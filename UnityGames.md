@@ -132,6 +132,7 @@ Alle zwölf Spezialangriffe von Golden Kombat und beide Schritte haben eigene Ef
 
 - **Ablauf:** `KombatUlti.cs` enthält Zeiten, Clips und Wege beider Körper wie `kombatUlti.ts`, `KombatGame.Ulti.cs` stellt beide Figuren danach, `KombatGame.UltiSets.cs` zeichnet Requisiten, Himmel und Blitze wie `ultiEffects.ts`: „Amboss der Sonne“, „Nacht der tausend Klingen“, „Umarmung der Hölle“. Alles hängt nur von der Zeit seit dem ersten Treffer ab.
 - **Feuer, Rauch und Gas:** `PuffBrush` sammelt alle Wolken einer Szene in einem Netz, die Shader `GSGFlame` und `GSGEmber` zeichnen sie ohne Texturen. `KombatGame.Fire.cs` enthält die Angriffe der Flammenteufel, `KombatGame.Kiss.cs` ihre Fatality; das Skelett baut `Skeleton.cs` aus den Knochen der getroffenen Figur.
+- **Fatalities:** `KombatGame.Finish.cs` zeigt „Goldene Statue“ und „Schattenschlund“ mit Ablauf und Effekten von `finishScene.ts` und `finisherEffects.ts`, `KombatGame.Nail.cs` „Nägel mit Köpfen“. Vergoldet und verkohlt werden Kopien der Figurenmaterialien auf dem Shader `GSGEmber` (`Coat`).
 - **Requisiten:** `Plates.cs` baut Schilde, Amboss, Hammer und Klingen aus Umrissen.
 - **Reduzierte Bewegung:** ruhige Kamera, keine Blitze, weniger Wolken, dieselben Zeiten.
 

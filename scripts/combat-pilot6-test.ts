@@ -93,9 +93,10 @@ function checkBorrowed() {
     assert.ok(scene.act![0].start === 0 && scene.foe!.clips.every(c => c.id === "dizzy") && scene.cast < scene.hit && scene.hit < scene.end, `${id}: Ablauf`);
     assert.ok(to > scene.length && (id === "statueFinish" ? from === scene.end : from < scene.end && scene.foe!.way(from)[1] === -MAW.deep), `${id}: Verlierer ist am Ende fort`);
   }
-  // The moments the game stages them with (KombatGame.Arena.cs).
-  const staged = readFileSync(new URL("../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatGame.Arena.cs", import.meta.url), "utf8"), game = (name: string) => Number(staged.match(new RegExp(`${name} = (\\d+)f`))![1]) / 1000;
-  assert.deepEqual([STATUE.burst, ...MAW.sink], ["StatueAt", "SinkFrom", "SinkTo"].map(game), "Fatalities: Zeiten wie in Unity");
+  // The moments the game stages them with (KombatGame.Finish.cs).
+  const staged = readFileSync(new URL("../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatGame.Finish.cs", import.meta.url), "utf8"), game = (name: string) => Number(staged.match(new RegExp(`${name} = ([\\d.]+)f`))![1]);
+  assert.deepEqual([...STATUE.rise, STATUE.still, STATUE.crack, STATUE.burst], ["StatueRise", "StatueFull", "StatueStill", "StatueFull", "StatueBurst"].map(game), "Goldene Statue: Zeiten wie in Unity");
+  assert.deepEqual([MAW.reach[0], ...MAW.sink, MAW.deep, ...MAW.shut], ["MawReach", "MawSink", "MawGone", "MawDeep", "MawShut", "MawClosed"].map(game), "Schattenschlund: Zeiten wie in Unity");
   for (const [id, scene, move, shot] of [["goldCoin", goldCoin, MOVES.gTaler, SHOTS.taler], ["shadowBlade", shadowBlade, MOVES.sKlinge, SHOTS.klinge]] as const) {
     assert.ok(near(scene.cast * 1000, move.shot.at, .5), `${id}: verlässt die Hand mit der Regel`);
     // Flown from the hand to the near side of the opponent's body.
