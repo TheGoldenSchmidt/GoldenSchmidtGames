@@ -5,7 +5,7 @@ import type { QuizQuestion } from "../../shared/quizPack/types";
 import { selectEntryCharacter } from "./select-entry-character";
 import { selectLobbyGame } from "./select-lobby-game";
 
-const pack = ["wikidata", "uebersetzt"].flatMap(name => JSON.parse(readFileSync(`shared/quizPack/${name}.json`, "utf8")) as QuizQuestion[]);
+const pack = ["wikidata", "uebersetzt", "logik"].flatMap(name => JSON.parse(readFileSync(`shared/quizPack/${name}.json`, "utf8")) as QuizQuestion[]);
 
 async function enterRoom(page: Page, name: string, code?: string) {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -25,7 +25,8 @@ async function solve(page: Page) {
   const text = await page.getByRole("heading", { level: 1 }).textContent(), same = pack.filter(question => question.text === text);
   if (same[0].kind === "estimate") return { kind: "estimate" as const, value: same[0].solution };
   const shown = await plates(page).locator(":scope > span").allTextContents();
-  const question = same.find(entry => entry.kind === "choice" && entry.answers.every(answer => shown.includes(answer)))!;
+  const clues = await page.getByRole("list", { name: "Angaben", exact: true }).getByRole("listitem").allTextContents();
+  const question = same.find(entry => entry.kind === "choice" && entry.answers.every(answer => shown.includes(answer)) && (entry.clues ?? []).join() === clues.join())!;
   return { kind: "choice" as const, value: shown.indexOf(question.kind === "choice" ? question.answers[0] : "") };
 }
 async function answer(page: Page, solution: Awaited<ReturnType<typeof solve>>, right: boolean) {
@@ -48,14 +49,20 @@ test("Goldwissen auf zwei Handys: verdeckt antworten, gemeinsam auflösen, melde
   try {
     await enterRoom(page, "Anna");
     await selectLobbyGame(page, "quiz");
-    const length = page.getByRole("combobox", { name: "Fragen" });
+    const length = page.getByRole("combobox", { name: "Fragen", exact: true });
     await expect(length).toHaveValue("12");
     await length.selectOption("8");
+    const topics = page.getByRole("combobox", { name: "Fragenart" });
+    await expect(topics).toHaveValue("wissen");
+    await expect(topics.getByRole("option")).toHaveText(["Wissen", "Logik", "Beides"]);
+    await topics.selectOption("beides");
+    await expect(length).toHaveValue("8");
     await page.screenshot({ path: info.outputPath("lobby.png"), fullPage: true });
     const code = await page.locator(".room-code strong").innerText();
     await enterRoom(guest, "Ben", code);
-    await expect(guest.getByRole("combobox", { name: "Fragen" })).toBeDisabled();
-    await expect(guest.getByRole("combobox", { name: "Fragen" })).toHaveValue("8");
+    await expect(guest.getByRole("combobox", { name: "Fragen", exact: true })).toBeDisabled();
+    await expect(guest.getByRole("combobox", { name: "Fragen", exact: true })).toHaveValue("8");
+    await expect(guest.getByRole("combobox", { name: "Fragenart" })).toHaveValue("beides");
     for (const device of [page, guest]) await device.getByRole("button", { name: "Ich bin bereit", exact: true }).click();
 
     for (let index = 0; index < 8; index++) {
@@ -66,6 +73,9 @@ test("Goldwissen auf zwei Handys: verdeckt antworten, gemeinsam auflösen, melde
         await expect(guest.getByRole("button", { name: "Antwort festlegen", exact: true })).toBeDisabled();
         for (const plate of await plates(guest).all()) expect((await plate.boundingBox())!.height).toBeGreaterThanOrEqual(56);
       }
+      // „Beides“ mischt bei acht Fragen an vierter und achter Stelle ein Logikrätsel ein.
+      await expect(guest.getByRole("list", { name: "Angaben", exact: true })).toHaveCount(index === 3 || index === 7 ? 1 : 0);
+      if (index === 3) await guest.screenshot({ path: info.outputPath("raetsel-320.png"), fullPage: true });
       if (index === 2) await guest.screenshot({ path: info.outputPath("schaetzen-320.png"), fullPage: true });
       await answer(page, solution, true);
       if (first) {

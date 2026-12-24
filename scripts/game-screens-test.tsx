@@ -204,6 +204,8 @@ assert.doesNotMatch(localSetup,/Goldwissen/,"Goldwissen braucht getrennte Handys
   game=answerQuiz(answerQuiz(game,"a",2,1200),"b",2,4000);
   html=view(game);assert.match(html,/Volltreffer!<b> \+3 Punkte/);assert.ok(html.includes(`Gesucht: ${quizNumber(1200,unit)}. Anna: ${quizNumber(1200,unit)}, Ben: ${quizNumber(4000,unit)}`));
   assert.match(view(game,"b"),/Andere lagen näher dran\./);
+  const riddle=pack.slice(0,8).map((q,i):QuizQuestion=>({...q,id:`lg-test-${i}`,kind:"choice",category:"Logik",source:"udgam",text:"Testrätsel?",clues:["Testangabe eins.","Testangabe zwei."],answers:["Richtig","Falsch eins","Falsch zwei","Falsch drei"]}));
+  html=view(createQuizGame(players,8,riddle,[],Math.random,"logik"));assert.match(html,/aria-label="Angaben"><li>Testangabe eins\.<\/li><li>Testangabe zwei\.<\/li>/);assert.match(html,/Logik/);
   while(game.phase!=="finished"){if(game.phase==="question")for(const {id} of players)game=answerQuiz(game,id,game.index,game.rounds[game.index].solution);game=nextQuiz(game,"a",game.index);}
   html=view(game);assert.match(html,/Du gewinnst!/);assert.match(html,/Siegerpodest/);assert.match(html,/Gemeldete Fragen/);assert.match(html,/wd-test-\d+/);assert.match(html,/CC BY-NC 4\.0/);assert.match(html,/Zurück zur Lobby/);
   assert.match(view(game,"b"),/Anna gewinnt!/);

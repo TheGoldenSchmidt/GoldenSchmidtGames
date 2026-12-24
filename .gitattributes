@@ -9,3 +9,4 @@ unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatData.g.cs text 
 # Goldwissen: Fragen und Lösungen im Diff verbergen, damit niemand sie beim Durchsehen liest.
 shared/quizPack/wikidata.json -diff linguist-generated=true
 shared/quizPack/uebersetzt.json -diff linguist-generated=true
+shared/quizPack/logik.json -diff linguist-generated=true

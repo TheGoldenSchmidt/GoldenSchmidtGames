@@ -99,6 +99,8 @@ export interface RoomConfig {
   wegeFormat?: import("./fuenfWege").WegeFormat;
   /** Goldwissen: Anzahl der Fragen. */
   quizLength?: import("./quiz").QuizLength;
+  /** Goldwissen: Wissensfragen, Logikrätsel oder beides. */
+  quizTopics?: import("./quiz").QuizTopics;
   party?: import("./party").PartyOptions;
   minigames?: import("./minigameModes").MinigameOptions;
 }

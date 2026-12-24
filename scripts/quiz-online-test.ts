@@ -21,7 +21,7 @@ const act = async (s: Socket, event: string, payload: object) => request(s, even
 /** Die Lösung kennt nur der Test: Er sucht die Frage im Paket. */
 const solve = (room: RoomState) => {
   const round = room.quizGame!.rounds.at(-1)!;
-  const question = QUIZ_PACK.find(q => q.text === round.text && (q.kind === "estimate" || q.answers.every(answer => round.answers.includes(answer))))!;
+  const question = QUIZ_PACK.find(q => q.text === round.text && (q.kind === "estimate" || q.answers.every(answer => round.answers.includes(answer)) && q.clues?.join() === round.clues?.join()))!;
   return question.kind === "estimate" ? question.solution : round.answers.indexOf(question.answers[0]);
 };
 
@@ -35,6 +35,9 @@ try {
   assert.equal(a.config.quizLength, 8);
   a = await request(host, "room:configure", { gameId: "quiz", playerCount: 2 });
   assert.equal(a.config.quizLength, 8, "Andere Einstellungen behalten die Länge");
+  await assert.rejects(request(host, "room:configure", { gameId: "quiz", quizTopics: "raten" }), /Wissen, Logik oder beides/);
+  a = await request(host, "room:configure", { gameId: "quiz", playerCount: 2, quizTopics: "beides" });
+  assert.deepEqual([a.config.quizTopics, a.config.quizLength], ["beides", 8]);
   let b = await request(guest, "room:join", { code: a.code, playerId: ben, name: "Ben", characterId: "alpha_morty_smith" });
   await assert.rejects(request(guest, "room:configure", { gameId: "quiz", quizLength: 16 }), /Nur der Host/);
   const token = b.sessionToken, seen: RoomState[] = [];
@@ -83,14 +86,18 @@ try {
   assert.equal(a.quizGame?.phase, "finished");
   assert.deepEqual(a.quizGame?.winners, [anna]);
 
+  assert.equal(a.quizGame?.rounds.filter(round => round.category === "Logik").length, 2, "Beides: zwei Rätsel in acht Fragen");
+
   const back = await request(host, "room:lobby");
+  await request(host, "room:configure", { gameId: "quiz", playerCount: 2, quizTopics: "logik" });
   assert.equal(back.quizGame, undefined);
   await request(host, "room:ready");
   b = await request(guest, "room:ready");
   assert.deepEqual(b.quizGame?.scores, { [anna]: 0, [ben]: 0 });
   assert.ok(!played.has(b.quizGame!.rounds[0].text + b.quizGame!.rounds[0].answers.toSorted()), "Die nächste Partie bringt neue Fragen");
+  assert.ok(b.quizGame?.rounds[0].category === "Logik" && b.quizGame.rounds[0].clues?.length, "Nur Logik: gleich die erste Frage ist ein Rätsel");
 
-  console.log("Goldwissen online erfolgreich: Länge, verdeckte Antworten, Host-Tempo, Zugnummern, Wiederbeitritt, Meldung, neue Fragen nach der Lobby");
+  console.log("Goldwissen online erfolgreich: Länge, Fragenart, verdeckte Antworten, Host-Tempo, Zugnummern, Wiederbeitritt, Meldung, neue Fragen nach der Lobby");
 } finally {
   for (const s of sockets) s.disconnect();
   await server.close();

@@ -10,7 +10,7 @@ import { publicArena, type ArenaInput } from "./partyArena";
 import { createKribbelnGame, rollKribbeln, submitKribbeln } from "./kribbeln";
 import { chooseReihenRps, continueReihen, createReihenGame, isReihenLevel, placeReihenLines, publicReihen, revealReihenLine, type ReihenGame } from "./reihenSpiel";
 import { createWegeGame, finishWegeTactic, isWegeFormat, moveWegeFigure, nextWegeGame, placeWege, publicWege, swapWegePriority, type WegeGame } from "./fuenfWege";
-import { answerQuiz, createQuizGame, isQuizLength, nextQuiz, publicQuiz, QUIZ_DEFAULT_LENGTH, reportQuiz, revealQuiz, type QuizGame } from "./quiz";
+import { answerQuiz, createQuizGame, isQuizLength, isQuizTopics, nextQuiz, publicQuiz, QUIZ_DEFAULT_LENGTH, QUIZ_DEFAULT_TOPICS, reportQuiz, revealQuiz, type QuizGame } from "./quiz";
 import { QUIZ_PACK } from "./quizPack";
 import { accuseDurak, attackDurak, cheatDefendDurak, cheatThrowInDurak, createDurakGame, defendDurak, finishDurakBout, takeDurak, throwInDurak, transferDurak } from "./durak";
 import {
@@ -234,7 +234,7 @@ function startRoom(room: RoomState) {
   else if (room.config.gameId === "reihen-spiel") room.reihenGame = createReihenGame(players, room.config.reihenLevel ?? 1);
   else if (room.config.gameId === "fuenf-wege") room.wegeGame = createWegeGame(players, room.config.wegeFormat ?? 1);
   else if (room.config.gameId === "quiz") {
-    room.quizGame = createQuizGame(players, room.config.quizLength ?? QUIZ_DEFAULT_LENGTH, QUIZ_PACK, room.quizSeen, () => randomInt(0x100000000) / 0x100000000);
+    room.quizGame = createQuizGame(players, room.config.quizLength ?? QUIZ_DEFAULT_LENGTH, QUIZ_PACK, room.quizSeen, () => randomInt(0x100000000) / 0x100000000, room.config.quizTopics ?? QUIZ_DEFAULT_TOPICS);
     room.quizSeen = [...new Set([...room.quizSeen ?? [], ...room.quizGame.rounds.map(round => round.id)])];
   }
   else if (isPartyMode(room.config.gameId)) {
@@ -632,7 +632,7 @@ hub.onPeer((socket) => {
   withPayload(
     "room:configure",
     (
-      payload: { gameId?: GameId; playerCount?: number; durakCheatMode?: boolean; reihenLevel?: unknown; wegeFormat?: unknown; quizLength?: unknown; party?: Partial<PartyOptions>; minigames?: Partial<MinigameOptions> },
+      payload: { gameId?: GameId; playerCount?: number; durakCheatMode?: boolean; reihenLevel?: unknown; wegeFormat?: unknown; quizLength?: unknown; quizTopics?: unknown; party?: Partial<PartyOptions>; minigames?: Partial<MinigameOptions> },
       callback: (ack: Ack<RoomState>) => void
     ) => {
       const membership = socketMembership.get(socket.id);
@@ -657,6 +657,8 @@ hub.onPeer((socket) => {
       if (game.id === "fuenf-wege" && !isWegeFormat(wegeFormat)) return callback({ ok: false, error: "Wähle Best of 1, 3 oder 5." });
       const quizLength = payload.quizLength ?? room.config.quizLength ?? QUIZ_DEFAULT_LENGTH;
       if (game.id === "quiz" && !isQuizLength(quizLength)) return callback({ ok: false, error: "Wähle 8, 12 oder 16 Fragen." });
+      const quizTopics = payload.quizTopics ?? room.config.quizTopics ?? QUIZ_DEFAULT_TOPICS;
+      if (game.id === "quiz" && !isQuizTopics(quizTopics)) return callback({ ok: false, error: "Wähle Wissen, Logik oder beides." });
       const requestedCount = payload.playerCount ?? room.config.playerCount;
       if(!Number.isInteger(requestedCount))return callback({ok:false,error:"Ungültige Spielerzahl."});
       const playerCount = Math.max(game.minPlayers, Math.min(game.maxPlayers, requestedCount));
@@ -672,6 +674,7 @@ hub.onPeer((socket) => {
         ...(game.id === "reihen-spiel" && isReihenLevel(reihenLevel) ? { reihenLevel } : {}),
         ...(game.id === "fuenf-wege" && isWegeFormat(wegeFormat) ? { wegeFormat } : {}),
         ...(game.id === "quiz" && isQuizLength(quizLength) ? { quizLength } : {}),
+        ...(game.id === "quiz" && isQuizTopics(quizTopics) ? { quizTopics } : {}),
         party: options,
         minigames: minis
       };
