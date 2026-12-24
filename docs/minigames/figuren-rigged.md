@@ -224,13 +224,14 @@ Körperaktionen (Schieben, Klettern, Hechten, Fahren), die es nur als
 Skelettanimationen gibt. Die 13 klassischen Figuren (`alpha_*`) sind starre
 Einzelteil-Modelle ohne Skelett mit wenigen eigenen Clips (Angriff, Treffer,
 Niederlage, Sprung) und berechneter Beinbewegung. Wer eine klassische Figur
-gewählt hat, erscheint dort deshalb als einer der sechs Basis-Menschen in der
-Spielerfarbe. Die übrigen 3D-Szenen zeigen klassische Figuren über den Adapter.
+gewählt hat, erscheint dort deshalb je nach Platz als Malik, Kiki Komet, Lil
+Schmidt oder MC Goldie in der Spielerfarbe (`STAND_INS`); ab der fünften Person
+wiederholen sich die Körper, nicht die Farben. Die übrigen 3D-Szenen zeigen klassische Figuren über den Adapter.
 
 ## Offen
 
 - Gerätetest: Bildrate mit sechs gehäuteten Figuren, Ladezeit beim ersten Mal, Lesbarkeit der Hindernisse in Chaos Run; Wikinger Max (33 000 Dreiecke) mit mehreren Spielern.
-- Die sechs Basis-Menschen tragen nur Unterwäsche in Spielerfarbe; Outfits
-  wären mit den Kleidungsbereichen schnell ergänzt.
+- Zwei weitere Vertreter klassischer Figuren aus dem gemeinsamen Baukasten, damit
+  auch bei sechs Personen jede anders aussieht.
 - Umstellung der übrigen Minispiele auf eigene Skelett-Szenen (Animationen
   über den Adapter laufen dort bereits).

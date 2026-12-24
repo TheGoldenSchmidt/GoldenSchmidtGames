@@ -368,9 +368,10 @@ for (const [miniId, name] of [["bombs", "Bomb Arena"], ["tanks", "Tank Trouble"]
     for (const other of session.ids.slice(1)) await session.action({ type: "ready" }, other);
     await matchStarted(page);
     const world = page.locator(".match-world");
-    // Sumo Smash, Bumper Mayhem and Chaos Run use the rigged characters: six different looks (body, skin, hair) instead of the chosen figures.
+    // Sumo Smash, Bumper Mayhem and Chaos Run use the rigged characters: classic figures get the four stand-ins by slot (`STAND_INS`), each in its player's colour.
     const rigged = miniId === "sumo" || miniId === "bumpercars" || miniId === "chaosrun";
-    await expect.poll(async () => { const looks = Object.values(JSON.parse(await world.getAttribute("data-figures") ?? "{}")) as string[]; return rigged ? new Set(looks).size : looks.sort(); }, { timeout: 20000 }).toEqual(rigged ? 6 : [...six].sort());
+    await expect.poll(async () => { const looks = Object.values(JSON.parse(await world.getAttribute("data-figures") ?? "{}")) as string[]; return looks.sort(); }, { timeout: 20000 })
+      .toEqual(rigged ? ["rig_kiki_komet", "rig_kiki_komet", "rig_lil_schmidt", "rig_malik", "rig_malik", "rig_mc_goldie"] : [...six].sort());
     // Measure while all figures are still on the field (in Floor is Lava idle players soon sink).
     await expect.poll(async () => Number(await world.getAttribute("data-draw-calls")), { timeout: 5000 }).toBeGreaterThan(40);
     const calls = Number(await world.getAttribute("data-draw-calls")), triangles = Number(await world.getAttribute("data-triangles"));
