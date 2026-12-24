@@ -9,7 +9,7 @@
  * end in a pose the game holds until the landing: DIVE and KICKFALL.
  */
 import { AIR } from "./combat-pilot-poses.mjs";
-import { GUARD } from "./combat-pilot5-poses.mjs";
+import { GAME as BEFORE, GUARD } from "./combat-pilot5-poses.mjs";
 
 const F = 1 / 30;
 const L = (swing, bend, down = 76, inward = 19, twist = 0) => ({ "UpperArmL.r": [-swing, -inward, -down], "LowerArmL.r": [twist, -bend, 0] });
@@ -170,3 +170,6 @@ export const SUPPORT = ["fightIdle"];
 export const CATEGORIES = ["Goldene Garde", "Schattenklan", "Beide Fraktionen"];
 /** Every special against a target stands on its own: projectiles and flight are the game's. */
 export const SEQUENCES = [];
+
+/** Everything the fight packs of the games hold: the set up to stage 5, then the specials and steps. */
+export const GAME = [...BEFORE, ...STAGE6];
