@@ -430,10 +430,11 @@ class Figure:
         self.mesh = {k: d[k] for k in d.files if not k.startswith("m_")}
 
     # -- export -----------------------------------------------------------------------------------
-    def export(self, canvas, path, extras=None, clips=None, bones=(), sizes=(None, None, 1024), quality=(84, 82, 82), double=False):
+    def export(self, canvas, path, extras=None, clips=None, bones=(), sizes=(None, 1024, 1024), quality=(78, 86, 78), double=False):
         """
         Writes the GLB: vertices split at texture and hard-edge seams, one primitive per material.
-        `bones`: additional joints [(name, parent, position, extras)].
+        `bones`: additional joints [(name, parent, position, extras)]. `sizes`, `quality`: colour, relief and material map;
+        phones load these files, so only the colour keeps the full size and normals take one byte per axis.
         """
         from PIL import Image
         m = self.mesh
@@ -490,13 +491,14 @@ class Figure:
             if size and im.width != size:
                 im = im.resize((size, size), Image.LANCZOS)
             f = io.BytesIO()
-            im.save(f, "JPEG", quality=quality, optimize=True, subsampling=2 if name == "Farbe" else 0)
+            im.save(f, "JPEG", quality=quality, optimize=True, progressive=True, subsampling=0 if name in ("Relief", "Glut") else 2)
             im.save(os.path.join(self.out, name + ".png"))
             return out.texture(f.getvalue(), "image/jpeg", name)
         color = jpeg(canvas.srgb(), sizes[0], quality[0], "Farbe")
         normal = jpeg(canvas.normal_map(), sizes[1], quality[1], "Relief")
         orm = jpeg(np.stack([canvas.occlusion(), canvas.rough, canvas.metal], -1), sizes[2], quality[2], "Material")
-        glow = jpeg(canvas.glow ** (1 / 2.2), 1024, 88, "Glut") if canvas.glow.max() > 0 else None
+        glow = jpeg(canvas.glow ** (1 / 2.2), 1024, 80, "Glut") if canvas.glow.max() > 0 else None
+        out.extension("KHR_mesh_quantization", required=True)  # normals as bytes
         total = 0
         root_node = {"name": self.name, "children": [root]}
         if extras:
@@ -517,7 +519,7 @@ class Figure:
             top = np.where(ww > 0, top, 0).astype(np.uint8)
             mesh = {"name": material, "primitives": [{"attributes": {
                 "POSITION": out.accessor(pos.astype(F32), "VEC3", 34962, bounds=True),
-                "NORMAL": out.accessor((nor / np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)).astype(F32), "VEC3", 34962),
+                "NORMAL": out.accessor(np.round(nor / np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9) * 127).astype(np.int8), "VEC3", 34962, True),
                 "TEXCOORD_0": out.accessor(np.round(np.clip(np.stack([tex[:, 0], 1 - tex[:, 1]], 1), 0, 1) * 65535).astype(np.uint16), "VEC2", 34962, True),
                 "JOINTS_0": out.accessor(top, "VEC4", 34962),
                 "WEIGHTS_0": out.accessor(ww.astype(np.uint8), "VEC4", 34962, True)},
@@ -536,7 +538,7 @@ class Figure:
                 mat["emissiveTexture"] = {"index": glow}
                 mat["emissiveFactor"] = [1, 1, 1]
                 mat["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": canvas.glow_strength}}
-                out.json["extensionsUsed"] = ["KHR_materials_emissive_strength"]
+                out.extension("KHR_materials_emissive_strength")
             out.json["materials"].append(mat)
             out.json["meshes"].append(mesh)
             J.append({"name": material, "mesh": len(out.json["meshes"]) - 1, "skin": 0})

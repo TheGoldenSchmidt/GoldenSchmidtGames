@@ -31,7 +31,7 @@ if ($process.ExitCode -ne 0 -or !($result -match $expected) -or
 }
 if ($Measure) { return }
 Add-Type -AssemblyName System.Drawing
-foreach ($name in '01-Start','02-Spiele','03-Modus','04-Wahl','05-VS','06-Kombos','07-Kampf','10-Kampf','12-Ergebnis') {
+foreach ($name in '01-Start','02-Spiele','03-Modus','03-Figuren','04-Wahl','05-VS','06-Kombos','07-Kampf','10-Kampf','12-Ergebnis') {
     $shot = [Drawing.Image]::FromFile((Join-Path $out "Pruefung/$name.png"))
     try {
         if ($shot.Width -ne $width -or $shot.Height -ne $Height) { throw "$name $($shot.Width) x $($shot.Height)" }
