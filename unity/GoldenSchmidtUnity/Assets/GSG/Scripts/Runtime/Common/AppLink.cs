@@ -4,7 +4,7 @@ using UnityEngine;
 namespace GSG
 {
     /// <summary>
-    /// Parameters handed over by the app in the iframe address (?figur=rig_amara&amp;ruhig=1):
+    /// Parameters handed over by the app in the iframe address (?figur=rig_malik&amp;ruhig=1):
     /// the chosen figure, the reduced-motion preference and the fight controls of the phone.
     /// </summary>
     public static class AppLink
@@ -34,7 +34,7 @@ namespace GSG
             return fallback;
         }
 
-        public static string Figure => Param("figur", "rig_jonas");
+        public static string Figure => Param("figur", "rig_malik");
         public static bool ReducedMotion => Param("ruhig") == "1";
 
         public static void Apply()

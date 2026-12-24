@@ -18,7 +18,8 @@ namespace GSG.ConsoleEdition
         // Names as in the app (shared/characters.ts).
         public static readonly (string id, string name)[] Figures = {
             (Max, "Wikinger Max"), (Sun, "TheGoldenSchmidt"), ("lab_schmidt_forge", "TheGoldenSchmidt (neu)"),
-            ("lab_max_forge", "Wikinger Max (neu)"), ("lab_kroesus", "Krösus"), (Mili, "The Hot Mili")
+            ("lab_max_forge", "Wikinger Max (neu)"), ("lab_kroesus", "Krösus"),
+            ("lab_goldie_forge", "MC Goldie (neu)"), (Mili, "The Hot Mili")
         };
         /// <summary>Figures per row on the choice page.</summary>
         public const int Columns = 3;

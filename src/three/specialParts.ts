@@ -3,7 +3,7 @@ import { find, place } from "./fatality";
 import { cloudTexture, ease, randomFrom, type owner } from "./impactEffects";
 import type { SpecialScene } from "./specialScene";
 
-/** Colours and small parts the effects of the special attacks are built from (specialEffects.ts, specialEffectsBase.ts). Times in seconds of the timeline, lengths in metres. */
+/** Colours and small parts the effects of the special attacks are built from (specialEffects.ts, specialEffectsBase.ts, miliEffects.ts, ultiEffects.ts). Times in seconds of the timeline, lengths in metres. */
 export const GOLD = 0xffb52e, GOLD_DEEP = 0xd9860f, GOLD_LIGHT = 0xfff0ae, GOLD_WARM = 0xffd65a, SHADOW = 0x150b26, SHADOW_MID = 0x33204f, VIOLET = 0x9b45ff, VIOLET_LIGHT = 0xdcb0ff;
 export const UP = new T.Vector3(0, 1, 0), HIDDEN = new T.Matrix4().makeScale(0, 0, 0), clamp = T.MathUtils.clamp, smooth = T.MathUtils.smoothstep, lerp = T.MathUtils.lerp;
 export type Own = ReturnType<typeof owner>;

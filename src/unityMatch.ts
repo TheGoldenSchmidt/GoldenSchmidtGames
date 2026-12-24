@@ -10,6 +10,7 @@ import type { FightGame } from "../shared/matches/schulterkampf";
 import type { KombatGame } from "../shared/matches/goldenKombat";
 import { matchModule } from "../shared/matches/framework";
 import { loadFightControls, usesKombatV2 } from "./matches/fightControls";
+import { unityFigure } from "./unityGames";
 
 /**
  * Unity as the rendering of a room's match: the room authority keeps computing with the rules
@@ -97,7 +98,7 @@ export function unityMatchSetup(s: MatchState, viewer: string, view: string, red
   return {
     type: "setup", game: UNITY_MATCH_SCENES[s.id], view, viewer, reduced, startIn: Math.round(startIn), sound, ...loadFightControls(), ...(s.id === "goldenkombat" && { duelV2: usesKombatV2(s) }),
     role: host ? "host" : "view", resume: host && snap ? JSON.stringify(snap) : "",
-    players: s.players.map(p => ({ id: p.id, slot: p.style, name: names[p.id] ?? "", figure: characters[p.id] ?? "", bot: !!p.bot }))
+    players: s.players.map(p => ({ id: p.id, slot: p.style, name: names[p.id] ?? "", figure: unityFigure(characters[p.id]), bot: !!p.bot }))
   };
 }
 

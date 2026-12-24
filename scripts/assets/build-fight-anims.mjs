@@ -58,7 +58,7 @@ const combine = (base, poses) => {
 const humans = await bakeCombat(kit.scene, true, entries, libraries[0].animations.find(c => c.name === "Punch_Cross"));
 const own = await bakeCombat(max.scene, false, entries);
 const loops = new Set([...entries.filter(e => e.loop).map(e => e.id), "pistolIdle", "swordIdle", "spellIdle", "hang", "ninjaAir", "dizzy", "dance"]);
-const pack = await solidClips(combine(fight, humans), ["rig_jonas", "rig_lena", "rig_kiki_komet"], loops);
+const pack = await solidClips(combine(fight, humans), ["rig_malik", "rig_kiki_komet"], loops);
 // The rounder body last: what clears it clears the slim ones.
 const packMax = await solidClips(combine(transferred, own), ["rig_max", "lab_max_forge", "lab_schmidt_forge", "rig_sonnenschmied", "lab_kroesus"], loops);
 await write("fight_anims.glb", bones, pack);

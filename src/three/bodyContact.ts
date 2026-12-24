@@ -40,7 +40,7 @@ export function regionOf(rig: Rig, bone: string): Region {
   return "torso";
 }
 
-/** Fallback radii in figure heights for limbs without skinned vertices (built robot and monster parts). */
+/** Fallback radii in figure heights for limbs without skinned vertices. */
 const FALLBACK = { arm: .03, leg: .035 };
 
 /** Tapered capsule: radius `r` at `a`, `rb` at `b`. */

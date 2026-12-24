@@ -8,7 +8,7 @@
 
 **[Stufe 4](#stufe-4-zweite-fassungen-spezialattacke-und-fatality)** (6 Clips): zweite Fassungen von drei Clips aus Stufe 1, die Stufe 5 ins Spiel übernimmt, dazu Spezialattacke und Fatality der Goldenen Garde in Golden Kombat.
 
-**[Stufe 5](#stufe-5-haltung-schläge-und-würfe-des-spiels)** (12 Clips): die Fassung, die das Spiel lädt, mit neuer Kampfhaltung, sauberen Schlägen und Würfen mit gemeinsamem Griff. **[The Hot Mili](#the-hot-mili-eigene-haltung-und-schläge)** hat alle Kampfclips in eigener Haltung, zwölf davon als eigene Bewegungen. Beides läuft im Web und in Unity.
+**[Stufe 5](#stufe-5-haltung-schläge-und-würfe-des-spiels)** (12 Clips): die Fassung, die das Spiel lädt, mit neuer Kampfhaltung, sauberen Schlägen und Würfen mit gemeinsamem Griff. **[The Hot Mili](#the-hot-mili-eigene-haltung-und-schläge)** hat alle Kampfclips in eigener Haltung, 18 davon als eigene Bewegungen. Beides läuft im Web und in Unity. Ihre [Feuereffekte, die Giftwolke und ihre Fatality](#feuer-giftwolke-und-fatality) zeigen die Vorschau und Golden Kombat im Web, Unity noch nicht.
 
 **[Stufe 6](#stufe-6-spezialangriffe-von-golden-kombat)** (8 Clips, abgenommen und in Unity im Spiel): eigene Bewegungen und Effekte für die Spezialangriffe und die Schritte per Doppeltipp von Golden Kombat.
 
@@ -24,9 +24,9 @@ Die Ansicht ordnet nach Themen, nicht nach Stufen: *Garde*, *Schatten*, *Schläg
 
 Bühne und Wiedergabe bleiben immer sichtbar. Die Pfeile auf der Bühne blättern durch alle Animationen, auch über Themen hinweg und aus jedem Reiter. Darunter liegen fünf Reiter:
 
-- **Auswahl:** oben die zehn Themen, darunter ihre Animationen. Vergebene Noten stehen auf der Kachel.
+- **Auswahl:** oben die zehn Themen, bei The Hot Mili darüber *Flammen*, darunter ihre Animationen. Vergebene Noten stehen auf der Kachel.
 - **Fassung:** *Im Spiel*, *Zweite Fassung* (Stufe 4), *Codex*, *Erste Fassung* (Stufen 1 bis 3) und *Vorher* (der Clip vor dem Pilot), soweit vorhanden. Ein Paket lädt erst, wenn seine Fassung gewählt ist. *Daneben zeigen* stellt eine zweite Fassung dazu: die ältere oben oder links, mit derselben Figur, Kamera und demselben Tempo. Marken, Effekte und Gegner gehören zur neueren. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die ältere auf die Dauer der neueren. Der Vergleich bleibt beim Blättern an. Eine Folge läuft ganz in der gewählten Fassung, auch das Ziel.
-- **Figur:** alle 13 Skelettfiguren mit Kampfpaket und die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren), die erst beim Antippen laden, für Admins auch The Hot Mili. Zur Fatality und zu den Würfen wählt *Gegner* die zweite Figur. Mili zeigt dieselben Themen aus ihrem eigenen Paket, mit eigenen Namen und Folgen und nur in einer Fassung.
+- **Figur:** alle Skelettfiguren mit Kampfpaket und die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren), die erst beim Antippen laden, für Admins auch The Hot Mili. Zur Fatality, zu den Würfen und zu Milis Attacken mit Gegner wählt *Gegner* die zweite Figur. Mili zeigt dieselben Themen aus ihrem eigenen Paket, mit eigenen Namen und Folgen, ihrem [Feuer](#feuer-giftwolke-und-fatality) und nur in einer Fassung. *Flammen* sammelt die Spezialangriffe, Super und Fatality ihrer Fraktion; der Glutwurf ersetzt bei ihr den Wurf nach vorn zu zweit.
 - **Ansicht:** Kamera von der Seite (Spielperspektive), Gegenseite, schräg oder vorne. Ein- und ausschalten lassen sich der Gegner in Kombos und Spezialangriffen, die [Effekte](#effekte-der-spezialangriffe), die Marken samt Phasenanzeige, das Bodenraster, [Feste Körper](#feste-körper) und die Schleife. Kamerawackeln und Trefferstopp gibt es bewusst nicht.
 - **Bewerten:** je Fassung eine Note von 1 bis 5 und eine Anmerkung, dazu die Daten der Animation. Beides wird nur auf dem Gerät gespeichert, unter denselben Schlüsseln wie zur Zeit der Stufen. *Bewertungen kopieren* legt alle vergebenen Noten als eine Markdown-Tabelle in die Zwischenablage, mit Fassung und Tempo bei der Vergabe.
 
@@ -125,7 +125,7 @@ Alle Clips bleiben am Platz: Die Hüfte bewegt sich nur relativ zur Wurzel, Orts
 | Jab → Gerade → Haken | `punch` ab 0, `cross` ab 200 (Einstieg 33), `hook` ab 434 (Einstieg 33) | 133 / 367 / 601 ms | `hitLight`, `hitLight`, `hit` |
 | Jab → Gerade → Rundtritt | `punch` ab 0, `cross` ab 200, `roundhouseKick` ab 434 (Einstieg 67) | 133 / 367 / 667 ms | `hitLight`, `hitLight`, `hit` |
 
-Jeder Schritt beginnt am `chain.out` des vorherigen und steigt bei seinem `chain.in` ein. Die Überblendung dauert 70 ms. Die Vorschau berechnet die Kombo mit 60 Bildern pro Sekunde zu einem Clip. Das Ziel ist immer eine Kit-Figur, Basismensch Jonas, mit Jonas als Angreifer Malik. Es reagiert genau bei jedem Kontakt.
+Jeder Schritt beginnt am `chain.out` des vorherigen und steigt bei seinem `chain.in` ein. Die Überblendung dauert 70 ms. Die Vorschau berechnet die Kombo mit 60 Bildern pro Sekunde zu einem Clip. Das Ziel ist immer eine Kit-Figur, der Basismensch Malik, mit Malik als Angreifer Kiki Komet. Es reagiert genau bei jedem Kontakt.
 
 **Abstand.** Die Bühne misst auf den gezeigten Körpern, wo jeder Treffer gerade ankommt (`comboSpacing` in [bodyContact.ts](../../src/three/bodyContact.ts)). Ein Treffer gilt als angekommen, wenn er 1 cm in Kopf oder Rumpf eindringt oder die Deckung höchstens 3,5 cm streift.
 - **Rückstoß:** Nach jedem Treffer rutscht das Ziel höchstens 0,22 s lang zurück, nach dem letzten 0,4 s lang zusätzlich um den Rückstoß der Reaktion (`hitLight` 4 cm, `hit` 28 cm).
@@ -281,7 +281,7 @@ Dauer, Kettenpunkte und Übergangsposen gleichen Stufe 1, die Clips lassen sich 
 
 - **`path`** je Clip im Katalog: Weg der Wurzel je Bild als [vor, hoch] in Metern für eine 1,65 m große Figur. Vorschau und Spiel bewegen die Figur damit.
 - **`pairs`**: Abstand der beiden Figuren, Zeitpunkte der Bodentreffer, des Abtrennens und des Fangens, dazu `contacts`: welche Hand wann welchen Körperteil trifft (für [Feste Körper](#feste-körper)). `hipHeight` skaliert die Tiefe im Boden auf die Hüfthöhe des Verlierers.
-- **Effekte** berechnet die Vorschau aus der Zeitleiste, sie laufen deshalb auch rückwärts und in Einzelbildern: `src/three/fatality.ts` (Ablauf), `severedHead.ts` (trennt die Kopfdreiecke zur Laufzeit ab und schließt beide Schnitte), `impactEffects.ts` (Krater, Tropfen, Feuerschweif). Krösus verliert flüssiges Gold, Bolt Öl, Glubschi Schleim. Bei reduzierter Bewegung entfallen Schweif und die meisten Tropfen.
+- **Effekte** berechnet die Vorschau aus der Zeitleiste, sie laufen deshalb auch rückwärts und in Einzelbildern: `src/three/fatality.ts` (Ablauf), `severedHead.ts` (trennt die Kopfdreiecke zur Laufzeit ab und schließt beide Schnitte), `impactEffects.ts` (Krater, Tropfen, Feuerschweif). Krösus verliert flüssiges Gold. Bei reduzierter Bewegung entfallen Schweif und die meisten Tropfen.
 
 ## Stufe 5: Haltung, Schläge und Würfe des Spiels
 
@@ -340,19 +340,22 @@ Die Clips enthalten nur den Körper. Münze, Kette, Schild, Säule und Rauch rec
 | Sichelrutsch | ein Schattenbogen läuft vor dem Fuß her, dahinter glüht eine Spur im Boden |
 | Schattenschritt | die Figur versinkt, ihr Schatten läuft unter dem Gegner hindurch, sie steigt hinter ihm auf |
 | Vorstoß, Ausweichschritt | Staub am Abdruck und beim Abfangen, kurze Luftstreifen |
-| Goldene Faust (Super) | ein goldener Handschuh mit Krone schließt sich um die Faust und wächst mit jedem der drei Schläge; der letzte bricht den Boden auf und schleudert den Gegner mit goldenem Schweif weg, der Handschuh zerfällt in Münzen |
-| Tausend Schatten (Super) | beim Ansturm lösen sich Schatten von der Figur; bei jedem der vier Schläge schlagen mehr Doppelgänger von allen Seiten mit, violette Schnitte, zuletzt ein Stern |
+| Goldene Faust (bisheriger Super) | ein goldener Handschuh mit Krone schließt sich um die Faust und wächst mit jedem der drei Schläge; der letzte bricht den Boden auf und schleudert den Gegner mit goldenem Schweif weg, der Handschuh zerfällt in Münzen |
+| Tausend Schatten (bisheriger Super) | beim Ansturm lösen sich Schatten von der Figur; bei jedem der vier Schläge schlagen mehr Doppelgänger von allen Seiten mit, violette Schnitte, zuletzt ein Stern |
+| Amboss der Sonne (Ulti) | Effekte des Spiels: Der Gegner landet auf einem Amboss, der aus dem Boden bricht, zwei Hammerschläge, dann der große aus dem Sprung |
+| Nacht der tausend Klingen (Ulti) | Effekte des Spiels: Die Figur verschwindet im Rauch, fünf Schatten schneiden durch den Gegner, Klingen heben ihn an, die Sichel fällt von oben |
 | Goldene Statue (Fatality) | Lichtsäule, ein Ring steigt am Verlierer hoch und lässt Gold zurück; die Statue bekommt leuchtende Risse und zerspringt in Münzen, die liegen bleiben |
 | Schattenschlund (Fatality) | ein Strudel mit Zähnen öffnet sich, sechs Arme winden sich um den Verlierer und ziehen ihn hinab, der Schlund schnappt zu |
 
 - **Zeiten und Orte** kommen aus den Regeln (`src/three/specialScene.ts` liest `MOVES` und `SHOTS`): Abwurf, Flugzeit, Betäubung, Lebensdauer, Zugweite, Sturz und Wurfhöhe. Eine Abweichung ist gewollt: Die Regeln setzen den Gehakten sofort heran, die Vorschau zeigt den Weg in 210 ms.
-- **Supers und Fatalities** haben keinen eigenen Clip. Die Supers spielen Schlag, Gerade und Aufwärtshaken bzw. Schlag, Gerade, Haken und hohen Kick in den Zeitabschnitten des Spiels; Schlag, Effekt und Reaktion stehen auf dem Treffer der Regeln, also am Anfang des Trefferfensters (das Spiel streckt den Schlag auf dessen Mitte, 35–75 ms später). Die Fatalities folgen den Zeiten aus `KombatGame.Arena.cs`. Doppelgänger sind zweite Körper derselben Figur, das Gold der Statue liegt auf dem Skelett des Verlierers.
+- **Super zur Wahl:** Garde und Schatten zeigen den bisherigen Super und die [Ulti](konzept.md#ultis-in-golden-kombat) des Spiels nebeneinander, bis eine Fassung ausgewählt ist. Die Regeln kennen nur noch die Ultis; die Werte der bisherigen Supers stehen in `FORMER_SUPERS` (`specialScene.ts`). Die Ultis nehmen Ablauf, Plätze und Effekte aus dem Spiel (`kombatUlti.ts`, `ultiEffects.ts`, auf die Bühne gestellt von `ultiStage.ts`) und zeigen immer einen Gegner.
+- **Supers und Fatalities** haben keinen eigenen Clip. Die bisherigen Supers spielen Schlag, Gerade und Aufwärtshaken bzw. Schlag, Gerade, Haken und hohen Kick in den Zeitabschnitten des Spiels; Schlag, Effekt und Reaktion stehen auf dem Treffer der Regeln, also am Anfang des Trefferfensters (das Spiel streckt den Schlag auf dessen Mitte, 35–75 ms später). Die Fatalities folgen den Zeiten aus `KombatGame.Arena.cs`. Doppelgänger sind zweite Körper derselben Figur, das Gold der Statue liegt auf dem Skelett des Verlierers.
 - **Zeichnung** in `src/three/specialEffects.ts`, die sechs geliehenen Angriffe in `specialEffectsBase.ts` nach den Unity-Effekten, Supers und Fatalities in `finisherEffects.ts`, gemeinsame Teile in `specialParts.ts` und `effectBrush.ts`, Krater und Schweif aus `impactEffects.ts`. Bei reduzierter Bewegung bleiben Münze, Bänder, Statue, Schild, Krone, Sicheln, Kette, Strudel, Säule, Krater, Handschuh, zwei Doppelgänger, Gold und Fangarme; Schweife, Funken, Blitze und Druckwellen entfallen.
 - **Im Spiel** zeichnet Unity die Effekte der zwölf Spezialangriffe und beider Schritte ebenso ([Aufbau](../../UnityGames.md#effekte-der-spezialangriffe)). Der Gebannte erstarrt in der Trefferpose, der Gehakte wird auch dort sichtbar herangezogen. Farben und Leuchten sind auf das Licht der Goldschmiede abgestimmt. Für die Supers zeigt es bisher nur Funken, beide Fatalities in einfacherer Zeichnung; die Fassungen der Vorschau warten auf Abnahme.
 
 ## The Hot Mili: eigene Haltung und Schläge
 
-Ihr Thema ist Feuer. Sie steht aufrecht und leicht auf den Füßen, die Hände offen, und kämpft aus der Drehung. `lab/mili.fight.glb` enthält alle 50 Kampfclips des Spiels auf ihrem Skelett (31 Knochen, andere Ruhelage) und 27 Waffen-, Gegenstands- und Bewegungsclips. **Dauer, Kontakt und Kettenpunkte sind bei allen gleich**: Sie sieht anders aus, trifft aber wie jede andere Figur.
+Ihr Thema ist Feuer. Sie steht aufrecht und leicht auf den Füßen, die Hände offen, und kämpft aus der Drehung. `lab/mili.fight.glb` enthält alle Kampfclips des Spiels auf ihrem Skelett (31 Knochen, andere Ruhelage), Waffen-, Gegenstands- und Bewegungsclips sowie fünf Clips, die nur sie hat (`gasCloud`, `gasThrow`, `fireBall`, `fireLeap`, `kissStrike`). **Bei den Clips des Spiels sind Dauer, Kontakt und Kettenpunkte wie bei allen**: Sie sieht anders aus, trifft aber wie jede andere Figur.
 
 | Clip | Kennung | Idee |
 | --- | --- | --- |
@@ -363,13 +366,38 @@ Ihr Thema ist Feuer. Sie steht aufrecht und leicht auf den Füßen, die Hände o
 | Glutstoß | `cross` | Handballen aus der Hüfte |
 | Backpfeife | `hook` | flache Hand im weiten Bogen |
 | Stichflamme | `uppercut` | steigt mit gestrecktem Arm senkrecht auf |
-| Absatzstoß | `kickFront` | gerader Tritt mit der Ferse |
+| Fersenstoß | `kickFront` | gerader Tritt mit der Ferse |
 | Flammenrad | `roundhouseKick` | ganze Drehung auf dem Ballen in den Fersentritt |
 | Hitzewelle | `shoulder` | stößt mit beiden Handflächen statt mit der Schulter |
 | Supernova | `superPunch` | schleudert die gesammelte Glut mit beiden Händen |
 | Feuerring | `sunPulse` | Pirouette wickelt den Ring über dem Kopf auf, beide Hände treiben ihn auseinander |
+| Meteorschlag | `meteorHammer` | schöpft Glut vom Boden, überschlägt sich als Feuerball und schlägt mit beiden Handflächen ein |
+| Giftwolke | `gasCloud`, im Kampf kurz als `gasThrow` | pupst in die hohle Hand, trägt es mit zugehaltener Nase nach vorn und wirft die Wolke auf den Gegner |
+| Feuerball | `fireBall` | hebt Glut auf, zielt mit der offenen Hand und wirft aus einem langen Schritt |
+| Glutsprung | `fireLeap` | wickelt sich in einer Drehung in Flammen, verschwindet und schlägt hinter dem Gegner zu |
+| Glutwurf | `throwPush` | zieht heran, Knie in den Bauch, dann sprengt eine Flammenwelle aus beiden Handflächen den Gegner weg |
 
-Die übrigen 38 Kampfclips überträgt `restance` (`mili-fight-poses.mjs`) aus der gemeinsamen Haltung in ihre; außer beim Schlagen bleiben die Hände offen. Folgen: Funkenschlag → Glutstoß → Backpfeife, Glutstoß → Stichflamme, Backpfeife → Flammenrad. Effekte wie Funken oder Flammen gehören nicht zu den Clips.
+Die übrigen Kampfclips überträgt `restance` (`mili-fight-poses.mjs`) aus der gemeinsamen Haltung in ihre; außer beim Schlagen bleiben die Hände offen. Folgen: Funkenschlag → Glutstoß → Backpfeife, Glutstoß → Stichflamme, Backpfeife → Flammenrad.
+
+### Feuer, Giftwolke und Fatality
+
+Die Effekte gehören nicht zu den Clips. Die Vorschau zeigt sie aus der Zeitleiste, Golden Kombat [im Web](kampfanimationen.md#golden-kombat-im-web) aus dem Stand der Regeln (`src/three/miliFight.ts`), mit einer kurzen Fassung der Giftwolke für den laufenden Kampf. In Unity fehlen sie.
+
+| Attacke | Effekt |
+| --- | --- |
+| Glutstand, Glut sammeln, Streichholz | Flämmchen in den Händen; Feuerkugel, die Funken ansaugt; Zündholzflamme, die sie ausbläst |
+| Funkenschlag, Glutstoß, Backpfeife | Feuerpeitsche, Feuerstoß aus der Hand, Feuerfächer |
+| Stichflamme, Fersenstoß, Flammenrad | Feuersäule aus dem Boden, Feuer unter der Sohle, Flammenspur mit Ring am Standfuß |
+| Hitzewelle, Supernova, Feuerring | brechende Feuerwelle, Explosion, aufgewickelter Ring, der über den Boden ausläuft |
+| Meteorschlag | Glut vom Boden, Feuerball mit Schweif, glühender Krater, Feuersäule und Feuerring, kleine Meteore |
+| Giftwolke | grünes Gas in der Hand, Wolke um den Kopf des Gegners |
+| Feuerball, Glutsprung, Glutwurf | fliegende Feuerkugel mit Schweif, Stichflamme an Anfang und Ziel des Sprungs, Flammenwelle aus den Händen |
+
+- **Giftwolke:** Der Gegner hustet, taumelt, kippt steif nach hinten um (`gassed`), steht wieder auf und bleibt 1,5 s benebelt, mit Sternen um den Kopf.
+- **Fatality „Brennender Luftkuss“** (`kissStrike` und `kissVictim`, Abstand 2,05 m): Große Gaswolke, brennender Luftkuss, Explosion. Der Verlierer verkohlt und verbrennt von oben nach unten bis aufs Skelett. Es betrachtet seine Hände, zuckt mit den Schultern und fällt zu einem Haufen zusammen. Die Kamera geht mit.
+- **Gegner:** Ihre Clips für beide Skelettfamilien stehen in `lab/mili-foe.*.glb`; Mili trifft in Feuerball, Glutsprung, Glutwurf, Meteorschlag, Supernova, Feuerring, Hitzewelle und Giftwolke einen Gegner.
+- **Zeiten und Orte** kommen aus den Marken des Katalogs (`src/three/miliScene.ts`). **Zeichnung:** Flammen, Gas und Rauch sind Partikel mit eigenem Shader (`fireEffects.ts`), je Attacke zusammengesetzt in `miliEffects.ts`, die Fatality in `fireKiss.ts`. `burnAway.ts` brennt jede Figur samt Kleidung weg, ohne ihre Materialien zu ändern; `skeletonBody.ts` baut die Knochen aus den Gelenken der Figur, auch wenn sie aus festen Teilen statt einer Haut besteht. Alles hängt nur vom Zeitpunkt ab, die Zeitleiste läuft also auch rückwärts.
+- **Reduzierte Bewegung:** halb so viele Flammen, feste Kamera, ohne Blitze, Funken, Druckwellen und Meteore.
 
 ## Feste Körper
 
@@ -383,37 +411,32 @@ Gemessen an den echten Dreiecken (`scripts/body-overlap.ts`), jedes Bild der 55 
 
 | Figur | Bilder vorher | Bilder jetzt | tiefste Stelle jetzt |
 | --- | ---: | ---: | ---: |
-| Glubschi | 96,9 % | 3,0 % | 4,0 cm |
-| Bolt | 77,1 % | 0,1 % | 1,2 cm |
 | MC Goldie | 75,6 % | 0,1 % | 2,5 cm |
 | Lil Schmidt (Claude) | 63,7 % | 0,2 % | 1,3 cm |
 | Krösus | 57,9 % | 0 % | 0,9 cm |
 | TheGoldenSchmidt | 44,9 % | 2,3 % | 3,1 cm |
 | Kiki Komet | 36,0 % | 0 % | 1,2 cm |
 | Wikinger Max (Claude) | 34,7 % | 0 % | 0,9 cm |
-| Lena | 33,0 % | 0 % | 0,9 cm |
 | TheGoldenSchmidt (Claude) | 12,5 % | 0 % | 0,9 cm |
-| Jonas | 12,3 % | 0,9 % | 2,3 cm |
 | Wikinger Max | 11,2 % | 0 % | 0,6 cm |
 
 Die Fatality überschnitt sich auf vier gemessenen Paaren in 20 bis 33 % der Bilder, bis 11 cm tief. Jetzt sind es auf 34 Paaren (jede Figur je zweimal Sieger und Verlierer) höchstens 2 von 92 geprüften Bildern, bis 2,9 cm tief.
 
 ### Spielpakete
 
-Web und Unity lösen nicht zur Laufzeit. `scripts/assets/solid-clips.ts` rechnet die Korrektur beim Bauen in Arme und Beine der Clips ein, über mehrere Körper desselben Skeletts nacheinander (Kit: Jonas, Lena, Kiki Komet; Max: Wikinger Max alt und neu, beide TheGoldenSchmidt, Krösus). Tiefste Stelle in allen Clips der Pakete:
+Web und Unity lösen nicht zur Laufzeit. `scripts/assets/solid-clips.ts` rechnet die Korrektur beim Bauen in Arme und Beine der Clips ein, über mehrere Körper desselben Skeletts nacheinander (Kit: Malik, Kiki Komet; Max: Wikinger Max alt und neu, beide TheGoldenSchmidt, Krösus). Tiefste Stelle in allen Clips der Pakete:
 
 | Figur | tiefste Stelle |
 | --- | ---: |
-| TheGoldenSchmidt (neu), Wikinger Max, Lena | 0 cm |
+| TheGoldenSchmidt (neu), Wikinger Max | 0 cm |
 | The Hot Mili, TheGoldenSchmidt | 0,1 / 0,2 cm |
-| Wikinger Max (neu), Kiki Komet, Jonas | 0,5 / 0,6 / 0,8 cm |
+| Wikinger Max (neu), Kiki Komet | 0,5 / 0,6 cm |
 | Krösus | 1,8 cm |
-| Lil Schmidt, MC Goldie, Bolt | 1,2 / 1,3 / 1,3 cm |
-| Glubschi | 3,4 cm |
+| Lil Schmidt, MC Goldie | 1,2 / 1,3 cm |
 
-Die vier letzten sind breiter als die Körper, nach denen das Kit-Paket gerechnet ist; allein damit stünden ihre Arme 7,5 bis 26,8 cm im Rumpf. Super Schulterkampf lädt im Web deshalb je Figur ein Zusatzpaket (`BROAD_PACKS`), das nur die abweichenden Arm- und Beinspuren enthält; fehlt es, gilt das Kit-Paket. In Unity treten diese Figuren als Basismenschen auf.
+Die beiden letzten sind breiter als die Körper, nach denen das Kit-Paket gerechnet ist; allein damit stünden ihre Arme mindestens 7,5 cm im Rumpf. Die Kampfspiele laden im Web deshalb je Figur ein Zusatzpaket (`BROAD_PACKS`), das nur die abweichenden Arm- und Beinspuren enthält; fehlt es, gilt das Kit-Paket. In Unity tritt für sie Malik auf.
 
-**Grenzen:** Im freien Kampf trennt nur der Abstand der Regeln die beiden Körper. Rumpf und Kopf bleiben, wie der Clip sie stellt. Umhänge weichen dem Gegner nicht aus. Gegen Glubschi verfehlt Wikinger Max (Claude) den Bauch um etwa 6 cm, weil Glubschis Arme davor liegen. Das Vorabrechnen dauert im Container bis etwa 0,7 s je Paar; auf echten Handys ist es nicht gemessen.
+**Grenzen:** Im freien Kampf trennt nur der Abstand der Regeln die beiden Körper. Rumpf und Kopf bleiben, wie der Clip sie stellt. Umhänge weichen dem Gegner nicht aus. Das Vorabrechnen dauert im Container bis etwa 0,7 s je Paar; auf echten Handys ist es nicht gemessen.
 
 ## Methode
 
@@ -443,12 +466,12 @@ Gestaltungsregeln für alle Angriffe:
 
 **Sichtprüfung aus der Spielperspektive.** Jeder Clip wurde von der Seite bei Bild 0, an jeder Marke und am Ende gerendert und als Kontaktbogen geprüft. Die Bögen erzeugt [render-combat-sheets.mjs](../../scripts/assets/render-combat-sheets.mjs), auf Wunsch mit der bisherigen Fassung in gleicher Phase darunter. Geprüfte Figuren:
 
-- Basismensch Jonas
+- Basismensch
 - Kiki Komet (größerer Kopf, größere Hände und Füße)
 - Wikinger Max
 - TheGoldenSchmidt mit Tuchknochen
 
-Stufe 2 wurde ebenso geprüft: Basismensch Jonas von der Seite, Kiki Komet, Wikinger Max und TheGoldenSchmidt von vorn, geänderte Clips nach jeder Korrektur erneut.
+Stufe 2 wurde ebenso geprüft: Basismensch von der Seite, Kiki Komet, Wikinger Max und TheGoldenSchmidt von vorn, geänderte Clips nach jeder Korrektur erneut.
 
 Zusätzlich wurden die Kombos mit Ziel bei jedem Kontaktbild sowie Hochformat (390 und 412 px) und Querformat (915 × 412) in der App geprüft. Daraus entstandene Korrekturen:
 
@@ -536,16 +559,17 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 Die Smartphone-Fälle *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-gallery.spec.ts) prüfen:
 
 - alle Themen ohne Scrollen, das Blättern und dass zu Beginn nur das Spielpaket lädt
-- alle zwölf Spezialangriffe, beide Schritte, Goldene Faust, Tausend Schatten, Goldene Statue und Schattenschlund über ihre ganze Zeitleiste
+- alle zwölf Spezialangriffe, beide Schritte, bisherige Supers, Ultis, Goldene Statue und Schattenschlund über ihre ganze Zeitleiste
 - Fassungen nebeneinander auf beiden Skeletten, Noten und Tabelle, 320 × 568 und 915 × 412
-- alle Folgen mit Ziel, Würfe und Fatality mit gewähltem Gegner, The Hot Mili
+- alle Folgen mit Ziel, Würfe und Fatality mit gewähltem Gegner
+- The Hot Mili mit ihrem Thema *Flammen*, antwortenden Gegnern und ihrer Fatality auf beiden Skeletten
 
 Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombination aus Pilot und Codex mit denselben Grenzwerten. Ein [gemeinsamer Testhelfer](../../scripts/combat-codex-check.ts) prüft zusätzlich die Zuordnung, Übergänge und Abweichung der Spuren.
 
 ## Retargeting
 
 - Eine Choreografie wird pro Skelett getrennt gelöst: für das Kit-Skelett aus `anims.glb` und für das Max-Skelett aus `max_hornhelm.glb`. Hüfthöhe, Beinlängen und IK-Ziele stammen aus dem jeweiligen Skelett. Die Animationen binden über Knotennamen; Pfade und Wurzeln entsprechen den bisherigen Paketen.
-- Kit-Figuren mit abweichenden Proportionen (Kiki Komet, Bolt, Glubschi, Rapper) verwenden dasselbe Paket; die breiten bekommen im Web [Zusatzpakete](#spielpakete).
+- Kit-Figuren mit abweichenden Proportionen (Kiki Komet, Rapper) verwenden dasselbe Paket; die breiten bekommen im Web [Zusatzpakete](#spielpakete).
 - TheGoldenSchmidt verwendet das Max-Paket. Die Vorschau schließt seine Fäuste über die Modellform `Fist_R`. Tuch- und Augenknochen bleiben unanimiert.
 - Die geschlossene Faust der Kit-Figuren stammt wie bisher aus `Punch_Cross`.
 - Der Mili-Entwurf und die klassischen Figuren erhalten kein Kampfpaket.
@@ -566,8 +590,9 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 | [combat-pilot5.max.glb](../../public/models/lab/combat-pilot5.max.glb) | dasselbe, Max-Skelett | 334.660 B |
 | [combat-pilot6.kit.glb](../../public/models/lab/combat-pilot6.kit.glb) | 8 Clips der Stufe 6 und `fightIdle`, Kit-Skelett | 301.440 B |
 | [combat-pilot6.max.glb](../../public/models/lab/combat-pilot6.max.glb) | dasselbe, Max-Skelett | 185.676 B |
-| [mili.fight.glb](../../public/models/lab/mili.fight.glb) | 80 Clips auf dem Skelett von The Hot Mili, für Galerie, Web und Unity | 1.966.336 B |
-| `lil_schmidt`, `mc_goldie`, `bolt`, `glubschi` `.fight.glb` in [public/models/lab](../../public/models/lab) | Zusatzpakete der breiten Figuren, nur Arm- und Beinspuren, fürs Web | 475.044 / 481.536 / 526.632 / 660.840 B |
+| [mili.fight.glb](../../public/models/lab/mili.fight.glb) | 95 Clips auf dem Skelett von The Hot Mili, für Galerie, Web und Unity | 2.392.908 B |
+| [mili-foe.kit.glb](../../public/models/lab/mili-foe.kit.glb), [mili-foe.max.glb](../../public/models/lab/mili-foe.max.glb) | 9 Clips ihrer Gegner für Vorschau und Web (`gassed`, `kissVictim`, sieben Reaktionen) | 363.512 / 232.468 B |
+| `lil_schmidt`, `mc_goldie` `.fight.glb` in [public/models/lab](../../public/models/lab) | Zusatzpakete der breiten Figuren, nur Arm- und Beinspuren, fürs Web | 518.384 / 524.836 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
 Die Pakete und Kataloge der übrigen Stufen samt Codex bleiben mit Stufe 6 bytegleich. Die vier Codex-Pakete setzen sich wie folgt zusammen.
@@ -595,29 +620,29 @@ Vorschau: Themen und Fassungen in `src/figures/pilotThemes.ts`, Ansicht in `src/
 ```sh
 node scripts/assets/build-combat-pilot.mjs            # --probe: Gelenkpositionen an den Marken, --only=hook,uppercut
 node scripts/assets/build-combat-pilot.mjs --stage=2  # GROUND_LOG=getUp: Bodenanhebung je Bild
-node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp --figures=rig_jonas,rig_max --views=side,front --old
+node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp --figures=rig_malik,rig_max --views=side,front --old
 # Separate Ausgaben, ohne --codex bleiben die bisherigen Befehle gültig
 for n in 1 2; do
   node scripts/assets/build-combat-pilot.mjs --stage=$n --codex
-  node scripts/assets/render-combat-sheets.mjs --stage=$n --codex --figures=rig_jonas,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old --size=190 --cols=16
+  node scripts/assets/render-combat-sheets.mjs --stage=$n --codex --figures=rig_malik,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old --size=190 --cols=16
 done
 npx tsx scripts/combat-pilot-test.ts
 npx tsx scripts/combat-pilot2-test.ts                 # PILOT_DEBUG=1 für Messwerte
 node scripts/assets/build-combat-pilot.mjs --stage=3
-node scripts/assets/render-combat-sheets.mjs --stage=3 --figures=rig_jonas,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old
+node scripts/assets/render-combat-sheets.mjs --stage=3 --figures=rig_malik,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old
 npx tsx scripts/combat-pilot3-test.ts                 # PILOT_DEBUG=1: Streckung, Standfuß, Abstand
 node scripts/assets/build-combat-pilot.mjs --stage=4
-node scripts/assets/render-combat-sheets.mjs --stage=4 --figures=rig_jonas,lab_schmidt_forge --old
+node scripts/assets/render-combat-sheets.mjs --stage=4 --figures=rig_malik,lab_schmidt_forge --old
 npx tsx scripts/combat-pilot4-test.ts                 # PILOT_DEBUG=1: Silhouetten, Treffer der Fatality
 node scripts/assets/build-combat-pilot.mjs --stage=5
 npx tsx scripts/assets/build-fight-anims.mjs          # Spielpakete, nach jeder Änderung an Posen
-npx tsx scripts/assets/build-mili-fight.mjs           # The Hot Mili, ebenso
+npx tsx scripts/assets/build-mili-fight.mjs           # The Hot Mili und ihre Gegner, ebenso; --foe: nur die Gegner
 npx tsx scripts/assets/build-broad-fight.mjs          # breite Figuren, nach build-fight-anims.mjs
 npx tsx scripts/combat-pilot5-test.ts                 # PILOT_DEBUG=1: tiefste Stelle im Rumpf, vorher und jetzt
 node scripts/assets/build-combat-pilot.mjs --stage=6
 npx tsx scripts/combat-pilot6-test.ts                 # PILOT_DEBUG=1: Startpunkte, Silhouetten, Boden
 npx tsx scripts/mili-fight-test.ts
-npx tsx scripts/combat-solid-test.ts rig_max:rig_jonas # Überschneidung; ohne Angabe alle, PILOT_DEBUG=1 nennt die Stellen
+npx tsx scripts/combat-solid-test.ts rig_max:rig_malik # Überschneidung; ohne Angabe alle, PILOT_DEBUG=1 nennt die Stellen
 npx tsx scripts/combat-solid-test.ts rig_max@          # dasselbe im Spielpaket
 npm run test:rules
 npm run build
@@ -640,7 +665,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Stufe 2, Pause:** In *Tief, dann hoch* hält der Angreifer zwischen den Tritten 250 ms die Kampfhaltung; das ist eine Einstellung der Folge, nicht des Clips.
 - **Stufe 3, Schritt in der Vorschau:** Die Vorschau bewegt die Wurzel nicht; der Standfuß von Laufschlag und Hammerfaust gleitet dort sichtbar zurück. Im Spiel steht er.
 - **Stufe 5, Würfe im Spiel:** Der Griff sitzt auf Figuren üblicher Breite. Auf Krösus greift der Schulterwurf 14 cm neben die Armachse, weil seine Arme dicker sind.
-- **The Hot Mili:** Die Finger bewegen sich nicht einzeln. Ihr Kleid folgt den Beinen ohne eigene Nachbewegung.
+- **The Hot Mili:** Wie flüssig Feuer und Gas auf echten Handys laufen, ist nicht belegt. Die Finger bewegen sich nicht einzeln. Ihr Kleid folgt den Beinen ohne eigene Nachbewegung.
 - **Stufe 3, Schwerthiebe in der Luft:** `swordAir` und `swordAirDown` fehlen noch; sie brauchen eine Schwert-Requisite in der Vorschau.
 - **Stufe 6, Hand am Boden:** Kit-Figuren haben kürzere Arme als Max. In der Schattenfontäne bleibt ihre Hand etwa 3 cm über dem Boden, Max’ Hand berührt ihn.
 - **Stufe 4, Umhänge:** Der Umhang der Schmiede-Figuren reagiert auf Körper und Boden, nicht auf den Gegner.

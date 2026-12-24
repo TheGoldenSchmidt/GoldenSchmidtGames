@@ -1,4 +1,4 @@
-import { lookChoices, lookLabel, RENDERER_NAMES, VIEW_NAMES, type MiniLook, type MiniRenderer, type MiniView } from "../../shared/minigameLooks";
+import { hasLookChoice, lookChoices, lookLabel, RENDERER_NAMES, VIEW_NAMES, type MiniLook, type MiniRenderer, type MiniView } from "../../shared/minigameLooks";
 import type { PartyAction, PartyGame } from "../../shared/party";
 
 /**
@@ -7,7 +7,7 @@ import type { PartyAction, PartyGame } from "../../shared/party";
  */
 export function MiniLookSettings({ game, host, busy, send }: { game: PartyGame; host: boolean; busy: boolean; send: (action: PartyAction) => void }) {
   const mini = game.mini, choices = mini && lookChoices(mini.id), look = mini?.look;
-  if (game.phase !== "mini-intro" || !choices || !look) return null;
+  if (game.phase !== "mini-intro" || !choices || !look || !hasLookChoice(mini.id)) return null;
   // "Host rechnet" needs separate phones in a room: the host's Unity scene simulates for everyone.
   const renderers = (Object.keys(choices) as MiniRenderer[]).filter(r => choices[r]?.length && (r !== "unity-host" || game.online));
   const choose = (next: MiniLook) => send({ type: "look", renderer: next.renderer, view: next.view });
@@ -30,7 +30,7 @@ export function MiniLookSettings({ game, host, busy, send }: { game: PartyGame; 
  */
 export function MiniLookPicker({ game, host, busy, send }: { game: PartyGame; host: boolean; busy: boolean; send: (action: PartyAction) => void }) {
   const mini = game.mini, choices = mini && lookChoices(mini.id), look = mini?.look;
-  if (game.phase !== "mini-intro" || !choices || !look) return null;
+  if (game.phase !== "mini-intro" || !choices || !look || !hasLookChoice(mini.id)) return null;
   // "Host rechnet" needs separate phones in a room: the host's Unity scene simulates for everyone.
   const renderers = (Object.keys(choices) as MiniRenderer[]).filter(r => choices[r]?.length && (r !== "unity-host" || game.online));
   const views = choices[look.renderer]!;

@@ -49,7 +49,7 @@ test("Admins wählen The Hot Mili: Proberaum, Figurenwahl, Vorschau und Lobby", 
   await expect(canvas).toHaveAttribute("data-character", "lab_mili", { timeout: 30000 });
   await expect(canvas).toHaveAttribute("data-webgl", "ready");
   await page.screenshot({ path: info.outputPath("lobby-mili.png") });
-  await selectEntryCharacter(page, "Bolt");
+  await selectEntryCharacter(page, "Malik");
   await summary.click();
   await expect(canvas).not.toHaveAttribute("data-character", "lab_mili");
 
@@ -61,15 +61,15 @@ test("Mitspieler ohne Admin-Rolle sehen The Hot Mili im Spiel", async ({ page },
   test.setTimeout(90000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
-  // The page is a guest (player 0, Bolt); an admin's device chose Mili for player 1.
-  const session = await onlineSession(page, false, ["rig_bolt", "lab_mili"], false, "free-minigame", { miniId: "sumo" }, undefined, true);
+  // The page is a guest (player 0, Malik); an admin's device chose Mili for player 1.
+  const session = await onlineSession(page, false, ["rig_malik", "lab_mili"], false, "free-minigame", { miniId: "sumo" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
     await matchStarted(page);
     const world = page.locator(".match-world");
     await expect(world).toHaveAttribute("data-webgl", "ready", { timeout: 20000 });
-    await expect.poll(async () => JSON.parse(await world.getAttribute("data-figures") ?? "{}"), { timeout: 30000 }).toEqual({ [session.ids[0]]: "rig_bolt", [session.ids[1]]: "lab_mili" });
+    await expect.poll(async () => JSON.parse(await world.getAttribute("data-figures") ?? "{}"), { timeout: 30000 }).toEqual({ [session.ids[0]]: "rig_malik", [session.ids[1]]: "lab_mili" });
     await expect.poll(async () => Number(await world.getAttribute("data-frames")), { timeout: 5000 }).toBeGreaterThan(20);
     await page.screenshot({ path: info.outputPath("sumo-mili.png") });
     expect(errors).toEqual([]);
@@ -103,14 +103,14 @@ test("Super Schulterkampf mit The Hot Mili und Krösus: eigene Kampfclips, Schl�
   } finally { session.close(); }
 });
 
-test("Super Schulterkampf mit Glubschi: breite Figuren laden ihre Arm- und Beinspuren", async ({ page }, info) => {
+test("Super Schulterkampf mit MC Goldie: breite Figuren laden ihre Arm- und Beinspuren", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(120000);
   const errors: string[] = [], packs = new Set<string>();
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
   page.on("request", r => { if (/fight/.test(r.url()) && r.url().endsWith(".glb")) packs.add(r.url().split("/").pop()!); });
-  const session = await onlineSession(page, false, ["rig_glubschi", "rig_jonas"], false, "free-minigame", { miniId: "schulterkampf" });
+  const session = await onlineSession(page, false, ["rig_mc_goldie", "rig_malik"], false, "free-minigame", { miniId: "schulterkampf" });
   try {
     await page.getByRole("group", { name: "Variante" }).getByRole("button", { name: /Web/ }).tap();
     await page.setViewportSize({ width: 844, height: 390 });
@@ -119,12 +119,12 @@ test("Super Schulterkampf mit Glubschi: breite Figuren laden ihre Arm- und Beins
     await matchStarted(page);
     const world = page.locator(".match-game--schulterkampf .match-world");
     await expect(world).toHaveAttribute("data-fight-clip", "fightIdle", { timeout: 60000 });
-    // Glubschi's own tracks on top of the shared pack, nobody else's.
-    expect([...packs].filter(f => f.endsWith(".fight.glb"))).toEqual(["glubschi.fight.glb"]);
+    // MC Goldie's own tracks on top of the shared pack, nobody else's.
+    expect([...packs].filter(f => f.endsWith(".fight.glb"))).toEqual(["mc_goldie.fight.glb"]);
     expect([...packs].some(f => f.startsWith("fight_anims")), [...packs].join()).toBe(true);
     await page.getByRole("button", { name: "Angriff", exact: true }).tap();
     await expect(world).toHaveAttribute("data-fight-clip", "punch");
-    await page.screenshot({ path: info.outputPath("schulterkampf-glubschi.png") });
+    await page.screenshot({ path: info.outputPath("schulterkampf-goldie.png") });
     expect(errors).toEqual([]);
   } finally { session.close(); }
 });

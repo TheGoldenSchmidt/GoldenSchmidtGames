@@ -368,9 +368,10 @@ for (const [miniId, name] of [["bombs", "Bomb Arena"], ["tanks", "Tank Trouble"]
     for (const other of session.ids.slice(1)) await session.action({ type: "ready" }, other);
     await matchStarted(page);
     const world = page.locator(".match-world");
-    // Sumo Smash, Bumper Mayhem and Chaos Run use the rigged characters: six different looks (body, skin, hair) instead of the chosen figures.
+    // Sumo Smash, Bumper Mayhem and Chaos Run use the rigged characters: classic figures get the four stand-ins by slot (`STAND_INS`), each in its player's colour.
     const rigged = miniId === "sumo" || miniId === "bumpercars" || miniId === "chaosrun";
-    await expect.poll(async () => { const looks = Object.values(JSON.parse(await world.getAttribute("data-figures") ?? "{}")) as string[]; return rigged ? new Set(looks).size : looks.sort(); }, { timeout: 20000 }).toEqual(rigged ? 6 : [...six].sort());
+    await expect.poll(async () => { const looks = Object.values(JSON.parse(await world.getAttribute("data-figures") ?? "{}")) as string[]; return looks.sort(); }, { timeout: 20000 })
+      .toEqual(rigged ? ["rig_kiki_komet", "rig_kiki_komet", "rig_lil_schmidt", "rig_malik", "rig_malik", "rig_mc_goldie"] : [...six].sort());
     // Measure while all figures are still on the field (in Floor is Lava idle players soon sink).
     await expect.poll(async () => Number(await world.getAttribute("data-draw-calls")), { timeout: 5000 }).toBeGreaterThan(40);
     const calls = Number(await world.getAttribute("data-draw-calls")), triangles = Number(await world.getAttribute("data-triangles"));
@@ -516,17 +517,17 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Sumo Smash 2.5D
   } finally { session.close(); }
 });
 
-for (const [miniId, name] of [["sumo", "Sumo Smash"], ["bombs", "Bomb Arena"]] as const) test(`${name}: gewählte animierte Figuren (Rapper, Roboter) stehen im Spiel`, async ({ page }, testInfo) => {
+for (const [miniId, name] of [["sumo", "Sumo Smash"], ["bombs", "Bomb Arena"]] as const) test(`${name}: gewählte animierte Figuren (Rapper, Mensch) stehen im Spiel`, async ({ page }, testInfo) => {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, ["rig_mc_goldie", "rig_bolt"], false, "free-minigame", { miniId }, undefined, true);
+  const session = await onlineSession(page, false, ["rig_mc_goldie", "rig_malik"], false, "free-minigame", { miniId }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
     await matchStarted(page);
     const world = page.locator(".match-world");
     await expect(world).toHaveAttribute("data-webgl", "ready", { timeout: 20000 });
-    await expect.poll(async () => JSON.parse(await world.getAttribute("data-figures") ?? "{}"), { timeout: 20000 }).toEqual({ [session.ids[0]]: "rig_mc_goldie", [session.ids[1]]: "rig_bolt" });
+    await expect.poll(async () => JSON.parse(await world.getAttribute("data-figures") ?? "{}"), { timeout: 20000 }).toEqual({ [session.ids[0]]: "rig_mc_goldie", [session.ids[1]]: "rig_malik" });
     await expect.poll(async () => Number(await world.getAttribute("data-frames")), { timeout: 5000 }).toBeGreaterThan(20);
     await page.screenshot({ path: testInfo.outputPath(`${miniId}-rigged-choice.png`) });
     expect(errors).toEqual([]);
@@ -990,7 +991,7 @@ test("Super Schulterkampf – Web: im Hochformat quer gedreht, Stick nach rechts
 test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Angriff, Block halten und Kombo-Liste", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  // Unity is the default view for Golden Kombat: this case plays the web view, otherwise Unity's HUD takes over once loaded.
+  // Golden Kombat has only the web view (MINI_LOOKS); the last argument asks the room for it.
   const session = await onlineSession(page, false, undefined, false, "golden-kombat", undefined, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();

@@ -19,8 +19,8 @@ export interface PairSpec {
   holes: number[]; headOff: number; headCaught: number; hand: "L" | "R";
 }
 const BLOOD: Fluid = { color: 0xa30d14 };
-/** Not everyone bleeds: molten gold in Krösus, oil in the robot, slime in the monster. */
-const FLUIDS: Partial<Record<FigureId, Fluid>> = { lab_kroesus: { color: 0xff7a10, glow: 0xff4a00 }, rig_bolt: { color: 0x14161c }, rig_glubschi: { color: 0x59c83a, glow: 0x123d08 } };
+/** Not everyone bleeds: molten gold in Krösus. */
+const FLUIDS: Partial<Record<FigureId, Fluid>> = { lab_kroesus: { color: 0xff7a10, glow: 0xff4a00 } };
 export const fluidOf = (id: FigureId) => FLUIDS[id] ?? BLOOD;
 
 export const place = (o: T.Object3D | undefined, out: T.Vector3) => o ? out.setFromMatrixPosition(o.matrixWorld) : out;

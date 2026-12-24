@@ -12,7 +12,7 @@ import { PartyPanel } from "../components/PartyPanel";
 export function PracticeWorldScreen({characterId,onExit}:{characterId?:CharacterId;onExit:()=>void}) {
   // Skeleton figures only (the course needs their actions); admins also get the admin drafts.
   const admin=useContext(AdminFigures),choices=admin?[...RIGGED_CHARACTERS,...ADMIN_CHARACTERS]:RIGGED_CHARACTERS;
-  const [character,setCharacter]=useState<CharacterId>(isRiggedCharacter(characterId)||(admin&&isAdminCharacter(characterId))?characterId:"rig_jonas"),[panel,setPanel]=useState<"stations"|"tools">(),[preview,setPreview]=useState("");
+  const [character,setCharacter]=useState<CharacterId>(isRiggedCharacter(characterId)||(admin&&isAdminCharacter(characterId))?characterId:"rig_malik"),[panel,setPanel]=useState<"stations"|"tools">(),[preview,setPreview]=useState("");
   const [generation,setGeneration]=useState(0),[mode,setMode]=useState<"loading"|"ready"|"flat">("loading"),[paused,setPaused]=useState(false);
   const [reduced,setReduced]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const current=useRef(useMemo(()=>createProberaum(),[])),prev=useRef(current.current),[snapshot,setSnapshot]=useState(current.current);
@@ -32,13 +32,13 @@ export function PracticeWorldScreen({characterId,onExit}:{characterId?:Character
     const hide=()=>{neutral();acc=0;last=performance.now();};document.addEventListener("visibilitychange",hide);
     return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",hide);};
   },[]);
-  const frame=():MatchWorldFrame=>({prev:prev.current,cur:current.current,alpha:blocked.current||reduced?1:Math.min(1,(performance.now()-at.current)/50),viewer:"practice",reduced,names:{practice:"Du",partner:"Übungsfigur"},characters:{practice:character,partner:"rig_amara"},local:local.current,input:input.current,t:performance.now(),simTime:current.current.time+(blocked.current?0:Math.min(50,performance.now()-at.current))});
+  const frame=():MatchWorldFrame=>({prev:prev.current,cur:current.current,alpha:blocked.current||reduced?1:Math.min(1,(performance.now()-at.current)/50),viewer:"practice",reduced,names:{practice:"Du",partner:"Übungsfigur"},characters:{practice:character,partner:"rig_kiki_komet"},local:local.current,input:input.current,t:performance.now(),simTime:current.current.time+(blocked.current?0:Math.min(50,performance.now()-at.current))});
   const read=useRef(frame);read.current=frame;
   useEffect(()=>{
     if(mode==="flat")return;
     let cancelled=false,world:MatchWorld|undefined;
     const fail=()=>{if(!cancelled)setMode("flat");};
-    void Promise.all([parcoursClient.world!(),preloadFigures([character,"rig_amara"])]).then(([factory])=>{
+    void Promise.all([parcoursClient.world!(),preloadFigures([character,"rig_kiki_komet"])]).then(([factory])=>{
       if(cancelled||!host.current)return;
       try{world=factory(host.current,()=>read.current(),fail);setMode("ready");}catch{fail();}
     }).catch(fail);

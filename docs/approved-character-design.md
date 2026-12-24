@@ -4,14 +4,14 @@ Register: `shared/characters.ts`. Neue Modelle nur nach ausdrücklicher Freigabe
 
 | Gruppe | Freigabe |
 | --- | --- |
-| Animiert | Jonas, Amara, Malik, Lena, Erik, Zoe; MC Goldie, Lil Schmidt, Kiki Komet; Bolt, Glubschi; Wikinger Max; TheGoldenSchmidt (Sonnenschmied) |
+| Animiert | Malik; MC Goldie, Lil Schmidt, Kiki Komet; Wikinger Max; TheGoldenSchmidt (Sonnenschmied) |
 | Klassisch | Die 13 ausgewählten `alpha_*`-Modelle; The Coon einmal. Originale aus PC_Fighters unverändert, Kopien mit Herkunfts-Hashes. |
-| Nur Admins | The Hot Mili, TheGoldenSchmidt (neu), Wikinger Max (neu) und Krösus: Entwürfe aus der Figurengalerie (`ADMIN_CHARACTERS`). Nur Admins sehen sie in der Figurenwahl; Mitspieler sehen sie im Raum. Nie Bot, Zufallswahl oder Ersatzfigur. Unity lädt sie aus der Datei der App, Mili immer im Kleid in Mandarine. |
+| Nur Admins | The Hot Mili, TheGoldenSchmidt (neu), Wikinger Max (neu), Krösus und MC Goldie (neu): Entwürfe aus der Figurengalerie (`ADMIN_CHARACTERS`). Nur Admins sehen sie in der Figurenwahl; Mitspieler sehen sie im Raum. Nie Bot, Zufallswahl oder Ersatzfigur. Unity lädt sie aus der Datei der App, Mili immer im Kleid in Mandarine; Figuren, die der vorhandene Unity-Build noch nicht kennt, zeigt er als Malik (`unityFigure`). |
 | GSG Console | Für alle: Wikinger Max, TheGoldenSchmidt, TheGoldenSchmidt (neu), Wikinger Max (neu) und Krösus, auch als Bot, sowie The Hot Mili, nie als Bot. |
 
-Sechs Basismenschen bleiben in Unterwäsche in Spielerfarbe. MC Goldie: Oversize-Hoodie in Spielerfarbe, dunkle weite Jeans, Sneaker, Cap, Sonnenbrille, schwere Goldkette mit G. Lil Schmidt: heller Oversize-Hoodie, weite Trainingshose in Spielerfarbe, Beanie, Sneaker, feine Goldkette mit £. Kleidung als Stoffschicht. Kiki Komet: Comic-Proportionen, Kontur, Stern/Maske. Bolt: Roboter; Glubschi: einäugiges Monster aus eigenen Grundformen. Wikinger Max: eigenes Modell mit eigenem Skelett, Hornhelm, lila Jacke, Gürteltasche und festen Farben (keine Spielerfarbe). Quellen CC0 bzw. eigene Gestaltung; keine neuen Nachbildungen geschützter Figuren.
+Der Basismensch Malik bleibt in Unterwäsche in Spielerfarbe. MC Goldie: Oversize-Hoodie in Spielerfarbe, dunkle weite Jeans, Sneaker, Cap, Sonnenbrille, schwere Goldkette mit G. Lil Schmidt: heller Oversize-Hoodie, weite Trainingshose in Spielerfarbe, Beanie, Sneaker, feine Goldkette mit £. Kleidung als Stoffschicht. Kiki Komet: Comic-Proportionen, Kontur, Stern/Maske. Wikinger Max: eigenes Modell mit eigenem Skelett, Hornhelm, lila Jacke, Gürteltasche und festen Farben (keine Spielerfarbe). Quellen CC0 bzw. eigene Gestaltung; keine neuen Nachbildungen geschützter Figuren.
 
-Langfristig nur animierte Figuren; neue ergänzen die sechs Basismenschen. Klassische bleiben bis Umstellung aller Spiele wählbar. In Sumo, Bumper Mayhem, Chaos Run und Parcours verwenden klassische Wahlen einen Basismenschen nach Farbplatz, weil Skelettaktionen erforderlich sind. Andere Szenen zeigen die gewählte klassische Figur.
+Langfristig nur animierte Figuren; neue kommen nach Freigabe dazu. Klassische bleiben bis Umstellung aller Spiele wählbar. In Sumo, Bumper Mayhem, Chaos Run und Parcours verwenden klassische Wahlen eine animierte Figur nach Farbplatz (`STAND_INS`), weil Skelettaktionen erforderlich sind. Andere Szenen zeigen die gewählte klassische Figur.
 
 ## Auswahl und Darstellung
 

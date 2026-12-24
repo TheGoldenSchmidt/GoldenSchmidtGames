@@ -228,10 +228,10 @@ namespace GSG.Kombat
             var bronze = Toon(Color.Lerp(Palette.GoldDeep, Palette.KombatBronze, .6f), 1f, .3f);
             Part(g.root, "Sockel", Lathed(8, new Vector2(0f, 0f), new Vector2(.46f, 0f), new Vector2(.40f, .10f), new Vector2(0f, .10f)), bronze, Vector3.zero);
             Part(g.root, "Stufe", Lathed(8, new Vector2(.37f, .10f), new Vector2(.33f, .20f), new Vector2(0f, .20f)), g.metal, Vector3.zero);
-            var man = Figure.Spawn("rig_jonas", 0, g.root);
+            var man = Figure.Spawn("rig_malik", 0, g.root);
             man.transform.localPosition = Vector3.up * .20f;
             man.transform.localScale = Vector3.one * .88f;
-            new CombatPose(man, "rig_jonas").Fist(true);
+            new CombatPose(man, "rig_malik").Fist(true);
             man.Sample("k_fightIdle", 0f);
             if (man.animator) { man.animator.Update(0f); man.animator.enabled = false; }
             man.enabled = false;

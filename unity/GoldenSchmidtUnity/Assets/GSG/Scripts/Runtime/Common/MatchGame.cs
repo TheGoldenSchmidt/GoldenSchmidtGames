@@ -15,10 +15,10 @@ namespace GSG
         public bool isPlayer;
         public Color Color => Palette.Player(slot);
 
-        /// <summary>The player with the figure chosen in the app plus bots with the other base humans.</summary>
+        /// <summary>The player with the figure chosen in the app plus bots with the other figures of the build.</summary>
         public static List<Seat> Roster(int count)
         {
-            var ids = new List<string>(Figure.BaseIds);
+            var ids = new List<string>(Figure.CastIds);
             string own = Figure.Known(AppLink.Figure) ? AppLink.Figure : Figure.BaseIds[0];
             ids.Remove(own);
             var seats = new List<Seat>();

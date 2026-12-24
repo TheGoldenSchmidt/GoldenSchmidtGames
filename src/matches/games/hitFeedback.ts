@@ -1,4 +1,5 @@
 import { HIT_FEEL, type HitClass } from "../../../shared/matches/combat/feedback";
+import { SHOTS } from "../../../shared/matches/goldenKombat";
 import type { MatchEvent } from "../../../shared/matches/types";
 import type { Sfx } from "../sfx";
 
@@ -47,7 +48,7 @@ export function poseStop(events: readonly MatchEvent[], id: string, now: number,
     if (!cls) continue;
     // The breaker names the escaping fighter and pushes the opponent away.
     // A projectile can land during its owner's next attack. Only the target stops then.
-    const attacker = e.hit!.by === id && !(duel && (e.hit!.move === "taler" || e.hit!.move === "klinge"));
+    const attacker = e.hit!.by === id && !(duel && e.hit!.move in SHOTS);
     if (!attacker && e.ids[0] !== id && !(duel && e.kind === "breaker")) continue;
     const until = e.at + HIT_FEEL[cls].stop;
     if (now >= e.at && (!out || until > out.until)) out = { cls, seq: e.seq, until };
@@ -57,10 +58,11 @@ export function poseStop(events: readonly MatchEvent[], id: string, now: number,
 
 /**
  * Sparks of the recent contacts: a star of `sparks` rays at the contact point in the class colour, growing
- * and fading over SPARK_MS (with reduced motion it fades in place).
+ * and fading over SPARK_MS (with reduced motion it fades in place). `ring`: a ring around a parry, for games whose
+ * parry shows no shield.
  */
 export function drawHitSparks(ctx: CanvasRenderingContext2D, events: readonly MatchEvent[], now: number,
-  X: (x: number) => number, Y: (y: number) => number, scale: number, reduced: boolean) {
+  X: (x: number) => number, Y: (y: number) => number, scale: number, reduced: boolean, ring = true) {
   for (const e of events) {
     const cls = hitClassOf(e), age = now - e.at;
     if (!cls || age < 0 || age >= SPARK_MS) continue;
@@ -77,7 +79,7 @@ export function drawHitSparks(ctx: CanvasRenderingContext2D, events: readonly Ma
       ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
     }
     ctx.stroke();
-    if (cls === "block" || cls === "parry") { ctx.lineWidth = Math.max(2, scale * .05); ctx.beginPath(); ctx.arc(x, y, outer * .7, 0, Math.PI * 2); ctx.stroke(); }
+    if (cls === "parry" && ring) { ctx.lineWidth = Math.max(2, scale * .05); ctx.beginPath(); ctx.arc(x, y, outer * .7, 0, Math.PI * 2); ctx.stroke(); }
     ctx.restore();
   }
 }

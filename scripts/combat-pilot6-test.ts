@@ -14,7 +14,8 @@ import { GK, MOVES, SHOTS } from "../shared/matches/goldenKombat";
 import { bodyPoints } from "../src/three/bodyContact";
 import { pilotFile, type PilotTier } from "../src/three/combatPilot";
 import { RIGGED_SPECS, type FigureId } from "../src/three/riggedFigure";
-import { MAW, SPECIAL_SCENES, STATUE, type SpecialScene } from "../src/three/specialScene";
+import { FORMER_SUPERS, MAW, SPECIAL_SCENES, STATUE, type SpecialScene } from "../src/three/specialScene";
+import { ULTIS, ultiPlace, type UltiAct } from "../src/matches/games/kombatUlti";
 import { MeasuredBody, selfOverlap } from "./body-overlap";
 import { checkBindings, checkMarks, glb, nodeNames } from "./combat-pilot5-test";
 import { nodeClip, nodeFigure } from "./figure-kit";
@@ -32,7 +33,8 @@ export const STEPS = { dashStep: ["gDash", "sDash"], backStep: ["gEvade", "sEvad
 /** Scene without a clip of its own → the special it shows with borrowed clips. */
 export const BORROWED = { goldCoin: "gTaler", goldShield: "gSchild", goldCrown: "gSturz", shadowBlade: "sKlinge", shadowSlide: "sRutsch", shadowStep: "sSchritt" } as const;
 /** The supers, by the rules like those, and the fatalities the games stage without rules: by their moments. */
-export const SUPERS = { goldFist: "gSuper", thousandShadows: "sSuper" } as const, FINISHERS = ["statueFinish", "shadowMaw"] as const;
+/** The former supers and the ultis that took their place in the games: both stay in the pilot until one is chosen. */
+export const SUPERS = { goldFist: "gSuper", thousandShadows: "sSuper" } as const, ULTI_SCENES = { sunAnvil: "gUlti", thousandBlades: "sUlti" } as const, FINISHERS = ["statueFinish", "shadowMaw"] as const;
 /** The rules measure a figure of this height (m). */
 const GAME_HEIGHT = 1.7;
 /** As in stage 5: an arm lies against the trunk or head up to this deep (m) in the poses as authored; the floor as in stage 3. */
@@ -58,7 +60,7 @@ function checkBorrowed() {
   }
   for (const [id, act] of Object.entries(SUPERS) as [keyof typeof SUPERS, "gSuper" | "sSuper"][]) {
     // One blow per hit of the rules, inside its window; each one stands in its clip when it lands, and the opponent flinches again.
-    const scene = SPECIAL_SCENES[id] as SpecialScene, move = MOVES[act], flinches = scene.foe!.clips.filter(c => c.id !== "fightIdle").map(c => c.start);
+    const scene = SPECIAL_SCENES[id] as SpecialScene, move = FORMER_SUPERS[act], flinches = scene.foe!.clips.filter(c => c.id !== "fightIdle").map(c => c.start);
     assert.equal(scene.blows!.length, move.hits.length, `${id}: alle Treffer`); assert.ok(near(scene.end * 1000, move.ms, .5), `${id}: ganzer Zug`);
     scene.blows!.forEach((t, i) => {
       assert.ok(t * 1000 >= move.hits[i].from - .5 && t * 1000 <= move.hits[i].to, `${id}: Schlag ${i + 1} im Fenster`);
@@ -67,6 +69,22 @@ function checkBorrowed() {
     });
     // The last one throws: high and far away.
     assert.ok(top(scene.foe!.way, scene.length) > 1 && scene.foe!.way(scene.length)[0] > 3, `${id}: letzter Schlag schleudert weg`);
+  }
+  for (const [id, act] of Object.entries(ULTI_SCENES) as [keyof typeof ULTI_SCENES, UltiAct][]) {
+    const scene = SPECIAL_SCENES[id] as SpecialScene, { act: moves, foe, marks, blows, length } = scene, { start, base } = scene.ulti!, plan = ULTIS[act], last = start + plan.last / 1000;
+    for (const list of [moves!, foe!.clips]) list.forEach((c, i) => {
+      assert.ok(c.start <= length && (!i || c.start >= list[i - 1].start), `${id} / ${c.id}: Reihenfolge`);
+      c.keys?.forEach(([t, phase], k) => assert.ok(phase >= 0 && phase <= 1 && (!k || t > c.keys![k - 1][0]), `${id} / ${c.id}: Weg durch den Clip`));
+    });
+    assert.ok(marks!.every((m, i) => m.t >= 0 && m.t <= length && (!i || m.t >= marks![i - 1].t)), `${id}: Marken der Reihe nach`);
+    // The first blow of the super opens, every blow of the ulti stands where the rules count it.
+    const { from, to } = MOVES[act === "gUlti" ? "gSuper" : "sSuper"].hits[0];
+    assert.ok(start * 1000 >= from && start * 1000 <= to && scene.hit === start && scene.ulti!.act === act, `${id}: Eröffnung nach den Regeln`);
+    assert.deepEqual(blows!.map(t => Math.round((t - start) * 1000)), MOVES[act].hits.map(h => h.from), `${id}: Schläge nach den Regeln`);
+    // Until the last blow both stand where the game stages them, then the opponent flies by the rules.
+    for (const t of [.2, .9, 1.7, 2.5]) for (const [way, role, off] of [[scene.way!, "by", 0], [foe!.way, "on", foe!.at]] as const) { const [z, y] = ultiPlace(act, role, t * 1000), at = way(start + t); assert.ok(near(at[0] + off, base + z, 1e-6) && near(at[1], y, 1e-6), `${id}: Platz wie im Spiel`); }
+    assert.ok(foe!.way(0)[0] === 0 && foe!.way(length)[0] > 1.5 && Math.max(...[.2, .3, .4, .5].map(t => foe!.way(last + t)[1])) > 1, `${id}: letzter Schlag schleudert weg`);
+    assert.ok(length * 1000 >= plan.length, `${id}: bis der letzte Effekt vorbei ist`);
   }
   for (const id of FINISHERS) {
     const scene = SPECIAL_SCENES[id] as SpecialScene, [from, to] = scene.foe!.hidden!;
@@ -130,13 +148,13 @@ export async function checkCombatPilot6() {
   assert.ok(mark("chainHook", "pull") > mark("chainHook", "contact") + 4 * FRAME_MS && mark("chainHook", "pull") <= reach, "Schattenkette: heranreißen, solange sie draußen ist");
 
   // The preview's effects start with the clips and reach the opponent where the rules let them hit.
-  assert.deepEqual(Object.keys(SPECIAL_SCENES), [...ENTRIES.map(e => e.id), ...Object.keys(BORROWED), ...Object.keys(SUPERS), ...FINISHERS]);
+  assert.deepEqual(Object.keys(SPECIAL_SCENES), [...ENTRIES.map(e => e.id), ...Object.keys(BORROWED), ...Object.keys(SUPERS), ...Object.keys(ULTI_SCENES), ...FINISHERS]);
   for (const id of ["goldBind", "goldStatue", "chainHook", "shadowGeyser"] as const) assert.ok(Math.abs(SPECIAL_SCENES[id].cast * 1000 - mark(id, "contact")) <= FRAME_MS / 2, `${id}: Effekt beginnt mit dem Kontakt`);
   assert.ok(Math.abs(SPECIAL_SCENES.shadowGeyser.hit * 1000 - mark("shadowGeyser", "pull")) <= FRAME_MS / 2, "Schattenfontäne: Säule mit dem Hochreißen");
   assert.ok(Math.abs(SPECIAL_SCENES.portKick.hidden![0] * 1000 - mark("portKick", "vanish")) <= FRAME_MS / 2 && SPECIAL_SCENES.portKick.hidden![1] * 1000 >= MOVES.sPort.port, "Schattensprung: verschwindet eingerollt, kommt mit den Regeln wieder");
   assert.ok(SPECIAL_SCENES.goldDive.hit * 1000 >= MOVES.gDive.hits[0].from && SPECIAL_SCENES.goldDive.hit < SPECIAL_SCENES.goldDive.lands!, "Goldsturz: trifft im Fall");
-  const moveOf: Record<string, keyof typeof MOVES> = { ...BORROWED, ...SUPERS, statueFinish: "fatality", shadowMaw: "fatality" };
-  for (const [id, scene] of Object.entries(SPECIAL_SCENES)) assert.ok(scene.length > scene.end && scene.length * 1000 >= (id in moveOf ? MOVES[moveOf[id]] : entry(id)).ms, `${id}: die Szene zeigt den ganzen Clip und das Ende des Effekts`);
+  const moveOf: Record<string, keyof typeof MOVES> = { ...BORROWED, ...ULTI_SCENES, statueFinish: "fatality", shadowMaw: "fatality" };
+  for (const [id, scene] of Object.entries(SPECIAL_SCENES)) assert.ok(scene.length > scene.end && scene.length * 1000 >= (id in SUPERS ? FORMER_SUPERS[SUPERS[id as keyof typeof SUPERS]] : id in moveOf ? MOVES[moveOf[id]] : entry(id)).ms, `${id}: die Szene zeigt den ganzen Clip und das Ende des Effekts`);
   const hooked = SPECIAL_SCENES.chainHook.foe!; assert.ok(Math.abs(hooked.at + hooked.way(9)[0] - SHOTS.kette.pull) < 1e-9, "Schattenkette: zieht so nah heran wie die Regeln");
 
   checkBorrowed();
@@ -145,7 +163,7 @@ export async function checkCombatPilot6() {
   assert.deepEqual([...new Set((Object.keys(RIGGED_SPECS) as FigureId[]).map(id => pilotFile(id, 6)!))].sort(), ["lab/combat-pilot6.kit.glb", "lab/combat-pilot6.max.glb"]);
 
   for (const rig of [
-    { file: "lab/combat-pilot6.kit.glb", models: ["anims.glb", "body_m.glb", "body_f.glb"], figure: "rig_jonas" as FigureId, bones: { lead: "hand_l", rear: "hand_r", leadFoot: "foot_l", rearFoot: "foot_r", head: "Head", hips: "pelvis" } },
+    { file: "lab/combat-pilot6.kit.glb", models: ["anims.glb", "body_m.glb", "body_f.glb"], figure: "rig_malik" as FigureId, bones: { lead: "hand_l", rear: "hand_r", leadFoot: "foot_l", rearFoot: "foot_r", head: "Head", hips: "pelvis" } },
     { file: "lab/combat-pilot6.max.glb", models: ["max_hornhelm.glb", "TheGoldenSchmidt_Sonnenschmied_Mobile.glb", "lab/schmidt_forge.glb", "lab/wikinger_forge.glb", "lab/kroesus.glb"], figure: "rig_max" as FigureId, bones: { lead: "HandL", rear: "HandR", leadFoot: "FootL", rearFoot: "FootR", head: "Head", hips: "Hips" } }
   ]) {
     const pack = await glb(rig.file);

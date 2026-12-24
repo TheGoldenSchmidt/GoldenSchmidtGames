@@ -18,7 +18,7 @@ export function withoutTextures(bytes: Buffer) {
 }
 const load = async (name: string) => new GLTFLoader().parseAsync(withoutTextures(await file(name)) as ArrayBuffer, "");
 
-const HAIRS = ["buns", "simpleparted", "beard", "buzzedfemale", "buzzed", "long"];
+const HAIRS = ["buns", "beard", "buzzed"];
 let shared: Promise<CharacterKit> | undefined;
 /** The kit of `loadCharacterKit` with the own models of `ids`. */
 export async function nodeKit(ids: readonly FigureId[]): Promise<CharacterKit> {

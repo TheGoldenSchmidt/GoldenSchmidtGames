@@ -192,12 +192,7 @@ namespace GSG.EditorTools
 
         static readonly Human[] Humans =
         {
-            new Human { id = "rig_jonas", body = "m", skin = "light", hair = "simpleparted", hairColor = Palette.Hex("#6b4423") },
-            new Human { id = "rig_amara", body = "f", skin = "dark", hair = "buns", hairColor = Palette.Hex("#2b1d16") },
-            new Human { id = "rig_malik", body = "m", skin = "dark", hair = "buzzed", beard = true, hairColor = Palette.Hex("#1f1714") },
-            new Human { id = "rig_lena", body = "f", skin = "light", hair = "long", hairColor = Palette.Hex("#e0b85c") },
-            new Human { id = "rig_erik", body = "m", skin = "light", hair = "buzzed", beard = true, hairColor = Palette.Hex("#b4532a") },
-            new Human { id = "rig_zoe", body = "f", skin = "dark", hair = "buzzedfemale", hairColor = Palette.Hex("#e07a24") }
+            new Human { id = "rig_malik", body = "m", skin = "dark", hair = "buzzed", beard = true, hairColor = Palette.Hex("#1f1714") }
         };
 
         [MenuItem("GSG/4 Figuren")]
@@ -519,7 +514,7 @@ namespace GSG.EditorTools
             if (skins.Length == 0 || skins.Any(s => !s.sharedMesh || s.sharedMaterials.Any(m => !m)))
                 throw new System.InvalidOperationException($"{SunId}: Mesh oder Material fehlt.");
 
-            foreach (string id in new[] { "rig_jonas", "rig_lena", "rig_max", SunId }) ValidateCombatRig(id);
+            foreach (string id in new[] { "rig_malik", "rig_max", SunId }) ValidateCombatRig(id);
             SetWebGLCodeOptimization("DiskSizeLTO");
             var report = BuildPipeline.BuildPlayer(scenes, "Builds/spiele", BuildTarget.WebGL, BuildOptions.None);
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)

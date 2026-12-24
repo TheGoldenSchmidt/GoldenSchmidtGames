@@ -22,7 +22,8 @@ const PLAIN: Partial<Record<Slot, string>> = {
 };
 function kombatNames() {
   const names: Partial<Record<KombatAct, string>> = {
-    gS2: "Zweiter Schlag", gT2: "Zweiter Tritt", sS2: "Zweiter Schlag", sK2: "Zweiter Tritt", sS4: "Dritter Schlag", gFS: "Überkopfschlag", breaker: "Ausbruch"
+    gS2: "Zweiter Schlag", gT2: "Zweiter Tritt", sS2: "Zweiter Schlag", sK2: "Zweiter Tritt", sS4: "Dritter Schlag",
+    fS2: "Zweiter Schlag", fK2: "Zweiter Tritt", fH3: "Dritter Schlag", gFS: "Überkopfschlag", breaker: "Ausbruch"
   };
   for (const f of FACTIONS) {
     const { strings, specials } = MOVE_LIST[f], slots = ACT[f];

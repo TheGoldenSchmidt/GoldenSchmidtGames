@@ -6,7 +6,7 @@ Der Bildursprung für die Landmarken liegt oben links im gespiegelten 691 × 153
 
 ## Verwendung im Spiel
 
-`Game/Mili_Character_Mobile.glb` ist die unveränderte Quelle für The Hot Mili. `scripts/assets/build-mili.mjs` baut daraus die Spielfigur ([Figuren mit Skelett](../../../docs/minigames/figuren-rigged.md)). Verwendet werden Körper, Kleid, Schmuck und die oberen Zähne, dazu die Kopftopologie; Gesicht und Bob entstehen im Skript neu, das Haar der Quelle kommt in der Spielfigur nicht vor. Die beiden Porträtreferenzen werden für den Build nicht benötigt.
+`Game/Mili_Character_Mobile.glb` ist die unveränderte Quelle für The Hot Mili. `scripts/assets/build-mili.mjs` baut daraus die Spielfigur ([Figuren mit Skelett](../../../docs/minigames/figuren-rigged.md)). Verwendet werden die oberen Zähne und die Kopftopologie, dazu Körper und Kleid als Maßvorlage; Haut, Hände, Füße, Latschen, Kleid, Halskette, Tattoos, Gesicht und Bob entstehen in den Skripten neu, das Haar der Quelle kommt in der Spielfigur nicht vor. Die beiden Porträtreferenzen werden für den Build nicht benötigt.
 
 ## Bindungen
 

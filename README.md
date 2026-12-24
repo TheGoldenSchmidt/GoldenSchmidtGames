@@ -13,7 +13,7 @@ Installierbare Smartphone-PWA für eine Freundesrunde: lokale Tischspiele, Brett
 | Freies Minispiel | Passendes Minispiel direkt wählen |
 | Schlag den GoldenSchmidt | Wettbewerb mit einmaligen verdeckten Einsätzen |
 | Super Schulterkampf | Plattformkampf mit drei Leben auf getrennten Handys (quer gehalten); [offline gegen 1–5 Bots](docs/minigames/kampfanimationen.md#offline-gegen-bots) unter **Lokal spielen**, als kurze Fassung auch im Minispiel-Pool |
-| Golden Kombat | Kampfspiel 1 gegen 1 auf getrennten Handys (quer gehalten): zwei Fraktionen mit eigenen Kombos, Spezialangriffen und Fatality; allein gegen 1 Bot ([Regeln](docs/minigames/konzept.md#gültige-regeln-je-spiel)) |
+| Golden Kombat | Kampfspiel 1 gegen 1 auf getrennten Handys (quer gehalten): drei Fraktionen mit eigenen Kombos, Spezialangriffen, Ulti und Fatality; allein gegen 1 Bot ([Regeln](docs/minigames/konzept.md#gültige-regeln-je-spiel)) |
 | Unity-Minispiele | Für Entwickler und Admins: Unity-Fassungen gegen Bots unter **Lokal spielen → Unity-Minispiele**; Tank Trouble, Super Schulterkampf und Golden Kombat laufen zusätzlich mit Unity-Darstellung und Ansichtswahl als normales Minispiel in Räumen; Internet beim ersten Start ([Liste und Stand](UnityGames.md)) |
 | Kart Adventure, Tricky Tracks | Zwei Unity-Rennspiele (quer gehalten) unter **Lokal spielen → Rennspiele** (Internet nötig, erster Start ca. 17 MB) und mit Gamepad in der [GSG Console Edition](docs/minigames/console-edition.md): Party-Kart mit Items gegen fünf Bots und Zeitfahren mit Drift, je drei Strecken und Zufallsstrecken nach Nummer ([Plan](docs/minigames/rennspiele-plan.md)) |
 | Proberaum | Lokale Übungsinsel für Entwickler und Admins unter **Lokal spielen → Unity-Minispiele**; Verbindung zum Öffnen erforderlich |

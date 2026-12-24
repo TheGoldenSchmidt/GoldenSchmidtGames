@@ -21,8 +21,8 @@ export const FIGHT_TABLES: FightTables = {
 /** Fields the common schema takes over; a new field in a module table is reported until it is added there. */
 const SK_FIELDS = ["ms", "hits", "air", "charged", "chain", "chainFrom", "finish", "step", "inv", "weight"];
 const SK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "base", "grow", "angle", "radial"];
-const GK_FIELDS = ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "port", "cancel"];
-const GK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "level", "stun", "block", "push", "launch", "chip", "link"];
+const GK_FIELDS = ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "port", "cancel", "ulti"];
+const GK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "level", "stun", "block", "push", "launch", "chip", "link", "daze", "seize"];
 
 /** Super Schulterkampf moves in the common schema (a chain continues on `a`). */
 export function schulterkampfMoves(moves: FightTables["sk"]["MOVES"] = skRules.MOVES): Record<MoveId, CombatMove> {
@@ -122,7 +122,7 @@ export function fightDataProblems(tables: FightTables = FIGHT_TABLES): string[] 
   for (const [name, table] of [["Namen", sk.ITEM_NAMES], ["Munition", sk.ITEM_AMMO], ["Häufigkeit", sk.ITEM_WEIGHT]] as const)
     if (Object.keys(table).sort().join() !== kinds) out.push(`Schulterkampf Gegenstände: ${name} passen nicht zu ITEM_KINDS`);
 
-  // Golden Kombat: values, schema fields, moves, inputs of both factions, reachability, enders, fatalities.
+  // Golden Kombat: values, schema fields, moves, inputs of all factions, reachability, enders, fatalities.
   finite("GK", gk.GK, out); finite("GK.MOVES", gk.MOVES, out); finite("GK.SHOTS", gk.SHOTS, out);
   const moves = gk.MOVES as Record<string, gkRules.Move>;
   for (const [act, d] of Object.entries(moves)) {
@@ -140,6 +140,11 @@ export function fightDataProblems(tables: FightTables = FIGHT_TABLES): string[] 
       if (!(act in moves)) out.push(`Golden Kombat ${faction} ${slot} → ${act}: Zug fehlt`);
       reachable.add(act);
     }
+  }
+  // An ulti begins where its first blow lands (`seize`): one per faction, its blows in order, only the last one launches.
+  for (const [act, d] of Object.entries(moves)) if (d.ulti) {
+    if (moves[`${act[0]}Super`]?.hits?.some(h => h.seize)) reachable.add(act);
+    if (!d.hits?.length || d.hits.some((h, i, all) => (i > 0 && h.from <= all[i - 1].from) || !h.launch === (i === all.length - 1))) out.push(`Golden Kombat ${act}: Schläge der Ulti`);
   }
   const names = new Set(gk.FACTIONS.flatMap(f => gk.MOVE_LIST[f].strings.map(e => e.name)));
   for (const m of Object.values(common)) {

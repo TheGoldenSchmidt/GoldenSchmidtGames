@@ -17,10 +17,11 @@ import catalog5 from "../src/figures/combatPilot5.json";
 import catalog6 from "../src/figures/combatPilot6.json";
 import mili from "../src/figures/combatPilotMili.json";
 import { FATALITIES, MOVE_LIST } from "../shared/matches/goldenKombat";
-import { MILI_THEMES, THEMES, gameEntry, isGrip, itemsOf, type Item, type Pack, type Version } from "../src/figures/pilotThemes";
+import { MILI_THEMES, THEMES, gameEntry, isBurn, isGrip, itemsOf, type Item, type Pack, type Version } from "../src/figures/pilotThemes";
 import { MILI_PACK } from "../src/three/animationStyles";
 import { codexFile, pilotFile } from "../src/three/combatPilot";
 import type { FigureId } from "../src/three/riggedFigure";
+import { MILI_SCENES } from "../src/three/miliScene";
 import { SPECIAL_SCENES } from "../src/three/specialScene";
 import { GAME as MADE } from "./assets/combat-pilot6-poses.mjs";
 import { glb } from "./combat-pilot5-test";
@@ -104,7 +105,7 @@ export async function checkPilotThemes() {
 
   // The packs: each version's clip is there, as long as its data say, on both skeletons; the games' pack holds the version named "Im Spiel".
   let compared = 0;
-  for (const [figure, pack] of [["rig_jonas", "fight_anims.glb"], ["rig_max", "max_fight.glb"]] as [FigureId, string][]) {
+  for (const [figure, pack] of [["rig_malik", "fight_anims.glb"], ["rig_max", "max_fight.glb"]] as [FigureId, string][]) {
     const loaded = new Map<string, Promise<T.AnimationClip[]>>(), load = (file: string) => { let c = loaded.get(file); if (!c) loaded.set(file, c = glb(file).then(g => g.animations)); return c; };
     const fileOf = (p: Pack) => p.from === "spiel" ? `${GAME_MODELS}/${pack}` : p.from === "alt" ? figure === "rig_max" ? "combat.max.glb" : "combat.kit.glb" : p.from === "stage" ? pilotFile(figure, p.tier)! : codexFile(pilotFile(figure, p.tier)!);
     const clipOf = async (v: Version, i: Item) => { const c = (await load(fileOf(v.pack))).find(x => x.name === v.clip); assert.ok(c, `${figure} / ${i.key} / ${v.id}: ${v.clip} fehlt in ${fileOf(v.pack)}`); return c; };
@@ -128,14 +129,28 @@ export async function checkPilotThemes() {
     }
   }
 
-  // The Hot Mili: the same themes from her own pack, with her own names, sequences and grades.
+  // The Hot Mili: her faction's theme and the same ten from her own pack, with her own names, sequences and grades.
   const hers = new Set((await glb(MILI_PACK)).animations.map(c => c.name)), own = itemsOf(MILI_THEMES);
-  assert.deepEqual(MILI_THEMES.map(t => t.id), THEMES.map(t => t.id));
+  assert.deepEqual(MILI_THEMES.map(t => t.id), ["flammen", ...THEMES.map(t => t.id)]);
+  assert.equal(new Set(own.map(i => i.key)).size, own.length, "Mili: doppelt einsortiert");
+  // Nothing of the others is missing; her own throw brings its opponent along and stands for the throw for two.
+  assert.deepEqual(items.filter(i => i.kind !== "combo" && !own.some(x => x.key === i.key)).map(i => i.key), ["paar:throwPush"]);
+  for (const theme of MILI_THEMES) {
+    assert.ok(theme.groups.length && theme.groups.every(g => g.items.length), `Mili / ${theme.name}: leere Gruppe`);
+    const names = itemsOf([theme]).map(i => i.name); assert.equal(new Set(names).size, names.length, `Mili / ${theme.name}: gleiche Namen`);
+  }
+  // Her fire, her throw and her fatality: whoever is hit has the clips for it on both skeletons.
+  assert.deepEqual(own.filter(i => isBurn(i.pair)).map(i => i.key), MILI.pairs!.map(p => `paar:${p.id}`));
+  for (const rival of ["rig_malik", "rig_max"] as FigureId[]) {
+    const burnt = new Set((await glb(pilotFile(rival, 7)!)).animations.map(c => c.name));
+    for (const p of MILI.pairs!) assert.ok(burnt.has(p.victim), `${rival} / ${p.id}: ${p.victim} fehlt`);
+    for (const c of MILI.clips) for (const x of MILI_SCENES[c.id].foe?.clips ?? []) assert.ok(burnt.has(x.id), `${rival} / ${c.id}: ${x.id} fehlt`);
+  }
   assert.deepEqual(own.filter(i => i.kind === "combo").map(i => i.key), MILI.combos!.map(c => `kombo:${c.id}`));
   for (const i of own) {
     assert.equal(i.versions.length, 1, `Mili / ${i.key}: eine Fassung`); assert.equal(i.versions[0].grade!.store, "gsg-combat-pilot-mili-ratings");
     const { clip, combo, step } = i.versions[0];
-    for (const id of [...(clip ? [clip] : []), ...(combo ? [...combo.steps, ...combo.reactions] : []), ...(i.pair ? [i.pair.attacker, i.pair.victim] : [])]) assert.ok(hers.has(id), `Mili / ${i.key}: ${id} fehlt`);
+    for (const id of [...(clip ? [clip] : []), ...(combo ? [...combo.steps, ...combo.reactions] : []), ...(i.pair ? [i.pair.attacker, ...(isBurn(i.pair) ? [] : [i.pair.victim])] : [])]) assert.ok(hers.has(id), `Mili / ${i.key}: ${id} fehlt`);
     for (const id of combo?.steps ?? []) assert.equal(step!(id).id, id);
   }
   for (const c of MILI.clips) assert.equal(own.find(i => i.key === c.id)?.versions[0].entry as unknown, c, `Mili / ${c.id}: eigene Daten`);

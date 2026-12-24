@@ -33,8 +33,8 @@ description: Kampfanimationen für Kit- und Max-Skelett erstellen, überarbeiten
 1. Prüfsummen der Pakete und Kataloge notieren (`sha1sum public/models/lab/combat-pilot*.glb src/figures/combatPilot*.json`).
 2. Posen oder Schlüssel im Posenmodul ändern, dann `node scripts/assets/build-combat-pilot.mjs --stage=N`. `--only=id` baut nur diese Clips zur Kontrolle und schreibt nichts; `--probe` gibt die Gelenkpositionen an den Marken aus, `GROUND_LOG=id` die Bodenanhebung je Bild.
 3. Nicht betroffene Stufen und Clips müssen bytegleich bleiben; Abweichungen erklären.
-4. Sichtprüfung zuerst von der Seite (Spielperspektive), dann `front` oder `angle`, mit `--old` gegen die bisherige Fassung. Figuren: `rig_jonas`, `rig_kiki_komet`, `rig_max`, `rig_sonnenschmied`. Bilder wirklich ansehen; Zahlen ersetzen das nicht.
-   `node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp --figures=rig_jonas,rig_max --views=side,front --old`
+4. Sichtprüfung zuerst von der Seite (Spielperspektive), dann `front` oder `angle`, mit `--old` gegen die bisherige Fassung. Figuren: `rig_malik`, `rig_kiki_komet`, `rig_max`, `rig_sonnenschmied`. Bilder wirklich ansehen; Zahlen ersetzen das nicht.
+   `node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp --figures=rig_malik,rig_max --views=side,front --old`
 5. Schnelle Prüfung: `npx tsx scripts/combat-pilot2-test.ts` (Stufe 1: `combat-pilot-test.ts`, Stufe 3: `combat-pilot3-test.ts`); `PILOT_DEBUG=1` gibt Messwerte aus. Grenzen der Tests nie lockern, um grün zu werden.
 6. Vor dem PR: `npm run test:rules`, `npm run build`, `npm run test:screens`, dann `npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000`.
 7. Pilot-Doku nachführen: Tabelle, Marken, Korrekturen, Einschränkungen, Integrationshinweise.

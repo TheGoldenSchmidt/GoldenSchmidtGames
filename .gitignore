@@ -13,3 +13,7 @@ playwright-report/
 GSGConsole*.zip
 GSGConsole*.exe
 GSGConsole_Data/
+
+# Ausgabe von dotnet neben den C#-Prüfungen (sonst .artifacts/, siehe UnityGames.md).
+scripts/unity-*-test/bin/
+scripts/unity-*-test/obj/

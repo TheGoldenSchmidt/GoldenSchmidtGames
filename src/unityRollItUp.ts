@@ -1,7 +1,7 @@
 import { activePartyPlayer, ITEMS, ITEM_IDS, type Item, type PartyAction, type PartyGame } from "../shared/party";
 import { boardDistances, boardPathTo, boardRoute, FIELD_LABELS, fieldName, goalField, hasFullSet, partyBoard, partyPaths, pathTitle, rollBoard, stationAt, stationsOf, type PartyBoardState } from "../shared/partyBoard";
 import { FIELD_HELP } from "./lib/partyFieldVisuals";
-import { unityGameUrl } from "./unityGames";
+import { unityFigure, unityGameUrl } from "./unityGames";
 
 /**
  * Bridge between the Roll It Up! rules (shared/party.ts, unchanged) and the Unity board
@@ -93,7 +93,7 @@ export function unityRollState(g: PartyGame, viewer: string, extra: { serverNow:
     moving, moveFrom: moving ? p.position : -1, moveTo: moving ? g.movement!.destination : -1,
     departAt: moving ? g.movement!.departAt : 0, arriveAt: moving ? g.movement!.arriveAt : 0,
     players: g.players.map((player, slot) => ({
-      id: player.id, name: player.name, characterId: player.characterId ?? "", slot, position: player.position, coins: player.coins,
+      id: player.id, name: player.name, characterId: unityFigure(player.characterId), slot, position: player.position, coins: player.coins,
       supplies: [...(player.supplies ?? [])], items: player.items.map(item => ITEMS[item].name), bot: Boolean(player.bot), shield: player.shield,
       active: player.id === p.id, me: player.id === viewer
     })),

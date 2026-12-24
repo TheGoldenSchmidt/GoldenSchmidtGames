@@ -274,6 +274,7 @@ const gkNear = (mode: TrainingMode) => { const run = session("goldenkombat", mod
   shows("Goldkette", strip(G, "garde", 1200, [[0, { hb, a: 1 }], [150, { a: 1 }], [350, { a: 1 }]]), "A Schlag | +A Zweiter Schlag | +A ! Goldkette");
   shows("Schattenwirbel mit Richtung in der Folge", strip(G, "schatten", 1500, [[0, { hb, a: 1 }], [150, { x: 1, a: 1 }], [300, { x: 0, a: 1 }], [500, { a: 1 }]]),
     "A Schlag | +→A Zweiter Tritt | +A Dritter Schlag | +A ! Schattenwirbel");
+  shows("Feuerrad", strip(G, "flammen", 1200, [[0, { hb, a: 1 }], [150, { x: 1, a: 1 }], [300, { x: 0, a: 1 }], [500, { a: 1 }]]), "A Schlag | +→A Zweiter Tritt | +A Dritter Schlag | +A ! Feuerrad");
   shows("Schräg ist ein eigener Angriff", strip(G, "garde", 600, [[0, { hb, x: 1, y: 1, a: 1 }]]), "↘A Tritt");
   shows("Richtung kurz nach dem Tippen", strip(G, "garde", 600, [[0, { hb, a: 1 }], [50, { x: 1 }]]), "→A Überkopfschlag");
   shows("Zu früh getippt", strip(G, "garde", 900, [[0, { hb, x: -1, a: 1 }], [50, { a: 1 }]]), "←A Rückwärtsschlag | ←A × zu früh");
@@ -296,7 +297,8 @@ const gkNear = (mode: TrainingMode) => { const run = session("goldenkombat", mod
   }
 
   // Every move a press can start has a name; the rest happens to a fighter.
-  const passive = { gk: ["gKonter", "land", "getup", "fatality"], sk: ["landLag", "getup", "stampfLand", "broken"] };
+  // An ulti runs on its own once the first blow of the Super has landed; the display keeps the name of the Super.
+  const passive = { gk: ["gKonter", "gUlti", "sUlti", "fUlti", "land", "getup", "fatality"], sk: ["landLag", "getup", "stampfLand", "broken"] };
   assert.deepEqual(Object.keys(KOMBAT_MOVES).filter(act => !KOMBAT_MOVE_NAMES[act as keyof typeof KOMBAT_MOVES]).sort(), passive.gk.sort(), "Golden Kombat: Züge ohne Namen");
   assert.deepEqual(Object.keys(MOVES).filter(act => !FIGHT_MOVE_NAMES[act as keyof typeof MOVES]).sort(), passive.sk.sort(), "Super Schulterkampf: Züge ohne Namen");
   checks += 2;

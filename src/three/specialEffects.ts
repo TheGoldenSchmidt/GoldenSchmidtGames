@@ -76,7 +76,7 @@ function goldStatue(stage: Stage): Part[] {
   const solid = (shape: T.BufferGeometry, look: T.Material, x: number, y: number, d: number) => { const m = new T.Mesh(own.keep(shape), look); m.position.set(x, y, d); m.castShadow = true; all.add(m); return m; };
   solid(new T.CylinderGeometry(.40, .46, .10, 8), deep, 0, .05, 0); solid(new T.CylinderGeometry(.33, .37, .10, 8), metal, 0, .15, 0);
   // The guardian is one of the base humans in the guard of the Garde, cast in gold.
-  const man = riggedFigure(characterKit(), "rig_jonas", 0, GOLD, 1.55);
+  const man = riggedFigure(characterKit(), "rig_malik", 0, GOLD, 1.55);
   if (stage.guard) man.preview(stage.guard); man.pose(0, 0); man.group.position.y = .20;
   man.group.traverse(o => { const mesh = o as T.Mesh; if (mesh.isMesh) { mesh.castShadow = true; mesh.material = Array.isArray(mesh.material) ? mesh.material.map(() => metal) : metal; } });
   all.add(man.group); own.keep(man);
@@ -265,11 +265,12 @@ function steps(stage: Stage): Part[] {
   return parts;
 }
 
-const MAKE: Record<SpecialId, (stage: Stage) => Part[]> = { goldBind, goldStatue, goldDive, chainHook, shadowGeyser, portKick, dashStep: steps, backStep: steps,
+/** The ultis come from the game: ultiStage.ts. */
+const MAKE: Record<Exclude<SpecialId, "sunAnvil" | "thousandBlades">, (stage: Stage) => Part[]> = { goldBind, goldStatue, goldDive, chainHook, shadowGeyser, portKick, dashStep: steps, backStep: steps,
   goldCoin, goldShield, goldCrown, shadowBlade, shadowSlide, shadowStep, goldFist, thousandShadows, statueFinish, shadowMaw };
 
 /** `sample` poses the figures at a timeline position (s) and updates their world matrices. */
-export function createSpecial(parent: T.Object3D, id: SpecialId, scene: SpecialScene, actors: Actors, sample: (t: number) => void, calm: boolean): Effect {
+export function createSpecial(parent: T.Object3D, id: keyof typeof MAKE, scene: SpecialScene, actors: Actors, sample: (t: number) => void, calm: boolean): Effect {
   const own = owner(), object = new T.Group(); object.name = `Effekt ${id}`; parent.add(object);
   const parts = MAKE[id]({ ...actors, own, object, scene, sample, calm });
   return { object, update(t, eye) { for (const part of parts) part(t, eye); }, dispose() { object.removeFromParent(); own.dispose(); } };

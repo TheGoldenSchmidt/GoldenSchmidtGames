@@ -200,9 +200,9 @@ export function surfaceNets(f, [[x0, y0, z0], [x1, y1, z1]], h) {
   };
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const inside = v[id(i, j, k)] < 0;
-    if (i < cx && j > 0 && k > 0 && inside !== (v[id(i + 1, j, k)] < 0)) quad(cid(i, j - 1, k - 1), cid(i, j, k - 1), cid(i, j, k), cid(i, j - 1, k), !inside);
-    if (j < cy && i > 0 && k > 0 && inside !== (v[id(i, j + 1, k)] < 0)) quad(cid(i - 1, j, k - 1), cid(i - 1, j, k), cid(i, j, k), cid(i, j, k - 1), !inside);
-    if (k < cz && i > 0 && j > 0 && inside !== (v[id(i, j, k + 1)] < 0)) quad(cid(i - 1, j - 1, k), cid(i, j - 1, k), cid(i, j, k), cid(i - 1, j, k), !inside);
+    if (i < cx && j > 0 && j < cy && k > 0 && k < cz && inside !== (v[id(i + 1, j, k)] < 0)) quad(cid(i, j - 1, k - 1), cid(i, j, k - 1), cid(i, j, k), cid(i, j - 1, k), !inside);
+    if (j < cy && i > 0 && i < cx && k > 0 && k < cz && inside !== (v[id(i, j + 1, k)] < 0)) quad(cid(i - 1, j, k - 1), cid(i - 1, j, k), cid(i, j, k), cid(i, j, k - 1), !inside);
+    if (k < cz && i > 0 && i < cx && j > 0 && j < cy && inside !== (v[id(i, j, k + 1)] < 0)) quad(cid(i - 1, j - 1, k), cid(i, j - 1, k), cid(i, j, k), cid(i - 1, j, k), !inside);
   }
   const normal = [];
   for (let p = 0; p < pos.length; p += 3) normal.push(...gradient(f, pos[p], pos[p + 1], pos[p + 2], h * .3));
@@ -287,9 +287,10 @@ export function palettePng(colors, cell = 4) {
  * Simplifies a mesh by edge collapses ordered by quadric error (Garland–Heckbert); each new
  * vertex is the edge's midpoint moved back onto the surface `f`. Boundary vertices stay, so
  * cut edges keep their shape. Stops at `maxError` (metres, as distance to the original planes)
- * or at `ratio` of the triangles. Returns compact positions and triangles; normals from `f`.
+ * or at `ratio` of the triangles; where given, edges longer than `reach(x, y, z)` stay (places that
+ * bend need points even where they are flat). Returns compact positions and triangles; normals from `f`.
  */
-export function simplify({ position, index }, f, { maxError = 4e-4, ratio = 0 } = {}) {
+export function simplify({ position, index }, f, { maxError = 4e-4, ratio = 0, reach } = {}) {
   const nv = position.length / 3, nt = index.length / 3, P = Float64Array.from(position), Tri = Int32Array.from(index);
   const alive = new Uint8Array(nt).fill(1), dead = new Uint8Array(nv), stamp = new Uint32Array(nv);
   const tris = Array.from({ length: nv }, () => []);
@@ -326,6 +327,7 @@ export function simplify({ position, index }, f, { maxError = 4e-4, ratio = 0 } 
   const candidate = (a, b) => {
     if (fixed[a] || fixed[b]) return;
     let x = (P[3 * a] + P[3 * b]) / 2, y = (P[3 * a + 1] + P[3 * b + 1]) / 2, z = (P[3 * a + 2] + P[3 * b + 2]) / 2;
+    if (reach && Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2]) > reach(x, y, z)) return;
     if (f) [x, y, z] = project(f, [x, y, z], 0, 2);
     push([Math.max(0, error(a * 10, b * 10, x, y, z)), a, b, stamp[a], stamp[b], x, y, z]);
   };

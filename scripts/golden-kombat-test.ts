@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { advanceMatch, botMatchInput, createMatch, matchStandings, publicMatch, removeMatchPlayer, setMatchControl } from "../shared/matches/framework";
-import { FATALITIES, fatalityArrows, fatalityOf, GK, GK_CMD, goldenKombat, MOVES, type Faction, type KombatGame, type Kombatant } from "../shared/matches/goldenKombat";
+import { FATALITIES, fatalityArrows, fatalityOf, figureFaction, GK, GK_CMD, goldenKombat, MOVES, type Faction, type KombatGame, type Kombatant } from "../shared/matches/goldenKombat";
+import type { CharacterId } from "../shared/characters";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 import { isPlayableMini, miniPool, NEW_MATCH_IDS, PLAYABLE_MINI_IDS } from "../shared/minigameCatalog";
 import { fixedMini, isTileMode, MINIGAME_DEFAULTS } from "../shared/minigameModes";
-import { isMiniLook, matchIdForLook } from "../shared/minigameLooks";
+import { hasLookChoice, isMiniLook, matchIdForLook } from "../shared/minigameLooks";
 import { createPartyGame } from "../shared/party";
 import { GAMES } from "../shared/games";
+import { checkKombatMotion } from "./kombat-motion-test";
 
 type KS = MatchState<KombatGame>;
 const seqs = new WeakMap<KS, Map<string, number>>();
@@ -21,11 +23,12 @@ const run = (s: KS, ms: number, each?: () => void) => { const end = s.time + ms;
 const me = (s: KS, id = "p0") => s.game.players[id];
 const put = (s: KS, id: string, values: Partial<Kombatant>) => Object.assign(s.game.players[id], values);
 const hold = (s: KS, values: Partial<MatchInput> = {}, other: Partial<MatchInput> = {}) => () => { send(s, "p0", values); send(s, "p1", other); };
-const pick = (f: Faction) => f === "garde" ? GK_CMD.garde : GK_CMD.schatten;
+const pick = (f: Faction) => GK_CMD[f];
+const seat = (id: string, style: number, f: Faction) => ({ id, style, ...(f === "flammen" ? { characterId: "lab_mili" as const } : {}) });
 
 /** A match in its first fight: both picked, the intro is over. */
 function fight(a: Faction = "garde", b: Faction = "schatten", seed = 3): KS {
-  const s = createMatch("goldenkombat", [{ id: "p0", style: 0 }, { id: "p1", style: 1 }], seed) as KS;
+  const s = createMatch("goldenkombat", [seat("p0", 0, a), seat("p1", 1, b)], seed) as KS;
   send(s, "p0", {}, { cmd: pick(a) }); send(s, "p1", {}, { cmd: pick(b) });
   run(s, GK.vsMs + GK.introMs + 200, hold(s));
   assert.equal(s.game.phase, "fight");
@@ -48,9 +51,9 @@ function place(s: KS, x0: number, x1: number) {
   const party = createPartyGame([{ id: "a", name: "A" }, { id: "b", name: "B" }], undefined, true, 1, 0, "golden-kombat");
   assert.equal(party.mini?.id, "goldenkombat");
   assert.equal(party.competition?.rounds, 1);
-  assert.deepEqual(party.mini?.look, { renderer: "unity", view: "side" }, "Standard ist die Unity-Seitenansicht");
-  assert.ok(isMiniLook("goldenkombat", { renderer: "web", view: "side" }) && !isMiniLook("goldenkombat", { renderer: "unity", view: "top" }));
-  assert.equal(matchIdForLook("goldenkombat", { renderer: "unity", view: "side" }), "goldenkombat");
+  assert.deepEqual(party.mini?.look, { renderer: "web", view: "side" }, "Nur die Web-Ansicht kennt alle Fraktionen und den Regelstand");
+  assert.ok(isMiniLook("goldenkombat", { renderer: "web", view: "side" }) && !isMiniLook("goldenkombat", { renderer: "unity", view: "side" }) && !hasLookChoice("goldenkombat") && hasLookChoice("schulterkampf"));
+  assert.equal(matchIdForLook("goldenkombat", { renderer: "web", view: "side" }), "goldenkombat");
   assert.throws(() => createPartyGame([{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }], undefined, true, 1, 0, "golden-kombat"), /Golden Kombat braucht 2 Spieler/);
   assert.throws(() => createMatch("goldenkombat", [{ id: "a", style: 0 }, { id: "b", style: 1 }, { id: "c", style: 2 }], 1));
   assert.equal(goldenKombat.meta.players.join(), "2");
@@ -230,9 +233,9 @@ function place(s: KS, x0: number, x1: number) {
   send(u, "p0", {}, { cmd: GK_CMD.super }); run(u, 300, hold(u));
   assert.equal(me(u).act, "", "ohne volle Leiste kein Super");
   put(u, "p0", { meter: GK.meterMax });
-  send(u, "p0", {}, { cmd: GK_CMD.super }); run(u, 1600, hold(u));
+  send(u, "p0", {}, { cmd: GK_CMD.super }); run(u, 4600, hold(u));
   assert.equal(me(u).meter, 0);
-  assert.equal(me(u, "p1").hp, GK.hp - 10 - 8 - Math.round(12 * .9), "drei Treffer, der letzte skaliert");
+  assert.equal(me(u, "p1").hp, GK.hp - 8 - 4 - 5 - 5 - 12, "die ganze Ulti");
   // Meteorhammer (hoch + Super): springt heran, ein schwerer Überkopfschlag; stehend geblockt oder übersprungen.
   const meteor = (distance: number, other: Partial<MatchInput> = {}, jumpAt = -1) => {
     const m = fight("garde", "schatten");
@@ -388,12 +391,42 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
   assert.ok(s.done); assert.equal(matchStandings(s)[0].id, "p0"); assert.equal(s.game.winner, "p0");
 }
 
+// Feste Fraktionen: Die Figur bestimmt sie; wer eine freie Figur spielt, wählt Garde oder Schattenklan.
+{
+  const own = createMatch("goldenkombat", [{ id: "p0", style: 0, characterId: "lab_mili" }, { id: "p1", style: 1, characterId: "lab_kroesus" }], 4) as KS;
+  tick(own);
+  assert.equal(own.game.phase, "vs", "ohne Wahl weiter");
+  assert.deepEqual([me(own).faction, me(own, "p1").faction], ["flammen", "schatten"]);
+  for (const [figure, faction] of [["rig_sonnenschmied", "garde"], ["lab_schmidt_forge", "garde"], ["rig_max", "garde"], ["lab_max_forge", "garde"], ["rig_lil_schmidt", "schatten"], ["rig_mc_goldie", "schatten"], ["lab_goldie_forge", "schatten"]] as const)
+    assert.equal(figureFaction(figure), faction, figure);
+  const free = createMatch("goldenkombat", [{ id: "p0", style: 0, characterId: "rig_max" }, { id: "p1", style: 1, characterId: "rig_malik" }], 4) as KS;
+  send(free, "p0", {}, { cmd: GK_CMD.schatten }); send(free, "p1", {}, { cmd: GK_CMD.flammen }); tick(free);
+  assert.deepEqual([me(free).faction, me(free, "p1").faction, free.game.phase], ["garde", "", "select"], "feste Figur bleibt, Flammenteufel sind nicht wählbar");
+  send(free, "p1", {}, { cmd: GK_CMD.schatten }); tick(free);
+  assert.equal(me(free, "p1").faction, "schatten"); assert.equal(free.game.phase, "vs");
+}
+
+// Brennender Luftkuss: eigene Folge, aus der Entfernung, längere Szene.
+{
+  const [kiss] = FATALITIES.flammen;
+  const s = finishIt("flammen", 2.4);
+  enter(s, kiss.seq, kiss.button);
+  assert.equal(s.game.phase, "fatality"); assert.equal(fatalityOf(s.game), kiss);
+  run(s, GK.fatalityMs + 200, hold(s));
+  assert.equal(s.game.phase, "fatality", "die Szene dauert länger als die anderen");
+  run(s, kiss.ms! - GK.fatalityMs, hold(s));
+  assert.equal(s.game.phase, "end");
+  const near = finishIt("flammen", 1.1);
+  enter(near, kiss.seq, kiss.button);
+  assert.equal(near.game.finisher, "hit", "aus der Nähe ein normaler Treffer");
+}
+
 // Bots: komplette Partien enden rechtzeitig, deterministisch und nach JSON-Neustart identisch.
 {
   let seen = new Set<string>();
-  const play = (ids: [string, string], seed: number, restartAt?: number) => {
+  const play = (ids: [string, string], seed: number, restartAt?: number, figures: (CharacterId | undefined)[] = []) => {
     seen = new Set();
-    let s = createMatch("goldenkombat", [{ id: ids[0], style: 0, bot: true }, { id: ids[1], style: 1, bot: true }], seed) as KS;
+    let s = createMatch("goldenkombat", ids.map((id, i) => ({ id, style: i, bot: true, ...(figures[i] ? { characterId: figures[i] } : {}) })), seed) as KS;
     const seq: Record<string, number> = {};
     while (!s.done && s.time < goldenKombat.meta.seconds * 1000) {
       for (const id of ids) setMatchControl(s, id, botMatchInput(s, id), seq[id] = (seq[id] ?? 0) + 1, s.time);
@@ -427,6 +460,23 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
   assert.ok(dashes >= 4 && evades >= 4, `Bots stoßen vor und weichen aus (${dashes}, ${evades})`);
   assert.ok(boosts >= 4 && comebacks >= 4, `Bots verstärken Spezialangriffe und nutzen das Comeback (${boosts}, ${comebacks})`);
   assert.equal(winners.size, 2, "beide Fraktionen gewinnen");
+  // Flammenteufel gegen beide anderen Fraktionen: Die Bots nutzen alle eigenen Züge, und das Kräfteverhältnis stimmt.
+  const used = new Set<string>(), won = { flammen: 0, garde: 0, schatten: 0 };
+  let kisses = 0;
+  for (let i = 0; i < 24; i++) {
+    const rival = i % 2 ? "rig_max" as const : "lab_kroesus" as const, first = i % 4 < 2;
+    const s = play([`f${i}`, `r${i}`], 500 + i, i === 0 ? 30000 : undefined, first ? ["lab_mili", rival] : [rival, "lab_mili"]);
+    assert.ok(s.done && s.game.winner, `Flammen-Partie ${i}`);
+    won[s.game.players[s.game.winner!].faction as Faction]++;
+    if (s.game.fatality === "luftkuss") kisses++;
+    for (const act of seen) used.add(act);
+  }
+  for (const act of ["fBall", "fGift", "fSprung", "fPuls", "fHaken", "fDive", "fSuper", "fMeteor", "fThrow", "fDash", "fEvade", "fR4", "fS3", "fFS2"]) assert.ok(used.has(act), `Bots nutzen ${act}`);
+  assert.ok(kisses >= 1, "Bots zeigen den Brennenden Luftkuss");
+  assert.ok(won.flammen >= 7 && won.flammen <= 17, `Flammenteufel gewinnen ${won.flammen} von 24 (Garde ${won.garde}, Schattenklan ${won.schatten})`);
 }
+
+// Die Web-Ansicht zeigt jeden Zug mit einem passenden Clip.
+await checkKombatMotion();
 
 console.log("Golden Kombat erfolgreich: Katalog und eigene Kachel, Fraktionswahl, Laufen, Sprung und Überspringen, Wände und Abstand, Kombo-Ketten mit Ansage und Skalierung, Block hoch/mittel/tief/Überkopf, Aufwärtshaken und Jonglieren, Goldtaler, Zusammenstoß, Schattenschritt, Sichelrutsch, Goldschild-Konter, Wurf, Super, Ausbrecher, Runden mit K.o., Zeitende und Unentschieden, Punkteentscheid, FINISH IT! mit Fatality, falschem Abstand, falscher Folge und Ablauf, öffentliche Sicht, Aufgeben, Bots, Determinismus und JSON-Neustart.");

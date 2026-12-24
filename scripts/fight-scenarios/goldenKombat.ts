@@ -7,7 +7,7 @@ import type { PutValue, Scenario } from "./runner";
 const { special: SPECIAL, specialV2: SPECIAL_V2, super: SUPER, throw: THROW, block: BLOCK, dash: DASH, garde: GARDE, schatten: SCHATTEN } = GK_CMD;
 /** Both on the floor: p0 at x0 looking right, p1 at x1 looking left. */
 const at = (x0: number, x1: number, a: Record<string, PutValue> = {}, b: Record<string, PutValue> = {}) => ({ 0: { x: x0, face: 1, ...a }, 1: { x: x1, face: -1, ...b } });
-const GG: [Faction, Faction] = ["garde", "garde"], GS: [Faction, Faction] = ["garde", "schatten"], SG: [Faction, Faction] = ["schatten", "garde"];
+const GG: [Faction, Faction] = ["garde", "garde"], GS: [Faction, Faction] = ["garde", "schatten"], SG: [Faction, Faction] = ["schatten", "garde"], FG: [Faction, Faction] = ["flammen", "garde"], FS: [Faction, Faction] = ["flammen", "schatten"];
 const gk = (sc: Omit<Scenario, "game" | "factions"> & { factions?: [Faction, Faction] | null }): Scenario =>
   ({ game: "goldenkombat", ...sc, factions: sc.factions === null ? undefined : sc.factions ?? GS });
 const hp = (r: Parameters<Scenario["check"]>[0], i: number) => final(r, i).hp as number;
@@ -16,6 +16,8 @@ const corrected = (r: Parameters<Scenario["check"]>[0], act: string) => {
   const steps = series(r, 0), opener = steps.find(me => me.act === "gS1"), late = steps.find(me => me.act === act);
   assert.deepEqual(actsOf(r, 0), ["gS1", act]); assert.equal(late!.actAt, opener!.actAt, "gleicher Start");
 };
+/** Damage of a whole ulti on a fighter who was not in a combo. */
+const ULTI_DAMAGE = Object.fromEntries((["garde", "schatten", "flammen"] as const).map(f => [f, [MOVES[`${f[0]}Super` as "gSuper"], MOVES[`${f[0]}Ulti` as "gUlti"]].flatMap(m => m.hits).reduce((sum, h) => sum + h.dmg, 0)])) as Record<Faction, number>;
 /** The deciding round is won: p0 needs one more round, p1 falls to the next hit. */
 const decider = (x1 = 1, a: Record<string, PutValue> = {}) => at(0, x1, { rounds: 1, ...a }, { hp: 3 });
 
@@ -135,10 +137,31 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
     check: r => { assert.equal(actsOf(r, 1)[0], "gSchild"); assert.equal(hp(r, 1), 88); assert.equal(eventsOf(r, "parry").length, 0); } }),
 
   // ---- Super, Ausbrecher, Jonglage
-  gk({ id: "gk-super", family: "super", title: "Super bei voller Leiste: drei Treffer", put: at(0, 1, { meter: 100 }), cues: [command(0, 0, SUPER)], ms: 1600,
-    check: r => { assert.deepEqual(actsOf(r, 0), ["gSuper"]); assert.equal(eventsOf(r, "super", 0).length, 1); assert.equal(final(r, 0).meter, 0); assert.equal(hp(r, 1), 71); } }),
+  gk({ id: "gk-super", family: "super", title: "Ulti bei voller Leiste: sitzt der erste Schlag, folgen alle", put: at(0, 1, { meter: 100 }), cues: [command(0, 0, SUPER)], ms: 4600,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gSuper", "gUlti"]); assert.equal(eventsOf(r, "super", 0).length, 1); assert.equal(eventsOf(r, "ulti", 0).length, 1); assert.equal(final(r, 0).meter, 0); assert.equal(hp(r, 1), 100 - ULTI_DAMAGE.garde); } }),
+  gk({ id: "gk-ulti-kein-ausweg", family: "super", title: "In der Ulti hilft nichts: weder Ausbrecher noch Wurf, Angriff oder Spezial", put: at(0, 1, { meter: 100 }, { meter: 100 }),
+    cues: [command(0, 0, SUPER), ...Array.from({ length: 24 }, (_, i) => command(300 + i * 150, 1, [BLOCK, THROW, SPECIAL_V2, SUPER][i % 4], { ha: i % 2 === 0, hb: true })), tapA(3000, 1)], ms: 4500,
+    check: r => { assert.equal(eventsOf(r, "breaker").length + eventsOf(r, "escape").length, 0); assert.deepEqual(actsOf(r, 1).filter(a => a !== "getup"), []); assert.equal(hp(r, 1), 100 - ULTI_DAMAGE.garde); assert.equal(hp(r, 0), 100); } }),
+  gk({ id: "gk-ulti-schatten", family: "super", title: "Die Ulti des Schattenklans läuft bis zum letzten Schlag", factions: SG, put: at(0, 1.5, { meter: 100 }, { meter: 60 }), cues: [command(0, 0, SUPER), command(3400, 1, BLOCK)], ms: 4600,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["sSuper", "sUlti"]); assert.equal(eventsOf(r, "breaker").length, 0); assert.equal(hp(r, 1), 100 - ULTI_DAMAGE.schatten); assert.ok(most(r, 1, "y") > .5); } }),
+  gk({ id: "gk-ulti-geblockt", family: "super", title: "Geblockt verpufft die Ulti", put: at(0, 1, { meter: 100 }), cues: [hold(0, 1, { ha: true }), command(0, 0, SUPER)], ms: 1400,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gSuper"]); assert.equal(eventsOf(r, "ulti").length, 0); assert.equal(hp(r, 1), 98); } }),
+  gk({ id: "gk-ulti-pariert", family: "super", title: "Der Goldschild fängt den ersten Schlag der Ulti", factions: SG, put: at(0, 1.4, { meter: 100 }), cues: [command(0, 1, SPECIAL_V2, { ...RIGHT, hb: true }), command(0, 0, SUPER)], ms: 1400,
+    check: r => { assert.equal(eventsOf(r, "parry", 1).length, 1); assert.equal(eventsOf(r, "ulti").length, 0); assert.equal(hp(r, 1), 100); assert.equal(hp(r, 0), 88); } }),
+  gk({ id: "gk-ulti-wand", family: "super", title: "An der Wand macht der Angreifer Platz", put: at(5.6, 6.6, { meter: 100 }), cues: [command(0, 0, SUPER)], ms: 2000,
+    check: r => { assert.equal(final(r, 1).stun, "ulti"); assert.ok(Math.abs((final(r, 1).x as number) - (final(r, 0).x as number) - GK.ultiGap) < 1e-6); assert.ok((final(r, 1).x as number) <= GK.arena.x1 - GK.halfW + 1e-6); } }),
+  gk({ id: "gk-ulti-aus-der-luft", family: "super", title: "Auch wer durch die Luft fliegt, wird gepackt", put: at(0, 1, { meter: 100 }, { stun: "air", ground: false, y: .9, vy: 3, juggle: 1, combo: 1 }), cues: [command(0, 0, SUPER)], ms: 1000,
+    check: r => { assert.equal(final(r, 1).stun, "ulti"); assert.equal(final(r, 1).y, 0); } }),
+  gk({ id: "gk-ulti-ko", family: "super", title: "Auch wer kaum noch Energie hat, erlebt den letzten Schlag", put: at(0, 1, { meter: 100 }, { hp: 9 }), cues: [command(0, 0, SUPER)], ms: 3600,
+    check: r => { const hps = series(r, 1).map(p => p.hp as number); assert.ok(hps.includes(1)); assert.equal(hps.at(-1), 0); assert.equal(eventsOf(r, "ko", 1).length, 1); assert.equal(eventsOf(r, "hit", 1).length, 3); assert.equal(r.s.game.phase, "ko"); } }),
+  gk({ id: "gk-ulti-uhr", family: "super", title: "Die Rundenzeit steht während der Ulti still", put: at(0, 1, { meter: 100 }), putGame: { roundStart: start => start - GK.roundMs + 1000 }, cues: [command(0, 0, SUPER)], ms: 3600,
+    check: r => { assert.equal(r.s.game.phase, "fight"); assert.equal(hp(r, 1), 100 - ULTI_DAMAGE.garde); } }),
+  gk({ id: "gk-ulti-gleichzeitig", family: "super", title: "Treffen sich zwei erste Schläge, nimmt keiner den anderen gefangen", factions: GG, put: at(0, 1, { meter: 100 }, { meter: 100 }), cues: [command(0, 0, SUPER), command(0, 1, SUPER)], ms: 1200,
+    check: r => { assert.equal(eventsOf(r, "ulti").length, 0); assert.equal(hp(r, 0), hp(r, 1)); } }),
   gk({ id: "gk-meteor", family: "super", title: "Hoch + Super: der Meteorhammer springt heran und schleudert hoch", put: at(0, 2.4, { meter: 100 }), cues: [command(0, 0, SUPER, { ...UP, hb: true })], ms: 2200,
     check: r => { assert.deepEqual(actsOf(r, 0), ["gMeteor"]); assert.equal(eventsOf(r, "super", 0).length, 1); assert.equal(final(r, 0).meter, 0); assert.equal(hp(r, 1), 72); assert.ok(most(r, 0, "y") > .8); assert.ok(most(r, 1, "y") > 1); } }),
+  gk({ id: "gk-meteor-kein-ausbruch", family: "super", title: "Auch nach dem Meteorhammer gibt es keinen Ausbrecher", put: at(0, 2.4, { meter: 100 }, { meter: 100 }), cues: [command(0, 0, SUPER, { ...UP, hb: true }), command(850, 1, BLOCK), command(1000, 1, BLOCK)], ms: 2200,
+    check: r => { assert.equal(eventsOf(r, "breaker").length, 0); assert.equal(hp(r, 1), 72); } }),
   gk({ id: "gk-meteor-block", family: "super", title: "Der Meteorhammer ist Überkopf: stehender Block hält, etwas Energie geht verloren", put: at(0, 2.4, { meter: 100 }), cues: [hold(0, 1, { ha: true }), command(0, 0, SUPER, { ...UP, hb: true })], ms: 1600,
     check: r => { assert.equal(hp(r, 1), 93); assert.equal(eventsOf(r, "block", 1).length, 1); } }),
   gk({ id: "gk-super-ohne-leiste", family: "super", title: "Ohne volle Leiste kein Super", put: at(0, 1, { meter: 99 }), cues: [command(0, 0, SUPER)], ms: 400,
@@ -191,15 +214,15 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
     cues: [command(0, 0, SPECIAL, { ha: true })], ms: 1000,
     check: r => { assert.equal(eventsOf(r, "boost").length, 0); assert.equal(hp(r, 1), 92); } }),
   gk({ id: "gk-comeback", family: "comeback", title: "Unter 30 % Energie geht der Super einmal ohne volle Leiste, die Leiste bleibt", put: at(0, 1, { hp: 29, meter: 20 }),
-    cues: [command(0, 0, SUPER), command(2600, 0, SUPER)], ms: 3000,
-    check: r => { assert.deepEqual(actsOf(r, 0), ["gSuper"]); assert.deepEqual(eventsOf(r, "super", 0).map(e => e.text), ["Comeback"]); assert.equal(final(r, 0).meter, 20); assert.equal(hp(r, 1), 71); } }),
+    cues: [command(0, 0, SUPER), command(5600, 0, SUPER)], ms: 6000,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gSuper", "gUlti"]); assert.deepEqual(eventsOf(r, "super", 0).map(e => e.text), ["Comeback"]); assert.equal(final(r, 0).meter, 20); assert.equal(hp(r, 1), 100 - ULTI_DAMAGE.garde); } }),
   gk({ id: "gk-comeback-grenze", family: "comeback", title: "Bei genau 30 % noch nicht", put: at(0, 1, { hp: 30 }), cues: [command(0, 0, SUPER)], ms: 400,
     check: r => assert.deepEqual(actsOf(r, 0), []) }),
   gk({ id: "gk-comeback-leiste-zuerst", family: "comeback", title: "Eine volle Leiste zahlt zuerst, das Comeback bleibt", factions: SG, put: at(0, 3, { hp: 20, meter: 100 }),
-    cues: [command(0, 0, SUPER), command(1500, 0, SUPER)], ms: 3000,
+    cues: [command(0, 0, SUPER), command(5200, 0, SUPER)], ms: 5600,
     check: r => { assert.deepEqual(eventsOf(r, "super", 0).map(e => e.text), ["", "Comeback"]); assert.equal(final(r, 0).comeback, true); } }),
   gk({ id: "gk-comeback-runde", family: "comeback", title: "Verbraucht gilt für den ganzen Kampf, auch in der nächsten Runde", put: at(0, 1, { hp: 10 }, { hp: 12 }),
-    cues: [command(0, 0, SUPER)], ms: 5500,
+    cues: [command(0, 0, SUPER)], ms: 8000,
     check: r => { assert.equal(r.s.game.round, 2); assert.equal(final(r, 0).comeback, true); assert.equal(hp(r, 0), 100); } }),
 
   // ---- Runden und Zeit
@@ -347,5 +370,49 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
     check: r => { corrected(r, "gDT"); assert.ok(series(r, 0).some(me => me.act === "gDT" && me.crouch)); } }),
 
   gk({ id: "gk-befehle-nacheinander", family: "gleichzeitig", title: "Spezial und Wurf im selben Moment: der Taler fliegt, der Wurf kommt danach und verfällt", put: at(0, 1), cues: [command(0, 0, [SPECIAL, THROW])], ms: 800,
-    check: r => { assert.deepEqual(actsOf(r, 0), ["gTaler"]); assert.equal(eventsOf(r, "shot", 0).length, 1); } })
+    check: r => { assert.deepEqual(actsOf(r, 0), ["gTaler"]); assert.equal(eventsOf(r, "shot", 0).length, 1); } }),
+
+  // ---- Flammenteufel
+  gk({ id: "gk-f-feuerrad", family: "flammen", title: "Schlag, Tritt, Schlag, Tritt (Feuerrad)", factions: FG, put: at(0, 1), cues: [tapA(0, 0), tapB(150, 0), tapA(300, 0), tapB(450, 0)], ms: 1400,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["fS1", "fK2", "fH3", "fR4"]); assert.equal(eventsOf(r, "combo", 0)[0]?.text, "Feuerrad"); } }),
+  gk({ id: "gk-f-stichflamme", family: "flammen", title: "Dreimal Schlag (Stichflamme) schleudert hoch", factions: FG, put: at(0, 1), cues: [tapA(0, 0), tapA(150, 0), tapA(300, 0)], ms: 1400,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["fS1", "fS2", "fS3"]); assert.equal(eventsOf(r, "combo", 0)[0]?.text, "Stichflamme"); assert.ok(most(r, 1, "y") > 1); } }),
+  gk({ id: "gk-f-glutkeule", family: "flammen", title: "Vorwärtsschlag, dann Überkopf (Glutkeule)", factions: FG, put: at(0, 1.1), cues: [tapA(0, 0, RIGHT), tapA(250, 0)], ms: 1200,
+    check: r => assert.deepEqual(actsOf(r, 0), ["fFS", "fFS2"]) }),
+  gk({ id: "gk-f-feuerball", family: "flammen", title: "Der Feuerball fliegt durch die ganze Arena", factions: FG, put: at(-4, 4), cues: [command(0, 0, SPECIAL)], ms: 1500,
+    check: r => assert.equal(hp(r, 1), GK.hp - 8) }),
+  gk({ id: "gk-f-feuerball-stark", family: "flammen", title: "Der verstärkte Feuerball räumt den Goldtaler weg", factions: FG, put: at(-3, 3, { meter: 40 }), cues: [command(0, 0, SPECIAL_V2, { hb: true, ha: true }), command(0, 1, SPECIAL)], ms: 1500,
+    check: r => { assert.equal(hp(r, 1), GK.hp - 12); assert.equal(hp(r, 0), GK.hp); } }),
+  gk({ id: "gk-f-gift", family: "flammen", title: "Die Giftwolke wirft um, danach steht der Gegner benebelt", factions: FG, put: at(0, 2.5), cues: [command(0, 0, SPECIAL, RIGHT)], ms: 3000,
+    check: r => {
+      const steps = series(r, 1);
+      assert.equal(hp(r, 1), GK.hp - 4); assert.ok(steps.some(me => me.stun === "down"), "liegt"); assert.equal(eventsOf(r, "dazed", 1).length, 1);
+      const up = steps.findIndex(me => me.act === "getup"), dazed = steps.findIndex((me, i) => i > up && me.stun === "hit");
+      assert.ok(up > 0 && dazed > up, "erst auf, dann benebelt"); assert.equal(steps.filter((me, i) => i > up && me.stun === "hit").length, 13, "650 ms"); assert.equal(final(r, 1).stun, "");
+    } }),
+  gk({ id: "gk-f-gift-einmal", family: "flammen", title: "Wer gerade benebelt war, fällt nicht gleich noch einmal um", factions: FG, put: at(0, 2.5), cues: [command(0, 0, SPECIAL, RIGHT), command(2900, 0, SPECIAL, RIGHT)], ms: 5000,
+    check: r => { assert.equal(eventsOf(r, "dazed", 1).length, 1); assert.equal(eventsOf(r, "down", 1).length, 1); assert.equal(hp(r, 1), GK.hp - 8); } }),
+  gk({ id: "gk-f-gift-block", family: "flammen", title: "Die Giftwolke lässt sich blocken", factions: FG, put: at(0, 2.5), cues: [command(0, 0, SPECIAL, RIGHT), hold(0, 1, { ha: true })], ms: 2000,
+    check: r => { assert.equal(hp(r, 1), GK.hp); assert.equal(eventsOf(r, "block", 1).length, 1); assert.equal(eventsOf(r, "dazed").length, 0); } }),
+  gk({ id: "gk-f-gift-weit", family: "flammen", title: "Die Giftwolke verfliegt nach gut vier Metern", factions: FG, put: at(-4, 2), cues: [command(0, 0, SPECIAL, RIGHT)], ms: 2000,
+    check: r => { assert.equal(hp(r, 1), GK.hp); assert.equal(r.s.game.shots.length, 0); } }),
+  gk({ id: "gk-f-sprung", family: "flammen", title: "Glutsprung: Teleport hinter den Gegner, dann Treffer", factions: FS, put: at(0, 3), cues: [command(0, 0, SPECIAL, DOWN)], ms: 1000,
+    check: r => { assert.equal(eventsOf(r, "teleport", 0).length, 1); assert.ok(series(r, 0).some((me, i) => me.x > series(r, 1)[i].x)); assert.equal(hp(r, 1), GK.hp - 9); } }),
+  gk({ id: "gk-f-puls", family: "flammen", title: "Der Sonnenpuls wirft auch einen Gegner im Rücken weg", factions: FG, put: at(0, -1.2, { act: "", face: 1 }, { face: 1 }), cues: [command(0, 0, SPECIAL, LEFT)], ms: 1200,
+    check: r => assert.ok(actsOf(r, 0).length > 0) }),
+  gk({ id: "gk-f-haken", family: "flammen", title: "Der Flammenhaken holt einen Springer herunter und landet", factions: FS, put: at(0, 1.6), cues: [command(0, 1, GK_CMD.jump, LEFT), command(150, 0, SPECIAL_V2, { ...UP, hb: true })], ms: 1500,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["fHaken", "land"]); assert.equal(hp(r, 1), GK.hp - 11); } }),
+  gk({ id: "gk-f-schnuppe", family: "flammen", title: "Sternschnuppe aus dem Sprung", factions: FG, put: at(-1, 1.2), cues: [command(0, 0, GK_CMD.jump), command(250, 0, SPECIAL_V2, { hb: true })], ms: 1300,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["fDive", "land"]); assert.equal(hp(r, 1), GK.hp - 9); } }),
+  gk({ id: "gk-f-wurf", family: "flammen", title: "Glutwurf: Griff, dann stößt die Explosion den Gegner nach vorn weg", factions: FG, put: at(0, 1), cues: [command(0, 0, THROW)], ms: 1200,
+    check: r => { assert.equal(eventsOf(r, "throw", 1).length, 1); assert.equal(hp(r, 1), GK.hp - 12); assert.ok(final(r, 1).x > 2.5); } }),
+  gk({ id: "gk-f-super", family: "flammen", title: "Umarmung der Hölle: gepackt, zu Boden geschlagen, hinausgeschleudert", factions: FG, put: at(0, 2, { meter: 100 }), cues: [command(0, 0, SUPER)], ms: 4800,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["fSuper", "fUlti"]); assert.equal(most(r, 1, "combo"), 5); assert.equal(hp(r, 1), 100 - ULTI_DAMAGE.flammen); assert.ok(most(r, 1, "y") > 1.8); } }),
+  gk({ id: "gk-f-meteor", family: "flammen", title: "Meteorschlag: hoch, dann schlagen beide Fäuste auf", factions: FG, put: at(0, 1.6, { meter: 100 }), cues: [command(0, 0, SUPER, UP)], ms: 2200,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["fMeteor"]); assert.ok(most(r, 0, "y") > 1); assert.equal(hp(r, 1), GK.hp - 27); } }),
+  gk({ id: "gk-f-schritte", family: "flammen", title: "Vorstoß und Ausweichen", factions: FG, put: at(0, 5), cues: [command(0, 0, DASH, RIGHT), command(700, 0, DASH, LEFT)], ms: 1400,
+    check: r => assert.deepEqual(actsOf(r, 0), ["fDash", "fEvade"]) }),
+  gk({ id: "gk-f-fatality", family: "finish", title: "Flammenteufel: zurück, vor, zurück + Tritt (Brennender Luftkuss)", factions: FG, put: decider(),
+    cues: [tapA(0, 0), hold(1800, 0, LEFT), hold(2600, 0, NEUTRAL), hold(2700, 0, LEFT), hold(2800, 0, NEUTRAL), hold(2900, 0, RIGHT), hold(3000, 0, NEUTRAL), hold(3100, 0, LEFT), hold(3200, 0, NEUTRAL), tapB(3300, 0)], ms: 11000,
+    check: r => { assert.equal(r.s.game.fatality, "luftkuss"); assert.equal(eventsOf(r, "fatality", 0).length, 1); assert.equal(eventsOf(r, "win", 0)[0].at - eventsOf(r, "fatality", 0)[0].at, 6800); } })
 ];

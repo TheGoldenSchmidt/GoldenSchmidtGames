@@ -31,7 +31,7 @@ int scenarios = 0, scenarioSteps = 0;
 foreach (var trace in doc.RootElement.EnumerateArray())
 {
     var ids = trace.GetProperty("ids").EnumerateArray().Select(e => e.GetString()).ToList();
-    var sim = new KombatSim(ids, trace.GetProperty("seed").GetUInt32());
+    var sim = new KombatSim(ids, trace.GetProperty("seed").GetUInt32(), trace.GetProperty("figures").EnumerateArray().Select(e => e.GetString()).ToList());
     string scenario = trace.TryGetProperty("scenario", out var name) ? name.GetString() : null;
     var puts = trace.TryGetProperty("puts", out var list) ? list.EnumerateArray().ToList() : new List<JsonElement>();
     int n = 0, hits = 0;
@@ -169,7 +169,7 @@ foreach (uint seed in new uint[] { 1, 2, 3, 4 })
     sim.Advance();
     Check(a.boost && a.meter == 50 - KombatSim.BoostCost && KombatSim.DefOf(a) == KombatSim.MoveOf("gTaler"), "Block und Spezial: verstärkter Goldtaler für ein Drittel der Leiste");
     Check(KombatSim.SuperReady(a) && !KombatSim.SuperReady(b), "Unter 30 % Energie ist der Super ohne volle Leiste bereit");
-    Check(KombatSim.BoostNotes.Count == 12 && KombatSim.MeterUses.Length == 2, "Hilfe nennt die Verstärkung jedes Spezialangriffs");
+    Check(KombatSim.BoostNotes.Count == 18 && KombatSim.MeterUses.Length == 2, "Hilfe nennt die Verstärkung jedes Spezialangriffs");
 }
 MotionTests.Run();
 Console.WriteLine("Alle C#-Prüfungen bestanden.");

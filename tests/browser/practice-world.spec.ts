@@ -34,10 +34,10 @@ for(const motion of ["no-preference","reduce"] as const)test(`Proberaum: Station
  await page.getByRole("button",{name:"Pause",exact:true}).tap();await page.waitForTimeout(100);const time=await root.getAttribute("data-time");await page.waitForTimeout(200);expect(await root.getAttribute("data-time")).toBe(time);
  await page.getByRole("button",{name:"Weiter",exact:true}).tap();
  await page.getByRole("button",{name:"Proberaum-Werkzeuge"}).tap();
- await page.getByRole("combobox",{name:"Deine Figur"}).selectOption("rig_glubschi");
+ await page.getByRole("combobox",{name:"Deine Figur"}).selectOption("rig_lil_schmidt");
  await page.getByRole("dialog").getByRole("button",{name:"Tanzen",exact:true}).tap();
  await expect(page.getByRole("status")).toContainText("Animation: Tanzen");
- await expect(world).toHaveAttribute("data-figures",/rig_glubschi/);
+ await expect(world).toHaveAttribute("data-figures",/rig_lil_schmidt/);
  await page.getByRole("button",{name:"Animation beenden"}).tap();
  // Own model with its own skeleton (Wikinger Max): loaded when chosen, then shown in the world.
  await page.getByRole("button",{name:"Proberaum-Werkzeuge"}).tap();

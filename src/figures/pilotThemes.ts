@@ -2,7 +2,8 @@ import { GK, MOVES } from "../../shared/matches/goldenKombat";
 import type { ComboSpec, GripSpec, PilotTier } from "../three/combatPilot";
 import type { Limb } from "../three/bodyContact";
 import type { PairSpec } from "../three/fatality";
-import { SPECIAL_SCENES, type SpecialId } from "../three/specialScene";
+import type { BurnSpec } from "../three/miliScene";
+import { FORMER_SUPERS, SPECIAL_SCENES, type SpecialId } from "../three/specialScene";
 import catalog1 from "./combatPilot.json";
 import codex1 from "./combatPilotCodex.json";
 import catalog2 from "./combatPilot2.json";
@@ -31,13 +32,14 @@ export interface Entry {
   path?: number[][]; ground?: boolean;
 }
 export interface Combo extends ComboSpec { id: string; name: string }
-/** Two figures on one timeline: a fatality or a throw (the victim is held until its release). */
-export type DuoSpec = PairSpec | GripSpec;
+/** Two figures on one timeline: a fatality, a throw (the victim is held until its release) or the fatality of The Hot Mili. */
+export type DuoSpec = PairSpec | GripSpec | BurnSpec;
 export const isGrip = (pair: DuoSpec | undefined): pair is GripSpec => Boolean(pair && "release" in pair);
+export const isBurn = (pair: DuoSpec | undefined): pair is BurnSpec => Boolean(pair && "ignite" in pair);
 
 const STAGES = [catalog1, catalog2, catalog3, catalog4, catalog5, catalog6] as unknown as { fps: number; clips: Entry[]; combos: Combo[]; pairs?: DuoSpec[] }[];
 export const FPS = catalog1.fps;
-const MILI = catalogMili as unknown as { clips: Entry[]; combos: Combo[] };
+const MILI = catalogMili as unknown as { clips: Entry[]; combos: Combo[]; pairs: BurnSpec[] };
 
 export type VersionId = "spiel" | "neu" | "zweite" | "codex" | "erste" | "vorher";
 export const VERSION_NAMES: Record<VersionId, string> = { spiel: "Im Spiel", neu: "Neu", zweite: "Zweite Fassung", codex: "Codex", erste: "Erste Fassung", vorher: "Vorher" };
@@ -97,8 +99,10 @@ const MOVE_SCENES: Partial<Record<SpecialId, { name: string; ms: number; note: s
   shadowBlade: { name: "Schattenklinge", ms: MOVES.sKlinge.ms, note: "Die Bewegung ist der Wurf (throw)." },
   shadowStep: { name: "Schattenschritt", ms: MOVES.sSchritt.ms, note: "Die Bewegung ist die Gerade (cross) hinter dem Gegner." },
   shadowSlide: { name: "Sichelrutsch", ms: MOVES.sRutsch.ms, note: "Die Bewegung ist das Rutschen der Sprungspiele (slideStart)." },
-  goldFist: { name: "Goldene Faust", ms: MOVES.gSuper.ms, note: "Die Bewegungen sind Schlag, Gerade und Aufwärtshaken. Faust und Schweif sind ein Vorschlag, das Spiel zeigt bisher nur Funken." },
-  thousandShadows: { name: "Tausend Schatten", ms: MOVES.sSuper.ms, note: "Die Bewegungen sind Schlag, Gerade, Haken und hoher Kick. Doppelgänger und Schnitte sind ein Vorschlag, das Spiel zeigt bisher nur Funken." },
+  goldFist: { name: "Goldene Faust", ms: FORMER_SUPERS.gSuper.ms, note: "Bisheriger Super der Garde, drei Treffer. Zur Wahl gegen die Ulti Amboss der Sonne, die das Spiel zeigt. Die Bewegungen sind Schlag, Gerade und Aufwärtshaken." },
+  sunAnvil: { name: "Amboss der Sonne", ms: MOVES.gUlti.ms, note: "Neue Ulti der Garde, Ablauf und Effekte wie im Spiel: Trifft der erste Schlag des Supers, gibt es kein Entkommen. Zur Wahl gegen Goldene Faust." },
+  thousandShadows: { name: "Tausend Schatten", ms: FORMER_SUPERS.sSuper.ms, note: "Bisheriger Super des Schattenklans, vier Treffer. Zur Wahl gegen die Ulti Nacht der tausend Klingen, die das Spiel zeigt. Die Bewegungen sind Schlag, Gerade, Haken und hoher Kick." },
+  thousandBlades: { name: "Nacht der tausend Klingen", ms: MOVES.sUlti.ms, note: "Neue Ulti des Schattenklans, Ablauf und Effekte wie im Spiel: Trifft der erste Schlag des Supers, gibt es kein Entkommen. Zur Wahl gegen Tausend Schatten." },
   statueFinish: { name: "Goldene Statue", ms: GK.fatalityMs, note: "Ablauf und Zeiten wie im Spiel, aufwendiger gezeichnet: Das Gold wächst mit dem Ring, Risse, Splitter." },
   shadowMaw: { name: "Schattenschlund", ms: GK.fatalityMs, note: "Ablauf und Zeiten wie im Spiel, aufwendiger gezeichnet: Zähne, Fangarme, Zuschnappen." }
 };
@@ -130,8 +134,8 @@ function item(key: string): Item {
 
 /** Ten themes, each with its items in small groups. */
 const ORDER: [id: string, name: string, groups: [name: string, keys: string[]][]][] = [
-  ["garde", "Garde", [["Spezialangriffe der Goldenen Garde", ["goldCoin", "goldBind", "goldShield", "goldCrown", "goldDive", "goldStatue"]], ["Super und Fatality", ["goldFist", "meteorHammer", "statueFinish", "paar:nail", "nailStrike", "nailVictim"]]]],
-  ["schatten", "Schatten", [["Spezialangriffe des Schattenklans", ["shadowBlade", "chainHook", "shadowStep", "portKick", "shadowSlide", "shadowGeyser"]], ["Super und Fatality", ["thousandShadows", "shadowMaw"]]]],
+  ["garde", "Garde", [["Spezialangriffe der Goldenen Garde", ["goldCoin", "goldBind", "goldShield", "goldCrown", "goldDive", "goldStatue"]], ["Super zur Wahl", ["goldFist", "sunAnvil"]], ["Super und Fatality", ["meteorHammer", "statueFinish", "paar:nail", "nailStrike", "nailVictim"]]]],
+  ["schatten", "Schatten", [["Spezialangriffe des Schattenklans", ["shadowBlade", "chainHook", "shadowStep", "portKick", "shadowSlide", "shadowGeyser"]], ["Super zur Wahl", ["thousandShadows", "thousandBlades"]], ["Fatality", ["shadowMaw"]]]],
   ["schlaege", "Schläge", [["Fäuste", ["punch", "cross", "hook", "uppercut", "jabRun", "hammerFist"]], ["Aufladen", ["charge", "superPunch"]], ["Mit dem Körper", ["shoulder", "bodyCheck"]], ["Mit der Sonne", ["sunPulse", "sunQuake"]]]],
   ["tritte", "Tritte", [["Tritte am Boden", ["kickFront", "kickHigh", "roundhouseKick", "kickLow", "sweep"]]]],
   ["luft", "Luft", [["Angriffe in der Luft", ["airPunch", "airUp", "jumpKick", "airSlam"]], ["Mit Wucht", ["rocket", "stomp", "stompLand"]]]],
@@ -143,14 +147,22 @@ const ORDER: [id: string, name: string, groups: [name: string, keys: string[]][]
 ];
 export const THEMES: Theme[] = ORDER.map(([id, name, groups]) => ({ id, name, groups: groups.map(([label, keys]) => ({ name: label, items: keys.map(item) })) }));
 
-/** The Hot Mili plays every clip on her own skeleton: twelve are her own, with their own names, and three sequences. One version each. */
-export const MILI_THEMES: Theme[] = THEMES.map(theme => {
-  const hers = (i: Item): Item => {
-    const own = MILI.clips.find(c => c.id === i.key), v = i.versions[0];
-    return { ...i, name: own?.name ?? i.name, versions: [{ ...v, ...(own ? { entry: own } : {}), grade: { store: MILI_STORE, key: i.key } }] };
+/** What the Flammenteufel fight with; where the other themes have it too, it stands here. */
+const FLAMES: typeof ORDER[number] = ["flammen", "Flammen", [["Spezialangriffe der Flammenteufel", ["fireBall", "gasThrow", "gasCloud", "fireLeap", "sunPulse"]], ["Super und Fatality", ["meteorHammer", "paar:fireKiss"]]]];
+/** Her throw has its opponent with it, so it takes the place of the throw for two. */
+const THROWS: typeof ORDER[number] = ["wuerfe", "Würfe", [["Zu zweit", ["paar:throwOver", "throwPush"]], ["Einzeln", ["throwOver", "thrown", "thrownPush"]]]];
+/** The Hot Mili plays every clip on her own skeleton, first her own faction's; her own clips and sequences have their own names. One version each. */
+export const MILI_THEMES: Theme[] = [FLAMES, ...ORDER].map(([id, name, groups]) => {
+  const spiel = { id: "spiel" as const, pack: { from: "spiel" as const } }, grade = (key: string): Grade => ({ store: MILI_STORE, key });
+  const hers = (key: string): Item => {
+    const entry = MILI.clips.find(c => c.id === key), pair = MILI.pairs.find(p => key === `paar:${p.id}`);
+    if (entry) return { key, name: entry.name, kind: "clip", versions: [{ ...spiel, clip: key, entry, grade: grade(key) }] };
+    if (pair) return { key, name: pair.name, kind: "pair", pair, versions: [{ ...spiel, grade: grade(key) }] };
+    const i = item(key); return { ...i, versions: [{ ...i.versions[0], grade: grade(key) }] };
   };
-  const step = (id: string) => MILI.clips.find(c => c.id === id) ?? gameEntry(id);
-  const combos: Item[] = MILI.combos.map(combo => ({ key: `kombo:${combo.id}`, name: combo.name, kind: "combo", versions: [{ id: "spiel", pack: { from: "spiel" }, combo, step, grade: { store: MILI_STORE, key: `kombo:${combo.id}` } }] }));
-  return { ...theme, groups: theme.id === "kombos" ? [{ name: "Milis Schlagfolgen", items: combos }] : theme.groups.map(g => ({ ...g, items: g.items.map(hers) })) };
+  const step = (x: string) => MILI.clips.find(c => c.id === x) ?? gameEntry(x);
+  if (id === "kombos") return { id, name, groups: [{ name: "Milis Schlagfolgen", items: MILI.combos.map(combo => ({ key: `kombo:${combo.id}`, name: combo.name, kind: "combo" as const, versions: [{ ...spiel, combo, step, grade: grade(`kombo:${combo.id}`) }] })) }] };
+  const flames = FLAMES[2].flatMap(g => g[1]), own = id === "flammen" ? groups : id === "wuerfe" ? THROWS[2] : groups.map(([label, keys]) => [label, keys.filter(k => !flames.includes(k))] as [string, string[]]);
+  return { id, name, groups: own.map(([label, keys]) => ({ name: label, items: keys.map(hers) })) };
 });
 export const itemsOf = (themes: Theme[]) => themes.flatMap(t => t.groups.flatMap(g => g.items));

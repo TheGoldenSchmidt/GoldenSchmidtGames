@@ -57,8 +57,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
   let hips: T.Object3D | undefined, rest = 0, rise = 0;
   // Zoom aims at the face and follows the head bone through every animation. That bone sits at the jaw
   // in Quaternius' rig and at the nose in Max's prototype rig (own models), a little below the middle of the
-  // face in both; robot and monster carry their head as meshes on it, whose middle and height set aim and
-  // closest distance.
+  // face in both.
   let headBone: T.Object3D | undefined, faceAbove = 0, near = NEAR, face = 1.45, zoom = read().zoom, lift = read().lift;
   const headY = () => headBone ? headBone.getWorldPosition(new T.Vector3()).y + faceAbove : face;
   const hipHeight = () => hips!.getWorldPosition(new T.Vector3()).y;
@@ -101,14 +100,7 @@ export function createFigureGallery(host: HTMLElement, read: () => GalleryView, 
     dress(view);
     figure.group.updateMatrixWorld(true);
     hips = figure.group.getObjectByName("pelvis") ?? figure.group.getObjectByName("Hips"); rest = hips ? hipHeight() : 0; rise = 0;
-    const kind = FIGURE_SPECS[view.id].kind, built = kind === "robot" || kind === "monster";
     headBone = figure.group.getObjectByName("Head"); faceAbove = view.id === "rig_sonnenschmied" ? .135 : own ? .035 : .045; near = NEAR;
-    if (headBone && built) {
-      const box = new T.Box3();
-      headBone.traverse(o => { if ((o as T.Mesh).isMesh && !o.userData.extra) box.expandByObject(o); });
-      faceAbove = box.getCenter(new T.Vector3()).y - headBone.getWorldPosition(new T.Vector3()).y;
-      near = Math.max(NEAR, 2 * (box.max.y - box.min.y));
-    }
     face = headBone ? headY() : new T.Box3().setFromObject(figure.group).max.y - .2;
   }
 

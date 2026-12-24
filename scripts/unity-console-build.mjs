@@ -30,9 +30,9 @@ for (const path of ["Scenes/ConsoleStart.unity", "Scenes/GoldenKombat.unity",
 const figures = [
   ["characters/rig_max.png", "portraits/rig_max.png"],
   ["characters/rig_sonnenschmied.png", "portraits/rig_sonnenschmied.png"],
-  ...["lab_schmidt_forge", "lab_max_forge", "lab_kroesus", "lab_mili"]
+  ...["lab_schmidt_forge", "lab_max_forge", "lab_kroesus", "lab_goldie_forge", "lab_mili"]
     .map(id => [`characters/lab/${id}.png`, `portraits/${id}.png`]),
-  ...["schmidt_forge", "wikinger_forge", "kroesus", "mili", "mili.fight"]
+  ...["schmidt_forge", "wikinger_forge", "kroesus", "goldie_forge", "mili", "mili.fight"]
     .map(file => [`models/lab/${file}.glb`, `models/lab/${file}.glb`]),
 ];
 for (const [source] of figures) requireFile(resolve("public", source));

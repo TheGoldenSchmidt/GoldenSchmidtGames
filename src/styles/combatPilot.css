@@ -90,6 +90,8 @@ body:has(.combat-pilot) { padding:0; }
   min-height:44px; padding:0 3px; border:1.5px solid #8c7196; border-radius:12px; background:#5b4680; color:#fff8ea;
   font:600 .79rem/1.1 var(--iw-font-ui); cursor:pointer; touch-action:manipulation;
 }
+/* The Hot Mili has an eleventh theme, her own: a row to itself above the ten. */
+.combat-pilot__themes button:first-child:nth-last-child(11) { grid-column:1 / -1; }
 .combat-pilot__themes button[aria-pressed="true"] { border-color:var(--iw-ink-gold); background:linear-gradient(#ffd777,#f1aa4c); color:var(--iw-ink-gold); box-shadow:inset 0 0 0 1.5px #fff2cf; }
 .combat-pilot :is(.combat-pilot__themes button,.combat-pilot__clip,.figure-style):focus-visible { outline:3px solid #975d29; outline-offset:1px; }
 .combat-pilot__clips { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }

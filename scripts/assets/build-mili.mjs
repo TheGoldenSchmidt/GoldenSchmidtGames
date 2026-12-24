@@ -1,16 +1,19 @@
 /**
- * "The Hot Mili": the body, dress and jewellery of Codex' Mili (original v4 from src/3DModels/Mili Codex/; body, head
- * topology and teeth from MakeHuman, CC0), reworked by Claude:
+ * "The Hot Mili", after Codex' Mili (original v4 from src/3DModels/Mili Codex/; body, head topology and teeth from
+ * MakeHuman, CC0), reworked by Claude:
  *
  * - on the prototype skeleton of Wikinger Max (rest rotations identity, at Codex' joints, so the arms rest
  *   in his A-pose) plus BreastL/BreastR, which the app swings with a spring (riggedFigure.ts `breastSprings`);
  *   skin and dress carry them alike, by place;
- * - rounder breasts that stand less forward, a bigger, rounder bottom;
+ * - his body's measures with rounder breasts that stand less forward and a bigger, rounder bottom; from these skin, hands,
+ *   nails, dress with bound edges and folds, necklace and tattoos are made anew as smooth surfaces (mili-body.mjs).
+ *   Of his meshes only the teeth stay;
+ * - on flat feet in slides of the dress's colour (mili-feet.mjs) instead of his high heels: everything is shaped at his
+ *   height and comes down by the heel at the end (`DROP`);
  * - her face after a photo (shape mili-photo.mjs; pictures, lashes and the ring in her left nostril
  *   mili-photo-paint.mjs) and its brown bob with a fringe (mili-bob.mjs, modelled here). Measured from the photo,
  *   nothing of it is in the files;
- * - the neck seam closed: where head and body meet, both share their normals and the body's skin darkens
- *   towards the face's tone;
+ * - head and body lie on one surface where they meet at the neck, and the body's skin darkens towards the face's tone;
  * - standing: Codex' idle; the other clips are Claude's (max-animation-styles.mjs), keyed on a copy of the
  *   skeleton turned into the T-pose those poses assume and lowered to his stance (knees relaxed); the
  *   Quaternius style as a file of its own;
@@ -26,12 +29,14 @@ import * as T from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { PNG } from "pngjs";
-import { smoothstep } from "./sdf-model.mjs";
+import { gradient, project, smoothstep } from "./sdf-model.mjs";
 import { boneScene, claudeClips, quaterniusClips } from "./max-animation-styles.mjs";
 import { readGlb, imageBytes, withoutImages, embed } from "./glb-embed.mjs";
 import { finishPhoto, photoEyes, sculptPhoto, smallerLips } from "./mili-photo.mjs";
 import { eyePicture, paintPhoto, photoLashes, photoRing } from "./mili-photo-paint.mjs";
 import { bob, bobMap } from "./mili-bob.mjs";
+import { remakeBody } from "./mili-body.mjs";
+import { dropOf } from "./mili-feet.mjs";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
 globalThis.FileReader = class { readAsArrayBuffer(blob) { blob.arrayBuffer().then(b => { this.result = b; this.onloadend?.(); this.onload?.({ target: this }); }); } readAsDataURL(blob) { blob.arrayBuffer().then(b => { this.result = `data:application/octet-stream;base64,${Buffer.from(b).toString("base64")}`; this.onloadend?.(); }); } };
@@ -117,43 +122,10 @@ function weldedNormals(position, index) {
 
 PHOTO_HEAD.normal = weldedNormals(PHOTO_HEAD.position, PHOTO_HEAD.index);
 
-// ---------- neck seam ----------
-// Head and body meet in a ring (y 1.4925) whose points lie within 0.7 mm of each other; the neck is narrowest
-// there (up to 8 mm against the rows above and below), and each side's normals turn away from the other, so a
-// dark line ran round the neck. The head's ring is snapped onto the body's, both are pushed out to the straight
-// line between the rows next to them (in the shape pass) and share the normals of the joined surface.
-const RING = 1.4925, NECK_Z = -.004;
-const indicesOf = (p, test) => Array.from({ length: count(p) }, (_, i) => i).filter(i => test(vec(p.position, i)));
-const aroundNeck = ([x, , z]) => Math.hypot(x, z - NECK_Z);
-const angleAround = ([x, , z]) => Math.atan2(x, z - NECK_Z);
-const onRing = q => Math.abs(q[1] - RING) < .0008 && aroundNeck(q) < .07;
-const BODY_RING = indicesOf(SKIN, onRing);
-for (const head of HEADS) for (const i of indicesOf(head, onRing)) {
-  const q = vec(head.position, i);
-  let best = -1, gap = Infinity;
-  for (const j of BODY_RING) { const d = len(sub(vec(SKIN.position, j), q)); if (d < gap) { gap = d; best = j; } }
-  if (gap > .0015) throw new Error(`Halsnaht: Kopfpunkt ${i} ohne Gegenstück (${(gap * 1000).toFixed(1)} mm)`);
-  head.position.set(vec(SKIN.position, best), 3 * i);
-}
-/** How far each ring point goes out: to the line between the nearest rows above (head) and below (body) in its direction. */
-const NECK_PUSH = new Map(BODY_RING.map(j => {
-  const q = vec(SKIN.position, j), angle = angleAround(q);
-  const row = (piece, side) => {
-    const near = indicesOf(piece, p => { const dy = side * (p[1] - RING), da = Math.abs(((angleAround(p) - angle) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return dy > .004 && dy < .03 && da < .3 && aroundNeck(p) < .075; })
-      .map(i => vec(piece.position, i));
-    const lowest = Math.min(...near.map(p => side * (p[1] - RING))), rowPoints = near.filter(p => side * (p[1] - RING) < lowest + .002);
-    return { dy: lowest, r: rowPoints.reduce((s, p) => s + aroundNeck(p), 0) / rowPoints.length };
-  };
-  const up = row(HEAD, 1), down = row(SKIN, -1), straight = down.r + (up.r - down.r) * down.dy / (down.dy + up.dy);
-  return [q.map(v => v.toFixed(5)).join(), Math.max(0, straight - aroundNeck(q))];
-}));
+/** Head and body meet at this height of the neck. */
+const RING = 1.4925;
 /** The neck's skin in the face's colour (sRGB). */
 const NECK_FACE = [175, 118, 89];
-function neck(q) {
-  if (!onRing(q)) return [0, 0, 0];
-  const push = NECK_PUSH.get(q.map(v => v.toFixed(5)).join()) ?? 0, r = aroundNeck(q);
-  return [q[0] / r * push, 0, (q[2] - NECK_Z) / r * push];
-}
 
 // ---------- shape ----------
 // Each change is a field over space or follows the skin beneath: skin, dress and jewellery keep their distance.
@@ -178,9 +150,10 @@ function apexOf(position, side) {
  * forward: the skin over each moves `s` of the way to a dome on the chest wall (an ellipsoid `forward` deep, fuller
  * below and outside than above and inside), most on the mound, nothing beyond it or on the arms. What lies on the skin
  * (dress, necklace) moves as the skin beneath it (`followSkin`). Then the whole mound draws in to `size`, skin and
- * cloth by the same smooth field (`smaller`), so that no layer passes another.
+ * cloth by the same smooth field (`smaller`), and both move `closer` to each other, so that no layer passes another.
+ * Where they meet, mili-body.mjs rounds them out to the crease between them.
  */
-const BREAST = { wall: .07, forward: .087, out: .085, in: .07, up: .11, down: .09, s: .9, size: .87 };
+const BREAST = { wall: .07, forward: .087, out: .085, in: .07, up: .11, down: .09, s: .9, size: .925, closer: .009 };
 const codexApex = Object.fromEntries(SIDES.map(([S, side]) => [S, apexOf(SKIN.position, side)]));
 function dome(q, side, apex) {
   const d = sub(q, [apex[0], apex[1] + .005, BREAST.wall]);
@@ -189,14 +162,15 @@ function dome(q, side, apex) {
   const m = smoothstep(.15, .45, d[2] / len(d)) * (1 - smoothstep(1.35, 1.7, e));
   return scale(d, (1 / e - 1) * BREAST.s * m);
 }
-/** A point of the finished mound drawn towards the breast's middle on the chest wall, running out at its base and on the arm. */
+/** A point of the finished mound drawn towards the breast's middle on the chest wall and to the other breast, running out at its base and on the arm. */
 function smaller(q, arm) {
   return SIDES.reduce((sum, [S, side]) => {
     const apex = codexApex[S], d = sub(q, [apex[0], apex[1] + .005, BREAST.wall]);
     const base = smoothstep(-.04, .06, d[2]);
     d[2] = Math.max(0, d[2]);
     const e = Math.hypot(d[0] / (side * d[0] > 0 ? BREAST.out : BREAST.in), d[1] / (d[1] > 0 ? BREAST.up : BREAST.down), d[2] / BREAST.forward);
-    return add(sum, scale(d, (BREAST.size - 1) * base * (1 - smoothstep(1.1, 1.7, e)) * (1 - smoothstep(.1, .4, arm))));
+    const share = base * (1 - smoothstep(1.1, 1.7, e)) * (1 - smoothstep(.1, .4, arm));
+    return add(sum, add(scale(d, (BREAST.size - 1) * share), [-side * BREAST.closer * share, 0, 0]));
   }, q);
 }
 const skinMove = new Float64Array(SKIN.position.length);
@@ -252,10 +226,10 @@ function bottom([x, y, z]) {
 
 for (const p of pieces) {
   const n = p.position.length / 3;
-  if (HEADS.includes(p)) { for (let i = 0; i < n; i++) { const q = vec(p.position, i); p.position.set(add(q, neck(q)), 3 * i); } continue; }
+  if (HEADS.includes(p)) continue;
   for (let i = 0; i < n; i++) {
     const q = vec(p.position, i);
-    if (p === SKIN) { p.position.set(add(add(smaller(add(q, vec(skinMove, i)), armShare(p, i)), armShare(p, i) > .4 ? [0, 0, 0] : bottom(q)), neck(q)), 3 * i); continue; }
+    if (p === SKIN) { p.position.set(add(smaller(add(q, vec(skinMove, i)), armShare(p, i)), armShare(p, i) > .4 ? [0, 0, 0] : bottom(q)), 3 * i); continue; }
     const arm = armShare(p, i);
     p.position.set(add(smaller(add(q, followSkin(q)), arm), arm > .4 ? [0, 0, 0] : bottom(q)), 3 * i);
   }
@@ -269,35 +243,34 @@ pieces.forEach((p, n) => {
   }
 });
 
-/**
- * Around the ring, head and body as one surface (the snapped points weld), its normals smoothed over about a
- * centimetre: the rows next to the ring meet it in long, thin triangles whose corners disagree, which showed as
- * streaks. Full on the ring (both copies of a point get the same), fading out 1–4 cm away. The
- * photo's head takes them from Codex', whose neck it has.
- */
-{
-  const headCount = count(HEAD), all = Float64Array.from([...HEAD.position, ...SKIN.position]);
-  const joined = weldedNormals(all, [...HEAD.index, ...SKIN.index.map(i => i + headCount)]);
-  const points = Array.from({ length: all.length / 3 }, (_, i) => vec(all, i)), near = grid(points, .01), SIGMA = .006;
-  const share = q => aroundNeck(q) < .08 ? smoothstep(RING - .03, RING - .012, q[1]) * (1 - smoothstep(RING + .025, RING + .04, q[1])) : 0;
-  const smoothed = [];
-  points.forEach((q, i) => {
-    const w = share(q);
-    if (w <= 0) return;
-    let sum = [0, 0, 0];
-    for (const [j, d2] of near(q, 2.5 * SIGMA)) sum = add(sum, scale(vec(joined, j), Math.exp(-d2 / (2 * SIGMA * SIGMA))));
-    smoothed.push([i, w, unit(sum)]);
-  });
-  for (const [i, w, n] of smoothed) {
-    const [piece, k] = i < headCount ? [HEAD, i] : [SKIN, i - headCount];
-    piece.normal.set(unit(add(scale(vec(piece.normal, k), 1 - w), scale(n, w))), 3 * k);
-  }
-  for (const i of NECK_POINTS) {
-    const w = 1 - smoothstep(NECK_TOP - .015, NECK_TOP, HEAD.position[3 * i + 1]);
-    PHOTO_HEAD.normal.set(unit(add(scale(vec(PHOTO_HEAD.normal, i), 1 - w), scale(vec(HEAD.normal, i), w))), 3 * i);
-  }
-}
+/** The front of each breast, before the skin under the dress goes. */
+const APEX = Object.fromEntries(SIDES.map(([S, side]) => [S, apexOf(SKIN.position, side)]));
+
+// ---------- body, hands, dress and jewellery anew ----------
+/** Skin, dress and neck as smooth surfaces after these measures (mili-body.mjs). */
+const NEW = remakeBody({ skin: { ...SKIN, normal: weldedNormals(SKIN.position, SKIN.index) }, dress: { ...DRESS, normal: weldedNormals(DRESS.position, DRESS.index) }, head: PHOTO_HEAD, at, ring: RING });
+const toLinear = v => { const c = v / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
+/** The palette's colour there (linear). */
+const PALETTE = PNG.sync.read(imageBytes(source, source.json.images.findIndex(im => im.name === "Arcade_Mili_Palette")));
+const PALETTE_AT = (column, row, x) => { const o = 4 * (Math.floor((row + .5) / 8 * PALETTE.height) * PALETTE.width + Math.floor((column + x) / 8 * PALETTE.width)); return [0, 1, 2].map(k => toLinear(PALETTE.data[o + k])); };
+/** The skin takes the light side of its cell; its tones are in the vertex colours. */
+const SKIN_CELL = .97;
+/** A place in Codex' palette (8×8 cells: column, row; `x` from its dark to its light side) for `n` points. */
+const cellUv = (n, column, row, x = .5) => Float32Array.from({ length: 2 * n }, (_, k) => k % 2 ? (row + .5) / 8 : (column + x) / 8);
+/** Bone shares of the skin nearest to a place (tattoos and necklace go with it). */
+const skinWeights = q => { let best = Infinity, w; for (let i = 0; i < count(NEW.skin); i++) { const d = len(sub(vec(NEW.skin.position, i), q)); if (d < best) { best = d; w = NEW.skin.weights[i]; } } return new Map(w); };
+/** A new mesh as a piece of the figure. */
+const made = (mesh, uv, weights = mesh.weights) => ({ position: Float64Array.from(mesh.position), normal: Float64Array.from(mesh.normal), index: mesh.index, uv, weights, ...(mesh.color ? { color: Float32Array.from(mesh.color) } : {}) });
 Object.assign(PHOTO_HEAD, finishPhoto(PHOTO_HEAD, { weldedNormals, neckTop: NECK_TOP }));
+// The head's neck lies on the same smooth surface as the body's, up to under the jaw.
+for (let i = 0; i < count(PHOTO_HEAD); i++) {
+  const q = vec(PHOTO_HEAD.position, i), w = 1 - smoothstep(1.522, 1.548, q[1] + Math.max(0, q[2]) * .35);
+  if (w <= 0) continue;
+  const on = project(NEW.body, q, 0, 5), n = gradient(NEW.body, ...on, .0035);
+  PHOTO_HEAD.position.set(add(q, scale(sub(on, q), w)), 3 * i); PHOTO_HEAD.normal.set(unit(add(scale(vec(PHOTO_HEAD.normal, i), 1 - w), scale(n, w))), 3 * i);
+}
+// The scalp under the bob never shows.
+Object.assign(PHOTO_HEAD, partOf(PHOTO_HEAD, PHOTO_HEAD.index.filter((_, k, all) => { const t = k - k % 3; return ![0, 1, 2].every(m => { const [, y, z] = vec(PHOTO_HEAD.position, all[t + m]); return y > 1.755 || y > 1.615 && z < -.035; }); })));
 const PHOTO_PICTURES = paintPhoto(PHOTO_HEAD, PNG.sync.read(imageBytes(source, source.json.images.findIndex(im => im.name === "Face_ORM"))));
 for (const [name, part, material] of [["Lash", photoLashes(PHOTO_HEAD), photoName("Lash")], ["NoseRing", photoRing(), "Sterling"]])
   pieces.push({ ...part, name, material, weights: onHead(part.position.length / 3) });
@@ -311,33 +284,23 @@ smallerLips(PHOTO_HEAD, weldedNormals);
   Object.assign(enamel, teeth, { name: "Enamel" });
   pieces.splice(pieces.indexOf(piece("Teeth_Lower")), 1);
 }
-/**
- * The face map's neck (NECK_FACE) is darker than the body's skin cell (sRGB 204, 132, 97): the body's neck
- * shades towards it (vertex colours, linear), from the ring down over 5 cm.
- */
-const NECK_TONE = (() => { const lin = c => ((c / 255 + .055) / 1.055) ** 2.4; return NECK_FACE.map((f, k) => lin(f) / lin([204, 132, 97][k])); })();
-SKIN.color = new Float32Array(SKIN.position.length).fill(1);
-for (let i = 0; i < count(SKIN); i++) {
-  const q = vec(SKIN.position, i), t = smoothstep(RING - .05, RING, q[1]) * (1 - smoothstep(.07, .1, Math.abs(q[0])));
-  if (t > 0) SKIN.color.set(NECK_TONE.map(c => 1 + (c - 1) * t), 3 * i);
-}
-
-// The skin up the slit has a lighter shade (u) than the thigh round it.
-for (let i = 0; i < count(SKIN); i++) { const q = vec(SKIN.position, i); if (q[0] < -.1 && q[1] > .835 && q[1] < .9 && q[2] > .02 && SKIN.uv[2 * i] > .089 && SKIN.uv[2 * i] < .1) SKIN.uv[2 * i] = .088; }
-// A stray point on the upper edge of the right thigh stands 6 cm above its neighbours on that edge: down between them.
+/** The new pieces under the materials of the old ones. */
 {
-  const key = i => vec(SKIN.position, i).map(v => Math.round(v * 2e4)).join(), copies = new Map(), edges = new Map(), next = new Map();
-  for (let i = 0; i < count(SKIN); i++) copies.set(key(i), [...copies.get(key(i)) ?? [], i]);
-  for (let t = 0; t < SKIN.index.length; t += 3) for (let k = 0; k < 3; k++) {
-    const ends = [key(SKIN.index[t + k]), key(SKIN.index[t + (k + 1) % 3])].sort(), e = ends.join("|");
-    edges.set(e, { ends, uses: (edges.get(e)?.uses ?? 0) + 1 });
-  }
-  for (const { ends: [a, b], uses } of edges.values()) if (uses === 1) { next.set(a, [...next.get(a) ?? [], b]); next.set(b, [...next.get(b) ?? [], a]); }
-  const at = k => vec(SKIN.position, copies.get(k)[0]);
-  for (const [k, beside] of next) {
-    const [x, y] = at(k), heights = beside.map(b => at(b)[1]);
-    if (Math.abs(x) < .2 && y > .78 && y < .95 && heights.length === 2 && heights.every(h => y - h > .02)) for (const i of copies.get(k)) SKIN.position[3 * i + 1] = (heights[0] + heights[1]) / 2;
-  }
+  const cell = PALETTE_AT(0, 0, SKIN_CELL), body = [215, 145, 106].map(toLinear), neck = NECK_FACE.map(toLinear), n = count(NEW.skin), color = Float32Array.from(NEW.skin.color);
+  // The skin's tone as a share of the cell's; towards the ring it darkens into the tone of the face map's neck.
+  for (let i = 0; i < n; i++) { const [x, y] = vec(NEW.skin.position, i), t = smoothstep(RING - .05, RING, y) * (1 - smoothstep(.07, .1, Math.abs(x))); for (let k = 0; k < 3; k++) color[3 * i + k] = Math.min(1, (color[3 * i + k] * (1 - t) + t) * (body[k] + (neck[k] - body[k]) * t) / cell[k]); }
+  Object.assign(SKIN, { color: undefined }, made({ ...NEW.skin, color }, cellUv(n, 0, 0, SKIN_CELL)));
+  Object.assign(DRESS, made(NEW.dress, cellUv(count(NEW.dress), 1, 2, .72)));
+  pieces.push({ name: "Seam", material: DRESS.material, ...made(NEW.trim, cellUv(count(NEW.trim), 2, 2, .62)) });
+  NEW.ink.forEach((line, k) => pieces.push({ name: `Ink_${k}`, material: SKIN.material, ...made(line, cellUv(count(line), 2, 1, .2), Array.from({ length: count(line) }, (_, i) => skinWeights(vec(line.position, i)))) }));
+  pieces.push({ name: "Slide_Strap", material: DRESS.material, ...made(NEW.strap, cellUv(count(NEW.strap), 1, 2, .72)) });
+  pieces.push({ name: "Slide_Sole", material: DRESS.material, ...made(NEW.sole, cellUv(count(NEW.sole), 1, 2, .42)) });
+  // Of the old lacquer and jewellery nothing stays.
+  const LACQUER = piece("Arcade_Mili_|_Costume_2"), JEWELRY = piece("Arcade_Mili_|_Costume_3");
+  for (const p of [LACQUER, JEWELRY]) pieces.splice(pieces.indexOf(p), 1);
+  pieces.push({ name: "Nails", material: LACQUER.material, ...made(NEW.nails, cellUv(count(NEW.nails), 0, 3, .8)) });
+  const uv = Float32Array.from(NEW.chain.tone.flatMap(stone => [(stone ? 3.9 : 4.8) / 8, (stone ? 1.5 : 2.5) / 8]));
+  pieces.push({ name: "Necklace", material: JEWELRY.material, ...made(NEW.chain, uv, Array.from({ length: count(NEW.chain) }, (_, i) => skinWeights(vec(NEW.chain.position, i)))) });
 }
 /** The part of a piece that the given triangles use: its points renumbered, in their order. */
 function partOf(p, index) {
@@ -366,33 +329,33 @@ pieces.push(BOB);
  * spring's tip is the front of the breast; the axis points forward, a little out and down.
  */
 const FRAME = Object.fromEntries(SIDES.map(([S, side]) => {
-  const apex = apexOf(SKIN.position, side), axis = unit([side * .22, -.06, 1]), depth = (apex[2] - BREAST.wall + .01) / axis[2];
+  const apex = APEX[S], axis = unit([side * .22, -.06, 1]), depth = (apex[2] - BREAST.wall + .01) / axis[2];
   return [S, { apex, root: sub(apex, scale(axis, depth)), axis, up: unit(sub([0, 1, 0], scale(axis, axis[1]))) }];
 }));
 /**
  * Full on the mound, from 2.5 cm in front of the root (1.5 cm before the chest wall); round the axis full to
- * 6.3 cm, gone at 9.2 cm, further below (the breast hangs) than above; smooth in every direction.
+ * 6.3 cm, gone at 10 cm, further below (the breast hangs) than above; smooth in every direction.
  */
 function breastShare(q, S) {
   const { root, axis, up } = FRAME[S], d = sub(q, root), h = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2];
   const across = sub(d, scale(axis, h)), lift = across[0] * up[0] + across[1] * up[1] + across[2] * up[2];
-  const r = Math.hypot(len(sub(across, scale(up, lift))), lift / (lift < 0 ? 1.18 : .92)), R = .088;
-  return smoothstep(.004, .025, h) * (1 - smoothstep(.72 * R, 1.05 * R, r));
+  const r = Math.hypot(len(sub(across, scale(up, lift))), lift / (lift < 0 ? 1.18 : .92)), R = .09;
+  return smoothstep(.004, .025, h) * (1 - smoothstep(.7 * R, 1.12 * R, r));
 }
 
 // ---------- skeleton: the prototype bones at Codex' joints ----------
-const mean = (...ps) => ps.reduce((s, p) => add(s, scale(p, 1 / ps.length)), [0, 0, 0]);
+const mirror = ([x, y, z]) => [-x, y, z];
 const UPPER_CHEST = [0, 1.34, -.006];
 const RIG = [
   ["Root", null, [0, 0, 0]], ["Hips", "Root", at("Hips")],
-  ["UpperLegL", "Hips", at("UpperLegL")], ["LowerLegL", "UpperLegL", at("LowerLegL")], ["FootL", "LowerLegL", at("FootL")], ["ToesL", "FootL", at("ToesL")],
+  ["UpperLegL", "Hips", at("UpperLegL")], ["LowerLegL", "UpperLegL", at("LowerLegL")], ["FootL", "LowerLegL", at("FootL")], ["ToesL", "FootL", NEW.joints.ToesL],
   ["Spine", "Hips", at("Spine")], ["Chest", "Spine", at("Chest")], ["UpperChest", "Chest", UPPER_CHEST],
   ["Neck", "UpperChest", at("Neck")], ["Head", "Neck", at("Head")],
   ["ShoulderL", "UpperChest", at("ShoulderL")], ["UpperArmL", "ShoulderL", at("UpperArmL")], ["LowerArmL", "UpperArmL", at("LowerArmL")], ["HandL", "LowerArmL", at("HandL")],
-  ["ThumbL", "HandL", at("Thumb1L")], ["FingersL", "HandL", mean(at("Index1L"), at("Middle1L"), at("Ring1L"), at("Little1L"))],
+  ["ThumbL", "HandL", NEW.joints.ThumbL], ["FingersL", "HandL", NEW.joints.FingersL],
   ["ShoulderR", "UpperChest", at("ShoulderR")], ["UpperArmR", "ShoulderR", at("UpperArmR")], ["LowerArmR", "UpperArmR", at("LowerArmR")], ["HandR", "LowerArmR", at("HandR")],
-  ["ThumbR", "HandR", at("Thumb1R")], ["FingersR", "HandR", mean(at("Index1R"), at("Middle1R"), at("Ring1R"), at("Little1R"))],
-  ["UpperLegR", "Hips", at("UpperLegR")], ["LowerLegR", "UpperLegR", at("LowerLegR")], ["FootR", "LowerLegR", at("FootR")], ["ToesR", "FootR", at("ToesR")],
+  ["ThumbR", "HandR", mirror(NEW.joints.ThumbL)], ["FingersR", "HandR", mirror(NEW.joints.FingersL)],
+  ["UpperLegR", "Hips", at("UpperLegR")], ["LowerLegR", "UpperLegR", at("LowerLegR")], ["FootR", "LowerLegR", at("FootR")], ["ToesR", "FootR", mirror(NEW.joints.ToesL)],
   ["BreastL", "UpperChest", FRAME.L.root], ["BreastR", "UpperChest", FRAME.R.root],
   ["GluteL", "Hips", at("UpperLegL")], ["GluteR", "Hips", at("UpperLegR")]
 ];
@@ -408,6 +371,8 @@ function targetBones(name, y) {
   throw new Error(`Unbekannter Knochen: ${name}`);
 }
 
+/** On flat soles the whole figure stands lower than in Codex' heels; until here everything is at his height. */
+const DROP = dropOf(at("FootL"));
 /** Bones of the rig (world positions; local rotations `rotations` or identity) under the root group. */
 function skeleton(rotations = {}) {
   const root = new T.Group(); root.name = FILE;
@@ -415,7 +380,7 @@ function skeleton(rotations = {}) {
   const bones = [], byName = {}, world = {};
   for (const [name, parent, p] of RIG) {
     const b = new T.Bone(); b.name = name; world[name] = p;
-    b.position.fromArray(sub(p, parent ? world[parent] : [0, 0, 0]));
+    b.position.fromArray(sub(p, parent === "Root" ? [0, DROP, 0] : parent ? world[parent] : [0, 0, 0]));
     if (rotations[name]) b.quaternion.copy(rotations[name]);
     (parent ? byName[parent] : holder).add(b);
     bones.push(b); byName[name] = b;
@@ -453,7 +418,7 @@ function codexIdle() {
     const turn = { Root: new T.Quaternion() };
     for (const b of animated) { const from = SOURCE_OF[b.name] ?? b.name; turn[b.name] = codex[from].getWorldQuaternion(new T.Quaternion()).multiply(restWorld[from].clone().invert()); }
     for (const b of animated) tracks[b.name].push(...turn[b.parent.name].clone().invert().multiply(turn[b.name]).toArray());
-    hips.push(...codex.Hips.getWorldPosition(new T.Vector3()).toArray());
+    hips.push(...sub(codex.Hips.getWorldPosition(new T.Vector3()).toArray(), [0, DROP, 0]));
   }
   mixer.stopAllAction();
   for (const [b, p, q, s] of rest) { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(s); }
@@ -497,7 +462,7 @@ function geometryOf(list, weightsOf, index) {
   const colored = list.some(p => p.color);
   for (const p of list) {
     const base = position.length / 3, n = p.position.length / 3;
-    position.push(...p.position); normal.push(...p.normal); uv.push(...p.uv);
+    position.push(...p.position.map((v, k) => k % 3 === 1 ? v - DROP : v)); normal.push(...p.normal); uv.push(...p.uv);
     if (colored) color.push(...(p.color ?? new Float32Array(3 * n).fill(1)));
     for (let i = 0; i < n; i++) packWeights(weightsOf(p, i), index, skinIndex, skinWeight);
     for (const v of p.index) indices.push(base + v);
@@ -518,13 +483,7 @@ function geometryOf(list, weightsOf, index) {
  * skin would push through the cloth). Below the breasts, where the skin ends (`SKIN_END`), its own
  * place counts, moved in to where the body would be.
  */
-const BODY_POINTS = Array.from({ length: count(SKIN) }, (_, i) => vec(SKIN.position, i));
-const SKIN_END = 1.212, bodyUnder = q => {
-  if (q[1] < SKIN_END) return [q[0] * .97, q[1], q[2] - .004];
-  let best = Infinity, near = q;
-  for (const b of BODY_POINTS) { const d = (b[0] - q[0]) ** 2 + (b[1] - q[1]) ** 2 + (b[2] - q[2]) ** 2; if (d < best) { best = d; near = b; } }
-  return near;
-};
+const SKIN_END = 1.212, bodyUnder = q => q[1] < SKIN_END ? [q[0] * .97, q[1], q[2] - .004] : project(NEW.body, q, 0, 4);
 /** Codex' weights on the prototype bones, the breasts' by place (not on head and arms); the hair by height. */
 const mapped = (p, i) => {
   // The bob ends above the shoulders: it turns with the head, its ends a little less.
@@ -532,38 +491,14 @@ const mapped = (p, i) => {
   const w = new Map();
   for (const [name, v] of p.weights[i]) for (const [bone, share] of targetBones(name, p.position[3 * i + 1])) w.set(bone, (w.get(bone) ?? 0) + v * share);
   if (HEADS.includes(p) || armShare(p, i) > .4) return w;
-  const q = vec(p.position, i), at = p === DRESS && q[1] > 1.05 && q[1] < 1.55 && q[2] > -.02 ? bodyUnder(q) : q;
-  for (const [S] of SIDES) {
-    const b = breastShare(at, S);
-    if (b <= 1e-3) continue;
-    for (const [bone, v] of w) w.set(bone, v * (1 - b));
-    w.set(`Breast${S}`, (w.get(`Breast${S}`) ?? 0) + b);
-  }
+  const q = vec(p.position, i), at = p.material === DRESS.material && q[1] > 1.05 && q[1] < 1.55 && q[2] > -.02 ? bodyUnder(q) : q;
+  // In the crease between them both hold a place, together at most fully.
+  const shares = SIDES.map(([S]) => breastShare(at, S)), all = shares[0] + shares[1], held = Math.min(1, all);
+  if (all <= 1e-3) return w;
+  for (const [bone, v] of w) w.set(bone, v * (1 - held));
+  SIDES.forEach(([S], k) => { if (shares[k] > 1e-3) w.set(`Breast${S}`, shares[k] * held / all); });
   return w;
 };
-/**
- * Skin wholly under the dress, at least `MARGIN` from any skin that shows, is left out: its long flat triangles came
- * through the cloth here and there, at rest and in motion.
- */
-{
-  const MARGIN = .015, under = i => vec(SKIN.position, i)[1] > 1.02 && vec(SKIN.position, i)[2] > -.06 && armShare(SKIN, i) <= .05;
-  const upper = []; // the dress above the hips; the rest is far from every ray
-  for (let t = 0; t < DRESS.index.length; t += 3) if (DRESS.position[3 * DRESS.index[t] + 1] > .92) upper.push(...DRESS.index.slice(t, t + 3));
-  const cloth = new T.Mesh(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(Float32Array.from(DRESS.position), 3)).setIndex(upper), new T.MeshBasicMaterial({ side: T.DoubleSide }));
-  const ray = new T.Raycaster(), open = [], inside = [], keep = [];
-  for (let t = 0; t < SKIN.index.length; t += 3) {
-    const tri = Array.from(SKIN.index.slice(t, t + 3)), [a, b, c] = tri.map(i => vec(SKIN.position, i));
-    if (a[1] < 1 || a[1] > 1.5 || a[2] < -.08 || armShare(SKIN, tri[0]) > .6) { keep.push(...tri); continue; }
-    const out = unit(tri.reduce((n, i) => add(n, vec(SKIN.normal, i)), [0, 0, 0]));
-    const places = [a, b, c, scale(add(a, b), .5), scale(add(b, c), .5), scale(add(c, a), .5), scale(add(add(a, b), c), 1 / 3)];
-    const bare = places.filter(q => { ray.set(new T.Vector3(...sub(q, scale(out, .008))), new T.Vector3(...out)); ray.far = .035; return !ray.intersectObject(cloth).length; });
-    open.push(...bare);
-    if (bare.length || !tri.every(under)) keep.push(...tri); else inside.push({ tri, places });
-  }
-  const shows = grid(open, MARGIN);
-  for (const { tri, places } of inside) if (places.some(q => shows(q, MARGIN).length)) keep.push(...tri);
-  Object.assign(SKIN, partOf(SKIN, keep));
-}
 const model = new T.Group(); model.name = "Mili"; root.add(model);
 const skin = new T.Skeleton(bones);
 for (const entry of MATERIAL_ORDER) {
@@ -587,6 +522,14 @@ materials[photoName("Skin | warm rose")] = { name: photoName("Skin | warm rose")
 materials[photoName("Eyes")] = { name: photoName("Eyes"), doubleSided: true, pbrMetallicRoughness: { baseColorTexture: { image: photoName("Eyes") }, metallicFactor: 0, roughnessFactor: .16 },
   emissiveTexture: { image: photoName("Eyes") }, emissiveFactor: [.3, .28, .27] };
 materials[photoName("Lash")] = { name: photoName("Lash"), doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [.0075, .005, .005, 1], metallicFactor: 0, roughnessFactor: .6 } };
+// Without surroundings to mirror, full metal looks nearly black in the games: gold and silver keep a part of their own colour; the
+// jersey's sheen was white, like a film over it.
+// Skin seen flat along its surface mirrored the cool fill light as a grey patch below the armpit: less there, the same head-on.
+materials["Satin and skin"].extensions.KHR_materials_specular = { specularFactor: .26, specularColorFactor: [2.5, 2.1, 1.8] };
+Object.assign(materials.Jewelry.pbrMetallicRoughness, { metallicFactor: .35, roughnessFactor: .3 });
+Object.assign(materials.Sterling.pbrMetallicRoughness, { metallicFactor: .6, roughnessFactor: .22 });
+materials["Tangerine jersey"].extensions.KHR_materials_sheen = { sheenColorFactor: [.2, .16, .14], sheenRoughnessFactor: .5 };
+materials["Tangerine jersey"].pbrMetallicRoughness.roughnessFactor = .62;
 const images = {};
 for (const [name, png] of [["Face", PHOTO_PICTURES.face], ["Gloss", PHOTO_PICTURES.gloss], ["Glow", PHOTO_PICTURES.glow], ["Eyes", eyePicture()]]) images[photoName(name)] = { mimeType: "image/png", bytes: PNG.sync.write(png, { colorType: 2 }) };
 JSON.stringify(materials, (k, v) => {
@@ -596,7 +539,6 @@ JSON.stringify(materials, (k, v) => {
   }
   return v;
 });
-const toLinear = v => { const c = v / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
 const toSrgb = v => Math.round(255 * (v <= .0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - .055));
 const luminance = rgb => .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
 // ---------- looks: the dress's colours ----------
@@ -628,7 +570,7 @@ const shiftOf = k => k ? [3 * Math.floor((k - 1) / 4), 2 + (k - 1) % 4] : [0, 0]
 const swatchAt = ([u, v]) => { const o = 4 * (Math.floor(v * palette.height) * palette.width + Math.floor(u * palette.width)); return `#${[0, 1, 2].map(i => palette.data[o + i].toString(16).padStart(2, "0")).join("")}`; };
 /** The bob's brown as in the photo. */
 {
-  const brown = { root: [39, 26, 20], length: [87, 60, 47], shine: [162, 117, 90] };
+  const brown = { root: [46, 31, 25], length: [96, 66, 52], shine: [170, 121, 96] };
   images.Bob = { mimeType: "image/png", bytes: PNG.sync.write(bobMap(brown, { margin: TONE_MARGIN, toLinear, toSrgb }), { colorType: 2 }) };
   materials.Bob = { name: "Bob", doubleSided: true, extensions: { KHR_materials_specular: { specularFactor: .6 } }, pbrMetallicRoughness: { roughnessFactor: .52, metallicFactor: 0,
     baseColorTexture: { image: "Bob" } } };

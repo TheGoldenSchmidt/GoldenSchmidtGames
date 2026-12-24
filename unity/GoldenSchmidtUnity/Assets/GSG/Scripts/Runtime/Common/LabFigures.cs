@@ -41,7 +41,8 @@ namespace GSG
             new Spec { id = "lab_mili", file = "lab/mili", fight = "lab/mili.fight" },
             new Spec { id = "lab_schmidt_forge", file = "lab/schmidt_forge", rig = "rig_max" },
             new Spec { id = "lab_max_forge", file = "lab/wikinger_forge", rig = "rig_max" },
-            new Spec { id = "lab_kroesus", file = "lab/kroesus", rig = "rig_max" }
+            new Spec { id = "lab_kroesus", file = "lab/kroesus", rig = "rig_max" },
+            new Spec { id = "lab_goldie_forge", file = "lab/goldie_forge", rig = "rig_max" }
         };
 
         public static bool Known(string id) => Array.Exists(Specs, s => s.id == id);

@@ -194,8 +194,8 @@ foreach (bool timeout in new[] { false, true })
     f.Press(31, Left); f.Press(31, Cross);
     Check(f.FigureId(0) == ConsoleFlow.Sun && f.Pending == Request.None, "A12 nach der Bestätigung fest");
     var seen = Enumerable.Range(0, 12).Select(_ => { f.Press(8, Left); return f.FigureId(1); }).Distinct().ToArray();
-    Check(seen.Length == 5 && !seen.Contains(ConsoleFlow.Sun)
-        && new[] { ConsoleFlow.Max, "lab_schmidt_forge", "lab_max_forge", "lab_kroesus", ConsoleFlow.Mili }.All(seen.Contains), "A12 übrige Figuren im Kreis");
+    Check(seen.Length == 6 && !seen.Contains(ConsoleFlow.Sun)
+        && new[] { ConsoleFlow.Max, "lab_schmidt_forge", "lab_max_forge", "lab_kroesus", "lab_goldie_forge", ConsoleFlow.Mili }.All(seen.Contains), "A12 übrige Figuren im Kreis");
     f.Press(8, Circle); f.Press(7, Cross);
     Check(f.Screen == Page.Figures && f.Device(1) == 8, "A12 nur P1 geht zurück, fremdes Pad ohne Wirkung");
     f.Press(31, Circle);
@@ -210,12 +210,16 @@ foreach (bool timeout in new[] { false, true })
     f.Press(31, Right); f.Press(31, Down);
     Check(f.FigureId(0) == "lab_kroesus", "A12 Zeile tiefer");
     f.Press(31, Down); f.Press(31, Right); f.Press(31, Right);
-    Check(f.FigureId(0) == ConsoleFlow.Max, "A12 letzte Zeile hält, danach von vorn");
+    Check(f.FigureId(0) == ConsoleFlow.Mili, "A12 letzte Zeile hält, weiter bis zur letzten Figur");
+    f.Press(31, Right);
+    Check(f.FigureId(0) == ConsoleFlow.Max, "A12 danach von vorn");
     f.Press(31, Cross);
     Check(f.Chosen(0) && f.Choosing(0) == 1, "A12 allein: danach den Gegner wählen");
     f.Press(31, Circle);
     Check(!f.Chosen(0) && f.Choosing(0) == 0, "A12 allein: zurück zur eigenen Figur");
-    f.Press(31, Cross); f.Press(31, Left); f.Press(31, Cross); // Max is taken: one step left of the Sonnenschmied is Krösus
+    f.Press(31, Cross); f.Press(31, Left);
+    Check(f.FigureId(1) == "lab_goldie_forge", "A12 Max ist vergeben, The Hot Mili nie Bot: links vom Sonnenschmied steht MC Goldie");
+    f.Press(31, Left); f.Press(31, Cross);
     Check(f.TakeRequest() == Request.Start && f.FigureId(1) == "lab_kroesus" && f.Name(1) == "Krösus", "A12 Bot als Krösus");
 }
 {
@@ -337,7 +341,7 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
     bool rejected = false;
     try
     {
-        ConsoleFlow.Validate(problem == "unknown" ? "rig_lena" : ConsoleFlow.Max,
+        ConsoleFlow.Validate(problem == "unknown" ? "rig_malik" : ConsoleFlow.Max,
             problem == "duplicate" ? ConsoleFlow.Max : ConsoleFlow.Sun, id => {
                 if (problem is "prefab" or "animator" && id == ConsoleFlow.Sun) throw new InvalidOperationException(problem);
             });

@@ -1,9 +1,10 @@
 /**
  * The Hot Mili's fight pack public/models/lab/mili.fight.glb (web games, gallery and Unity): the whole
  * fight set of the games on her own skeleton, with her stance and her own clips (mili-fight-poses.mjs),
- * and its gallery catalogue src/figures/combatPilotMili.json. Run after build-mili.mjs and after
+ * and its gallery catalogue src/figures/combatPilotMili.json. Her opponents' clips for the gallery (poisoned,
+ * burnt and the shared reactions) go to mili-foe.kit.glb and mili-foe.max.glb. Run after build-mili.mjs and after
  * changes to the shared poses, from the repository root:
- *   npx tsx scripts/assets/build-mili-fight.mjs
+ *   npx tsx scripts/assets/build-mili-fight.mjs        (--only=id,id --out=FILE: a few of her clips; --foe: the opponents alone)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
@@ -11,6 +12,7 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { bakeCombat } from "./bake-combat.mjs";
 import { catalogueEntry } from "./combat-pilot-timeline.mjs";
+import { GAME as SHARED } from "./combat-pilot5-poses.mjs";
 import { FIGHT_CLIPS, keepFrames, libraryClips, thinKeys } from "./fight-cc0.mjs";
 import { withoutImages } from "./glb-embed.mjs";
 import { chainOf, quaterniusClips } from "./max-animation-styles.mjs";
@@ -44,6 +46,18 @@ function tPose(root) {
   return copy;
 }
 
+/** Clips of her opponents, on both shared skeletons. */
+async function foePacks() {
+  const entries = [...MILI.FOE_SUPPORT.map(id => SHARED.find(e => e.id === id)), ...MILI.FOE], kit = await load("public/models/anims.glb"), max = await load("public/models/max_hornhelm.glb");
+  const punch = (await load("src/3DModels/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb")).animations.find(c => c.name === "Punch_Cross");
+  for (const [name, isKit, root, clips] of [["kit", true, kit.scene.children[0], await bakeCombat(kit.scene, true, entries, punch)], ["max", false, chainOf(max.scene), await bakeCombat(max.scene, false, entries)]]) {
+    const glb = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips });
+    writeFileSync(`public/models/lab/mili-foe.${name}.glb`, Buffer.from(glb));
+    console.log(`public/models/lab/mili-foe.${name}.glb ${(glb.byteLength / 1024).toFixed(0)} KB, ${clips.length} Clips`);
+  }
+}
+if (process.argv.includes("--foe")) { await foePacks(); process.exit(); }
+
 const quick = process.argv.find(a => a.startsWith("--only="))?.slice(7).split(","), entries = quick ? MILI.GAME.filter(e => quick.includes(e.id)) : MILI.GAME;
 const own = await bakeCombat(tPose(mili.scene), false, entries, undefined, [mili]);
 let clips = own;
@@ -62,8 +76,10 @@ const out = quick ? process.argv.find(a => a.startsWith("--out="))?.slice(6) ?? 
 writeFileSync(out, Buffer.from(glb));
 console.log(`${out} ${(glb.byteLength / 1024).toFixed(0)} KB, ${clips.length} Clips`);
 if (!quick) {
-  const catalogue = { note: "Erzeugt von scripts/assets/build-mili-fight.mjs aus mili-fight-poses.mjs; nicht von Hand ändern. Marken in ms und als Phase 0–1.", fps: 30, categories: MILI.CATEGORIES,
-    clips: MILI.MILI.map(e => catalogueEntry(e, own.find(c => c.name === e.id).duration, "mili-fight-poses.mjs")), combos: MILI.SEQUENCES };
+  await foePacks();
+  const ms = t => Math.round(t * 1000), catalogue = { note: "Erzeugt von scripts/assets/build-mili-fight.mjs aus mili-fight-poses.mjs; nicht von Hand ändern. Marken in ms und als Phase 0–1.", fps: 30, categories: MILI.CATEGORIES,
+    clips: MILI.MILI.map(e => catalogueEntry(e, own.find(c => c.name === e.id).duration, "mili-fight-poses.mjs")), combos: MILI.SEQUENCES,
+    pairs: MILI.PAIRS.map(({ puff, kiss, ignite, bones, collapse, ...p }) => ({ ...p, puff: puff.map(ms), kiss: ms(kiss), ignite: ms(ignite), bones: ms(bones), collapse: ms(collapse) })) };
   writeFileSync("src/figures/combatPilotMili.json", JSON.stringify(catalogue, null, 2) + "\n");
   console.log("src/figures/combatPilotMili.json", catalogue.clips.length, "Einträge,", catalogue.combos.length, "Kombos");
 }
