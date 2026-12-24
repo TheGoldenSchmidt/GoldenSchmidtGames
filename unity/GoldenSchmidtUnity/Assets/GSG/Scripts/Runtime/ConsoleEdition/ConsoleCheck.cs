@@ -187,9 +187,9 @@ namespace GSG.ConsoleEdition
             var duels = new System.Collections.Generic.List<(string name, bool duo, bool schatten, string first, string second)> {
                 ("10", true, true, "lab_schmidt_forge", "lab_kroesus"),
                 ("11", false, true, "lab_max_forge", "lab_schmidt_forge"),
-                ("12", false, false, "lab_kroesus", ConsoleFlow.Max)
+                ("12", false, false, "lab_kroesus", ConsoleFlow.Max),
+                ("13", true, false, ConsoleFlow.Mili, "lab_max_forge")
             };
-            if (flow.Offered == ConsoleFlow.Figures.Length) duels.Add(("13", true, false, ConsoleFlow.Mili, "lab_max_forge"));
             foreach (var duel in duels)
             {
                 yield return Tap(a, South);
@@ -288,7 +288,7 @@ namespace GSG.ConsoleEdition
             yield return AwaitPage(Page.Figures);
             yield return Point(a, 0, "lab_kroesus");
             yield return Tap(a, South);
-            yield return Point(b, 1, flow.Offered == ConsoleFlow.Figures.Length ? ConsoleFlow.Mili : "lab_max_forge");
+            yield return Point(b, 1, ConsoleFlow.Mili);
             yield return Tap(b, South);
             yield return AwaitPage(Page.Duel);
             yield return Shot("14-Start");
@@ -351,7 +351,7 @@ namespace GSG.ConsoleEdition
         /// <summary>Waits until every figure on offer that comes from a file has been read.</summary>
         IEnumerator Read()
         {
-            for (int i = 0; i < flow.Offered; i++)
+            for (int i = 0; i < ConsoleFlow.Figures.Length; i++)
             {
                 string id = ConsoleFlow.Figures[i].id;
                 if (!LabFigures.Known(id)) continue;
@@ -365,7 +365,7 @@ namespace GSG.ConsoleEdition
 
         IEnumerator Point(Gamepad pad, int seat, string id)
         {
-            for (int i = 0; i < flow.Offered && flow.FigureId(seat) != id; i++) yield return Tap(pad, DpadRight);
+            for (int i = 0; i < ConsoleFlow.Figures.Length && flow.FigureId(seat) != id; i++) yield return Tap(pad, DpadRight);
             Require(flow.FigureId(seat) == id && !flow.Chosen(seat), $"{flow.Label(seat)} auf {flow.Name(seat)}");
         }
 

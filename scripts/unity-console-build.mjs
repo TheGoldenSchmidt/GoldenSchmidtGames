@@ -3,12 +3,11 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSyn
 import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 
-// --admin adds The Hot Mili (admins only), --linux-check builds the same player for a test run without a Windows PC.
-const flags = new Set(process.argv.slice(2));
-if (flags.size !== process.argv.length - 2 || [...flags].some(f => !["--check", "--web-check", "--linux-check", "--admin"].includes(f))
-  || flags.size > (flags.has("--admin") && !flags.has("--web-check") ? 2 : 1))
-  throw Error("node scripts/unity-console-build.mjs [--admin] [--check | --linux-check] | --web-check");
-const web = flags.has("--web-check"), linuxPlayer = flags.has("--linux-check"), admin = flags.has("--admin");
+// --linux-check builds the same player for a test run without a Windows PC.
+const mode = process.argv[2];
+if (process.argv.length > 3 || (mode && !["--check", "--web-check", "--linux-check"].includes(mode)))
+  throw Error("node scripts/unity-console-build.mjs [--check | --web-check | --linux-check]");
+const web = mode === "--web-check", linuxPlayer = mode === "--linux-check";
 const windows = process.platform === "win32";
 const project = resolve("unity/GoldenSchmidtUnity");
 const read = file => readFileSync(join(project, file), "utf8");
@@ -31,9 +30,9 @@ for (const path of ["Scenes/ConsoleStart.unity", "Scenes/GoldenKombat.unity",
 const figures = [
   ["characters/rig_max.png", "portraits/rig_max.png"],
   ["characters/rig_sonnenschmied.png", "portraits/rig_sonnenschmied.png"],
-  ...["lab_schmidt_forge", "lab_max_forge", "lab_kroesus", ...admin ? ["lab_mili"] : []]
+  ...["lab_schmidt_forge", "lab_max_forge", "lab_kroesus", "lab_mili"]
     .map(id => [`characters/lab/${id}.png`, `portraits/${id}.png`]),
-  ...["schmidt_forge", "wikinger_forge", "kroesus", ...admin ? ["mili", "mili.fight"] : []]
+  ...["schmidt_forge", "wikinger_forge", "kroesus", "mili", "mili.fight"]
     .map(file => [`models/lab/${file}.glb`, `models/lab/${file}.glb`]),
 ];
 for (const [source] of figures) requireFile(resolve("public", source));
@@ -52,7 +51,7 @@ const module = web ? "WebGL" : linuxPlayer ? "LinuxStandalone" : "WindowsStandal
 requireFile(join(dirname(editor), "Data/PlaybackEngines", module + "Support", `UnityEditor.${module}.Extensions.dll`));
 const target = web ? "WebGL" : linuxPlayer ? "StandaloneLinux64" : "StandaloneWindows64";
 console.log("Projekt", version, target, editor, "· Szenen, Modul und Figuren-Dateien vorhanden.");
-if (flags.has("--check")) process.exit(0);
+if (mode === "--check") process.exit(0);
 const builds = join(project, "Builds/Console");
 mkdirSync(builds, { recursive: true });
 const out = mkdtempSync(join(builds, web ? "web-" : linuxPlayer ? "linux-" : "win-"));
@@ -80,7 +79,7 @@ else {
     mkdirSync(dirname(copy), { recursive: true });
     copyFileSync(resolve("public", source), copy);
   }
-  const name = `GSGConsole-0.4${admin ? "-Admin" : ""}-${linuxPlayer ? "Linux64" : "Win64"}`;
+  const name = `GSGConsole-0.5-${linuxPlayer ? "Linux64" : "Win64"}`;
   if (windows) run("powershell.exe", ["-NoProfile", "-File", resolve("scripts/console-package.ps1"), "-Player", player, "-Name", name]);
   else run("python3", [resolve("scripts/console-package.py"), player, name]);
 }

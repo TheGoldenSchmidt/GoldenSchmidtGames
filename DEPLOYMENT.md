@@ -117,7 +117,6 @@ Noch einzurichten/zu bestätigen:
 
 - Branchschutz für `main` einrichten. PR und erfolgreichen CI-Job `test` verlangen, Force-Push und Löschen verbieten. Die Review-Einstellungen müssen Richs eigenständigen Merge gemäß den [Projektregeln](AGENTS.md#zusammenarbeit-und-auslieferung) zulassen.
 - Automatisches Löschen gemergter Aufgabenbranches aktivieren. Alte Branches gemeinsam auf offene Arbeit prüfen, erst danach löschen.
-- Für den automatischen Windows-Build der GSG Console die Secrets `UNITY_EMAIL` und `UNITY_PASSWORD` hinterlegen ([Anleitung](docs/minigames/console-edition.md#automatischer-build-auf-github)).
 - Render-Blueprint synchronisieren; Deploy-Branch `main` und CI-Abwarten im Dashboard bestätigen.
 
 ## Prüfgrenzen

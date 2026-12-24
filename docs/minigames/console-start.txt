@@ -1,4 +1,4 @@
-GSG Console Edition 0.4 für Windows x64
+GSG Console Edition 0.5 für Windows x64
 Golden Kombat, Kart Adventure und Tricky Tracks · privater Spieltest
 
 1. Das ganze ZIP mit „Alle extrahieren“ entpacken. Alle Dateien zusammenlassen.

@@ -30,7 +30,7 @@ namespace GSG.ConsoleEdition
             if (Current) { Destroy(gameObject); return; }
             Current = this;
             DontDestroyOnLoad(gameObject);
-            Flow = new ConsoleFlow(LabFigures.Packed(ConsoleFlow.Mili));
+            Flow = new ConsoleFlow();
             // Handle focus separately. Losing focus must not unpair physically connected pads.
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             Application.targetFrameRate = 60;
@@ -48,7 +48,7 @@ namespace GSG.ConsoleEdition
             root.Add(FightLayer);
             view = new ConsoleView(root);
             // Read the forge figures behind the title, so the choice shows them at once.
-            for (int i = 0; i < Flow.Offered; i++) LabFigures.Preload(ConsoleFlow.Figures[i].id);
+            foreach (var (id, _) in ConsoleFlow.Figures) LabFigures.Preload(id);
             Racing.RaceMemory.Load(Racing.RaceChoice.Kart); Racing.RaceMemory.Load(Racing.RaceChoice.Tricky);
             changes = new InputAction("Console", InputActionType.PassThrough);
             foreach (var binding in PadMap.Buttons) changes.AddBinding("<Gamepad>/" + binding.control);

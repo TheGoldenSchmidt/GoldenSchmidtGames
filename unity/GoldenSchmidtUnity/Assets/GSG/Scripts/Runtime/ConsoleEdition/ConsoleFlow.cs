@@ -15,7 +15,7 @@ namespace GSG.ConsoleEdition
     public sealed class ConsoleFlow
     {
         public const string Max = "rig_max", Sun = "rig_sonnenschmied", Mili = "lab_mili";
-        // Names as in the app (shared/characters.ts). The last figure belongs to admins: only their package has her files.
+        // Names as in the app (shared/characters.ts).
         public static readonly (string id, string name)[] Figures = {
             (Max, "Wikinger Max"), (Sun, "TheGoldenSchmidt"), ("lab_schmidt_forge", "TheGoldenSchmidt (neu)"),
             ("lab_max_forge", "Wikinger Max (neu)"), ("lab_kroesus", "Krösus"), (Mili, "The Hot Mili")
@@ -53,8 +53,6 @@ namespace GSG.ConsoleEdition
         public Page Screen { get; private set; } = Page.Home;
         public int Focus { get; private set; }
         public bool Two { get; private set; }
-        /// <summary>Figures on offer: all, or without the admins' one.</summary>
-        public int Offered { get; }
         public int Owner { get; private set; }
         public int HelpSide { get; private set; }
         public Request Pending { get; private set; }
@@ -75,7 +73,6 @@ namespace GSG.ConsoleEdition
         Request confirm;
         Page previous;
         int previousFocus;
-        public ConsoleFlow(bool admin = false) { Offered = Figures.Length - (admin ? 0 : 1); }
         public int Device(int seat) => devices[seat];
         public int Slot(int id) => id < 0 ? -1 : Array.IndexOf(devices, id);
         public string Label(int i) => i == 0 ? "P1" : Two ? "P2" : "BOT";
@@ -140,14 +137,14 @@ namespace GSG.ConsoleEdition
             Show(Page.Figures);
         }
 
-        /// <summary>No confirmed figure twice, and the admins' figure only for a person (docs/approved-character-design.md).</summary>
-        bool Free(int seat, int figure) => figure >= 0 && figure < Offered && !(chosen[1 - seat] && figure == figures[1 - seat]) &&
+        /// <summary>No confirmed figure twice, and The Hot Mili only for a person (docs/approved-character-design.md).</summary>
+        bool Free(int seat, int figure) => figure >= 0 && figure < Figures.Length && !(chosen[1 - seat] && figure == figures[1 - seat]) &&
             (Human(seat) || Figures[figure].id != Mili);
 
         void Step(int seat, int by)
         {
             int next = figures[seat];
-            do next = (next + by + Offered) % Offered; while (!Free(seat, next));
+            do next = (next + by + Figures.Length) % Figures.Length; while (!Free(seat, next));
             figures[seat] = next;
         }
 

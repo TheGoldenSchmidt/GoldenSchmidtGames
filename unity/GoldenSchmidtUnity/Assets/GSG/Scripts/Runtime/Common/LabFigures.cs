@@ -93,13 +93,6 @@ namespace GSG
             null;
 #endif
 
-        /// <summary>Whether this package brings the figure's files along (GSG Console: the admins' figure is only in theirs).</summary>
-        public static bool Packed(string id)
-        {
-            var spec = Array.Find(Specs, s => s.id == id);
-            return spec != null && new[] { spec.file, spec.fight }.All(f => f == null || System.IO.File.Exists(Local(f)));
-        }
-
         static async void Load(Spec spec, Entry entry)
         {
             GameObject template = null;

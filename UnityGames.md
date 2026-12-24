@@ -122,9 +122,9 @@ Im Training übernehmen beide Unity-Szenen die lokalen Schritte direkt. Pause un
 
 ### GSG Console Edition für Windows
 
-Die [Console Edition](docs/minigames/console-edition.md) mit Golden Kombat, Kart Adventure und Tricky Tracks verwendet dasselbe Projekt und dieselben Simulationen. Nur der Einstieg über `ConsoleStart` aktiviert Gamepads, Tastatur und TV-Menüs. Die Smartphone-Vorgaben für die App und die WebGL-Szenenliste bleiben bestehen. Der Windows-Build landet unter `Builds/Console/` und wird weder nach `public/` kopiert noch eingecheckt. Nach gemergten Konsolen-Änderungen baut [GitHub Actions](docs/minigames/console-edition.md#automatischer-build-auf-github) das Paket, sobald der Unity-Zugang hinterlegt ist.
+Die [Console Edition](docs/minigames/console-edition.md) mit Golden Kombat, Kart Adventure und Tricky Tracks verwendet dasselbe Projekt und dieselben Simulationen. Nur der Einstieg über `ConsoleStart` aktiviert Gamepads, Tastatur und TV-Menüs. Die Smartphone-Vorgaben für die App und die WebGL-Szenenliste bleiben bestehen. Der Windows-Build landet unter `Builds/Console/` und wird weder nach `public/` kopiert noch eingecheckt.
 
-In Golden Kombat und Kart Adventure stehen fünf Figuren zur Wahl; die drei Schmiede-Figuren liest `LabFigures` aus dem Paket, The Hot Mili liegt nur im Admin-Paket (`--admin`). Mit virtuellen Gamepads und Tastatur sind beide Pakete als Linux-Prüf-Player durchgespielt. Das Windows-Paket 0.4, echte Controller und die HDMI-Ausgabe am TV noch prüfen. [Übergabe für Claude und nächste Schritte](docs/minigames/console-uebergabe.md).
+In Golden Kombat und Kart Adventure stehen sechs Figuren zur Wahl; die drei Schmiede-Figuren und The Hot Mili liest `LabFigures` aus dem Paket. Mit virtuellen Gamepads und Tastatur ist es als Linux-Prüf-Player durchgespielt. Das Windows-Paket 0.5, echte Controller und die HDMI-Ausgabe am TV noch prüfen. [Übergabe für Claude und nächste Schritte](docs/minigames/console-uebergabe.md).
 
 ### Sonnenschmied in den gemeinsamen Build aufnehmen
 

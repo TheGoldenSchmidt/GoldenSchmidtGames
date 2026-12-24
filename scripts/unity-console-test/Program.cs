@@ -11,9 +11,9 @@ static void Check(bool value, string what)
     Console.WriteLine("OK " + what);
 }
 // Up to the figure choice. P1 stands on Max, the other seat on the Sonnenschmied.
-static ConsoleFlow Choice(bool duo = true, bool admin = false)
+static ConsoleFlow Choice(bool duo = true)
 {
-    var f = new ConsoleFlow(admin);
+    var f = new ConsoleFlow();
     f.Press(31, Cross); f.Press(31, Cross);
     if (duo) f.Press(31, Down);
     f.Press(31, Cross);
@@ -194,8 +194,8 @@ foreach (bool timeout in new[] { false, true })
     f.Press(31, Left); f.Press(31, Cross);
     Check(f.FigureId(0) == ConsoleFlow.Sun && f.Pending == Request.None, "A12 nach der Bestätigung fest");
     var seen = Enumerable.Range(0, 12).Select(_ => { f.Press(8, Left); return f.FigureId(1); }).Distinct().ToArray();
-    Check(seen.Length == 4 && !seen.Contains(ConsoleFlow.Sun) && !seen.Contains(ConsoleFlow.Mili)
-        && new[] { "lab_schmidt_forge", "lab_max_forge", "lab_kroesus" }.All(seen.Contains), "A12 übrige Figuren im Kreis, ohne Admin-Figur");
+    Check(seen.Length == 5 && !seen.Contains(ConsoleFlow.Sun)
+        && new[] { ConsoleFlow.Max, "lab_schmidt_forge", "lab_max_forge", "lab_kroesus", ConsoleFlow.Mili }.All(seen.Contains), "A12 übrige Figuren im Kreis");
     f.Press(8, Circle); f.Press(7, Cross);
     Check(f.Screen == Page.Figures && f.Device(1) == 8, "A12 nur P1 geht zurück, fremdes Pad ohne Wirkung");
     f.Press(31, Circle);
@@ -209,7 +209,7 @@ foreach (bool timeout in new[] { false, true })
     var f = Choice(false);
     f.Press(31, Right); f.Press(31, Down);
     Check(f.FigureId(0) == "lab_kroesus", "A12 Zeile tiefer");
-    f.Press(31, Down); f.Press(31, Right);
+    f.Press(31, Down); f.Press(31, Right); f.Press(31, Right);
     Check(f.FigureId(0) == ConsoleFlow.Max, "A12 letzte Zeile hält, danach von vorn");
     f.Press(31, Cross);
     Check(f.Chosen(0) && f.Choosing(0) == 1, "A12 allein: danach den Gegner wählen");
@@ -219,9 +219,9 @@ foreach (bool timeout in new[] { false, true })
     Check(f.TakeRequest() == Request.Start && f.FigureId(1) == "lab_kroesus" && f.Name(1) == "Krösus", "A12 Bot als Krösus");
 }
 {
-    var f = Choice(true, true);
+    var f = Choice();
     f.Press(8, Left); f.Press(8, Left);
-    Check(f.FigureId(1) == ConsoleFlow.Mili, "A13 Admin-Paket: The Hot Mili für Menschen");
+    Check(f.FigureId(1) == ConsoleFlow.Mili, "A13 The Hot Mili für Menschen");
     f.Press(31, Circle); f.Press(31, Up); f.Press(31, Cross);
     Check(!f.Two && f.FigureId(1) != ConsoleFlow.Mili, "A13 The Hot Mili nie als Bot, auch nicht aus der letzten Wahl");
     f.Press(31, Cross);
@@ -412,7 +412,7 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
     f.Press(31, Circle); Check(f.Screen == Page.Mode, "R9 zurück zur Spielerzahl"); f.Press(31, Cross);
     f.Press(31, Right); f.Press(31, Cross);
     Check(f.TakeRequest() == Request.Start && f.FigureId(0) == ConsoleFlow.Sun && f.FigureId(1) != ConsoleFlow.Sun, "R9 startet ohne Gegnerwahl, keine doppelte Figur");
-    f = new ConsoleFlow(true); f.Press(31, Cross); f.Press(31, Right); f.Press(31, Cross); f.Press(31, Cross); f.Press(31, Down); f.Press(31, Cross); f.Press(8, Cross);
+    f = new ConsoleFlow(); f.Press(31, Cross); f.Press(31, Right); f.Press(31, Cross); f.Press(31, Cross); f.Press(31, Down); f.Press(31, Cross); f.Press(8, Cross);
     while (f.FigureId(1) != ConsoleFlow.Mili) f.Press(8, Right);
     f.Press(31, Circle); f.Press(31, Up); f.Press(31, Cross); f.Press(31, Cross);
     Check(f.TakeRequest() == Request.Start && f.Solo && f.FigureId(1) != ConsoleFlow.Mili, "R9 The Hot Mili fährt nie als Bot");

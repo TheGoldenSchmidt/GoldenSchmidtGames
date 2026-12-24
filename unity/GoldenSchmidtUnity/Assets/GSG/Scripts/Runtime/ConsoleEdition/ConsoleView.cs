@@ -223,11 +223,11 @@ namespace GSG.ConsoleEdition
             Outline(board, Palette.WithAlpha(Gold, .55f), 2);
             if (flow.Solo) board.style.marginLeft = 22;
             Text(board, flow.Solo ? "Figur wählen" : "Figuren wählen", 31, Gold, true).style.marginBottom = 14;
-            for (int first = 0; first < flow.Offered; first += ConsoleFlow.Columns)
+            for (int first = 0; first < ConsoleFlow.Figures.Length; first += ConsoleFlow.Columns)
             {
                 var line = Row(board, 300, 128);
                 line.style.justifyContent = Justify.Center;
-                for (int n = first; n < Math.Min(first + ConsoleFlow.Columns, flow.Offered); n++) Portrait(line, n);
+                for (int n = first; n < Math.Min(first + ConsoleFlow.Columns, ConsoleFlow.Figures.Length); n++) Portrait(line, n);
             }
             if (!flow.Solo) Fighter(row, 1, pictures);
             string steer = Each(i => KeyMap.Steering(flow, i)), choose = Each(i => KeyMap.Label(flow, i, Key.Cross));
