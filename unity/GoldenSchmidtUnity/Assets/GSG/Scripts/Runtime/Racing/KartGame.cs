@@ -16,7 +16,7 @@ namespace GSG.Racing
         protected override (string, System.Action)? PauseExtra => null; // „Neu starten“ already leads back to the choice of tracks.
         protected override string Kicker => "Du gegen 5 Bots";
         protected override int PlayerCount => 6;
-        protected override string Intro => "Das Kart gibt von selbst Gas. Halte „Drift“ in der Kurve: Sprühen die Hinterräder bunte Funken, lass los für einen Turbo. Je länger der Drift, desto stärker. Goldwürfel geben Items, Stick nach unten wirft sie nach hinten.";
+        protected override string Intro => "Das Kart gibt von selbst Gas. Halte „Drift“ in der Kurve: Glüht der Auspuff farbig, lass los für einen Turbo. Je länger der Drift, desto stärker. Goldwürfel geben Items, Stick nach unten wirft sie nach hinten.";
         protected override string ResultText => ""; // Six rows need the whole panel in landscape.
 
         public KartSim Sim => sim;

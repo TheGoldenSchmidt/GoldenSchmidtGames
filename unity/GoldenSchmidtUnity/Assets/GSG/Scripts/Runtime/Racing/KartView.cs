@@ -81,13 +81,15 @@ namespace GSG.Racing
             car.Marks(down && (k.Drifting || k.spin > 0f) && k.body.spot.onRoad);
             bool turbo = k.boost > 0.02f && k.boostSpeed > 28f;
             if (!turbo) flame = Palette.LavaGlow;
-            car.Burn(turbo ? k.boostSpeed > 34f ? 1.25f : 0.95f : 0f, k.boostSpeed > 35.5f ? Palette.DriftSparks[2] : flame);
+            // A charged drift already smoulders in the colour of its level: let go now.
+            if (!turbo && k.Drifting && k.level > 0) car.Burn(0.3f + 0.12f * k.level, Palette.DriftSparks[k.level - 1]);
+            else car.Burn(turbo ? k.boostSpeed > 34f ? 1.25f : 0.95f : 0f, k.boostSpeed > 35.5f ? Palette.DriftSparks[2] : flame);
             if (car.driver) car.driver.Tick(k.body.vel.U(), dt);
             Gold(k.armor > 0.6f || (k.armor > 0f && Mathf.Repeat(Time.time * 8f, 1f) < 0.5f));
             sparkIn -= dt;
             if (sparkIn > 0f) return;
             sparkIn = 0.05f;
-            if (k.Drifting && down) { if (k.level > 0) Sparks(3, Palette.DriftSparks[k.level - 1]); else { Fx.Dust(car.RearLeft, Palette.Paper, 1); Fx.Dust(car.RearRight, Palette.Paper, 1); } }
+            if (k.Drifting && down) { if (k.level > 0) { var c = Palette.DriftSparks[k.level - 1]; Sparks(3, c); Fx.Glow(car.RearLeft, c, 1); Fx.Glow(car.RearRight, c, 1); } else { Fx.Dust(car.RearLeft, Palette.Paper, 1); Fx.Dust(car.RearRight, Palette.Paper, 1); } }
             if (down && !k.body.spot.onRoad && k.speed > 6f) Fx.Dust(car.RearLeft, Palette.IsleGrass, 1);
             if (k.armor > 0f) Fx.Glow(pos + Vector3.up * 0.5f + Random.insideUnitSphere * 0.6f, Palette.Accent, 1);
         }
