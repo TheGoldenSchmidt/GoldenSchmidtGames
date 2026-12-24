@@ -6,6 +6,7 @@
  * The same run feeds the semantic checks and golden digests (scripts/fight-golden-test.ts) and the
  * reference traces for the C# ports (scripts/unity-fight-trace.ts, scripts/unity-kombat-trace.ts).
  */
+import type { CharacterId } from "../../shared/characters";
 import { createHash } from "node:crypto";
 import { advanceMatch, createMatch, setMatchControl } from "../../shared/matches/framework";
 import { releaseCommands } from "../../src/matches/controlSend";
@@ -53,7 +54,8 @@ export interface Run {
   frames: Record<string, any>[];
 }
 
-const pickCmd = (f: Faction) => f === "garde" ? GK_CMD.garde : GK_CMD.schatten;
+/** Figure of a scenario player: only the Flammenteufel need theirs, everybody may pick the other factions. */
+export const figureOf = (sc: Scenario, i: number): CharacterId | undefined => sc.factions?.[i] === "flammen" ? "lab_mili" : undefined;
 
 /**
  * `order`: the player list in another order after the start (same seats, positions and ids) – the
@@ -65,7 +67,7 @@ export function runScenario(sc: Scenario, onStep?: (step: StepRecord) => void, o
     if (c.t % 50 || c.t < 0 || c.t >= sc.ms || c.p < 0 || c.p >= n) throw new Error(`${sc.id}: ungültiger Eintrag ${JSON.stringify(c)}`);
     if (c.own && (c.dir || c.hold)) throw new Error(`${sc.id}: ein eigenes Paket trägt nur Tipps`);
   }
-  const s: MatchState<any> = createMatch(sc.game, ids.map((id, i) => ({ id, style: i })), sc.seed ?? 1);
+  const s: MatchState<any> = createMatch(sc.game, ids.map((id, i) => ({ id, style: i, ...(figureOf(sc, i) ? { characterId: figureOf(sc, i) } : {}) })), sc.seed ?? 1);
   if (order) {
     const want = order(ids), fighters = (s.game as { players: Record<string, unknown> }).players, entries = want.map(id => [id, fighters[id]] as const);
     s.players.sort((a, b) => want.indexOf(a.id) - want.indexOf(b.id));
@@ -114,7 +116,7 @@ export function runScenario(sc: Scenario, onStep?: (step: StepRecord) => void, o
 
   // Golden Kombat: both pick at the first step, then the script waits for the first fight.
   if (sc.game === "goldenkombat" && sc.factions) {
-    step(sc.factions.map((f, p) => ({ t: 0, p, tap: { cmd: [pickCmd(f)] } })));
+    step(sc.factions.flatMap((f, p) => f === "flammen" ? [] : [{ t: 0, p, tap: { cmd: [GK_CMD[f]] } }]));
     while (s.game.phase !== "fight" && !s.done) step([]);
   }
   // Overrides: Super Schulterkampf without random items unless asked for.

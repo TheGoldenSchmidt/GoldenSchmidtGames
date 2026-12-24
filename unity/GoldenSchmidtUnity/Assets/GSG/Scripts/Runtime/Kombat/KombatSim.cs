@@ -21,6 +21,8 @@ namespace GSG.Kombat
         public string level;
         public double[] launch;
         public bool link;
+        /// <summary>Knocks down; once up again the target stays dazed for this many ms (0: none).</summary>
+        public double daze;
     }
 
     public sealed class KombatMove
@@ -64,6 +66,8 @@ namespace GSG.Kombat
         public string stun = ""; public double stunUntil, invUntil;
         public int combo, juggle;
         public double hurtAt;
+        /// <summary>Giftwolke: daze waiting until the fighter is up again, end of the running daze, end of the protection against the next one.</summary>
+        public double gassed, dazedUntil, gasSafeUntil;
         public List<string> hitIds = new List<string>(); public int landed, blocked;
         public bool fired;
         public List<KombatDirAt> hist = new List<KombatDirAt>(); public int dir;
@@ -82,12 +86,16 @@ namespace GSG.Kombat
     public sealed partial class KombatSim
     {
         // Numbers and tables (moves, shots, factions, fatalities, input slots, bot strings): KombatData.g.cs, written from the TypeScript rules.
-        public sealed class FatalityDef { public string id, name; public int[] seq; public string button, range; public double min, max; }
+        public sealed class FatalityDef { public string id, name; public int[] seq; public string button, range; public double min, max, ms = FatalityMs; }
         public static string ActFor(string faction, string slot) => ActBySlot[faction == "" ? "garde" : faction][slot];
         /// <summary>Double tap of a side: dash forward or evade step back.</summary>
-        public static bool IsStep(string act) => IsDash(act) || act == "gEvade" || act == "sEvade";
-        static bool IsDash(string act) => act == "gDash" || act == "sDash";
-        static bool IsSuper(string act) => act == "gSuper" || act == "sSuper" || act == "gMeteor";
+        public static bool IsStep(string act) => IsDash(act) || act == "gEvade" || act == "sEvade" || act == "fEvade";
+        static bool IsDash(string act) => act == "gDash" || act == "sDash" || act == "fDash";
+        static bool IsSuper(string act) => act == "gSuper" || act == "sSuper" || act == "fSuper" || act == "gMeteor" || act == "fMeteor";
+        /// <summary>Rising blows that end with the landing.</summary>
+        public static bool IsRiser(string act) => act == "gSturz" || act == "fHaken";
+        /// <summary>Teleports on the ground, behind the opponent.</summary>
+        public static bool IsWarp(string act) => act == "sSchritt" || act == "fSprung";
         /// <summary>The fatality that ended this match, once there is a winner (fatalityOf in the rules).</summary>
         public FatalityDef Finisher()
         {
@@ -127,13 +135,19 @@ namespace GSG.Kombat
         uint rng;
         readonly uint seed;
 
-        public KombatSim(IList<string> ids, uint seed)
+        public KombatSim(IList<string> ids, uint seed, IList<string> figures = null)
         {
             this.seed = seed;
             rng = seed ^ 0x9e3779b9u;
             gone = new bool[ids.Count];
             inputs = new KombatInput[ids.Count];
-            for (int i = 0; i < ids.Count; i++) players.Add(NewFighter(ids[i], i));
+            for (int i = 0; i < ids.Count; i++)
+            {
+                var me = NewFighter(ids[i], i);
+                // Figures with fixed skills skip the pick.
+                if (figures?[i] != null && FigureFaction.TryGetValue(figures[i], out var own)) me.faction = own;
+                players.Add(me);
+            }
             order = CombatKit.IdOrder(players.Select(p => p.id).ToList());
         }
 
@@ -141,7 +155,7 @@ namespace GSG.Kombat
         public Kombatant OpponentOf(string id) => players.Find(o => o.id != id);
         public bool Fighting => phase == "fight" || phase == "finish";
         static bool Free(Kombatant me) => me.act == "" && me.stun == "";
-        static bool IsThrow(string act) => act == "gThrow" || act == "sThrow";
+        public static bool IsThrow(string act) => act == "gThrow" || act == "sThrow" || act == "fThrow";
 
         double Random() { rng = unchecked(rng * 1664525u + 1013904223u); return rng / 4294967296.0; }
 
@@ -228,6 +242,7 @@ namespace GSG.Kombat
             {
                 me.x = me.slot == 0 ? -StartX : StartX; me.y = 0; me.vx = 0; me.vy = 0; me.face = me.slot == 0 ? 1 : -1; me.ground = true; me.crouch = false; me.guard = false;
                 me.airUsed = false; me.hp = Hp; me.stun = ""; me.stunUntil = 0; me.invUntil = 0; me.combo = 0; me.juggle = 0; me.hurtAt = -1e9;
+                me.gassed = 0; me.dazedUntil = 0; me.gasSafeUntil = 0;
                 me.hist = new List<KombatDirAt>(); me.dir = 0; me.queue = new List<KombatQueued>();
                 EndAct(me);
             }
@@ -277,7 +292,7 @@ namespace GSG.Kombat
                 case "select":
                     if (players.Where((p, i) => !gone[i]).All(me => me.faction != "") || since >= SelectMs)
                     {
-                        foreach (int i in order) if (players[i].faction == "") players[i].faction = Factions[(int)Math.Floor(Random() * Factions.Length)];
+                        foreach (int i in order) if (players[i].faction == "") players[i].faction = FreeFactions[(int)Math.Floor(Random() * FreeFactions.Length)];
                         SetPhase("vs", now);
                         Emit("vs", "");
                     }
@@ -323,7 +338,7 @@ namespace GSG.Kombat
                     break;
                 }
                 case "fatality":
-                    if (since >= FatalityMs) { SetPhase("end", now); Emit("win", "", winner); }
+                    if (since >= Finisher().ms) { SetPhase("end", now); Emit("win", "", winner); }
                     break;
                 case "end": if (since >= EndMs) done = true; break;
             }
@@ -364,7 +379,7 @@ namespace GSG.Kombat
                     me.queue.RemoveAt(0); StartAct(me, next, now); continue;
                 }
                 // Specials and the super cancel a normal that connected.
-                bool cancel = (q.k == "sp" || q.k == "sp2" || q.k == "su") && def != null && !def.special && !def.air && me.act != "gThrow" && me.act != "sThrow" && me.landed + me.blocked > 0;
+                bool cancel = (q.k == "sp" || q.k == "sp2" || q.k == "su") && def != null && !def.special && !def.air && !IsThrow(me.act) && me.landed + me.blocked > 0;
                 if (me.act != "" && !cancel && !open) return;
                 me.queue.RemoveAt(0);
                 if (me.act != "") EndAct(me);
@@ -491,7 +506,13 @@ namespace GSG.Kombat
             if (opp.stun == "held" && IsThrow(me.act) && me.fired) me.actAt += h * 1000;
             // Moves end (jump attacks on landing).
             var def = DefOf(me);
-            if (def != null && now - me.actAt >= def.ms && !(def.air && !me.ground)) EndAct(me);
+            if (def != null && now - me.actAt >= def.ms && !(def.air && !me.ground))
+            {
+                bool up = me.act == "getup";
+                EndAct(me);
+                // Giftwolke: up again, but dazed.
+                if (up && me.gassed > 0) { me.stun = "hit"; me.stunUntil = me.dazedUntil = now + me.gassed; me.gasSafeUntil = now + GasSafe; me.gassed = 0; Emit("dazed", "", me.id); }
+            }
             else if (def != null && def.cancel >= 0 && now - me.actAt >= def.cancel && controlled && input.ha) EndAct(me);
 
             // Direction history (fatality inputs) and held stance.
@@ -566,7 +587,7 @@ namespace GSG.Kombat
             }
             me.vx = 0;
             var def = DefOf(me);
-            if ((def != null && def.air) || me.act == "gSturz") StartAct(me, "land", now);
+            if ((def != null && def.air) || IsRiser(me.act)) StartAct(me, "land", now);
         }
 
         /// <summary>Projectiles and the teleport at their moment in the move (throws: ResolveThrows).</summary>
@@ -597,7 +618,7 @@ namespace GSG.Kombat
                 me.face = Sign(opp.x - me.x);
                 Emit("teleport", "", me.id);
             }
-            else if (me.act == "sSchritt" && t >= 260)
+            else if (IsWarp(me.act) && t >= WarpAt)
             {
                 me.fired = true;
                 // Appear behind the opponent; in a corner in front of them.
@@ -677,7 +698,7 @@ namespace GSG.Kombat
             if (!Fighting || !IsThrow(act)) return;
             int face = me.face; bool over = act == "gThrow"; var hit = Impact(me, opp, act, "heavy", me.x, me.y + 1.15);
             if (over) opp.x = Math.Max(ArenaX0 + HalfW, Math.Min(ArenaX1 - HalfW, me.x - face * 1.1));
-            Damage(me, opp, over ? 12 : 11, now, act);
+            Damage(me, opp, act == "sThrow" ? 11 : 12, now, act);
             opp.combo++;
             opp.ground = false; opp.y = .05; opp.vy = over ? 7 : 6; opp.vx = (over ? -face : face) * (over ? 3 : 5); opp.stun = "air"; opp.juggle = 3;
             Emit("throw", "", hit, opp.id);
@@ -830,10 +851,13 @@ namespace GSG.Kombat
                     continue;
                 }
                 double dmg = Math.Max(1, Round(h.dmg * ScaleOf(o.combo)));
-                EndAct(o); o.queue = new List<KombatQueued>(); o.guard = false;
+                EndAct(o); o.queue = new List<KombatQueued>(); o.guard = false; o.dazedUntil = 0;
+                // Only a fighter on the ground breathes the cloud in, and not again right after the last time.
+                bool gas = h.daze > 0, dazes = gas && o.ground && o.stun != "air" && now >= o.gasSafeUntil;
+                o.gassed = dazes ? h.daze : 0;
                 Damage(by, o, dmg, now, c.act, c.boost);
                 o.combo++;
-                if (h.launch != null || !o.ground || o.stun == "air")
+                if ((h.launch != null && (!gas || dazes)) || !o.ground || o.stun == "air")
                 {
                     // Launch or juggle: into the air until landing; each juggle hit lifts less.
                     double lift = h.launch != null ? h.launch[1] : 5.5;
@@ -930,9 +954,10 @@ namespace GSG.Kombat
         {
             var me = players[index];
             if (gone[index] || done) return;
-            if (kind == "n" && (value == CmdGarde || value == CmdSchatten))
+            string picked = kind != "n" ? null : value == CmdGarde ? "garde" : value == CmdSchatten ? "schatten" : value == CmdFlammen ? "flammen" : null;
+            if (picked != null)
             {
-                if (phase == "select" && me.faction == "") { me.faction = value == CmdGarde ? "garde" : "schatten"; Emit("pick", "", me.id); }
+                if (phase == "select" && me.faction == "" && FreeFactions.Contains(picked)) { me.faction = picked; Emit("pick", "", me.id); }
                 return;
             }
             string k = kind == "a" ? (inputs[index].hb ? "attack" : "a") : kind == "b" ? "b"
@@ -1074,14 +1099,15 @@ namespace GSG.Kombat
             bool beat = ((long)Math.Floor(time / 50) + Hash(id)) % 3 == 0, shooting = shots.Any(shot => shot.owner == id);
             // Jump-in: the air special when above or close to the opponent.
             if (!me.ground && !me.airUsed && dx < 2.4 && roll > .55) return new KombatIntent { command = CmdSpecial };
-            // Now and then the Garde swings the Meteorhammer, more often from a little further off.
-            if (SuperReady(me) && me.Faction == "garde" && dx < 3.2 && beat && opp.ground && roll > (dx < 2.2 ? .82 : .55)) return new KombatIntent { command = CmdSuper, y = -1 };
+            // Now and then the Garde and the Flammenteufel jump with their meteor, more often from a little further off.
+            if (SuperReady(me) && me.Faction != "schatten" && dx < 3.2 && beat && opp.ground && roll > (dx < 2.2 ? .82 : .55)) return new KombatIntent { command = CmdSuper, y = -1 };
             if (SuperReady(me) && dx < 2.2 && beat) return new KombatIntent { command = CmdSuper };
             if (dx > 4.2)
             {
                 if (beat && roll < .18 && !shooting) return new KombatIntent { command = CmdSpecial };
                 if (beat && roll < .25 && !shooting) return new KombatIntent { command = CmdSpecial, x = fwd };
-                if (me.Faction == "schatten" && beat && roll > .93) return new KombatIntent { command = CmdSpecial, y = 1 };
+                // The teleports close the distance.
+                if (me.Faction != "garde" && beat && roll > .93) return new KombatIntent { command = CmdSpecial, y = 1 };
                 if (beat && me.ground && roll > .78) return new KombatIntent { command = CmdDash, x = fwd };
                 return new KombatIntent { x = fwd };
             }

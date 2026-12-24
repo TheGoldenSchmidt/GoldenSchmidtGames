@@ -88,12 +88,12 @@ static class MotionTests
         Check(victim.grip > .5f && victim.Way(1).up < -.7f && Math.Abs(strike.Way(1).up) < .001f && strike.Way(0).forward < -.4f, "Nägel mit Köpfen: Wege");
         Check(all["gFS"][0].State == clips["hammerFist"].State && all["gFS"][0].Peak == clips["hammerFist"].peak, "Hammerfaust");
         Check(all["gDT"][0].State == clips["sweep"].State && all["gDT"][0].Peak == clips["sweep"].peak, "Fußfeger");
-        foreach (var (act, clip) in new[] { ("gThrow", "throwOver"), ("sThrow", "throwPush") })
+        foreach (var (act, clip) in new[] { ("gThrow", "throwOver"), ("sThrow", "throwPush"), ("fThrow", "throwPush") })
             Check(all[act][0].State == clips[clip].State && all[act][0].Phase(KombatSim.ThrowAt, false, false) == clips[clip].peak, act + " Griff");
         // The specials play their own clips; the two falls run in real time and hold the last pose until they land.
         foreach (var (act, clip) in new[] { ("gBann", "goldBind"), ("gStatue", "goldStatue"), ("sKette", "chainHook"), ("sFontaene", "shadowGeyser") })
             Check(all[act][0].State == clips[clip].State && all[act][0].Phase(KombatSim.Moves[act].shotAt, false, false) == clips[clip].peak, act + " Auslösung");
-        foreach (var (act, clip) in new[] { ("gDive", "goldDive"), ("sPort", "portKick") })
+        foreach (var (act, clip) in new[] { ("gDive", "goldDive"), ("sPort", "portKick"), ("fDive", "goldDive") })
         {
             var fall = all[act].Single(); float ms = clips[clip].ms;
             Check(fall.State == clips[clip].State, act + " Clip");

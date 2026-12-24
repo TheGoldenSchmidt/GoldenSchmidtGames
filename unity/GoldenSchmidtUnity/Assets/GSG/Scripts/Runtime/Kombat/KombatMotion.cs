@@ -21,7 +21,14 @@ namespace GSG.Kombat
             ["sBS"] = new[] { "hook" }, ["sBT"] = new[] { "kickFront" }, ["sBT2"] = new[] { "roundhouseKick" },
             ["sDS"] = new[] { "uppercut" }, ["sDT"] = new[] { "kickLow" },
             ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "cross" },
-            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }, ["sPort"] = new[] { "portKick" }
+            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }, ["sPort"] = new[] { "portKick" },
+            ["fS1"] = new[] { "punch" }, ["fS2"] = new[] { "cross" }, ["fS3"] = new[] { "uppercut" },
+            ["fK2"] = new[] { "kickFront" }, ["fH3"] = new[] { "hook" }, ["fR4"] = new[] { "roundhouseKick" },
+            ["fT1"] = new[] { "kickFront" }, ["fFS"] = new[] { "cross" }, ["fFS2"] = new[] { "hammerFist" }, ["fFT"] = new[] { "kickHigh" },
+            ["fBS"] = new[] { "hook" }, ["fBT"] = new[] { "roundhouseKick" }, ["fDS"] = new[] { "uppercut" }, ["fDT"] = new[] { "sweep" },
+            ["fJS"] = new[] { "airPunch" }, ["fJT"] = new[] { "jumpKick" }, ["fPuls"] = new[] { "sunPulse" }, ["fSprung"] = new[] { "cross" },
+            ["fHaken"] = new[] { "uppercut" }, ["fDive"] = new[] { "goldDive" },
+            ["fSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }, ["fMeteor"] = new[] { "meteorHammer" }
         };
 
         // Projectile specials with their own casting clip; the others throw (k_throw).
@@ -58,7 +65,7 @@ namespace GSG.Kombat
                 for (int i = 0; i < seq.Length; i++)
                 {
                     // Teleport on the ground: the blow starts where the fighter appears.
-                    double start = i > 0 ? (hits[i - 1].to + hits[i].from) / 2 : act == "sSchritt" ? 280 : 0;
+                    double start = i > 0 ? (hits[i - 1].to + hits[i].from) / 2 : KombatSim.IsWarp(act) ? 280 : 0;
                     double end = i + 1 < seq.Length ? (hits[i].to + hits[i + 1].from) / 2 : move.ms;
                     var m = seq[i] = new KombatMotion { Start = start, End = end, Last = 1 };
                     if (hits != null)
@@ -75,15 +82,15 @@ namespace GSG.Kombat
                             if (i + 1 < seq.Length) m.Last = clip.linkOut;
                             // The guard rises forwards. Use the high point of the uppercut, then go to
                             // the flight loop when the hit window closes, before the feet settle.
-                            if (act == "gSturz") { m.Peak = 8f / 20; m.Last = 10f / 20; m.AirAt = hit.to; }
+                            if (KombatSim.IsRiser(act)) { m.Peak = 8f / 20; m.Last = 10f / 20; m.AirAt = hit.to; }
                             // Falls hit until they land: the clip runs in real time, its last pose holds on the way down.
                             // The clip of the Schattensprung includes the vanishing.
-                            if (act is "gDive" or "sPort") { m.Contact = clip.peak * clip.ms; m.Played = clip.ms; }
+                            if (act is "gDive" or "sPort" or "fDive") { m.Contact = clip.peak * clip.ms; m.Played = clip.ms; }
                         }
                         if (m.Contact < hit.from || m.Contact >= hit.to || m.Contact <= start || m.Contact >= end)
                             throw new InvalidOperationException("Ungültiges Kontaktfenster: " + act);
                     }
-                    else if (act is "gThrow" or "sThrow")
+                    else if (KombatSim.IsThrow(act))
                     {
                         // The Garde throws over the shoulder, the Schattenklan pushes away; the grab lands at the throw moment.
                         var clip = clips[act == "gThrow" ? "throwOver" : "throwPush"];

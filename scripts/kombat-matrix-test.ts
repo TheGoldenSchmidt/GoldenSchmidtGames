@@ -99,7 +99,7 @@ for (const [from, old, direction, to, window] of links) {
   // The first physics substep is 10 ms after the packet. One millisecond early
   // must wait a substep. Exactly at the end it is a fresh attack again.
   for (const elapsed of [next.from - 1, next.from, move.ms - 1, move.ms]) {
-    const run = training(from.startsWith("g") ? "garde" : "schatten");
+    const run = training(FACTIONS.find(f => from.startsWith(f[0]))!);
     const first = run.state.time + 10;
     Object.assign(run.fighter, { act: from, actAt: first - elapsed });
     run.press(direction === "→" ? "→A" : "A");
@@ -134,8 +134,8 @@ const visited = new Set<string>();
 for (const faction of FACTIONS) {
   const start = new Map<string, string>(), original = new Map<string, string>();
   same(slots.map(row => row[0]), Object.keys(ACT[faction]), faction);
-  for (const [name, old, input, garde, schatten] of slots) {
-    const slot = name as Slot, act = faction === "garde" ? garde : schatten;
+  for (const [name, old, input, garde, schatten, flammen] of slots) {
+    const slot = name as Slot, act = { garde, schatten, flammen }[faction];
     assert.equal(act, ACT[faction][slot], slot);
     assert.equal(old, legacy[slot], slot);
     if (old !== "–") bind(original, old, act);
@@ -205,10 +205,10 @@ for (const f of FACTIONS) for (const def of FATALITIES[f]) {
   assert.equal(distance, limit.replace(".", ",") + " m");
 }
 same(STEP_LIST.map(e => e.input), slots.filter(row => row[0] === "Dash" || row[0] === "Evade").map(row => row[2]), "Doppeltipp in der Hilfe");
-// Boosted specials: damage and help text of the table are those of the rules, for all twelve.
+// Boosted specials: damage and help text of the table are those of the rules, for all eighteen.
 {
   const rows = table("Verstärkt"), specials = FACTIONS.flatMap(f => MOVE_LIST[f].specials.filter(e => e.boost));
-  assert.equal(specials.length, 12);
+  assert.equal(specials.length, 18);
   same(rows.map(row => row[0]), specials.map(e => e.name), "Verstärkte Spezialangriffe");
   const damage = (act: string, boost: boolean) => {
     if (act === "gSchild") return boost ? GK.boostCounterDmg : GK.counterDmg;
@@ -232,7 +232,7 @@ for (const [name, old, current] of commands) {
   if (name !== "jump" && name !== "dash" && name !== "special") assert.equal(current, old, name);
 }
 for (const [name, old, current] of commands) {
-  assert.match(current, /^(?:[1-9]|10|11)$/);
+  assert.match(current, /^(?:[1-9]|1[0-2])$/);
   if (name === "jump" || name === "dash" || name === "special") {
     assert.notEqual(current, old, name);
     bind(wire, current, name);

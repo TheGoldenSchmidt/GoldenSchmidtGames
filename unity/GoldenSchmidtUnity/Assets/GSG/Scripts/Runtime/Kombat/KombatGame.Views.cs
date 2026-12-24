@@ -85,7 +85,7 @@ namespace GSG.Kombat
 
         // ---- throws: thrower and thrown share one motion (scripts/assets/combat-pilot5-poses.mjs) -----------------
 
-        static bool IsThrow(string act) => act is "gThrow" or "sThrow";
+        static bool IsThrow(string act) => KombatSim.IsThrow(act);
         /// <summary>The Garde throws over the shoulder, the Schattenklan pushes away.</summary>
         static CombatClip ThrowOf(string act) => CombatClips.All[act == "gThrow" ? "throwOver" : "throwPush"];
         static CombatClip ThrownBy(string act) => CombatClips.All[act == "gThrow" ? "thrown" : "thrownPush"];

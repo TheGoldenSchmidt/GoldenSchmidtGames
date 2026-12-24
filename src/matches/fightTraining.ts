@@ -8,7 +8,7 @@ import type { CharacterId } from "../../shared/characters";
 import type { MatchState } from "../../shared/matches/types";
 import type { CombatDebug, TrainingMode } from "../../shared/matches/combat/training";
 import { fightDebug, setFightDamage, startFightTraining, stickDir, type FightState } from "../../shared/matches/schulterkampf";
-import { attackDirection, dirOf, GK, kombatDebug, setKombatValues, startKombatTraining, type Faction, type KombatState } from "../../shared/matches/goldenKombat";
+import { attackDirection, dirOf, GK, kombatDebug, figureFaction, setKombatValues, startKombatTraining, type Faction, type KombatState } from "../../shared/matches/goldenKombat";
 
 export type TrainingGame = "schulterkampfvoll" | "goldenkombat";
 export const TRAINING_GAMES: readonly { id: TrainingGame; name: string; value: string }[] = [
@@ -23,7 +23,7 @@ const SEED = 0x7a11;
 export interface TrainingSetup {
   game: TrainingGame; mode: TrainingMode; me: string;
   characters?: [CharacterId | undefined, CharacterId | undefined];
-  /** Golden Kombat: own faction, then the partner's. */
+  /** Golden Kombat: own faction, then the partner's; figures with fixed skills keep their own. */
   factions?: [Faction, Faction];
 }
 
@@ -34,9 +34,13 @@ export function createTraining(setup: TrainingSetup): MatchState {
     { id: setup.me, style: 0, ...(mine ? { characterId: mine } : {}) },
     { id: PARTNER, style: 1, bot: true, ...(partner ? { characterId: partner } : {}) }
   ], SEED);
-  setTrainingMode(s, setup.mode, setup.factions);
+  setTrainingMode(s, setup.mode, trainingFactions(setup));
   return s;
 }
+
+/** The factions of a training: a figure with fixed skills keeps its own. */
+export const trainingFactions = ({ characters = [undefined, undefined], factions = ["garde", "garde"] }: Pick<TrainingSetup, "characters" | "factions">): [Faction, Faction] =>
+  [figureFaction(characters[0]) ?? factions[0], figureFaction(characters[1]) ?? factions[1]];
 
 export function setTrainingMode(s: MatchState, mode: TrainingMode, factions: [Faction, Faction] = ["garde", "garde"]) {
   if (s.id === "goldenkombat") {
