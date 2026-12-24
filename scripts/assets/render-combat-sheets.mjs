@@ -3,11 +3,11 @@
  * Renders the clips on the gallery figures in a local Vite page with headless Chromium and writes one
  * PNG per figure and clip: a row per view (and per comparison with the existing clip), a cell per frame.
  *
- *   node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp,roll --figures=rig_jonas,rig_max
+ *   node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp,roll --figures=rig_malik,rig_max
  *
  * --stage=1…6         pilot stage (default 1)
  * --clips=a,b|all     clip ids of the stage (default all)
- * --figures=a,b       figure ids (default rig_jonas,rig_max); Kit and Max skeleton both covered
+ * --figures=a,b       figure ids (default rig_malik,rig_max); Kit and Max skeleton both covered
  * --views=side,front  side, mirror, angle, front (default side; side is the game's view)
  * --frames=marks      frame 0, every marker and the last frame (default); a number for evenly spaced
  *                     frames; all for every frame at 30 fps
@@ -33,7 +33,7 @@ const catalogueOf = suffix => JSON.parse(readFileSync(join(repo, "src/figures", 
 const pilot = catalogueOf(""), catalogue = args.codex ? catalogueOf("Codex") : pilot;
 const FPS = catalogue.fps;
 const ids = !args.clips || args.clips === "all" ? catalogue.clips.map(c => c.id) : args.clips.split(",");
-const figures = (args.figures ?? "rig_jonas,rig_max").split(","), views = (args.views ?? "side").split(",");
+const figures = (args.figures ?? "rig_malik,rig_max").split(","), views = (args.views ?? "side").split(",");
 const size = Number(args.size ?? 200), cols = Number(args.cols ?? 12), out = resolve(args.out ?? join(tmpdir(), "gsg-combat-sheets"));
 for (const v of views) if (!["side", "mirror", "angle", "front"].includes(v)) throw new Error(`Unbekannte Ansicht ${v}`);
 

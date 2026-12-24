@@ -2,7 +2,6 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Own } from "./effectParts";
 import { randomFrom } from "./impactEffects";
-import { partSkeletons } from "./riggedFigure";
 
 /**
  * The bones inside a figure, for either shared skeleton: built once in the model's rest shape from its joints, each bone
@@ -41,8 +40,8 @@ export function uprightOf(rig: T.Skeleton) {
 
 export function skeletonBody(figure: T.Object3D, own: Own, seed = 5): SkeletonBody | undefined {
   figure.updateMatrixWorld(true);
-  // The skin with the most bones; figures made of solid parts have none and keep their bones themselves.
-  let rig: T.Skeleton | undefined; figure.traverse(o => { const m = o as T.SkinnedMesh, own = m.isSkinnedMesh ? m.skeleton : partSkeletons.get(o); if (own && (!rig || own.bones.length > rig.bones.length)) rig = own; });
+  // The skin with the most bones.
+  let rig: T.Skeleton | undefined; figure.traverse(o => { const m = o as T.SkinnedMesh, own = m.isSkinnedMesh ? m.skeleton : undefined; if (own && (!rig || own.bones.length > rig.bones.length)) rig = own; });
   if (!rig) return undefined;
   const { bones } = rig, upright = uprightOf(rig), lying = upright.clone().invert(), boneInverses = rig.boneInverses.map(m => m.clone().multiply(lying)), index = (names: readonly string[]) => bones.findIndex(b => names.includes(b.name));
   const joint = (names: readonly string[]) => { const i = index(names); return i < 0 ? undefined : new T.Vector3().setFromMatrixPosition(new T.Matrix4().copy(boneInverses[i]).invert()); };

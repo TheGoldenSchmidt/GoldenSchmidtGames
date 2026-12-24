@@ -4,7 +4,7 @@ import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { ADMIN_CHARACTERS, CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterEntry, characterId, characterName, characterPortrait, isAdminCharacter, isCharacterId, isRiggedCharacter, isSelectableCharacter, randomCharacter, savedCharacter, selectableCharacters } from "../shared/characters";
-import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, FORGE_FIGURES, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, riggedFigure, riggedIdFor, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
+import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, FORGE_FIGURES, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, riggedFigure, riggedIdFor, STAND_INS, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
 import { ANIMATION_STYLES, MILI_PACK } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -38,16 +38,17 @@ for(const source of sources){const bytes=await readFile(new URL(`../src/figures/
 
 assert.equal(isCharacterId("kenny_mccormick"),false);
 // Animierte Figuren: eigenes Register hinter den klassischen, je ein Aussehen und ein Vorschaubild.
-assert.equal(RIGGED_CHARACTERS.length,13);assert.equal(ALL_CHARACTERS.length,26);
+assert.equal(RIGGED_CHARACTERS.length,6);assert.equal(ALL_CHARACTERS.length,19);
 assert.deepEqual(ALL_CHARACTERS.slice(0,13).map(c=>c.id),CHARACTERS.map(c=>c.id),"Klassische Figuren behalten ihre Reihenfolge (Standardfigur je Platz)");
 assert.deepEqual(Object.keys(RIGGED_SPECS).sort(),RIGGED_CHARACTERS.map(c=>c.id).sort());
 for(const entry of RIGGED_CHARACTERS){
   assert.match(entry.id,/^rig_[a-z_]+$/);assert.ok(isCharacterId(entry.id)&&isRiggedCharacter(entry.id));assert.ok(!isRiggedCharacter("alpha_morty_smith"));
   await access(new URL(`../public${characterPortrait(entry.id)}`,import.meta.url));
 }
-assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,26,"Namen sind eindeutig");
-// Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen einen Menschen je Farbplatz.
-assert.equal(riggedIdFor("rig_bolt",3),"rig_bolt");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_amara");assert.equal(riggedIdFor(undefined,7),"rig_amara");
+assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,19,"Namen sind eindeutig");
+// Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen eine Ersatzfigur je Farbplatz.
+assert.equal(riggedIdFor("rig_max",3),"rig_max");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_kiki_komet");assert.equal(riggedIdFor(undefined,7),"rig_mc_goldie");
+assert.ok(STAND_INS.every(id=>FIGURE_SPECS[id].kind==="human"),"Ersatzfiguren kommen ohne eigene Datei aus");
 
 // Entwürfe: in der Galerie. Admins wählen einige davon auch im Spiel (ADMIN_CHARACTERS: The Hot Mili und die Schmiede-
 // Figuren), Spiele laden dann ihre Datei, Unity dieselbe Datei zur Laufzeit (LabFigures.cs, nicht im Build). Die
@@ -60,7 +61,7 @@ for(const {id} of LAB_FIGURES){
   assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isRiggedCharacter(id)&&!ALL_CHARACTERS.some(c=>c.id===id),`${id}: nicht im allgemeinen Register`);
   assert.equal(isCharacterId(id),admin,`${id}: ${admin?"für Admins wählbar":"nicht wählbar"}`);
   assert.equal(isSelectableCharacter(id,true),admin,`${id}: Wahl der Admins`);assert.equal(isSelectableCharacter(id,false),false,`${id}: nicht für Spieler und Entwickler`);
-  assert.equal(riggedIdFor(id,1),"rig_amara",`${id}: Skelettwahl ohne Entwurf bleibt ein Basismensch`);
+  assert.equal(riggedIdFor(id,1),"rig_kiki_komet",`${id}: Skelettwahl ohne Entwurf bleibt eine Ersatzfigur`);
   await access(new URL(`../public/characters/lab/${id}.png`,import.meta.url));
   const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
   assert.ok(!figureJs.includes(id),`${id}: kein Prefab in Unity`);
@@ -86,7 +87,10 @@ for(const entry of ADMIN_CHARACTERS){
 }
 // Die frühere zweite Fassung gibt es nicht mehr: Eine gespeicherte Wahl (Konto, laufender Raum) wird zu The Hot Mili.
 assert.ok(!isCharacterId("lab_mili_codex"));assert.equal(savedCharacter("lab_mili_codex"),"lab_mili");assert.equal(characterId("lab_mili_codex",3),"lab_mili");
-assert.equal(savedCharacter("rig_bolt"),"rig_bolt");assert.equal(savedCharacter("gibt_es_nicht"),undefined);assert.equal(savedCharacter(undefined),undefined);
+assert.equal(savedCharacter("rig_max"),"rig_max");
+// Entfernte Figuren: nirgends mehr wählbar, eine gespeicherte Wahl bekommt eine vorhandene Figur.
+for(const id of ["rig_jonas","rig_amara","rig_erik","rig_lena","rig_zoe","rig_bolt","rig_glubschi"]){assert.ok(!isCharacterId(id)&&!characterEntry(id),`${id}: entfernt`);assert.ok(isRiggedCharacter(savedCharacter(id)),`${id}: Nachfolge`);assert.equal(riggedIdFor(id,2),savedCharacter(id));}
+assert.equal(savedCharacter("gibt_es_nicht"),undefined);assert.equal(savedCharacter(undefined),undefined);
 assert.deepEqual(selectableCharacters(false),ALL_CHARACTERS);
 assert.deepEqual(selectableCharacters(true).map(c=>c.id),[...ALL_CHARACTERS,...ADMIN_CHARACTERS].map(c=>c.id),"Admin-Entwürfe hinter allen freigegebenen Figuren");
 assert.equal(new Set(selectableCharacters(true).map(c=>c.name)).size,selectableCharacters(true).length,"Namen sind eindeutig");

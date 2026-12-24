@@ -32,11 +32,11 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
   const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
   // The test owner is an admin: the drafts include The Hot Mili (developers do not see her, see below).
-  await expect(picks).toHaveCount(20);
+  await expect(picks).toHaveCount(13);
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
   await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
   await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["TheGoldenSchmidt (neu)", "Wikinger Max (neu)", "Krösus", "Lil Schmidt (Claude)", "Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)", "The Hot Mili"]);
-  await expect(page.getByRole("group", { name: "Basismenschen" }).getByRole("button")).toHaveCount(6);
+  await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "MC Goldie" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", {name: "TheGoldenSchmidt", exact: true}).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_sonnenschmied");
@@ -104,8 +104,8 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await page.getByRole("button", { name: "Blau" }).tap();
   await expect(page.getByRole("button", { name: "Blau" })).toHaveAttribute("aria-pressed", "true");
   await expect(stage).toHaveAttribute("data-character", "rig_lil_schmidt");
-  await page.getByRole("button", { name: "Glubschi" }).tap();
-  await expect(stage).toHaveAttribute("data-character", "rig_glubschi");
+  await page.getByRole("button", { name: "Kiki Komet" }).tap();
+  await expect(stage).toHaveAttribute("data-character", "rig_kiki_komet");
   await expect(page.locator(".figure-facts")).toContainText("Eigener Entwurf");
   // Own model: only its own clips (from max_hornhelm.glb); a running state it lacks falls back to standing.
   await page.getByRole("button", { name: "Normales Tempo" }).tap();
@@ -267,7 +267,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   expect(blocked).toEqual([]);
   await page.getByRole("button", { name: /^Schlagen/ }).tap();
   await expect(stage).toHaveAttribute("data-shot", "punch");
-  await page.getByRole("button", { name: "Bolt" }).tap();
+  await page.getByRole("button", { name: "Malik" }).tap();
   await expect(styles).toHaveCount(0);
   await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_max");
@@ -733,7 +733,7 @@ test("Kampf-Pilot Stufe 6: Spezialangriffe von Golden Kombat gegen den geliehene
   await page.screenshot({ path: info.outputPath("pilot6-fontaene.png") });
   await button("Wikinger Max").tap();
   await button(/^Goldsturz/).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:airSlam rig_max:neu:goldDive rig_jonas:ziel");
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:airSlam rig_max:neu:goldDive rig_malik:ziel");
   await button(/^Vorstoß/).tap();
   await expect(stage).toHaveAttribute("data-figures", "rig_max:advance rig_max:neu:dashStep");
   await button("Note 5 von 5").tap();

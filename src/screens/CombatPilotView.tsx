@@ -14,7 +14,7 @@ import catalog5 from "../figures/combatPilot5.json";
 import catalog6 from "../figures/combatPilot6.json";
 import catalogMili from "../figures/combatPilotMili.json";
 import { combatFile, loadClips } from "../three/animationStyles";
-import { BASE_HUMANS, FORGE_FIGURES, LAB_FIGURES, isLabFigure, loadCharacterKit, type ClipSet, type FigureId } from "../three/riggedFigure";
+import { FORGE_FIGURES, LAB_FIGURES, isLabFigure, loadCharacterKit, type ClipSet, type FigureId } from "../three/riggedFigure";
 import { PLAYER_COLORS } from "../three/sceneKit";
 import type { Limb } from "../three/bodyContact";
 import type { PairSpec } from "../three/fatality";
@@ -110,7 +110,7 @@ function comboPlan(combo: Combo, entryOf: (id: string) => Entry, attacker: ClipS
   const plan = comboSequence(combo, entryOf, attacker.clips, target?.clips, COMBO_HOLD);
   const figures: PilotFigure[] = [{ id: figure, color: PLAYER_COLORS[0], clip: withFist(figure, bakeSequence(`${prefix}kombo:${combo.id}`, plan.steps, plan.length)) }];
   if (plan.reactions) {
-    const targetId = figure === "rig_jonas" ? "rig_malik" : "rig_jonas";
+    const targetId = figure === "rig_malik" ? "rig_kiki_komet" : "rig_malik";
     figures.push({ id: targetId, color: PLAYER_COLORS[1], z: TARGET_Z, facing: -1, clip: bakeSequence(`${prefix}ziel:${combo.id}`, plan.reactions, plan.length) });
   }
   const spacing = plan.reactions && plan.hits ? { attacker: 0, target: 1, hits: plan.hits } : undefined;
@@ -130,7 +130,7 @@ function readRatings(key: string): Record<string, Rating> {
 export function CombatPilotView({ onBack, initial, admin = false }: { onBack: () => void; initial?: FigureId; admin?: boolean }) {
   useBackStep(onBack);
   // Opened from a draft, the pilot starts with it (loaded already); her stage is part of the choice.
-  const [figure, setFigure] = useState<FigureId>(() => [...FIGURES, ...DRAFTS, ...(admin ? [MILI] : [])].find(f => f === initial) ?? "rig_jonas");
+  const [figure, setFigure] = useState<FigureId>(() => [...FIGURES, ...DRAFTS, ...(admin ? [MILI] : [])].find(f => f === initial) ?? "rig_malik");
   const [rival, setRival] = useState<FigureId>("rig_malik");
   // Drafts load on first pick (not precached); until then the previous figure stays.
   const [draft, setDraft] = useState<{ id: FigureId; failed: boolean }>();
@@ -175,13 +175,13 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
   const entry = useVariant ? selected : pilot;
   const labels = codex ? { neu: "Codex", alt: "Pilot", beide: "Beide" } : { neu: "Neu", alt: "Bisher", beide: "Beide" };
   // Only combinations need the full pilot alongside the separate alternatives (support clips).
-  const baseFile = pilotFile(figure, tier)!, kitPilot = pilotFile("rig_jonas", tier)!;
+  const baseFile = pilotFile(figure, tier)!, kitPilot = pilotFile("rig_malik", tier)!;
   const newFile = useVariant ? codexFile(baseFile) : baseFile, oldFile = codex ? baseFile : entry?.oldStage ? pilotFile(figure, entry.oldStage)! : combatFile(figure)!;
   const rivalFile = pilotFile(rival, tier)!;
   // The Hot Mili plays with her fire; some of her attacks have an opponent who answers them.
   const fire = !combo && !pair && tier === MILI_TIER ? miliScene(entry?.id) : undefined, opponent = target && fire?.foe ? rivalFile : undefined;
   // The specials of Golden Kombat play with their effects and an opponent who answers them.
-  const special = !combo && !pair && tier === 6 ? specialScene(entry?.id) : undefined, foeFile = special ? pilotFile("rig_jonas", special.foe?.tier ?? 5)! : undefined;
+  const special = !combo && !pair && tier === 6 ? specialScene(entry?.id) : undefined, foeFile = special ? pilotFile("rig_malik", special.foe?.tier ?? 5)! : undefined;
   const comboFiles = [...new Set([baseFile, ...(target ? [kitPilot] : [])])];
   const files = combo ? [...comboFiles, ...(useVariant ? comboFiles.map(codexFile) : [])]
     : pair ? [...new Set([baseFile, rivalFile])] : [newFile, ...(shown === "beide" || (!codex && shown === "alt") ? [oldFile] : []), ...(foeFile ? [foeFile] : []), ...(opponent ? [opponent] : [])];
@@ -248,7 +248,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
       const idle = fresh.clips.find(c => c.name === "fightIdle")!, back = special.lands === undefined ? d : special.lands + .06, length = special.length, path = special.way && framesOf(special.way, length), pane = shown === "beide" ? 1 : 0;
       const act = bakeSequence(clip.name, [{ clip, start: 0, from: 0, blend: 0 }, { clip: withFist(figure, idle), start: back, from: 0, loop: true, blend: .22 }], length);
       if (shown !== "neu") figures.push({ id: figure, color: PLAYER_COLORS[0], clip: old!, rate: phaseSync && shown === "beide" ? o / d : 1, pane: 0, path, hidden: special.hidden });
-      if (shown !== "alt") figures.push({ id: figure, color: PLAYER_COLORS[0], clip: act, pane, path, hidden: special.hidden }, ...(target ? specialFoe(special, sets[foeFile!].clips, figure === "rig_jonas" ? "rig_malik" : "rig_jonas", PLAYER_COLORS[1], pane) : []));
+      if (shown !== "alt") figures.push({ id: figure, color: PLAYER_COLORS[0], clip: act, pane, path, hidden: special.hidden }, ...(target ? specialFoe(special, sets[foeFile!].clips, figure === "rig_malik" ? "rig_kiki_komet" : "rig_malik", PLAYER_COLORS[1], pane) : []));
       return { scene: { figures, length, loops: false, split: shown === "beide", center: (special.from + special.to) / 2, width: special.to - special.from, top: special.top,
         effects: shown === "alt" ? undefined : { special: { id: entry.id as SpecialId, scene: special, of: shown === "beide" ? 1 : 0, guard: sets[foeFile!].clips.find(c => c.name === "fightIdle") } } } as PilotScene, duration: length, oldDuration: o, clip };
     }
@@ -390,7 +390,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
       <div className="figure-strip" role="group" aria-label="Figur wählen">
         {[{ name: "Entwürfe", ids: admin ? [...DRAFTS, MILI] : DRAFTS }, { name: "Kit-Skelett", ids: FIGURES.filter(id => combatFile(id) !== "combat.max.glb") }, { name: "Max-Skelett", ids: FIGURES.filter(id => combatFile(id) === "combat.max.glb") }].map(group =>
           <div key={group.name} className="figure-strip__group" role="group" aria-label={group.name}>
-            {[...group.ids].sort((a, b) => Number((BASE_HUMANS as readonly FigureId[]).includes(a)) - Number((BASE_HUMANS as readonly FigureId[]).includes(b))).map(id =>
+            {group.ids.map(id =>
               <button key={id} className="figure-pick" aria-pressed={id === figure} onClick={() => pick(id, "figure")}>
                 <img src={portraitOf(id)} alt="" width="52" height="56" draggable={false}/><span>{nameOf(id)}</span>
               </button>)}

@@ -7,7 +7,7 @@ import { unityRollAction, unityRollBoard, unityRollState } from "../src/unityRol
 import { boardGame, settleMovement } from "./party-fixtures";
 
 // The Unity board for Roll It Up! only draws and sends decisions; the rules stay in shared/party.ts.
-const players = [{ id: "a", name: "Ada", characterId: "rig_amara" as const }, { id: "b", name: "Ben", bot: true }];
+const players = [{ id: "a", name: "Ada", characterId: "rig_malik" as const }, { id: "b", name: "Ben", bot: true }];
 const make = () => boardGame(players, { rounds: 5 }, true, 17, 100000, "roll-it-up");
 const extra = { serverNow: 100000, busy: false, connected: true, error: "", reduced: false };
 
@@ -42,7 +42,7 @@ assert.ok(plain(state), "Zustand ohne leere Werte");
 assert.equal(state.canAct, true);
 assert.equal(unityRollState(g, other, extra).canAct, false);
 assert.equal(state.players.length, 2);
-assert.equal(state.players.find(p => p.id === "a")!.characterId, "rig_amara");
+assert.equal(state.players.find(p => p.id === "a")!.characterId, "rig_malik");
 assert.equal(state.diceKey, "");
 assert.equal(state.moving, false);
 assert.ok(STATIONS.some(s => s.field === state.objectiveField), "Ziel ist die nächste fehlende Station");
@@ -110,7 +110,7 @@ console.log("Unity-Brücke Roll It Up! erfolgreich: Brett, Zustand, Bewegung, Ga
     assert.match(readFileSync(new URL(scenePath, root), "utf8"), /^%YAML/m);
   }
   for (const game of UNITY_GAME_CATALOG) assert.equal(isUnityGame(game.id), !("pendingBuild" in game), `${game.id}: Galerie folgt dem Build-Stand`);
-  assert.equal(unityGameUrl("sumo", "rig_lena", true), "/unity/spiele/index.html?spiel=sumo&figur=rig_lena&ruhig=1");
+  assert.equal(unityGameUrl("sumo", "rig_max", true), "/unity/spiele/index.html?spiel=sumo&figur=rig_max&ruhig=1");
   console.log(`Unity-Spielliste erfolgreich: ${ids.length} Quellszenen, ${UNITY_GAMES.length} Spiele in der Galerie`);
 }
 

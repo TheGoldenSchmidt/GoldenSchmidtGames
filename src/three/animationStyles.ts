@@ -65,7 +65,7 @@ export const MILI_PACK = "lab/mili.fight.glb";
  * (scripts/assets/build-broad-fight.mjs), so that no hand stands in the trunk.
  */
 export const BROAD_PACKS: Partial<Record<FigureId, string>> = {
-  rig_lil_schmidt: "lab/lil_schmidt.fight.glb", rig_mc_goldie: "lab/mc_goldie.fight.glb", rig_bolt: "lab/bolt.fight.glb", rig_glubschi: "lab/glubschi.fight.glb"
+  rig_lil_schmidt: "lab/lil_schmidt.fight.glb", rig_mc_goldie: "lab/mc_goldie.fight.glb"
 };
 /** The clips of a pack with the tracks of `own` in place of those of the same bone. */
 export function withTracks(clips: readonly AnimationClip[], own: readonly AnimationClip[]): AnimationClip[] {

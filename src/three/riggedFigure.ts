@@ -3,7 +3,7 @@ import * as T from "three";
 import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ADMIN_CHARACTERS, isAdminCharacter, isRiggedCharacter, RIGGED_CHARACTERS, type RiggedCharacterId } from "../../shared/characters";
+import { ADMIN_CHARACTERS, isAdminCharacter, isRiggedCharacter, RIGGED_CHARACTERS, savedCharacter, type RiggedCharacterId } from "../../shared/characters";
 import { Body as SolidBody, solveTrack, type SolvedTrack } from "./bodySolver";
 import { clothChains } from "./clothChains";
 import { clothing, clothSurface, type Garment } from "./garments";
@@ -51,7 +51,6 @@ interface Human {
   chain?: { letter: Letter; heavy?: boolean };
   accessories?: ("cap" | "shades" | "emblem" | "mask" | "beanie" | "sneakers")[];
 }
-interface Built { kind: "robot" | "monster" }
 /**
  * Own model with its own skeleton, clips and colour palette: public/models/<file>.glb and tex/<file>.png,
  * built from `source` (path in the repository). `skeleton` names the figure whose rig and clips it shares,
@@ -60,15 +59,10 @@ interface Built { kind: "robot" | "monster" }
  * takes the player colour.
  */
 interface Own { kind: "own"; file: string; source: string; by?: string; skeleton?: string; rig?: string; parts?: string; textured?: boolean; tint?: boolean }
-type Spec = Human | Built | Own;
+type Spec = Human | Own;
 
 export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
-  rig_jonas: { kind: "human", body: "m", skin: "light", hair: "simpleparted", hairColor: 0x6b4423 },
-  rig_amara: { kind: "human", body: "f", skin: "dark", hair: "buns", hairColor: 0x2b1d16 },
   rig_malik: { kind: "human", body: "m", skin: "dark", hair: "buzzed", beard: true, hairColor: 0x1f1714 },
-  rig_lena: { kind: "human", body: "f", skin: "light", hair: "long", hairColor: 0xe0b85c },
-  rig_erik: { kind: "human", body: "m", skin: "light", hair: "buzzed", beard: true, hairColor: 0xb4532a },
-  rig_zoe: { kind: "human", body: "f", skin: "dark", hair: "buzzedfemale", hairColor: 0xe07a24 },
   // Rapper: oversized hoodie in the player colour, wide dark jeans, sneakers, cap, shades, heavy gold chain with a big G.
   rig_mc_goldie: { kind: "human", body: "m", skin: "dark", hair: "buzzed", beard: true, hairColor: 0x1a1412,
     outfit: { shirt: 0x1d1f2b, shorts: 0x27335a, legs: 0x27335a, shoes: 0xfff9ed, flat: 1 },
@@ -80,8 +74,6 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
   rig_lil_schmidt: { kind: "human", body: "m", skin: "light", hair: "buzzed", beard: true, hairColor: 0x7a4a24,
     outfit: { shirt: 0xfff9ed, shorts: "player", legs: "player", shoes: 0xfff9ed, flat: 1 },
     wear: { hoodie: 0xece6da, trim: "player", pants: "player", stripe: 0xfff9ed }, chain: { letter: "£" }, accessories: ["beanie", "sneakers"] },
-  rig_bolt: { kind: "robot" },
-  rig_glubschi: { kind: "monster" },
   // Viking with horned helmet, purple jacket and belt bag on an own 21-bone rig (fixed colours).
   rig_max: { kind: "own", file: "max_hornhelm", source: "src/3DModels/Max Hornhelm/Max_Hornhelm.fbx", by: "Codex" },
   rig_sonnenschmied: { kind: "own", textured: true, file: "TheGoldenSchmidt_Sonnenschmied_Mobile", source: "scripts/assets/build-sonnenschmied.mjs", by: "Codex", rig: "Max-Rig mit zwei Tuch- und zwei Augenknochen", parts: "Körper und Kopf nach Quaternius (CC0)" }
@@ -89,7 +81,7 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
 /**
  * Design variants for comparison, shown in the developer gallery. Those in `ADMIN_CHARACTERS`
  * (shared/characters.ts) admins may choose in games, which load their files then; of the others
- * the games never load a file and show a base human instead.
+ * the games never load a file and show a stand-in instead.
  * Files in models/lab/, not precached.
  */
 export const LAB_FIGURES = [
@@ -155,10 +147,10 @@ export function ownLoopClip(id: FigureId, state: LoopState) {
 }
 export const ownShotClip = (id: FigureId, state: OneShot) =>
   ownShown(id).shots.includes(state) ? state : OWN_SHOTS[state];
-/** Players without a rigged choice get one of the six base humans by colour slot. */
-export const BASE_HUMANS: readonly RiggedCharacterId[] = ["rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe"];
-/** The rigged character a player shows: the chosen one, or a base human by slot. */
-export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => isRiggedCharacter(chosen) ? chosen : BASE_HUMANS[((slot % BASE_HUMANS.length) + BASE_HUMANS.length) % BASE_HUMANS.length];
+/** Players without a rigged choice get one of these by colour slot: all from the shared kit, so no scene has to load another file. */
+export const STAND_INS: readonly RiggedCharacterId[] = ["rig_malik", "rig_kiki_komet", "rig_lil_schmidt", "rig_mc_goldie"];
+/** The rigged character a player shows: the chosen one, or a stand-in by slot. */
+export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => { const id = savedCharacter(chosen); return isRiggedCharacter(id) ? id : STAND_INS[((slot % STAND_INS.length) + STAND_INS.length) % STAND_INS.length]; };
 /** The figure a game with skeletons shows: as `riggedIdFor`, plus the drafts admins may choose. */
 export const playedIdFor = (chosen: unknown, slot: number): FigureId => isAdminCharacter(chosen) ? chosen : riggedIdFor(chosen, slot);
 const HAIRS = ["simpleparted", "buns", "buzzed", "long", "buzzedfemale", "beard"] as const;
@@ -760,80 +752,6 @@ function buildHuman(kit: CharacterKit, spec: Human, player: number, materials: T
   return { model, pelvis: 1 };
 }
 
-/** Figures without a skin (`buildParts`): their bones as they stand in the rest pose, by model. */
-export const partSkeletons = new WeakMap<T.Object3D, T.Skeleton>();
-
-/** Own characters from primitives: every part is placed in the rest pose and follows one bone. */
-function buildParts(kit: CharacterKit, kind: Built["kind"], player: number, materials: T.Material[]) {
-  const model = kit.rig.clone(true), bone = (n: string) => model.getObjectByName(n)!;
-  // Proportions: shorter limbs by scaling the rest offsets (clips only rotate these bones).
-  const legs = kind === "robot" ? .72 : .52, arms = kind === "robot" ? .92 : .7;
-  model.updateMatrixWorld(true);
-  const hip = bone("thigh_l").getWorldPosition(new T.Vector3()).y, leg = bone("calf_l").position.length() + bone("foot_l").position.length();
-  for (const s of ["l", "r"]) { bone(`calf_${s}`).position.multiplyScalar(legs); bone(`foot_${s}`).position.multiplyScalar(legs); bone(`lowerarm_${s}`).position.multiplyScalar(arms); bone(`hand_${s}`).position.multiplyScalar(arms); }
-  // The hips come down with the legs; the clips' hip height is scaled by the same factor.
-  const pelvis = (hip - leg * (1 - legs)) / hip;
-  bone("pelvis").position.multiplyScalar(pelvis);
-  model.updateMatrixWorld(true);
-  const bones: T.Bone[] = []; model.traverse(o => { bones.push(o as T.Bone); });
-  partSkeletons.set(model, new T.Skeleton(bones));
-  const at = (n: string) => bone(n).getWorldPosition(new T.Vector3());
-  const add = (to: string, geometry: T.BufferGeometry, material: T.Material, place: (m: T.Mesh) => void) => attach(bone(to), geometry, material, place, materials);
-  const limb = (a: string, b: string, radius: number, material: T.Material) => limbPart(model, a, b, radius, material, materials);
-  const head = at("Head"), chest = at("spine_02"), hips = at("pelvis");
-  if (kind === "robot") {
-    // "Bolt": a friendly box robot – screen face, antenna, player-coloured panels.
-    const shell = std(0xdfe6ee, { roughness: .35, metalness: .35 }), dark = std(0x39425a, { roughness: .5, metalness: .4 }), accent = std(player, { roughness: .4 }), glow = new T.MeshBasicMaterial({ color: 0x57e4cb }), screen = std(0x141627, { roughness: .2 });
-    add("spine_02", new T.BoxGeometry(.46, .44, .3), shell, m => m.position.set(chest.x, chest.y + .04, chest.z));
-    add("spine_02", new T.BoxGeometry(.24, .16, .02), accent, m => m.position.set(chest.x, chest.y + .08, chest.z + .155));
-    for (const dx of [-.06, 0, .06]) add("spine_02", new T.SphereGeometry(.018, 8, 6), glow, m => m.position.set(chest.x + dx, chest.y - .08, chest.z + .155));
-    add("pelvis", new T.BoxGeometry(.34, .16, .24), dark, m => m.position.set(hips.x, hips.y + .02, hips.z + .03));
-    add("neck_01", new T.CylinderGeometry(.05, .05, .1, 10), dark, m => m.position.set(head.x, head.y - .02, head.z - .01));
-    add("Head", new T.BoxGeometry(.48, .38, .38), shell, m => m.position.set(head.x, head.y + .2, head.z));
-    add("Head", new T.BoxGeometry(.38, .24, .02), screen, m => m.position.set(head.x, head.y + .2, head.z + .195));
-    for (const side of [-1, 1]) {
-      add("Head", new T.BoxGeometry(.07, .1, .02), glow, m => m.position.set(head.x + side * .09, head.y + .22, head.z + .2));
-      add("Head", new T.CylinderGeometry(.06, .06, .05, 12), accent, m => { m.rotation.z = Math.PI / 2; m.position.set(head.x + side * .26, head.y + .2, head.z); });
-    }
-    add("Head", new T.BoxGeometry(.12, .02, .02), glow, m => m.position.set(head.x, head.y + .13, head.z + .2));
-    add("Head", new T.CylinderGeometry(.012, .012, .16, 6), dark, m => { m.userData.extra = true; m.position.set(head.x, head.y + .47, head.z); });
-    add("Head", new T.SphereGeometry(.045, 10, 8), accent, m => { m.userData.extra = true; m.position.set(head.x, head.y + .57, head.z); });
-    for (const s of ["l", "r"]) {
-      const sh = at(`upperarm_${s}`), hand = at(`hand_${s}`), foot = at(`foot_${s}`), toe = at(`ball_${s}`);
-      add(`upperarm_${s}`, new T.SphereGeometry(.1, 12, 10), accent, m => m.position.copy(sh));
-      limb(`upperarm_${s}`, `lowerarm_${s}`, .05, dark); limb(`lowerarm_${s}`, `hand_${s}`, .065, shell);
-      add(`hand_${s}`, new T.SphereGeometry(.085, 12, 10), dark, m => m.position.copy(hand).add(new T.Vector3(s === "l" ? .04 : -.04, 0, 0)));
-      limb(`thigh_${s}`, `calf_${s}`, .065, dark); limb(`calf_${s}`, `foot_${s}`, .085, shell);
-      add(`foot_${s}`, new T.BoxGeometry(.17, .1, .3), accent, m => m.position.set(foot.x, toe.y + .04, (foot.z + toe.z) / 2 + .03));
-    }
-  } else {
-    // "Glubschi": a round one-eyed monster in the player colour with horns, belly and big feet.
-    const fur = std(player, { roughness: .85 }), deep = std(new T.Color(player).multiplyScalar(.7).getHex(), { roughness: .85 }), belly = std(0xfff3d6, { roughness: .9 }), bone1 = std(0xfff9ed, { roughness: .5 }), ink = std(INK, { roughness: .3 }), eye = std(0xffffff, { roughness: .2 });
-    const centre = chest.clone().lerp(hips, .45);
-    add("spine_02", new T.SphereGeometry(.5, 24, 18), fur, m => { m.scale.set(.82, .86, .74); m.position.copy(centre); });
-    add("spine_02", new T.SphereGeometry(.5, 20, 14), belly, m => { m.scale.set(.56, .58, .3); m.position.set(centre.x, centre.y - .06, centre.z + .26); });
-    add("pelvis", new T.ConeGeometry(.09, .34, 10), deep, m => { m.rotation.x = -Math.PI / 2 - .5; m.position.set(hips.x, hips.y - .02, hips.z - .36); });
-    add("Head", new T.SphereGeometry(.36, 24, 18), fur, m => { m.scale.set(1, .92, .95); m.position.set(head.x, head.y + .12, head.z); });
-    add("Head", new T.SphereGeometry(.17, 20, 16), eye, m => m.position.set(head.x, head.y + .17, head.z + .26));
-    add("Head", new T.SphereGeometry(.08, 14, 12), ink, m => m.position.set(head.x, head.y + .17, head.z + .385));
-    add("Head", new T.SphereGeometry(.025, 8, 6), eye, m => m.position.set(head.x + .03, head.y + .2, head.z + .455));
-    add("Head", new T.SphereGeometry(.12, 16, 10), ink, m => { m.scale.set(1.3, .34, .5); m.position.set(head.x, head.y - .07, head.z + .31); });
-    for (const side of [-1, 1]) {
-      add("Head", new T.ConeGeometry(.035, .07, 6), bone1, m => { m.rotation.x = Math.PI; m.position.set(head.x + side * .07, head.y - .075, head.z + .355); });
-      add("Head", new T.ConeGeometry(.06, .2, 10), bone1, m => { m.userData.extra = true; m.rotation.z = -side * .45; m.position.set(head.x + side * .2, head.y + .45, head.z); });
-    }
-    for (const s of ["l", "r"]) {
-      const hand = at(`hand_${s}`), foot = at(`foot_${s}`), toe = at(`ball_${s}`);
-      limb(`upperarm_${s}`, `lowerarm_${s}`, .075, fur); limb(`lowerarm_${s}`, `hand_${s}`, .07, fur);
-      add(`hand_${s}`, new T.SphereGeometry(.105, 14, 12), deep, m => m.position.copy(hand).add(new T.Vector3(s === "l" ? .05 : -.05, 0, 0)));
-      limb(`thigh_${s}`, `calf_${s}`, .11, fur); limb(`calf_${s}`, `foot_${s}`, .1, fur);
-      add(`foot_${s}`, new T.SphereGeometry(.15, 14, 10), deep, m => { m.scale.set(.9, .5, 1.5); m.position.set(foot.x, toe.y + .05, (foot.z + toe.z) / 2 + .05); });
-      for (const dx of [-.07, 0, .07]) add(`foot_${s}`, new T.ConeGeometry(.022, .06, 6), bone1, m => { m.rotation.x = Math.PI / 2; m.position.set(foot.x + dx, toe.y + .04, toe.z + .17); });
-    }
-  }
-  return { model, pelvis };
-}
-
 /** Own model: a copy of the loaded scene with the shared palette materials (fixed colours), or the file's own ones (`textured`, with a material `tint` in the player colour); `face` sets its expression. */
 function buildOwn(own: OwnModel, spec: Own, color: number, materials: T.Material[]) {
   const model = cloneSkinned(own.scene) as T.Object3D;
@@ -912,16 +830,16 @@ function clipsFor(kit: CharacterKit, pelvis: number) {
 /**
  * A player's character, `height` world units tall, facing +Z. `chosen` is the
  * selected character (rigged ids, or a design variant whose file was loaded: the gallery, an admin's choice;
- * others fall back to a base human by slot);
+ * others fall back to a stand-in by slot);
  * `color` is the player colour for clothing and accents. `style` replaces an own model's clips
  * (with `withStand` added); its size still follows the model's own standing pose.
  */
 export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number, style?: ClipSet): RiggedFigure & { preview(clip: T.AnimationClip): void } {
   let id: FigureId = isLabFigure(chosen) ? chosen : riggedIdFor(chosen, slot), spec = FIGURE_SPECS[id];
-  // An own model that was not loaded (scenes preload the chosen characters) shows a base human instead.
+  // An own model that was not loaded (scenes preload the chosen characters) shows a stand-in instead.
   if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = FIGURE_SPECS[id]; }
   const group = new T.Group(), materials: T.Material[] = [], textures: T.Texture[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
-  const { model, pelvis } = own ? buildOwn(own, spec as Own, color, materials) : spec.kind === "human" ? buildHuman(kit, spec as Human, color, materials) : buildParts(kit, (spec as Built).kind, color, materials);
+  const { model, pelvis } = own ? buildOwn(own, spec as Own, color, materials) : buildHuman(kit, spec as Human, color, materials);
   mergeStatic(model);
   group.add(model); group.userData.characterId = id;
   // Own models with looks start with the first of each.

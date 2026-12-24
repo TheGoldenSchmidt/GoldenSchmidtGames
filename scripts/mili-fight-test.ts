@@ -30,7 +30,7 @@ const first = (m?: Mark | Mark[]) => Array.isArray(m) ? m[0] : m;
 export async function checkMiliFight() {
   assert.equal(combatFile("lab_mili"), undefined); assert.equal(pilotFile("lab_mili", 7), MILI_PACK);
   // Her opponents have a pack of their own, on either shared skeleton.
-  assert.equal(pilotFile("rig_jonas", 7), "lab/mili-foe.kit.glb"); assert.equal(pilotFile("rig_sonnenschmied", 7), "lab/mili-foe.max.glb");
+  assert.equal(pilotFile("rig_malik", 7), "lab/mili-foe.kit.glb"); assert.equal(pilotFile("rig_sonnenschmied", 7), "lab/mili-foe.max.glb");
   await access(new URL("../scripts/assets/build-mili-fight.mjs", import.meta.url));
   assert.deepEqual(ENTRIES.map(e => e.id), OWN);
   checkMarks(ENTRIES as never, catalog.categories);

@@ -2,7 +2,7 @@
  * No body stands in itself or in the other one: every pilot clip on figures of every build, the fatality on several
  * pairs, measured on the real triangles (body-overlap.ts) after the solver (src/three/bodySolver.ts, pairFit.ts).
  * PILOT_DEBUG=1 prints the worst places; `npx tsx scripts/combat-solid-test.ts rig_max` checks one figure,
- * `… rig_max:rig_jonas` one pair, `… rig_max+rig_jonas` the throws of stage 5, `… lab_mili@` the pack the games
+ * `… rig_max:rig_malik` one pair, `… rig_max+rig_malik` the throws of stage 5, `… lab_mili@` the pack the games
  * play on that figure, as it is: without the solver, its corrections are baked in (scripts/assets/solid-clips.ts). party-characters-test runs all of it with test:rules.
  */
 import assert from "node:assert/strict";
@@ -28,12 +28,12 @@ import { MeasuredBody, pairOverlap, selfOverlap } from "./body-overlap";
 import { nodeClip, nodeFigure } from "./figure-kit";
 
 /** Slim, small, wide, caped, and the drafts with armour and cloak. */
-const FIGURES = ["rig_jonas", "rig_kiki_komet", "rig_max", "rig_sonnenschmied", "lab_schmidt_forge", "lab_kroesus"];
-const PAIRS = ["lab_schmidt_forge:lab_kroesus", "rig_jonas:rig_max", "rig_max:rig_jonas", "rig_sonnenschmied:rig_kiki_komet", "lab_kroesus:lab_lil_forge", "rig_max:rig_mc_goldie", "rig_jonas:rig_glubschi"];
+const FIGURES = ["rig_malik", "rig_kiki_komet", "rig_max", "rig_sonnenschmied", "lab_schmidt_forge", "lab_kroesus"];
+const PAIRS = ["lab_schmidt_forge:lab_kroesus", "rig_malik:rig_max", "rig_max:rig_malik", "rig_sonnenschmied:rig_kiki_komet", "lab_kroesus:lab_lil_forge", "rig_max:rig_mc_goldie", "rig_malik:rig_lil_schmidt"];
 /** Thrower and thrown: the figures of the games' throws, broad on broad, small on tall. */
-const GRIPS = ["lab_schmidt_forge+lab_kroesus", "rig_sonnenschmied+rig_max", "rig_kiki_komet+rig_jonas"];
+const GRIPS = ["lab_schmidt_forge+lab_kroesus", "rig_sonnenschmied+rig_max", "rig_kiki_komet+rig_malik"];
 /** The figures the baked game packs are made for (build-fight-anims.mjs, build-mili-fight.mjs, build-broad-fight.mjs). */
-const PACKS = ["rig_jonas@", "rig_max@", "lab_schmidt_forge@", "lab_max_forge@", "lab_kroesus@", "lab_mili@", ...Object.keys(BROAD_PACKS).map(id => `${id}@`)];
+const PACKS = ["rig_malik@", "rig_max@", "lab_schmidt_forge@", "lab_max_forge@", "lab_kroesus@", "lab_mili@", ...Object.keys(BROAD_PACKS).map(id => `${id}@`)];
 /** Skin may touch skin: this deep (m) counts as touching, `DEEPEST` never happens, `SHARE` of the frames may lie between. */
 const TOUCH = .012, DEEPEST = .035, SHARE = .03;
 /** A hand moves by the solver at most this much further per half frame (m) than the clip moves it. */

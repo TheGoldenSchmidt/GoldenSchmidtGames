@@ -40,7 +40,7 @@ test("Animierte Figuren stehen in der Auswahl: Porträtkarten, Vorschau auf der 
   await page.getByRole("button",{name:"Neuen Raum erstellen"}).click();
   const summary=page.locator(".room summary").filter({hasText:"Deine Spielfigur"});
   const grid=page.getByRole("group",{name:"Deine Spielfigur",exact:true});
-  for(const [name,id] of [["Bolt","rig_bolt"],["MC Goldie","rig_mc_goldie"],["Lil Schmidt","rig_lil_schmidt"],["Wikinger Max","rig_max"],["TheGoldenSchmidt","rig_sonnenschmied"],["Morty Smith","alpha_morty_smith"]] as const){
+  for(const [name,id] of [["Kiki Komet","rig_kiki_komet"],["MC Goldie","rig_mc_goldie"],["Lil Schmidt","rig_lil_schmidt"],["Wikinger Max","rig_max"],["TheGoldenSchmidt","rig_sonnenschmied"],["Morty Smith","alpha_morty_smith"]] as const){
     await selectEntryCharacter(page,name);
     await expect(summary).toContainText(name);
     await summary.click();
@@ -59,7 +59,7 @@ test("Animierte und klassische Figuren gemischt: Insel und klassische Arena zeig
   test.skip(info.project.name==="desktop","Inselparty ist nur für Smartphones vorgesehen.");
   test.setTimeout(90000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));await page.emulateMedia({reducedMotion:"reduce"});
-  const characters:CharacterId[]=["rig_mc_goldie","rig_lil_schmidt","rig_kiki_komet","rig_bolt","rig_glubschi","alpha_morty_smith"];
+  const characters:CharacterId[]=["rig_mc_goldie","rig_lil_schmidt","rig_kiki_komet","rig_malik","rig_max","alpha_morty_smith"];
   const session=await onlineSession(page,false,characters);
   try{
     const world=page.locator(".party-world");await expect(world).toHaveAttribute("data-webgl","ready",{timeout:20000});

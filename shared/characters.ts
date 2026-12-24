@@ -19,17 +19,10 @@ export const CLASSIC_CHARACTERS = [
  * Wikinger Max); Aussehen in src/three/riggedFigure.ts. Langfristig lösen sie die klassischen Figuren ab.
  */
 export const RIGGED_CHARACTERS = [
-  {id:"rig_jonas",name:"Jonas",color:"#b98a5e"},
-  {id:"rig_amara",name:"Amara",color:"#7a4b33"},
   {id:"rig_malik",name:"Malik",color:"#5f3d2c"},
-  {id:"rig_lena",name:"Lena",color:"#e0b85c"},
-  {id:"rig_erik",name:"Erik",color:"#b4532a"},
-  {id:"rig_zoe",name:"Zoe",color:"#e07a24"},
   {id:"rig_mc_goldie",name:"MC Goldie",color:"#ffd34d"},
   {id:"rig_lil_schmidt",name:"Lil Schmidt",color:"#8a7dff"},
   {id:"rig_kiki_komet",name:"Kiki Komet",color:"#ff86c8"},
-  {id:"rig_bolt",name:"Bolt",color:"#9fb3c8"},
-  {id:"rig_glubschi",name:"Glubschi",color:"#57e4cb"},
   {id:"rig_max",name:"Wikinger Max",color:"#a98ae3"},
   {id:"rig_sonnenschmied",name:"TheGoldenSchmidt",color:"#c99a51"}
 ] as const;
@@ -58,8 +51,10 @@ export const selectableCharacters=(admin:boolean)=>admin?[...CHARACTERS,...ADMIN
 /** Darf diese Person die Figur wählen (Admin-Entwürfe nur Admins)? */
 export const isSelectableCharacter=(id:unknown,admin:boolean):id is CharacterId=>isCharacterId(id)&&(admin||!isAdminCharacter(id));
 export const characterEntry=(id:unknown)=>[...CHARACTERS,...ADMIN_CHARACTERS].find(c=>c.id===id);
-/** Eine gespeicherte Wahl, soweit es die Figur noch gibt; `lab_mili_codex` (frühere zweite Fassung) wird zu The Hot Mili. */
-export const savedCharacter=(id:unknown):CharacterId|undefined=>isCharacterId(id)?id:id==="lab_mili_codex"?"lab_mili":undefined;
+/** Entfernte Figuren und wer eine gespeicherte Wahl (Konto, laufender Raum) übernimmt. */
+const REPLACED:Readonly<Record<string,CharacterId>>={lab_mili_codex:"lab_mili",rig_jonas:"rig_malik",rig_erik:"rig_malik",rig_amara:"rig_kiki_komet",rig_lena:"rig_kiki_komet",rig_zoe:"rig_kiki_komet",rig_bolt:"rig_max",rig_glubschi:"rig_max"};
+/** Eine gespeicherte Wahl, soweit es die Figur noch gibt, sonst ihre Nachfolge (`REPLACED`). */
+export const savedCharacter=(id:unknown):CharacterId|undefined=>isCharacterId(id)?id:typeof id==="string"&&Object.hasOwn(REPLACED,id)?REPLACED[id]:undefined;
 export const characterId=(id:unknown,index=0):CharacterId=>savedCharacter(id)??CHARACTERS[index%CHARACTERS.length].id;
 export const characterName=(id:unknown)=>characterEntry(id)?.name??"Figur wählen";
 export const characterPortrait=(id:CharacterId)=>isAdminCharacter(id)?`/characters/lab/${id}.png`:`/characters/${id}.png`;

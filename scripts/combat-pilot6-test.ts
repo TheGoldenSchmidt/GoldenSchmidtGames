@@ -80,7 +80,7 @@ export async function checkCombatPilot6() {
   assert.deepEqual([...new Set((Object.keys(RIGGED_SPECS) as FigureId[]).map(id => pilotFile(id, 6)!))].sort(), ["lab/combat-pilot6.kit.glb", "lab/combat-pilot6.max.glb"]);
 
   for (const rig of [
-    { file: "lab/combat-pilot6.kit.glb", models: ["anims.glb", "body_m.glb", "body_f.glb"], figure: "rig_jonas" as FigureId, bones: { lead: "hand_l", rear: "hand_r", leadFoot: "foot_l", rearFoot: "foot_r", head: "Head", hips: "pelvis" } },
+    { file: "lab/combat-pilot6.kit.glb", models: ["anims.glb", "body_m.glb", "body_f.glb"], figure: "rig_malik" as FigureId, bones: { lead: "hand_l", rear: "hand_r", leadFoot: "foot_l", rearFoot: "foot_r", head: "Head", hips: "pelvis" } },
     { file: "lab/combat-pilot6.max.glb", models: ["max_hornhelm.glb", "TheGoldenSchmidt_Sonnenschmied_Mobile.glb", "lab/schmidt_forge.glb", "lab/wikinger_forge.glb", "lab/kroesus.glb"], figure: "rig_max" as FigureId, bones: { lead: "HandL", rear: "HandR", leadFoot: "FootL", rearFoot: "FootR", head: "Head", hips: "Hips" } }
   ]) {
     const pack = await glb(rig.file);

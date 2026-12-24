@@ -3,7 +3,7 @@ import { RIGGED_CHARACTERS, characterPortrait, isAdminCharacter } from "../../sh
 import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { RIGGED_LOOPS, RIGGED_SHOTS, animationName } from "../figures/riggedAnimations";
-import { ADMIN_ONLY, BASE_HUMANS, FIGURE_SPECS, LAB_FIGURES, ownLoopClip, ownShotClip, ownShown, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LookChoice, type LoopState, type OneShot } from "../three/riggedFigure";
+import { ADMIN_ONLY, FIGURE_SPECS, LAB_FIGURES, ownLoopClip, ownShotClip, ownShown, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LookChoice, type LoopState, type OneShot } from "../three/riggedFigure";
 import combatGroups from "../figures/combatAnimations.json";
 import { combatFile, loadClips, loadAnimationStyle, stylesOf, type AnimationStyle } from "../three/animationStyles";
 import { PLAYER_COLORS } from "../three/sceneKit";
@@ -11,11 +11,10 @@ import { ZOOM_MAX, clipDurations, createFigureGallery, figureLooks, type FigureS
 import "../styles/figureGallery.css";
 import { CombatPilotView } from "./CombatPilotView";
 
-/** Designed figures first (MC Goldie, Lil Schmidt, …), then design variants (`ADMIN_ONLY` for admins only, who may also choose them in games), then the six base humans. */
+/** Designed figures first (MC Goldie, Lil Schmidt, …), then design variants (`ADMIN_ONLY` for admins only, who may also choose them in games). */
 const GROUPS: { name: string; ids: FigureId[] }[] = [
-  { name: "Eigene Figuren", ids: RIGGED_CHARACTERS.map(c => c.id).filter(id => !BASE_HUMANS.includes(id)) },
-  { name: "Entwürfe", ids: LAB_FIGURES.map(f => f.id) },
-  { name: "Basismenschen", ids: [...BASE_HUMANS] }
+  { name: "Eigene Figuren", ids: RIGGED_CHARACTERS.map(c => c.id) },
+  { name: "Entwürfe", ids: LAB_FIGURES.map(f => f.id) }
 ];
 const COLOR_NAMES = ["Rot", "Blau", "Grün", "Lila", "Orange", "Gelb"];
 const SPEEDS = [{ value: 1, text: "1×", label: "Normales Tempo" }, { value: .5, text: "½×", label: "Halbes Tempo" }, { value: .25, text: "¼×", label: "Viertel Tempo" }];
@@ -52,7 +51,6 @@ function construction(id: FigureId): [string, string][] {
     ["Herkunft", `Eigener Entwurf${spec.by ? ` von ${spec.by}` : ""}${spec.parts ? `; ${spec.parts}` : ""}. Quelle ${spec.source}`],
     ...(isLabFigure(id) ? [["Verwendung", isAdminCharacter(id) ? `${ADMIN_ONLY.includes(id) ? "Nur für Admins: in dieser Galerie" : "In dieser Galerie, für Admins"} und in der Figurenwahl der Spiele, auch in Unity` : "Nur in dieser Galerie, im Spiel nicht wählbar"] as [string, string]] : [])
   ];
-  if (spec.kind !== "human") return [["Grundlage", `${spec.kind === "robot" ? "Roboter" : "Monster"} aus Grundformen, jedes Teil folgt einem Knochen`], ["Herkunft", "Eigener Entwurf"]];
   const clothes = [spec.wear?.hoodie !== undefined && "Oversize-Hoodie", spec.wear?.pants !== undefined && "weite Hose", spec.wear ? "" : spec.outfit ? "aufgemalte Kleidung" : "Unterwäsche in Spielerfarbe"].filter(Boolean);
   const extras = [spec.chain && `${spec.chain.heavy ? "schwere" : "feine"} Goldkette mit ${spec.chain.letter}`, ...(spec.accessories ?? []).map(a => EXTRAS[a])].filter(Boolean);
   return [

@@ -11,7 +11,7 @@ import { boardGame } from "./party-fixtures";
  * npx tsx scripts/unity-roll-demo-grinder.ts
  */
 const now = 100000, extra = { serverNow: now, busy: false, connected: true, error: "", reduced: false };
-const players = [{ id: "me", name: "Max", characterId: "rig_jonas" as const }, { id: "b1", name: "Ada", bot: true }, { id: "b2", name: "Ben", bot: true }];
+const players = [{ id: "me", name: "Max", characterId: "rig_malik" as const }, { id: "b1", name: "Ada", bot: true }, { id: "b2", name: "Ben", bot: true }];
 const fresh = () => {
   const g = boardGame(players, { rounds: 8, board: "grinder" }, true, 23, now, "roll-it-up");
   g.order = players.map(p => p.id); g.turn = 0; g.phase = "turn";

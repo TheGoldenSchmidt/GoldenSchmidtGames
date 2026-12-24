@@ -76,8 +76,8 @@ function goldStatue(stage: Stage): Part[] {
   const all = new T.Group(); all.position.set(0, 0, z); object.add(all);
   const solid = (shape: T.BufferGeometry, look: T.Material, x: number, y: number, d: number) => { const m = new T.Mesh(own.keep(shape), look); m.position.set(x, y, d); m.castShadow = true; all.add(m); return m; };
   solid(new T.CylinderGeometry(.40, .46, .10, 8), deep, 0, .05, 0); solid(new T.CylinderGeometry(.33, .37, .10, 8), metal, 0, .15, 0);
-  // The guardian is one of the base humans in the guard of the Garde, cast in gold.
-  const man = riggedFigure(characterKit(), "rig_jonas", 0, GOLD, 1.55);
+  // The guardian is a base human in the guard of the Garde, cast in gold.
+  const man = riggedFigure(characterKit(), "rig_malik", 0, GOLD, 1.55);
   if (stage.guard) man.preview(stage.guard); man.pose(0, 0); man.group.position.y = .20;
   man.group.traverse(o => { const mesh = o as T.Mesh; if (mesh.isMesh) { mesh.castShadow = true; mesh.material = Array.isArray(mesh.material) ? mesh.material.map(() => metal) : metal; } });
   all.add(man.group); own.keep(man);
