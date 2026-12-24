@@ -18,7 +18,8 @@ const editor = process.env.UNITY_EDITOR || [
 function requireFile(file) {
   if (!existsSync(file) || !statSync(file).isFile() || !statSync(file).size) throw Error("Fehlt oder leer: " + file);
 }
-for (const path of ["Scenes/ConsoleStart.unity", "Scenes/GoldenKombat.unity", "Models/max_fight.glb",
+for (const path of ["Scenes/ConsoleStart.unity", "Scenes/GoldenKombat.unity",
+  "Scenes/KartAdventure.unity", "Scenes/TrickyTracks.unity", "Models/max_fight.glb",
   "Models/max_hornhelm.glb", "Models/TheGoldenSchmidt_Sonnenschmied_Mobile.glb",
   ...["rig_max", "rig_sonnenschmied"].flatMap(id => ["Resources/GSG/Figures/" + id + ".prefab", "Figures/Figur_" + id + ".controller"])])
   for (const suffix of ["", ".meta"]) requireFile(join(project, "Assets/GSG", path + suffix));
@@ -55,7 +56,8 @@ if (!report.startsWith(version + " " + target + " Succeeded ") || !(Number(repor
 if (web) requireFile(join(out, "WebCheck/index.html"));
 else {
   const player = join(out, "Player");
-  for (const file of ["GSGConsole.exe", "UnityPlayer.dll", "GSGConsole_Data/globalgamemanagers", "GSGConsole_Data/level0", "GSGConsole_Data/level1"])
+  for (const file of ["GSGConsole.exe", "UnityPlayer.dll", "GSGConsole_Data/globalgamemanagers", "GSGConsole_Data/level0", "GSGConsole_Data/level1",
+    "GSGConsole_Data/level2", "GSGConsole_Data/level3"])
     requireFile(join(player, file));
   run("powershell.exe", ["-NoProfile", "-File", resolve("scripts/console-package.ps1"), "-Player", player]);
 }

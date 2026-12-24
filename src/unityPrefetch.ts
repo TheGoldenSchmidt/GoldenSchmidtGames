@@ -10,7 +10,7 @@ const cached = new Promise<void>(resolve => { markDone = resolve; });
 
 /**
  * Warms the browser cache with the shared Unity build while the party is on the board, so the first
- * Unity minigame only has to start the engine instead of downloading ≈ 13 MB during the intro (where
+ * Unity minigame only has to start the engine instead of downloading ≈ 17 MB during the intro (where
  * the whole room waits for the slowest phone). The build files are immutable (content hashes, one-year
  * cache), the Unity loader then reads them from the HTTP cache. Runs once per page, one file at a time
  * with low priority while the browser is idle; skipped with data saver or without a connection.

@@ -1,4 +1,6 @@
-# GSG Console Edition 0.1 · Golden Kombat
+# GSG Console Edition 0.1
+
+Drei spielbare Spiele: Golden Kombat, Kart Adventure und Tricky Tracks. Die Rennspiele beschreibt der [Rennspiel-Plan](rennspiele-plan.md); Arbeitsplan und Abnahme unten gelten für Golden Kombat, die Rennspiele stehen in einem [eigenen Abschnitt](#rennspiele).
 
 ## Arbeitsplan und Abnahme
 
@@ -31,7 +33,7 @@ node scripts/unity-console-build.mjs --check
 node scripts/unity-console-build.mjs
 ```
 
-Die Vorprüfung kontrolliert Dateien, Editorversion und Windows-Modul. Erst der Build prüft Prefabs, Animator-Zustände, Materialien und Knochenpfade im Editor. Er verwendet nur `ConsoleStart` und `GoldenKombat`. Der Paketierungsschritt konvertiert die vorhandenen WebP-Grafiken ohne Änderung der Quellen in PNG für den lokalen Player. Die [Startanleitung](console-start.txt) liegt als `START.txt` im ZIP. Reduzierte Bewegung ist über das Startargument `-gsgReduced` verfügbar.
+Die Vorprüfung kontrolliert Dateien, Editorversion und Windows-Modul. Erst der Build prüft Prefabs, Animator-Zustände, Materialien und Knochenpfade im Editor. Er verwendet nur `ConsoleStart`, `GoldenKombat`, `KartAdventure` und `TrickyTracks`. Der Paketierungsschritt konvertiert die vorhandenen WebP-Grafiken ohne Änderung der Quellen in PNG für den lokalen Player. Die [Startanleitung](console-start.txt) liegt als `START.txt` im ZIP. Reduzierte Bewegung ist über das Startargument `-gsgReduced` verfügbar.
 
 ## Wiederholbare Prüfungen
 
@@ -64,8 +66,15 @@ Der entpackte Windows-Player hat jeweils sechs vollständige Duelle in 1920 × 1
 
 - **A1–A7 und A9** decken Gerätebindung, Richtungen beim Druck, Trigger, Sperren, Fraktionswahl, Timeout, beide Sieger, ungenutzte und erfolgreiche Abschlüsse, Neustart, Fokuswechsel und Rückkehr ab. Nach einem abgebrochenen Ausstieg bestätigt der zuletzt wieder beigetretene Platz die Fortsetzung.
 - **A8** prüft die gemeinsame Simulation über acht vollständige Partien und 86 Szenarien mit 9.262 Schritten. Der PlayMode-Test bestätigt lokalen Touch-Einstieg und Raumansicht. Der separate WebGL-Build mit 16 Szenen hat die Golden-Kombat-Prüfungen im Browserprofil `phone` bestanden.
-- **A10 und A11** prüfen unbekannte und doppelte IDs, fehlende Komponenten mit Dummys, das einzige Startziel `goldenkombat` und die unveränderten Namen. Insgesamt 51 erfolgreiche Prüfungen im separaten .NET-Test. Der Unity-Build kontrolliert zusätzlich die echten Assets.
+- **A10 und A11** prüfen unbekannte und doppelte IDs, fehlende Komponenten mit Dummys, die drei Startziele und die unveränderten Namen im separaten .NET-Test. Der Unity-Build kontrolliert zusätzlich die echten Assets.
+
+### Rennspiele
+
+- **Ablauf:** Beide beginnen mit der Streckenwahl: drei feste Strecken und eine Zufallsstrecke (Quadrat würfelt, Dreieck stellt die Nummer ein). Kart Adventure fragt danach nach „Allein gegen fünf Bots“ oder „Zu zweit“ (geteilter Bildschirm, vier Bots). Tricky Tracks startet direkt und fährt gegen die eigene Bestzeit. „Andere Strecke“ in Pause und Ergebnis behält Plätze und Modus. Menüs, Pause, Steuerungsseite, Ergebnis, Revanche und Rückweg nutzt der vorhandene Konsolenablauf (`ConsoleFlow`, `ConsoleView`); `ConsoleStart` reicht nur `RacePad`-Eingaben weiter.
+- **Figuren:** wie in Golden Kombat Wikinger Max und TheGoldenSchmidt, tauschbar vor dem Kart-Rennen. Allein fährt die nicht gewählte Figur als Bot mit.
+- **Geprüft:** Eingabe, Menüwege, Pause bei Verbindungsverlust und Neustart im .NET-Test. Im Editor bei 1920 × 1080 mit zwei virtuellen Gamepads: Menüs, Streckenwahl samt Zufallsstrecke, Einzelrennen, geteilter Bildschirm, Pause, Steuerung, Ergebnis, Revanche und „Andere Strecke“ sowie Fahrten in Tricky Tracks.
+- **Offen:** Der Windows-Player mit allen vier Szenen ist gebaut, aber noch nicht gestartet. `ConsoleCheck.cs` fährt darin nur Golden Kombat; Rennen von Hand prüfen.
 
 ### Offene Hardwaretests
 
-Für die manuelle Abnahme den PC bei getrenntem Internet am TV starten. USB und Bluetooth einzeln, dann zwei DualSense gleichzeitig prüfen. Beide Figurenbelegungen in beiden Modi spielen. Revanche, Fokuswechsel, Geräteverlust und Rückweg über fünf Partien beobachten. Bei 720p und 1080p Lesbarkeit, Randabstand, beide Abschlüsse und Eingabeverzögerung beurteilen. Für das Leistungsziel 60 FPS mindestens eine Minute mit Bewegung und Effekten messen und PC, GPU, Hz und Verbindungsart festhalten.
+Für die manuelle Abnahme den PC bei getrenntem Internet am TV starten. USB und Bluetooth einzeln, dann zwei DualSense gleichzeitig prüfen. Beide Figurenbelegungen in beiden Modi spielen. In den Rennspielen Lenkgefühl am Stick, analoge Trigger, Drift und die Bildrate im geteilten Bildschirm beurteilen. Revanche, Fokuswechsel, Geräteverlust und Rückweg über fünf Partien beobachten. Bei 720p und 1080p Lesbarkeit, Randabstand, beide Abschlüsse und Eingabeverzögerung beurteilen. Für das Leistungsziel 60 FPS mindestens eine Minute mit Bewegung und Effekten messen und PC, GPU, Hz und Verbindungsart festhalten.
