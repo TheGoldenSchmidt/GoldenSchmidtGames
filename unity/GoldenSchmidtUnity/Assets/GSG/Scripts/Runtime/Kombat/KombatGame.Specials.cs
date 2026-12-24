@@ -28,7 +28,9 @@ namespace GSG.Kombat
             public double hurt;
             public Vector3 from, to, foeAt;
             /// <summary>Place of the shot, and its age (s) when it was there.</summary>
-            public float x, y, flown;
+            public float x, y, flown, life = 9f;
+            /// <summary>Lists of flames made once, the blow whose limb burns, and whether that is a foot.</summary>
+            public List<Puff> fire, burst; public string act; public bool foot;
             public readonly Trail body = new(), limb = new(), other = new();
         }
 
@@ -74,7 +76,7 @@ namespace GSG.Kombat
 
         void BuildSpecials()
         {
-            brush = new EffectBrush("Effekte");
+            brush = new EffectBrush("Effekte"); flames = new PuffBrush("Flammen"); BuildFire();
             goldParts = new SolidBrush("Gold", Toon(Palette.SpellGold, 0f, .3f, Palette.KombatBronze * .35f));
             bronzeParts = new SolidBrush("Bronze", Toon(Color.Lerp(Palette.GoldDeep, Palette.KombatBronze, .6f), 0f, .3f));
             steelParts = new SolidBrush("Schattenstahl", Toon(Palette.SpellShadowMid, 0f, .5f, Palette.SpellVioletDeep * .10f));
@@ -140,20 +142,21 @@ namespace GSG.Kombat
         {
             "gTaler" => "goldCoin", "gSchild" => "goldShield", "gKonter" => "goldCounter", "gSturz" => "goldRise", "gDive" => "goldDive",
             "sKlinge" => "shadowBlade", "sKette" => "chainHook", "sRutsch" => "shadowSlide", "sSchritt" => "shadowStep", "sPort" => "portKick",
+            "fBall" => "fireBall", "fGift" => "gasThrow", "fSprung" => "fireLeap", "fPuls" => "firePulse", "fHaken" => "fireWheel", "fDive" => "fireDive", "fMeteor" => "fireMeteor", "fThrow" => "fireThrow",
             _ => KombatSim.IsStep(act) ? "step" : null
         };
         static string SpecialOfShot(string kind) => kind switch
         {
-            "taler" => "goldCoin", "bann" => "goldBind", "statue" => "goldStatue", "klinge" => "shadowBlade", "kette" => "chainHook", "fontaene" => "shadowGeyser", _ => null
+            "taler" => "goldCoin", "bann" => "goldBind", "statue" => "goldStatue", "klinge" => "shadowBlade", "kette" => "chainHook", "fontaene" => "shadowGeyser", "feuerball" => "fireBall", "gift" => "gasThrow", _ => null
         };
         /// <summary>Drawn here with an effect of its own: no general sparkle around the fighter, which the supers keep.</summary>
         static bool OwnLook(string act) => SpecialOfAct(act) != null || act is "gBann" or "gStatue" or "sFontaene";
         /// <summary>The move of a shot that is already seen in the hand before it leaves; else null.</summary>
-        static string WindUpOf(string id) => id switch { "goldCoin" => "gTaler", "shadowBlade" => "sKlinge", "chainHook" => "sKette", _ => null };
+        static string WindUpOf(string id) => id switch { "goldCoin" => "gTaler", "shadowBlade" => "sKlinge", "chainHook" => "sKette", "fireBall" => "fBall", "gasThrow" => "fGift", _ => null };
         /// <summary>A shot of the rules, which ends and hits on its own; the others are moves of the body.</summary>
-        static bool IsShot(string id) => id is "goldCoin" or "goldBind" or "goldStatue" or "shadowBlade" or "chainHook" or "shadowGeyser";
+        static bool IsShot(string id) => id is "goldCoin" or "goldBind" or "goldStatue" or "shadowBlade" or "chainHook" or "shadowGeyser" or "fireBall" or "gasThrow";
         /// <summary>A blow of the body that gets light of its own where it hits.</summary>
-        static bool Bursts(string act) => act is "gSturz" or "gDive" or "gKonter" or "sRutsch" or "sSchritt" or "sPort";
+        static bool Bursts(string act) => act is "gSturz" or "gDive" or "gKonter" or "sRutsch" or "sSchritt" or "sPort" or "fSprung" or "fHaken" or "fDive" or "fSuper";
 
         /// <summary>The attack that began at this time. A corrected snapshot may move the start by a step of the rules.</summary>
         Special Running(string id, int by, double at, double slack)
@@ -190,6 +193,7 @@ namespace GSG.Kombat
                 s.at = b.actAt; s.boost = b.boost;
                 if (WindUpOf(id) == null || double.IsNaN(s.cast)) s.live = true;
             }
+            TrackLimbs(now);
             foreach (var shot in sim.shots)
             {
                 int by = Seat(shot.owner);
@@ -203,7 +207,7 @@ namespace GSG.Kombat
                 }
                 if (windUp == null) s.at = shot.born;
                 if (double.IsNaN(s.cast)) s.face = shot.vx != 0 ? System.Math.Sign(shot.vx) : s.face;
-                s.boost = shot.boost;
+                s.boost = shot.boost; s.life = KombatSim.ShotOf(shot.kind, shot.boost).life is var life && life > 0 ? Sec(life) : 9f;
                 s.cast = shot.born; s.live = true; s.gone = double.NaN;
                 // Exactly where the shot is at the drawn moment, between two steps of the rules as well.
                 s.x = (float)(shot.x + shot.vx * (now - sim.time) / 1000); s.y = (float)shot.y; s.flown = Sec(now - shot.born); s.foeAt = new Vector3(s.x, s.y + .03f, 0f);
@@ -220,6 +224,17 @@ namespace GSG.Kombat
                 s.to = views[1 - s.by].root.position;
                 // The way is drawn, so the correction of an online snapshot must not add to it.
                 if (s.id == "chainHook") views[1 - s.by].offset.x = 0f;
+            }
+        }
+
+        /// <summary>Every blow of the Flammenteufel leaves flames behind.</summary>
+        void TrackLimbs(double now)
+        {
+            for (int i = 0; i < views.Count; i++)
+            {
+                var b = sim.players[i];
+                if (sim.gone[i] || b.Faction != "flammen" || KombatSim.IsUlti(b.act) || SpecialOfAct(b.act) != null || !KombatMotion.Strikes.TryGetValue(b.act, out var clips) || now - b.actAt > 250 || Running("limb", i, b.actAt, 200) != null) continue;
+                var s = Stage("limb", i, b.actAt); s.act = b.act; s.foot = clips[0].Contains("ick") || clips[0] == "sweep";
             }
         }
 
@@ -244,6 +259,7 @@ namespace GSG.Kombat
         void ClearSpecials()
         {
             specials.Clear();
+            EndUlti(); EndKiss();
             if (specialCraters != null) foreach (var c in specialCraters) c.Hide();
             foreach (var g in guardians) if (g != null) g.root.gameObject.SetActive(false);
         }
@@ -253,7 +269,8 @@ namespace GSG.Kombat
         {
             if (!specialsDue) return;
             specialsDue = false;
-            brush.Begin(cam);
+            brush.Begin(cam); flames.Begin(cam);
+            foreach (var f in fluids.Values) f.Begin();
             goldParts.Begin(); bronzeParts.Begin(); steelParts.Begin(); edgeParts.Begin();
             for (int i = 0; i < 2; i++) { craterOf[i] = null; if (guardians[i] != null) guardians[i].used = false; }
             foreach (var s in specials) s.broken = !DrawSpecial(s, specialNow);
@@ -263,7 +280,9 @@ namespace GSG.Kombat
                 if (craterOf[i] == null) specialCraters[i].Hide();
                 if (guardians[i] != null) guardians[i].root.gameObject.SetActive(guardians[i].used);
             }
-            brush.End();
+            DrawFogs(specialNow); LateUlti(); LateKiss(); DrawShieldFires();
+            brush.End(); flames.End();
+            foreach (var f in fluids.Values) f.End();
             goldParts.End(); bronzeParts.End(); steelParts.End(); edgeParts.End();
         }
         readonly Special[] craterOf = new Special[2];

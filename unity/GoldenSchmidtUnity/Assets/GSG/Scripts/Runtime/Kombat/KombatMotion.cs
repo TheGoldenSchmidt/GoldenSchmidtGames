@@ -7,7 +7,7 @@ namespace GSG.Kombat
     public sealed class KombatMotion
     {
         // A clip per contact. The simulation owns both the active windows and the recovery.
-        static readonly Dictionary<string, string[]> Strikes = new()
+        internal static readonly Dictionary<string, string[]> Strikes = new()
         {
             ["gS1"] = new[] { "punch" }, ["gS2"] = new[] { "cross" }, ["gK3"] = new[] { "kickFront" },
             ["gT1"] = new[] { "kickFront" }, ["gT2"] = new[] { "kickHigh" }, ["gS3"] = new[] { "uppercut" },
@@ -24,7 +24,7 @@ namespace GSG.Kombat
             ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "cross" }, ["sUlti"] = new[] { "cross", "hook", "kickHigh", "airPunch", "roundhouseKick", "sunPulse", "hammerFist" }, ["sPort"] = new[] { "portKick" },
             ["fS1"] = new[] { "punch" }, ["fS2"] = new[] { "cross" }, ["fS3"] = new[] { "uppercut" },
             ["fK2"] = new[] { "kickFront" }, ["fH3"] = new[] { "hook" }, ["fR4"] = new[] { "roundhouseKick" },
-            ["fT1"] = new[] { "kickFront" }, ["fFS"] = new[] { "cross" }, ["fFS2"] = new[] { "hammerFist" }, ["fFT"] = new[] { "kickHigh" },
+            ["fT1"] = new[] { "kickFront" }, ["fFS"] = new[] { "shoulder" }, ["fFS2"] = new[] { "hammerFist" }, ["fFT"] = new[] { "kickHigh" },
             ["fBS"] = new[] { "hook" }, ["fBT"] = new[] { "roundhouseKick" }, ["fDS"] = new[] { "uppercut" }, ["fDT"] = new[] { "sweep" },
             ["fJS"] = new[] { "airPunch" }, ["fJT"] = new[] { "jumpKick" }, ["fPuls"] = new[] { "sunPulse" }, ["fSprung"] = new[] { "cross" },
             ["fHaken"] = new[] { "uppercut" }, ["fDive"] = new[] { "goldDive" },
@@ -36,6 +36,16 @@ namespace GSG.Kombat
         {
             ["gBann"] = "goldBind", ["gStatue"] = "goldStatue", ["sKette"] = "chainHook", ["sFontaene"] = "shadowGeyser"
         };
+
+        /// <summary>
+        /// Clips only the figures of the Flammenteufel bring along (own fight file): state, where in the clip the blow, the
+        /// throw or the leap falls, and when in the move (ms). Without the clip the shared one of <see cref="Bind"/> plays.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, (string state, float peak, double at)> Own = new Dictionary<string, (string, float, double)>
+        {
+            ["fSprung"] = ("k_fireLeap", .52f, 430), ["fBall"] = ("k_fireBall", .389f, 240), ["fGift"] = ("k_gasThrow", .581f, 420)
+        };
+        public static float OwnPhase((string state, float peak, double at) own, double t, double ms) => t < own.at ? CombatClip.Between(0f, own.peak, t / own.at) : CombatClip.Between(own.peak, 1f, (t - own.at) / (ms - own.at));
 
         public string State;
         string hitSuffix;

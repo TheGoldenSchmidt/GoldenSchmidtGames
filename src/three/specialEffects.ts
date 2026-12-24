@@ -266,7 +266,7 @@ function steps(stage: Stage): Part[] {
 }
 
 /** The ultis come from the game: ultiStage.ts. */
-const MAKE: Record<Exclude<SpecialId, "sunAnvil" | "thousandBlades">, (stage: Stage) => Part[]> = { goldBind, goldStatue, goldDive, chainHook, shadowGeyser, portKick, dashStep: steps, backStep: steps,
+const MAKE: Record<Exclude<SpecialId, "sunAnvil" | "thousandBlades" | "hellEmbrace">, (stage: Stage) => Part[]> = { goldBind, goldStatue, goldDive, chainHook, shadowGeyser, portKick, dashStep: steps, backStep: steps,
   goldCoin, goldShield, goldCrown, shadowBlade, shadowSlide, shadowStep, goldFist, thousandShadows, statueFinish, shadowMaw };
 
 /** `sample` poses the figures at a timeline position (s) and updates their world matrices. */

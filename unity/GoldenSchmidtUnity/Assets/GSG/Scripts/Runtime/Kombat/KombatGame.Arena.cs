@@ -86,9 +86,9 @@ namespace GSG.Kombat
                 }
             }
 
-            // Banners of both factions over the anvils, chains from the dark above.
-            Banner(new Vector3(-3.4f, 5.6f, 4.55f), "garde");
-            Banner(new Vector3(3.4f, 5.6f, 4.55f), "schatten");
+            // A banner over either anvil, one for each faction that may fight there; chains from the dark above.
+            for (int side = 0; side < 2; side++)
+                foreach (var faction in KombatSim.Factions) banners[side, System.Array.IndexOf(KombatSim.Factions, faction)] = Banner(new Vector3(side == 0 ? -3.4f : 3.4f, 5.6f, 4.55f), faction);
             foreach (var x in new[] { -5.2f, 1.6f, 8.8f })
                 for (int k = 0; k < 7; k++)
                 {
@@ -104,6 +104,7 @@ namespace GSG.Kombat
             }
             BuildFatalityProps();
             StaticBatchingUtility.Combine(world.gameObject);
+            ShowBanners();
         }
 
         void Anvil(Vector3 at, float side)
@@ -118,36 +119,6 @@ namespace GSG.Kombat
             horn.transform.localRotation = Quaternion.Euler(0f, 0f, -90f * side);
             // A bar of glowing gold on the anvil.
             Box(t, Palette.GoldDeep, new Vector3(-side * 0.1f, 0.79f, 0f), new Vector3(0.4f, 0.08f, 0.14f), 0f).GetComponent<Renderer>().sharedMaterial = Toon(Palette.GoldDeep, 0f, 0f, Palette.GoldDeep * 1.8f);
-        }
-
-        void Banner(Vector3 at, string faction)
-        {
-            var t = new GameObject(faction == "garde" ? "Banner der Garde" : "Banner des Schattenklans").transform;
-            t.SetParent(world, false);
-            t.localPosition = at;
-            bool garde = faction == "garde";
-            Cyl(t, Palette.GoldDeep, new Vector3(0f, 1.7f, 0f), 0.05f, 2f, 0.6f).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            Box(t, garde ? Palette.GoldDeep : Shadow, new Vector3(0f, 0f, 0f), new Vector3(1.7f, 3.3f, 0.05f), 1f);
-            Box(t, garde ? Palette.Gold : Palette.Hold, new Vector3(0f, -1.75f, 0f), new Vector3(1.7f, 0.18f, 0.06f), 0.6f);
-            var mark = Toon(garde ? Palette.Ink : Palette.Hold, 0.6f, 0.2f, garde ? (Color?)null : Palette.Hold * 0.8f);
-            if (garde)
-            {
-                // Crown: a band with three spikes.
-                Box(t, Palette.Ink, new Vector3(0f, 0.05f, -0.05f), new Vector3(0.9f, 0.26f, 0.03f), 0f).GetComponent<Renderer>().sharedMaterial = mark;
-                for (int k = -1; k <= 1; k++)
-                {
-                    var spike = Part(t, "Zacke", Cone(3), mark, new Vector3(k * 0.36f, 0.18f, -0.05f), new Vector3(0.16f, k == 0 ? 0.55f : 0.42f, 0.03f), false);
-                    spike.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                }
-            }
-            else
-            {
-                // Crescent: a bright disc cut by one in the banner's colour.
-                Cyl(t, Palette.Hold, new Vector3(0f, 0.2f, -0.05f), 0.48f, 0.02f, 0f).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                var cut = Cyl(t, Palette.KombatShadowDeep, new Vector3(0.2f, 0.28f, -0.07f), 0.42f, 0.02f, 0f);
-                cut.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                cut.GetComponent<Renderer>().sharedMaterial = Toon(Shadow, 0f);
-            }
         }
 
         // ---- fatality scenes ------------------------------------------------------------------------
@@ -220,6 +191,7 @@ namespace GSG.Kombat
             if (w < 0 || l < 0) return;
             string scene = sim.Finisher()?.id;
             if (scene == "nagel") { if (nail != null) NailEffects(nail); return; }
+            if (scene == "luftkuss") return; // KombatGame.Kiss.cs
             var loser = views[l];
             float age = sim.phase == "end" || Fx.Reduced ? 99999f : (float)(sim.time - sim.phaseAt);
             float x = loser.root.position.x;

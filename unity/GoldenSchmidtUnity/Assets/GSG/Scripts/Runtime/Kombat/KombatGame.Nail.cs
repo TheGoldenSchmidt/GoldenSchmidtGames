@@ -176,7 +176,7 @@ namespace GSG.Kombat
             v.blend.Fist(winner ? at < NailStrike.caught - 350f : at < NailStrike.blows[3]);
             v.figure.Tick(Vector3.zero, dt);
             v.lastAct = sim.players[views.IndexOf(v)].act; v.wasGround = true;
-            foreach (var t in new[] { v.guard, v.stars }) t.gameObject.SetActive(false);
+            v.shield?.Hide(); v.stars.gameObject.SetActive(false);
             if (v.marker) v.marker.gameObject.SetActive(winner);
             v.ring.gameObject.SetActive(winner);
             v.ring.position = new Vector3(v.root.position.x, 0.02f, 0f);
@@ -306,14 +306,14 @@ namespace GSG.Kombat
         static float MeteorRoom(View v, Kombatant b, Kombatant foe, double t)
         {
             float gap = (float)(foe.x - b.x) * b.face;
-            if (t < KombatSim.Moves["gMeteor"].hits[0].from) v.room = gap > 0f && foe.stun is not ("air" or "down" or "ko") ? Mathf.Clamp(1.06f - gap, 0f, 0.36f) : 0f;
+            if (t < KombatSim.Moves[b.act].hits[0].from) v.room = gap > 0f && foe.stun is not ("air" or "down" or "ko") ? Mathf.Clamp(1.06f - gap, 0f, 0.36f) : 0f;
             return v.room * Smooth((float)(t - 430) / 230f) * (1f - Smooth((float)(t - 900) / 350f));
         }
 
         /// <summary>Embers behind the falling fists, then the ground breaks where both feet and fists land.</summary>
         void Meteor(int index, Kombatant b, double now, double t)
         {
-            var box = KombatSim.Moves["gMeteor"].hits[0];
+            var box = KombatSim.Moves[b.act].hits[0];
             if (!b.ground)
             {
                 if (t > 430 && !Fx.Reduced && !trainingPaused)

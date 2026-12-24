@@ -101,6 +101,10 @@ namespace GSG
         public static readonly Color KombatVoid = Hex("#0b0614");
         public static readonly Color KombatPlum = Hex("#110b1d");
         public static readonly Color KombatEmber = Hex("#ff8a4c");
+        // The Flammenteufel in dark, fired red.
+        public static readonly Color KombatFire = Hex("#7a2413");
+        public static readonly Color KombatFireDeep = Hex("#3a0f0c");
+        public static readonly Color KombatFireGlow = Hex("#ffb27a");
         // Light and shadow of the special attacks (src/three/specialEffects.ts).
         public static readonly Color SpellGold = Hex("#ffb52e");
         public static readonly Color SpellGoldWarm = Hex("#ffd65a");

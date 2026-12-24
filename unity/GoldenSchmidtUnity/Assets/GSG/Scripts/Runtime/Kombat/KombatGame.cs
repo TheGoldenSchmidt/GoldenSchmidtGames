@@ -36,7 +36,7 @@ namespace GSG.Kombat
         protected override string GameName => "Golden Kombat";
         protected override string Kicker => "Unity-Test · Du gegen einen Bot";
         protected override int PlayerCount => 2;
-        protected override string Intro => "Eins gegen eins in der Goldschmiede. Wähle Goldene Garde oder Schattenklan, gewinne zwei Runden und beende den Kampf mit der Fatality. Der Stick steuert die Richtung. Unter Kombos findest du die Angriffe deiner Fraktion.";
+        protected override string Intro => "Eins gegen eins in der Goldschmiede. Goldene Garde, Schattenklan oder Flammenteufel: Viele Figuren gehören fest zu einer Fraktion, die übrigen wählen Garde oder Schattenklan. Gewinne zwei Runden und beende den Kampf mit der Fatality. Der Stick steuert die Richtung. Unter Kombos findest du die Angriffe deiner Fraktion.";
         protected override string ResultText => "Zwei gewonnene Runden entscheiden. Nach fünf Runden zählen Runden, dann Gesundheit, dann Schaden.";
         /// <summary>Stick and buttons show from the first round on (the faction pick has its own cards).</summary>
         protected override bool ControlsVisible => sim != null && me >= 0 && (!Online || built) && sim.phase != "select" && sim.phase != "vs" && sim.phase != "fatality" && sim.phase != "end" && !sim.gone[me];
@@ -101,7 +101,8 @@ namespace GSG.Kombat
 
         void NewSim()
         {
-            sim = new KombatSim(ids, (uint)System.Environment.TickCount);
+            // Figures with fixed skills bring their faction along.
+            sim = new KombatSim(ids, (uint)System.Environment.TickCount, seats.Select(s => s.figureId).ToArray());
             acc = 0f;
         }
 
@@ -178,7 +179,7 @@ namespace GSG.Kombat
         void PickFaction(string faction)
         {
             if (me < 0 || sim.phase != "select" || Own.faction != "" || phase != Phase.Play) return;
-            int command = faction == "garde" ? KombatSim.CmdGarde : KombatSim.CmdSchatten;
+            int command = KombatSim.CommandOf(faction);
             Sfx.Play("click");
             if (Online) Send("n", command, StickInput());
             else sim.Press(me, "n", command);
@@ -214,7 +215,8 @@ namespace GSG.Kombat
                 case "break": Sfx.Play("break", .8f, 1.1f); break;
             }
             if (feel.shake > 0 && !Fx.Reduced) Shake((float)feel.shake);
-            if (trainingPaused || hit == null || sim.phase is "end" or "fatality") return;
+            // The timeline of an ulti owns both bodies from its first blow on.
+            if (trainingPaused || hit == null || sim.phase is "end" or "fatality" || KombatSim.IsUlti(hit.move)) return;
             int by = Seat(hit.by);
             float until = Time.unscaledTime + (float)feel.stop / 1000f;
             if (cls == "break")
@@ -266,6 +268,13 @@ namespace GSG.Kombat
                     Sfx.Play("sting", 0.7f, 1.3f);
                     if (text != "") Callout(text + "!", "", Ember, 1.1f);
                     break;
+                case "ulti":
+                    // The first blow landed: from here the scene runs to its end.
+                    if (a < 0) break;
+                    Sfx.Play("rumble", 0.9f, 0.6f);
+                    Sfx.Play("sting", 1f, 0.55f);
+                    if (text != "") Callout(text, "", LookOf(sim.players[a].Faction).glow, 1.5f);
+                    break;
                 case "boost":
                     if (a < 0) break;
                     Stage("boost", a, sim.time);
@@ -315,7 +324,7 @@ namespace GSG.Kombat
             }
         }
 
-        Color FactionGlow(int seat) => sim.players[seat].Faction == "schatten" ? Palette.Hold : Palette.Gold;
+        Color FactionGlow(int seat) => LookOf(sim.players[seat].Faction).glow;
 
         // ---- result ----------------------------------------------------------------------------
 
@@ -325,7 +334,7 @@ namespace GSG.Kombat
         string RankText(Kombatant b)
         {
             // Short, as the result table shows two columns: "2 Runden · Garde · Fatality".
-            string faction = b.faction == "garde" ? " · Garde" : b.faction == "schatten" ? " · Schatten" : "";
+            string faction = b.faction == "" ? "" : " · " + LookOf(b.faction).brief;
             string rounds = b.rounds == 1 ? "1 Runde" : $"{b.rounds} Runden";
             return sim.gone[b.slot] ? "aufgegeben" : rounds + faction + (b.id == sim.winner && sim.finisher == "fatality" ? " · Fatality" : "");
         }
