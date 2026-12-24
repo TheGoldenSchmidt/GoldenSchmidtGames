@@ -3,7 +3,7 @@ import { RIGGED_CHARACTERS, characterPortrait, isAdminCharacter } from "../../sh
 import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { RIGGED_LOOPS, RIGGED_SHOTS, animationName } from "../figures/riggedAnimations";
-import { ADMIN_ONLY, FIGURE_SPECS, LAB_FIGURES, ownLoopClip, ownShotClip, ownShown, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LookChoice, type LoopState, type OneShot } from "../three/riggedFigure";
+import { ADMIN_ONLY, FIGURE_SPECS, LAB_FIGURES, OWN_FIGURES, ownLoopClip, ownShotClip, ownShown, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LookChoice, type LoopState, type OneShot } from "../three/riggedFigure";
 import combatGroups from "../figures/combatAnimations.json";
 import { combatFile, loadClips, loadAnimationStyle, stylesOf, type AnimationStyle } from "../three/animationStyles";
 import { PLAYER_COLORS } from "../three/sceneKit";
@@ -11,9 +11,9 @@ import { ZOOM_MAX, clipDurations, createFigureGallery, figureLooks, type FigureS
 import "../styles/figureGallery.css";
 import { CombatPilotView } from "./CombatPilotView";
 
-/** Designed figures first (MC Goldie, Lil Schmidt, …), then design variants (`ADMIN_ONLY` for admins only, who may also choose them in games). */
+/** The figures of the games, then design variants (`ADMIN_ONLY` for admins only, who may also choose them in games). */
 const GROUPS: { name: string; ids: FigureId[] }[] = [
-  { name: "Eigene Figuren", ids: RIGGED_CHARACTERS.map(c => c.id) },
+  { name: "Eigene Figuren", ids: [...OWN_FIGURES] },
   { name: "Entwürfe", ids: LAB_FIGURES.map(f => f.id) }
 ];
 const COLOR_NAMES = ["Rot", "Blau", "Grün", "Lila", "Orange", "Gelb"];

@@ -1,5 +1,5 @@
 import * as T from "three";
-import type { Own } from "./effectParts";
+import type { Own } from "./specialParts";
 import { noiseTexture } from "./fireEffects";
 import { randomFrom } from "./impactEffects";
 

@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { ShotKind } from "../../shared/matches/goldenKombat";
 import { clips as SHARED } from "../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
-import { flash, type Part } from "./effectParts";
+import { flash, type Part } from "./specialParts";
 import { CLOUD, FLAME, SMOKE, blaze, embers, puffs, type Puff } from "./fireEffects";
 import { owner, randomFrom, type Effect } from "./impactEffects";
 import { DIVE_FIRE, ballBurst, ballPuffs, burst, createMiliEffects } from "./miliEffects";

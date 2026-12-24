@@ -39,6 +39,8 @@
 /* Das Reihen Spiel und Die Fünf Wege zeigen die Burg aus ihrem Rich’s-Universe-Experiment. */
 .game-art--reihen-spiel {background-image:url("../richs-universe/experiments/das-reihen-spiel/burg.webp");background-size:cover;background-position:50% 40%}
 .game-art--fuenf-wege {background-image:url("../richs-universe/experiments/die-fuenf-wege/burg.webp");background-size:cover;background-position:68% 40%}
+/* Goldwissen: die Krone im Scheinwerferlicht des Studios. */
+.game-art--quiz {background:url("../assets/expedition/crown.webp") 50% 50%/82% auto no-repeat,radial-gradient(circle at 50% 25%,#7b5ce0,#24133f 75%)}
 .iw-menu.local-setup .page__content {display:grid;gap:14px;}
 .iw-menu.local-setup {padding-bottom:98px;}
 .iw-menu .section-heading--row {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;}

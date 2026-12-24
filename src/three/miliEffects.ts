@@ -1,5 +1,5 @@
 import * as T from "three";
-import { flash, glow, shock, smoke, type Part, type Stage } from "./effectParts";
+import { flash, glow, shock, smoke, type Part, type Stage } from "./specialParts";
 import { find, place } from "./fatality";
 import { BEHIND, CLOUD, FLAME, KISS, SMOKE, blaze, embers, joint, palm, puffs, scorch, tape, type Puff } from "./fireEffects";
 import { crater, ease, owner, randomFrom, type Effect } from "./impactEffects";

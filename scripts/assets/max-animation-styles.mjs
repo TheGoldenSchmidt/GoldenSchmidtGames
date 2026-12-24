@@ -431,7 +431,7 @@ export function claudeClips(maxRoot, { standHips } = {}) {
 const KIT_BODY = Object.fromEntries(Object.entries(QUATERNIUS_MAP).filter(([bone]) => !HAND_PIECES.includes(bone)));
 
 /**
- * The taunt for the shared kit (anims.glb, also Bolt and Glubschi): Claude's poses on the Quaternius
+ * The taunt for the shared kit (anims.glb): Claude's poses on the Quaternius
  * skeleton. Bones the poses do not name (root, the finger roots) keep the first frame of `idle`; the
  * fingers open halfway towards the flat rest hand for the slaps.
  */

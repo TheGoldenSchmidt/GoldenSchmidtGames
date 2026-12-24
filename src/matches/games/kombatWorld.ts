@@ -1,7 +1,8 @@
 import * as T from "three";
 import { GK, isThrow, isUlti, type FatalityId, type Kombatant } from "../../../shared/matches/goldenKombat";
 import { FIGURE_SPECS, loadCharacterKit, playedIdFor, riggedFigure, type CharacterKit, type FigureId } from "../../three/riggedFigure";
-import { BROAD_PACKS, MILI_PACK, loadClipUrl, loadClips, withTracks } from "../../three/animationStyles";
+import { loadClips } from "../../three/animationStyles";
+import { loadFightClips } from "../../three/fightPacks";
 import { gild } from "../../three/gild";
 import { createShield, type KombatShield } from "../../three/kombatShield";
 import { createUltiEffects, type UltiEffects } from "../../three/ultiEffects";
@@ -19,9 +20,6 @@ import { CLIPS, STAND_IN, gripPlace, kombatPose, newMemory, stopPose, type Komba
  * (miliFight.ts); a block raises the faction's shield (kombatShield.ts); the ultis are moved by kombatUlti.ts and
  * dressed by ultiEffects.ts; the fatalities with two bodies come from kombatFinish.ts. On any error the canvas figures take over.
  */
-// Vite fingerprints the very same GLBs as the Unity build. Gallery comparisons stay separate.
-const kitUrl = new URL("../../../unity/GoldenSchmidtUnity/Assets/GSG/Models/fight_anims.glb", import.meta.url).href;
-const maxUrl = new URL("../../../unity/GoldenSchmidtUnity/Assets/GSG/Models/max_fight.glb", import.meta.url).href;
 /** Height of the figures (m), as tall as their hit boxes; the camera looks down on them a little. */
 const HEIGHT = 1.72, PITCH = 6 * Math.PI / 180, SIDE = 1.24, STRAIGHT = Math.PI / 2, TURN = 15.7;
 
@@ -223,10 +221,8 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
 
   const load = async () => {
     const kiss = roster.some(p => p.figure === "lab_mili");
-    const [loaded, packs, broad, foes] = await Promise.all([loadCharacterKit(roster.map(p => p.figure)),
-      Promise.all(roster.map(p => p.figure === "lab_mili" ? loadClips(MILI_PACK) : loadClipUrl(FIGURE_SPECS[p.figure].kind === "own" ? maxUrl : kitUrl))),
-      // Without its corrections a broad figure still fights: the arms only stand closer to the body.
-      Promise.all(roster.map(p => BROAD_PACKS[p.figure] ? loadClips(BROAD_PACKS[p.figure]!).catch(() => undefined) : undefined)),
+    const [loaded, packs, foes] = await Promise.all([loadCharacterKit(roster.map(p => p.figure)),
+      Promise.all(roster.map(p => loadFightClips(p.figure))),
       // How her opponents fall in the cloud and burn; without them they fall as always.
       Promise.all(roster.map(p => kiss && p.figure !== "lab_mili" ? loadClips(FIGURE_SPECS[p.figure].kind === "own" ? "lab/mili-foe.max.glb" : "lab/mili-foe.kit.glb").catch(() => undefined) : undefined))]);
     if (disposed) return; const kit = ready = loaded;
@@ -234,7 +230,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
       const model = riggedFigure(kit, p.figure, p.style, PLAYER_COLORS[p.style % PLAYER_COLORS.length], HEIGHT), spec = FIGURE_SPECS[p.figure], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
       const clips = new Map((own?.clips ?? kit.clips).map(c => [c.name, c]));
       for (const c of foes[i]?.clips ?? []) if (c.name === "gassed" || c.name === "kissVictim") clips.set(c.name, c);
-      for (const c of broad[i] ? withTracks(packs[i].clips, broad[i]!.clips) : packs[i].clips) clips.set(c.name, c);
+      for (const c of packs[i].clips) clips.set(c.name, c);
       const { group } = model, bone = (...names: string[]) => names.map(n => group.getObjectByName(n)).find(Boolean);
       const actor: Actor = { id: p.id, figure: p.figure, model, clips, blend: blender(group, clips.values()), head: bone("Head"), hips: bone("Hips", "pelvis"), yaw: i ? -SIDE : SIDE, off: { x: 0, y: 0, left: 0 }, last: { x: 0, y: 0 }, held: false, grips: 0, gripping: false };
       if (p.figure === "lab_mili") actor.fire = createMiliFire(scene, group, (clip, t) => { const c = clips.get(clip) ?? clips.get("fightIdle")!; show(actor, clip, t / c.duration); }, calm);

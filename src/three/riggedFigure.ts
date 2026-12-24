@@ -93,6 +93,8 @@ export const LAB_FIGURES = [
 ] as const;
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
+/** The figures of the games in the order of the gallery: the designed ones first, the base human last. */
+export const OWN_FIGURES: readonly RiggedCharacterId[] = [...RIGGED_CHARACTERS.map(c => c.id).filter(id => id !== "rig_malik"), "rig_malik"];
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
 /** Figures with maps of their own on Max' skeleton: modelled in Python with Blender (scripts/assets/forge), MC Goldie in Node (build-goldie.mjs). */
 export const FORGE_FIGURES: readonly LabFigureId[] = ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus", "lab_goldie_forge"];

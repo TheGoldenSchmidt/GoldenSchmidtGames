@@ -16,6 +16,7 @@ import { checkCombatPilot3 } from "./combat-pilot3-test";
 import { checkCombatPilot4 } from "./combat-pilot4-test";
 import { checkCombatPilot5 } from "./combat-pilot5-test";
 import { checkCombatPilot6 } from "./combat-pilot6-test";
+import { checkPilotThemes } from "./pilot-themes-test";
 import { checkMiliFight } from "./mili-fight-test";
 import { checkCombatSolid } from "./combat-solid-test";
 import { checkSonnenschmied } from "./sonnenschmied-test";
@@ -401,7 +402,7 @@ assert.equal(base.visual.palette!.shirt,"#000000");assert.equal(resolved.animati
 assert.throws(()=>resolveFigure({...variant,baseId:"missing"},{base},{},{}));
 assert.throws(()=>validateFigure({cardId:"bad",visual:{parts:[{id:"a",shape:"group",parent:"b"},{id:"b",shape:"group",parent:"a"}]}}));
 assert.throws(()=>validateFigure({cardId:"bad",visual:{parts:[]},animations:{bad:{duration:1,tracks:[{part:"missing",prop:"pos.x",keys:[[0,0],[1,1]]}]}}}));
-// Gemeinsamer Satz (anims.glb, auch Bolt und Glubschi): jeder Spielzustand genau einmal; Hintern zeigen
+// Gemeinsamer Satz (anims.glb): jeder Spielzustand genau einmal; Hintern zeigen
 // sind Posen von Claude auf dem Quaternius-Skelett: umdrehen, vorbeugen mit Füßen am Boden, zurück nach vorn.
 {
   const bytes=await readFile(new URL("../public/models/anims.glb",import.meta.url));
@@ -424,6 +425,7 @@ await checkCombatPilot3();
 await checkCombatPilot4();
 await checkCombatPilot5();
 await checkCombatPilot6();
+await checkPilotThemes();
 await checkMiliFight();
 await checkCombatSolid();
 console.log(`Figuren: ${CHARACTERS.length} Modelle, Hierarchien, Größen, Animationen und Varianten geprüft.`);

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { bits, glow, type Own, type Part, type Stage } from "./effectParts";
+import { bits, glow, type Own, type Part, type Stage } from "./specialParts";
 import { find, place } from "./fatality";
 import { ease, randomFrom } from "./impactEffects";
 

@@ -11,7 +11,8 @@ export function randomFrom(seed: number) { let s = seed >>> 0 || 1; return () =>
 export const ease = (u: number) => 1 - (1 - T.MathUtils.clamp(u, 0, 1)) ** 3;
 const HIDDEN = new T.Matrix4().makeScale(0, 0, 0);
 
-export interface Effect { object: T.Object3D; update(t: number): void; dispose(): void }
+/** `eye`: place of the camera, for what turns to it. */
+export interface Effect { object: T.Object3D; update(t: number, eye?: T.Vector3): void; dispose(): void }
 
 /** Collects what an effect has to free. */
 export function owner() {

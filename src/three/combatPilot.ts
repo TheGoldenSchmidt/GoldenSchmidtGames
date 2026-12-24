@@ -8,7 +8,7 @@ import { createFatality, createSlam, type PairSpec } from "./fatality";
 import { createFireKiss } from "./fireKiss";
 import type { Effect } from "./impactEffects";
 import { createMiliEffects, type MiliStep } from "./miliEffects";
-import { framesOf, type SpecialId, type SpecialScene } from "./specialScene";
+import { framesOf, type SceneClip, type SpecialId, type SpecialScene } from "./specialScene";
 import { miliScene, type BurnSpec, type GripSpec } from "./miliScene";
 import { createSpecial } from "./specialEffects";
 import { gripAim, pairAim, pairFit, type PairContact } from "./pairFit";
@@ -36,12 +36,12 @@ export interface PilotFigure {
   rate?: number; loop?: boolean;
   /** Position along the facing axis and direction: 1 faces +Z (to the right in the side view), -1 faces back. */
   z?: number; facing?: 1 | -1;
+  /** Turns round to the other side between these times (s). */
+  turn?: readonly [number, number];
   /** Way of the figure per frame of 1/30 s: along its facing and up (m), added to its place (jumps, sinking into the ground). */
   path?: readonly (readonly number[])[];
   /** Not to be seen between these times (s). */
   hidden?: readonly [number, number];
-  /** From this time (s) on it faces the other way. */
-  flip?: number;
   /** Viewport: with `split`, pane 0 shows the old clip and pane 1 the new one. */
   pane?: 0 | 1;
 }
@@ -53,8 +53,6 @@ export interface PilotScene {
   center: number; width: number;
   /** The camera goes along: middle and width of the picture from this time (s) on, eased in between. Stays on `center` and `width` with reduced motion. */
   pan?: readonly (readonly [t: number, center: number, width: number])[];
-  /** Middle and radius of the grass when the scene needs more of it than the usual round (m). */
-  ground?: { z: number; radius: number };
   /**
    * Combo target spacing: figure `target` stands on the fighting line of figure `attacker` (at 0)
    * so each hit just reaches it, and slides back after it (see comboSpacing); its `z` is the fallback.
@@ -70,8 +68,11 @@ export type PilotCamera = "side" | "mirror" | "angle" | "front";
 export interface PilotView { paused: boolean; speed: number; repeat: boolean; camera: PilotCamera; grid: boolean; effects: boolean; /** Bodies are solid: limbs stay out of the own and the other body (bodySolver.ts). */ solid: boolean }
 export type PilotLayout = "single" | "rows" | "cols";
 
-/** A segment of a baked sequence: `clip` from its time `from`, starting at `start` of the sequence and blending in over `blend`. */
-export interface Segment { clip: T.AnimationClip; start: number; from: number; loop?: boolean; blend: number }
+/**
+ * A segment of a baked sequence: `clip` from its time `from`, starting at `start` of the sequence and blending in over `blend`.
+ * `keys` lead through the clip instead: [time of the sequence (s), phase of the clip], as the games stretch it to a move.
+ */
+export interface Segment { clip: T.AnimationClip; start: number; from: number; loop?: boolean; blend: number; keys?: readonly (readonly [number, number])[] }
 
 /**
  * Bakes clips played one after another (combo steps, target reactions) into one clip at `fps`,
@@ -81,6 +82,10 @@ export function bakeSequence(name: string, segments: Segment[], length: number, 
   const n = Math.max(1, Math.round(length * fps)), times = Float32Array.from({ length: n + 1 }, (_, i) => i / n * length);
   const names = [...new Set(segments.flatMap(s => s.clip.tracks.map(t => t.name)))];
   const local = (s: Segment, t: number) => {
+    if (s.keys) {
+      const i = s.keys.findIndex(k => k[0] > t), [a, b] = i < 0 ? [s.keys.at(-1)!, s.keys.at(-1)!] : [s.keys[Math.max(0, i - 1)], s.keys[i]];
+      return s.clip.duration * (a[1] + (b[1] - a[1]) * (b[0] > a[0] ? Math.max(0, (t - a[0]) / (b[0] - a[0])) : 0));
+    }
     const at = s.from + t - s.start, d = s.clip.duration;
     return s.loop ? ((at % d) + d) % d : Math.min(d, Math.max(0, at));
   };
@@ -195,12 +200,6 @@ export function gripScene(spec: GripSpec, entry: (id: string) => { path?: number
   };
 }
 
-/** The opponent of a special attack: a base human with the pilot's reactions, where the scene puts it. */
-export function specialFoe(plan: SpecialScene, clips: T.AnimationClip[], id: FigureId, color: number, pane: 0 | 1 = 0): PilotFigure[] {
-  const foe = plan.foe; if (!foe) return [];
-  const steps = foe.clips.map(c => { const clip = clips.find(x => x.name === c.id)!; return { clip: c.hold ? still(clip, clip.duration * .35) : clip, start: c.start, from: c.from ?? 0, loop: c.loop, blend: c.blend }; });
-  return [{ id, color, z: foe.at, facing: -1, pane, path: framesOf(t => { const [z, y] = foe.way(t); return [-z, y]; }, plan.length), clip: bakeSequence("ziel", steps, plan.length) }];
-}
 /** A clip that stands still at time `t` of another one. */
 function still(clip: T.AnimationClip, t: number) {
   return new T.AnimationClip(clip.name, 1, clip.tracks.map(track => {
@@ -208,18 +207,28 @@ function still(clip: T.AnimationClip, t: number) {
     return new (track.constructor as new (name: string, times: number[], values: number[]) => T.KeyframeTrack)(track.name, [0, 1], [...value, ...value]);
   }));
 }
-
+/** Clips of an attack's scene as one; what the fight pack lacks comes with the figures (the slide of the jumping games). */
+export function acting(name: string, steps: SceneClip[], clips: T.AnimationClip[], length: number) {
+  return bakeSequence(name, steps.map(c => { const named = (x: T.AnimationClip) => x.name === c.id, clip = (clips.find(named) ?? characterKit().clips.find(named))!; return { clip: c.hold ? still(clip, clip.duration * .35) : clip, start: c.start, from: c.from ?? 0, loop: c.loop, blend: c.blend, keys: c.keys }; }), length);
+}
+/** The opponent turns round in this time (s). */
+const TURN = .16;
 interface Player { id: FigureId; color: number; clips: T.AnimationClip[] }
+/** The opponent of a special attack: where the scene puts it, with its reactions. */
+export function specialFoe(plan: SpecialScene, it: Player, pane: 0 | 1 = 0): PilotFigure[] {
+  const foe = plan.foe; if (!foe) return [];
+  return [{ id: it.id, color: it.color, z: foe.at, facing: -1, pane, path: framesOf(t => { const [z, y] = foe.way(t); return [-z, y]; }, plan.length),
+    turn: foe.turned === undefined ? undefined : [foe.turned, foe.turned + TURN], clip: acting("ziel", foe.clips, it.clips, plan.length) }];
+}
+
 /** One of The Hot Mili's attacks with its fire and, when there is one and it is wanted, the opponent it is meant for. `name` is the clip's name on the stage. */
 export function miliStage(id: string, name: string, her: Player, foe: Player | undefined): PilotScene | undefined {
   const plan = miliScene(id), clip = her.clips.find(c => c.name === id), idle = her.clips.find(c => c.name === "fightIdle"); if (!plan || !clip || !idle) return undefined;
   const { length } = plan, act = plan.loop ? new T.AnimationClip(name, clip.duration, clip.tracks) : bakeSequence(name, [{ clip, start: 0, from: 0, blend: 0 }, ...(plan.stays ? [] : [{ clip: idle, start: clip.duration, from: 0, loop: true, blend: .22 }])], length);
-  const others = foe ? specialFoe(plan, foe.clips, foe.id, foe.color) : [];
-  return { figures: [{ id: her.id, color: her.color, clip: act, loop: Boolean(plan.loop), path: plan.way && framesOf(plan.way, length), ...(plan.gone !== undefined && { flip: plan.gone - .5 / 30, hidden: [plan.gone - 1 / 30, plan.gone + .5 / 30] as const }) }, ...others], length, loops: Boolean(plan.loop), split: false,
-    center: (plan.from + plan.to) / 2, width: plan.to - plan.from, top: plan.top, ...(others.length ? { pan: plan.pan } : {}), ...(others.length ? { ground: grassFor(plan.from, plan.to) } : {}), effects: { mili: [{ id, scene: plan }], ...(others.length ? { foe: 1, grip: plan.grip } : {}) } };
+  const others = foe ? specialFoe(plan, foe) : [];
+  return { figures: [{ id: her.id, color: her.color, clip: act, loop: Boolean(plan.loop), path: plan.way && framesOf(plan.way, length), ...(plan.gone !== undefined && { turn: [plan.gone - .5 / 30, plan.gone - .499 / 30] as const, hidden: [plan.gone - 1 / 30, plan.gone + .5 / 30] as const }) }, ...others], length, loops: Boolean(plan.loop), split: false,
+    center: (plan.from + plan.to) / 2, width: plan.to - plan.from, top: plan.top, ...(others.length ? { pan: plan.pan } : {}), effects: { mili: [{ id, scene: plan }], ...(others.length ? { foe: 1, grip: plan.grip } : {}) } };
 }
-/** Grass under everything between two places. */
-export const grassFor = (from: number, to: number) => ({ z: (from + to) / 2, radius: Math.max(GROUND, (to - from) / 2 + .9) });
 /** Seconds the heap of bones stays in the picture. */
 const HEAP = 1.3;
 /** Her fatality: both clips on one timeline, far enough apart for the cloud. */
@@ -228,7 +237,7 @@ export function burnScene(spec: BurnSpec, her: Player, it: Player): PilotScene {
   return { figures: [{ id: her.id, color: her.color, clip: strike }, { id: it.id, color: it.color, clip: of(it, spec.victim), z: spec.distance, facing: -1 }], length, loops: false, split: false, center: spec.distance / 2 + .15, width: spec.distance + 1.75,
     // Close to her for the kiss, back for the blast, close to what is left of the other one.
     pan: [[0, all, wide], [spec.puff[1] / 1000 + .1, all, wide], [spec.kiss / 1000 - .35, .45, 2.1], [spec.kiss / 1000 + .1, .5, 2.2], [spec.ignite / 1000, all, wide], [spec.bones / 1000 - .3, all, wide], [spec.bones / 1000 + .5, all, wide - .7], [spec.collapse / 1000, all, wide - .7], [spec.collapse / 1000 + .8, all, wide - .6]],
-    top: [[0, 2.3], [spec.puff[1] / 1000 + .1, 2.3], [spec.kiss / 1000 - .35, 1.85], [spec.kiss / 1000 + .1, 1.85], [spec.ignite / 1000, 2.4], [spec.bones / 1000, 2.4], [spec.collapse / 1000, 2.1], [spec.collapse / 1000 + .8, 1.95]], ground: grassFor(-.7, spec.distance + 1), effects: { burn: spec } };
+    top: [[0, 2.3], [spec.puff[1] / 1000 + .1, 2.3], [spec.kiss / 1000 - .35, 1.85], [spec.kiss / 1000 + .1, 1.85], [spec.ignite / 1000, 2.4], [spec.bones / 1000, 2.4], [spec.collapse / 1000, 2.1], [spec.collapse / 1000 + .8, 1.95]], effects: { burn: spec } };
 }
 
 /** The Sonnenschmied closes his right hand by a mesh morph; every pilot clip is a fighting clip. */
@@ -283,7 +292,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
         const way = f.loop ? local : t, up = at(f.path, way, 1);
         group.position.set(0, up < 0 ? up * sink : up, (f.z ?? 0) + (f.facing ?? 1) * at(f.path, way, 0) + (i === 0 && fit ? fit(t) : 0));
       }
-      if (f.flip !== undefined) group.rotation.y = (t >= f.flip) === (f.facing === -1) ? 0 : Math.PI;
+      if (f.turn) group.rotation.y = (f.facing === -1 ? Math.PI : 0) + Math.PI * T.MathUtils.smoothstep(t, f.turn[0], f.turn[1]);
       entry.figure.pose(dt, Math.min(local, d - 1e-4) / d);
       if (spacing && i === scene!.spacing!.target) group.position.z = spacing.target(t) + (fit ? fit(t) : 0);
       if (spacing && i === scene!.spacing!.attacker) group.position.z = spacing.attacker(t);
@@ -359,7 +368,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       report();
     }
     pose();
-    if (effect) { kit.scene.updateMatrixWorld(true); effect.update(time); }
+    if (effect) kit.scene.updateMatrixWorld(true);
     grid.visible = view.grid;
     const { width, height } = host.getBoundingClientRect();
     const split = Boolean(scene?.split), next: PilotLayout = !split ? "single" : width > height * 1.1 ? "cols" : "rows";
@@ -378,6 +387,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       const bottom = height - p.y - p.h;
       renderer.setViewport(p.x, bottom, p.w, p.h); renderer.setScissor(p.x, bottom, p.w, p.h);
       frameCamera(view.camera, p.w / p.h);
+      if (effect && p.pane) effect.update(time, kit.camera.position);
       renderer.render(kit.scene, kit.camera);
     }
     renderer.setScissorTest(false);
@@ -421,8 +431,10 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
         entry.figure.group.rotation.y = f.facing === -1 ? Math.PI : 0;
       }
       for (const f of next.figures) { const entry = figures.get(keyOf(f))!; entry.body = entry.figure.setSolid(read().solid); }
+      // The island lies under the middle of the action, and a wide one gets a wider island.
+      for (const o of [floor, rim]) o.position.z = next.center;
+      floor.scale.setScalar(Math.max(1, (next.width / 2 + .9) / GROUND)); rim.scale.set(floor.scale.x, 1, floor.scale.x);
       scene = next; time = 0; ended = false; sink = 1; fit = undefined; solved = undefined;
-      const wide = (next.ground?.radius ?? GROUND) / GROUND; for (const part of [floor, rim]) part.position.z = next.ground?.z ?? 0; floor.scale.set(wide, wide, 1); rim.scale.set(wide, 1, wide);
       space(next);
       if (next.effects) {
         for (const entry of figures.values()) entry.figure.group.userData.measuring = true;

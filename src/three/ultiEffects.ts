@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Faction } from "../../shared/matches/goldenKombat";
 import { coat } from "./coat";
-import { flash, glow, shock, smoke, tube, type Own, type Part, type Stage } from "./effectParts";
+import { flash, glow, shock, smoke, tube, type Own, type Part, type Stage } from "./specialParts";
 import { find, fluidOf, place } from "./fatality";
 import { FLAME, SMOKE, blaze, embers, palm, puffs, scorch, type Puff, type PuffLook } from "./fireEffects";
 import { crater, drops, ease, owner, randomFrom, type Drop } from "./impactEffects";

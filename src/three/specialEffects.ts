@@ -1,8 +1,9 @@
 import * as T from "three";
-import { UP, HIDDEN, bits, chest, flash, foot, glow, hand, lightTexture, shock, smoke, swirlTexture, tube, wayOf, type Own, type Part, type Stage } from "./effectParts";
 import { find, place } from "./fatality";
 import { cloudTexture, comet, crater, ease, owner, randomFrom, type Effect } from "./impactEffects";
 import { characterKit, riggedFigure } from "./riggedFigure";
+import { goldCoin, goldCrown, goldShield, shadowBlade, shadowSlide, shadowStep } from "./specialEffectsBase";
+import { GOLD, GOLD_DEEP, GOLD_LIGHT, GOLD_WARM, HIDDEN, SHADOW, SHADOW_MID, UP, VIOLET, VIOLET_LIGHT, bits, blade, chest, clamp, darkSteel, flash, foot, glow, gold, hand, lerp, shock, smoke, smooth, swirlTexture, tube, wayOf, type Own, type Part, type Stage } from "./specialParts";
 import type { SpecialId, SpecialScene } from "./specialScene";
 
 /**
@@ -10,11 +11,8 @@ import type { SpecialId, SpecialScene } from "./specialScene";
  * the Schattenklan throws a chain of links, tears the ground open and vanishes in smoke. The clips carry the bodies
  * (src/figures/combatPilot6.json), specialScene.ts the moments of the rules. Like impactEffects.ts everything is a
  * function of the timeline position; `calm` (reduced motion) keeps what the attack is and drops what only moves.
+ * The six specials both factions had from the start: specialEffectsBase.ts.
  */
-const GOLD = 0xffb52e, GOLD_DEEP = 0xd9860f, GOLD_LIGHT = 0xfff0ae, GOLD_WARM = 0xffd65a, SHADOW = 0x150b26, SHADOW_MID = 0x33204f, VIOLET = 0x9b45ff, VIOLET_LIGHT = 0xdcb0ff;
-const clamp = T.MathUtils.clamp, smooth = T.MathUtils.smoothstep, lerp = T.MathUtils.lerp;
-
-const gold = (own: Own, lit = .32) => own.keep(new T.MeshStandardMaterial({ color: GOLD, roughness: .3, metalness: .42, emissive: GOLD_DEEP, emissiveIntensity: lit }));
 
 // ---- Goldene Garde -------------------------------------------------------------------------------
 
@@ -76,7 +74,7 @@ function goldStatue(stage: Stage): Part[] {
   const all = new T.Group(); all.position.set(0, 0, z); object.add(all);
   const solid = (shape: T.BufferGeometry, look: T.Material, x: number, y: number, d: number) => { const m = new T.Mesh(own.keep(shape), look); m.position.set(x, y, d); m.castShadow = true; all.add(m); return m; };
   solid(new T.CylinderGeometry(.40, .46, .10, 8), deep, 0, .05, 0); solid(new T.CylinderGeometry(.33, .37, .10, 8), metal, 0, .15, 0);
-  // The guardian is a base human in the guard of the Garde, cast in gold.
+  // The guardian is one of the base humans in the guard of the Garde, cast in gold.
   const man = riggedFigure(characterKit(), "rig_malik", 0, GOLD, 1.55);
   if (stage.guard) man.preview(stage.guard); man.pose(0, 0); man.group.position.y = .20;
   man.group.traverse(o => { const mesh = o as T.Mesh; if (mesh.isMesh) { mesh.castShadow = true; mesh.material = Array.isArray(mesh.material) ? mesh.material.map(() => metal) : metal; } });
@@ -127,18 +125,10 @@ function goldDive(stage: Stage): Part[] {
 
 /** The sickle at the end of the chain: a dark crescent with a violet edge, its points towards the thrower (local -X). */
 function sickle(own: Own) {
-  const crescent = (r: number, thick: number) => {
-    const shape = new T.Shape(), a0 = 1.55, a1 = -2.05, n = 26;
-    for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); shape[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); }
-    for (let i = n; i >= 0; i--) { const s = i / n, a = lerp(a0, a1, s), k = r - thick * Math.sin(Math.PI * s) ** .75; shape.lineTo(Math.cos(a) * k, Math.sin(a) * k); }
-    return shape;
-  };
-  const group = new T.Group(), steel = own.keep(new T.MeshStandardMaterial({ color: 0x2a2140, roughness: .28, metalness: .5, emissive: 0x3b1470, emissiveIntensity: .35 }));
-  const blade = new T.Mesh(own.keep(new T.ExtrudeGeometry(crescent(.215, .095), { depth: .022, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 1 })), steel); blade.position.z = -.011; blade.castShadow = true;
-  const edge = new T.Mesh(own.keep(new T.ExtrudeGeometry(crescent(.236, .050), { depth: .010, bevelEnabled: false })), glow(own, VIOLET)); edge.position.z = -.005;
+  const group = new T.Group(), steel = darkSteel(own), blades = blade(own, steel);
   const shaft = new T.Mesh(own.keep(new T.CylinderGeometry(.020, .026, .20, 8)), steel); shaft.rotation.z = Math.PI / 2; shaft.position.x = .04;
   const eye = new T.Mesh(own.keep(new T.TorusGeometry(.036, .012, 6, 16)), steel); eye.position.x = -.085;
-  group.add(edge, blade, shaft, eye); return group;
+  group.add(blades, shaft, eye); return group;
 }
 
 /** Schattenkette: the sickle whirls at the hand, shoots out on a chain of links, hooks the opponent and is hauled back. */
@@ -280,11 +270,12 @@ function steps(stage: Stage): Part[] {
   return parts;
 }
 
-const MAKE: Record<SpecialId, (stage: Stage) => Part[]> = { goldBind, goldStatue, goldDive, chainHook, shadowGeyser, portKick, dashStep: steps, backStep: steps };
+const MAKE: Record<SpecialId, (stage: Stage) => Part[]> = { goldBind, goldStatue, goldDive, chainHook, shadowGeyser, portKick, dashStep: steps, backStep: steps,
+  goldCoin, goldShield, goldCrown, shadowBlade, shadowSlide, shadowStep };
 
 /** `sample` poses the figures at a timeline position (s) and updates their world matrices; `guard` is the pose the golden guardian stands in. */
 export function createSpecial(parent: T.Object3D, id: SpecialId, scene: SpecialScene, figure: T.Object3D, sample: (t: number) => void, calm: boolean, guard?: T.AnimationClip): Effect {
   const own = owner(), object = new T.Group(); object.name = `Effekt ${id}`; parent.add(object);
   const parts = MAKE[id]({ own, object, scene, figure, sample, calm, guard });
-  return { object, update(t) { for (const part of parts) part(t); }, dispose() { object.removeFromParent(); own.dispose(); } };
+  return { object, update(t, eye) { for (const part of parts) part(t, eye); }, dispose() { object.removeFromParent(); own.dispose(); } };
 }

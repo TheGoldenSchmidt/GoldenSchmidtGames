@@ -1,20 +1,21 @@
 import * as T from "three";
 import { find, place } from "./fatality";
-import { cloudTexture, ease, owner, randomFrom } from "./impactEffects";
+import { cloudTexture, ease, randomFrom, type owner } from "./impactEffects";
 import type { SpecialScene } from "./specialScene";
 
-/**
- * Small parts the effects of the special attacks are put together from (specialEffects.ts, miliEffects.ts): light, smoke,
- * splinters, rings and tubes. Each part is a function of the timeline position; `calm` (reduced motion) drops what only moves.
- */
-export const UP = new T.Vector3(0, 1, 0), HIDDEN = new T.Matrix4().makeScale(0, 0, 0);
-const clamp = T.MathUtils.clamp;
+/** Colours and small parts the effects of the special attacks are built from (specialEffects.ts, specialEffectsBase.ts, miliEffects.ts, ultiEffects.ts). Times in seconds of the timeline, lengths in metres. */
+export const GOLD = 0xffb52e, GOLD_DEEP = 0xd9860f, GOLD_LIGHT = 0xfff0ae, GOLD_WARM = 0xffd65a, SHADOW = 0x150b26, SHADOW_MID = 0x33204f, VIOLET = 0x9b45ff, VIOLET_LIGHT = 0xdcb0ff;
+export const UP = new T.Vector3(0, 1, 0), HIDDEN = new T.Matrix4().makeScale(0, 0, 0), clamp = T.MathUtils.clamp, smooth = T.MathUtils.smoothstep, lerp = T.MathUtils.lerp;
 export type Own = ReturnType<typeof owner>;
-export type Part = (t: number) => void;
-/** Everything one special needs to draw itself; `figure` stands and moves with the clip, hands and feet are read from it. `foe`: who it is meant for. */
+/** Draws itself for a time of the timeline; `eye` is where the camera stands (for light that turns to it). */
+export type Part = (t: number, eye?: T.Vector3) => void;
+/** Everything one special needs to draw itself; `group` stands and moves with the clip, hands and feet are read from it. `foe`: who it is meant for. */
 export interface Stage { own: Own; object: T.Group; scene: SpecialScene; figure: T.Object3D; foe?: T.Object3D; sample: (t: number) => void; calm: boolean; guard?: T.AnimationClip }
 
+// ---- small parts ---------------------------------------------------------------------------------
+
 export const glow = (own: Own, color: number, opacity = 1) => own.keep(new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
+export const gold = (own: Own, lit = .32) => own.keep(new T.MeshStandardMaterial({ color: GOLD, roughness: .3, metalness: .42, emissive: GOLD_DEEP, emissiveIntensity: lit }));
 /** A round spot of light. */
 export function lightTexture() {
   const canvas = document.createElement("canvas"), size = canvas.width = canvas.height = 64, ctx = canvas.getContext("2d")!, fill = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -119,3 +120,18 @@ export function wayOf(stage: Stage, bone: T.Object3D | undefined, from: number, 
   return (t: number, out: T.Vector3) => { const f = clamp((t - from) / (to - from), 0, 1) * steps, i = Math.min(steps - 1, Math.floor(f)); return out.copy(way[i]).lerp(way[i + 1], f - i); };
 }
 export const chest = (scene: SpecialScene, t: number, out: T.Vector3) => { const [z, y] = scene.foe?.way(t) ?? [0, 0]; return out.set(0, 1.16 + y, (scene.foe?.at ?? 1) + z); };
+
+/** Outline of a sickle blade: thick in the middle, two points. */
+function crescent(r: number, thick: number) {
+  const shape = new T.Shape(), a0 = 1.55, a1 = -2.05, n = 26;
+  for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); shape[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); }
+  for (let i = n; i >= 0; i--) { const s = i / n, a = lerp(a0, a1, s), k = r - thick * Math.sin(Math.PI * s) ** .75; shape.lineTo(Math.cos(a) * k, Math.sin(a) * k); }
+  return shape;
+}
+export const darkSteel = (own: Own) => own.keep(new T.MeshStandardMaterial({ color: 0x2a2140, roughness: .28, metalness: .5, emissive: 0x3b1470, emissiveIntensity: .35 }));
+/** Blade of the Schattenklan: a dark crescent with a violet edge. */
+export function blade(own: Own, steel: T.Material) {
+  const group = new T.Group(), body = new T.Mesh(own.keep(new T.ExtrudeGeometry(crescent(.215, .095), { depth: .022, bevelEnabled: true, bevelSize: .006, bevelThickness: .006, bevelSegments: 1 })), steel); body.position.z = -.011; body.castShadow = true;
+  const edge = new T.Mesh(own.keep(new T.ExtrudeGeometry(crescent(.236, .050), { depth: .010, bevelEnabled: false })), glow(own, VIOLET)); edge.position.z = -.005;
+  group.add(edge, body); return group;
+}

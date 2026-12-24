@@ -1,6 +1,6 @@
 import * as T from "three";
 import { burnAway } from "./burnAway";
-import { flash, shock, type Part, type Stage } from "./effectParts";
+import { flash, shock, type Part, type Stage } from "./specialParts";
 import { BEHIND, CLOUD, FLAME, SMOKE, blaze, embers, joint, palm, puffs, scorch, tape, type Puff } from "./fireEffects";
 import { owner, randomFrom, type Effect } from "./impactEffects";
 import { KISS_LOOK, burst, course, ring } from "./miliEffects";

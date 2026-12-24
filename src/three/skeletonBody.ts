@@ -1,6 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { Own } from "./effectParts";
+import type { Own } from "./specialParts";
 import { randomFrom } from "./impactEffects";
 
 /**

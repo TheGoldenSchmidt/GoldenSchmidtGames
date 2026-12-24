@@ -237,7 +237,7 @@ namespace GSG.Kombat
                 case "hit": case "bighit": case "block": case "parry":
                     if (a < 0) break;
                     Contact(a, hit, kind == "bighit" ? "heavy" : kind == "hit" ? "medium" : kind);
-                    if (kind is "hit" or "bighit" && hit?.move is "gDive" or "sPort" && Seat(hit.by) is >= 0 and var by) Burst(by, W(hit.x, hit.y) + Vector3.back * .3f, sim.time);
+                    if (kind is "hit" or "bighit" && hit != null && Bursts(hit.move) && Seat(hit.by) is >= 0 and var by) Burst(by, W(hit.x, hit.y) + Vector3.back * .3f, sim.time);
                     if (kind == "parry") Callout("Konter!", "", Palette.Gold, 0.7f, small: true);
                     break;
                 case "clash":
@@ -258,8 +258,6 @@ namespace GSG.Kombat
                     break;
                 case "teleport":
                     if (a < 0) break;
-                    // The Schattensprung has its own smoke (DrawPort).
-                    if (sim.players[a].act != "sPort") Fx.Dust(Center(a), Palette.DoorSolid, 16);
                     Sfx.Play("whoosh", mine ? 0.8f : 0.5f, 0.7f);
                     break;
                 case "super":
