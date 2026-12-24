@@ -31,7 +31,11 @@ namespace GSG.Kombat
         Font titleFont;
         string announceKey = "", movesFaction = "", finishFaction = "";
         float noteUntil, superCharge;
-        int lastFace;
+        int lastFace, movesPage;
+        /// <summary>Side the arrows of the lists point to as "vor", and the arrows that turn with it.</summary>
+        int listFace = 1;
+        readonly List<VisualElement> listArrows = new();
+        Label movesHint;
 
         static readonly Color Plum = Palette.KombatPlum, Amethyst = Palette.Hold, Ember = Palette.KombatEmber;
 
@@ -396,12 +400,55 @@ namespace GSG.Kombat
         }
 
         static readonly string[] MovePages = { "Kombos", "Spezial", "Fatality" };
+        static readonly Dictionary<string, float> WordAngles = new()
+        {
+            ["vor"] = 0f, ["zurück"] = 180f, ["runter"] = 90f, ["hoch"] = -90f,
+            ["vor-hoch"] = -45f, ["zurück-hoch"] = -135f, ["vor-runter"] = 45f, ["zurück-runter"] = 135f
+        };
+
+        /// <summary>
+        /// An input of the move lists with its direction words as arrows, as they are on the screen now: "vor" points to the
+        /// opponent and turns when the two change sides (the font has no diagonals, so the arrows are drawn).
+        /// </summary>
+        VisualElement Keys(VisualElement parent, string input, float size, Color ink)
+        {
+            var line = Div(parent);
+            line.style.flexDirection = FlexDirection.Row; line.style.alignItems = Align.Center; line.style.flexShrink = 0;
+            var words = new List<string>();
+            bool after = false;
+            void Flush()
+            {
+                if (words.Count == 0) return;
+                var text = Text(line, string.Join(" ", words), size, ink);
+                // "→A" is one key press; a word behind an arrow stands apart.
+                text.style.whiteSpace = WhiteSpace.NoWrap; text.style.marginRight = 3; text.style.marginLeft = after && words[0] != "A" ? 4 : 0;
+                words.Clear();
+            }
+            foreach (var word in input.Split(' '))
+            {
+                if (!WordAngles.TryGetValue(word, out float angle)) { words.Add(word); continue; }
+                Flush();
+                var arrow = Div(line);
+                arrow.style.width = arrow.style.height = size * 1.2f; arrow.style.marginRight = 2;
+                arrow.generateVisualContent += ctx => DrawArrow(ctx, arrow.contentRect, listFace == 1 ? angle : 180f - angle, ink, 2f, 0.44f);
+                listArrows.Add(arrow); after = true;
+            }
+            Flush();
+            return line;
+        }
+
+        string MovesHint(int page) => page == 1 && V2 ? "Mit „+“: Block halten, kostet ein Drittel der Leiste."
+            : (V2 ? "A = Angriff. " : "") + $"Dein Gegner steht {(listFace == 1 ? "rechts" : "links")} von dir. Wechselt ihr die Seiten, drehen sich die Pfeile mit. Tasten im Takt drücken.";
 
         /// <summary>The move list on three pages, so that every row stays readable on a phone held sideways.</summary>
         void ShowMoves(bool on, int page = 0)
         {
-            if (moves != null) { hud.Untap(moves); moves.RemoveFromHierarchy(); moves = null; }
-            if (!on || Own == null) return;
+            bool was = moves != null;
+            if (was) { hud.Untap(moves); moves.RemoveFromHierarchy(); moves = null; listArrows.RemoveAll(e => e.panel == null); }
+            bool open = on && Own != null;
+            if (Online && open != was) MatchBridge.Panel(open);
+            if (!open) return;
+            movesPage = page;
             string faction = Own.Faction;
             moves = new VisualElement { name = "kombat-moves" };
             moves.AddToClassList("gsg-block");
@@ -427,7 +474,7 @@ namespace GSG.Kombat
             }
             for (int i = 0; i < MovePages.Length; i++) { int at = i; Pill(MovePages[i], i == page ? Palette.Ink : Palette.Paper, i == page ? Palette.Paper : Palette.Ink, () => ShowMoves(true, at)); }
             Pill("Schließen", Palette.Gold, Palette.Ink, () => ShowMoves(false));
-            Text(moves, V2 && page == 1 ? "„vor“ heißt zum Gegenüber. Mit „+“: Block halten, kostet ein Drittel der Leiste." : (V2 ? "A = Angriff. " : "") + "„vor“ heißt zum Gegenüber, „zurück“ weg. Tasten im Takt drücken.", 11, Palette.Stone2);
+            movesHint = Text(moves, MovesHint(page), 11, Palette.Stone2);
             var cols = Div(moves);
             cols.style.flexDirection = FlexDirection.Row; cols.style.flexGrow = 1; cols.style.marginTop = 4;
             var a = Div(cols); a.style.flexGrow = 1; a.style.flexBasis = 0; a.style.marginRight = 12;
@@ -436,8 +483,12 @@ namespace GSG.Kombat
             {
                 var r = Div(col);
                 r.style.marginTop = 3; r.style.flexShrink = 0;
-                var line = Text(r, $"<b>{name}</b>  {input}", 13, Palette.Ink);
-                line.enableRichText = true;
+                var line = Div(r);
+                // Keys that do not fit beside the name go below it instead of over the edge.
+                line.style.flexDirection = FlexDirection.Row; line.style.alignItems = Align.Center; line.style.flexWrap = Wrap.Wrap;
+                var title = Text(line, $"<b>{name}</b>", 13, Palette.Ink);
+                title.enableRichText = true; title.style.whiteSpace = WhiteSpace.NoWrap; title.style.marginRight = 8;
+                Keys(line, input, 13, Palette.Ink);
                 Text(r, what, 11, Palette.Stone2);
             }
             void Rows((string input, string name, string note)[] list)
@@ -448,7 +499,7 @@ namespace GSG.Kombat
             else if (page == 1) Rows(KombatSim.Specials[faction].Select(e => (e.input, e.name, V2 && KombatSim.BoostNotes.TryGetValue(e.name, out var more) ? $"{e.note}\n<b>+</b> {more}" : e.note)).ToArray());
             else
             {
-                foreach (var fat in KombatSim.Fatalities[faction]) Row(a, string.Join(" · ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
+                foreach (var fat in KombatSim.Fatalities[faction]) Row(a, string.Join(" ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
                     (fat.range == "nah" ? "nah dran" : "mit mindestens drei Metern Abstand") + ", nach FINISH IT!");
                 if (V2) foreach (var step in KombatSim.Steps) Row(a, step.input, step.name, step.note);
                 Row(a, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
@@ -505,8 +556,11 @@ namespace GSG.Kombat
                 list.style.marginTop = 6; list.style.alignSelf = Align.Stretch;
                 foreach (var e in Strings[faction].Take(2).Concat(KombatSim.Specials[faction].Take(2)))
                 {
-                    var l = Text(list, $"<b>{e.name}</b>  {e.input}", 11, ink);
-                    l.enableRichText = true;
+                    var l = Div(list);
+                    l.style.flexDirection = FlexDirection.Row; l.style.alignItems = Align.Center;
+                    var move = Text(l, $"<b>{e.name}</b>", 11, ink);
+                    move.enableRichText = true; move.style.whiteSpace = WhiteSpace.NoWrap; move.style.marginRight = 6;
+                    Keys(l, e.input, 11, ink);
                 }
                 var fat = Text(card, "Fatality " + string.Join(" oder ", KombatSim.Fatalities[faction].Select(f => $"„{f.name}“")), 11, garde ? Palette.KombatBronzeDeep : Amethyst);
                 fat.style.marginTop = 6;
@@ -625,14 +679,14 @@ namespace GSG.Kombat
             lastFace = b.face;
         }
 
-        static void DrawArrow(MeshGenerationContext ctx, Rect r, float angle, Color color)
+        static void DrawArrow(MeshGenerationContext ctx, Rect r, float angle, Color color, float width = 3.5f, float reach = 0.32f)
         {
             var p = ctx.painter2D;
             var c = new Vector2(r.width / 2f, r.height / 2f);
             var d = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
             var n = new Vector2(-d.y, d.x);
-            float len = Mathf.Min(r.width, r.height) * 0.32f;
-            p.strokeColor = color; p.lineWidth = 3.5f; p.lineCap = LineCap.Round; p.lineJoin = LineJoin.Round;
+            float len = Mathf.Min(r.width, r.height) * reach;
+            p.strokeColor = color; p.lineWidth = width; p.lineCap = LineCap.Round; p.lineJoin = LineJoin.Round;
             p.BeginPath(); p.MoveTo(c - d * len); p.LineTo(c + d * len); p.Stroke();
             p.BeginPath(); p.MoveTo(c + d * len - d * len * 0.6f + n * len * 0.55f); p.LineTo(c + d * len); p.LineTo(c + d * len - d * len * 0.6f - n * len * 0.55f); p.Stroke();
         }
@@ -731,6 +785,13 @@ namespace GSG.Kombat
                 var super = hud.Root.Q("btn-su");
                 if (super != null) { super.EnableInClassList("gsg-action--gold", ready); super.EnableInClassList("gsg-action--stone", !ready); }
                 if (Mathf.Abs(charge - superCharge) > 0.004f) { superCharge = charge; superRing?.MarkDirtyRepaint(); }
+            }
+            int side = own != null && own.face != 0 ? own.face : 1;
+            if (side != listFace)
+            {
+                listFace = side;
+                foreach (var arrow in listArrows) arrow.MarkDirtyRepaint();
+                if (moves != null) movesHint.text = MovesHint(movesPage);
             }
             // In the finish the hint shows the Fatality input; the list stays closed.
             Hud.SetEdge(movesButton, FightControls.MovementRight, 10);

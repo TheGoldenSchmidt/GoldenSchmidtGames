@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginTestOwner } from "./account-session";
 import { recordActs } from "./fight-acts";
+import { moveKeys } from "./fight-moves";
 
 /**
  * Touch controls of the fighting games (web view): movement on either side, the thumb arc opposite,
@@ -170,7 +171,7 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
   await page.getByRole("button", { name: "Kombos", exact: true }).tap();
   const help = page.locator(".gk-moves");
   await expect(help).toContainText("A = Angriff");
-  await expect(help).toContainText("↑A");
+  expect(await moveKeys(help, "Aufwärtshaken")).toBe("↑A");
   await help.getByRole("button", { name: "Schließen" }).tap();
   const gx = gkPad.x + gkPad.width / 2, gy = gkPad.y + gkPad.height / 2;
   await touch("touchStart", [[gx + gkPad.width * .38, gy]]);
@@ -184,8 +185,8 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
 
   // Two quick taps on an arm are a step: towards the opponent a dash, away from them an evade step. One long press only walks.
   await page.getByRole("button", { name: "Kombos", exact: true }).tap();
-  await expect(help).toContainText("Vorstoß→→");
-  await expect(help).toContainText("Ausweichschritt←←");
+  expect(await moveKeys(help, "Vorstoß")).toBe("→→");
+  expect(await moveKeys(help, "Ausweichschritt")).toBe("←←");
   await help.getByRole("button", { name: "Schließen" }).tap();
   const moves = await recordActs(page);
   const flick = async (from: [number, number], to: [number, number], hold = 60) => {
@@ -262,6 +263,6 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
   await expect(page.locator(".match-game--goldenkombat")).toBeVisible();
   expect((await arcBoxes(page)).map(key => key.name)).toEqual(["Schlag", "Tritt", "Spezial", "Block", "Wurf", "Super"]);
   await page.getByRole("button", { name: "Kombos", exact: true }).tap();
-  await expect(help).toContainText("↓ Schlag");
+  expect(await help.locator("kbd").evaluateAll(keys => keys.some(key => /Schlag/.test(key.textContent!) && key.querySelector("[aria-label=runter]")))).toBe(true);
   expect(errors).toEqual([]);
 });

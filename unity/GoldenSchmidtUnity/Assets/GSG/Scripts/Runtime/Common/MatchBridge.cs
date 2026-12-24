@@ -20,6 +20,7 @@ namespace GSG
     [Serializable] class OnlineError { public string type = "error"; public string text; }
     [Serializable] class OnlineCam { public string type = "cam"; public float yaw; }
     [Serializable] class OnlinePlaying { public string type = "playing"; }
+    [Serializable] class OnlinePanel { public string type = "panel"; public bool open; }
     [Serializable] class OnlineSound { public bool on; }
     [Serializable] class OnlineControls { public string pad, size, moveSide; public int opacity; }
     [Serializable] class OnlineInput { public string type = "input"; public float x, y, ax, ay; public bool ha, hb; }
@@ -48,7 +49,7 @@ namespace GSG
     /// "snap" carries the newest snapshot, "aim"/"turn" the own aim and camera turns, "idle" parks the
     /// hidden build between rounds, "controls" the fight controls chosen in the app's menu, "debug" the
     /// fight training's hit view (<see cref="HitView"/>). Back to the app:
-    /// "ready" once, "cam" with the chase camera heading.
+    /// "ready" once, "cam" with the chase camera heading, "panel" when a list covers the screen.
     /// </summary>
     public class MatchBridge : MonoBehaviour
     {
@@ -226,6 +227,9 @@ namespace GSG
 
         /// <summary>Heading of the chase camera (0 = up on the overview), so the app keeps the stick relative to it.</summary>
         public static void Camera(float yaw) => GSG_Post(JsonUtility.ToJson(new OnlineCam { yaw = yaw }));
+
+        /// <summary>A list of the own HUD covers the screen (or closed again): the app hides what it lays over Unity.</summary>
+        public static void Panel(bool open) => GSG_Post(JsonUtility.ToJson(new OnlinePanel { open = open }));
 
         /// <summary>This scene simulates for the room (pilot "Unity · Host rechnet").</summary>
         public static bool Host => Setup != null && Setup.role == "host";

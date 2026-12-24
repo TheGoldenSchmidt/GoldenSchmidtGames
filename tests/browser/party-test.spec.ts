@@ -1,6 +1,7 @@
 import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect } from "@playwright/test";
 import { botRoomMini, minigameMenu } from "./party-session";
+import { moveKeys } from "./fight-moves";
 import { CHARACTERS } from "../../shared/characters";
 import { randomUUID } from "node:crypto";
 
@@ -120,10 +121,11 @@ test("Golden Kombat läuft nach Offline-Neuladen mit neuer Belegung gegen einen 
   await jump.tap();
   await fight.getByRole("button", { name: "Angriff", exact: true }).tap();
   await fight.getByRole("button", { name: "Kombos", exact: true }).tap();
-  await expect(fight.locator(".gk-moves")).toContainText("A · →A · A · A");
-  const sickle = fight.locator(".gk-moves li").filter({ hasText: "Nachtsichel" });
-  await expect(sickle.getByRole("img", { name: "hoch zurück" })).toBeVisible();
-  await expect(fight.locator(".gk-moves")).toContainText("zurück · runter · zurück + Spezial");
+  const list = fight.locator(".gk-moves");
+  await expect(list).toContainText(/Dein Gegner steht (rechts|links) von dir/);
+  expect(await moveKeys(list, "Schattenwirbel")).toBe("A · →A · A · A");
+  expect(await moveKeys(list, "Nachtsichel")).toBe("↖A · A");
+  expect(await moveKeys(list, "Schattenschlund")).toBe("←↓← + Spezial");
   await page.screenshot({ path: info.outputPath("kombat-offline.png") });
   expect(errors).toEqual([]);
 });
