@@ -29,7 +29,8 @@ Zwei Rundensiege entscheiden das Duell. Nach dem letzten K. o. erscheint die Ein
 Revanche behält Figuren und Fraktionen. Über „Fraktionen ändern“ und „Figuren ändern“ könnt ihr neu wählen.
 
 STRECKE WÄHLEN · Beide Rennspiele
-Links/rechts wählt eine der drei Strecken oder die Zufallsstrecke, Kreuz startet.
+Links/rechts wählt eine Strecke oder die Zufallsstrecke, hoch/runter die Länge (alle, kurz, mittel, lang), Kreuz startet.
+R1 schaltet auf den Grand Prix um: links/rechts drei oder fünf Rennen, Quadrat lost neu aus, Punkte nach jedem Rennen.
 Bei der Zufallsstrecke würfelt Quadrat eine neue Nummer. Dreieck stellt sie von Hand ein: links/rechts Stelle, hoch/runter Ziffer.
 Gleiche Nummer heißt gleiche Strecke, auch in der App. „Andere Strecke“ steht im Pausemenü und nach dem Rennen.
 
@@ -76,7 +77,7 @@ Kart: Item nach hinten      G              K
 Tricky: sofort neu starten  G              K
 Tricky: Kontrollpunkt       H              L
 
-Streckenwahl: F würfelt eine Zufallsstrecke, G stellt die Nummer ein.
+Streckenwahl: F würfelt eine Zufallsstrecke, G stellt die Nummer ein, R schaltet auf den Grand Prix um.
 
 Zurück über Spielauswahl und Kreis zum Startbild, dann Beenden bestätigen. Alt+F4 schließt das Fenster.
 
