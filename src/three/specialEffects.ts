@@ -2,8 +2,9 @@ import * as T from "three";
 import { find, place } from "./fatality";
 import { cloudTexture, comet, crater, ease, owner, randomFrom, type Effect } from "./impactEffects";
 import { characterKit, riggedFigure } from "./riggedFigure";
+import { goldFist, shadowMaw, statueFinish, thousandShadows } from "./finisherEffects";
 import { goldCoin, goldCrown, goldShield, shadowBlade, shadowSlide, shadowStep } from "./specialEffectsBase";
-import { GOLD, GOLD_DEEP, GOLD_LIGHT, GOLD_WARM, HIDDEN, SHADOW, SHADOW_MID, UP, VIOLET, VIOLET_LIGHT, bits, blade, chest, clamp, darkSteel, flash, foot, glow, gold, hand, lerp, shock, smoke, smooth, swirlTexture, tube, wayOf, type Own, type Part, type Stage } from "./specialParts";
+import { GOLD, GOLD_DEEP, GOLD_LIGHT, GOLD_WARM, HIDDEN, SHADOW, SHADOW_MID, UP, VIOLET, VIOLET_LIGHT, beamTexture, bits, blade, chest, clamp, darkSteel, flash, foot, glow, gold, hand, lerp, shock, smoke, smooth, swirlTexture, tube, wayOf, type Actors, type Own, type Part, type Stage } from "./specialParts";
 import type { SpecialId, SpecialScene } from "./specialScene";
 
 /**
@@ -101,12 +102,6 @@ function goldStatue(stage: Stage): Part[] {
     flash(stage, end, top, GOLD, 2.2, .22), shock(stage, end, z, 1.1, GOLD, .35),
     bits(stage, { t: end, at: () => new T.Vector3((random() - .5) * .5, .15 + random() * 1.7, z + (random() - .5) * .5), count: 90, speed: 1.5, up: 1.5, life: .7, size: .050, heavy: 1.1, shape: coin, look: metal, seed: 34 })
   ];
-}
-/** Light that is strong at the ground and fades upwards, in stripes. */
-function beamTexture() {
-  const canvas = document.createElement("canvas"); canvas.width = 256; canvas.height = 128; const ctx = canvas.getContext("2d")!, random = randomFrom(12);
-  for (let i = 0; i < 46; i++) { const x = random() * 256, w = 2 + 12 * random(), high = 128 * (.35 + .65 * random()), fill = ctx.createLinearGradient(0, 128, 0, 128 - high); fill.addColorStop(0, "rgba(255,255,255,.75)"); fill.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = fill; ctx.fillRect(x, 128 - high, w, high); }
-  return new T.CanvasTexture(canvas);
 }
 
 /** Goldsturz: falls like a comet of gold, fist first, and breaks the ground. */
@@ -271,11 +266,11 @@ function steps(stage: Stage): Part[] {
 }
 
 const MAKE: Record<SpecialId, (stage: Stage) => Part[]> = { goldBind, goldStatue, goldDive, chainHook, shadowGeyser, portKick, dashStep: steps, backStep: steps,
-  goldCoin, goldShield, goldCrown, shadowBlade, shadowSlide, shadowStep };
+  goldCoin, goldShield, goldCrown, shadowBlade, shadowSlide, shadowStep, goldFist, thousandShadows, statueFinish, shadowMaw };
 
-/** `sample` poses the figures at a timeline position (s) and updates their world matrices; `guard` is the pose the golden guardian stands in. */
-export function createSpecial(parent: T.Object3D, id: SpecialId, scene: SpecialScene, figure: T.Object3D, sample: (t: number) => void, calm: boolean, guard?: T.AnimationClip): Effect {
+/** `sample` poses the figures at a timeline position (s) and updates their world matrices. */
+export function createSpecial(parent: T.Object3D, id: SpecialId, scene: SpecialScene, actors: Actors, sample: (t: number) => void, calm: boolean): Effect {
   const own = owner(), object = new T.Group(); object.name = `Effekt ${id}`; parent.add(object);
-  const parts = MAKE[id]({ own, object, scene, figure, sample, calm, guard });
+  const parts = MAKE[id]({ ...actors, own, object, scene, sample, calm });
   return { object, update(t, eye) { for (const part of parts) part(t, eye); }, dispose() { object.removeFromParent(); own.dispose(); } };
 }

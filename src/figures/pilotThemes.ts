@@ -89,14 +89,18 @@ export function gameEntry(id: string): Entry {
 const comboOf = (id: string) => SOURCES.findLast(s => s.pack.from === "stage" && s.combos.some(c => c.id === id))!.combos.find(c => c.id === id)!;
 const PAIRS = STAGES.flatMap(s => s.pairs ?? []);
 
-/** The six specials the factions had from the start: moves borrowed from other clips, put on stage by the rules. */
+/** Specials, supers and fatalities without a clip of their own: moves borrowed from other clips, put on stage by the rules. */
 const MOVE_SCENES: Partial<Record<SpecialId, { name: string; ms: number; note: string }>> = {
   goldCoin: { name: "Goldtaler", ms: MOVES.gTaler.ms, note: "Die Bewegung ist der Wurf (throw)." },
   goldShield: { name: "Goldschild mit Konter", ms: MOVES.gSchild.ms, note: `Die Bewegungen sind Parade (parry) und Haken (hook). Der Schild fängt von ${GK.parry[0]} bis ${GK.parry[1]} ms.` },
   goldCrown: { name: "Kronensturz", ms: MOVES.gSturz.ms, note: "Die Bewegung ist der Aufwärtshaken (uppercut), danach Fallen und Landung." },
   shadowBlade: { name: "Schattenklinge", ms: MOVES.sKlinge.ms, note: "Die Bewegung ist der Wurf (throw)." },
   shadowStep: { name: "Schattenschritt", ms: MOVES.sSchritt.ms, note: "Die Bewegung ist die Gerade (cross) hinter dem Gegner." },
-  shadowSlide: { name: "Sichelrutsch", ms: MOVES.sRutsch.ms, note: "Die Bewegung ist das Rutschen der Sprungspiele (slideStart)." }
+  shadowSlide: { name: "Sichelrutsch", ms: MOVES.sRutsch.ms, note: "Die Bewegung ist das Rutschen der Sprungspiele (slideStart)." },
+  goldFist: { name: "Goldene Faust", ms: MOVES.gSuper.ms, note: "Die Bewegungen sind Schlag, Gerade und Aufwärtshaken. Faust und Schweif sind ein Vorschlag, das Spiel zeigt bisher nur Funken." },
+  thousandShadows: { name: "Tausend Schatten", ms: MOVES.sSuper.ms, note: "Die Bewegungen sind Schlag, Gerade, Haken und hoher Kick. Doppelgänger und Schnitte sind ein Vorschlag, das Spiel zeigt bisher nur Funken." },
+  statueFinish: { name: "Goldene Statue", ms: GK.fatalityMs, note: "Ablauf und Zeiten wie im Spiel, aufwendiger gezeichnet: Das Gold wächst mit dem Ring, Risse, Splitter." },
+  shadowMaw: { name: "Schattenschlund", ms: GK.fatalityMs, note: "Ablauf und Zeiten wie im Spiel, aufwendiger gezeichnet: Zähne, Fangarme, Zuschnappen." }
 };
 /** Names where the catalogue's repeats the item for two or tells the version. */
 const NAMES: Record<string, string> = { throwOver: "Werfer, über die Schulter", throwPush: "Werfer, nach vorn", nailStrike: "Sieger allein", nailVictim: "Verlierer allein" };
@@ -126,8 +130,8 @@ function item(key: string): Item {
 
 /** Ten themes, each with its items in small groups. */
 const ORDER: [id: string, name: string, groups: [name: string, keys: string[]][]][] = [
-  ["garde", "Garde", [["Spezialangriffe der Goldenen Garde", ["goldCoin", "goldBind", "goldShield", "goldCrown", "goldDive", "goldStatue"]], ["Super und Fatality", ["meteorHammer", "paar:nail", "nailStrike", "nailVictim"]]]],
-  ["schatten", "Schatten", [["Spezialangriffe des Schattenklans", ["shadowBlade", "chainHook", "shadowStep", "portKick", "shadowSlide", "shadowGeyser"]]]],
+  ["garde", "Garde", [["Spezialangriffe der Goldenen Garde", ["goldCoin", "goldBind", "goldShield", "goldCrown", "goldDive", "goldStatue"]], ["Super und Fatality", ["goldFist", "meteorHammer", "statueFinish", "paar:nail", "nailStrike", "nailVictim"]]]],
+  ["schatten", "Schatten", [["Spezialangriffe des Schattenklans", ["shadowBlade", "chainHook", "shadowStep", "portKick", "shadowSlide", "shadowGeyser"]], ["Super und Fatality", ["thousandShadows", "shadowMaw"]]]],
   ["schlaege", "Schläge", [["Fäuste", ["punch", "cross", "hook", "uppercut", "jabRun", "hammerFist"]], ["Aufladen", ["charge", "superPunch"]], ["Mit dem Körper", ["shoulder", "bodyCheck"]], ["Mit der Sonne", ["sunPulse", "sunQuake"]]]],
   ["tritte", "Tritte", [["Tritte am Boden", ["kickFront", "kickHigh", "roundhouseKick", "kickLow", "sweep"]]]],
   ["luft", "Luft", [["Angriffe in der Luft", ["airPunch", "airUp", "jumpKick", "airSlam"]], ["Mit Wucht", ["rocket", "stomp", "stompLand"]]]],

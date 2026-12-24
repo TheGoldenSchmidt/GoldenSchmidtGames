@@ -98,7 +98,7 @@ function acting(name: string, steps: SceneClip[], clips: T.AnimationClip[], leng
 /** The opponent of a special attack: a base human with the games' reactions, where the rules put it. */
 function specialFoe(plan: SpecialScene, clips: T.AnimationClip[], figure: FigureId, pane: 0 | 1): PilotFigure[] {
   const foe = plan.foe; if (!foe) return [];
-  return [{ id: other(figure), color: PLAYER_COLORS[1], z: foe.at, facing: -1, pane, path: framesOf(t => { const [z, y] = foe.way(t); return [-z, y]; }, plan.length),
+  return [{ id: other(figure), color: PLAYER_COLORS[1], z: foe.at, facing: -1, pane, hidden: foe.hidden, path: framesOf(t => { const [z, y] = foe.way(t); return [-z, y]; }, plan.length),
     turn: foe.turned === undefined ? undefined : [foe.turned, foe.turned + TURN], clip: acting("ziel", foe.clips, clips, plan.length) }];
 }
 
@@ -214,8 +214,8 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
       figures.push({ id: figure, color, clip: special.act || now.id === "spiel" ? withFist(figure, act) : act, pane, ...way });
       const foes = stagedSpecial && sets[sourcesOf(now.pack, rivalOf)[0].key].clips;
       if (foes && target) figures.push(...specialFoe(special, foes, figure, pane));
-      return { scene: { figures, length, loops: false, split: Boolean(old), center: (special.from + special.to) / 2, width: special.to - special.from, top: special.top,
-        effects: foes && { special: { id: item.special!, scene: special, of: pane, guard: foes.find(c => c.name === "fightIdle") } } } as PilotScene, duration: length };
+      return { scene: { figures, length, loops: false, split: Boolean(old), center: (special.from + special.to) / 2, width: special.to - special.from, view: special.view, top: special.top,
+        effects: foes && { special: { id: item.special!, scene: special, of: pane, foe: target ? figures.length - 1 : undefined, guard: foes.find(c => c.name === "fightIdle") } } } as PilotScene, duration: length };
     }
     const loop = Boolean(item.versions[0].entry?.loop), d = clip!.duration, o = old?.duration ?? d, path = entry?.path;
     if (old) figures.push({ id: figure, color, clip: old, loop, rate: phaseSync ? o / d : 1, pane: 0, path: before!.entry?.path });
