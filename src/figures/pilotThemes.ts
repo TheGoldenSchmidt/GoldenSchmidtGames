@@ -98,7 +98,7 @@ const MOVE_SCENES: Partial<Record<SpecialId, { name: string; ms: number; note: s
   shadowStep: { name: "Schattenschritt", ms: MOVES.sSchritt.ms, note: "Die Bewegung ist die Gerade (cross) hinter dem Gegner." },
   shadowSlide: { name: "Sichelrutsch", ms: MOVES.sRutsch.ms, note: "Die Bewegung ist das Rutschen der Sprungspiele (slideStart)." },
   goldFist: { name: "Goldene Faust", ms: MOVES.gSuper.ms, note: "Die Bewegungen sind Schlag, Gerade und Aufwärtshaken. Faust und Schweif sind ein Vorschlag, das Spiel zeigt bisher nur Funken." },
-  thousandShadows: { name: "Tausend Schatten", ms: MOVES.sSuper.ms, note: "Die Bewegungen sind Gerade, Schlag, Haken und Drehkick. Doppelgänger und Schnitte sind ein Vorschlag, das Spiel zeigt bisher nur Funken." },
+  thousandShadows: { name: "Tausend Schatten", ms: MOVES.sSuper.ms, note: "Die Bewegungen sind Schlag, Gerade, Haken und hoher Kick. Doppelgänger und Schnitte sind ein Vorschlag, das Spiel zeigt bisher nur Funken." },
   statueFinish: { name: "Goldene Statue", ms: GK.fatalityMs, note: "Ablauf und Zeiten wie im Spiel, aufwendiger gezeichnet: Das Gold wächst mit dem Ring, Risse, Splitter." },
   shadowMaw: { name: "Schattenschlund", ms: GK.fatalityMs, note: "Ablauf und Zeiten wie im Spiel, aufwendiger gezeichnet: Zähne, Fangarme, Zuschnappen." }
 };
