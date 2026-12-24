@@ -46,30 +46,34 @@ function state(s: MatchState<unknown>) {
   const g = s.game as KombatGame;
   return {
     players: s.players.map(p => { const b = g.players[p.id]; return [r(b.x), r(b.y), r(b.vx), r(b.vy), r(b.hp), r(b.meter), r(b.dealt), b.rounds, b.act, r(b.actAt), b.stun, r(b.stunUntil),
-      b.combo, b.juggle, b.face, b.ground, b.crouch, b.guard, b.faction, b.fatality, b.landed, b.blocked, b.queue.length, b.hist.length]; }),
+      b.combo, b.juggle, b.face, b.ground, b.crouch, b.guard, b.faction, b.fatality, b.landed, b.blocked, b.queue.length, b.hist.length, !!b.boost, !!b.comeback]; }),
     game: [g.phase, r(g.phaseAt), g.round, r(g.roundStart), g.winner ?? "", g.loser ?? "", g.finisher ?? "", g.roundWinner ?? "", g.decided, g.fatality ?? ""],
-    shots: g.shots.map(x => [x.id, x.kind, r(x.x)]),
+    shots: g.shots.map(x => [x.id, x.kind, r(x.x), !!x.boost]),
+    meter: s.events.filter(e => e.at === s.time && ["boost", "super", "clash"].includes(e.kind)).map(e => [e.kind, e.text, ...e.ids]),
     contacts: s.events.filter(e => e.at === s.time && e.hit).map(e => [e.kind, ...e.ids, e.hit!.by, e.hit!.move, e.hit!.cls, e.hit!.x, e.hit!.y]),
     done: s.done
   };
 }
 
 // Exercise every V2 sector on both sides, including air attacks and the
-// four-way special resolver. Run mirrored inputs through the normal packet path.
+// four-way special resolver, plain and boosted with the block. Run mirrored inputs through the normal packet path.
 const directions: Scenario[] = [];
 for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
   const scale = x && y ? .7 : 1;
-  for (const kind of ["attack", "jump", "special"]) {
+  for (const kind of ["attack", "jump", "special", "boost", "airboost"]) {
     const id = "gk-v2-" + kind + "-" + x + "-" + y;
     const cues = [0, 1].flatMap(p => {
       const dir = { x: (p ? -x : x) * scale, y: y * scale, hb: true };
+      if (kind === "boost") return [command(0, p, GK_CMD.specialV2, { ...dir, ha: true })];
+      if (kind === "airboost") return [command(0, p, GK_CMD.jump), command(200, p, GK_CMD.specialV2, { ...dir, ha: true })];
       if (kind === "special") return [command(0, p, GK_CMD.specialV2, dir)];
       if (kind === "jump") return [command(0, p, GK_CMD.jump), tapA(100, p, dir)];
       return [tapA(0, p, dir)];
     });
     directions.push({ id, game: "goldenkombat", family: "richtungen", title: id, factions: ["garde", "schatten"],
-      cues, ms: 1200, check(run) {
+      put: kind.endsWith("boost") ? { 0: { meter: 100 }, 1: { meter: 100 } } : undefined, cues, ms: 1200, check(run) {
         for (const pid of run.ids) if (!run.frames.some(frame => frame[pid].act)) throw new Error(id + ": kein Angriff");
+        if (kind.endsWith("boost") && run.events.filter(e => e.kind === "boost").length !== 2) throw new Error(id + ": nicht verstärkt");
       } });
   }
 }

@@ -138,7 +138,7 @@ function kombatData() {
     if (h.link) f.push("link = true");
     return `new KombatHit { ${f.join(", ")} }`;
   };
-  const moves = Object.entries(gk.MOVES as Record<string, gk.Move>).map(([act, d]): [string, string] => {
+  const moveRows = (table: Record<string, gk.Move>) => Object.entries(table).map(([act, d]): [string, string] => {
     only(act, d, ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "port", "cancel"]);
     const f = [`ms = ${num(d.ms, `${act}.ms`)}`];
     if (d.low) f.push("low = true");
@@ -161,12 +161,12 @@ function kombatData() {
     if (d.name) f.push(`name = ${str(d.name)}`);
     return [act, `new KombatMove { ${f.join(", ")} }`];
   });
-  const shots = Object.entries(gk.SHOTS).map(([kind, d]): [string, string] => {
-    const def: gk.ShotDef = d;
-    only(kind, def, ["speed", "r", "y", "hit", "life", "spawn", "target", "arm", "pull"]);
+  const shotRows = (table: Record<string, gk.ShotDef>) => Object.entries(table).map(([kind, def]): [string, string] => {
+    only(kind, def, ["speed", "r", "y", "hit", "life", "spawn", "target", "arm", "pull", "strong"]);
     const f = [`speed = ${num(def.speed, `${kind}.speed`)}`, `r = ${num(def.r, `${kind}.r`)}`, `y = ${num(def.y, `${kind}.y`)}`];
     for (const k of ["life", "spawn", "arm", "pull"] as const) if (def[k] !== undefined) f.push(`${k} = ${num(def[k], `${kind}.${k}`)}`);
     if (def.target) f.push("target = true");
+    if (def.strong) f.push("strong = true");
     return [kind, `new KombatShotDef { ${f.join(", ")}, hit = ${hit(def.hit, `${kind}.hit`)} }`];
   });
   const fatalities = gk.FACTIONS.map((f): [string, string] => [f, `new[] { ${gk.FATALITIES[f].map(d => {
@@ -201,6 +201,10 @@ function kombatData() {
     help("Specials", gk.MOVE_LIST, "specials"),
     "/// <summary>Double taps of a direction (STEP_LIST), the same for both factions.</summary>",
     `public static readonly (string input, string name, string note)[] Steps = { ${gk.STEP_LIST.map(e => `(${[label(e.input).trim(), e.name, e.note].map(str).join(", ")})`).join(", ")} };`,
+    "/// <summary>What the meter pays for and the comeback (METER_LIST), the same for both factions.</summary>",
+    `public static readonly (string input, string name, string note)[] MeterUses = { ${gk.METER_LIST.map(e => `(${[e.input, e.name, e.note].map(str).join(", ")})`).join(", ")} };`,
+    "/// <summary>What the block adds to each special, by its name (`boost` in the move list).</summary>",
+    `public static readonly Dictionary<string, string> BoostNotes = ${dictionary("string", gk.FACTIONS.flatMap(f => gk.MOVE_LIST[f].specials.filter(e => e.boost).map((e): [string, string] => [e.name, str(e.boost!)])))};`,
     `public static readonly string[] AttackSlots = { ${gk.ATTACK_SLOTS.map(str).join(", ")} };`,
     `public static readonly string[] AirSlots = { ${gk.AIR_SLOTS.map(str).join(", ")} };`,
     `public static readonly string[] Factions = { ${gk.FACTIONS.map(str).join(", ")} };`,
@@ -208,9 +212,13 @@ function kombatData() {
     `public static readonly Dictionary<string, FatalityDef[]> Fatalities = ${dictionary("FatalityDef[]", fatalities)};`,
     "",
     "/// <summary>All moves (MOVES in the TypeScript rules), prefixed by faction: g = Goldene Garde, s = Schattenklan.</summary>",
-    `public static readonly Dictionary<string, KombatMove> Moves = ${dictionary("KombatMove", moves)};`,
+    `public static readonly Dictionary<string, KombatMove> Moves = ${dictionary("KombatMove", moveRows(gk.MOVES))};`,
+    "/// <summary>Boosted specials that differ in their own data (BOOST_MOVES).</summary>",
+    `public static readonly Dictionary<string, KombatMove> BoostMoves = ${dictionary("KombatMove", moveRows(gk.BOOST_MOVES))};`,
     "",
-    `public static readonly Dictionary<string, KombatShotDef> Shots = ${dictionary("KombatShotDef", shots)};`,
+    `public static readonly Dictionary<string, KombatShotDef> Shots = ${dictionary("KombatShotDef", shotRows(gk.SHOTS))};`,
+    "/// <summary>The projectiles of boosted specials (BOOST_SHOTS).</summary>",
+    `public static readonly Dictionary<string, KombatShotDef> BoostShots = ${dictionary("KombatShotDef", shotRows(gk.BOOST_SHOTS))};`,
     "",
     "/// <summary>Move of each input slot per faction (ACT).</summary>",
     `public static readonly Dictionary<string, Dictionary<string, string>> ActBySlot = ${dictionary("Dictionary<string, string>", slots)};`,
