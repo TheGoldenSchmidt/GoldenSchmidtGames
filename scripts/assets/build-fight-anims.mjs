@@ -10,7 +10,8 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { bakeCombat } from "./bake-combat.mjs";
 import { pathOf } from "./combat-pilot-timeline.mjs";
 import { PAIRS as SCENES } from "./combat-pilot4-poses.mjs";
-import { GAME, PAIRS } from "./combat-pilot5-poses.mjs";
+import { PAIRS } from "./combat-pilot5-poses.mjs";
+import { GAME } from "./combat-pilot6-poses.mjs";
 import { FIGHT_CLIPS, keepFrames, libraryClips, thinKeys } from "./fight-cc0.mjs";
 import { solidClips } from "./solid-clips.ts";
 import { chainOf, quaterniusClips } from "./max-animation-styles.mjs";
@@ -41,7 +42,7 @@ const fight = libraryClips(libraries);
 const bones = new T.Group();
 libraries[0].scene.traverse(o => { if (o.isBone && !o.parent?.isBone) bones.add(o.clone(true)); });
 
-// The set of stage 5: the approved clips of the older stages in the new guard, the reworked ones in their place.
+// The approved clips of all stages: the older ones in the guard of stage 5, the reworked ones in their place, then stage 6.
 const entries = GAME;
 const max = await load("public/models/max_hornhelm.glb"), kit = await load("public/models/anims.glb");
 const sources = [...kit.animations.filter(c => c.name === "idle" || BASE_FOR_MAX.includes(c.name)), ...fight];

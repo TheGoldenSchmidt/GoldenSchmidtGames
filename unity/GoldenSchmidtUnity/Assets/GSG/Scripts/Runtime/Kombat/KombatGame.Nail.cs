@@ -52,6 +52,7 @@ namespace GSG.Kombat
             var root = new GameObject("Einschläge").transform;
             nailCraters = new[] { new Crater(root, 1), new Crater(root, 2) };
             meteorCraters = new[] { new Crater(root, 3), new Crater(root, 4) };
+            specialCraters = new[] { new Crater(root, 5), new Crater(root, 6) };
         }
 
         // ---- the scene ------------------------------------------------------------------------------

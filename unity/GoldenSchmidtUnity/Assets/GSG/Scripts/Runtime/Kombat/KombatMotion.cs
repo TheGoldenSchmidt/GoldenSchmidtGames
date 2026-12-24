@@ -13,7 +13,7 @@ namespace GSG.Kombat
             ["gT1"] = new[] { "kickFront" }, ["gT2"] = new[] { "kickHigh" }, ["gS3"] = new[] { "uppercut" },
             ["gFS"] = new[] { "hammerFist" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
             ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "sweep" },
-            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" }, ["gDive"] = new[] { "airSlam" },
+            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" }, ["gDive"] = new[] { "goldDive" },
             ["gSuper"] = new[] { "punch", "cross", "uppercut" }, ["gMeteor"] = new[] { "meteorHammer" },
             ["sS1"] = new[] { "punch" }, ["sS2"] = new[] { "cross" }, ["sS3"] = new[] { "bodyCheck" },
             ["sK2"] = new[] { "kickFront" }, ["sS4"] = new[] { "punch" }, ["sK5"] = new[] { "roundhouseKick" },
@@ -21,11 +21,14 @@ namespace GSG.Kombat
             ["sBS"] = new[] { "hook" }, ["sBT"] = new[] { "kickFront" }, ["sBT2"] = new[] { "roundhouseKick" },
             ["sDS"] = new[] { "uppercut" }, ["sDT"] = new[] { "kickLow" },
             ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "cross" },
-            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }, ["sPort"] = new[] { "stomp" }
+            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }, ["sPort"] = new[] { "portKick" }
         };
 
         // Projectile specials with their own casting clip; the others throw (k_throw).
-        static readonly Dictionary<string, string> Casts = new() { ["gStatue"] = "sunPulse", ["sFontaene"] = "sunQuake" };
+        static readonly Dictionary<string, string> Casts = new()
+        {
+            ["gBann"] = "goldBind", ["gStatue"] = "goldStatue", ["sKette"] = "chainHook", ["sFontaene"] = "shadowGeyser"
+        };
 
         public string State;
         string hitSuffix;
@@ -40,6 +43,8 @@ namespace GSG.Kombat
         }
 
         public double Start, Contact, End, AirAt = double.PositiveInfinity;
+        /// <summary>The clip is over at this time (ms), its last pose holds until the move ends.</summary>
+        public double Played = double.PositiveInfinity;
         public float First, Entry, Peak, Last;
 
         public static Dictionary<string, KombatMotion[]> Bind(IReadOnlyDictionary<string, CombatClip> clips)
@@ -52,8 +57,8 @@ namespace GSG.Kombat
                 var seq = result[act] = new KombatMotion[hits?.Length ?? 1];
                 for (int i = 0; i < seq.Length; i++)
                 {
-                    // Teleports: the blow starts where the fighter appears.
-                    double start = i > 0 ? (hits[i - 1].to + hits[i].from) / 2 : act == "sSchritt" ? 280 : move.port >= 0 ? move.port : 0;
+                    // Teleport on the ground: the blow starts where the fighter appears.
+                    double start = i > 0 ? (hits[i - 1].to + hits[i].from) / 2 : act == "sSchritt" ? 280 : 0;
                     double end = i + 1 < seq.Length ? (hits[i].to + hits[i + 1].from) / 2 : move.ms;
                     var m = seq[i] = new KombatMotion { Start = start, End = end, Last = 1 };
                     if (hits != null)
@@ -62,8 +67,6 @@ namespace GSG.Kombat
                         var hit = hits[i];
                         m.Contact = (hit.from + hit.to) / 2;
                         if (move.nextFrom > 0) m.Contact = Math.Min(move.nextFrom, m.Contact);
-                        if (m.Contact < hit.from || m.Contact >= hit.to || m.Contact <= start || m.Contact >= end)
-                            throw new InvalidOperationException("Ungültiges Kontaktfenster: " + act);
                         if (act == "sRutsch") { m.State = "k_slide"; m.Peak = 13f / 25; }
                         else
                         {
@@ -73,7 +76,12 @@ namespace GSG.Kombat
                             // The guard rises forwards. Use the high point of the uppercut, then go to
                             // the flight loop when the hit window closes, before the feet settle.
                             if (act == "gSturz") { m.Peak = 8f / 20; m.Last = 10f / 20; m.AirAt = hit.to; }
+                            // Falls hit until they land: the clip runs in real time, its last pose holds on the way down.
+                            // The clip of the Schattensprung includes the vanishing.
+                            if (act is "gDive" or "sPort") { m.Contact = clip.peak * clip.ms; m.Played = clip.ms; }
                         }
+                        if (m.Contact < hit.from || m.Contact >= hit.to || m.Contact <= start || m.Contact >= end)
+                            throw new InvalidOperationException("Ungültiges Kontaktfenster: " + act);
                     }
                     else if (act is "gThrow" or "sThrow")
                     {
@@ -83,9 +91,9 @@ namespace GSG.Kombat
                     }
                     else if (KombatSim.IsStep(act))
                     {
-                        // One full shuffle: the feet are widest apart where the fighter is fastest.
-                        var clip = clips[act.EndsWith("Dash") ? "advance" : "retreat"];
-                        m.State = clip.State; m.Peak = .5f; m.Contact = 100;
+                        // Push-off, slide and guard again over the whole step.
+                        var clip = clips[act.EndsWith("Dash") ? "dashStep" : "backStep"];
+                        m.State = clip.State; m.Contact = -1;
                     }
                     else if (move.shotKind != null && Casts.TryGetValue(act, out var cast))
                     {
@@ -129,7 +137,7 @@ namespace GSG.Kombat
             if (Contact < 0) return CombatClip.Between(first, Last, (t - Start) / (End - Start));
             if (t < Contact) return landed ? Peak : CombatClip.Between(first, Peak, (t - Start) / (Contact - Start));
             double release = State == "k_parry" ? KombatSim.ParryTo : Contact;
-            return CombatClip.Between(Peak, Last, (t - release) / (Math.Min(AirAt, End) - release));
+            return CombatClip.Between(Peak, Last, (t - release) / (Math.Min(Played, Math.Min(AirAt, End)) - release));
         }
     }
 }

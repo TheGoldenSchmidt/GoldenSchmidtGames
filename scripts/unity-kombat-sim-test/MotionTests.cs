@@ -79,8 +79,8 @@ static class MotionTests
             }
         }
         // One slam: up with the jump of the rules, down on the ground when its window opens.
-        var slam = all["gMeteor"].Single(); var fall = KombatSim.Moves["gMeteor"].hits[0];
-        Check(slam.State == "k_meteorHammer" && slam.Peak == clips["meteorHammer"].peak && slam.Contact >= fall.from && slam.Contact < fall.to, "Meteorhammer");
+        var slam = all["gMeteor"].Single(); var blow = KombatSim.Moves["gMeteor"].hits[0];
+        Check(slam.State == "k_meteorHammer" && slam.Peak == clips["meteorHammer"].peak && slam.Contact >= blow.from && slam.Contact < blow.to, "Meteorhammer");
         // Both clips of the scene run on one clock and end before the result is shown.
         var (strike, victim) = (clips["nailStrike"], clips["nailVictim"]);
         Check(strike.ms == victim.ms && strike.blows.Length == 4 && strike.blows.SequenceEqual(strike.blows.OrderBy(t => t)) && strike.blows[3] < strike.caught && strike.caught < strike.ms
@@ -90,6 +90,18 @@ static class MotionTests
         Check(all["gDT"][0].State == clips["sweep"].State && all["gDT"][0].Peak == clips["sweep"].peak, "Fußfeger");
         foreach (var (act, clip) in new[] { ("gThrow", "throwOver"), ("sThrow", "throwPush") })
             Check(all[act][0].State == clips[clip].State && all[act][0].Phase(KombatSim.ThrowAt, false, false) == clips[clip].peak, act + " Griff");
+        // The specials play their own clips; the two falls run in real time and hold the last pose until they land.
+        foreach (var (act, clip) in new[] { ("gBann", "goldBind"), ("gStatue", "goldStatue"), ("sKette", "chainHook"), ("sFontaene", "shadowGeyser") })
+            Check(all[act][0].State == clips[clip].State && all[act][0].Phase(KombatSim.Moves[act].shotAt, false, false) == clips[clip].peak, act + " Auslösung");
+        foreach (var (act, clip) in new[] { ("gDive", "goldDive"), ("sPort", "portKick") })
+        {
+            var fall = all[act].Single(); float ms = clips[clip].ms;
+            Check(fall.State == clips[clip].State, act + " Clip");
+            for (double t = 0; t <= KombatSim.Moves[act].ms; t += 10)
+                Check(Math.Abs(fall.Phase(t, false, false) - Math.Min(1, t / ms)) < .0001, $"{act} in Echtzeit bei {t} ms");
+        }
+        foreach (var act in KombatSim.Moves.Keys.Where(KombatSim.IsStep))
+            Check(all[act][0].State == clips[act.EndsWith("Dash") ? "dashStep" : "backStep"].State && all[act][0].Phase(KombatSim.Moves[act].ms, false, false) == 1, act + " Schritt");
         Check(all["breaker"][0].State == clips["sunPulse"].State && all["breaker"][0].Phase(0, false, false) == clips["sunPulse"].peak, "Ausbrecher");
         Check(all["gSchild"][0].Phase(KombatSim.ParryTo, false, false) == clips["parry"].peak, "Parade");
         Console.WriteLine($"ok  {all.Count} Züge vor dem Finisher, {contacts} Nahkampfkontakte und {chains} Übergänge");

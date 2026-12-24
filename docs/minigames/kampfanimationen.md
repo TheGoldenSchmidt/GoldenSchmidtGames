@@ -19,17 +19,18 @@ Alle sieben Schwertaktionen haben in Unity eigene Ausschnitte mit Kontaktmarken.
 
 Golden Kombat spielt in Unity für die Überkopf-Hammerfaust `gFS` den Clip `hammerFist` und für den Fußfeger `gDT` den Clip `sweep` aus [Pilot Stufe 3](kampfanimationen-pilot.md#stufe-3-bisher-geliehene-züge). Die Garde wirft mit `throwOver` über die Schulter nach hinten, der Schattenklan stößt mit `throwPush` nach vorn; beide greifen beim Wurfzeitpunkt der Regeln (110 ms). Die geworfene Figur spielt `thrown`. Beide Clips teilen sich die Griffpose aus [Pilot Stufe 5](kampfanimationen-pilot.md#stufe-5-haltung-schläge-und-würfe-des-spiels). Der Kombo-Ausbruch `breaker` setzt direkt am Höhepunkt von `sunPulse` ein.
 
-Der Meteorhammer `gMeteor` und die Fatality „Nägel mit Köpfen“ spielen ihre eigenen Clips aus [Pilot Stufe 4](kampfanimationen-pilot.md#stufe-4-zweite-fassungen-spezialattacke-und-fatality). Für die Spezialangriffe aus Paket B und die Schritte per Doppeltipp liegen eigene Clips in [Pilot Stufe 6](kampfanimationen-pilot.md#stufe-6-spezialangriffe-von-golden-kombat) zur Abnahme; bis dahin gelten diese Ersatzbewegungen:
+Der Meteorhammer `gMeteor` und die Fatality „Nägel mit Köpfen“ spielen ihre eigenen Clips aus [Pilot Stufe 4](kampfanimationen-pilot.md#stufe-4-zweite-fassungen-spezialattacke-und-fatality). Die Spezialangriffe aus Paket B, Vorstoß und Ausweichschritt spielen in Unity die Clips aus [Pilot Stufe 6](kampfanimationen-pilot.md#stufe-6-spezialangriffe-von-golden-kombat) samt ihren [Effekten](kampfanimationen-pilot.md#effekte-der-stufe-6). Bodenzüge treffen ihren Kontakt beim Abwurf der Regeln. `gDive` und `sPort` laufen in Echtzeit und halten ihre Endpose bis zur Landung.
 
-| Zug | Ersatz in Unity | Ersatz im Web | Befund |
-| --- | --- | --- | --- |
-| `gBann`, `sKette` | `k_throw` wie Goldtaler und Schattenklinge | Münz- bzw. Klingenwurf | Die Kette braucht ein Ausholen mit Zug zurück. |
-| `gStatue` | `sunPulse` | Arme gehoben | Es fehlt ein Beschwören zum Boden vor der Figur. |
-| `sFontaene` | `sunQuake` | Hände nach vorn | Es fehlt ein Ruf aus der Hocke mit Hand am Boden. |
-| `gDive` | `airSlam` | Sprungtritt | Der Schlag zielt senkrecht nach unten statt schräg nach vorn. |
-| `sPort` | `stomp` ab dem Erscheinen (150 ms) | Sprungtritt, Figur blendet beim Teleport aus | Es fehlt ein Tritt von oben mit angezogenem Bein. |
-| `gDash`, `sDash` | ein ganzer Zyklus `advance` | tiefer Ausfallschritt | Es fehlt der Abstoß aus dem hinteren Bein. |
-| `gEvade`, `sEvade` | ein ganzer Zyklus `retreat` | Zurücklehnen, während des Schutzes durchscheinend | Es fehlt der Abstoß vom vorderen Fuß. |
+Die gezeichnete Webansicht von Golden Kombat hat keine Clips. Sie stellt diese Züge mit einfachen Posen dar:
+
+| Zug | Pose im Web |
+| --- | --- |
+| `gBann`, `sKette` | Münz- bzw. Klingenwurf |
+| `gStatue` | Arme gehoben |
+| `sFontaene` | Hände nach vorn |
+| `gDive`, `sPort` | Sprungtritt; `sPort` blendet beim Teleport aus |
+| `gDash`, `sDash` | tiefer Ausfallschritt |
+| `gEvade`, `sEvade` | Zurücklehnen, während des Schutzes durchscheinend |
 
 ## Bewegungsbedarf und Bestand
 

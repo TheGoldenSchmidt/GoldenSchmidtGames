@@ -101,6 +101,15 @@ namespace GSG
         public static readonly Color KombatVoid = Hex("#0b0614");
         public static readonly Color KombatPlum = Hex("#110b1d");
         public static readonly Color KombatEmber = Hex("#ff8a4c");
+        // Light and shadow of the special attacks (src/three/specialEffects.ts).
+        public static readonly Color SpellGold = Hex("#ffb52e");
+        public static readonly Color SpellGoldWarm = Hex("#ffd65a");
+        public static readonly Color SpellGoldLight = Hex("#fff0ae");
+        public static readonly Color SpellShadow = Hex("#150b26");
+        public static readonly Color SpellShadowMid = Hex("#33204f");
+        public static readonly Color SpellViolet = Hex("#9b45ff");
+        public static readonly Color SpellVioletDeep = Hex("#5a21a8");
+        public static readonly Color SpellVioletLight = Hex("#dcb0ff");
         // What a fatality spills: blood, molten gold from Krösus.
         public static readonly Color Blood = Hex("#a30d14");
         public static readonly Color Molten = Hex("#ff7a10");
