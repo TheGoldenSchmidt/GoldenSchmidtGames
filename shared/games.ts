@@ -55,6 +55,15 @@ export const GAMES: GameDefinition[] = [
     onlineOnly: true
   },
   {
+    id: "quiz",
+    name: "Goldwissen",
+    shortDescription: "Wisst ihr’s oder schätzt ihr’s? Alle antworten gleichzeitig und verdeckt.",
+    minPlayers: 2,
+    maxPlayers: 6,
+    status: "ready",
+    onlineOnly: true
+  },
+  {
     id: "binokel",
     name: "Binokel",
     shortDescription: "Reizen, melden und mit dem richtigen Trumpf Stiche sammeln.",
