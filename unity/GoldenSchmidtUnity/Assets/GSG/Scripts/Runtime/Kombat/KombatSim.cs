@@ -1115,6 +1115,8 @@ namespace GSG.Kombat
             {
                 if (beat && roll < .1) return new KombatIntent { command = CmdSpecial, x = -fwd };
                 if (beat && roll < .15 && !shooting) return new KombatIntent { command = CmdSpecial, y = -1 };
+                // The Glutsprung also surprises from the middle distance.
+                if (me.Faction == "flammen" && beat && roll > .95) return new KombatIntent { command = CmdSpecial, y = 1 };
                 if (beat && roll > .92) return new KombatIntent { x = fwd, y = -1 };
                 if (beat && me.ground && dx > 2.3 && roll > .8) return new KombatIntent { command = CmdDash, x = fwd };
                 return new KombatIntent { x = fwd };

@@ -24,7 +24,7 @@ export const UNITY_GAME_CATALOG = [
   // Im Raum (Partien, Freies Minispiel, „Allein mit Bots“) wählt der Host Unity oder Web; hier die lokalen C#-Fassungen zum Testen.
   { id: "tanks", name: "Tank Trouble", text: "Nutze Abpraller und spreng Ziegelmauern im Panzerlabyrinth.", note: "Gegen Bots" },
   { id: "schulterkampf", name: "Super Schulterkampf", text: "Plattform-Prügelei auf der Schulterinsel mit Waffen vom Himmel, Handy quer.", note: "Gegen Bots", wide: true },
-  { id: "goldenkombat", name: "Golden Kombat", text: "Eins gegen eins in der Goldschmiede: zwei Fraktionen, Kombos und Fatality, Handy quer.", note: "Gegen Bot", wide: true },
+  { id: "goldenkombat", name: "Golden Kombat", text: "Bisherige Unity-Fassung mit zwei Fraktionen. Alle Figuren, die Flammenteufel und den aktuellen Stand zeigt die Kachel Golden Kombat.", note: "Gegen Bot", wide: true },
   { id: "kart", name: "Kart Adventure", text: "Party-Kart auf dem Schmiede-Eiland: driften, Items werfen, Glück haben, Handy quer.", note: "Gegen Bots", wide: true },
   { id: "trickytracks", name: "Tricky Tracks", text: "Zeitfahren durch die Goldene Schlucht mit Drift, Looping und Sprüngen, Handy quer.", note: "Allein", wide: true }
   // Neue Einträge mit `pendingBuild: true` erst zusammen mit dem WebGL-Build freischalten, damit die Galerie keine fehlenden Szenen startet.

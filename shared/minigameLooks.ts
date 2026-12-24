@@ -30,13 +30,16 @@ export const MINI_LOOKS: Readonly<Record<string, Partial<Record<MiniRenderer, re
   standhaft: { unity: ["third", "top"], web: ["third"] },
   schulterkampf: { unity: ["side"], web: ["side"] },
   schulterkampfvoll: { unity: ["side"], web: ["side"] },
-  goldenkombat: { unity: ["side"], web: ["side"] }
+  // Web only until a Unity build knows the Flammenteufel and the current rules (UnityGames.md).
+  goldenkombat: { web: ["side"] }
 };
 
 /** Match modules that only are a view of another minigame: never drawn or chosen on their own. */
 export const VIEW_VARIANT_IDS: readonly MatchId[] = ["tankview", "lavahost"];
 
 export const lookChoices = (id: string) => MINI_LOOKS[id];
+/** Is there anything to choose: more than one rendering or view? */
+export const hasLookChoice = (id: string) => Object.values(MINI_LOOKS[id] ?? {}).reduce((sum, views) => sum + views.length, 0) > 1;
 
 export function defaultLook(id: string): MiniLook | undefined {
   const choices = MINI_LOOKS[id];

@@ -23,7 +23,7 @@ import { nodeClip, nodeFigure } from "./figure-kit";
 
 interface Mark { ms: number; phase: number }
 const ENTRIES = catalog.clips as unknown as { id: string; name: string; ms: number; loop: boolean; start: string; end: string; category: string; limb?: string; old: null; markers: Record<string, Mark | Mark[]>; chain?: { in: Mark; out: Mark } }[];
-const OWN = ["fightIdle", "charge", "cheer", "punch", "cross", "hook", "uppercut", "kickFront", "roundhouseKick", "shoulder", "superPunch", "sunPulse", "meteorHammer", "gasCloud"];
+const OWN = ["fightIdle", "charge", "cheer", "punch", "cross", "hook", "uppercut", "kickFront", "roundhouseKick", "shoulder", "superPunch", "sunPulse", "meteorHammer", "gasCloud", "gasThrow", "fireBall", "fireLeap", "throwPush"];
 const FRAME = 1 / catalog.fps, FLOOR = .02;
 const first = (m?: Mark | Mark[]) => Array.isArray(m) ? m[0] : m;
 
@@ -99,13 +99,17 @@ export async function checkMiliFight() {
     before.copy(now);
   }
   assert.ok(Math.abs(angle) > 300, `Flammenrad: ganze Drehung (${angle.toFixed(0)}°)`);
+  // The teleport: she is gone before the blow, and the throw is gripped, kneed and let go in this order.
+  const leap = ENTRIES.find(e => e.id === "fireLeap")!, hurl = ENTRIES.find(e => e.id === "throwPush")!, scene = miliScene("fireLeap")!;
+  assert.ok(scene.gone! > .15 && scene.gone! < first(leap.markers.contact)!.ms / 1000 - .1, "Glutsprung: erst weg, dann der Schlag");
+  const grip = miliScene("throwPush")!.grip!; assert.ok(grip && miliScene("throwPush")!.hit > first(hurl.markers.contact)!.ms / 1000 && miliScene("throwPush")!.hit < hurl.ms / 1000, "Glutwurf: greifen, dann loslassen");
   await checkFire(clips); await checkSkeletons();
   console.log(`The Hot Mili: ${pack.animations.length} Kampfclips auf ihrem Skelett, ${ENTRIES.length} eigene; Dauer, Kontakt und Kettenpunkte wie bei allen, Bindungen, Übergangsposen, Boden und Streckung geprüft.`);
 }
 
 /** Her fire and her opponents: the preview's scenes hold what they promise, and the clips carry them. */
 async function checkFire(her: Map<string, T.AnimationClip>) {
-  const FOE_CLIPS = ["fightIdle", "hitLight", "hit", "knockdown", "getUp", "dizzy", "gassed", "kissVictim"], pair = catalog.pairs[0] as unknown as BurnSpec, S = (ms: number) => ms / 1000;
+  const FOE_CLIPS = ["fightIdle", "hitLight", "hit", "knockdown", "getUp", "dizzy", "gassed", "kissVictim", "thrownPush"], pair = catalog.pairs[0] as unknown as BurnSpec, S = (ms: number) => ms / 1000;
   assert.deepEqual([...MILI_EFFECTS].sort(), ENTRIES.map(e => e.id).sort(), "Jeder eigene Clip hat sein Feuer");
   // The fatality runs in order: cloud, kiss, blast, bones, heap.
   assert.equal(catalog.pairs.length, 1);

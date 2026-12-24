@@ -5,9 +5,10 @@ import type { CharacterId } from "../shared/characters";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 import { isPlayableMini, miniPool, NEW_MATCH_IDS, PLAYABLE_MINI_IDS } from "../shared/minigameCatalog";
 import { fixedMini, isTileMode, MINIGAME_DEFAULTS } from "../shared/minigameModes";
-import { isMiniLook, matchIdForLook } from "../shared/minigameLooks";
+import { hasLookChoice, isMiniLook, matchIdForLook } from "../shared/minigameLooks";
 import { createPartyGame } from "../shared/party";
 import { GAMES } from "../shared/games";
+import { checkKombatMotion } from "./kombat-motion-test";
 
 type KS = MatchState<KombatGame>;
 const seqs = new WeakMap<KS, Map<string, number>>();
@@ -50,9 +51,9 @@ function place(s: KS, x0: number, x1: number) {
   const party = createPartyGame([{ id: "a", name: "A" }, { id: "b", name: "B" }], undefined, true, 1, 0, "golden-kombat");
   assert.equal(party.mini?.id, "goldenkombat");
   assert.equal(party.competition?.rounds, 1);
-  assert.deepEqual(party.mini?.look, { renderer: "unity", view: "side" }, "Standard ist die Unity-Seitenansicht");
-  assert.ok(isMiniLook("goldenkombat", { renderer: "web", view: "side" }) && !isMiniLook("goldenkombat", { renderer: "unity", view: "top" }));
-  assert.equal(matchIdForLook("goldenkombat", { renderer: "unity", view: "side" }), "goldenkombat");
+  assert.deepEqual(party.mini?.look, { renderer: "web", view: "side" }, "Nur die Web-Ansicht kennt alle Fraktionen und den Regelstand");
+  assert.ok(isMiniLook("goldenkombat", { renderer: "web", view: "side" }) && !isMiniLook("goldenkombat", { renderer: "unity", view: "side" }) && !hasLookChoice("goldenkombat") && hasLookChoice("schulterkampf"));
+  assert.equal(matchIdForLook("goldenkombat", { renderer: "web", view: "side" }), "goldenkombat");
   assert.throws(() => createPartyGame([{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }], undefined, true, 1, 0, "golden-kombat"), /Golden Kombat braucht 2 Spieler/);
   assert.throws(() => createMatch("goldenkombat", [{ id: "a", style: 0 }, { id: "b", style: 1 }, { id: "c", style: 2 }], 1));
   assert.equal(goldenKombat.meta.players.join(), "2");
@@ -474,5 +475,8 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
   assert.ok(kisses >= 1, "Bots zeigen den Brennenden Luftkuss");
   assert.ok(won.flammen >= 7 && won.flammen <= 17, `Flammenteufel gewinnen ${won.flammen} von 24 (Garde ${won.garde}, Schattenklan ${won.schatten})`);
 }
+
+// Die Web-Ansicht zeigt jeden Zug mit einem passenden Clip.
+await checkKombatMotion();
 
 console.log("Golden Kombat erfolgreich: Katalog und eigene Kachel, Fraktionswahl, Laufen, Sprung und Überspringen, Wände und Abstand, Kombo-Ketten mit Ansage und Skalierung, Block hoch/mittel/tief/Überkopf, Aufwärtshaken und Jonglieren, Goldtaler, Zusammenstoß, Schattenschritt, Sichelrutsch, Goldschild-Konter, Wurf, Super, Ausbrecher, Runden mit K.o., Zeitende und Unentschieden, Punkteentscheid, FINISH IT! mit Fatality, falschem Abstand, falscher Folge und Ablauf, öffentliche Sicht, Aufgeben, Bots, Determinismus und JSON-Neustart.");

@@ -1291,6 +1291,8 @@ function chooseMove(s: KombatState, id: string): BotIntent {
   if (dx > 1.5) {
     if (beat && roll < .1) return { command: GK_CMD.special, x: -fwd };
     if (beat && roll < .15 && !shooting) return { command: GK_CMD.special, y: -1 };
+    // The Glutsprung also surprises from the middle distance.
+    if (factionOf(me) === "flammen" && beat && roll > .95) return { command: GK_CMD.special, y: 1 };
     if (beat && roll > .92) return { x: fwd, y: -1 };
     if (beat && me.ground && dx > 2.3 && roll > .8) return { command: GK_CMD.dash, x: fwd };
     return { x: fwd };
