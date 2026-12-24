@@ -33,6 +33,8 @@ export interface PilotFigure {
   rate?: number; loop?: boolean;
   /** Position along the facing axis and direction: 1 faces +Z (to the right in the side view), -1 faces back. */
   z?: number; facing?: 1 | -1;
+  /** Turns round to the other side between these times (s). */
+  turn?: readonly [number, number];
   /** Way of the figure per frame of 1/30 s: along its facing and up (m), added to its place (jumps, sinking into the ground). */
   path?: readonly (readonly number[])[];
   /** Not to be seen between these times (s). */
@@ -62,8 +64,11 @@ export type PilotCamera = "side" | "mirror" | "angle" | "front";
 export interface PilotView { paused: boolean; speed: number; repeat: boolean; camera: PilotCamera; grid: boolean; effects: boolean; /** Bodies are solid: limbs stay out of the own and the other body (bodySolver.ts). */ solid: boolean }
 export type PilotLayout = "single" | "rows" | "cols";
 
-/** A segment of a baked sequence: `clip` from its time `from`, starting at `start` of the sequence and blending in over `blend`. */
-export interface Segment { clip: T.AnimationClip; start: number; from: number; loop?: boolean; blend: number }
+/**
+ * A segment of a baked sequence: `clip` from its time `from`, starting at `start` of the sequence and blending in over `blend`.
+ * `keys` lead through the clip instead: [time of the sequence (s), phase of the clip], as the games stretch it to a move.
+ */
+export interface Segment { clip: T.AnimationClip; start: number; from: number; loop?: boolean; blend: number; keys?: readonly (readonly [number, number])[] }
 
 /**
  * Bakes clips played one after another (combo steps, target reactions) into one clip at `fps`,
@@ -73,6 +78,10 @@ export function bakeSequence(name: string, segments: Segment[], length: number, 
   const n = Math.max(1, Math.round(length * fps)), times = Float32Array.from({ length: n + 1 }, (_, i) => i / n * length);
   const names = [...new Set(segments.flatMap(s => s.clip.tracks.map(t => t.name)))];
   const local = (s: Segment, t: number) => {
+    if (s.keys) {
+      const i = s.keys.findIndex(k => k[0] > t), [a, b] = i < 0 ? [s.keys.at(-1)!, s.keys.at(-1)!] : [s.keys[Math.max(0, i - 1)], s.keys[i]];
+      return s.clip.duration * (a[1] + (b[1] - a[1]) * (b[0] > a[0] ? Math.max(0, (t - a[0]) / (b[0] - a[0])) : 0));
+    }
     const at = s.from + t - s.start, d = s.clip.duration;
     return s.loop ? ((at % d) + d) % d : Math.min(d, Math.max(0, at));
   };
@@ -239,6 +248,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
         const way = f.loop ? local : t, up = at(f.path, way, 1);
         group.position.set(0, up < 0 ? up * sink : up, (f.z ?? 0) + (f.facing ?? 1) * at(f.path, way, 0) + (i === 0 && fit ? fit(t) : 0));
       }
+      if (f.turn) group.rotation.y = (f.facing === -1 ? Math.PI : 0) + Math.PI * T.MathUtils.smoothstep(t, f.turn[0], f.turn[1]);
       entry.figure.pose(dt, Math.min(local, d - 1e-4) / d);
       if (spacing && i === scene!.spacing!.target) group.position.z = spacing.target(t) + (fit ? fit(t) : 0);
       if (spacing && i === scene!.spacing!.attacker) group.position.z = spacing.attacker(t);
@@ -313,7 +323,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       report();
     }
     pose();
-    if (effect) { kit.scene.updateMatrixWorld(true); effect.update(time); }
+    if (effect) kit.scene.updateMatrixWorld(true);
     grid.visible = view.grid;
     const { width, height } = host.getBoundingClientRect();
     const split = Boolean(scene?.split), next: PilotLayout = !split ? "single" : width > height * 1.1 ? "cols" : "rows";
@@ -332,6 +342,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       const bottom = height - p.y - p.h;
       renderer.setViewport(p.x, bottom, p.w, p.h); renderer.setScissor(p.x, bottom, p.w, p.h);
       frameCamera(view.camera, p.w / p.h);
+      if (effect && p.pane) effect.update(time, kit.camera.position);
       renderer.render(kit.scene, kit.camera);
     }
     renderer.setScissorTest(false);
@@ -379,6 +390,9 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
         entry.figure.group.rotation.y = f.facing === -1 ? Math.PI : 0;
       }
       for (const f of next.figures) { const entry = figures.get(keyOf(f))!; entry.body = entry.figure.setSolid(read().solid); }
+      // The island lies under the middle of the action, and a wide one gets a wider island.
+      for (const o of [floor, rim]) o.position.z = next.center;
+      floor.scale.setScalar(Math.max(1, (next.width / 2 + .9) / 2.8)); rim.scale.set(floor.scale.x, 1, floor.scale.x);
       scene = next; time = 0; ended = false; sink = 1; fit = undefined; solved = undefined;
       space(next);
       if (next.effects) {

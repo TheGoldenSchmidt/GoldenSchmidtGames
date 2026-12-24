@@ -1,27 +1,29 @@
-/* Kampf-Pilot inside the figure gallery: the gallery's stage, strip and panels, plus a transport bar
-   with the timeline (paper rail, gold contact pins) between stage and figure strip. */
+/* Kampf-Pilot inside the figure gallery: one screen without hidden parts. Stage and transport stay in place, below
+   them a paper card with folder tabs; what is needed for one step fits into its tab. */
 body:has(.combat-pilot) { padding:0; }
-.combat-pilot .figure-stage { height:clamp(220px,36dvh,460px); }
-.combat-pilot[data-compare="beide"] .figure-stage { height:clamp(280px,46dvh,540px); }
-.combat-pilot .combat-pilot__canvas { top:36px; cursor:default; touch-action:pan-y; }
+/* The title shares the row of the header buttons: every line saved goes to the stage. */
+.combat-pilot .voyage-header { position:relative; }
+.combat-pilot .voyage-heading { position:absolute; top:max(10px,env(safe-area-inset-top)); left:50%; translate:-50% 0; padding:0; }
+.combat-pilot .voyage-heading > span { display:none; }
+.combat-pilot .voyage-heading h1 { font-size:clamp(1.25rem,5.6vw,1.6rem); line-height:44px; white-space:nowrap; }
+.combat-pilot .figure-gallery__layout { padding-top:8px; }
+@media (max-height:640px) and (orientation:portrait) { .combat-pilot .figure-gallery__layout { padding-top:0; } }
+
+.combat-pilot .figure-stage { flex:1 1 0; height:auto; min-height:150px; }
+.combat-pilot .combat-pilot__canvas { top:48px; cursor:default; touch-action:pan-y; }
 .combat-pilot__canvas:active { cursor:default; }
 .combat-pilot__flat { position:absolute; inset:auto 12px 50% 12px; margin:0; padding:10px 12px; border-radius:12px; background:var(--iw-glass); font-size:.85rem; text-align:center; }
-
-/* Reserve a caption line above the two panes so neither the name nor the phase covers a pose. */
-.combat-pilot .figure-stage__now {
-  top:4px; left:5px; max-width:calc(100% - 148px); flex-wrap:nowrap; padding:4px 8px; white-space:nowrap; overflow:hidden;
-}
-.combat-pilot .figure-stage__now :is(strong,span) { overflow:hidden; text-overflow:ellipsis; }
-.combat-pilot .figure-stage__now strong { flex:none; max-width:100%; }
-.combat-pilot .figure-stage__now[data-loading="true"] { max-width:calc(100% - 10px); white-space:normal; flex-wrap:wrap; }
-.combat-pilot__phase {
-  position:absolute; z-index:1; right:5px; top:4px; margin:0; padding:5px 12px; pointer-events:none;
-  border:1.5px solid #ffffff4d; border-radius:99px; background:var(--iw-glass); font:600 .78rem/1.2 var(--iw-font-ui); white-space:nowrap;
-}
-.combat-pilot__phase[data-kind="contact"] { border-color:var(--iw-ink-gold); background:linear-gradient(#ffd777,#f1aa4c); color:var(--iw-ink-gold); }
+/* Name of the animation between the arrows to its neighbours. */
+.combat-pilot__bar { position:absolute; z-index:1; inset:3px 4px auto; display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; gap:6px; }
+.combat-pilot__bar .figure-tool { display:grid; place-items:center; padding:0; }
+.combat-pilot__bar p { margin:0; display:grid; justify-items:center; text-align:center; line-height:1.15; text-shadow:0 1px 3px #171a4899; }
+.combat-pilot__bar strong { font:400 1.12rem/1.15 var(--iw-font-display); color:#fff2cf; }
+.combat-pilot__bar :is(strong,span) { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.combat-pilot__bar span { font-size:.76rem; }
+.combat-pilot__bar p[data-loading="true"] span { white-space:normal; }
 
 /* Comparison: two views of one stage, the old clip first (top or left), divided by a thin line. */
-.combat-pilot__panes { position:absolute; inset:36px 0 0; pointer-events:none; }
+.combat-pilot__panes { position:absolute; inset:48px 0 0; pointer-events:none; }
 .combat-pilot__panes span {
   position:absolute; padding:3px 10px; border:1.5px solid #ffffff4d; border-radius:99px; background:var(--iw-glass);
   font:600 .74rem/1.3 var(--iw-font-ui);
@@ -35,7 +37,7 @@ body:has(.combat-pilot) { padding:0; }
 .combat-pilot__panes[data-layout="single"] { display:none; }
 
 .combat-pilot__transport {
-  flex:none; display:grid; gap:2px; margin:6px 12px 0; padding:2px 8px 6px;
+  flex:none; display:grid; gap:2px; margin:6px 12px 0; padding:0 8px 6px;
   border:1.5px solid #ffffff38; border-radius:16px; background:var(--iw-glass); color:var(--iw-paper);
 }
 .combat-pilot__timeline { position:relative; height:44px; }
@@ -57,22 +59,65 @@ body:has(.combat-pilot) { padding:0; }
 .combat-pilot__ticks li[data-kind="anticipation"] { background:#c18ef2; }
 .combat-pilot__ticks li[data-kind="recovery"] { background:#7c7092; }
 .combat-pilot__hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.combat-pilot__clock { display:flex; justify-content:space-between; gap:8px; margin:0; font:500 .72rem/1.2 var(--iw-font-ui); font-variant-numeric:tabular-nums; color:#fff2cf; }
-.combat-pilot__buttons { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
+.combat-pilot__clock { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; min-height:20px; margin:-4px 4px 2px; font:500 .72rem/1.2 var(--iw-font-ui); font-variant-numeric:tabular-nums; color:#fff2cf; }
+.combat-pilot__clock span:last-child { grid-column:3; text-align:right; }
+.combat-pilot__phase { grid-column:2; padding:2px 10px; border:1.5px solid #ffffff4d; border-radius:99px; font:600 .74rem/1.15 var(--iw-font-ui); white-space:nowrap; }
+.combat-pilot__phase[data-kind="contact"] { border-color:var(--iw-ink-gold); background:linear-gradient(#ffd777,#f1aa4c); color:var(--iw-ink-gold); }
+.combat-pilot__buttons { display:flex; justify-content:center; gap:4px; }
 .combat-pilot__buttons .figure-tool { display:grid; place-items:center; width:44px; padding:0; }
-.combat-pilot__buttons .figure-tempo { gap:4px; }
-.combat-pilot .combat-pilot__play { width:54px; }
+.combat-pilot__buttons .figure-tempo { gap:4px; margin-left:4px; }
+.combat-pilot .combat-pilot__play { width:60px; }
 
+/* Folder tabs on the edge of the paper card; the open one is of the same paper. */
+.combat-pilot__tabs { flex:none; display:flex; gap:3px; margin:8px 12px 0; padding:0 4px; }
+.combat-pilot__tabs button {
+  flex:1 1 auto; min-width:44px; min-height:44px; padding:0 4px; border:1.5px solid #ffffff38; border-bottom:0; border-radius:12px 12px 0 0;
+  background:var(--iw-glass); color:var(--iw-paper); font:600 .8rem/1.1 var(--iw-font-ui); cursor:pointer; touch-action:manipulation;
+}
+.combat-pilot__tabs button[aria-selected="true"] { border-color:#c6a66f; background:#fff8ea; color:#493644; box-shadow:inset 0 3px 0 #d99a3e; }
+.combat-pilot__tabs button:focus-visible { outline:3px solid var(--iw-paper); outline-offset:-4px; }
+.combat-pilot__tabs button[aria-selected="true"]:focus-visible { outline-color:#975d29; }
+.combat-pilot__panel {
+  flex:0 1 clamp(150px,37dvh,340px); min-height:150px; box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain; margin:0 12px max(10px,env(safe-area-inset-bottom)); padding:10px 10px 12px;
+  border:1px solid #c6a66f; border-radius:0 0 16px 16px; background:#fff8ea; color:var(--type); box-shadow:0 8px 18px #0e102366;
+}
+.combat-pilot__panel h3 { margin:12px 0 6px; font-size:.78rem; }
+.combat-pilot__panel > h3:first-child, .combat-pilot__panel > section:first-child h3 { margin-top:0; }
+
+/* Ten themes at a glance, five in a row. */
+.combat-pilot__themes { display:grid; grid-template-columns:repeat(5,auto); gap:5px; }
+.combat-pilot__themes button {
+  min-height:44px; padding:0 3px; border:1.5px solid #8c7196; border-radius:12px; background:#5b4680; color:#fff8ea;
+  font:600 .79rem/1.1 var(--iw-font-ui); cursor:pointer; touch-action:manipulation;
+}
+.combat-pilot__themes button[aria-pressed="true"] { border-color:var(--iw-ink-gold); background:linear-gradient(#ffd777,#f1aa4c); color:var(--iw-ink-gold); box-shadow:inset 0 0 0 1.5px #fff2cf; }
+.combat-pilot :is(.combat-pilot__themes button,.combat-pilot__clip,.figure-style):focus-visible { outline:3px solid #975d29; outline-offset:1px; }
+.combat-pilot__clips { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.combat-pilot__clips li { display:grid; }
+.combat-pilot__clip {
+  position:relative; min-height:46px; display:grid; place-content:center; justify-items:center; gap:1px; padding:4px 5px; border:1px solid #c6b29a; border-radius:9px; background:#fff; box-shadow:0 2px 0 #bb9e7c36;
+  color:var(--type); font:600 .78rem/1.15 var(--iw-font-ui); text-align:center; hyphens:auto; overflow-wrap:anywhere; cursor:pointer; touch-action:manipulation;
+}
+.combat-pilot__clip small { color:var(--quiet); font-size:.68rem; font-weight:500; }
+.combat-pilot__clip[aria-pressed="true"] { border-color:#975d29; background:#ffe6ac; box-shadow:inset 0 0 0 1px #b48040; }
+.combat-pilot__clip[aria-pressed="true"]::after {
+  content:"✓" / ""; position:absolute; top:-5px; right:-4px; display:grid; place-items:center; width:17px; height:17px; border-radius:50%; background:#55422b; color:#ffe397; font-size:.62rem; box-shadow:0 0 0 2px #fff8ea;
+}
+.combat-pilot__clip:active { transform:translateY(1px); }
+
+/* Portraits on paper instead of the gallery's strip: all figures without swiping. */
+.combat-pilot__figures { display:grid; grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); gap:5px; }
+.combat-pilot__figures .figure-pick { width:auto; gap:2px; padding:3px 1px 4px; border-color:#c6b29a; background:#fff; color:var(--type); font-size:.63rem; }
+.combat-pilot__figures .figure-pick img { width:40px; height:42px; }
+.combat-pilot__figures .figure-pick[aria-pressed="true"] { border-color:#975d29; background:#ffe6ac; }
+.combat-pilot__figures .figure-pick:focus-visible { outline-color:#975d29; }
+
+.combat-pilot__panel .figure-styles--mode { margin-bottom:0; }
+.combat-pilot__panel .figure-style { background:#fff; }
+.combat-pilot__panel .figure-style[aria-pressed="true"] { background:#ffe6ac; }
+.combat-pilot__panel .figure-style__note { margin:8px 0 0; }
 .combat-pilot .combat-pilot__cameras { grid-template-columns:repeat(4,minmax(0,1fr)); }
-/* All stages in one row: on the phone the panel below the stage shows little, a wrapped stage stays out of sight. */
-.combat-pilot .combat-pilot__tiers { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.combat-pilot .figure-styles + h3 { margin-top:12px; }
-.combat-pilot .figure-combat .combat-pilot__clip, .combat-pilot__combos .combat-pilot__clip { grid-template-areas:"name name" "code time" "status status"; }
-.combat-pilot__clip em { grid-area:status; justify-self:start; color:var(--quiet); font:500 .68rem/1.3 var(--iw-font-ui); font-style:normal; }
-.combat-pilot__clip em[data-status="neu"] { color:#6c3fa8; }
-.combat-pilot__clip em[data-status="verbessert"] { color:#7a4a12; }
-.combat-pilot .combat-pilot__combos { grid-template-columns:minmax(0,1fr); }
-.combat-pilot__combos code { overflow-wrap:anywhere; }
+.combat-pilot__hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
 .combat-pilot .combat-pilot__scores { display:grid; grid-template-columns:repeat(5,minmax(44px,1fr)); gap:6px; }
 .combat-pilot__label { display:block; margin:4px 0 6px; color:#493644; font:600 .82rem/1.3 var(--iw-font-ui); }
@@ -84,27 +129,26 @@ body:has(.combat-pilot) { padding:0; }
 .combat-pilot__copy { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; font-size:.76rem; color:var(--quiet); }
 .combat-pilot__copy .figure-style { padding-inline:12px; }
 
-@media (min-width:700px) and (orientation:landscape) {
-  .combat-pilot .figure-gallery__layout { grid-template:auto minmax(0,1fr) auto / minmax(0,1.2fr) minmax(320px,1fr); }
-  .combat-pilot .figure-stage { grid-row:1 / 3; margin-bottom:0; height:auto; }
-  .combat-pilot[data-compare="beide"] .figure-stage { height:auto; }
-  .combat-pilot__transport { grid-column:1; grid-row:3; margin:8px 0 max(12px,env(safe-area-inset-bottom)); }
-  .combat-pilot .figure-strip { grid-column:2; grid-row:1; }
-  .combat-pilot .figure-gallery__panels { grid-column:2; grid-row:2 / 4; }
-}
 
-/* Keep all eight controls at least 44 px wide, wrapping the tempo and loop together on narrow phones. */
-@media (max-width:435px), (min-width:700px) and (max-width:835px) and (orientation:landscape) {
-  .combat-pilot__transport { margin-inline:5px; padding-inline:3px; }
-  .combat-pilot__buttons, .combat-pilot__buttons .figure-tempo { gap:2px; }
+@media (max-width:379px) {
+  .combat-pilot__tabs { gap:2px; padding:0; }
+  .combat-pilot__tabs button { padding:0 2px; font-size:.74rem; }
+  .combat-pilot__themes { grid-template-columns:repeat(5,minmax(44px,auto)); gap:3px; }
+  .combat-pilot__themes button { padding:0 1px; font-size:.73rem; }
+  .combat-pilot__transport { margin-inline:4px; padding-inline:1px; }
+  .combat-pilot__buttons, .combat-pilot__buttons .figure-tempo { gap:0; margin:0; }
   .combat-pilot .combat-pilot__play { width:44px; }
 }
-@media (max-width:385px), (min-width:700px) and (max-width:773px) and (orientation:landscape) {
-  .combat-pilot__buttons { display:grid; grid-template-columns:repeat(4,44px); justify-content:center; gap:4px; }
-  .combat-pilot__buttons .figure-tempo { grid-column:span 3; gap:4px; }
+@media (min-width:700px) and (orientation:landscape) {
+  .combat-pilot .figure-gallery__layout { grid-template:auto minmax(0,1fr) auto / minmax(0,1.15fr) minmax(320px,1fr); }
+  .combat-pilot .figure-stage { grid-column:1; grid-row:1 / 3; min-height:0; margin:0; }
+  .combat-pilot__transport { grid-column:1; grid-row:3; margin:8px 0 max(10px,env(safe-area-inset-bottom)); }
+  .combat-pilot__tabs { grid-column:2; grid-row:1; margin:0; }
+  .combat-pilot__panel { grid-column:2; grid-row:2 / 4; min-height:0; margin-inline:0; }
 }
-@media (max-height:740px) and (orientation:portrait), (max-width:699px) and (orientation:landscape) {
-  .combat-pilot .figure-stage, .combat-pilot[data-compare="beide"] .figure-stage { height:max(190px,35dvh); }
+/* A phone on its side that is too narrow for two columns scrolls the whole page. */
+@media (max-width:699px) and (orientation:landscape) {
   .combat-pilot .figure-gallery__layout { overflow-y:auto; }
-  .combat-pilot .figure-gallery__panels { flex:none; overflow:visible; }
+  .combat-pilot .figure-stage { flex:none; height:190px; }
+  .combat-pilot__panel { flex:none; overflow:visible; }
 }

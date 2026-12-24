@@ -18,29 +18,32 @@ Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. 
 
 ## Vorschau öffnen
 
-Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Pilotdateien laden erst dort.
+Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Kampfpakete laden erst dort.
 
-- **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1* bis *Stufe 6*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl. Stufe 3 hat keine Codex-Varianten; der Vergleich *Bisher* zeigt dort den Clip, den das Spiel vorher auslieh. Die Stufen 4 und 5 vergleichen mit der Fassung aus der Stufe, die sie ersetzen, Stufe 6 mit dem Clip, den Golden Kombat vorher auslieh. Mit The Hot Mili (nur Admins) zeigt die Karte statt der Stufen ihre eigenen Clips.
-- **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt), davor die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren); diese laden erst beim Antippen. Zur Fatality und zu den Würfen wählt *Gegner* die zweite Figur.
-- **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
-- **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1×, 80 % und ¼×.
-- **Kamera:** standardmäßig die Spielperspektive von der Seite, außerdem Gegenseite, schräg und vorne.
-- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos und Spezialangriffen, das bei jedem Kontakt reagiert. Kamerawackeln und Trefferstopp gibt es bewusst nicht. Effekte zeigen Stufe 4 (Krater, Feuerschweif, Kopf, Tropfen) und [Stufe 6](#effekte-der-stufe-6), abschaltbar mit *Effekte*. *[Feste Körper](#feste-körper)* ist an; ausgeschaltet zeigt die Bühne die Clips unverändert.
-- **Bewertung:** Für jeden Clip und jede Kombo oder Folge eine Note von 1 bis 5 und eine Anmerkung, getrennt je Stufe. Beides wird nur auf dem Gerät gespeichert. *Bewertungen kopieren* legt eine Markdown-Tabelle der gewählten Stufe in die Zwischenablage.
+Die Ansicht ordnet nach Themen, nicht nach Stufen: *Garde*, *Schatten*, *Schläge*, *Tritte*, *Luft*, *Kombos*, *Würfe*, *Bewegung*, *Abwehr* und *Treffer*. Jede Animation steht genau einmal in der Liste und öffnet mit der Fassung, die das Spiel abspielt. Die Stufen unten beschreiben, wann eine Fassung entstand. Die Ordnung steht in [pilotThemes.ts](../../src/figures/pilotThemes.ts): Ein neuer Clip braucht dort einen Platz, eine neue Stufe eine Zeile in `SOURCES`. Wartet sie auf Abnahme, bekommt sie `version: "neu"` und `waiting: true`.
+
+Bühne und Wiedergabe bleiben immer sichtbar. Die Pfeile auf der Bühne blättern durch alle Animationen, auch über Themen hinweg und aus jedem Reiter. Darunter liegen fünf Reiter:
+
+- **Auswahl:** oben die zehn Themen, darunter ihre Animationen. Vergebene Noten stehen auf der Kachel.
+- **Fassung:** *Im Spiel*, *Zweite Fassung* (Stufe 4), *Codex*, *Erste Fassung* (Stufen 1 bis 3) und *Vorher* (der Clip vor dem Pilot), soweit vorhanden. Ein Paket lädt erst, wenn seine Fassung gewählt ist. *Daneben zeigen* stellt eine zweite Fassung dazu: die ältere oben oder links, mit derselben Figur, Kamera und demselben Tempo. Marken, Effekte und Gegner gehören zur neueren. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die ältere auf die Dauer der neueren. Der Vergleich bleibt beim Blättern an. Eine Folge läuft ganz in der gewählten Fassung, auch das Ziel.
+- **Figur:** alle 13 Skelettfiguren mit Kampfpaket und die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren), die erst beim Antippen laden, für Admins auch The Hot Mili. Zur Fatality und zu den Würfen wählt *Gegner* die zweite Figur. Mili zeigt dieselben Themen aus ihrem eigenen Paket, mit eigenen Namen und Folgen und nur in einer Fassung.
+- **Ansicht:** Kamera von der Seite (Spielperspektive), Gegenseite, schräg oder vorne. Ein- und ausschalten lassen sich der Gegner in Kombos und Spezialangriffen, die [Effekte](#effekte-der-spezialangriffe), die Marken samt Phasenanzeige, das Bodenraster, [Feste Körper](#feste-körper) und die Schleife. Kamerawackeln und Trefferstopp gibt es bewusst nicht.
+- **Bewerten:** je Fassung eine Note von 1 bis 5 und eine Anmerkung, dazu die Daten der Animation. Beides wird nur auf dem Gerät gespeichert, unter denselben Schlüsseln wie zur Zeit der Stufen. *Bewertungen kopieren* legt alle vergebenen Noten als eine Markdown-Tabelle in die Zwischenablage, mit Fassung und Tempo bei der Vergabe.
+
+Die Wiedergabe kann Pause, Neustart, eine Zeitleiste in ganzen Bildern, ein Bild vor oder zurück sowie 1×, 80 % und ¼×.
 
 Lokal: `npm ci`, `npm run build`, dann den Server mit einem eigenen `GSG_ADMIN_INVITE` starten (siehe [Deployment](../../DEPLOYMENT.md#einrichtung-durch-den-betreiber)) und mit dem Betreiberkonto anmelden.
 
 ## Codex-Varianten beider Stufen
 
-Unter **Ansicht → Fassungen → Codex-Varianten** stehen neun Angriffe der ersten und acht Bewegungen der zweiten Stufe bereit. **Spiel & Pilot** enthält weiter alle Originale. Der Viewer lädt die zusätzlichen GLBs erst auf Wunsch. Der Spielablauf bleibt unverändert.
+Neun Angriffe der ersten und acht Bewegungen der zweiten Stufe haben eine Codex-Fassung. Wo Stufe 5 sie nicht ersetzt, ist sie die Fassung *Im Spiel*; sonst steht sie als *Codex* zur Wahl. Folgen mit Codex-Schritten nehmen die übrigen Schritte aus dem Pilot.
 
-- **Beide** zeigt den Pilot oben oder links und Codex unten oder rechts. Marken und Daten folgen Codex, bei Einzelansicht der jeweiligen Fassung. Beide haben dieselbe Kamera. Für Kombos und Folgen lässt sich die komplette Szene einschließlich Ziel zwischen Pilot und Codex umschalten. Unveränderte Schritte stammen immer aus dem Pilot.
 - Für die Tempofrage zuerst **Gleicher Start** bei **1×** ansehen. Danach bei **80 %** wiederholen. Die Wiedergabe dauert dann ein Viertel länger. **Gleiche Phase** gleicht die Gesamtdauern an, um die Posen zu vergleichen. Die Kontaktzeitpunkte können trotzdem auseinanderliegen.
-- Bei **Beide** im Abschnitt **Bewertung** die Fassung wählen und eine Note geben. Die Einzelansicht bewertet die gewählte Fassung. Notizen und Noten sind je Fassung getrennt. Bestehende Pilotnoten bleiben unter ihrem bisherigen Schlüssel. **Bewertungen kopieren** exportiert je Stufe beide Fassungen mit dem Tempo zum Zeitpunkt der Notenvergabe. Ältere Bewertungen ohne Tempo tragen einen Strich.
+- Stehen zwei Fassungen nebeneinander, wählt **Bewerten** oben, welche die Note bekommt.
 
 ### Vergleich der Bewegungen
 
-Angaben in Millisekunden ab Bild 0 bei 1×. Die Marke meint den Treffer, soweit keine andere angegeben ist. Die Noten sind eine Einschätzung der **Pilotfassung** durch Codex. Sie werden im Viewer nicht vorgegeben. Die restlichen 13 Clips der zweiten Stufe erhielten jeweils eine 4. Die Auswahl der ersten Stufe dient dem Kraftvergleich vom Jab bis zum Rundtritt.
+Angaben in Millisekunden ab Bild 0 bei 1×. Die Marke meint den Treffer, soweit keine andere angegeben ist. Die Noten sind eine Einschätzung der **Pilotfassung** durch Codex. Der Viewer gibt sie nicht vor. Die restlichen 13 Clips der zweiten Stufe erhielten jeweils eine 4. Die Auswahl der ersten Stufe dient dem Kraftvergleich vom Jab bis zum Rundtritt.
 
 | Stufe | Clip | Pilotnote | Dauer Pilot → Codex | Marke Pilot → Codex | Beobachtung und Ansatz der Variante |
 | --- | --- | ---: | ---: | --- | --- |
@@ -318,9 +321,9 @@ Eigene Clips für die sechs Spezialangriffe und die beiden Schritte per Doppelti
 - **Schritte:** Beide Fraktionen teilen sich den Clip. Er läuft über die Dauer des Zugs (280–360 ms), höchstens ein Sechstel schneller oder langsamer. Den Weg macht das Spiel; die Vorschau zeigt ihn mit den Werten der Garde.
 - Weitere Marken: `pull` (Heranreißen, Hochreißen) und `vanish` (eingerollt, das Spiel blendet die Figur aus).
 
-### Effekte der Stufe 6
+### Effekte der Spezialangriffe
 
-Die Clips enthalten nur den Körper. Münze, Kette, Statue, Säule und Rauch rechnet die Vorschau aus der Zeitleiste, dazu einen Gegner, der reagiert (*Ziel*). Stufe 6 öffnet mit *Neu*; bei *Beide* hat nur die neue Fassung Effekte und Gegner.
+Die Clips enthalten nur den Körper. Münze, Kette, Schild, Säule und Rauch rechnet die Vorschau aus der Zeitleiste, dazu einen Gegner, der reagiert. Beides zeigt nur die Fassung *Im Spiel*. Die sechs Angriffe, die beide Fraktionen von Anfang an hatten, leihen sich ihre Bewegung von anderen Zügen; für sie nimmt [specialScene.ts](../../src/three/specialScene.ts) den Ablauf direkt aus den Regeln auf (`goldenKombat.step`).
 
 | Angriff | Effekt |
 | --- | --- |
@@ -330,10 +333,16 @@ Die Clips enthalten nur den Körper. Münze, Kette, Statue, Säule und Rauch rec
 | Schattenkette | Sichel kreist an der Hand, schießt an einer Kette aus einzelnen Gliedern los, hakt ein und zieht den Gegner heran |
 | Schattenfontäne | Riss im Boden bis zum Gegner, Schattenstrudel mit Zacken als Vorwarnung, dann eine gewundene Säule, die ihn hochschleudert |
 | Schattensprung | Figur zieht sich zu einem Strich zusammen, Rauch am Abflug und über dem Gegner, violetter Schweif an der Ferse |
+| Goldtaler | Licht sammelt sich in der Hand zu einer Münze mit Krone, sie fliegt mit Schweif und zerspringt in kleine Münzen |
+| Goldschild mit Konter | goldene Sonne vor dem Körper; der Gegner schlägt hinein, die Platten bersten und fliegen mit dem Haken auf ihn |
+| Kronensturz | Licht bricht aus dem Boden, zwei goldene Bänder winden sich um die Figur, auf der Faust steigt eine Krone auf und zerbricht oben |
+| Schattenklinge | drei Sicheln wirbeln als Stern durch die Luft und schneiden beim Treffer ein Kreuz |
+| Sichelrutsch | ein Schattenbogen läuft vor dem Fuß her, dahinter glüht eine Spur im Boden |
+| Schattenschritt | die Figur versinkt, ihr Schatten läuft unter dem Gegner hindurch, sie steigt hinter ihm auf |
 | Vorstoß, Ausweichschritt | Staub am Abdruck und beim Abfangen, kurze Luftstreifen |
 
 - **Zeiten und Orte** kommen aus den Regeln (`src/three/specialScene.ts` liest `MOVES` und `SHOTS`): Abwurf, Flugzeit, Betäubung, Lebensdauer, Zugweite, Sturz und Wurfhöhe. Eine Abweichung ist gewollt: Die Regeln setzen den Gehakten sofort heran, die Vorschau zeigt den Weg in 210 ms.
-- **Zeichnung** in `src/three/specialEffects.ts`, mit Krater und Schweif aus `impactEffects.ts`. Bei reduzierter Bewegung bleiben Münze, Bänder, Statue, Kette, Strudel, Säule und Krater; Schweife, Funken, Blitze und Druckwellen entfallen.
+- **Zeichnung** in `src/three/specialEffects.ts`, die sechs geliehenen Angriffe in `specialEffectsBase.ts` nach den Unity-Effekten, gemeinsame Teile in `specialParts.ts` und `effectBrush.ts`, Krater und Schweif aus `impactEffects.ts`. Bei reduzierter Bewegung bleiben Münze, Bänder, Statue, Schild, Krone, Sicheln, Kette, Strudel, Säule und Krater; Schweife, Funken, Blitze und Druckwellen entfallen.
 - **Im Spiel** zeichnet Unity dieselben Effekte ([Aufbau](../../UnityGames.md#effekte-der-spezialangriffe)). Der Gebannte erstarrt in der Trefferpose, der Gehakte wird auch dort sichtbar herangezogen. Farben und Leuchten sind auf das Licht der Goldschmiede abgestimmt.
 
 ## The Hot Mili: eigene Haltung und Schläge
@@ -504,7 +513,7 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 - Silhouetten gegen Stufe 1 (Werte oben), Bindung an alle Figuren mit Max-Skelett samt Schmiede-Figuren
 - Fatality: gleiche Länge, Reihenfolge, Hammerfäuste über dem Kopf, der Schwung dringt in den Kopf ein, Fang über Kopfhöhe; beim Abtrennen geht kein Dreieck verloren, und die Figur lässt sich wieder zusammensetzen
 
-[combat-pilot6-test.ts](../../scripts/combat-pilot6-test.ts) prüft Stufe 6 samt Beginn und Treffer der Effekte gegen die Regeln von Golden Kombat (nur gelesen):
+[combat-pilot6-test.ts](../../scripts/combat-pilot6-test.ts) prüft Stufe 6 samt Beginn und Treffer der Effekte aller zwölf Spezialangriffe gegen die Regeln von Golden Kombat (nur gelesen):
 
 - Kontakt und Dauer der Bodenzüge höchstens ein halbes Bild neben dem Zug; Luftschläge stehen höchstens drei Bilder nach Beginn des Trefferfensters
 - Geschosse verlassen die Hand vor dem Körper auf ihrer Höhe, Handfläche am Boden, Hochreißen mit der Säule, Einrollen vor dem Versetzen
@@ -517,11 +526,16 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 - keine Korrektur springt
 - der Schlag in den Magen kommt an
 
-Der Fall *Kampf-Pilot Stufe 4* prüft den Vergleich mit Stufe 1, die Spezialattacke, den Schalter *Feste Körper*, die Fatality mit gewähltem Gegner und das Nachladen der Entwürfe erst auf Wahl.
+[pilot-themes-test.ts](../../scripts/pilot-themes-test.ts) prüft die Ordnung der Vorschau: jede Animation aller Kataloge genau einmal, alle Spezialangriffe der Zugliste mit Szene, jede Fassung in ihrem Paket auf beiden Skeletten und die bisherigen Notenschlüssel. *Im Spiel* muss die Fassung sein, deren Bewegung in den [Spielpaketen](#spielpakete) am nächsten liegt.
 
-Der Fall *Kampf-Pilot Stufe 2* prüft das eigene Paket, den Vergleich, die Phase *Bodenkontakt*, beide Folgen mit Ziel und Abstand, das Max-Skelett und die getrennte Bewertung beim Wechsel zwischen den Stufen. Der Fall *Kampf-Pilot Stufe 3* prüft das eigene Paket, den Vergleich mit dem geliehenen Clip, *Neu, ohne Vorgänger*, das Abschalten der Codex-Ansicht, die Folge mit der Stufe-1-Geraden, das Max-Skelett und die getrennte Bewertung.
+Die Smartphone-Fälle *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-gallery.spec.ts) prüfen:
 
-Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombination aus Pilot und Codex mit denselben Grenzwerten. Ein [gemeinsamer Testhelfer](../../scripts/combat-codex-check.ts) prüft zusätzlich die Zuordnung, Übergänge und Abweichung der Spuren. Der Smartphone-Test für Codex prüft das Nachladen, den Vergleich mit 80 %, die getrennten Noten mit Tabellenexport und den Wechsel einer Folge samt Ziel zwischen beiden Fassungen.
+- alle Themen ohne Scrollen, das Blättern und dass zu Beginn nur das Spielpaket lädt
+- alle zwölf Spezialangriffe und beide Schritte über ihre ganze Zeitleiste
+- Fassungen nebeneinander auf beiden Skeletten, Noten und Tabelle, 320 × 568 und 915 × 412
+- alle Folgen mit Ziel, Würfe und Fatality mit gewähltem Gegner, The Hot Mili
+
+Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombination aus Pilot und Codex mit denselben Grenzwerten. Ein [gemeinsamer Testhelfer](../../scripts/combat-codex-check.ts) prüft zusätzlich die Zuordnung, Übergänge und Abweichung der Spuren.
 
 ## Retargeting
 
@@ -571,7 +585,7 @@ Die Quellen sind versioniert:
 - [Spielpakete](../../scripts/assets/build-fight-anims.mjs) für Web und Unity samt `CombatClips.json`, [Milis Paket](../../scripts/assets/build-mili-fight.mjs) samt `combatPilotMili.json`, [Zusatzpakete der breiten Figuren](../../scripts/assets/build-broad-fight.mjs); alle mit [festen Körpern](../../scripts/assets/solid-clips.ts)
 - [Kontaktbögen](../../scripts/assets/render-combat-sheets.mjs): rendert Clips auf Galeriefiguren in Chromium, ohne App-Build; Optionen im Dateikopf
 
-Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/combatPilot.ts`; Körpermodell der Tests und Kombo-Abstand: `src/three/bodyContact.ts`; Korrektur der Überschneidungen: `src/three/bodySolver.ts` und `src/three/pairFit.ts`.
+Vorschau: Themen und Fassungen in `src/figures/pilotThemes.ts`, Ansicht in `src/screens/CombatPilotView.tsx`, Bühne in `src/three/combatPilot.ts`; Körpermodell der Tests und Kombo-Abstand: `src/three/bodyContact.ts`; Korrektur der Überschneidungen: `src/three/bodySolver.ts` und `src/three/pairFit.ts`.
 
 ```sh
 node scripts/assets/build-combat-pilot.mjs            # --probe: Gelenkpositionen an den Marken, --only=hook,uppercut
