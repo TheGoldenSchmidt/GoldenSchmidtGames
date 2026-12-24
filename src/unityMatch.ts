@@ -25,7 +25,7 @@ export const hasUnityMatch = (matchId: string) => matchId in UNITY_MATCH_SCENES;
 /** Unity scenes held sideways (the app's match stage turns the same way, see matches.css). */
 export const isLandscapeUnityMatch = (matchId: string) => UNITY_MATCH_SCENES[matchId] === "schulterkampf" || UNITY_MATCH_SCENES[matchId] === "goldenkombat";
 
-export interface UnityMessage { type: string; yaw?: number; kind?: string; value?: number; x?: number; y?: number; ax?: number; ay?: number; ha?: boolean; hb?: boolean; snap?: object }
+export interface UnityMessage { type: string; yaw?: number; kind?: string; value?: number; x?: number; y?: number; ax?: number; ay?: number; ha?: boolean; hb?: boolean; open?: boolean; snap?: object }
 type Listener = (message: UnityMessage) => void;
 
 /** Fresh frames after a lost WebGL context per page; beyond that this phone stays with the web view. */

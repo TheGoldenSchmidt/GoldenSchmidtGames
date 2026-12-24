@@ -11,12 +11,14 @@ import { inWindow } from "../shared/matches/combat/contact";
 import { circleTouchesBox, TRAINING_MODES, trainingModeAt, type TrainingMode } from "../shared/matches/combat/training";
 import { hash } from "../shared/matches/types";
 import { MOVES, setFightDamage, SK, type FightGame } from "../shared/matches/schulterkampf";
-import { GK, GK_CMD, setKombatValues, type KombatGame, type Faction } from "../shared/matches/goldenKombat";
+import { GK, GK_CMD, MOVES as KOMBAT_MOVES, setKombatValues, type KombatGame, type Faction } from "../shared/matches/goldenKombat";
 import { dpadVector, FIGHT_LAYOUT, stickVector } from "../src/matches/fightControls";
 import { unityGoldenKombatSnapshot, unitySchulterkampfSnapshot } from "../src/unityMatch";
-import { createTraining, PARTNER, setTrainingMode, setTrainingValue, trainingControl, trainingDebug, trainingStep, trainingValue, type TrainingGame } from "../src/matches/fightTraining";
+import { createTraining, fillMeter, PARTNER, setTrainingMode, setTrainingValue, trainingControl, trainingDebug, trainingStep, trainingValue, type TrainingGame } from "../src/matches/fightTraining";
 
 import { unityHitView } from "../src/matches/games/combatDebug";
+import { newInputTape, readInputs } from "../src/matches/inputTape";
+import { FIGHT_MOVE_NAMES, KOMBAT_MOVE_NAMES } from "../src/matches/moveNames";
 
 const ME = "dev";
 let checks = 0;
@@ -249,6 +251,57 @@ const gkNear = (mode: TrainingMode) => { const run = session("goldenkombat", mod
   ok(seen.includes("aktiv") && seen.includes("Nachlauf"), `Overlay Golden Kombat: Phasen ${seen.join(" → ")}`);
 }
 
+// ---- input display ------------------------------------------------------------------------------
+// The strip shows what the rules read and what became of it, for real sequences of both games.
+{
+  type Cue = [at: number, change: Partial<MatchInput> & { a?: 1; b?: 1; cmd?: number }];
+  /** Plays cues (multiples of 50 ms) and returns the strip: arrows, buttons, `+` for a continued combo, `!` for its end, `×` for no move. */
+  const strip = (game: TrainingGame, faction: Faction, ms: number, cues: Cue[], meter = false) => {
+    const run = session(game, "stehen", [faction, "garde"]), s = run.s, tape = newInputTape(), input: MatchInput = { ...NEUTRAL_MATCH_INPUT };
+    let seq = 0;
+    if (meter) fillMeter(s, ME);
+    for (const from = s.time; s.time - from < ms;) {
+      for (const [, { a, b, cmd, ...held }] of cues.filter(c => c[0] === s.time - from)) {
+        Object.assign(input, held); if (a) input.ca++; if (b) input.cb++; if (cmd !== undefined) { input.cn++; input.n = cmd; }
+        trainingControl(s, ME, { ...input }, ++seq); readInputs(tape, s, ME);
+      }
+      trainingStep(s); readInputs(tape, s, ME);
+    }
+    return tape.entries.map(e => `${e.linked ? "+" : ""}${e.arrows}${e.block ? "Block " : ""}${e.key} ${{ move: "", end: "! ", none: "× ", wait: "? " }[e.state]}${e.text}`.trim()).join(" | ");
+  };
+  const shows = (title: string, actual: string, expected: string) => { assert.equal(actual, expected, `Eingabeanzeige: ${title}`); checks++; };
+  const hb = true, G = "goldenkombat", S = "schulterkampfvoll";
+  shows("Goldkette", strip(G, "garde", 1200, [[0, { hb, a: 1 }], [150, { a: 1 }], [350, { a: 1 }]]), "A Schlag | +A Zweiter Schlag | +A ! Goldkette");
+  shows("Schattenwirbel mit Richtung in der Folge", strip(G, "schatten", 1500, [[0, { hb, a: 1 }], [150, { x: 1, a: 1 }], [300, { x: 0, a: 1 }], [500, { a: 1 }]]),
+    "A Schlag | +→A Zweiter Tritt | +A Dritter Schlag | +A ! Schattenwirbel");
+  shows("Schräg ist ein eigener Angriff", strip(G, "garde", 600, [[0, { hb, x: 1, y: 1, a: 1 }]]), "↘A Tritt");
+  shows("Richtung kurz nach dem Tippen", strip(G, "garde", 600, [[0, { hb, a: 1 }], [50, { x: 1 }]]), "→A Überkopfschlag");
+  shows("Zu früh getippt", strip(G, "garde", 900, [[0, { hb, x: -1, a: 1 }], [50, { a: 1 }]]), "←A Rückwärtsschlag | ←A × zu früh");
+  shows("Super ohne Leiste", strip(G, "garde", 300, [[0, { hb, cmd: GK_CMD.super }]]), "Super × Leiste nicht voll");
+  shows("Super nach oben", strip(G, "garde", 300, [[0, { hb, y: -1, cmd: GK_CMD.super }]], true), "↑Super Meteorhammer");
+  shows("Verstärkt", strip(G, "garde", 600, [[0, { hb, ha: true, cmd: GK_CMD.block }], [100, { cmd: GK_CMD.specialV2 }], [200, { ha: false }]], true), "Block Deckung | Block Spezial Goldtaler verstärkt");
+  shows("Doppeltipp und Wurf", strip(G, "garde", 600, [[0, { hb, x: 1, cmd: GK_CMD.dash }], [150, { x: 0, cmd: GK_CMD.throw }]]), "→→ Vorstoß | Wurf Wurf");
+  shows("Sprung und Luftangriff", strip(G, "garde", 700, [[0, { hb, x: 1, cmd: GK_CMD.jump }], [200, { x: 0, a: 1 }]]), "→Sprung Sprung | A Luftschlag");
+  shows("Alte Belegung", strip(G, "garde", 900, [[0, { a: 1 }], [150, { a: 1 }], [350, { b: 1 }]]), "Schlag Schlag | +Schlag Zweiter Schlag | +Tritt ! Goldkette");
+  shows("Schulterkampf: Abschluss mit Richtung", strip(S, "garde", 900, [[0, { a: 1 }], [150, { a: 1 }], [300, { x: 1, a: 1 }]]), "A Schlag | +A Gerade | +→A ! Frontkick");
+  shows("Schulterkampf: losgelassene Ladung", strip(S, "garde", 1800, [[0, { b: 1, hb }], [600, { x: 0, hb: false }]]), "Spezial Sonnenpuls");
+  shows("Schulterkampf: dritter Sprung", strip(S, "garde", 700, [[0, { cmd: 1 }], [250, { cmd: 1 }], [450, { cmd: 1 }]]), "Sprung Sprung | Sprung Luftsprung | Sprung × kein Sprung übrig");
+  {
+    // The partner attacks: a tap right after his hit runs out while the hit still holds.
+    const run = session(G, "angreifen", ["garde", "garde"]), s = run.s, tape = newInputTape(), me = () => run.fighter(ME);
+    for (let i = 0; i < 200 && me().stun !== "hit"; i++) trainingStep(s);
+    trainingControl(s, ME, { ...NEUTRAL_MATCH_INPUT, hb, ca: 1 }, 1); readInputs(tape, s, ME);
+    for (let i = 0; i < 6; i++) { trainingStep(s); readInputs(tape, s, ME); }
+    shows("Getroffen", tape.entries.map(e => `${e.key} ${e.state} ${e.text}`).join(), "A none getroffen");
+  }
+
+  // Every move a press can start has a name; the rest happens to a fighter.
+  const passive = { gk: ["gKonter", "land", "getup", "fatality"], sk: ["landLag", "getup", "stampfLand", "broken"] };
+  assert.deepEqual(Object.keys(KOMBAT_MOVES).filter(act => !KOMBAT_MOVE_NAMES[act as keyof typeof KOMBAT_MOVES]).sort(), passive.gk.sort(), "Golden Kombat: Züge ohne Namen");
+  assert.deepEqual(Object.keys(MOVES).filter(act => !FIGHT_MOVE_NAMES[act as keyof typeof MOVES]).sort(), passive.sk.sort(), "Super Schulterkampf: Züge ohne Namen");
+  checks += 2;
+}
+
 // ---- determinism -------------------------------------------------------------------------------
 const digest = (game: TrainingGame, mode: TrainingMode) => {
   const run = session(game, mode, game === "goldenkombat" ? ["garde", "schatten"] : undefined);
@@ -258,5 +311,5 @@ const digest = (game: TrainingGame, mode: TrainingMode) => {
 for (const mode of TRAINING_MODES) for (const game of ["schulterkampfvoll", "goldenkombat"] as const)
   ok(digest(game, mode) === digest(game, mode), `${game} „${mode}“ läuft deterministisch`);
 
-console.log(`Kampftraining erfolgreich: ${TRAINING_MODES.length} Partnermodi je Spiel, Trainingsregeln (keine Leben, keine Rundenzeit, Energie füllt auf), Werte setzen, Overlay aus Regeldaten; ${checks} Prüfungen.`);
+console.log(`Kampftraining erfolgreich: ${TRAINING_MODES.length} Partnermodi je Spiel, Trainingsregeln (keine Leben, keine Rundenzeit, Energie füllt auf), Werte setzen, Overlay aus Regeldaten, Eingabeanzeige mit erkanntem Zug; ${checks} Prüfungen.`);
 void ({} as MatchState);
