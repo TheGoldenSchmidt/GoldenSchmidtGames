@@ -14,6 +14,8 @@ import { MILI_PACK, combatFile } from "../src/three/animationStyles";
 import { burnScene, miliStage, pilotFile } from "../src/three/combatPilot";
 import { MILI_EFFECTS } from "../src/three/miliEffects";
 import { miliScene, type BurnSpec } from "../src/three/miliScene";
+import { FIGURE_SPECS, type FigureId } from "../src/three/riggedFigure";
+import { skeletonBody } from "../src/three/skeletonBody";
 import { items, moves } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
 import { clips as SHARED } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
 import { checkBindings, checkMarks, glb, nodeNames } from "./combat-pilot5-test";
@@ -97,7 +99,7 @@ export async function checkMiliFight() {
     before.copy(now);
   }
   assert.ok(Math.abs(angle) > 300, `Flammenrad: ganze Drehung (${angle.toFixed(0)}°)`);
-  await checkFire(clips);
+  await checkFire(clips); await checkSkeletons();
   console.log(`The Hot Mili: ${pack.animations.length} Kampfclips auf ihrem Skelett, ${ENTRIES.length} eigene; Dauer, Kontakt und Kettenpunkte wie bei allen, Bindungen, Übergangsposen, Boden und Streckung geprüft.`);
 }
 
@@ -139,6 +141,18 @@ async function checkFire(her: Map<string, T.AnimationClip>) {
     assert.ok(rows.gassed.at(-1)![2].y < .3 * tall, `${id}: Vergiftet am Boden`);
     assert.ok(Math.max(...rows.gassed.at(-1)!.map((v, i) => v.distanceTo(rows.getUp[0][i]))) / tall < .03, `${id}: Aufstehen aus dieser Lage`);
     assert.ok(rows[pair.victim][Math.round(S(pair.collapse) / FRAME)][2].y > .85 * tall, `${id}: Das Skelett steht, bevor es zusammenfällt`);
+  }
+}
+
+/** Everybody burns down to bones that fit: figures with a skin, from solid parts, and models drawn lying down. */
+async function checkSkeletons() {
+  for (const id of Object.keys(FIGURE_SPECS) as FigureId[]) {
+    if (id === "lab_mili") continue;
+    const { group } = await nodeFigure(id), shapes: T.BufferGeometry[] = [], bones = skeletonBody(group, { keep: <X,>(x: X) => { if ((x as { isBufferGeometry?: boolean }).isBufferGeometry) shapes.push(x as never); return x; } } as never);
+    assert.ok(bones, `${id}: Skelett`); bones.follow(); bones.group.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(bones.group), size = box.getSize(new T.Vector3()), skull = bones.skull(new T.Vector3()), head = group.getObjectByName("Head")!.getWorldPosition(new T.Vector3());
+    assert.ok(shapes.length > 10 && Math.abs(box.min.y) < .08 && size.y > 1.2 && size.y < 1.75, `${id}: Skelett ${box.min.y.toFixed(2)} bis ${box.max.y.toFixed(2)} m`);
+    assert.ok(skull.y > head.y - .02 && skull.distanceTo(head) < .2 && box.max.y - skull.y < .2, `${id}: Schädel am Kopf`);
   }
 }
 

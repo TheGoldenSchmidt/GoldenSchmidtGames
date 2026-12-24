@@ -1,6 +1,7 @@
 import * as T from "three";
 import { noiseTexture } from "./fireEffects";
 import { owner } from "./impactEffects";
+import { uprightOf } from "./skeletonBody";
 
 /**
  * Burns a figure away: it chars, holes with a glowing rim eat through it from the head down, and nothing is left. The
@@ -13,7 +14,7 @@ export function burnAway(figure: T.Object3D, height: number): BurnAway {
   const own = owner(), uniforms = { uChar: { value: 0 }, uGone: { value: 0 }, uBurnNoise: { value: own.keep(noiseTexture()) } };
   const meshes: { mesh: T.Mesh; was: T.Material | T.Material[]; shown: boolean; shade: boolean }[] = [], box = new T.Box3(), all = new T.Box3(), rest = new T.Matrix4();
   // Rest shape of a mesh; rigid pieces hang on a bone and are taken where they are now.
-  const restOf = (mesh: T.Mesh) => (mesh as T.SkinnedMesh).isSkinnedMesh ? rest.copy((mesh as T.SkinnedMesh).bindMatrix) : rest.copy(figure.matrixWorld).invert().multiply(mesh.matrixWorld);
+  const restOf = (mesh: T.Mesh) => (mesh as T.SkinnedMesh).isSkinnedMesh ? rest.copy(uprightOf((mesh as T.SkinnedMesh).skeleton)).multiply((mesh as T.SkinnedMesh).bindMatrix) : rest.copy(figure.matrixWorld).invert().multiply(mesh.matrixWorld);
   figure.updateMatrixWorld(true);
   figure.traverse(o => { const mesh = o as T.Mesh; if (!mesh.isMesh) return; if ((mesh as T.SkinnedMesh).isSkinnedMesh) { mesh.geometry.computeBoundingBox(); all.union(box.copy(mesh.geometry.boundingBox!).applyMatrix4(restOf(mesh))); } meshes.push({ mesh, was: mesh.material, shown: mesh.visible, shade: mesh.castShadow }); });
   const low = all.min.y, tall = Math.max(1e-6, all.max.y - low);

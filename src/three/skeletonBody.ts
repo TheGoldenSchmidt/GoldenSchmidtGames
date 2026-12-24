@@ -2,6 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Own } from "./effectParts";
 import { randomFrom } from "./impactEffects";
+import { partSkeletons } from "./riggedFigure";
 
 /**
  * The bones inside a figure, for either shared skeleton: built once in the model's rest shape from its joints, each bone
@@ -31,17 +32,25 @@ const NAMES = {
 };
 const Y = new T.Vector3(0, 1, 0), GRAVITY = 9.81;
 
+/** Stands a rest shape up: some models are drawn lying on their back (Z up), here +Y is up and +Z ahead. */
+export function uprightOf(rig: T.Skeleton) {
+  const at = (names: readonly string[]) => { const i = rig.bones.findIndex(b => names.includes(b.name)); return i < 0 ? undefined : new T.Vector3().setFromMatrixPosition(rig.boneInverses[i].clone().invert()); };
+  const hips = at(NAMES.hips), head = at(NAMES.head), up = hips && head ? head.sub(hips) : undefined;
+  return up && up.z > Math.abs(up.y) ? new T.Matrix4().makeRotationX(-Math.PI / 2) : new T.Matrix4();
+}
+
 export function skeletonBody(figure: T.Object3D, own: Own, seed = 5): SkeletonBody | undefined {
   figure.updateMatrixWorld(true);
-  let skin: T.SkinnedMesh | undefined; figure.traverse(o => { const m = o as T.SkinnedMesh; if (m.isSkinnedMesh && (!skin || m.skeleton.bones.length > skin.skeleton.bones.length)) skin = m; });
-  if (!skin) return undefined;
-  const { bones, boneInverses } = skin.skeleton, index = (names: readonly string[]) => bones.findIndex(b => names.includes(b.name));
+  // The skin with the most bones; figures made of solid parts have none and keep their bones themselves.
+  let rig: T.Skeleton | undefined; figure.traverse(o => { const m = o as T.SkinnedMesh, own = m.isSkinnedMesh ? m.skeleton : partSkeletons.get(o); if (own && (!rig || own.bones.length > rig.bones.length)) rig = own; });
+  if (!rig) return undefined;
+  const { bones } = rig, upright = uprightOf(rig), lying = upright.clone().invert(), boneInverses = rig.boneInverses.map(m => m.clone().multiply(lying)), index = (names: readonly string[]) => bones.findIndex(b => names.includes(b.name));
   const joint = (names: readonly string[]) => { const i = index(names); return i < 0 ? undefined : new T.Vector3().setFromMatrixPosition(new T.Matrix4().copy(boneInverses[i]).invert()); };
   const must = (names: readonly string[]) => joint(names) ?? new T.Vector3();
   const hips = must(NAMES.hips), neck = must(NAMES.neck), head = must(NAMES.head), upper = joint(NAMES.upper) ?? must(NAMES.chest), armL = must(NAMES.arm("L")), armR = must(NAMES.arm("R")), ankle = must(NAMES.foot("L"));
   /** One centimetre of a grown figure in the units of this model. */
   const cm = (neck.y - ankle.y) / 130, wide = Math.abs(armL.x - armR.x), random = randomFrom(seed);
-  const size = skullSize(figure, skin, index(NAMES.head), head, cm);
+  const size = skullSize(figure, bones[index(NAMES.head)]?.name, upright, head, cm);
 
   const white = new T.Color(0xeadfc6), burnt = new T.Color(0x4b3d30), dark = new T.Color(0x0d0a08), look = own.keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: 0 })), deep = { value: 0 };
   look.onBeforeCompile = shader => { shader.uniforms.uDeep = deep; shader.vertexShader = shader.vertexShader.replace("void main() {", "uniform float uDeep;\nvoid main() {").replace("#include <project_vertex>", "#include <project_vertex>\n  vec4 deeper = projectionMatrix * (mvPosition - vec4(0., 0., uDeep, 0.)); gl_Position.z = deeper.z / deeper.w * gl_Position.w;"); };
@@ -151,12 +160,12 @@ export function skeletonBody(figure: T.Object3D, own: Own, seed = 5): SkeletonBo
 }
 
 /** Half axes of the skull: from the skin that hangs on the head, without letting hair, horns or a beard blow it up. */
-function skullSize(figure: T.Object3D, body: T.SkinnedMesh, bone: number, head: T.Vector3, cm: number) {
-  const widths: number[] = [], heights: number[] = [], p = new T.Vector3(), name = body.skeleton.bones[bone]?.name;
+function skullSize(figure: T.Object3D, name: string | undefined, upright: T.Matrix4, head: T.Vector3, cm: number) {
+  const widths: number[] = [], heights: number[] = [], p = new T.Vector3();
   figure.traverse(o => {
     const mesh = o as T.SkinnedMesh; if (!mesh.isSkinnedMesh) return;
     const at = mesh.skeleton.bones.findIndex(b => b.name === name), g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight; if (at < 0) return;
-    for (let v = 0; v < g.attributes.position.count; v += 2) { let share = 0; for (let k = 0; k < 4; k++) if (si.getComponent(v, k) === at) share += sw.getComponent(v, k); if (share < .7) continue; p.fromBufferAttribute(g.attributes.position, v).applyMatrix4(mesh.bindMatrix); widths.push(Math.abs(p.x - head.x)); heights.push(p.y - head.y); }
+    for (let v = 0; v < g.attributes.position.count; v += 2) { let share = 0; for (let k = 0; k < 4; k++) if (si.getComponent(v, k) === at) share += sw.getComponent(v, k); if (share < .7) continue; p.fromBufferAttribute(g.attributes.position, v).applyMatrix4(mesh.bindMatrix).applyMatrix4(upright); widths.push(Math.abs(p.x - head.x)); heights.push(p.y - head.y); }
   });
   const part = (list: number[], share: number, other: number) => list.length ? list.sort((a, b) => a - b)[Math.floor(share * (list.length - 1))] : other;
   const x = T.MathUtils.clamp(part(widths, .88, 7.5 * cm) * .92, 6.4 * cm, 10.5 * cm), y = T.MathUtils.clamp(part(heights, .9, 20 * cm) * .5, 9 * cm, 13 * cm);

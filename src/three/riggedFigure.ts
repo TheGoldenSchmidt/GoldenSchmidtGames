@@ -760,6 +760,9 @@ function buildHuman(kit: CharacterKit, spec: Human, player: number, materials: T
   return { model, pelvis: 1 };
 }
 
+/** Figures without a skin (`buildParts`): their bones as they stand in the rest pose, by model. */
+export const partSkeletons = new WeakMap<T.Object3D, T.Skeleton>();
+
 /** Own characters from primitives: every part is placed in the rest pose and follows one bone. */
 function buildParts(kit: CharacterKit, kind: Built["kind"], player: number, materials: T.Material[]) {
   const model = kit.rig.clone(true), bone = (n: string) => model.getObjectByName(n)!;
@@ -772,6 +775,8 @@ function buildParts(kit: CharacterKit, kind: Built["kind"], player: number, mate
   const pelvis = (hip - leg * (1 - legs)) / hip;
   bone("pelvis").position.multiplyScalar(pelvis);
   model.updateMatrixWorld(true);
+  const bones: T.Bone[] = []; model.traverse(o => { bones.push(o as T.Bone); });
+  partSkeletons.set(model, new T.Skeleton(bones));
   const at = (n: string) => bone(n).getWorldPosition(new T.Vector3());
   const add = (to: string, geometry: T.BufferGeometry, material: T.Material, place: (m: T.Mesh) => void) => attach(bone(to), geometry, material, place, materials);
   const limb = (a: string, b: string, radius: number, material: T.Material) => limbPart(model, a, b, radius, material, materials);
