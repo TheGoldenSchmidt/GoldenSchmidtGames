@@ -19,7 +19,7 @@ namespace GSG.Kombat
         class View
         {
             public Seat seat;
-            public Transform root, body, ring, marker, guard, parry, stars;
+            public Transform root, body, ring, marker, guard, stars;
             public Figure figure;
             public CombatPose blend;
             public float stopUntil = -1;
@@ -42,10 +42,8 @@ namespace GSG.Kombat
             public bool wasGround = true, frozen, hidden, statueBurst;
         }
 
-        class ShotView { public Transform t, spin; public bool gold; }
 
         readonly List<View> views = new();
-        readonly Dictionary<int, ShotView> shotViews = new();
         Camera cam;
         Vector3 camPos;
         float camHeight = 7f, shake;
@@ -188,12 +186,9 @@ namespace GSG.Kombat
                     arrow.transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
                     v.marker = arrow.transform;
                 }
-                // Guard: a ring of light in front of the body; Goldschild: a gold disc in the parry window.
+                // Guard: a ring of light in front of the body.
                 v.guard = Part(v.root, "Block", Torus(0.55f, 0.035f, 32, 5), Toon(Palette.Hold, 0f, 0f, Palette.Hold * 1.4f), Vector3.zero, Vector3.one, false).transform;
                 v.guard.gameObject.SetActive(false);
-                v.parry = Cyl(v.root, Palette.Gold, Vector3.zero, 0.42f, 0.06f, 0f).transform;
-                v.parry.GetComponent<Renderer>().sharedMaterial = Toon(Palette.Gold, 0f, 0.4f, Palette.Gold * 1.2f);
-                v.parry.gameObject.SetActive(false);
                 v.stars = new GameObject("Sterne").transform;
                 v.stars.SetParent(v.root, false);
                 v.stars.localPosition = new Vector3(0f, Half + 0.35f, 0f);
@@ -207,8 +202,6 @@ namespace GSG.Kombat
 
         void ResetViews()
         {
-            foreach (var s in shotViews.Values) Destroy(s.t.gameObject);
-            shotViews.Clear();
             ClearSpecials();
             ResetFatality();
             for (int i = 0; i < views.Count; i++)
@@ -356,7 +349,7 @@ namespace GSG.Kombat
                 if (sim.gone[i]) { v.root.gameObject.SetActive(false); v.ring.gameObject.SetActive(false); continue; }
                 if (scene != null) { v.blend.Restore(); DrawNail(scene, v, now, dt); continue; }
                 // Out of a teleport nobody slides from the old place to the new one.
-                if (b.fired && KombatSim.MoveOf(b.act) is { port: >= 0 } && System.Math.Abs(v.curX - v.prevX) + System.Math.Abs(v.curY - v.prevY) > .9) { v.prevX = v.curX; v.prevY = v.curY; }
+                if (b.fired && (b.act == "sSchritt" || KombatSim.MoveOf(b.act) is { port: >= 0 }) && System.Math.Abs(v.curX - v.prevX) + System.Math.Abs(v.curY - v.prevY) > .9) { v.prevX = v.curX; v.prevY = v.curY; }
                 // Between two rules steps; online plus the fading correction of the last snapshot.
                 double x = CombatKit.TrainingPosition(v.prevX, v.curX, alpha, trainingPaused);
                 double y = CombatKit.TrainingPosition(v.prevY, v.curY, alpha, trainingPaused);
@@ -373,6 +366,7 @@ namespace GSG.Kombat
                 if (b.act == "gMeteor") pos.x -= b.face * MeteorRoom(v, b, foe, now - b.actAt);
                 v.root.position = Vector3.Lerp(v.contactPosition, pos, leaves ? Smooth(blend) : blend);
                 if (training) hitView?.Follow(ids[i], v.root.position.x - (float)b.x, v.root.position.y - Half - (float)b.y);
+                v.root.position += Vector3.down * Sunk(b, now - b.actAt);
                 v.ring.position = new Vector3(v.root.position.x, 0.02f, 0f);
                 float k = Mathf.Clamp01(1f - (float)y / 3f);
                 v.ring.localScale = new Vector3(k, 1f, k);
@@ -385,7 +379,6 @@ namespace GSG.Kombat
             }
             DrawFatality(dt);
             DrawMeteors(now);
-            DrawShots(now, dt);
             DrawCamera(dt);
             specialsDue = true;
         }
@@ -413,7 +406,6 @@ namespace GSG.Kombat
                     Sfx.Play("shove", OnTV || index == me ? 0.4f : 0.22f, Random.Range(1.6f, 1.8f));
                 }
                 if (b.act == "land") { v.figure.Squash(); Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 6); }
-                if (b.act == "sRutsch") Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 10);
             }
             else if (b.act == "" && v.lastAct != "") v.figure.EndShot();
             v.lastAct = b.act; v.lastActAt = b.actAt;
@@ -477,10 +469,10 @@ namespace GSG.Kombat
             if (b.act == "gMeteor") Meteor(index, b, now, t);
 
             // Teleport: gone between leaving and arriving.
-            bool vanished = (b.act == "sSchritt" && t >= 200 && t < 300) || (b.act == "sPort" && t >= 100 && t < 170);
+            bool vanished = (b.act == "sSchritt" && t >= 200 && (t < 300 || !b.fired)) || (b.act == "sPort" && t >= 100 && t < 170);
             SetHidden(v, vanished || v.sink > 2.1f || (v.frozen && v.statueBurst));
 
-            // Guard, Goldschild, dizzy stars, specials.
+            // Guard, dizzy stars, the sparkle of the supers.
             bool guard = b.guard || b.stun == "block";
             v.guard.gameObject.SetActive(guard && !v.hidden);
             if (guard)
@@ -488,13 +480,6 @@ namespace GSG.Kombat
                 v.guard.position = v.root.position + new Vector3(b.face * 0.45f, b.crouch ? -0.35f : 0.1f, -0.1f);
                 v.guard.rotation = Facing(b.face);
                 v.guard.localScale = Vector3.one * (b.crouch ? 0.75f : 1f) * (Fx.Reduced ? 1f : 1f + Mathf.Sin(Time.time * 18f) * 0.03f);
-            }
-            bool parry = KombatSim.Shielded(b, now);
-            v.parry.gameObject.SetActive(parry);
-            if (parry)
-            {
-                v.parry.position = v.root.position + new Vector3(b.face * 0.55f, 0.35f, -0.1f);
-                v.parry.rotation = Facing(b.face);
             }
             v.stars.gameObject.SetActive(b.stun == "dizzy" && !v.hidden);
             if (b.stun == "dizzy")
@@ -525,56 +510,6 @@ namespace GSG.Kombat
             v.hidden = hidden;
             v.figure.SetVisible(!hidden);
             foreach (var g in v.armour) if (g) g.SetActive(!hidden);
-        }
-
-        // ---- projectiles --------------------------------------------------------------------------
-
-        // Goldtaler and Schattenklinge; the shots of the special attacks with a direction: KombatGame.SpecialsDraw.cs.
-        ShotView MakeShot(KombatShot shot)
-        {
-            bool gold = shot.kind == "taler";
-            var root = new GameObject(gold ? "Goldtaler" : "Schattenklinge").transform;
-            if (shot.boost) root.localScale = Vector3.one * 1.4f;
-            var spin = new GameObject("Drehung").transform; spin.SetParent(root, false);
-            if (gold)
-            {
-                var coin = Cyl(spin, Palette.Gold, Vector3.zero, 0.24f, 0.07f, 0.8f);
-                coin.GetComponent<Renderer>().sharedMaterial = Toon(Palette.Gold, 0.8f, 0.5f, Palette.GoldDeep * 0.8f);
-                coin.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                Part(spin, "Prägung", Ico(), Toon(Palette.GoldDeep, 0.6f), new Vector3(0f, 0f, -0.04f), new Vector3(0.12f, 0.12f, 0.02f), false);
-            }
-            else
-            {
-                Part(spin, "Klinge", Torus(0.24f, 0.06f, 20, 5), Toon(Palette.Hold, 0f, 0f, Palette.Hold * 1.6f), Vector3.zero, Vector3.one, false).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                Part(spin, "Kern", Ico(), Toon(Palette.KombatShadowDeep, 0.8f), Vector3.zero, new Vector3(0.18f, 0.18f, 0.06f), false);
-            }
-            return new ShotView { t = root, spin = spin, gold = gold };
-        }
-
-        void DrawShots(double now, float dt)
-        {
-            var live = new HashSet<int>();
-            foreach (var shot in sim.shots)
-            {
-                if (SpecialOfShot(shot.kind) != null) continue;
-                live.Add(shot.id);
-                if (!shotViews.TryGetValue(shot.id, out var s))
-                {
-                    s = shotViews[shot.id] = MakeShot(shot);
-                    s.t.position = W(shot.x, shot.y);
-                }
-                // A boosted one flies exactly where its comet is drawn (KombatGame.Specials.cs).
-                s.t.position = shot.boost ? W(shot.x + shot.vx * (now - sim.time) / 1000, shot.y) : Vector3.Lerp(s.t.position, W(shot.x, shot.y), 1f - Mathf.Exp(-30f * dt));
-                if (!Fx.Reduced) s.spin.Rotate(0f, 0f, -(float)System.Math.Sign(shot.vx) * (s.gold ? 720f : 900f) * dt, Space.World);
-                if (Random.value < dt * 25f) Fx.Glow(s.t.position, s.gold ? Palette.Gold : Palette.Hold, 1);
-            }
-            foreach (var id in shotViews.Keys.Where(id => !live.Contains(id)).ToList())
-            {
-                var s = shotViews[id];
-                Fx.Sparks(s.t.position, s.gold ? Palette.Gold : Palette.Hold, 10);
-                Destroy(s.t.gameObject);
-                shotViews.Remove(id);
-            }
         }
 
         // ---- camera -------------------------------------------------------------------------------

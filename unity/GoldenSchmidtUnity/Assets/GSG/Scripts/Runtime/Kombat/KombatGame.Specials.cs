@@ -8,14 +8,15 @@ namespace GSG.Kombat
     /// The special attacks on stage: what runs, from when, and the parts all of them are drawn with. The looks follow the
     /// approved preview (src/three/specialEffects.ts): each effect is a function of its age in the time of the rules, so
     /// pausing, single steps and corrected snapshots need no care. Drawing only: the rules own every hit.
-    /// Reduced motion keeps what an attack is and drops what only moves. The six attacks: KombatGame.SpecialsDraw.cs.
+    /// Reduced motion keeps what an attack is and drops what only moves. The attacks: KombatGame.SpecialsBase.cs (those both
+    /// factions had from the start) and KombatGame.SpecialsDraw.cs (those with a direction or in the air, and the steps).
     /// </summary>
     public partial class KombatGame
     {
         /// <summary>One attack on stage. Times in ms of the rules, NaN as long as they have not come.</summary>
         sealed class Special
         {
-            /// <summary>The clip of the attack ("step" for both steps, "burst" for the light where a fall hits, "boost" for the glow of a boosted one, "bolt" for its Goldtaler or Schattenklinge).</summary>
+            /// <summary>The clip of the attack ("step" for both steps, "burst" for the light where a blow hits, "boost" for the glow of a boosted one).</summary>
             public string id;
             public int by, face, seed, cues;
             /// <summary>Start of the move or of its shot, the moment the shot leaves, ends or lands, the hit, and when what is left dissolves.</summary>
@@ -65,7 +66,7 @@ namespace GSG.Kombat
         readonly List<Special> specials = new();
         EffectBrush brush;
         SolidBrush goldParts, bronzeParts, steelParts, edgeParts;
-        SolidBrush.Part disc, rim, star, hoop, linkPart, crescent, crescentEdge, shaftPart, eyePart, coinPart;
+        SolidBrush.Part disc, rim, star, hoop, linkPart, crescent, crescentEdge, shaftPart, eyePart, coinPart, crownPlate;
         Crater[] specialCraters;
         double specialNow;
         bool specialsDue;
@@ -87,6 +88,7 @@ namespace GSG.Kombat
             crescentEdge = Crescent(.238f, .052f, .012f);
             shaftPart = Turned(new Vector2(0f, -.10f), new Vector2(.026f, -.10f), new Vector2(.02f, .10f), new Vector2(0f, .10f));
             eyePart = new SolidBrush.Part(Torus(.036f, .012f, 12, 5));
+            crownPlate = CrownPlate();
             coinPart = Turned(new Vector2(0f, -.11f), new Vector2(1f, -.11f), new Vector2(1f, .11f), new Vector2(0f, .11f));
         }
 
@@ -134,12 +136,24 @@ namespace GSG.Kombat
 
         // ---- what runs ------------------------------------------------------------------------------
 
-        static string SpecialOfAct(string act) => act switch { "gDive" => "goldDive", "sKette" => "chainHook", "sPort" => "portKick", _ => KombatSim.IsStep(act) ? "step" : null };
-        static string SpecialOfShot(KombatShot shot) => SpecialOfShot(shot.kind) ?? (shot.boost ? "bolt" : null);
-        static string SpecialOfShot(string kind) => kind switch { "bann" => "goldBind", "statue" => "goldStatue", "kette" => "chainHook", "fontaene" => "shadowGeyser", _ => null };
-
-        /// <summary>Drawn here with an effect of its own: no general sparkle around the fighter.</summary>
-        static bool OwnLook(string act) => act is "gBann" or "gStatue" or "gDive" or "sKette" or "sFontaene" or "sPort";
+        static string SpecialOfAct(string act) => act switch
+        {
+            "gTaler" => "goldCoin", "gSchild" => "goldShield", "gKonter" => "goldCounter", "gSturz" => "goldRise", "gDive" => "goldDive",
+            "sKlinge" => "shadowBlade", "sKette" => "chainHook", "sRutsch" => "shadowSlide", "sSchritt" => "shadowStep", "sPort" => "portKick",
+            _ => KombatSim.IsStep(act) ? "step" : null
+        };
+        static string SpecialOfShot(string kind) => kind switch
+        {
+            "taler" => "goldCoin", "bann" => "goldBind", "statue" => "goldStatue", "klinge" => "shadowBlade", "kette" => "chainHook", "fontaene" => "shadowGeyser", _ => null
+        };
+        /// <summary>Drawn here with an effect of its own: no general sparkle around the fighter, which the supers keep.</summary>
+        static bool OwnLook(string act) => SpecialOfAct(act) != null || act is "gBann" or "gStatue" or "sFontaene";
+        /// <summary>The move of a shot that is already seen in the hand before it leaves; else null.</summary>
+        static string WindUpOf(string id) => id switch { "goldCoin" => "gTaler", "shadowBlade" => "sKlinge", "chainHook" => "sKette", _ => null };
+        /// <summary>A shot of the rules, which ends and hits on its own; the others are moves of the body.</summary>
+        static bool IsShot(string id) => id is "goldCoin" or "goldBind" or "goldStatue" or "shadowBlade" or "chainHook" or "shadowGeyser";
+        /// <summary>A blow of the body that gets light of its own where it hits.</summary>
+        static bool Bursts(string act) => act is "gSturz" or "gDive" or "gKonter" or "sRutsch" or "sSchritt" or "sPort";
 
         /// <summary>The attack that began at this time. A corrected snapshot may move the start by a step of the rules.</summary>
         Special Running(string id, int by, double at, double slack)
@@ -174,19 +188,20 @@ namespace GSG.Kombat
                 }
                 if (s == null) continue;
                 s.at = b.actAt; s.boost = b.boost;
-                if (id != "chainHook" || double.IsNaN(s.cast)) s.live = true;
+                if (WindUpOf(id) == null || double.IsNaN(s.cast)) s.live = true;
             }
             foreach (var shot in sim.shots)
             {
                 int by = Seat(shot.owner);
-                if (by < 0 || SpecialOfShot(shot) is not { } id) continue;
-                var s = id == "chainHook" ? specials.FindLast(o => o.id == id && o.by == by && shot.born - o.at is >= 0 and < 700) : Running(id, by, shot.born, 200);
+                if (by < 0 || SpecialOfShot(shot.kind) is not { } id) continue;
+                var windUp = WindUpOf(id);
+                var s = windUp != null ? specials.FindLast(o => o.id == id && o.by == by && shot.born - o.at is >= 0 and < 700) : Running(id, by, shot.born, 200);
                 if (s == null)
                 {
-                    s = Stage(id, by, id == "chainHook" ? shot.born - KombatSim.Moves["sKette"].shotAt : shot.born);
+                    s = Stage(id, by, windUp != null ? shot.born - KombatSim.Moves[windUp].shotAt : shot.born);
                     if (views[by].figure.Hand) s.from = views[by].figure.Hand.position;
                 }
-                if (id != "chainHook") s.at = shot.born;
+                if (windUp == null) s.at = shot.born;
                 if (double.IsNaN(s.cast)) s.face = shot.vx != 0 ? System.Math.Sign(shot.vx) : s.face;
                 s.boost = shot.boost;
                 s.cast = shot.born; s.live = true; s.gone = double.NaN;
@@ -195,7 +210,7 @@ namespace GSG.Kombat
             }
             foreach (var s in specials)
             {
-                if (s.id is "step" or "goldDive" or "portKick" or "burst" or "boost") continue;
+                if (!IsShot(s.id)) continue;
                 if (!s.live && double.IsNaN(s.gone)) s.gone = sim.time;
                 if (double.IsNaN(s.gone) || double.IsNaN(s.cast) || s.struck) continue;
                 var foe = sim.players[1 - s.by];

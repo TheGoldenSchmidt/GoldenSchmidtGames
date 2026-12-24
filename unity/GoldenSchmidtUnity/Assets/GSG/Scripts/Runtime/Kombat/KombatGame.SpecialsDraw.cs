@@ -4,9 +4,9 @@ using static GSG.Kit;
 namespace GSG.Kombat
 {
     /// <summary>
-    /// The looks of the six special attacks and of the two steps: the Goldene Garde binds, guards and falls in gold, the
-    /// Schattenklan throws a chain of links, tears the ground open and vanishes in smoke. Parts and what runs when:
-    /// KombatGame.Specials.cs. Lengths in metres, ages in seconds since the moment named in each method.
+    /// The looks of the special attacks with a direction or in the air and of the two steps: the Goldene Garde binds, guards
+    /// and falls in gold, the Schattenklan throws a chain of links, tears the ground open and vanishes in smoke. The other
+    /// six: KombatGame.SpecialsBase.cs. Parts and what runs when: KombatGame.Specials.cs. Lengths in metres, ages in seconds since the moment named in each method.
     /// </summary>
     public partial class KombatGame
     {
@@ -16,6 +16,13 @@ namespace GSG.Kombat
         /// <summary>One frame of an attack; false once nothing of it is left.</summary>
         bool DrawSpecial(Special s, double now) => s.id switch
         {
+            "goldCoin" => DrawTaler(s, now),
+            "goldShield" => DrawShield(s, now),
+            "goldCounter" => DrawCounter(s, now),
+            "goldRise" => DrawRise(s, now),
+            "shadowBlade" => DrawBlade(s, now),
+            "shadowSlide" => DrawSlide(s, now),
+            "shadowStep" => DrawShadowStep(s, now),
             "goldBind" => DrawBind(s, now),
             "goldStatue" => DrawStatue(s, now),
             "goldDive" => DrawDive(s, now),
@@ -24,11 +31,10 @@ namespace GSG.Kombat
             "portKick" => DrawPort(s, now),
             "step" => DrawStep(s, now),
             "boost" => DrawBoost(s, now),
-            "bolt" => DrawBolt(s, now),
             _ => DrawBurst(s, now)
         };
 
-        /// <summary>Light where a fall or the chain hits.</summary>
+        /// <summary>Light where a blow of the body hits.</summary>
         void Burst(int by, Vector3 at, double now)
         {
             var s = Stage("burst", by, now);
@@ -80,26 +86,6 @@ namespace GSG.Kombat
                 brush.Ribbon(6, i % 3 == 0 ? inner : outer, .85f * on * Mathf.Sin(Mathf.PI * k), .7f);
             }
             return true;
-        }
-
-        /// <summary>A boosted Goldtaler or Schattenklinge: a comet behind the shot (KombatGame.Views.cs), a burst where it ends.</summary>
-        bool DrawBolt(Special s, double now)
-        {
-            bool gold = views[s.by].faction == "garde"; Color outer = gold ? GoldInk : Violet, inner = gold ? GoldLight : VioletLight;
-            var at = new Vector3(s.x, s.y, 0f);
-            if (double.IsNaN(s.gone)) s.body.Add(now, at);
-            double end = double.IsNaN(s.gone) ? now : s.gone;
-            Comet(s.body, now, s.at, end, .34f, .16f, outer, gold ? GoldWarm : inner);
-            if (double.IsNaN(s.gone))
-            {
-                brush.Spot(at + Vector3.forward * .1f, 1.1f, 1.1f, outer, .75f, EffectBrush.Form.Light);
-                return true;
-            }
-            float t = Sec(now - s.gone);
-            Flash(t, at, outer, 1.7f, .2f);
-            Shock(t, at.x, 1.2f, outer);
-            Splinters(s.seed, t, at, inner, 40, 3f, .7f, .45f, .028f);
-            return t < .6f;
         }
 
         void Crack(Special s, float x, float size, float age, float stay)
@@ -294,17 +280,7 @@ namespace GSG.Kombat
             // Boosted, a light stays behind it: this one holds against shots.
             if (s.boost && off < 0f) brush.Spot(new Vector3(s.x, 1.15f, .6f), 1.7f, 2.9f, GoldInk, .5f * Mathf.Clamp01(t / .15f) * Mathf.Clamp01(rest / .2f), EffectBrush.Form.Light);
             // Stripes of light out of the ground.
-            float b = (t + .05f) / .5f;
-            if (b >= 0f && b < 1f)
-            {
-                float cover = .55f * Mathf.Min(1f, b * 8f) * Mathf.Pow(1f - b, 1.2f), k = 1f - .35f * b;
-                for (int i = 0; i < 40; i++)
-                {
-                    float a = Rnd(12, i, 1) * Mathf.PI * 2f, w = (.05f + .30f * Rnd(12, i, 2)) / 2f, high = 2.5f * (.35f + .65f * Rnd(12, i, 3));
-                    Vector3 On(float c, float r) => new(s.x + Mathf.Cos(c) * r * k, 0f, Mathf.Sin(c) * r * k);
-                    brush.Patch(On(a - w, .60f), On(a + w, .60f), On(a - w, .52f) + Vector3.up * high, On(a + w, .52f) + Vector3.up * high, i % 3 == 0 ? GoldLight : GoldWarm, cover, 0f);
-                }
-            }
+            Rays(s.x, (t + .05f) / .5f, .60f, 2.5f, .55f);
             if (Cue(s, 0, t)) { Sfx.Play("rumble", .55f, 1.5f); Sfx.Play("chime", .5f, .8f); Shake(.25f); }
             Shock(t, s.x, 1f, GoldWarm, .4f);
             Smoke(s.seed, t, ground, DustInk, 16, .42f, .75f, .22f, .7f);
@@ -314,18 +290,7 @@ namespace GSG.Kombat
             if (Cue(s, 1, off)) { Sfx.Play("break", .6f, 1.3f); Sfx.Play("chime", .6f, 1.8f); }
             Flash(off, new Vector3(s.x, 1f, -.3f), GoldInk, 2.2f, .22f);
             Shock(off, s.x, 1.1f, GoldInk, .35f);
-            if (!calm)
-                for (int i = 0; i < 80; i++)
-                {
-                    float u = off / (.7f * (.55f + .6f * Rnd(s.seed, i, 11)));
-                    if (u >= 1f) continue;
-                    var v = Fling(s.seed, i, 1.5f, 1.5f);
-                    float k = .05f * (.5f + .9f * Rnd(s.seed, i, 12)) * (1f - u * u * u);
-                    var p = new Vector3(s.x + (Rnd(s.seed, i, 13) - .5f) * .5f, .15f + Rnd(s.seed, i, 14) * 1.7f, (Rnd(s.seed, i, 15) - .5f) * .5f) + v * (off * (1f - .35f * u)) + Vector3.down * (5.4f * off * off);
-                    p.y = Mathf.Max(k, p.y);
-                    var axis = new Vector3(Rnd(s.seed, i, 16) - .5f, Rnd(s.seed, i, 17) - .5f, .2f).normalized;
-                    goldParts.Add(coinPart, Matrix4x4.TRS(p, Quaternion.AngleAxis((8f + 14f * Rnd(s.seed, i, 18)) * off * Mathf.Rad2Deg, axis), Vector3.one * k));
-                }
+            Coins(s.seed, off, new Vector3(s.x, 1f, 0f), new Vector3(.5f, 1.7f, .5f), 80, 1.5f, 1.5f, .7f, .05f);
             return off < .85f;
         }
 
@@ -491,7 +456,7 @@ namespace GSG.Kombat
                     brush.Ribbon(shown + 1, layer == 0 ? Violet : ShadowInk, dry * (layer == 0 ? .85f : .95f), layer == 0 ? .5f : .12f, true);
                 }
             float shut = 1f - Over(t, end + .10f, end + fade + .15f), open = calm ? 1f : Out((t - .03f) / .16f);
-            if (t >= .03f && shut > 0f) Pool(s, t, open, shut, hit);
+            if (t >= .03f && shut > 0f) Pool(s.x, t, open, shut, hit);
             if (t >= hit) Crack(s, x, .36f, t - hit, 1f - Over(t, end + .5f, end + 1f));
             var ground = new Vector3(x, .12f, 0f);
             float off = Mathf.Clamp01((t - end) / fade);
@@ -506,13 +471,14 @@ namespace GSG.Kombat
             return t < end + 1.05f;
         }
 
-        /// <summary>A dark pool with a turning whirl, flames of shadow licking out of it.</summary>
-        void Pool(Special s, float t, float open, float shut, float hit)
+        /// <summary>A dark pool with a turning whirl, flames of shadow licking out of it until `hit`.</summary>
+        void Pool(float x, float t, float open, float shut, float hit, float size = 1f)
         {
+            if (t < 0f || shut <= 0f) return;
             bool calm = Fx.Reduced;
-            float r = .62f * Mathf.Max(.01f, open * (1f + (calm || t >= hit ? 0f : .05f * Mathf.Sin(t * 40f)))), turn = calm ? 0f : t * 9f;
-            Vector3 On(float a, float k, float y) => new(s.x + Mathf.Cos(a) * r * k, y, Mathf.Sin(a) * r * k);
-            var at = new Vector3(s.x, .018f, 0f);
+            float r = .62f * size * Mathf.Max(.01f, open * (1f + (calm || t >= hit ? 0f : .05f * Mathf.Sin(t * 40f)))), turn = calm ? 0f : t * 9f;
+            Vector3 On(float a, float k, float y) => new(x + Mathf.Cos(a) * r * k, y, Mathf.Sin(a) * r * k);
+            var at = new Vector3(x, .018f, 0f);
             brush.Ring(at, Vector3.right * r, Vector3.forward * r, 0f, ShadowInk, .97f * shut, .12f);
             for (int layer = 0; layer < 2; layer++)
             {
