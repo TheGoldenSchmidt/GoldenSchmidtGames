@@ -340,10 +340,18 @@ Die Clips enthalten nur den Körper. Münze, Kette, Schild, Säule und Rauch rec
 | Sichelrutsch | ein Schattenbogen läuft vor dem Fuß her, dahinter glüht eine Spur im Boden |
 | Schattenschritt | die Figur versinkt, ihr Schatten läuft unter dem Gegner hindurch, sie steigt hinter ihm auf |
 | Vorstoß, Ausweichschritt | Staub am Abdruck und beim Abfangen, kurze Luftstreifen |
+| Goldene Faust (bisheriger Super) | ein goldener Handschuh mit Krone schließt sich um die Faust und wächst mit jedem der drei Schläge; der letzte bricht den Boden auf und schleudert den Gegner mit goldenem Schweif weg, der Handschuh zerfällt in Münzen |
+| Tausend Schatten (bisheriger Super) | beim Ansturm lösen sich Schatten von der Figur; bei jedem der vier Schläge schlagen mehr Doppelgänger von allen Seiten mit, violette Schnitte, zuletzt ein Stern |
+| Amboss der Sonne (Ulti) | Effekte des Spiels: Der Gegner landet auf einem Amboss, der aus dem Boden bricht, zwei Hammerschläge, dann der große aus dem Sprung |
+| Nacht der tausend Klingen (Ulti) | Effekte des Spiels: Die Figur verschwindet im Rauch, fünf Schatten schneiden durch den Gegner, Klingen heben ihn an, die Sichel fällt von oben |
+| Goldene Statue (Fatality) | Lichtsäule, ein Ring steigt am Verlierer hoch und lässt Gold zurück; die Statue bekommt leuchtende Risse und zerspringt in Münzen, die liegen bleiben |
+| Schattenschlund (Fatality) | ein Strudel mit Zähnen öffnet sich, sechs Arme winden sich um den Verlierer und ziehen ihn hinab, der Schlund schnappt zu |
 
 - **Zeiten und Orte** kommen aus den Regeln (`src/three/specialScene.ts` liest `MOVES` und `SHOTS`): Abwurf, Flugzeit, Betäubung, Lebensdauer, Zugweite, Sturz und Wurfhöhe. Eine Abweichung ist gewollt: Die Regeln setzen den Gehakten sofort heran, die Vorschau zeigt den Weg in 210 ms.
-- **Zeichnung** in `src/three/specialEffects.ts`, die sechs geliehenen Angriffe in `specialEffectsBase.ts` nach den Unity-Effekten, gemeinsame Teile in `specialParts.ts` und `effectBrush.ts`, Krater und Schweif aus `impactEffects.ts`. Bei reduzierter Bewegung bleiben Münze, Bänder, Statue, Schild, Krone, Sicheln, Kette, Strudel, Säule und Krater; Schweife, Funken, Blitze und Druckwellen entfallen.
-- **Im Spiel** zeichnet Unity dieselben Effekte ([Aufbau](../../UnityGames.md#effekte-der-spezialangriffe)). Der Gebannte erstarrt in der Trefferpose, der Gehakte wird auch dort sichtbar herangezogen. Farben und Leuchten sind auf das Licht der Goldschmiede abgestimmt.
+- **Super zur Wahl:** Garde und Schatten zeigen den bisherigen Super und die [Ulti](konzept.md#ultis-in-golden-kombat) des Spiels nebeneinander, bis eine Fassung ausgewählt ist. Die Regeln kennen nur noch die Ultis; die Werte der bisherigen Supers stehen in `FORMER_SUPERS` (`specialScene.ts`). Die Ultis nehmen Ablauf, Plätze und Effekte aus dem Spiel (`kombatUlti.ts`, `ultiEffects.ts`, auf die Bühne gestellt von `ultiStage.ts`) und zeigen immer einen Gegner.
+- **Supers und Fatalities** haben keinen eigenen Clip. Die bisherigen Supers spielen Schlag, Gerade und Aufwärtshaken bzw. Schlag, Gerade, Haken und hohen Kick in den Zeitabschnitten des Spiels; Schlag, Effekt und Reaktion stehen auf dem Treffer der Regeln, also am Anfang des Trefferfensters (das Spiel streckt den Schlag auf dessen Mitte, 35–75 ms später). Die Fatalities folgen den Zeiten aus `KombatGame.Arena.cs`. Doppelgänger sind zweite Körper derselben Figur, das Gold der Statue liegt auf dem Skelett des Verlierers.
+- **Zeichnung** in `src/three/specialEffects.ts`, die sechs geliehenen Angriffe in `specialEffectsBase.ts` nach den Unity-Effekten, Supers und Fatalities in `finisherEffects.ts`, gemeinsame Teile in `specialParts.ts` und `effectBrush.ts`, Krater und Schweif aus `impactEffects.ts`. Bei reduzierter Bewegung bleiben Münze, Bänder, Statue, Schild, Krone, Sicheln, Kette, Strudel, Säule, Krater, Handschuh, zwei Doppelgänger, Gold und Fangarme; Schweife, Funken, Blitze und Druckwellen entfallen.
+- **Im Spiel** zeichnet Unity die Effekte der zwölf Spezialangriffe und beider Schritte ebenso ([Aufbau](../../UnityGames.md#effekte-der-spezialangriffe)). Der Gebannte erstarrt in der Trefferpose, der Gehakte wird auch dort sichtbar herangezogen. Farben und Leuchten sind auf das Licht der Goldschmiede abgestimmt. Für die Supers zeigt es bisher nur Funken, beide Fatalities in einfacherer Zeichnung; die Fassungen der Vorschau warten auf Abnahme.
 
 ## The Hot Mili: eigene Haltung und Schläge
 
@@ -533,7 +541,7 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 - Silhouetten gegen Stufe 1 (Werte oben), Bindung an alle Figuren mit Max-Skelett samt Schmiede-Figuren
 - Fatality: gleiche Länge, Reihenfolge, Hammerfäuste über dem Kopf, der Schwung dringt in den Kopf ein, Fang über Kopfhöhe; beim Abtrennen geht kein Dreieck verloren, und die Figur lässt sich wieder zusammensetzen
 
-[combat-pilot6-test.ts](../../scripts/combat-pilot6-test.ts) prüft Stufe 6 samt Beginn und Treffer der Effekte aller zwölf Spezialangriffe gegen die Regeln von Golden Kombat (nur gelesen):
+[combat-pilot6-test.ts](../../scripts/combat-pilot6-test.ts) prüft Stufe 6 samt Beginn und Treffer der Effekte aller zwölf Spezialangriffe, beider Supers und zweier Fatalities gegen die Regeln von Golden Kombat (nur gelesen):
 
 - Kontakt und Dauer der Bodenzüge höchstens ein halbes Bild neben dem Zug; Luftschläge stehen höchstens drei Bilder nach Beginn des Trefferfensters
 - Geschosse verlassen die Hand vor dem Körper auf ihrer Höhe, Handfläche am Boden, Hochreißen mit der Säule, Einrollen vor dem Versetzen
@@ -546,12 +554,12 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 - keine Korrektur springt
 - der Schlag in den Magen kommt an
 
-[pilot-themes-test.ts](../../scripts/pilot-themes-test.ts) prüft die Ordnung der Vorschau: jede Animation aller Kataloge genau einmal, alle Spezialangriffe der Zugliste mit Szene, jede Fassung in ihrem Paket auf beiden Skeletten und die bisherigen Notenschlüssel. *Im Spiel* muss die Fassung sein, deren Bewegung in den [Spielpaketen](#spielpakete) am nächsten liegt.
+[pilot-themes-test.ts](../../scripts/pilot-themes-test.ts) prüft die Ordnung der Vorschau: jede Animation aller Kataloge genau einmal, alle Spezialangriffe der Zugliste mit Szene, dazu Supers und Fatalities, jede Fassung in ihrem Paket auf beiden Skeletten und die bisherigen Notenschlüssel. *Im Spiel* muss die Fassung sein, deren Bewegung in den [Spielpaketen](#spielpakete) am nächsten liegt.
 
 Die Smartphone-Fälle *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-gallery.spec.ts) prüfen:
 
 - alle Themen ohne Scrollen, das Blättern und dass zu Beginn nur das Spielpaket lädt
-- alle zwölf Spezialangriffe und beide Schritte über ihre ganze Zeitleiste
+- alle zwölf Spezialangriffe, beide Schritte, bisherige Supers, Ultis, Goldene Statue und Schattenschlund über ihre ganze Zeitleiste
 - Fassungen nebeneinander auf beiden Skeletten, Noten und Tabelle, 320 × 568 und 915 × 412
 - alle Folgen mit Ziel, Würfe und Fatality mit gewähltem Gegner
 - The Hot Mili mit ihrem Thema *Flammen*, antwortenden Gegnern und ihrer Fatality auf beiden Skeletten

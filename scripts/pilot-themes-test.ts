@@ -16,7 +16,7 @@ import catalog4 from "../src/figures/combatPilot4.json";
 import catalog5 from "../src/figures/combatPilot5.json";
 import catalog6 from "../src/figures/combatPilot6.json";
 import mili from "../src/figures/combatPilotMili.json";
-import { MOVE_LIST } from "../shared/matches/goldenKombat";
+import { FATALITIES, MOVE_LIST } from "../shared/matches/goldenKombat";
 import { MILI_THEMES, THEMES, gameEntry, isBurn, isGrip, itemsOf, type Item, type Pack, type Version } from "../src/figures/pilotThemes";
 import { MILI_PACK } from "../src/three/animationStyles";
 import { codexFile, pilotFile } from "../src/three/combatPilot";
@@ -30,7 +30,7 @@ interface Catalog { clips: { id: string; ms: number }[]; combos?: { id: string }
 const STAGES = [catalog1, catalog2, catalog3, catalog4, catalog5, catalog6] as unknown as Catalog[], CODEX = [codex1, codex2] as unknown as Catalog[], MILI = mili as unknown as Catalog;
 const FRAME_MS = 1000 / catalog1.fps, GAME_MODELS = "../../unity/GoldenSchmidtUnity/Assets/GSG/Models";
 const unique = <X>(all: X[]) => [...new Set(all)], sorted = (all: Iterable<string>) => [...all].sort();
-/** Scenes without a clip of their own: the six specials that borrow theirs. */
+/** Scenes without a clip of their own: six specials, the supers and two fatalities borrow theirs. */
 const BORROWED = Object.keys(SPECIAL_SCENES).filter(id => !STAGES[5].clips.some(c => c.id === id));
 
 /** How far two clips are apart: mean angle (rad) of the bones both turn, over the whole length. */
@@ -69,6 +69,9 @@ export async function checkPilotThemes() {
     for (const name of listed) assert.ok(shown.some(i => i.name.startsWith(name)), `${theme}: ${name} fehlt`);
     for (const i of shown) assert.ok(i.special && SPECIAL_SCENES[i.special].foe || i.key === "goldStatue", `${i.key}: Szene mit Gegner`);
   }
+  // So do its supers and fatalities, by the names of the games' lists.
+  for (const faction of ["garde", "schatten"] as const) for (const name of [...MOVE_LIST[faction].specials.filter(m => m.input.includes("Super")).map(m => m.name), ...FATALITIES[faction].map(f => f.name)])
+    assert.ok(itemsOf(THEMES.filter(t => t.id === faction)).some(i => i.name.startsWith(name)), `${faction}: ${name} fehlt`);
   assert.deepEqual(sorted(items.filter(i => i.special).map(i => i.special!)), sorted(Object.keys(SPECIAL_SCENES)));
 
   // The games' clips as their generator lists them: same names, same data as shown under "Im Spiel".

@@ -355,3 +355,18 @@ body:has(.match-game) { overflow:hidden; }
 /* Training view over Unity: the rules' data panel (Unity draws the fighters, so no boxes); touches pass through. */
 .match-unity-overlay { position:absolute; left:50%; top:calc(var(--match-top) + 40px); transform:translateX(-50%); z-index:1; max-width:calc(100% - 24px); pointer-events:none; }
 .fight-training-data { margin:0; padding:5px 8px; border-radius:8px; background:#120a22c7; color:#fff9ed; font:600 10.5px/1.4 ui-monospace, Menlo, monospace; white-space:pre; overflow:hidden; text-overflow:ellipsis; }
+/* Input display of the training: a strip along the lower edge between movement and buttons, newest at the right; older entries leave at the left. */
+.input-tape { position:absolute; z-index:1; bottom:calc(var(--fp-b) - 6px); display:flex; align-items:center; justify-content:flex-end; gap:6px; pointer-events:none; }
+.input-tape ol { flex:0 1 auto; min-width:0; display:flex; justify-content:flex-end; gap:4px; margin:0; padding:0; list-style:none; overflow:hidden; }
+.input-tape li { position:relative; flex:none; display:grid; justify-items:center; gap:2px; min-width:44px; padding:3px 7px; border-radius:10px; background:#1f1c54d9; color:#fff8ea; font:500 .68rem/1.15 var(--iw-font-ui); white-space:nowrap; }
+.input-tape li.is-linked { margin-left:-4px; border-top-left-radius:0; border-bottom-left-radius:0; border-left:2px solid #ffd777; }
+.input-tape__keys { display:flex; align-items:center; gap:3px; min-height:19px; font-size:.8rem; color:#fff8ea; }
+.input-tape kbd { padding:1px 6px; border-radius:999px; background:#fff8ea; color:#1a1030; font:600 .72rem/1.3 var(--iw-font-ui); }
+.input-tape kbd.is-gold { background:#ffd777; }
+.input-tape kbd.is-cyan { background:#57e4cb; }
+.input-tape li.is-end .input-tape__move { color:#ffd777; font-weight:600; }
+.input-tape li.is-none { background:#1a1030b8; }
+.input-tape li.is-none .input-tape__move { color:#ffc2cf; }
+.input-tape__live { flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#1f1c54d9; color:#ffd777; }
+.input-tape__live i { width:6px; height:6px; border-radius:50%; background:#fff8ea99; }
+.key-arrow { flex:none; vertical-align:-.19em; }

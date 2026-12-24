@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginTestOwner } from "./account-session";
 import { unityFightKey } from "./fight-keys";
+import { recordActs } from "./fight-acts";
+import { drawnKeys, moveKeys, opponentSide } from "./fight-moves";
 
 const stage = (page: Page) => page.locator(".fight-training-stage");
 const time = async (page: Page) => Number(await stage(page).getAttribute("data-time"));
@@ -78,6 +80,38 @@ test("Kampftraining im Web: Trainingspartner, Trefferbild, Werte, Pause, Einzels
   await page.getByRole("button", { name: "Angriff", exact: true }).tap();
   await page.waitForTimeout(200); await page.screenshot({ path: info.outputPath("golden-kombat-training.png") });
   await (await openMenu(page)).getByRole("button", { name: "Trefferbild aus" }).tap();
+
+  // The input display names the own presses with their direction and the move they became.
+  await (await openMenu(page)).getByRole("button", { name: "Steht" }).tap();
+  await (await openMenu(page)).getByRole("button", { name: "Zurücksetzen" }).tap();
+  const inputs = page.getByRole("list", { name: "Letzte Eingaben" }).getByRole("listitem");
+  await expect(inputs).toHaveCount(0);
+  await page.getByRole("button", { name: "Angriff", exact: true }).tap();
+  await expect(inputs).toHaveText(["ASchlag"]);
+  // The arrows of the combo list point as the fighters stand: to the opponent on the right …
+  const moves = page.locator(".gk-moves"), chain = moves.locator("li").filter({ hasText: "Schattenkette" }).locator("kbd").first();
+  await combos.tap();
+  expect(await opponentSide(moves)).toBe("rechts"); expect(await drawnKeys(chain)).toBe("→ Spezial");
+  await moves.getByRole("button", { name: "Schließen" }).tap();
+  // … and to the left once the Schattenschritt (↓ + Spezial) led behind the opponent.
+  const pad = (await page.locator(".fight-controls").getByRole("group", { name: /Joystick|Bewegen/ }).boundingBox())!, special = (await page.getByRole("button", { name: "Spezial", exact: true }).boundingBox())!;
+  const cdp = await page.context().newCDPSession(page), x = pad.x + pad.width / 2, y = pad.y + pad.height / 2;
+  const touch = (type: string, points: [number, number][]) => cdp.send("Input.dispatchTouchEvent", { type: type as "touchStart", touchPoints: points.map(([px, py], id) => ({ x: px, y: py, id: id + 1 })) });
+  const low: [number, number] = [x, y + pad.height * .4];
+  await touch("touchStart", [[x, y]]); await touch("touchMove", [low]);
+  await expect(stage(page)).toHaveAttribute("data-dir", "runter");
+  await touch("touchStart", [low, [special.x + special.width / 2, special.y + special.height / 2]]); await page.waitForTimeout(80); await touch("touchEnd", [low]);
+  await expect(inputs.last()).toHaveText("SpezialSchattenschritt");
+  await expect(inputs.last().getByRole("img", { name: "runter" })).toBeVisible();
+  await touch("touchEnd", []);
+  await combos.tap();
+  await expect.poll(() => opponentSide(moves)).toBe("links"); expect(await drawnKeys(chain)).toBe("← Spezial"); expect(await moveKeys(moves, "Schattenkette")).toBe("→ Spezial");
+  await page.screenshot({ path: info.outputPath("golden-kombat-seitenwechsel.png") });
+  await moves.getByRole("button", { name: "Schließen" }).tap();
+  await (await openMenu(page)).getByRole("button", { name: "Eingaben aus" }).tap();
+  await expect(inputs).toHaveCount(0);
+  await (await openMenu(page)).getByRole("button", { name: "Eingaben an" }).tap();
+  await expect(inputs).toHaveCount(2);
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
   await page.getByRole("button", { name: "Zurück" }).first().tap();
   await expect(page.getByRole("button", { name: /Kampftraining/ })).toBeVisible();

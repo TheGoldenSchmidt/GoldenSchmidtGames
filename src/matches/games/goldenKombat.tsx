@@ -4,6 +4,7 @@ import {
   type Act, type Faction, type FatalityId, type KombatGame, type KombatState, type Kombatant, type Move, type MoveListEntry, type ShotKind
 } from "../../../shared/matches/goldenKombat";
 import { usesKombatV2 } from "../fightControls";
+import { isArrow, KeyArrow } from "../KeyArrow";
 import { trainingDirName } from "../fightTraining";
 import { CATCH_UP_MS, drawHitSparks, hitClassOf, hitSound, poseStop } from "./hitFeedback";
 import { ULTIS, ultiPlace, ultiRun, valueAt, type UltiPlan, type UltiRun } from "./kombatUlti";
@@ -1319,20 +1320,9 @@ function finishButton(button: string, v2: boolean) {
   return v2 ? (button === "a" ? "Angriff" : "Spezial") : (button === "a" ? "Schlag" : "Tritt");
 }
 
-// Some mobile fonts lack diagonal arrows. Draw them in the key label's colour.
-const diagonals: Record<string, [number, string]> = {
-  "↗": [-45, "hoch vor"], "↖": [-135, "hoch zurück"],
-  "↘": [45, "runter vor"], "↙": [135, "runter zurück"]
-};
-function moveKeys(input: string) {
-  return input.split(/([↗↖↘↙])/).map((part, i) => {
-    const arrow = diagonals[part];
-    if (!arrow) return part;
-    const [angle, label] = arrow;
-    return <svg key={i} role="img" aria-label={label} width="1.15em" height="1.15em" viewBox="0 0 16 16" style={{ verticalAlign: "-.19em" }}>
-      <path d="M1 8h14M9 2l6 6-6 6" transform={`rotate(${angle} 8 8)`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-    </svg>;
-  });
+/** The keys of a move list entry with its arrows as they are on the screen for a fighter facing `face`. */
+function moveKeys(input: string, face: 1 | -1) {
+  return input.split(/([→←↓↑↗↖↘↙])/).map((part, i) => isArrow(part) ? <KeyArrow key={i} arrow={part} face={face} /> : part);
 }
 
 function FactionPick({ v2, g, me, viewer, io, active, now }: { v2: boolean; g: KombatGame; me: Kombatant; viewer: string; io: MatchControlsProps["io"]; active: boolean; now: number }) {
@@ -1348,7 +1338,7 @@ function FactionPick({ v2, g, me, viewer, io, active, now }: { v2: boolean; g: K
           <Emblem faction={faction} />
           <strong>{info.name}</strong>
           <span id={`gk-card-${faction}`}>{info.text}</span>
-          <ul aria-hidden="true">{[...list.strings.slice(0, 2), ...list.specials.slice(0, 2)].map(e => <li key={e.name}><b>{e.name}</b> {moveKeys(e.input)}</li>)}</ul>
+          <ul aria-hidden="true">{[...list.strings.slice(0, 2), ...list.specials.slice(0, 2)].map(e => <li key={e.name}><b>{e.name}</b> {moveKeys(e.input, me.face)}</li>)}</ul>
           <small aria-hidden="true">Fatality {FATALITIES[faction].map(def => `„${def.name}“`).join(" oder ")}</small>
           {picked && <em>Gewählt ✓</em>}
         </button>;
@@ -1359,18 +1349,19 @@ function FactionPick({ v2, g, me, viewer, io, active, now }: { v2: boolean; g: K
 }
 
 const METERS: Record<number, string> = { 2: "zwei", 3: "drei" };
-function MovePanel({ v2, faction, onClose }: { v2: boolean; faction: Faction; onClose: () => void }) {
+/** The move list; its arrows point as the fighter stands now and turn when the two change sides. */
+function MovePanel({ v2, faction, face, onClose }: { v2: boolean; faction: Faction; face: 1 | -1; onClose: () => void }) {
   const list = (v2 ? V2_MOVE_LIST : MOVE_LIST)[faction];
-  const row = (e: MoveListEntry) => <li key={e.input}><b>{e.name}</b><kbd>{moveKeys(e.input)}</kbd><span>{e.note}</span>
+  const row = (e: MoveListEntry) => <li key={e.input}><b>{e.name}</b><kbd>{moveKeys(e.input, face)}</kbd><span>{e.note}</span>
     {v2 && e.boost && <span className="gk-moves__boost">Verstärkt: {e.boost}</span>}</li>;
   return <section className="gk-moves" aria-label={`Kombos der ${FACTION_INFO[faction].name}`}>
     <header><h3>{FACTION_INFO[faction].name}</h3><button type="button" onClick={onClose}>Schließen</button></header>
     <div className="gk-moves__scroll">
-      <p>{v2 && "A = Angriff. "}→ heißt zum Gegenüber, ← weg. Tasten im Takt drücken.</p>
+      <p>{v2 && "A = Angriff. "}Dein Gegner steht {face === 1 ? "rechts" : "links"} von dir. Wechselt ihr die Seiten, drehen sich die Pfeile mit. Tasten im Takt drücken.</p>
       <h4>Kombos</h4><ul>{list.strings.map(row)}</ul>
       <h4>Spezial</h4><ul>{list.specials.map(row)}</ul>
       <h4>Fatality</h4>
-      <ul>{FATALITIES[faction].map(fat => <li key={fat.id}><b>{fat.name}</b><kbd>{fat.seq.map(d => DIR_NAMES[d]).join(" · ")} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : `mit mindestens ${METERS[Math.ceil(fat.min)] ?? Math.ceil(fat.min)} Metern Abstand`}, nach FINISH IT!</span></li>)}</ul>
+      <ul>{FATALITIES[faction].map(fat => <li key={fat.id}><b>{fat.name}</b><kbd>{fatalityArrows(fat, face).map((a, i) => <KeyArrow key={i} arrow={a} />)} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : `mit mindestens ${METERS[Math.ceil(fat.min)] ?? Math.ceil(fat.min)} Metern Abstand`}, nach FINISH IT!</span></li>)}</ul>
       <h4>Allgemein</h4>
       <ul>
         {(v2 ? [...METER_LIST, ...STEP_LIST] : METER_LIST.slice(1)).map(row)}
@@ -1427,7 +1418,7 @@ function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
   };
   const act = (run: () => void) => () => { clearSideTap(steps); run(); };
   return <>
-    {moves && <MovePanel v2={v2} faction={faction} onClose={() => setMoves(false)} />}
+    {moves && <MovePanel v2={v2} faction={faction} face={me.face} onClose={() => setMoves(false)} />}
     {finishing && opp && <FinishHint v2={v2} me={me} opp={opp} now={view.time} />}
     <FightControlsFrame disabled={!active} onMove={move}
       aside={<button type="button" className="gk-moves-toggle" aria-expanded={moves} onClick={() => setMoves(!moves)}>Kombos</button>}>

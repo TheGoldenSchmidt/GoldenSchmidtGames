@@ -399,14 +399,14 @@ test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern
   for (const part of [...await themes.all(), ...await page.getByRole("tab").all(), stage, page.getByRole("slider"), clips.first()]) await expect(part).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("pilot-themen.png") });
   // Every special attack of a faction stands together in its theme.
-  await expect(clips).toHaveText([/^Goldtaler/, /^Goldbann/, /^Goldschild/, /^Kronensturz/, /^Goldsturz/, /^Goldstatue/, /^Meteorhammer/, /^Nägel mit Köpfen/, /^Sieger/, /^Verlierer/]);
+  await expect(clips).toHaveText([/^Goldtaler/, /^Goldbann/, /^Goldschild/, /^Kronensturz/, /^Goldsturz/, /^Goldstatue/, /^Goldene Faust/, /^Amboss der Sonne/, /^Meteorhammer/, /^Goldene Statue/, /^Nägel mit Köpfen/, /^Sieger/, /^Verlierer/]);
   await themes.filter({ hasText: "Schatten" }).tap();
-  await expect(clips).toHaveText([/^Schattenklinge/, /^Schattenkette/, /^Schattenschritt/, /^Schattensprung/, /^Sichelrutsch/, /^Schattenfontäne/]);
+  await expect(clips).toHaveText([/^Schattenklinge/, /^Schattenkette/, /^Schattenschritt/, /^Schattensprung/, /^Sichelrutsch/, /^Schattenfontäne/, /^Tausend Schatten/, /^Nacht der tausend Klingen/, /^Schattenschlund/]);
   // Looking into a theme does not change the stage; every animation is offered exactly once.
   await expect(pilot).toHaveAttribute("data-item", "goldCoin");
   const names: string[] = [];
   for (const theme of await themes.all()) { await theme.tap(); await expect(theme).toHaveAttribute("aria-pressed", "true"); names.push(...await clips.allTextContents()); }
-  expect(names.length).toBe(80); expect(new Set(names).size).toBe(80);
+  expect(names.length).toBe(86); expect(new Set(names).size).toBe(86);
 
   // The arrows on the stage step through everything, across the themes and from any tab.
   await tab("Ansicht");
@@ -443,11 +443,12 @@ test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern
   expect(errors).toEqual([]);
 });
 
-test("Kampf-Pilot: Spezialangriffe beider Fraktionen mit Effekten und Gegner über die ganze Zeitleiste, beides abschaltbar", async ({ page }, info) => {
+test("Kampf-Pilot: Spezialangriffe, Supers und Fatalities beider Fraktionen mit Effekten und Gegner über die ganze Zeitleiste, beides abschaltbar", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   const { errors, packs, button, stage, slider, tab, group, choose, figure, contacts, phase, at } = await openPilot(page);
   const all = [["Garde", "Goldtaler", "goldCoin"], ["Garde", "Goldbann", "goldBind"], ["Garde", "Goldschild", "goldShield"], ["Garde", "Kronensturz", "goldCrown"], ["Garde", "Goldsturz", "goldDive"], ["Garde", "Goldstatue", "goldStatue"],
     ["Schatten", "Schattenklinge", "shadowBlade"], ["Schatten", "Schattenkette", "chainHook"], ["Schatten", "Schattenschritt", "shadowStep"], ["Schatten", "Schattensprung", "portKick"], ["Schatten", "Sichelrutsch", "shadowSlide"], ["Schatten", "Schattenfontäne", "shadowGeyser"],
+    ["Garde", "Goldene Faust", "goldFist"], ["Garde", "Amboss der Sonne", "sunAnvil"], ["Schatten", "Nacht der tausend Klingen", "thousandBlades"], ["Garde", "Goldene Statue", "statueFinish"], ["Schatten", "Tausend Schatten", "thousandShadows"], ["Schatten", "Schattenschlund", "shadowMaw"],
     ["Bewegung", "Vorstoß", "dashStep"], ["Bewegung", "Ausweichschritt", "backStep"]] as const;
   for (const [theme, name, id] of all) {
     await choose(theme, name);

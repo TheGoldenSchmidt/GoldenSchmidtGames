@@ -201,9 +201,11 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
       if (old) figures.push({ id: figure, color, clip: old, rate: phaseSync ? old.duration / d : 1, pane: 0, ...way });
       figures.push({ id: figure, color, clip: special.act || now.id === "spiel" ? withFist(figure, act) : act, pane, ...way });
       const foes = stagedSpecial && sets[sourcesOf(now.pack, rivalOf)[0].key].clips;
-      if (foes && target) figures.push(...specialFoe(special, { id: rivalOf, color: PLAYER_COLORS[1], clips: foes }, pane));
-      return { scene: { figures, length, loops: false, split: Boolean(old), center: (special.from + special.to) / 2, width: special.to - special.from, top: special.top,
-        effects: foes && { special: { id: item.special!, scene: special, of: pane, guard: foes.find(c => c.name === "fightIdle") } } } as PilotScene, duration: length };
+      // An ulti takes two.
+      const duel = foes && (target || special.ulti);
+      if (duel) figures.push(...specialFoe(special, { id: rivalOf, color: PLAYER_COLORS[1], clips: foes }, pane));
+      return { scene: { figures, length, loops: false, split: Boolean(old), center: (special.from + special.to) / 2, width: special.to - special.from, view: special.view, top: special.top,
+        effects: foes && { special: { id: item.special!, scene: special, of: pane, foe: duel ? figures.length - 1 : undefined, guard: foes.find(c => c.name === "fightIdle"), clips: own } } } as PilotScene, duration: length };
     }
     const loop = Boolean(item.versions[0].entry?.loop), d = clip!.duration, o = old?.duration ?? d, path = entry?.path;
     if (old) figures.push({ id: figure, color, clip: old, loop, rate: phaseSync ? o / d : 1, pane: 0, path: before!.entry?.path });

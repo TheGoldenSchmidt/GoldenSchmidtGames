@@ -1,5 +1,6 @@
-import { GK, goldenKombat, MOVES, SHOTS, type Act, type KombatState, type Kombatant } from "../../shared/matches/goldenKombat";
+import { GK, goldenKombat, MOVES, SHOTS, type Act, type KombatState, type Kombatant, type Move } from "../../shared/matches/goldenKombat";
 import { NEUTRAL_MATCH_INPUT } from "../../shared/matches/types";
+import { ULTIS, ultiPlace, ultiPose, valueAt, type UltiAct } from "../matches/games/kombatUlti";
 
 /**
  * A clip of the games' fight pack on the timeline of a scene, blended in from `start` over `blend` seconds. `keys` lead
@@ -29,10 +30,16 @@ export interface SpecialScene {
   turned?: number;
   /** Moments for the marks of the timeline; default is the attacker's clip with its own marks. */
   marks?: { t: number; kind: "anticipation" | "contact" | "recovery" | "footDown"; label: string }[];
-  /** Where the opponent stands, its way from there (towards the attacker is negative) and the clips it plays; from `turned` on it has turned round. */
-  foe?: { at: number; way: (t: number) => [number, number]; turned?: number; clips: SceneClip[] };
+  /** Where the opponent stands, its way from there (towards the attacker is negative) and the clips it plays; from `turned` on it has turned round, between `hidden` it is not to be seen. */
+  foe?: { at: number; way: (t: number) => [number, number]; turned?: number; hidden?: [number, number]; clips: SceneClip[] };
+  /** Contacts of a super, one per blow. */
+  blows?: number[];
+  /** An ulti: which one, when its first blow lands (s) and where the attacker stands then (m). */
+  ulti?: { act: UltiAct; start: number; base: number };
   /** What the camera keeps in view: height (or its course as [time, height]) and depth. */
   top?: number | [number, number][]; from: number; to: number;
+  /** Where the action travels: the camera goes along, as [time, middle, depth]. */
+  view?: [number, number, number][];
 }
 const { bann, kette, statue, fontaene } = SHOTS, half = GK.halfW, STILL = (): [number, number] => [0, 0];
 const clamp = (x: number) => Math.min(1, Math.max(0, x)), smooth = (x: number) => { const u = clamp(x); return u * u * (3 - 2 * u); };
@@ -82,6 +89,26 @@ const stepping = (rule: readonly number[]): SpecialScene => { const way = step(r
 // ---- the six the factions had from the start: played by the rules themselves ----------------------
 
 type Seen = Pick<Kombatant, "x" | "y" | "face" | "act" | "actAt" | "stun" | "stunUntil" | "hurtAt" | "fired"> & { shot?: number };
+/**
+ * The supers both factions had before the ultis, as the rules kept them: still in the pilot, next to the ultis, until one of
+ * the two is chosen. The games no longer play them.
+ */
+export const FORMER_SUPERS = {
+  gSuper: { ms: 1150, special: true, inv: [0, 220], step: [0, 260, 9], hits: [
+    { from: 150, to: 300, x: .85, y: 1.2, r: .6, dmg: 10, level: "mid", stun: 1000, block: 420, push: 0, chip: .25 },
+    { from: 480, to: 560, x: .9, y: 1.2, r: .9, dmg: 8, level: "mid", stun: 800, block: 0, push: 0, link: true },
+    { from: 800, to: 880, x: .9, y: 1.2, r: .9, dmg: 12, level: "mid", stun: 0, block: 0, push: 0, link: true, launch: [7, 9] }] },
+  sSuper: { ms: 1250, special: true, inv: [0, 240], step: [0, 240, 10], hits: [
+    { from: 150, to: 280, x: .85, y: 1.2, r: .6, dmg: 8, level: "mid", stun: 1100, block: 420, push: 0, chip: .25 },
+    { from: 450, to: 520, x: .9, y: 1.2, r: .9, dmg: 5, level: "mid", stun: 900, block: 0, push: 0, link: true },
+    { from: 650, to: 720, x: .9, y: 1.2, r: .9, dmg: 5, level: "mid", stun: 700, block: 0, push: 0, link: true },
+    { from: 850, to: 930, x: .9, y: 1.2, r: .9, dmg: 9, level: "mid", stun: 0, block: 0, push: 0, link: true, launch: [6, 9] }] }
+} satisfies Record<"gSuper" | "sSuper", Move>;
+/** Lets the rules play one of the former supers; afterwards they are the games' again. */
+function formerly<X>(act: keyof typeof FORMER_SUPERS, run: () => X): X {
+  const rules = MOVES as Record<string, Move>, today = rules[act]; rules[act] = FORMER_SUPERS[act];
+  try { return run(); } finally { rules[act] = today; }
+}
 /** Lets the rules play `act` against an opponent `at` metres away, who may strike with `blow` at `blowAt` (s); one frame per 10 ms, places from the attacker's start. */
 function play(act: Act, at: number, length: number, blow?: Act, blowAt = 0) {
   const s: KombatState = { id: "goldenkombat", seed: 1, rng: 1, time: 0, done: false, events: [], eventSeq: 0, game: undefined as never,
@@ -108,7 +135,8 @@ function play(act: Act, at: number, length: number, blow?: Act, blowAt = 0) {
 function answers(list: Seen[]): SceneClip[] {
   const out: SceneClip[] = [idle(0, 0)]; let was = "";
   list.forEach((x, i) => {
-    const now = x.stun || x.act; if (now === was) return; was = now;
+    // Every blow of a super starts the flinch anew.
+    const now = x.stun === "hit" ? `hit ${x.hurtAt}` : x.stun || x.act; if (now === was) return; was = now;
     const t = i / 100, end = x.stunUntil;
     if (x.stun === "hit") out.push({ id: end - t > .35 ? "hit" : "hitLight", start: t, blend: .04, keys: [[t, 0], [end, 1]] });
     else if (x.stun === "air") out.push({ id: "airHit", start: t, blend: .05 });
@@ -165,9 +193,86 @@ function shadowStep(): SpecialScene {
     foe: { at, way: run.foeWay, turned: run.turned, clips: answers(run.foe) } };
 }
 
-/** By clip of stage 6 (src/figures/combatPilot6.json), then the six specials that borrow their clips from other moves. */
+
+// ---- supers and fatalities -------------------------------------------------------------------------
+
+/** Phases of the blows a super strings together (CombatClips.json): entry in a chain, contact, where the next one takes over. */
+const CHAIN: Record<string, [number, number, number]> = { punch: [0, .308, .538], cross: [.059, .294, .412], hook: [.059, .353, .529], uppercut: [.05, .35, .6], kickHigh: [.048, .429, .857] };
+/**
+ * The blows of a super, each in the clip and the stretch of time the game gives it (KombatMotion.cs). The game strikes in the
+ * middle of a hit window; here the blow stands at `at`, when the rules let it land, so blow, light and answer are one moment.
+ */
+function blows(act: "gSuper" | "sSuper", ids: string[], at: number[]) {
+  const move = FORMER_SUPERS[act], hits = move.hits, end = ms(move.ms), between = (i: number) => ms(hits[i].to + hits[i + 1].from) / 2;
+  return { end, clips: [...ids.map((id, i) => { const [enter, contact, leave] = CHAIN[id], from = i ? between(i - 1) : 0, last = i === ids.length - 1; return borrowed(id, from, [[from, i ? enter : 0], [at[i], contact], [last ? end : between(i), last ? 1 : leave]], i ? .04 : 0); }), idle(end, .14)] };
+}
+/** Moments a super lands, by the rules. */
+const landed = (foe: Seen[]) => foe.flatMap((x, i) => i && x.hurtAt !== foe[i - 1].hurtAt ? [x.hurtAt] : []);
+/** Goldene Faust, the super of the Garde before its ulti: three blows in a row, the last one throws the opponent far away. */
+function goldFist(): SpecialScene {
+  const at = 2.6, length = 1.95, run = formerly("gSuper", () => play("gSuper", at, length)), hits = landed(run.foe), { end, clips } = blows("gSuper", ["punch", "cross", "uppercut"], hits), far = run.way(end)[0], down = run.when(run.foe, x => x.stun === "down")!;
+  return { cast: ms(FORMER_SUPERS.gSuper.step[1]), hit: run.hit, end, length, way: run.way, act: clips, from: -.6, to: at + run.foeWay(length)[0] + .7, top: [[hits[1] + .08, 2.25], [hits[2], 2.95], [hits[2] + .3, 3.2]],
+    view: [[0, 1.15, 3.7], [hits[0] + .1, far + .3, 2.9], [hits[2], far + .45, 2.9], [hits[2] + .5, far + 2.35, 6]],
+    marks: [...hits.map((t, i) => ({ t, kind: "contact" as const, label: `Treffer ${i + 1}` })), { t: end, kind: "recovery", label: "Zug endet" }, { t: down, kind: "footDown", label: "Gegner fällt" }],
+    foe: { at, way: run.foeWay, clips: answers(run.foe) }, blows: hits };
+}
+/** Tausend Schatten, the super of the Schattenklan before its ulti: four blows, and with each one more shadows strike along. */
+function thousandShadows(): SpecialScene {
+  const at = 2.6, length = 2, run = formerly("sSuper", () => play("sSuper", at, length)), hits = landed(run.foe), { end, clips } = blows("sSuper", ["punch", "cross", "hook", "kickHigh"], hits), far = run.way(end)[0], down = run.when(run.foe, x => x.stun === "down")!;
+  return { cast: ms(FORMER_SUPERS.sSuper.step[1]), hit: run.hit, end, length, way: run.way, act: clips, from: -.6, to: at + run.foeWay(length)[0] + .7, top: [[hits[3] - .06, 2.25], [hits[3] + .3, 3.1]],
+    view: [[0, 1.15, 3.7], [hits[0] + .1, far + .4, 3.3], [hits[3], far + .55, 3.3], [hits[3] + .5, far + 2.2, 6]],
+    marks: [...hits.map((t, i) => ({ t, kind: "contact" as const, label: `Treffer ${i + 1}` })), { t: end, kind: "recovery", label: "Zug endet" }, { t: down, kind: "footDown", label: "Gegner fällt" }],
+    foe: { at, way: run.foeWay, clips: answers(run.foe) }, blows: hits };
+}
+/**
+ * The ultis the games play: the super's first blow opens, then both bodies follow the course of kombatUlti.ts, clip by clip
+ * and place by place; from the last blow on the rules let the opponent fly.
+ */
+function ulti(opener: "gSuper" | "sSuper", act: UltiAct, blow: (i: number) => string, tall: [number, number][]): SpecialScene {
+  const at = 2.2, plan = ULTIS[act], long = ms(plan.length), run = play(opener, at, at + long), start = run.when(run.me, x => x.act === act)!, last = start + ms(plan.last), over = start + ms(MOVES[act].ms), length = start + long;
+  const base = run.way(start)[0], staged = (role: "by" | "on", t: number) => { const [z, y] = ultiPlace(act, role, (t - start) * 1000); return [base + z, y] as [number, number]; };
+  /** The clips of one of the two, each led through its phases as the game does. */
+  const course = (role: "by" | "on", end: number): SceneClip[] => plan[role].cuts.map((cut, i, all) => {
+    const to = all[i + 1]?.from ?? end, n = Math.max(1, Math.ceil((to - cut.from) / 40));
+    return { id: cut.clip, start: start + ms(cut.from), blend: ms(cut.blend ?? 60), keys: Array.from({ length: n + 1 }, (_, k) => { const t = Math.min(to - .01, cut.from + (to - cut.from) * k / n); return [start + ms(t), ultiPose(act, role, t, end).phase] as [number, number]; }) };
+  });
+  const flown = answers(run.foe).filter(c => c.start >= last - .005), hits = MOVES[act].hits.map(h => start + ms(h.from)), far = at + run.foeWay(length)[0], middle = base + GK.ultiGap / 2;
+  return { cast: ms(MOVES[opener].step[1]), hit: start, end: over, length, from: -.6, to: far + .7, hidden: plan.by.gone?.map(t => start + ms(t)) as [number, number] | undefined,
+    way: t => t < start ? run.way(t) : staged("by", t), act: [idle(0, 0), borrowed("cross", 0, [[0, 0], [start, plan.by.cuts[0].a]]), ...course("by", MOVES[act].ms), idle(over, .15)],
+    // The camera comes as near as in the game, and goes along with the last blow.
+    view: [[0, at / 2, at + 1.5], [start, middle, 3.9], ...plan.zoom.filter(([t]) => t > 0 && t < plan.last).map(([t]) => [start + ms(t), middle, 4.4 / valueAt(plan.zoom, t)] as [number, number, number]), [last, middle + .15, 4], [last + .55, (base + far) / 2, far - base + 1.9]],
+    top: tall.map(([t, high]) => [start + ms(t), high]),
+    marks: [{ t: start, kind: "anticipation", label: "Eröffnung trifft, kein Entkommen" }, ...hits.map((t, i) => ({ t, kind: "contact" as const, label: i === hits.length - 1 ? "Letzter Schlag" : blow(i) })), { t: over, kind: "recovery", label: "Zug endet" }],
+    foe: { at, way: t => { if (t < start || t >= last) return run.foeWay(t); const [z, y] = staged("on", t); return [z - at, y]; }, clips: [idle(0, 0), ...course("on", plan.last), ...flown] }, blows: hits, ulti: { act, start, base } };
+}
+/** Both fatalities begin after this short look at the winner and the dizzy loser (s). */
+const FINISH = .25;
+/** Moments of the fatalities in seconds after their start, as the game stages them (KombatGame.Arena.cs). */
+export const STATUE = { light: [0, 1.7], rise: [.5, 2.1], still: 1.3, crack: 2.1, burst: 2.9 } as const, MAW = { open: [0, .7], reach: [.4, 1.2], sink: [1.3, 2.7], deep: 2.3, shut: [2.8, 3.3] } as const;
+/** The winner takes the pose of its faction and keeps it (Fighter.Shot at 0.8 of its speed). */
+const winner = (id: string, long: number): SceneClip[] => [idle(0, 0), borrowed(id, FINISH, [[FINISH, 0], [FINISH + long / .8, 1]], .1)];
+/** Goldene Statue: gold climbs up the loser with a ring of light, the statue cracks and bursts into coins. */
+function statueFinish(): SpecialScene {
+  const at = 1.5, still = FINISH + STATUE.still, crack = FINISH + STATUE.crack, burst = FINISH + STATUE.burst;
+  const shake = (t: number) => t < crack || t >= burst ? 0 : .018 * Math.sin(t * 171) * smooth((t - crack) / .5);
+  return { cast: FINISH, hit: still, end: burst, length: FINISH + ms(GK.fatalityMs), from: -.6, to: at + 1.1, top: 2.5, act: winner("aimUp", .17),
+    marks: [{ t: FINISH, kind: "anticipation", label: "Lichtsäule" }, { t: still, kind: "contact", label: "Erstarrt" }, { t: burst, kind: "footDown", label: "Zerspringt" }],
+    foe: { at, way: t => [shake(t), 0], hidden: [burst, 99], clips: [{ id: "dizzy", start: 0, blend: 0, keys: [[0, 0], [still, .97]] }] } };
+}
+/** Schattenschlund: a maw of shadow opens under the loser, arms drag them down and it snaps shut. */
+function shadowMaw(): SpecialScene {
+  const at = 3.1, [from, to] = MAW.sink.map(t => t + FINISH), shut = FINISH + MAW.shut[0];
+  return { cast: FINISH, hit: from, end: shut, length: FINISH + ms(GK.fatalityMs), from: -.6, to: at + 1.6, top: 2.6, act: winner("spellShoot", .5),
+    marks: [{ t: FINISH, kind: "anticipation", label: "Schlund öffnet sich" }, { t: from, kind: "contact", label: "Hinabgezogen" }, { t: shut, kind: "footDown", label: "Schnappt zu" }],
+    foe: { at, way: t => [0, -MAW.deep * smooth((t - from) / (to - from))], hidden: [to, 99], clips: [{ id: "dizzy", start: 0, loop: true, blend: 0 }] } };
+}
+
+/** By clip of stage 6 (src/figures/combatPilot6.json), then what borrows its clips from other moves: six specials, the former supers, the ultis and two fatalities. */
 export const SPECIAL_SCENES = { goldBind: goldBind(), goldStatue: goldStatue(), goldDive: goldDive(), chainHook: chainHook(), shadowGeyser: shadowGeyser(), portKick: portKick(), dashStep: stepping(MOVES.gDash.step), backStep: stepping(MOVES.gEvade.step),
-  goldCoin: thrown("gTaler", "Goldtaler"), goldShield: goldShield(), goldCrown: goldCrown(), shadowBlade: thrown("sKlinge", "Schattenklinge"), shadowSlide: shadowSlide(), shadowStep: shadowStep() } satisfies Record<string, SpecialScene>;
+  goldCoin: thrown("gTaler", "Goldtaler"), goldShield: goldShield(), goldCrown: goldCrown(), shadowBlade: thrown("sKlinge", "Schattenklinge"), shadowSlide: shadowSlide(), shadowStep: shadowStep(),
+  goldFist: goldFist(), thousandShadows: thousandShadows(),
+  sunAnvil: ulti("gSuper", "gUlti", i => i ? `Hammerschlag ${i}` : "Auf den Amboss", [[0, 2.3], [400, 2.6], [860, 2.4], [2200, 2.4], [2750, 3.3], [3200, 3.3], [3500, 3.1]]),
+  thousandBlades: ulti("sSuper", "sUlti", i => i < 5 ? `Schatten ${i + 1}` : "Klingen aus dem Boden", [[0, 2.3], [2000, 2.3], [2400, 4.9], [3040, 4.9], [3500, 3.1]]), statueFinish: statueFinish(), shadowMaw: shadowMaw() } satisfies Record<string, SpecialScene>;
 export type SpecialId = keyof typeof SPECIAL_SCENES;
 export const specialScene = (id: string | undefined): SpecialScene | undefined => id === undefined ? undefined : (SPECIAL_SCENES as Record<string, SpecialScene>)[id];
 /** A way per frame of 1/30 s, as the stage plays it. */
