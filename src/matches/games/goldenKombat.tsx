@@ -9,6 +9,7 @@ import { trainingDirName } from "../fightTraining";
 import { CATCH_UP_MS, drawHitSparks, hitClassOf, hitSound, poseStop } from "./hitFeedback";
 import { ULTIS, ultiPlace, ultiRun, valueAt, type UltiPlan, type UltiRun } from "./kombatUlti";
 import { drawCombatDebug } from "./combatDebug";
+import { STATUE as STATUE_SCENE } from "../../three/finishScene";
 import { clearSideTap, newSideTap, trackSideTap } from "../../../shared/matches/combat/input";
 import type { MatchState } from "../../../shared/matches/types";
 import { FightControlSettings, FightControlsFrame } from "../fightPad";
@@ -717,7 +718,7 @@ function drawHud(ctx: CanvasRenderingContext2D, f: MatchFrame, g: KombatGame, li
 // ---- fatality scenes --------------------------------------------------------------------------------
 
 /** Garde: a beam of light turns the loser into a gold statue that bursts into coins. */
-export const STATUE_AT = 2900;
+const STATUE_AT = STATUE_SCENE.burst * 1000;
 function coins(ctx: CanvasRenderingContext2D, v: View, x: number, age: number) {
   const tau = (age - STATUE_AT) / 1000;
   if (tau < 0) return;
@@ -807,7 +808,7 @@ function blood(ctx: CanvasRenderingContext2D, v: View, x: number, face: number, 
 /** "Brennender Luftkuss": moments of the scene in ms, as in the clips of The Hot Mili (combatPilotMili.json). */
 const KISS = { gap: 2.05, step: 160, cloud: 560, kiss: 2067, ignite: 2533, bones: 3933, collapse: 5033 } as const;
 /** From then on the loser is no longer (fully) there, and the moment the call appears. */
-const LOSER_GONE: Record<FatalityId, number> = { statue: STATUE_AT, nagel: NAIL.blows[0], schlund: 2600, luftkuss: KISS.collapse };
+const LOSER_GONE: Record<FatalityId, number> = { statue: STATUE_AT, nagel: NAIL.blows[0], schlund: 300, luftkuss: KISS.collapse };
 const CALL_AT: Record<FatalityId, number> = { statue: STATUE_AT - 200, nagel: NAIL.off + 250, schlund: 2700, luftkuss: KISS.bones };
 
 /** The cloud, the kiss, the fire on the loser and the embers of the heap, for the view without 3D. */
@@ -1089,7 +1090,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     at[i] = { ...at[i], x: far ? scene.age < KISS.step ? at[i].x : goal : lerp(at[i].x, goal, ease(scene.age / 420)) };
   }
   if (nailing) for (const [i, me] of list.entries()) if (me === winner) at[i] = { ...at[i], x: lerp(at[i].x, nailing.at.x - nailing.face * NAIL.gap, ease(nailing.age / 360)) };
-  if (scene?.def && !(world && scene.def.id === "nagel")) fatalityBack(ctx, v, scene.def.id, scene.at.x, scene.age);
+  if (scene?.def && !world) fatalityBack(ctx, v, scene.def.id, scene.at.x, scene.age);
 
   // Shadows and player rings.
   list.forEach((me, i) => {
@@ -1226,7 +1227,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
       for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(v.X(o.x + (k - 2) * .2), v.Y(o.y + .4 + (k % 2) * .5), (.25 + age / 600) * s, 0, Math.PI * 2); ctx.fill(); }
     }
   }
-  if (scene?.def && !(world && (scene.def.id === "luftkuss" || scene.def.id === "nagel"))) fatalityFront(ctx, v, scene.def.id, scene.at.x, scene.age, winner ? pos(winner).x + winner.face * .4 : 0);
+  if (scene?.def && !world) fatalityFront(ctx, v, scene.def.id, scene.at.x, scene.age, winner ? pos(winner).x + winner.face * .4 : 0);
 
   if (f.debug) {
     drawCombatDebug(ctx, kombatDebug(s0 as KombatState, f.viewer), v, { x: 8, y: hudBottom + 4, names: f.names,

@@ -193,11 +193,16 @@ export async function checkCombatPilot4() {
 
       // The cut takes nothing away: head and body together keep all triangles, and joining again restores the figure.
       const count = (root: T.Object3D) => { let n = 0; root.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.visible) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3; }); return n; };
+      // The gold of the statue waits hidden on the same figure; it stays out of the head.
+      const bare = severHead(b.root, "Head", rig.neck, 0xa30d14)!, headOnly = count(bare.group), gold: T.Mesh[] = []; bare.dispose();
+      b.root.traverse(o => { const m = o as T.SkinnedMesh; if (m.isSkinnedMesh) { const skin = new T.SkinnedMesh(m.geometry); skin.bind(m.skeleton, m.bindMatrix); skin.userData.gilding = true; skin.visible = false; gold.push(skin); } });
+      const under: T.Object3D[] = []; b.root.traverse(o => { if ((o as T.SkinnedMesh).isSkinnedMesh) under.push(o); }); under.forEach((o, i) => o.add(gold[i]));
       const whole = count(b.root), head = severHead(b.root, "Head", rig.neck, 0xa30d14)!;
+      assert.ok(gold.length && count(head.group) === headOnly, `${rig.file}: Vergoldung bleibt am Körper`);
       assert.ok(head, `${rig.file}: Kopf trennbar`);
       head.set(true); const parted = count(b.root) + count(head.group);
       assert.ok(parted >= whole && count(head.group) > 100 && count(b.root) > 100, `${rig.file}: ${whole} Dreiecke vorher, ${parted} getrennt`);
-      head.set(false); assert.equal(count(b.root), whole, `${rig.file}: wieder ganz`); head.dispose(); assert.equal(count(b.root), whole);
+      head.set(false); assert.equal(count(b.root), whole, `${rig.file}: wieder ganz`); head.dispose(); assert.equal(count(b.root), whole); gold.forEach(s => s.removeFromParent());
     }
   }
   console.log(`Kampf-Pilot Stufe 4: ${ENTRIES.length} Clips und ${PAIRS.length} Fatality je Skelett, Bindungen, Übergangsposen, Dauer und Kettenpunkte wie Stufe 1, Silhouetten gegen Stufe 1, Wege, Boden, Körperkontakt und Abtrennen geprüft.`);

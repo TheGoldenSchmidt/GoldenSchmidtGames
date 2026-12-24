@@ -104,8 +104,8 @@ const MOVE_SCENES: Partial<Record<SpecialId, { name: string; ms: number; note: s
   thousandShadows: { name: "Tausend Schatten", ms: FORMER_SUPERS.sSuper.ms, note: "Bisheriger Super des Schattenklans, vier Treffer. Zur Wahl gegen die Ulti Nacht der tausend Klingen, die das Spiel zeigt. Die Bewegungen sind Schlag, Gerade, Haken und hoher Kick." },
   thousandBlades: { name: "Nacht der tausend Klingen", ms: MOVES.sUlti.ms, note: "Neue Ulti des Schattenklans, Ablauf und Effekte wie im Spiel: Trifft der erste Schlag des Supers, gibt es kein Entkommen. Zur Wahl gegen Tausend Schatten." },
   hellEmbrace: { name: "Umarmung der Hölle", ms: MOVES.fUlti.ms, note: "Ulti der Flammenteufel, Ablauf und Effekte wie im Spiel: Trifft der erste Schlag des Supers, gibt es kein Entkommen." },
-  statueFinish: { name: "Goldene Statue", ms: GK.fatalityMs, note: "Ablauf und Zeiten wie im Spiel, aufwendiger gezeichnet: Das Gold wächst mit dem Ring, Risse, Splitter." },
-  shadowMaw: { name: "Schattenschlund", ms: GK.fatalityMs, note: "Ablauf und Zeiten wie im Spiel, aufwendiger gezeichnet: Zähne, Fangarme, Zuschnappen." }
+  statueFinish: { name: "Goldene Statue", ms: GK.fatalityMs, note: "Wie im Spiel: Das Gold wächst mit dem Ring, die Statue reißt und zerspringt in Münzen." },
+  shadowMaw: { name: "Schattenschlund", ms: GK.fatalityMs, note: "Wie im Spiel: Fangarme ziehen den Verlierer hinab, dann schnappt der Schlund zu." }
 };
 /** Names where the catalogue's repeats the item for two or tells the version. */
 const NAMES: Record<string, string> = { throwOver: "Werfer, über die Schulter", throwPush: "Werfer, nach vorn", nailStrike: "Sieger allein", nailVictim: "Verlierer allein" };

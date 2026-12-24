@@ -33,7 +33,8 @@ export function severHead(figure: T.Object3D, boneName: string, neckName: string
   let rested = false;
 
   const meshes: T.Mesh[] = [];
-  figure.traverse(o => { if ((o as T.Mesh).isMesh) meshes.push(o as T.Mesh); });
+  // The gold of the statue waits hidden on the same figure (finisherEffects.ts); it is no part of the head.
+  figure.traverse(o => { if ((o as T.Mesh).isMesh && !o.userData.gilding) meshes.push(o as T.Mesh); });
   for (const mesh of meshes) {
     const skinned = (mesh as T.SkinnedMesh).isSkinnedMesh ? mesh as T.SkinnedMesh : undefined;
     if (!skinned) {
