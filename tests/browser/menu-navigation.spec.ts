@@ -1,5 +1,6 @@
 import { selectedLobbyGame } from "./select-lobby-game";
 import { CHARACTERS } from "../../shared/characters";
+import { GAMES } from "../../shared/games";
 import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect } from "@playwright/test";
 
@@ -73,7 +74,7 @@ test("Illustrierte Online-Spielwahl übernimmt das gewählte Spiel in die Lobby"
   await page.getByRole("button", {name:/Online spielen/}).click();
   await page.getByRole("button", {name:/^Raum erstellen/}).click();
   const cards = page.getByRole("group", {name:"Spiel auswählen"}).locator("button[aria-pressed]");
-  await expect(cards).toHaveCount(9);
+  await expect(cards).toHaveCount(GAMES.filter(game => game.status === "ready").length);
   await page.screenshot({path:info.outputPath("spielwahl.png")});
   await page.getByRole("button", {name:/^Inselparty/}).click();
   await expect(page.locator("summary").filter({hasText:"Spiel auswählen"})).toContainText("Inselparty");

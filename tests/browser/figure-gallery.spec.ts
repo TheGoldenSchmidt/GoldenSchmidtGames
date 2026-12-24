@@ -106,7 +106,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-character", "rig_lil_schmidt");
   await page.getByRole("button", { name: "Kiki Komet" }).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_kiki_komet");
-  await expect(page.locator(".figure-facts")).toContainText("Eigener Entwurf");
+  await expect(page.locator(".figure-facts")).toContainText("Stern-Emblem, Heldenmaske");
   // Own model: only its own clips (from max_hornhelm.glb); a running state it lacks falls back to standing.
   await page.getByRole("button", { name: "Normales Tempo" }).tap();
   await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
