@@ -233,9 +233,9 @@ function place(s: KS, x0: number, x1: number) {
   send(u, "p0", {}, { cmd: GK_CMD.super }); run(u, 300, hold(u));
   assert.equal(me(u).act, "", "ohne volle Leiste kein Super");
   put(u, "p0", { meter: GK.meterMax });
-  send(u, "p0", {}, { cmd: GK_CMD.super }); run(u, 1600, hold(u));
+  send(u, "p0", {}, { cmd: GK_CMD.super }); run(u, 4600, hold(u));
   assert.equal(me(u).meter, 0);
-  assert.equal(me(u, "p1").hp, GK.hp - 10 - 8 - Math.round(12 * .9), "drei Treffer, der letzte skaliert");
+  assert.equal(me(u, "p1").hp, GK.hp - 8 - 4 - 5 - 5 - 12, "die ganze Ulti");
   // Meteorhammer (hoch + Super): springt heran, ein schwerer Überkopfschlag; stehend geblockt oder übersprungen.
   const meteor = (distance: number, other: Partial<MatchInput> = {}, jumpAt = -1) => {
     const m = fight("garde", "schatten");
@@ -397,7 +397,7 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
   tick(own);
   assert.equal(own.game.phase, "vs", "ohne Wahl weiter");
   assert.deepEqual([me(own).faction, me(own, "p1").faction], ["flammen", "schatten"]);
-  for (const [figure, faction] of [["rig_sonnenschmied", "garde"], ["lab_schmidt_forge", "garde"], ["rig_max", "garde"], ["lab_max_forge", "garde"], ["rig_lil_schmidt", "schatten"], ["rig_mc_goldie", "schatten"]] as const)
+  for (const [figure, faction] of [["rig_sonnenschmied", "garde"], ["lab_schmidt_forge", "garde"], ["rig_max", "garde"], ["lab_max_forge", "garde"], ["rig_lil_schmidt", "schatten"], ["rig_mc_goldie", "schatten"], ["lab_goldie_forge", "schatten"]] as const)
     assert.equal(figureFaction(figure), faction, figure);
   const free = createMatch("goldenkombat", [{ id: "p0", style: 0, characterId: "rig_max" }, { id: "p1", style: 1, characterId: "rig_malik" }], 4) as KS;
   send(free, "p0", {}, { cmd: GK_CMD.schatten }); send(free, "p1", {}, { cmd: GK_CMD.flammen }); tick(free);

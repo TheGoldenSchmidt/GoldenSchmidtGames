@@ -24,7 +24,7 @@ export const FREE_FACTIONS: readonly Faction[] = ["garde", "schatten"];
 /** Figures with fixed skills. */
 export const FIGURE_FACTION: Readonly<Partial<Record<CharacterId, Faction>>> = {
   rig_sonnenschmied: "garde", lab_schmidt_forge: "garde", rig_max: "garde", lab_max_forge: "garde",
-  lab_kroesus: "schatten", rig_lil_schmidt: "schatten", rig_mc_goldie: "schatten",
+  lab_kroesus: "schatten", rig_lil_schmidt: "schatten", rig_mc_goldie: "schatten", lab_goldie_forge: "schatten",
   lab_mili: "flammen"
 };
 export const figureFaction = (id: CharacterId | undefined): Faction | undefined => id && FIGURE_FACTION[id];
@@ -74,6 +74,8 @@ export const GK = {
   gasSafe: 8000,
   /** Teleports on the ground: the fighter appears behind the opponent this many ms into the move. */
   warpAt: 260,
+  /** Ulti: once its first blow lands both stand this far apart until the last one. */
+  ultiGap: 1.15,
   /** Direction inputs older than this do not count towards a fatality. */
   historyMs: 2200
 } as const;
@@ -87,7 +89,9 @@ export const LEVEL_NAMES: Record<Level, string> = { high: "hoch", mid: "mittel",
  */
 export interface Hit { from: number; to: number; x: number; y: number; r: number; dmg: number; level: Level; stun: number; block: number; push: number; launch?: readonly [number, number]; chip?: number; link?: boolean;
   /** Knocks down (with `launch`); once up again the target stays dazed for this many ms (see `GK.gasSafe`). */
-  daze?: number }
+  daze?: number;
+  /** First blow of an ulti: if it lands, the opponent is caught and the ulti runs to its end (`Move.ulti`). */
+  seize?: boolean }
 export interface Move {
   ms: number; hits?: Hit[];
   /** Next move of a string for Schlag (a) or Tritt (b) when pressed from `from` ms on. */
@@ -112,10 +116,14 @@ export interface Move {
   port?: number;
   /** Dash: from this ms on any press or the held block ends the move early. */
   cancel?: number;
+  /** An ulti after its first blow: its hits need no contact, each lands at `from` ms on the caught opponent, the last one launches. */
+  ulti?: boolean;
 }
 
 const hit = (from: number, to: number, x: number, y: number, r: number, dmg: number, level: Level, stun: number, block: number, push: number, extra: Partial<Hit> = {}): Hit =>
   ({ from, to, x, y, r, dmg, level, stun, block, push, ...extra });
+/** A blow of a running ulti: only its moment and damage count. */
+const beat = (at: number, dmg: number, extra: Partial<Hit> = {}): Hit => hit(at, at + 60, GK.ultiGap, 1.2, .4, dmg, "mid", 0, 0, 0, extra);
 
 /**
  * All moves, prefixed by faction (g = Goldene Garde, s = Schattenklan, f = Flammenteufel). Frame data in ms,
@@ -146,10 +154,9 @@ export const MOVES = {
   gStatue: { ms: 640, special: true, shot: { at: 240, kind: "statue" } },
   gDive: { ms: 900, special: true, air: true, dive: [6, -9], hits: [hit(60, 900, .55, .45, .5, 9, "over", 460, 260, 3, { chip: .2 })] },
   gKonter: { ms: 560, special: true, inv: [0, 560] },
-  gSuper: { ms: 1150, special: true, inv: [0, 220], step: [0, 260, 9], hits: [
-    hit(150, 300, .85, 1.2, .6, 10, "mid", 1000, 420, 0, { chip: .25 }),
-    hit(480, 560, .9, 1.2, .9, 8, "mid", 800, 0, 0, { link: true }),
-    hit(800, 880, .9, 1.2, .9, 12, "mid", 0, 0, 0, { link: true, launch: [7, 9] })] },
+  // Amboss der Sonne: the first blow opens, then an anvil breaks out of the ground, two hammer blows and the great one.
+  gSuper: { ms: 900, special: true, inv: [0, 220], step: [0, 260, 9], hits: [hit(150, 300, .85, 1.2, .6, 8, "mid", 700, 420, 0, { chip: .25, seize: true })] },
+  gUlti: { ms: 3900, special: true, ulti: true, inv: [0, 3900], hits: [beat(860, 4), beat(1500, 5), beat(2060, 5), beat(3200, 12, { launch: [7, 9] })] },
   // Meteorhammer: leaps at the opponent and lands with both fists; one heavy overhead blow, over which one can jump.
   gMeteor: { ms: 1400, special: true, inv: [0, 420], step: [170, 260, 3.2], rise: [230, 8.5], hits: [hit(720, 800, .55, .35, 1.05, 28, "over", 0, 420, 8, { launch: [5, 10], chip: .25 })] },
   // --- Schattenklan: faster, longer strings, less damage per hit.
@@ -176,11 +183,9 @@ export const MOVES = {
   sFontaene: { ms: 820, special: true, shot: { at: 260, kind: "fontaene" } },
   sPort: { ms: 1000, special: true, air: true, port: 150, inv: [0, 160], hits: [hit(170, 1000, .3, .15, .6, 10, "over", 480, 260, 3, { chip: .2 })] },
   sRutsch: { ms: 680, special: true, low: true, step: [80, 430, 8], hits: [hit(100, 420, .7, .3, .45, 8, "low", 0, 280, 0, { launch: [2, 5], chip: .2 })] },
-  sSuper: { ms: 1250, special: true, inv: [0, 240], step: [0, 240, 10], hits: [
-    hit(150, 280, .85, 1.2, .6, 8, "mid", 1100, 420, 0, { chip: .25 }),
-    hit(450, 520, .9, 1.2, .9, 5, "mid", 900, 0, 0, { link: true }),
-    hit(650, 720, .9, 1.2, .9, 5, "mid", 700, 0, 0, { link: true }),
-    hit(850, 930, .9, 1.2, .9, 9, "mid", 0, 0, 0, { link: true, launch: [6, 9] })] },
+  // Nacht der tausend Klingen: five shadows cut through the opponent, blades out of the ground lift them, the sickle ends it.
+  sSuper: { ms: 880, special: true, inv: [0, 240], step: [0, 240, 10], hits: [hit(150, 280, .85, 1.2, .6, 6, "mid", 700, 420, 0, { chip: .25, seize: true })] },
+  sUlti: { ms: 3700, special: true, ulti: true, inv: [0, 3700], hits: [beat(620, 2), beat(860, 2), beat(1060, 2), beat(1220, 2), beat(1360, 2), beat(2060, 4), beat(3040, 8, { launch: [6, 9] })] },
   // --- Flammenteufel: between the two; keep the distance with fire, then burst in.
   fS1: { ms: 280, hits: [hit(80, 140, .71, 1.48, .35, 4, "high", 290, 190, 2.1)], next: { a: "fS2", b: "fK2", from: 105 } },
   fS2: { ms: 310, hits: [hit(90, 150, .74, 1.45, .37, 4, "high", 310, 200, 2.3)], next: { a: "fS3", from: 115 } },
@@ -207,11 +212,9 @@ export const MOVES = {
   fSprung: { ms: 840, special: true, inv: [0, 290], hits: [hit(390, 470, .8, 1.3, .48, 9, "mid", 520, 260, 6, { chip: .2 })] },
   fHaken: { ms: 840, special: true, inv: [0, 160], step: [0, 200, 2], rise: [110, 10], hits: [hit(110, 370, .58, 1.8, .58, 11, "mid", 0, 300, 0, { launch: [2, 13.5], chip: .2 })] },
   fDive: { ms: 900, special: true, air: true, dive: [6.6, -8.6], hits: [hit(60, 900, .55, .45, .5, 9, "over", 460, 260, 3, { chip: .2 })] },
-  fSuper: { ms: 1300, special: true, inv: [0, 230], step: [0, 250, 9.5], hits: [
-    hit(150, 280, .85, 1.2, .6, 7, "mid", 1100, 420, 0, { chip: .25 }),
-    hit(430, 500, .9, 1.2, .9, 5, "mid", 900, 0, 0, { link: true }),
-    hit(660, 740, .9, 1.2, .9, 6, "mid", 800, 0, 0, { link: true }),
-    hit(960, 1040, .9, 1.2, .9, 11, "mid", 0, 0, 0, { link: true, launch: [7, 8.5] })] },
+  // Umarmung der Hölle: two claws of lava take the opponent, squeeze, slam them down, drag them under, and the ground spits them out.
+  fSuper: { ms: 890, special: true, inv: [0, 230], step: [0, 250, 9.5], hits: [hit(150, 280, .85, 1.2, .6, 7, "mid", 700, 420, 0, { chip: .25, seize: true })] },
+  fUlti: { ms: 4000, special: true, ulti: true, inv: [0, 4000], hits: [beat(1040, 6), beat(1480, 5), beat(2120, 6), beat(3320, 12, { launch: [4.5, 12.5] })] },
   // Meteorschlag: scoops up embers, turns over as a ball of fire and comes down with both fists.
   fMeteor: { ms: 1400, special: true, inv: [0, 400], step: [170, 260, 3.4], rise: [230, 8.5], hits: [hit(720, 800, .55, .35, 1.1, 27, "over", 0, 420, 8, { launch: [5, 10], chip: .25 })] },
   // --- Double tap: the dash forward leads into any attack, throw or block; the evade step back is
@@ -329,7 +332,7 @@ export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: Mo
       { input: "↓ Spezial", name: "Kronensturz", note: "steigender Haken, kurz unverwundbar", boost: "mehr Schaden, länger unverwundbar" },
       { input: "↑ Spezial", name: "Goldstatue", note: "Wächter fängt ein Geschoss oder hält fest", boost: "steht länger, übersteht Geschosse" },
       { input: "Spezial in der Luft", name: "Goldsturz", note: "Sturzflug schräg nach vorn, Überkopf", boost: "mehr Schaden, schleudert hoch" },
-      { input: "Super (volle Leiste)", name: "Goldene Faust", note: "3 Treffer" },
+      { input: "Super (volle Leiste)", name: "Amboss der Sonne", note: "Ulti: trifft der erste Schlag, gibt es kein Entkommen" },
       { input: "↑ Super (volle Leiste)", name: "Meteorhammer", note: "Sprung, dann schlagen beide Fäuste auf; Überkopf" }
     ]
   },
@@ -348,7 +351,7 @@ export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: Mo
       { input: "↓ Spezial", name: "Schattenschritt", note: "Teleport hinter den Gegner", boost: "länger unverwundbar, schleudert hoch" },
       { input: "↑ Spezial", name: "Schattenfontäne", note: "Säule unter dem Gegner, schleudert hoch", boost: "breiter, bricht früher aus" },
       { input: "Spezial in der Luft", name: "Schattensprung", note: "Teleport über den Gegner, Tritt von oben", boost: "mehr Schaden, schleudert hoch" },
-      { input: "Super (volle Leiste)", name: "Tausend Schatten", note: "4 Treffer" }
+      { input: "Super (volle Leiste)", name: "Nacht der tausend Klingen", note: "Ulti: trifft der erste Schlag, gibt es kein Entkommen" }
     ]
   },
   flammen: {
@@ -366,7 +369,7 @@ export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: Mo
       { input: "↓ Spezial", name: "Glutsprung", note: "Teleport in der Stichflamme hinter den Gegner", boost: "länger unverwundbar, schleudert hoch" },
       { input: "↑ Spezial", name: "Flammenhaken", note: "steigt auf, holt Springer herunter", boost: "mehr Schaden, länger unverwundbar" },
       { input: "Spezial in der Luft", name: "Sternschnuppe", note: "brennender Sturzflug schräg nach vorn, Überkopf", boost: "mehr Schaden, schleudert hoch" },
-      { input: "Super (volle Leiste)", name: "Höllentanz", note: "4 Treffer" },
+      { input: "Super (volle Leiste)", name: "Umarmung der Hölle", note: "Ulti: trifft der erste Schlag, gibt es kein Entkommen" },
       { input: "↑ Super (volle Leiste)", name: "Meteorschlag", note: "Überschlag als Feuerball, dann schlagen beide Fäuste auf; Überkopf" }
     ]
   }
@@ -402,8 +405,8 @@ export const V2_MOVE_LIST: typeof MOVE_LIST = {
   flammen: directionalList("flammen", ["A · →A · A · A", "A · A · A", "→A · A", "↑A", "↓A / ↙A"])
 };
 
-/** Stun states: hit/block slide on the ground, held = in a throw's grip, air = launched, down = knocked down, dizzy = waiting for the finisher, ko/fatal = out. */
-export type Stun = "" | "hit" | "block" | "held" | "air" | "down" | "dizzy" | "ko" | "fatal";
+/** Stun states: hit/block slide on the ground, held = in a throw's grip, ulti = caught by an ulti (no way out), air = launched, down = knocked down, dizzy = waiting for the finisher, ko/fatal = out. */
+export type Stun = "" | "hit" | "block" | "held" | "ulti" | "air" | "down" | "dizzy" | "ko" | "fatal";
 interface Queued { k: "a" | "b" | "attack" | "jump" | "dash" | "sp2" | "sp" | "su" | "th" | "bl"; x: number; y: number; at: number;
   /** Spezial pressed with the block: boosted if the meter pays for it. */
   boost?: boolean }
@@ -416,6 +419,10 @@ export interface Kombatant {
   hp: number; rounds: number; meter: number; dealt: number; fatality: boolean;
   /** The super without a full meter was used in this fight (absent on older hosts). */
   comeback?: boolean;
+  /** Combo scaling of the running ulti, fixed at its first blow. */
+  force?: number;
+  /** Hit by a super in this combo: no breaker until the fighter is on the ground again. */
+  noBreak?: boolean;
   act: Act; actAt: number;
   /** The running special is boosted; last time the block was held. */
   boost?: boolean; blockAt?: number;
@@ -461,7 +468,9 @@ const fighting = (g: KombatGame) => g.phase === "fight" || g.phase === "finish";
 const free = (me: Kombatant) => me.act === "" && me.stun === "";
 export const isThrow = (act: Act) => act === "gThrow" || act === "sThrow" || act === "fThrow";
 const isDash = (act: Act) => act === "gDash" || act === "sDash" || act === "fDash";
-const isSuper = (act: Act) => act === "gSuper" || act === "sSuper" || act === "fSuper" || act === "gMeteor" || act === "fMeteor";
+export const isUlti = (act: Act) => act === "gUlti" || act === "sUlti" || act === "fUlti";
+const isSuper = (act: Act) => isUlti(act) || act === "gSuper" || act === "sSuper" || act === "fSuper" || act === "gMeteor" || act === "fMeteor";
+const ULTI: Record<Faction, Exclude<Act, "">> = { garde: "gUlti", schatten: "sUlti", flammen: "fUlti" };
 /** Rising blows that end with the landing. */
 export const isRiser = (act: Act) => act === "gSturz" || act === "fHaken";
 /** Teleports on the ground, behind the opponent. */
@@ -540,7 +549,7 @@ function startRound(s: KombatState, round: number, now: number) {
   for (const me of Object.values(g.players)) {
     Object.assign(me, { x: me.slot === 0 ? -GK.startX : GK.startX, y: 0, vx: 0, vy: 0, face: me.slot === 0 ? 1 : -1, ground: true, crouch: false, guard: false,
       airUsed: false, hp: GK.hp, stun: "", stunUntil: 0, invUntil: 0, combo: 0, juggle: 0, hurtAt: -1e9, hist: [], dir: 0, queue: [] });
-    delete me.gassed; delete me.dazedUntil; delete me.gasSafeUntil;
+    delete me.gassed; delete me.dazedUntil; delete me.gasSafeUntil; delete me.noBreak;
     endAct(me);
   }
   setPhase(s, "intro", now);
@@ -647,7 +656,7 @@ function handleQueue(s: KombatState, me: Kombatant, opp: Kombatant, now: number)
     // Breaker: block tap while taking a combo, paid with half the meter.
     if (q.k === "bl") {
       me.queue.shift();
-      if ((me.stun === "hit" || me.stun === "air") && me.meter >= GK.breakerCost && g.phase === "fight") breaker(s, me, opp, now);
+      if ((me.stun === "hit" || me.stun === "air") && !me.noBreak && me.meter >= GK.breakerCost && g.phase === "fight") breaker(s, me, opp, now);
       continue;
     }
     const def = defOf(me), t = now - me.actAt, open = def?.cancel !== undefined && t >= def.cancel;
@@ -777,7 +786,7 @@ function moveFighter(s: KombatState, p: MatchPlayer, me: Kombatant, opp: Kombata
   // Stuns run out.
   if ((me.stun === "hit" || me.stun === "block") && now >= me.stunUntil) { me.stun = ""; }
   if (me.stun === "down" && now >= me.stunUntil) { me.stun = ""; startAct(me, "getup", now); }
-  if (me.stun === "" && !me.act) me.combo = 0;
+  if (me.stun === "" && !me.act) { me.combo = 0; me.noBreak = undefined; }
   // A grip stops the thrower's move clock until the throw lands or is escaped.
   if (opp.stun === "held" && isThrow(me.act) && me.fired) me.actAt += h * 1000;
   // Moves end (jump attacks on landing).
@@ -943,6 +952,45 @@ function grip(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
   emit(s, "grab", "", [opp.id, me.id]);
 }
 
+/**
+ * The first blow of an ulti landed: the opponent is caught until the last one, wherever both were. Nothing touches
+ * either of them meanwhile, no press frees the caught fighter, and the round clock stands still.
+ */
+function seize(s: KombatState, c: Contact, hit: MatchHit, now: number) {
+  const { by, o, h } = c, act = ULTI[factionOf(by)], blows = (MOVES[act] as Move).hits!, side = c.dirX, scale = scaleOf(o.combo), lo = GK.arena.x0 + GK.halfW, hi = GK.arena.x1 - GK.halfW;
+  endAct(o); o.queue = []; o.gassed = undefined; o.dazedUntil = undefined;
+  damage(s, by, o, Math.min(Math.max(1, Math.round(h.dmg * scale)), Math.max(0, o.hp - 1)), now, c.act);
+  startAct(by, act, now); by.force = scale; by.queue = []; by.face = side; o.face = -side as 1 | -1;
+  // At a wall the attacker makes room.
+  o.x = Math.max(lo, Math.min(hi, by.x + side * GK.ultiGap)); by.x = o.x - side * GK.ultiGap;
+  for (const f of [by, o]) { f.y = 0; f.vx = 0; f.vy = 0; f.ground = true; f.crouch = false; f.guard = false; }
+  o.stun = "ulti"; o.stunUntil = now + blows[blows.length - 1].from; o.invUntil = o.stunUntil; o.noBreak = true; o.juggle = 0; o.combo++;
+  s.game.shots = [];
+  emit(s, "bighit", "", [o.id], hit);
+  emit(s, "ulti", "", [by.id, o.id]);
+}
+
+/** The blows of a running ulti. Before the last one the caught fighter keeps one point of energy, so it always plays to its end. */
+function resolveUlti(s: KombatState, order: MatchPlayer[], now: number) {
+  const g = s.game;
+  let struck = false;
+  for (const p of order) {
+    const me = g.players[p.id], o = opponentOf(g, p.id), blows = isUlti(me.act) ? defOf(me)!.hits! : undefined;
+    if (!blows || !o || o.stun !== "ulti") continue;
+    for (let i = 0; i < blows.length; i++) {
+      const h = blows[i], last = i === blows.length - 1;
+      if (now - me.actAt < h.from || me.hitIds.includes(`${o.id}:${i}`)) continue;
+      me.hitIds.push(`${o.id}:${i}`); me.landed++; struck = true;
+      const dmg = Math.max(1, Math.round(h.dmg * (me.force ?? 1))), mark = impact(me, o, me.act, last ? "heavy" : "medium", o.x, o.y + 1.2);
+      damage(s, me, o, last ? dmg : Math.min(dmg, Math.max(0, o.hp - 1)), now);
+      o.combo++;
+      if (last) { o.stun = "air"; o.ground = false; o.y = .05; o.vx = me.face * h.launch![0]; o.vy = h.launch![1]; o.juggle = 3; o.invUntil = now; }
+      emit(s, last ? "bighit" : "hit", "", [o.id], mark);
+    }
+  }
+  if (struck) checkKo(s, now);
+}
+
 function landThrow(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
   const g = s.game, act = me.act;
   opp.stun = "";
@@ -980,7 +1028,7 @@ function collectMelee(s: KombatState, a: Kombatant, b: Kombatant, now: number, o
   const g = s.game;
   for (const me of [a, b]) {
     const o = me === a ? b : a, def = defOf(me);
-    if (!def?.hits || me.stun !== "" || invulnerable(o, now) || (g.phase === "finish" && o.stun !== "dizzy")) continue;
+    if (!def?.hits || def.ulti || me.stun !== "" || invulnerable(o, now) || (g.phase === "finish" && o.stun !== "dizzy")) continue;
     if (o.stun === "ko" || o.stun === "fatal") continue;
     for (const { i, box, c } of activeHits(me, now)) {
       if (me.hitIds.includes(`${o.id}:${i}`) || !touches(o, c.x, c.y, c.r)) continue;
@@ -1049,6 +1097,9 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
     g.training.last = { at: now, by: c.by.id, o: c.o.id, act: c.projectile ? "Geschoss" : c.act, hit: { ...c.at }, body: bodyBox(c.o),
       outcome: o === "parry" ? "Parade" : o === "block" ? "Block" : "Treffer", dmg: o === "hit" ? Math.max(1, Math.round(c.h.dmg * scaleOf(c.o.combo))) : 0 };
   }
+  // The first blow of an ulti takes the opponent out of everything else. Two at once only trade.
+  const caught = list.flatMap((c, i) => c !== "clash" && c.h.seize && outcome[i] === "hit" ? [i] : []);
+  if (caught.length === 1) { seize(s, list[caught[0]] as Contact, impacts[caught[0]]!, now); return; }
   // Against the wall the attacker slides back instead (a hit that leaves a grounded fighter on the ground).
   list.forEach((c, i) => {
     if (c === "clash") return;
@@ -1100,6 +1151,7 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
     o.gassed = dazes ? h.daze : undefined;
     damage(s, by, o, dmg, now, c.act, c.boost);
     o.combo++;
+    if (isSuper(c.act) && !c.projectile) o.noBreak = true;
     if ((h.launch && (!gas || dazes)) || !o.ground || o.stun === "air") {
       // Launch or juggle: into the air until landing; each juggle hit lifts less.
       const lift = h.launch ? h.launch[1] : 5.5;
@@ -1153,11 +1205,14 @@ function step(s: KombatState, dt: number) {
   for (let k = 0; k < GK.substeps; k++) {
     const now = s.time - dt * 1000 + (k + 1) * h * 1000;
     if (s.done) return;
+    // The round clock stands still while an ulti runs.
+    if (g.phase === "fight" && order.some(p => g.players[p.id].stun === "ulti")) g.roundStart += h * 1000;
     phaseTick(s, now);
     const ids = order.filter(p => !p.gone).map(p => p.id);
     if (ids.length < 2 || g.phase === "select" || g.phase === "vs" || g.phase === "intro") continue;
     if (g.phase === "fatality") continue;
     resolveThrows(s, order, now);
+    resolveUlti(s, order, now);
     for (const p of order) {
       if (p.gone) continue;
       const me = g.players[p.id], opp = opponentOf(g, p.id)!;
@@ -1363,7 +1418,7 @@ export function kombatDebug(s: KombatState, viewer: string): CombatDebug {
 
 // ---- module ----------------------------------------------------------------------------------
 
-export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Die Figur bestimmt die Fraktion: TheGoldenSchmidt und Wikinger Max kämpfen für die Goldene Garde (schwer, harte Treffer), Krösus, Lil Schmidt und MC Goldie für den Schattenklan (schnell, lange Kombos), The Hot Mili für die Flammenteufel (Feuer, Teleport, Giftwolke). Alle anderen Figuren wählen zu Beginn Garde oder Schattenklan. Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Mit dem Stick laufen und nach unten ducken. Zweimal kurz zum Gegner tippen ist ein Vorstoß, zweimal weg ein Ausweichschritt, der kurz unverwundbar macht. Zum Springen Sprung tippen. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Angriff (A) im Takt drücken für Kombos. ↑A ist der Aufwärtshaken, ↓A trifft tief, Schräg nach vorn unten + A startet mit einem Tritt. Pfeile gelten mit Blick nach rechts. Bei der klassischen Belegung im Profil sind Schlag und Tritt getrennt, hoch springt und ↓ Schlag ist der Aufwärtshaken. Spezial löst je nach Richtung einen von fünf Spezialangriffen aus, in der Luft einen sechsten. Treffer füllen die Leiste: voll gibt es den Super, für die Goldene Garde mit ↑ auch den Meteorhammer (Überkopf). Block halten und Spezial drücken verstärkt den Spezialangriff für ein Drittel der Leiste. Unter 30 % Energie geht der Super einmal pro Kampf ohne volle Leiste. Mit halber Leiste bricht Block während einer gegnerischen Kombo aus. Wurf packt Blockende aus der Nähe. Nach der entscheidenden Runde heißt es FINISH IT!: Mit einer der eingeblendeten Eingaben im richtigen Abstand gelingt die Fatality, die Goldene Garde hat zwei zur Wahl.";
+export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Die Figur bestimmt die Fraktion: TheGoldenSchmidt und Wikinger Max kämpfen für die Goldene Garde (schwer, harte Treffer), Krösus, Lil Schmidt und MC Goldie für den Schattenklan (schnell, lange Kombos), The Hot Mili für die Flammenteufel (Feuer, Teleport, Giftwolke). Alle anderen Figuren wählen zu Beginn Garde oder Schattenklan. Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Mit dem Stick laufen und nach unten ducken. Zweimal kurz zum Gegner tippen ist ein Vorstoß, zweimal weg ein Ausweichschritt, der kurz unverwundbar macht. Zum Springen Sprung tippen. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Angriff (A) im Takt drücken für Kombos. ↑A ist der Aufwärtshaken, ↓A trifft tief, Schräg nach vorn unten + A startet mit einem Tritt. Pfeile gelten mit Blick nach rechts. Bei der klassischen Belegung im Profil sind Schlag und Tritt getrennt, hoch springt und ↓ Schlag ist der Aufwärtshaken. Spezial löst je nach Richtung einen von fünf Spezialangriffen aus, in der Luft einen sechsten. Treffer füllen die Leiste: voll gibt es mit Super die Ulti der Fraktion. Trifft ihr erster Schlag, kann sich der Gegner bis zum letzten nicht mehr befreien, die Rundenzeit steht so lange still; geblockt oder verfehlt verpufft sie. Mit ↑ springen Goldene Garde und Flammenteufel stattdessen als Meteor (Überkopf). Block halten und Spezial drücken verstärkt den Spezialangriff für ein Drittel der Leiste. Unter 30 % Energie geht das einmal pro Kampf ohne volle Leiste. Mit halber Leiste bricht Block während einer gegnerischen Kombo aus, nicht aber nach einem Treffer mit Super. Wurf packt Blockende aus der Nähe. Nach der entscheidenden Runde heißt es FINISH IT!: Mit einer der eingeblendeten Eingaben im richtigen Abstand gelingt die Fatality, die Goldene Garde hat zwei zur Wahl.";
 
 export const goldenKombat: MatchModule<KombatGame> = {
   id: "goldenkombat",

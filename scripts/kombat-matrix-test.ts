@@ -86,7 +86,7 @@ for (const face of [1, -1] as const) {
 const moves: Record<string, Move> = MOVES;
 const slots = table("Slot"), links = table("Von"), routes = table("Kette");
 const automatic = table("Automatik").map(([act]) => act);
-same(automatic, ["gKonter", "land", "getup", "breaker", "fatality"], "Ausgelöste Aktionen");
+same(automatic, ["gKonter", "gUlti", "sUlti", "fUlti", "land", "getup", "breaker", "fatality"], "Ausgelöste Aktionen");
 const covered = new Set(automatic);
 const follow = new Map<string, string>();
 const edges: string[] = [];

@@ -36,9 +36,9 @@ static class MotionTests
         float frames = MathF.Round(clips["uppercut"].ms * .03f);
         Check(rise.State == "k_uppercut" && Math.Abs(rise.Peak - 8 / frames) < .00001 && rise.AirAt == KombatSim.Moves["gSturz"].hits[0].to
             && Math.Abs(rise.Phase(rise.AirAt, false, false) - 10 / frames) < .00001, "Aufwärtsschlag und Übergang in den Flug");
-        var partialSuper = new System.Collections.Generic.List<string> { "p:0", "p:2" };
-        Check(all["gSuper"][0].Connected(partialSuper) && !all["gSuper"][1].Connected(partialSuper)
-            && all["gSuper"][2].Connected(partialSuper), "Mittlerer Treffer der Superfolge verfehlt");
+        var partial = new System.Collections.Generic.List<string> { "p:0", "p:2" };
+        Check(all["gUlti"][0].Connected(partial) && !all["gUlti"][1].Connected(partial)
+            && all["gUlti"][2].Connected(partial), "Jeder Schlag der Ulti zählt für sich");
         int contacts = 0, chains = 0;
         foreach (var (act, seq) in all)
         {

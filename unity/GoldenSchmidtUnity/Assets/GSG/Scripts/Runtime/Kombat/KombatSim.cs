@@ -23,6 +23,8 @@ namespace GSG.Kombat
         public bool link;
         /// <summary>Knocks down; once up again the target stays dazed for this many ms (0: none).</summary>
         public double daze;
+        /// <summary>First blow of an ulti: if it lands, the opponent is caught and the ulti runs to its end.</summary>
+        public bool seize;
     }
 
     public sealed class KombatMove
@@ -38,6 +40,8 @@ namespace GSG.Kombat
         /// <summary>Dash: from this ms on any press or the held block ends the move early (-1: never).</summary>
         public double cancel = -1;
         public bool low, air, special;
+        /// <summary>An ulti after its first blow: its hits need no contact, each lands at <c>from</c> ms on the caught opponent.</summary>
+        public bool ulti;
         public string shotKind; public double shotAt;
     }
 
@@ -60,6 +64,10 @@ namespace GSG.Kombat
         public double hp, meter, dealt; public int rounds; public bool fatality;
         /// <summary>The super without a full meter was used in this fight.</summary>
         public bool comeback;
+        /// <summary>Combo scaling of the running ulti, fixed at its first blow.</summary>
+        public double force = 1;
+        /// <summary>Hit by a super in this combo: no breaker until the fighter is on the ground again.</summary>
+        public bool noBreak;
         public string act = ""; public double actAt;
         /// <summary>The running special is boosted; last time the block was held.</summary>
         public bool boost; public double blockAt = -1e9;
@@ -91,7 +99,8 @@ namespace GSG.Kombat
         /// <summary>Double tap of a side: dash forward or evade step back.</summary>
         public static bool IsStep(string act) => IsDash(act) || act == "gEvade" || act == "sEvade" || act == "fEvade";
         static bool IsDash(string act) => act == "gDash" || act == "sDash" || act == "fDash";
-        static bool IsSuper(string act) => act == "gSuper" || act == "sSuper" || act == "fSuper" || act == "gMeteor" || act == "fMeteor";
+        public static bool IsUlti(string act) => act == "gUlti" || act == "sUlti" || act == "fUlti";
+        static bool IsSuper(string act) => IsUlti(act) || act == "gSuper" || act == "sSuper" || act == "fSuper" || act == "gMeteor" || act == "fMeteor";
         /// <summary>Rising blows that end with the landing.</summary>
         public static bool IsRiser(string act) => act == "gSturz" || act == "fHaken";
         /// <summary>Teleports on the ground, behind the opponent.</summary>
@@ -242,7 +251,7 @@ namespace GSG.Kombat
             {
                 me.x = me.slot == 0 ? -StartX : StartX; me.y = 0; me.vx = 0; me.vy = 0; me.face = me.slot == 0 ? 1 : -1; me.ground = true; me.crouch = false; me.guard = false;
                 me.airUsed = false; me.hp = Hp; me.stun = ""; me.stunUntil = 0; me.invUntil = 0; me.combo = 0; me.juggle = 0; me.hurtAt = -1e9;
-                me.gassed = 0; me.dazedUntil = 0; me.gasSafeUntil = 0;
+                me.gassed = 0; me.dazedUntil = 0; me.gasSafeUntil = 0; me.noBreak = false;
                 me.hist = new List<KombatDirAt>(); me.dir = 0; me.queue = new List<KombatQueued>();
                 EndAct(me);
             }
@@ -362,7 +371,7 @@ namespace GSG.Kombat
                 if (q.k == "bl")
                 {
                     me.queue.RemoveAt(0);
-                    if ((me.stun == "hit" || me.stun == "air") && me.meter >= BreakerCost && phase == "fight") Breaker(me, opp, now);
+                    if ((me.stun == "hit" || me.stun == "air") && !me.noBreak && me.meter >= BreakerCost && phase == "fight") Breaker(me, opp, now);
                     continue;
                 }
                 var def = DefOf(me); double t = now - me.actAt; bool open = def != null && def.cancel >= 0 && t >= def.cancel;
@@ -501,7 +510,7 @@ namespace GSG.Kombat
             // Stuns run out.
             if ((me.stun == "hit" || me.stun == "block") && now >= me.stunUntil) me.stun = "";
             if (me.stun == "down" && now >= me.stunUntil) { me.stun = ""; StartAct(me, "getup", now); }
-            if (me.stun == "" && me.act == "") me.combo = 0;
+            if (me.stun == "" && me.act == "") { me.combo = 0; me.noBreak = false; }
             // A grip stops the thrower's move clock until the throw lands or is escaped.
             if (opp.stun == "held" && IsThrow(me.act) && me.fired) me.actAt += h * 1000;
             // Moves end (jump attacks on landing).
@@ -691,6 +700,50 @@ namespace GSG.Kombat
             Emit("grab", "", opp.id, me.id);
         }
 
+        /// <summary>
+        /// The first blow of an ulti landed (seize in the rules): the opponent is caught until the last one. Nothing touches
+        /// either of them meanwhile, no press frees the caught fighter, and the round clock stands still.
+        /// </summary>
+        void Seize(Contact c, double now)
+        {
+            var by = c.by; var o = c.o; string act = by.Faction == "garde" ? "gUlti" : by.Faction == "schatten" ? "sUlti" : "fUlti";
+            var blows = Moves[act].hits; int side = c.dirX; double scale = ScaleOf(o.combo), lo = ArenaX0 + HalfW, hi = ArenaX1 - HalfW;
+            EndAct(o); o.queue = new List<KombatQueued>(); o.gassed = 0; o.dazedUntil = 0;
+            Damage(by, o, Math.Min(Math.Max(1, Round(c.h.dmg * scale)), Math.Max(0, o.hp - 1)), now, c.act);
+            StartAct(by, act, now); by.force = scale; by.queue = new List<KombatQueued>(); by.face = side; o.face = -side;
+            // At a wall the attacker makes room.
+            o.x = Math.Max(lo, Math.Min(hi, by.x + side * UltiGap)); by.x = o.x - side * UltiGap;
+            foreach (var f in new[] { by, o }) { f.y = 0; f.vx = 0; f.vy = 0; f.ground = true; f.crouch = false; f.guard = false; }
+            o.stun = "ulti"; o.stunUntil = now + blows[blows.Length - 1].from; o.invUntil = o.stunUntil; o.noBreak = true; o.juggle = 0; o.combo++;
+            shots = new List<KombatShot>();
+            Emit("bighit", "", c.impact, o.id);
+            Emit("ulti", "", by.id, o.id);
+        }
+
+        /// <summary>The blows of a running ulti (resolveUlti in the rules). Before the last one the caught fighter keeps one point of energy.</summary>
+        void ResolveUlti(double now)
+        {
+            bool struck = false;
+            foreach (int n in order)
+            {
+                var me = players[n]; var o = OpponentOf(me.id);
+                if (!IsUlti(me.act) || o == null || o.stun != "ulti") continue;
+                var blows = DefOf(me).hits;
+                for (int i = 0; i < blows.Length; i++)
+                {
+                    var h = blows[i]; bool last = i == blows.Length - 1; string key = o.id + ":" + i;
+                    if (now - me.actAt < h.from || me.hitIds.Contains(key)) continue;
+                    me.hitIds.Add(key); me.landed++; struck = true;
+                    double dmg = Math.Max(1, Round(h.dmg * me.force)); var mark = Impact(me, o, me.act, last ? "heavy" : "medium", o.x, o.y + 1.2);
+                    Damage(me, o, last ? dmg : Math.Min(dmg, Math.Max(0, o.hp - 1)), now);
+                    o.combo++;
+                    if (last) { o.stun = "air"; o.ground = false; o.y = .05; o.vx = me.face * h.launch[0]; o.vy = h.launch[1]; o.juggle = 3; o.invUntil = now; }
+                    Emit(last ? "bighit" : "hit", "", mark, o.id);
+                }
+            }
+            if (struck) CheckKo(now);
+        }
+
         void LandThrow(Kombatant me, Kombatant opp, double now)
         {
             string act = me.act;
@@ -728,7 +781,7 @@ namespace GSG.Kombat
             foreach (var me in new[] { a, b })
             {
                 var o = me == a ? b : a; var def = DefOf(me); double t = now - me.actAt;
-                if (def?.hits == null || me.stun != "" || Invulnerable(o, now) || (phase == "finish" && o.stun != "dizzy")) continue;
+                if (def?.hits == null || def.ulti || me.stun != "" || Invulnerable(o, now) || (phase == "finish" && o.stun != "dizzy")) continue;
                 if (o.stun == "ko" || o.stun == "fatal") continue;
                 for (int i = 0; i < def.hits.Length; i++)
                 {
@@ -799,6 +852,10 @@ namespace GSG.Kombat
                     : outcome[i] == "finish" || h.launch != null || h.dmg >= 10 ? "heavy" : h.dmg <= 5 ? "light" : "medium";
                 c.impact = Impact(c.by, o, c.shot ?? c.act, cls, c.x, c.y);
             }
+            // The first blow of an ulti takes the opponent out of everything else. Two at once only trade.
+            int caught = -1, many = 0;
+            for (int i = 0; i < n; i++) if (list[i].o != null && list[i].h.seize && outcome[i] == "hit") { caught = i; many++; }
+            if (many == 1) { Seize(list[caught], now); return; }
             // The attackers first: sliding back from a fighter at the wall, string counters.
             for (int i = 0; i < n; i++)
             {
@@ -857,6 +914,7 @@ namespace GSG.Kombat
                 o.gassed = dazes ? h.daze : 0;
                 Damage(by, o, dmg, now, c.act, c.boost);
                 o.combo++;
+                if (IsSuper(c.act) && !c.projectile) o.noBreak = true;
                 if ((h.launch != null && (!gas || dazes)) || !o.ground || o.stun == "air")
                 {
                     // Launch or juggle: into the air until landing; each juggle hit lifts less.
@@ -930,11 +988,14 @@ namespace GSG.Kombat
             {
                 double now = time - dt * 1000 + (k + 1) * h * 1000;
                 if (done) return;
+                // The round clock stands still while an ulti runs.
+                if (phase == "fight" && players.Any(p => p.stun == "ulti")) roundStart += h * 1000;
                 PhaseTick(now);
                 var ids = order.Where(i => !gone[i]).Select(i => players[i]).ToList();
                 if (ids.Count < 2 || phase == "select" || phase == "vs" || phase == "intro") continue;
                 if (phase == "fatality") continue;
                 ResolveThrows(now);
+                ResolveUlti(now);
                 foreach (int i in order)
                 {
                     if (gone[i]) continue;

@@ -668,7 +668,7 @@ eingetragener Freigabe; bei offenen Entscheidungen stoppen und berichten.
 
 ## Anhang B – Golden Kombat
 
-**K09/K10 · Belegung B6.** Die vier Haupttasten aus A2 decken zusammen mit Wurf und Super alle 53 Aktionen und zwölf Kettenübergänge ab. Die [Spielregeln](konzept.md#kampfsteuerung) behalten die bisherigen Zeiten. Die klassische Belegung mit separater Tritttaste bleibt bis zum Spieltest C4 wählbar.
+**K09/K10 · Belegung B6.** Die vier Haupttasten aus A2 decken zusammen mit Wurf und Super alle Aktionen und Kettenübergänge ab. Die [Spielregeln](konzept.md#kampfsteuerung) behalten die bisherigen Zeiten. Die klassische Belegung mit separater Tritttaste bleibt bis zum Spieltest C4 wählbar.
 
 ### Belegung im Duell
 
@@ -688,15 +688,15 @@ Alle Pfeile gelten aus Sicht des Kämpfers. **→** heißt zum Gegner, **←** v
 | DT | ↓T | ↓A ↙A | gDT | sDT | fDT | Tief, Fußfeger der Garde bzw. Schienbeintritt des Klans |
 | JS | Luft F | A →A ←A ↑A ↗A ↖A | gJS | sJS | fJS | Sprungschlag, auch bei weiter gehaltenem Vorwärtsstick |
 | JT | Luft T | ↓A ↘A ↙A | gJT | sJT | fJT | Sprungtritt, zweiter Luftangriff gesperrt |
-| Shot | Spezial | S | gTaler | sKlinge | fBall | Goldtaler bzw. Schattenklinge, maximal ein eigenes Geschoss |
-| Fwd | →Spezial | →S | gBann | sKette | fGift | Goldbann hält fest bzw. Schattenkette zieht heran; beide eröffnen eine Kombo |
-| Down | ↓Spezial | ↓S | gSturz | sSchritt | fSprung | Kronensturz bzw. Schattenschritt hinter den Gegner |
-| Back | ←Spezial | ←S | gSchild | sRutsch | fPuls | Goldschild bzw. Sichelrutsch |
-| Up | ↑Spezial | ↑S | gStatue | sFontaene | fHaken | Goldstatue fängt Geschosse und hält fest bzw. Schattenfontäne unter dem Gegner nach Vorwarnung |
+| Shot | Spezial | S | gTaler | sKlinge | fBall | Goldtaler, Schattenklinge bzw. Feuerball, maximal ein eigenes Geschoss |
+| Fwd | →Spezial | →S | gBann | sKette | fGift | Goldbann hält fest, Schattenkette zieht heran, Giftwolke wirft um und benebelt; alle eröffnen eine Kombo |
+| Down | ↓Spezial | ↓S | gSturz | sSchritt | fSprung | Kronensturz bzw. Schattenschritt oder Glutsprung hinter den Gegner |
+| Back | ←Spezial | ←S | gSchild | sRutsch | fPuls | Goldschild, Sichelrutsch bzw. Sonnenpuls |
+| Up | ↑Spezial | ↑S | gStatue | sFontaene | fHaken | Goldstatue fängt Geschosse und hält fest bzw. Schattenfontäne unter dem Gegner nach Vorwarnung oder Flammenhaken nach oben |
 | Air | Luft Spezial | S | gDive | sPort | fDive | Goldsturz schräg nach unten bzw. Schattensprung über den Gegner; ersetzt den Sprungangriff |
-| Throw | Wurf | X | gThrow | sThrow | fThrow | Wurf durch Deckung, Garde nach hinten, Klan nach vorn |
-| Super | Super | Super | gSuper | sSuper | fSuper | Goldene Faust mit drei bzw. Tausend Schatten mit vier Treffern; volle Leiste oder einmal das Comeback |
-| UpSuper | ↑Super | ↑Super | gMeteor | sSuper | fMeteor | Meteorhammer: Sprung, ein schwerer Überkopfschlag auf den Boden (28 Schaden, stehend geblockt 7); der Klan behält Tausend Schatten |
+| Throw | Wurf | X | gThrow | sThrow | fThrow | Wurf durch Deckung, Garde nach hinten, Klan und Flammenteufel nach vorn |
+| Super | Super | Super | gSuper | sSuper | fSuper | Eröffnungsschlag, der die [Ulti](konzept.md#ultis-in-golden-kombat) der Fraktion auslöst; volle Leiste oder einmal das Comeback |
+| UpSuper | ↑Super | ↑Super | gMeteor | sSuper | fMeteor | Meteorhammer: Sprung, ein schwerer Überkopfschlag auf den Boden (28 Schaden, stehend geblockt 7) bzw. Meteorschlag (27); der Klan behält seine Ulti |
 | Dash | – | →→ | gDash | sDash | fDash | Zweimal tippen; ab 150 bzw. 120 ms in Angriff, Spezial, Wurf oder Block |
 | Evade | – | ←← | gEvade | sEvade | fEvade | Zweimal tippen; 150 bzw. 170 ms unverwundbar |
 
@@ -704,7 +704,7 @@ Alle Pfeile gelten aus Sicht des Kämpfers. **→** heißt zum Gegner, **←** v
 
 - **Richtungen.** Stickwerte aus dem Tastendruck speichern, Blickrichtung wie bisher bei der Auswertung anwenden. Für A gilt zuerst das Profil `duelDir` aus [input.ts](../../shared/matches/combat/input.ts). Beide Achsen bis einschließlich 0,5 bleiben neutral. Außerhalb davon trennt der vorhandene Winkeltest `platformHigh(x, -abs(y))` die vier Diagonalen ab (35–55°, Vorzeichen von x relativ zum Blick und y für oben/unten). Für S und die Abschlussfolge bleibt allein `duelDir` maßgeblich, bei Gleichstand die vertikale Achse. Bei A am Boden die bisherige Haltung von DS/DT erhalten, auch wenn ↑ statt ↓ den Haken wählt.
 - **Bewegung.** Gehen vor/zurück und Ducken mit y > 0,5 bleiben. Hoch allein löst keinen Sprung aus. J nur frei am Boden ohne Block, mit |x| > 0,3 in Stickrichtung, sonst senkrecht. Gedrückt halten löst nach der Landung keinen weiteren Sprung aus. In der Luft bleibt ein Angriff pro Sprung. J, S, X und Super starten dort keine weiteren Bewegungen. Landung und Aufstehen prüfen.
-- **Deckung.** D halten schützt stehend gegen hohe, mittlere und Überkopftreffer. ↓D schützt gegen mittlere und tiefe Treffer, Überkopfangriffe treffen. Hohe Schläge gehen über geduckte Figuren. D neu drücken in Treffer- oder Luftstarre während der Kampfphase löst ab 50 Punkten den Ausbrecher aus, auch in der Luft. Bei 49, in Blockstarre oder am Boden liegend kein Ausbruch. Halten allein wiederholt ihn nicht.
+- **Deckung.** D halten schützt stehend gegen hohe, mittlere und Überkopftreffer. ↓D schützt gegen mittlere und tiefe Treffer, Überkopfangriffe treffen. Hohe Schläge gehen über geduckte Figuren. D neu drücken in Treffer- oder Luftstarre während der Kampfphase löst ab 50 Punkten den Ausbrecher aus, auch in der Luft; nach dem Treffer eines Supers und in einer Ulti nicht. Bei 49, in Blockstarre oder am Boden liegend kein Ausbruch. Halten allein wiederholt ihn nicht.
 - **Spezial (B11).** S wertet die vier Hauptrichtungen wie bisher mit `duelDir` aus; schräg zählt die nähere, bei genau 45° die senkrechte. Neutral wirft das Geschoss, → eröffnet eine Kombo (Goldbann: langsame Münze, 950 ms Starre ohne Rückstoß; Schattenkette: reicht 320 ms, zieht den Getroffenen auf 0,95 m heran). ↑ ruft die Goldstatue 1,1 m vor die Garde (1,2 s, fängt ein Geschoss, hält Hineinlaufende 900 ms fest) bzw. markiert 280 ms den Boden unter dem Gegner, bevor die Schattenfontäne hochschleudert; Springen, Blocken oder schnelles Vorgehen weicht aus. In der Luft ersetzt S den Sprungangriff: Goldsturz schräg nach unten, Schattensprung erscheint nach 150 ms über dem Gegner. Höchstens ein eigenes Geschoss; die Statue zählt dazu.
 - **Verstärken (B13).** S mit gehaltenem oder höchstens `GK.boostGrace` = 200 ms vorher losgelassenem D verstärkt jeden Spezialangriff für 33 Punkte der Leiste (`GK.boostCost`); reicht sie nicht, kommt der gewöhnliche. Die Entscheidung fällt mit dem Druck, bezahlt wird beim Start. Dauer und Anlauf bleiben gleich, damit Clips und Kombos passen; die Werte stehen in `BOOST_MOVES` und `BOOST_SHOTS`. Verstärkter Goldtaler, Schattenklinge und Goldstatue räumen ein gewöhnliches Geschoss weg und bleiben, zwei verstärkte heben sich auf. Was die Leiste bezahlt, füllt sie nicht wieder auf (Treffer, Block, Konter). Nur neue Belegung.
 - **Comeback (B14).** Unter 30 Energie (`GK.comebackHp`) startet Super einmal pro Kampf ohne volle Leiste, mit den gleichen Treffern. Eine volle Leiste zahlt zuerst, das Comeback bleibt dann erhalten; ein Fehlschlag verbraucht es. Das Ereignis `super` trägt den Text „Comeback“.
@@ -794,6 +794,9 @@ Nur der Sieger im aktiven „FINISH IT!“ hat 6,5 s Zeit. Die letzten drei Rich
 | Automatik | Auslöser | Prüfziel |
 |---|---|---|
 | gKonter | Goldschild fängt einen Kontakt ab 70 bis vor 520 ms | Auch gegen Geschoss, kein Konter gegen Griff |
+| gUlti | Erster Schlag von gSuper sitzt | Gegner bis zum letzten Schlag gefangen, kein Ausbrecher, Rundenzeit steht |
+| sUlti | Erster Schlag von sSuper sitzt | Wie gUlti |
+| fUlti | Erster Schlag von fSuper sitzt | Wie gUlti |
 | land | Landung nach Luftangriff oder Kronensturz | Landepause 80 ms |
 | getup | Ende der Bodenstarre | 320 ms unverwundbar |
 | breaker | D in gültiger Starre | 50 Punkte abziehen, gegnerische Kette und Warteschlange leeren |
@@ -832,10 +835,10 @@ K10 verwendet weiter `MatchInput`. Die Befehle 5, 6 und 7 stehen in `GK_CMD` fü
 
 ### Darstellung und Nachweis
 
-**Vorhanden seit U2d.** [KombatMotion.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatMotion.cs) bindet 46 Aktionen, dazu kommt die eigene Finisher-Szene. Die Tritte nutzen bereits `kickFront`, `kickHigh`, `kickLow`, `roundhouseKick` und `jumpKick`. Kontakte folgen der Fenstermitte, bei Ketten spätestens dem frühesten Übergang. Geschossfreigabe bei 260/180 ms (Garde/Klan), Wurf bei 110 ms. Alle sieben Superkontakte einzeln prüfen, einschließlich verfehlter Zwischenschläge. Die [C#-Prüfung](../../scripts/unity-kombat-sim-test/MotionTests.cs) deckt Zeitabbildung und Übergänge ab.
+**Vorhanden seit U2d.** [KombatMotion.cs](../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatMotion.cs) bindet alle Aktionen, dazu kommt die eigene Finisher-Szene. Die Tritte nutzen bereits `kickFront`, `kickHigh`, `kickLow`, `roundhouseKick` und `jumpKick`. Kontakte folgen der Fenstermitte, bei Ketten spätestens dem frühesten Übergang. Geschossfreigabe bei 260/180 ms (Garde/Klan), Wurf bei 110 ms. Jeder Schlag einer Ulti hat sein eigenes Kontaktbild. Die [C#-Prüfung](../../scripts/unity-kombat-sim-test/MotionTests.cs) deckt Zeitabbildung und Übergänge ab.
 
 **Sichtprüfung K11.** Im eingebetteten Unity-Player zeigt die [Hammerfaust](kampfanimationen.md) bei 300 ms den nach vorn geneigten Oberkörper und die ausgestreckte Faust. Der Fußfeger liegt bei 240 ms tief. Beide Würfe zeigen bei 110 ms denselben Griff. Der Ausbrecher beginnt mit nach vorn gestreckten Armen. Die Abschlussfolge sitzt unter den Lebensleisten. Mit reduzierter Bewegung waren beide Endbilder sichtbar. Der C#-Test prüft 41 Nahkampfkontakte und zwölf Übergänge. Ob das Gewicht der Treffer und die Wurfrichtungen im laufenden Duell klar erkennbar sind, gehört zum Spieltest auf zwei Handys.
 
-**Prüfbefehl** `npx tsx scripts/kombat-matrix-test.ts` liest die Tabellen aus diesem Anhang, vergleicht beide Blickrichtungen, Bot-Pläne, Tasten, Zuglisten und Finisher und spielt die Startbelegungen und sieben Ketten im Training. Grenzfälle umfassen alle zwölf Anschlussfenster, das Pufferalter, Ausbruch und Super. Die Spuren aus `scripts/unity-kombat-trace.ts` vergleichen die Ausführung in TypeScript und C#.
+**Prüfbefehl** `npx tsx scripts/kombat-matrix-test.ts` liest die Tabellen aus diesem Anhang, vergleicht beide Blickrichtungen, Bot-Pläne, Tasten, Zuglisten und Finisher und spielt die Startbelegungen und alle Ketten im Training. Grenzfälle umfassen alle Anschlussfenster, das Pufferalter, Ausbruch und Super. Die Spuren aus `scripts/unity-kombat-trace.ts` vergleichen die Ausführung in TypeScript und C#.
 
 **Offen** – Eingabegefühl, Mischbetrieb und Wiederbeitritt mit zwei echten Handys einschließlich Funklatenz prüfen. Die fünf Sichtprüfungen gehören zu K11.

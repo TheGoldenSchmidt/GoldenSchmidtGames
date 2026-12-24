@@ -14,21 +14,21 @@ namespace GSG.Kombat
             ["gFS"] = new[] { "hammerFist" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
             ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "sweep" },
             ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" }, ["gDive"] = new[] { "goldDive" },
-            ["gSuper"] = new[] { "punch", "cross", "uppercut" }, ["gMeteor"] = new[] { "meteorHammer" },
+            ["gSuper"] = new[] { "cross" }, ["gUlti"] = new[] { "uppercut", "hammerFist", "hammerFist", "meteorHammer" }, ["gMeteor"] = new[] { "meteorHammer" },
             ["sS1"] = new[] { "punch" }, ["sS2"] = new[] { "cross" }, ["sS3"] = new[] { "bodyCheck" },
             ["sK2"] = new[] { "kickFront" }, ["sS4"] = new[] { "punch" }, ["sK5"] = new[] { "roundhouseKick" },
             ["sT1"] = new[] { "kickFront" }, ["sFS"] = new[] { "cross" }, ["sFT"] = new[] { "kickHigh" },
             ["sBS"] = new[] { "hook" }, ["sBT"] = new[] { "kickFront" }, ["sBT2"] = new[] { "roundhouseKick" },
             ["sDS"] = new[] { "uppercut" }, ["sDT"] = new[] { "kickLow" },
             ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "cross" },
-            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }, ["sPort"] = new[] { "portKick" },
+            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "cross" }, ["sUlti"] = new[] { "cross", "hook", "kickHigh", "airPunch", "roundhouseKick", "sunPulse", "hammerFist" }, ["sPort"] = new[] { "portKick" },
             ["fS1"] = new[] { "punch" }, ["fS2"] = new[] { "cross" }, ["fS3"] = new[] { "uppercut" },
             ["fK2"] = new[] { "kickFront" }, ["fH3"] = new[] { "hook" }, ["fR4"] = new[] { "roundhouseKick" },
             ["fT1"] = new[] { "kickFront" }, ["fFS"] = new[] { "cross" }, ["fFS2"] = new[] { "hammerFist" }, ["fFT"] = new[] { "kickHigh" },
             ["fBS"] = new[] { "hook" }, ["fBT"] = new[] { "roundhouseKick" }, ["fDS"] = new[] { "uppercut" }, ["fDT"] = new[] { "sweep" },
             ["fJS"] = new[] { "airPunch" }, ["fJT"] = new[] { "jumpKick" }, ["fPuls"] = new[] { "sunPulse" }, ["fSprung"] = new[] { "cross" },
             ["fHaken"] = new[] { "uppercut" }, ["fDive"] = new[] { "goldDive" },
-            ["fSuper"] = new[] { "punch", "cross", "hook", "kickHigh" }, ["fMeteor"] = new[] { "meteorHammer" }
+            ["fSuper"] = new[] { "cross" }, ["fUlti"] = new[] { "sunPulse", "cross", "hammerFist", "uppercut" }, ["fMeteor"] = new[] { "meteorHammer" }
         };
 
         // Projectile specials with their own casting clip; the others throw (k_throw).

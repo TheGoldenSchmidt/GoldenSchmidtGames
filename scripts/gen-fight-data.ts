@@ -130,21 +130,23 @@ function fightData() {
 
 function kombatData() {
   const hit = (h: gk.Hit, where: string) => {
-    only(where, h, ["from", "to", "x", "y", "r", "dmg", "level", "stun", "block", "push", "launch", "chip", "link", "daze"]);
+    only(where, h, ["from", "to", "x", "y", "r", "dmg", "level", "stun", "block", "push", "launch", "chip", "link", "daze", "seize"]);
     const f = (["from", "to", "x", "y", "r", "dmg"] as const).map(k => `${k} = ${num(h[k], `${where}.${k}`)}`);
     f.push(`level = ${str(h.level)}`, ...(["stun", "block", "push"] as const).map(k => `${k} = ${num(h[k], `${where}.${k}`)}`));
     if (h.launch) f.push(`launch = new double[] { ${nums(h.launch, `${where}.launch`)} }`);
     if (h.chip !== undefined) f.push(`chip = ${num(h.chip, `${where}.chip`)}`);
     if (h.link) f.push("link = true");
+    if (h.seize) f.push("seize = true");
     if (h.daze !== undefined) f.push(`daze = ${num(h.daze, `${where}.daze`)}`);
     return `new KombatHit { ${f.join(", ")} }`;
   };
   const moveRows = (table: Record<string, gk.Move>) => Object.entries(table).map(([act, d]): [string, string] => {
-    only(act, d, ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "port", "cancel"]);
+    only(act, d, ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "port", "cancel", "ulti"]);
     const f = [`ms = ${num(d.ms, `${act}.ms`)}`];
     if (d.low) f.push("low = true");
     if (d.air) f.push("air = true");
     if (d.special) f.push("special = true");
+    if (d.ulti) f.push("ulti = true");
     if (d.inv) f.push(`inv = new double[] { ${nums(d.inv, `${act}.inv`)} }`);
     if (d.step) f.push(`step = new double[] { ${nums(d.step, `${act}.step`)} }`);
     if (d.rise) f.push(`rise = new double[] { ${nums(d.rise, `${act}.rise`)} }`);
