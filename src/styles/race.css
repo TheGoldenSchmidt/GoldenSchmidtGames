@@ -7,6 +7,8 @@
   padding: max(14px, env(safe-area-inset-top)) max(70px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
   background: linear-gradient(100deg, rgb(29 36 102 / .96) 0 38%, rgb(29 36 102 / .84));
 }
+/* Dahinter lädt Unity mit eigener Anzeige. */
+.race-board.is-loading { background: linear-gradient(100deg, #1d2466 0 38%, #272e78); }
 .race-board__side { display: grid; justify-items: start; gap: 6px; }
 .race-board__side p { margin: 0; font-size: .9rem; color: #d4c8ec; }
 .race-board__side > p:first-child { color: var(--race-gold); font-weight: 600; }
@@ -43,7 +45,8 @@
 .race-stop { position: absolute; left: max(28px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); }
 .race :is(button):focus-visible { outline: 3px solid var(--race-gold); outline-offset: 3px; }
 
-.race-ends { position: absolute; top: max(16px, env(safe-area-inset-top)); right: calc(max(10px, env(safe-area-inset-right)) + 56px); margin: 0; padding: 6px 12px; border-radius: 12px; background: #f6b13f; color: #24133f; font: 400 1.05rem var(--iw-font-display); font-variant-numeric: tabular-nums; pointer-events: none; }
+/* Links der Mitte unter der Kopfzeile: dort liegt in beiden Spielen nichts. */
+.race-ends { position: absolute; top: 60px; left: 25%; margin: 0; padding: 6px 12px; border-radius: 12px; background: #f6b13f; color: #24133f; font: 400 1.05rem var(--iw-font-display); font-variant-numeric: tabular-nums; pointer-events: none; }
 .race-goal { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50% 0; display: grid; gap: 2px; max-width: 70%; padding: 10px 20px; border: 2px solid rgb(255 215 119 / .5); border-radius: 16px; background: rgb(31 28 84 / .9); text-align: center; pointer-events: none; }
 .race-goal strong { font: 400 1.3rem var(--iw-font-display); color: var(--race-gold); }
 .race-goal span { font-size: .9rem; }

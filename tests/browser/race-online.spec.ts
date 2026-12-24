@@ -22,6 +22,11 @@ const listen = (page: Page) => page.addInitScript(() => {
   const heard: Record<string, number> = {}; (window as unknown as { heard: typeof heard }).heard = heard;
   window.addEventListener("message", event => { const type = event.data?.payload?.type; if (type) heard[type] = (heard[type] ?? 0) + 1; });
 });
+/** Die Ladetafel ist weg und das Unity-Fenster da: Das Rennen läuft. */
+async function driving(page: Page) {
+  await expect(page.locator("iframe.unity-game__frame")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".race-board")).toHaveCount(0, { timeout: 150_000 });
+}
 const heard = (page: Page, type: string) => unity(page).evaluate(name => (window as unknown as { heard: Record<string, number> }).heard[name] ?? 0, type);
 
 async function table(page: Page, guest: Page, game: "kart" | "tricky-tracks", options: Record<string, string>) {
@@ -53,7 +58,7 @@ test("Kart Adventure auf zwei Handys: gemeinsamer Start, gegenseitige Meldungen,
     }
     await guest.screenshot({ path: info.outputPath("laden.png") });
     // Beide haben gebaut: Die Tafel verschwindet, die Fahrmeldungen der anderen kommen an.
-    for (const device of [page, guest]) await expect(device.locator(".race-board")).toHaveCount(0, { timeout: 150_000 });
+    for (const device of [page, guest]) await driving(device);
     for (const device of [page, guest]) {
       await expect.poll(() => heard(device, "race"), { timeout: 60_000 }).toBeGreaterThan(5);
       expect(await heard(device, "race-go")).toBe(1);
@@ -61,7 +66,7 @@ test("Kart Adventure auf zwei Handys: gemeinsamer Start, gegenseitige Meldungen,
     for (const [name, device] of [["anna", page], ["ben", guest]] as const) await device.screenshot({ path: info.outputPath(`rennen-${name}.png`) });
 
     await guest.reload();
-    await expect(guest.locator(".race-board")).toHaveCount(0, { timeout: 150_000 });
+    await driving(guest);
     await expect.poll(() => heard(guest, "race"), { timeout: 60_000 }).toBeGreaterThan(5);
     await guest.screenshot({ path: info.outputPath("zurueck.png") });
     expect(errors).toEqual([]);
@@ -77,7 +82,7 @@ test("Tricky Tracks auf zwei Handys: Zielstand, Zwischenstand, Grand Prix beende
   const goal = (device: Page, seat: number, time: number) => unity(device).evaluate(payload => window.parent.postMessage({ source: "gsg-unity", payload }, location.origin), { type: "race-goal", seat, time });
   try {
     await table(page, guest, "tricky-tracks", { Rennen: "3", "Länge": "kurz", Strecken: "gemischt" });
-    for (const device of [page, guest]) await expect(device.locator(".race-board")).toHaveCount(0, { timeout: 150_000 });
+    for (const device of [page, guest]) await driving(device);
     await page.waitForTimeout(20_000);
     await goal(page, 0, 13);
     await expect(page.getByText("Im Ziel: 0:13,00")).toBeVisible();
@@ -90,9 +95,13 @@ test("Tricky Tracks auf zwei Handys: Zielstand, Zwischenstand, Grand Prix beende
     await page.screenshot({ path: info.outputPath("zwischenstand.png") });
     await page.getByRole("button", { name: "Nächstes Rennen" }).click();
     for (const device of [page, guest]) await expect(device.getByText("Rennen 2 von 3", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Rennen beenden" }).click();
-    await expect(page.getByRole("heading", { name: "Der Pokal gehört dir!" })).toBeVisible();
-    await expect(guest.getByRole("heading", { name: "Anna gewinnt!" })).toBeVisible();
+    // Zweites Rennen im selben Unity-Fenster, danach hört der Host auf.
+    for (const device of [page, guest]) await driving(device);
+    await page.waitForTimeout(20_000);
+    await goal(guest, 1, 12.5); await goal(page, 0, 13);
+    for (const device of [page, guest]) await expect(device.getByRole("list", { name: "Gesamtwertung" }).getByRole("listitem")).toHaveText([/1.*Anna.*0:13,00.*17/, /1.*Ben.*0:12,50.*17/], { timeout: 15_000 });
+    await page.getByRole("button", { name: "Grand Prix beenden" }).click();
+    for (const device of [page, guest]) await expect(device.getByRole("heading", { name: "Geteilter Sieg!" })).toBeVisible();
     await guest.screenshot({ path: info.outputPath("ergebnis.png") });
     await page.getByRole("button", { name: "Zurück zur Lobby" }).click();
     await expect(page.getByRole("heading", { name: "Mitspieler", exact: true })).toBeVisible();

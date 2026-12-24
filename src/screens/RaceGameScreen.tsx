@@ -162,7 +162,7 @@ export function RaceGameScreen({ profile, initialRoom, onExit, onLobby }: { prof
       <span>{driving.length ? `${listed(driving)} ${driving.length === 1 ? "fährt" : "fahren"} noch.` : "Alle sind da."}</span>
     </section>}
 
-    {waiting && <section className="race-board" aria-labelledby="race-title">
+    {waiting && <section className="race-board is-loading" aria-labelledby="race-title">
       <div className="race-board__side">
         <p>{heading}</p>
         <h1 id="race-title">{raceStopName(game.kind, stop)}</h1>
@@ -175,7 +175,7 @@ export function RaceGameScreen({ profile, initialRoom, onExit, onLobby }: { prof
           <ul className="race-ready">{people.map(seat => <li key={seat.id} className={game.ready[seat.id] ? "is-ready" : undefined} style={{ "--seat": COLORS[game.seats.indexOf(seat)] } as CSSProperties}>
             <CharacterAvatar id={seat.characterId} decorative /><span>{seat.name}</span><small>{!online(seat.id) ? "getrennt" : game.ready[seat.id] ? "bereit" : "lädt"}</small>
           </li>)}</ul>
-          <p className="race-hint">Haltet eure Handys quer. Der erste Start lädt etwa 17 MB.</p>
+          <p className="race-hint">Haltet eure Handys quer. Der erste Start lädt etwa 17 MB.</p>
         </>}
       </div>
     </section>}

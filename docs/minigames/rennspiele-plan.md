@@ -30,7 +30,7 @@ Im Zahlentest zieht der Tricky-Tracks-Drift den Kurvenradius bei 200 km/h von 68
 
 ## Grand Prix
 
-Drei oder fünf Strecken hintereinander, ausgelost in der gewählten Länge und keine doppelt; der Würfel zieht andere. Kart Adventure vergibt je Rennen 10, 7, 5, 3, 2 und 1 Punkt, bei Gleichstand zählt das letzte Rennen. Allein gibt es in Tricky Tracks je Strecke einen Versuch, jede Medaille bringt ein bis vier Punkte. App und Konsole nutzen `RaceCup` und `RaceChoice`, der Raum dieselben Punkte aus `shared/race.ts`.
+Drei oder fünf Strecken hintereinander, ausgelost in der gewählten Länge und keine doppelt; der Würfel zieht andere. Kart Adventure vergibt je Rennen 10, 7, 5, 3, 2 und 1 Punkt, bei Gleichstand steht vorn, wer im letzten Rennen besser war; im Raum teilt ihr euch den Platz. Allein gibt es in Tricky Tracks je Strecke einen Versuch, jede Medaille bringt ein bis vier Punkte. App und Konsole nutzen `RaceCup` und `RaceChoice`, der Raum dieselben Punkte aus `shared/race.ts`.
 
 ## Online auf getrennten Handys
 
