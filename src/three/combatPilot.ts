@@ -48,6 +48,8 @@ export interface PilotScene {
   length: number; loops: boolean; split: boolean;
   /** What the camera frames along the facing axis: middle and width in metres. */
   center: number; width: number;
+  /** Course of the camera along the facing axis as [time (s), middle, width]; the floor stays as wide as `width`. */
+  view?: [number, number, number][];
   /**
    * Combo target spacing: figure `target` stands on the fighting line of figure `attacker` (at 0)
    * so each hit just reaches it, and slides back after it (see comboSpacing); its `z` is the fallback.
@@ -55,8 +57,8 @@ export interface PilotScene {
   spacing?: { attacker: number; target: number; hits: Hit[] };
   /** Height the camera keeps in view (m), or its course as [time (s), height]; default is a standing figure. */
   top?: number | [number, number][];
-  /** Ground breaking, drops and the like: `pair` for a fatality of figures 0 and 1, `slam` for a blow into the ground at that time (s); `grip` for a throw: hands and arms hold each other; `special` for a special attack of figure `of`, `guard` is the pose of the golden guardian. */
-  effects?: { pair: PairSpec } | { slam: number } | { grip: GripSpec } | { special: { id: SpecialId; scene: SpecialScene; of: number; guard?: T.AnimationClip } };
+  /** Ground breaking, drops and the like: `pair` for a fatality of figures 0 and 1, `slam` for a blow into the ground at that time (s); `grip` for a throw: hands and arms hold each other; `special` for a special attack of figure `of` on figure `foe`, `guard` is the pose of the golden guardian. */
+  effects?: { pair: PairSpec } | { slam: number } | { grip: GripSpec } | { special: { id: SpecialId; scene: SpecialScene; of: number; foe?: number; guard?: T.AnimationClip } };
 }
 /** A throw of figures 0 and 1 (src/figures/combatPilot5.json): the victim's clip starts with the grip at `from`, the hands let go at `release` (ms). */
 export interface GripSpec { id: string; name: string; attacker: string; victim: string; distance: number; from: number; release: number }
@@ -274,7 +276,11 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     const of = (i: number) => figures.get(keyOf(next.figures[i]))?.figure.group, sample = (t: number) => { pose(t); kit.scene.updateMatrixWorld(true); };
     if (!next.effects) return;
     if ("slam" in next.effects) { const own = of(next.figures.length - 1); if (own && read().effects) effect = createSlam(kit.scene, own, next.effects.slam, sample, calm); return; }
-    if ("special" in next.effects) { const { id, scene: plan, of: i, guard } = next.effects.special, own = of(i); if (own && read().effects) effect = createSpecial(kit.scene, id, plan, own, sample, calm, guard); return; }
+    if ("special" in next.effects) {
+      const { id, scene: plan, of: i, foe, guard } = next.effects.special, own = of(i);
+      if (own && read().effects) effect = createSpecial(kit.scene, id, plan, { figure: own, foe: foe === undefined ? undefined : of(foe), guard, double: () => twin(next.figures[i]) }, sample, calm);
+      return;
+    }
     if ("grip" in next.effects) {
       const { from, release } = next.effects.grip, [a, b] = [0, 1].map(i => figures.get(keyOf(next.figures[i]))?.body);
       if (a && b) {
@@ -294,6 +300,12 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     const [a, b] = [0, 1].map(i => figures.get(keyOf(next.figures[i]))?.body);
     if (a && b) { fit = fitted(a, b, new T.Vector3(0, 0, 1), next.length, spec.contacts).at; together(next, pairAim(a, b, spec.contacts)); }
     if (read().effects) effect = createFatality(kit.scene, attacker, { group: victim, id: next.figures[1].id }, spec, sample, calm);
+  }
+  /** A second body of a figure that shows any moment of its clip. */
+  function twin(f: PilotFigure) {
+    const figure = riggedFigure(characterKit(), f.id, 0, f.color, FIGURE_HEIGHT), d = f.clip.duration;
+    figure.group.userData.floor = 0; figure.preview(f.clip);
+    return { group: figure.group as T.Object3D, pose: (t: number) => figure.pose(0, Math.min(Math.max(0, t), d - 1e-4) / d), dispose: () => figure.dispose() };
   }
   /** Solves the scene of two figures as one. */
   function together(next: PilotScene, aim?: (t: number) => void) {
@@ -349,17 +361,13 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     frame = requestAnimationFrame(render);
   }
 
-  function topAt() {
-    const top = scene?.top;
-    if (!Array.isArray(top)) return top;
-    let height = top[0][1];
-    for (let i = 1; i < top.length; i++) height += (top[i][1] - top[i - 1][1]) * T.MathUtils.smoothstep(time, top[i - 1][0], top[i][0]);
-    return height;
-  }
+  /** Value `k` of a course of the camera right now. */
+  const along = (course: readonly number[][], k: number) => course.reduce((v, stop, i) => i ? v + (stop[k] - course[i - 1][k]) * T.MathUtils.smoothstep(time, course[i - 1][0], stop[0]) : v, course[0][k]);
+  const topAt = () => Array.isArray(scene?.top) ? along(scene.top, 1) : scene?.top;
   /** Frames the figure height and the action's width along the facing axis from the chosen side. */
   function frameCamera(camera: PilotCamera, aspect: number) {
     const tan = Math.tan(T.MathUtils.degToRad(kit.camera.fov / 2));
-    const width = spacing ? spacing.far + 1.3 : scene?.width ?? 2, center = spacing ? spacing.far / 2 : scene?.center ?? .25;
+    const view = scene?.view, width = spacing ? spacing.far + 1.3 : view ? along(view, 2) : scene?.width ?? 2, center = spacing ? spacing.far / 2 : view ? along(view, 1) : scene?.center ?? .25;
     const [dx, dz] = DIRECTIONS[camera];
     // Seen from the front the action is narrow, from the side it spans `width`.
     const across = Math.abs(dx) * width + Math.abs(dz) * 1.4;

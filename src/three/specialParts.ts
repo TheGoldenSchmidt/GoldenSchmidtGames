@@ -9,8 +9,12 @@ export const UP = new T.Vector3(0, 1, 0), HIDDEN = new T.Matrix4().makeScale(0, 
 export type Own = ReturnType<typeof owner>;
 /** Draws itself for a time of the timeline; `eye` is where the camera stands (for light that turns to it). */
 export type Part = (t: number, eye?: T.Vector3) => void;
-/** Everything one special needs to draw itself; `group` stands and moves with the clip, hands and feet are read from it. */
-export interface Stage { own: Own; object: T.Group; scene: SpecialScene; figure: T.Object3D; sample: (t: number) => void; calm: boolean; guard?: T.AnimationClip }
+/** A second body of the attacker that plays the same scene: `pose` shows it at a time of the timeline. */
+export interface Double { group: T.Object3D; pose: (t: number) => void; dispose: () => void }
+/** Who plays: the attacker (hands and feet are read from it), its doubles, the opponent if one is shown, and the pose the golden guardian stands in. */
+export interface Actors { figure: T.Object3D; double?: () => Double; foe?: T.Object3D; guard?: T.AnimationClip }
+/** Everything one special needs to draw itself; `sample` poses the figures at a time and updates their matrices. */
+export interface Stage extends Actors { own: Own; object: T.Group; scene: SpecialScene; sample: (t: number) => void; calm: boolean }
 
 // ---- small parts ---------------------------------------------------------------------------------
 
@@ -34,6 +38,13 @@ export function swirlTexture(seed: number, wisps = 26) {
     }
   }
   const texture = new T.CanvasTexture(canvas); texture.wrapS = texture.wrapT = T.RepeatWrapping; return texture;
+}
+
+/** Light that is strong at the ground and fades upwards, in stripes. */
+export function beamTexture() {
+  const canvas = document.createElement("canvas"); canvas.width = 256; canvas.height = 128; const ctx = canvas.getContext("2d")!, random = randomFrom(12);
+  for (let i = 0; i < 46; i++) { const x = random() * 256, w = 2 + 12 * random(), high = 128 * (.35 + .65 * random()), fill = ctx.createLinearGradient(0, 128, 0, 128 - high); fill.addColorStop(0, "rgba(255,255,255,.75)"); fill.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = fill; ctx.fillRect(x, 128 - high, w, high); }
+  return new T.CanvasTexture(canvas);
 }
 
 /** Soft clouds that swell away from `at`. */
