@@ -9,10 +9,11 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import type { CharacterId } from "../shared/characters";
 import { advanceMatch, botMatchInput, createMatch, setMatchControl } from "../shared/matches/framework";
-import { isThrow, isUlti, MOVES, type KombatGame, type Move } from "../shared/matches/goldenKombat";
+import { FATALITIES, GK, isThrow, isUlti, MOVES, type KombatGame, type Move } from "../shared/matches/goldenKombat";
 import type { MatchState } from "../shared/matches/types";
 import { CLIPS, kombatPose, MOTIONS, newMemory, phaseOf, STAND_IN, stopPose } from "../src/matches/games/kombatMotion";
 import { ULTI_ACTS, ULTIS, ultiPlace, ultiPose, valueAt } from "../src/matches/games/kombatUlti";
+import { FINISHERS, isStaged, loserWay, stiffens, type StagedFatality } from "../src/three/finishScene";
 import { FIRE_CLIPS } from "../src/three/miliFight";
 
 /** Names of the animations in a GLB. */
@@ -62,9 +63,20 @@ export async function checkKombatMotion() {
     assert.deepEqual([ultiPlace(act, "by", move.ms), valueAt(plan.zoom, plan.length)], [[0, 0], 1], `${act}: am Ende zurück am Platz`);
   }
 
+  // Goldene Statue and Schattenschlund: laid out within the reach of the rules, over before the scene is, and nothing jumps.
+  const staged = Object.values(FATALITIES).flat().filter(f => isStaged(f.id)); assert.equal(staged.length, Object.keys(FINISHERS).length, "Jede gestellte Fatality gibt es in den Regeln");
+  for (const def of staged) {
+    const id = def.id as StagedFatality, plan = FINISHERS[id], length = (def.ms ?? GK.fatalityMs) / 1000;
+    assert.ok(plan.at >= def.min && plan.at <= def.max, `${id}: Abstand ${plan.at} m`);
+    assert.ok(plan.takes < plan.hit && plan.hit < plan.gone && plan.gone <= plan.end && plan.end < plan.until && plan.until < length, `${id}: Ablauf`);
+    for (let t = 0, [x, y] = loserWay(id, 0); t < plan.gone; t += 1 / 60) { const [away, up] = loserWay(id, t); assert.ok(up <= y && y - up < .06 && Math.abs(away - x) < .04, `${id}: Verlierer springt bei ${t.toFixed(2)} s`); [x, y] = [away, up]; }
+    assert.ok(id !== "schlund" || loserWay(id, plan.gone)[1] < -2, "Schlund: ganz verschluckt");
+  }
+  assert.ok(stiffens(0) === 0 && stiffens(FINISHERS.statue.hit) === stiffens(9) && stiffens(9) < 1, "Statue: erstarrt und bleibt es");
+
   // Every clip of the view is in the packs, for a figure of each kind.
   const source = await readFile(new URL("../src/matches/games/kombatMotion.ts", import.meta.url), "utf8") + await readFile(new URL("../src/matches/games/kombatWorld.ts", import.meta.url), "utf8");
-  const used = new Set([...Object.values(MOTIONS).flatMap(steps => steps!.map(s => s.clip)), ...Array.from(source.matchAll(/"(\w+)"/g), m => m[1]).filter(id => CLIPS.has(id)), "air", "kissStrike", ...ULTI_ACTS.flatMap(act => [...ULTIS[act].by.cuts, ...ULTIS[act].on.cuts].map(c => c.clip)), "airPunch", "kickHigh"]);
+  const used = new Set([...Object.values(MOTIONS).flatMap(steps => steps!.map(s => s.clip)), ...Array.from(source.matchAll(/"(\w+)"/g), m => m[1]).filter(id => CLIPS.has(id)), "air", "kissStrike", ...Object.values(FINISHERS).map(f => f.clip), ...ULTI_ACTS.flatMap(act => [...ULTIS[act].by.cuts, ...ULTIS[act].on.cuts].map(c => c.clip)), "airPunch", "kickHigh"]);
   for (const id of ["advance", "airHit", "blockLowHit", "cheer", "dizzy", "fightIdle", "goldStatue", "jumpStart", "shadowGeyser", "thrown", "thrownPush"]) assert.ok(used.has(id), `Nicht erfasst: ${id}`);
   const kit = [...await names(`${ASSETS}fight_anims.glb`), ...await names(`${MODELS}anims.glb`)], max = [...await names(`${ASSETS}max_fight.glb`), ...await names(`${MODELS}max_hornhelm.glb`)], mili = [...await names(`${MODELS}lab/mili.fight.glb`), ...await names(`${MODELS}lab/mili.glb`)];
   for (const id of used) {

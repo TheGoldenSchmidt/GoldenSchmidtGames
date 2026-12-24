@@ -1,6 +1,7 @@
 import { GK, goldenKombat, MOVES, SHOTS, type Act, type KombatState, type Kombatant, type Move } from "../../shared/matches/goldenKombat";
 import { NEUTRAL_MATCH_INPUT } from "../../shared/matches/types";
 import { ULTIS, ultiPlace, ultiPose, valueAt, type UltiAct } from "../matches/games/kombatUlti";
+import { FINISHERS, loserWay, type StagedFatality } from "./finishScene";
 
 /**
  * A clip of the games' fight pack on the timeline of a scene, blended in from `start` over `blend` seconds. `keys` lead
@@ -247,24 +248,25 @@ function ulti(opener: "gSuper" | "sSuper", act: UltiAct, blow: (i: number) => st
 }
 /** Both fatalities begin after this short look at the winner and the dizzy loser (s). */
 const FINISH = .25;
-/** Moments of the fatalities in seconds after their start, as the game stages them (KombatGame.Arena.cs). */
-export const STATUE = { light: [0, 1.7], rise: [.5, 2.1], still: 1.3, crack: 2.1, burst: 2.9 } as const, MAW = { open: [0, .7], reach: [.4, 1.2], sink: [1.3, 2.7], deep: 2.3, shut: [2.8, 3.3] } as const;
-/** The winner takes the pose of its faction and keeps it (Fighter.Shot at 0.8 of its speed). */
-const winner = (id: string, long: number): SceneClip[] => [idle(0, 0), borrowed(id, FINISH, [[FINISH, 0], [FINISH + long / .8, 1]], .1)];
+/** What both fatalities share: the winner takes the pose of its faction and keeps it, the loser goes the way of the scene. */
+function finisher(id: StagedFatality) {
+  const { at, hit, end, clip, takes, gone } = FINISHERS[id];
+  return { cast: FINISH, hit: FINISH + hit, end: FINISH + end, length: FINISH + ms(GK.fatalityMs), from: -.6, act: [idle(0, 0), borrowed(clip, FINISH, [[FINISH, 0], [FINISH + takes, 1]], .1)],
+    foe: { at, way: (t: number) => loserWay(id, t - FINISH), hidden: [FINISH + gone, 99] as [number, number] } };
+}
 /** Goldene Statue: gold climbs up the loser with a ring of light, the statue cracks and bursts into coins. */
 function statueFinish(): SpecialScene {
-  const at = 1.5, still = FINISH + STATUE.still, crack = FINISH + STATUE.crack, burst = FINISH + STATUE.burst;
-  const shake = (t: number) => t < crack || t >= burst ? 0 : .018 * Math.sin(t * 171) * smooth((t - crack) / .5);
-  return { cast: FINISH, hit: still, end: burst, length: FINISH + ms(GK.fatalityMs), from: -.6, to: at + 1.1, top: 2.5, act: winner("aimUp", .17),
-    marks: [{ t: FINISH, kind: "anticipation", label: "Lichtsäule" }, { t: still, kind: "contact", label: "Erstarrt" }, { t: burst, kind: "footDown", label: "Zerspringt" }],
-    foe: { at, way: t => [shake(t), 0], hidden: [burst, 99], clips: [{ id: "dizzy", start: 0, blend: 0, keys: [[0, 0], [still, .97]] }] } };
+  const plan = finisher("statue");
+  return { ...plan, to: plan.foe.at + 1.1, top: 2.5,
+    marks: [{ t: FINISH, kind: "anticipation", label: "Lichtsäule" }, { t: plan.hit, kind: "contact", label: "Erstarrt" }, { t: plan.end, kind: "footDown", label: "Zerspringt" }],
+    foe: { ...plan.foe, clips: [{ id: "dizzy", start: 0, blend: 0, keys: [[0, 0], [plan.hit, .97]] }] } };
 }
 /** Schattenschlund: a maw of shadow opens under the loser, arms drag them down and it snaps shut. */
 function shadowMaw(): SpecialScene {
-  const at = 3.1, [from, to] = MAW.sink.map(t => t + FINISH), shut = FINISH + MAW.shut[0];
-  return { cast: FINISH, hit: from, end: shut, length: FINISH + ms(GK.fatalityMs), from: -.6, to: at + 1.6, top: 2.6, act: winner("spellShoot", .5),
-    marks: [{ t: FINISH, kind: "anticipation", label: "Schlund öffnet sich" }, { t: from, kind: "contact", label: "Hinabgezogen" }, { t: shut, kind: "footDown", label: "Schnappt zu" }],
-    foe: { at, way: t => [0, -MAW.deep * smooth((t - from) / (to - from))], hidden: [to, 99], clips: [{ id: "dizzy", start: 0, loop: true, blend: 0 }] } };
+  const plan = finisher("schlund");
+  return { ...plan, to: plan.foe.at + 1.6, top: 2.6,
+    marks: [{ t: FINISH, kind: "anticipation", label: "Schlund öffnet sich" }, { t: plan.hit, kind: "contact", label: "Hinabgezogen" }, { t: plan.end, kind: "footDown", label: "Schnappt zu" }],
+    foe: { ...plan.foe, clips: [{ id: "dizzy", start: 0, loop: true, blend: 0 }] } };
 }
 
 /** By clip of stage 6 (src/figures/combatPilot6.json), then what borrows its clips from other moves: six specials, the former supers, the ultis and two fatalities. */
