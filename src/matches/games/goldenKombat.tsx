@@ -715,7 +715,7 @@ function drawHud(ctx: CanvasRenderingContext2D, f: MatchFrame, g: KombatGame, li
 // ---- fatality scenes --------------------------------------------------------------------------------
 
 /** Garde: a beam of light turns the loser into a gold statue that bursts into coins. */
-const STATUE_AT = 2900;
+export const STATUE_AT = 2900;
 function coins(ctx: CanvasRenderingContext2D, v: View, x: number, age: number) {
   const tau = (age - STATUE_AT) / 1000;
   if (tau < 0) return;
@@ -803,7 +803,7 @@ function blood(ctx: CanvasRenderingContext2D, v: View, x: number, face: number, 
 }
 
 /** "Brennender Luftkuss": moments of the scene in ms, as in the clips of The Hot Mili (combatPilotMili.json). */
-const KISS = { cloud: 560, kiss: 2067, ignite: 2533, bones: 3933, collapse: 5033 } as const;
+const KISS = { gap: 2.05, step: 160, cloud: 560, kiss: 2067, ignite: 2533, bones: 3933, collapse: 5033 } as const;
 /** From then on the loser is no longer (fully) there, and the moment the call appears. */
 const LOSER_GONE: Record<FatalityId, number> = { statue: STATUE_AT, nagel: NAIL.blows[0], schlund: 2600, luftkuss: KISS.collapse };
 const CALL_AT: Record<FatalityId, number> = { statue: STATUE_AT - 200, nagel: NAIL.off + 250, schlund: 2700, luftkuss: KISS.bones };
@@ -943,7 +943,7 @@ export interface KombatPicture {
   scene?: { id: FatalityId; age: number; winner: string; loser: string; x: number; face: 1 | -1 };
 }
 
-export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (picture: KombatPicture) => void) {
+export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (picture: KombatPicture) => Map<string, V> | void) {
   if (!fontsAsked && typeof document !== "undefined" && document.fonts) { fontsAsked = true; void document.fonts.load(`20px "Lilita One"`); void document.fonts.load(`600 12px "Lexend"`); }
   const s0 = f.cur, g = s0.game as KombatGame, prev = f.prev.game as KombatGame, { w, h } = f, now = f.simTime, top = f.top;
   const list = s0.players.filter(p => g.players[p.id]).map(p => g.players[p.id]).sort((a, b) => a.slot - b.slot);
@@ -964,7 +964,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
       const event = s0.events.find(e => e.seq === stop.seq)!;
       const base = basePose(me, event.at, g.phaseAt);
       const old = prev.players[me.id];
-      const overShoulder = event.hit?.move === "gThrow" && event.ids[0] === me.id && !!old;
+      const overShoulder = !world && event.hit?.move === "gThrow" && event.ids[0] === me.id && !!old;
       const pose = me.stun ? base : actPose(me, Math.max(0, event.at - me.actAt), base);
       hold = { seq: stop.seq, x: overShoulder ? old.x : current.x, y: overShoulder ? old.y : current.y, pose, overShoulder };
       held.set(me.id, hold);
@@ -1003,6 +1003,11 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     ? { def: fatalityOf(g), age: g.phase === "end" || f.reduced ? 99999 : now - g.phaseAt, at: pos(loser), face: loser.x >= winner.x ? 1 as const : -1 as const } : undefined;
   const nailing = scene?.def?.id === "nagel" && scene;
   // The winner comes close enough for the hammer blows.
+  // For the burning kiss she stands two metres away; from further off she comes through the fire.
+  if (scene?.def?.id === "luftkuss") for (const [i, me] of list.entries()) if (me === winner) {
+    const goal = scene.at.x - scene.face * KISS.gap, far = Math.abs(at[i].x - goal) > 1;
+    at[i] = { ...at[i], x: far ? scene.age < KISS.step ? at[i].x : goal : lerp(at[i].x, goal, ease(scene.age / 420)) };
+  }
   if (nailing) for (const [i, me] of list.entries()) if (me === winner) at[i] = { ...at[i], x: lerp(at[i].x, nailing.at.x - nailing.face * NAIL.gap, ease(nailing.age / 360)) };
   if (scene?.def && !(world && scene.def.id === "nagel")) fatalityBack(ctx, v, scene.def.id, scene.at.x, scene.age);
 
@@ -1055,10 +1060,10 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   if (world) {
     // The figures in one 3D pass between the arena and the effects.
     list.forEach((me, i) => { if (!scene) aura(me, at[i].x, at[i].y, [0, 1.35]); });
-    world({ frame: f, game: g, prev, s, ax: ax + shakeX, camX, floor: v.Y(0),
+    const heads = world({ frame: f, game: g, prev, s, ax: ax + shakeX, camX, floor: v.Y(0),
       fighters: list.map((me, i) => ({ me, x: at[i].x, y: at[i].y, stop: at[i].stop, alpha: scene ? 1 : alphaOf(me.act, now - me.actAt) })),
       ...(scene?.def && winner && loser && { scene: { id: scene.def.id, age: scene.age, winner: winner.id, loser: loser.id, x: scene.at.x, face: scene.face } }) });
-    if (!scene) list.forEach((me, i) => { const low = me.crouch || me.stun === "down" || me.stun === "ko"; attachments(me, at[i].x, at[i].y, { head: [.08, low ? 1.15 : 1.62], fh: [.5, 1.3] }, now - me.actAt); });
+    if (!scene) list.forEach((me, i) => { const low = me.crouch || me.stun === "down" || me.stun === "ko"; const head = heads?.get(me.id); attachments(me, at[i].x, at[i].y, { head: head ? [(head[0] - at[i].x) * me.face, head[1] - at[i].y] : [.08, low ? 1.15 : 1.62], fh: [.5, 1.3] }, now - me.actAt); });
   }
 
   // Fighters without 3D: the attacker is drawn on top.

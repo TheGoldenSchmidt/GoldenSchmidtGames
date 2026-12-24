@@ -61,8 +61,8 @@ function course(keys: readonly (readonly [number, number])[], t: number) {
 
 type Make = (stage: Stage, at: Read, scene: MiliScene) => Part[];
 
-/** Glutstand: a small flame over either palm. */
-const stand: Make = (stage, at, { loop }) => [puffs(stage, [...trail(at, "palmL", 0, loop!, { n: 18, size: .055, life: .38, spread: .018, rise: .12, heat: .8, seed: 11 }), ...trail(at, "palmR", 0, loop!, { n: 18, size: .055, life: .38, spread: .018, rise: .12, heat: .8, seed: 12 })], FLAME, loop)];
+/** Glutstand: a small flame over either palm; in a match only over the front one, away from her face. */
+const stand: Make = (stage, at, { loop, live }) => [puffs(stage, [...trail(at, "palmL", 0, loop!, { n: 18, size: .055, life: .38, spread: .018, rise: .12, heat: .8, seed: 11 }), ...live ? [] : trail(at, "palmR", 0, loop!, { n: 18, size: .055, life: .38, spread: .018, rise: .12, heat: .8, seed: 12 })], FLAME, loop)];
 
 /** Glut sammeln: a ball of fire between the palms, sparks drawn in from all around. */
 const gather: Make = (stage, at, { loop }) => {
@@ -247,6 +247,27 @@ export function starShape() {
   return new T.ExtrudeGeometry(shape, { depth: .3, bevelEnabled: true, bevelSize: .08, bevelThickness: .08, bevelSegments: 1 }).translate(0, 0, -.15);
 }
 
+/** Fire along a limb for the clips she shares with everyone, seen only in a match. */
+const swing = (limb: Name, seed: number, o: { before?: number; after?: number; n?: number; size?: number; life?: number; along?: T.Vector3; burst?: number; wide?: number } = {}): Make => (stage, at, { cast }) => {
+  const p = spotOf(at, limb, cast), along = o.along ?? FORWARD, k = o.burst ?? 1;
+  return [puffs(stage, trail(at, limb, Math.max(.01, cast - (o.before ?? 4) * F), cast + (o.after ?? 2) * F, { n: o.n ?? 70, size: o.size ?? .13, life: o.life ?? .28, spread: .03, carry: .14, seed }), BEHIND), puffs(stage, burst(cast, p, { n: Math.round(28 * k), speed: 3.6 * k, size: .15, life: .28, wide: o.wide ?? .6, along, over: .03, seed: seed + 1 }), FLAME),
+    embers(stage, { t: cast, at: p, count: Math.round(26 * k), speed: 1.8, up: .8, along: along.clone().multiplyScalar(2), life: .5, seed: seed + 2 }), blaze(stage, EMBER, follow(at, limb, [[cast - .12, 0], [cast - .02, .7], [cast, 1.4 * k], [cast + .3, 0]]))];
+};
+/** Fußfeger: the heel drags a low blade of fire over the ground. */
+const mow: Make = (stage, at, scene) => { const p = spotOf(at, "footR", scene.cast).setY(.05); return [...swing("footR", 211, { before: 5, after: 3, n: 110, size: .12, life: .4, burst: .7, along: V(0, .4, .8) })(stage, at, scene), puffs(stage, ring(scene.cast - F, V(0, .05, p.z * .3), { n: 26, speed: 1.7, size: .10, life: .36, r: .2, seed: 214 }), FLAME)]; };
+/** How long she can fall (s): the fire of the dive goes on that long. */
+export const DIVE_FIRE = .95;
+/** Sturzflug: a comet with the fist in front. */
+const comet: Make = (stage, at, { cast }) => {
+  const random = randomFrom(221), wob = (k: number) => (random() - .5) * 2 * k, point = (name: Name) => (t: number, out: T.Vector3) => at(name, t, out), fist = point("palmR"), body = point("hips"), list: Puff[] = [], back: Puff[] = [], from = Math.max(.03, cast - 3 * F);
+  for (let i = 0; i < 90; i++) { const t = from + (DIVE_FIRE - from) * i / 90; list.push({ t, life: .16 + .08 * random(), at: V(wob(.05), wob(.05), wob(.05)), v: V(wob(.4), 1.4 + random(), -1.2 - random()), size: .15 + .06 * random(), heat: 1.15, long: 1.5, grow: 1, on: fist }); }
+  for (let i = 0; i < 120; i++) { const t = from + (DIVE_FIRE - from) * i / 120; back.push({ t, life: .24 + .14 * random(), at: V(wob(.2), wob(.3), wob(.2)), v: V(wob(.4), 2.6 + 1.6 * random(), -2 - 1.2 * random()), size: .17 + .09 * random(), heat: .85, long: 2, grow: .9, on: body }); }
+  return [puffs(stage, back, BEHIND), puffs(stage, list, FLAME), blaze(stage, EMBER, follow(at, "palmR", [[from, 0], [from + .08, 1.1], [DIVE_FIRE, 1.1], [DIVE_FIRE + .15, 0]]))];
+};
+const SHARED_FIRE: Record<string, Make> = { kickHigh: swing("footL", 231, { before: 5 }), sweep: mow, airPunch: swing("palmR", 234, { size: .14, along: V(0, -.5, .8) }), jumpKick: swing("footR", 237, { size: .15, life: .32, along: V(0, -.5, .8) }), hammerFist: swing("palmR", 241, { before: 5, n: 90, size: .15, life: .34, burst: 1.5, wide: .8, along: V(0, -.3, .9) }), goldDive: comet, "fireLeap:out": vanish, "fireLeap:in": arrive };
+/** Clips with fire in a match, hers and the shared ones. */
+export const FIGHT_FIRE = Object.keys(SHARED_FIRE);
+
 const MAKE: Record<string, Make> = { fightIdle: stand, charge: gather, cheer: match, punch: spark, cross: thrust, hook: slap, uppercut: jet, kickFront: heel, roundhouseKick: wheel, shoulder: wave, superPunch: nova, sunPulse: halo, meteorHammer: meteor, gasCloud: cloud, gasThrow: cloud, fireBall: ball, fireLeap: leap, throwPush: hurl };
 export const MILI_EFFECTS = Object.keys(MAKE);
 
@@ -256,7 +277,7 @@ export interface MiliStep { id: string; scene: MiliScene; start?: number; from?:
 export function createMiliEffects(parent: T.Object3D, steps: readonly MiliStep[], figure: T.Object3D, foe: T.Object3D | undefined, sample: (t: number) => void, calm: boolean): Effect {
   const own = owner(), object = new T.Group(); object.name = `Effekt ${steps.map(s => s.id).join(" ")}`; parent.add(object);
   const all = steps.flatMap(({ id, scene, start = 0, from = 0 }) => {
-    const shift = start - from, stage: Stage = { own, object, scene, figure, foe, calm, sample: t => sample(t + shift) }, make = MAKE[id];
+    const shift = start - from, stage: Stage = { own, object, scene, figure, foe, calm, sample: t => sample(t + shift) }, make = MAKE[id] ?? SHARED_FIRE[id];
     return make ? make(stage, read(stage, scene.clip), scene).map(part => (t: number) => part(t - shift)) : [];
   });
   return { object, update(t) { for (const part of all) part(t); }, dispose() { object.removeFromParent(); own.dispose(); } };

@@ -459,13 +459,13 @@ const sign = (v: number): 1 | -1 => v < 0 ? -1 : 1;
 const approach = (v: number, target: number, delta: number) => v < target ? Math.min(target, v + delta) : Math.max(target, v - delta);
 const fighting = (g: KombatGame) => g.phase === "fight" || g.phase === "finish";
 const free = (me: Kombatant) => me.act === "" && me.stun === "";
-const isThrow = (act: Act) => act === "gThrow" || act === "sThrow" || act === "fThrow";
+export const isThrow = (act: Act) => act === "gThrow" || act === "sThrow" || act === "fThrow";
 const isDash = (act: Act) => act === "gDash" || act === "sDash" || act === "fDash";
 const isSuper = (act: Act) => act === "gSuper" || act === "sSuper" || act === "fSuper" || act === "gMeteor" || act === "fMeteor";
 /** Rising blows that end with the landing. */
-const isRiser = (act: Act) => act === "gSturz" || act === "fHaken";
+export const isRiser = (act: Act) => act === "gSturz" || act === "fHaken";
 /** Teleports on the ground, behind the opponent. */
-const isWarp = (act: Act) => act === "sSchritt" || act === "fSprung";
+export const isWarp = (act: Act) => act === "sSchritt" || act === "fSprung";
 export const factionOf = (me: Kombatant): Faction => me.faction || "garde";
 /** Low on energy, once per fight: the super works without a full meter. */
 export const comebackReady = (me: Kombatant) => !me.comeback && me.hp > 0 && me.hp < GK.comebackHp;
