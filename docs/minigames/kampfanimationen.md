@@ -21,16 +21,18 @@ Golden Kombat spielt in Unity für die Überkopf-Hammerfaust `gFS` den Clip `ham
 
 Der Meteorhammer `gMeteor` und die Fatality „Nägel mit Köpfen“ spielen ihre eigenen Clips aus [Pilot Stufe 4](kampfanimationen-pilot.md#stufe-4-zweite-fassungen-spezialattacke-und-fatality). Die Spezialangriffe aus Paket B, Vorstoß und Ausweichschritt spielen in Unity die Clips aus [Pilot Stufe 6](kampfanimationen-pilot.md#stufe-6-spezialangriffe-von-golden-kombat) samt ihren [Effekten](kampfanimationen-pilot.md#effekte-der-stufe-6). Bodenzüge treffen ihren Kontakt beim Abwurf der Regeln. `gDive` und `sPort` laufen in Echtzeit und halten ihre Endpose bis zur Landung.
 
-Die gezeichnete Webansicht von Golden Kombat hat keine Clips. Sie stellt diese Züge mit einfachen Posen dar:
+Das alles gilt für den Unity-Port, den die Console Edition und der Testbereich zeigen. Die Räume spielen Golden Kombat [im Web](#golden-kombat-im-web); dort zeichnet ohne WebGL der Canvas einfache Posen statt der Clips.
 
-| Zug | Pose im Web |
-| --- | --- |
-| `gBann`, `sKette` | Münz- bzw. Klingenwurf |
-| `gStatue` | Arme gehoben |
-| `sFontaene` | Hände nach vorn |
-| `gDive`, `sPort` | Sprungtritt; `sPort` blendet beim Teleport aus |
-| `gDash`, `sDash` | tiefer Ausfallschritt |
-| `gEvade`, `sEvade` | Zurücklehnen, während des Schutzes durchscheinend |
+### Golden Kombat im Web
+
+Arena, Geschosse und HUD zeichnet der Canvas (`goldenKombat.tsx`), dazwischen liegt ein durchsichtiger 3D-Durchgang mit den gewählten Figuren (`kombatWorld.ts`). Scheitert er, übernehmen die gezeichneten Kämpfer.
+
+- **Bewegungen:** `kombatMotion.ts` setzt jede Aktion auf einen Clip und legt dessen Kontaktbild in das Trefferfenster. Figuren mit Quaternius- oder Max-Skelett nutzen die Kampfpakete, The Hot Mili ihr eigenes.
+- **Deckung:** Wer blockt, hebt einen Schild seiner Fraktion (`kombatShield.ts`): Garde Kronenschild, Klan gekreuzte Sicheln, Flammenteufel eine glühende Felsplatte. Er öffnet in 0,1 s, sitzt geduckt tiefer und ruckt bei einem Treffer zurück. Der Goldschild der Garde zeigt ihn größer.
+- **Ultis:** Den Ablauf beider Körper legt `kombatUlti.ts` fest, Requisiten und Effekte `ultiEffects.ts`, Himmel, Blitz und Namenszug `goldenKombat.tsx`. Alles hängt nur von der Zeit seit dem ersten Treffer ab; ein Wiederbeitritt steigt mitten in die Szene ein.
+- **Feuer und Gas** der Flammenteufel kommen aus `miliFight.ts`, die Fatalities mit zwei Körpern aus `kombatFinish.ts`.
+- **Kein Ruckeln:** Vor dem Kampf entstehen alle Teile nacheinander, die Shader kompilieren vorab und jeder Moment der Ultis wird einmal unsichtbar gezeichnet.
+- **Reduzierte Bewegung:** ruhige Kamera, keine Blitze, weniger Partikel, dieselben Treffer und Zeiten.
 
 ## Bewegungsbedarf und Bestand
 
@@ -88,7 +90,7 @@ Zeiten in Millisekunden ab Aktionsbeginn nach [schulterkampf.ts](../../shared/ma
 
 Unity verwendet für Superschlag, Sonnenpuls und Sonnenbeben die Kontaktzeiten 320, 485 und 725 ms. Die Auslöser von Blaster (75 ms), Zauber (200 ms) sowie Bombe und Gegenstandswurf (je 150 ms) stammen aus der Geschosstabelle. Beim Trinken erreicht die Hand bei 800 ms die Einnahmepose.
 
-In Golden Kombat hat jeder Schlag der beiden Superfolgen ein eigenes Kontaktfenster. Unity prüft die Nummer des getroffenen Schlags, damit ein verfehlter Zwischenschlag die folgenden Kontaktposen nicht verschiebt. Der Aufwärtsangriff der Garde (`gSturz`) nutzt Bild 8 des Kinnhakens als Kontakt und wechselt am Ende des Trefferfensters in die Flughaltung. Bei der Schulterrakete richtet Unity den Oberkörper und die erhobene rechte Faust zum Trefferkreis aus. Das verändert weder die Trefferkreise noch die Positionen der Spieler in den Regeln.
+In Golden Kombat hat jeder Schlag einer Ulti sein eigenes Kontaktbild. Unity ordnet es über die Nummer des Schlags zu. Der Aufwärtsangriff der Garde (`gSturz`) nutzt Bild 8 des Kinnhakens als Kontakt und wechselt am Ende des Trefferfensters in die Flughaltung. Bei der Schulterrakete richtet Unity den Oberkörper und die erhobene rechte Faust zum Trefferkreis aus. Das verändert weder die Trefferkreise noch die Positionen der Spieler in den Regeln.
 
 | Aktion | Dauer | Trefferfenster | Darstellung |
 | --- | ---: | --- | --- |
@@ -122,7 +124,7 @@ Weitere Übergänge sind Aufladen bis 800 ms, Block 450 ms, Blockbruch 1.400 ms,
 | `parry` | 70 | 14 | – |
 | `break` | 90 | 18 | – |
 
-Golden Kombat teilt nach Grundschaden vor der Komboabschwächung ein. Bis 5 Punkte zählen als leicht, 6 bis 9 als mittel und ab 10 als schwer. Hochschleudern, Würfe, Schildkonter und Abschlusstreffer zählen immer als schwer. Block, Parade und Ausbruch haben eigene Klassen. Taler und Klinge halten nur das Ziel an, damit der Schütze die nächste Bewegung fortsetzen kann. Beim Gardewurf folgt das Ziel dem Seitenwechsel in 140 ms.
+Golden Kombat teilt nach Grundschaden vor der Komboabschwächung ein. Bis 5 Punkte zählen als leicht, 6 bis 9 als mittel und ab 10 als schwer. Hochschleudern, Würfe, Schildkonter und Abschlusstreffer zählen immer als schwer. Block, Parade und Ausbruch haben eigene Klassen. Geschosse halten nur das Ziel an, damit der Schütze die nächste Bewegung fortsetzen kann. Beim Gardewurf folgt das Ziel dem Seitenwechsel in 140 ms.
 
 Beim Posen-Stopp halten Ziel und Angreifer Pose und Ort, während die Regeln weiterlaufen; danach holt die Figur ihren Regelort in 80 ms ein. Das Web zählt den Stopp auf der Simulationsuhr, Unity ab Eintreffen des Ereignisses; beides offline und online gleich, ohne Einfluss auf Regeln und Wertung. Funken sitzen am Kontaktpunkt, der Ton folgt der Klasse (eigener Treffer, fremder Treffer, Block oder Parade nur für Beteiligte). Mit reduzierter Bewegung entfällt der Kamerastoß und Funken verblassen am Ort.
 
@@ -155,22 +157,22 @@ Außerhalb der Kampfphase (Fraktionswahl, Ansage, Rundenende) verfallen Tasten s
 
 | Zustand | Taste | Ergebnis | Belege |
 | --- | --- | --- | --- |
-| Treffer- oder Luftstarre in der Kampfphase, mindestens halbe Leiste | Block | Ausbrecher; in jedem anderen Zustand verfällt die Taste | `gk-ausbrecher`, `gk-ausbrecher-ohne-leiste` |
+| Treffer- oder Luftstarre in der Kampfphase, mindestens halbe Leiste, nicht nach dem Treffer eines Supers oder einer Ulti | Block | Ausbrecher; in jedem anderen Zustand verfällt die Taste | `gk-ausbrecher`, `gk-ausbrecher-ohne-leiste` |
 | Im Griff eines Wurfs | Wurf | Wurf lösen, auch hinter anderen wartenden Tasten: beide weichen auseinander; nach dem Griff zu spät | `gk-wurf-loesen`, `gk-wurf-loesen-gemischt`, `gk-wurf-zu-spaet` |
 | Starre jeder Art (Treffer, Block, Griff, Luft, am Boden) | jede andere | Wartet | `gk-starre-wartet` |
 | Kettenglied ab seinem Kettenfenster | Angriff, nach dem ersten neutralen Schlag vor + Angriff für den Trittzweig (klassisch Schlag oder Tritt) | Nächstes Glied sofort, auch ins Leere oder in den Block | `gk-v2-mischung`, `gk-v2-nachtsichel`, `gk-goldkette`, `gk-schattenwirbel`, `gk-kette-ins-leere` |
 | Normaler Angriff am Boden, der getroffen hat oder geblockt wurde | Spezial oder Super | Bricht ab und startet sofort | `gk-abbruch` |
-| Vorstoß ab seinem Abbruchfenster (Garde 150 ms, Klan 120 ms) | Angriff, Spezial, Wurf, Super, Sprung oder gehaltener Block | Der Vorstoß endet, die Eingabe gilt sofort | `gk-dash-schlag`, `gk-dash-block` |
+| Vorstoß ab seinem Abbruchfenster (Garde 150 ms, Klan 120 ms, Flammenteufel 135 ms) | Angriff, Spezial, Wurf, Super, Sprung oder gehaltener Block | Der Vorstoß endet, die Eingabe gilt sofort | `gk-dash-schlag`, `gk-dash-block` |
 | Jede andere laufende Bewegung, auch Spezialattacken, Würfe, Ausweichschritt und Angriffe ins Leere | jede | Wartet auf ihr Ende; ein wartender Doppeltipp macht einer späteren Taste Platz; Sprungangriffe enden erst bei der Landung | `gk-kein-abbruch-ins-leere`, `gk-kein-abbruch-aus-spezial`, `gk-dash-spaeter`, `gk-sprungangriff` |
-| Frei in der Luft | Angriff, mit Abwärtsrichtung Tritt (klassisch Schlag oder Tritt), oder Spezial | Eine Luftaktion je Sprung: Sprungangriff oder Luft-Spezial (Goldsturz, Schattensprung) | `gk-v2-sprung`, `gk-goldsturz`, `gk-schattensprung`, `gk-sprungangriff` |
+| Frei in der Luft | Angriff, mit Abwärtsrichtung Tritt (klassisch Schlag oder Tritt), oder Spezial | Eine Luftaktion je Sprung: Sprungangriff oder Luft-Spezial (Goldsturz, Schattensprung, Sternschnuppe) | `gk-v2-sprung`, `gk-goldsturz`, `gk-schattensprung`, `gk-sprungangriff` |
 | Frei in der Luft | Sprung, Doppeltipp, Super, Wurf; nach der Luftaktion auch Angriff und Spezial | Verfällt | `gk-sprungangriff`, `gk-dash-luft` |
 | Frei am Boden, auch mit gehaltener Deckung | Richtung zweimal tippen (neue Belegung) | Zum Gegner Vorstoß, von ihm weg Ausweichschritt, zu Beginn unverwundbar; im Finish ohne Wirkung | `gk-dash`, `gk-dash-halt`, `gk-ausweichen`, `gk-ausweichen-strafe`, `gk-dash-finale` |
-| Finish, als Sieger | Angriff für die Garde, Spezial für den Klan (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-nagel`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
+| Finish, als Sieger | Angriff für die Garde, Spezial für Klan und Flammenteufel (klassisch Schlag bzw. Tritt) | Fatality bei passender Folge und passendem Abstand, sonst wie frei am Boden | `gk-v2-finale-garde`, `gk-v2-finale-nagel`, `gk-v2-finale-schatten`, `gk-fatality-garde`, `gk-fatality-schatten`, `gk-fatality-falsche-folge`, `gk-fatality-falscher-abstand` |
 | Frei am Boden, ohne Deckung | Sprung (klassisch Stick hoch) | Einmal springen, mit seitlichem Stick in Stickrichtung | `gk-v2-sprung`, `gk-v2-haken` |
 | Frei am Boden | Angriff (klassisch Schlag oder Tritt) | [Neutral oder acht Richtungen](kampfsystem-plan.md#anhang-b--golden-kombat), klassisch neutral, vor, zurück oder unten | `gk-v2-haken`, `gk-goldkette`, `gk-hammerfaust`, `gk-nachtsichel`, `gk-aufwaertshaken`, `gk-fussfeger` |
 | Neutraler Eröffner, höchstens 50 ms alt, noch ohne Treffer | Richtung (Angriffstaste der neuen Belegung) | Wird zum Angriff dieser Richtung, ab demselben Start; später bleibt der Eröffner | `gk-spaet-vorwaerts`, `gk-spaet-zu-spaet`, `gk-spaet-tief` |
 | Frei am Boden | Wurf | Griff, nach 300 ms der Wurf; greifen beide zugleich oder steckt der Gegriffene im eigenen Wurfanlauf, lösen sich beide | `gk-wurf-gegen-block`, `gk-wurf-ausser-reichweite`, `gk-wurf-griff`, `gk-wurf-gegenseitig`, `gk-wurf-gegen-anlauf` |
-| Frei am Boden | Super | Nur mit voller Leiste, sonst verfällt er | `gk-super`, `gk-super-ohne-leiste` |
+| Frei am Boden | Super | Mit voller Leiste oder einmal als Comeback; sitzt der erste Schlag, folgt die [Ulti](konzept.md#ultis-in-golden-kombat), in der keine Taste mehr wirkt | `gk-super`, `gk-ulti-kein-ausweg`, `gk-ulti-geblockt`, `gk-ulti-uhr`, `gk-super-ohne-leiste` |
 | Frei am Boden | Spezial | Je Hauptrichtung eine Spezialattacke, neutral das Geschoss; Geschosse nur, solange kein eigenes unterwegs ist | `gk-taler`, `gk-sturz`, `gk-schild-konter`, `gk-rutsch`, `gk-taler-nur-einer` |
 
 ## Zeitmarken für die neuen Bewegungen
@@ -198,7 +200,7 @@ Die Spezialbewegungen sind eigenständige Körperanimationen. Licht, Druckwelle,
 
 | Datei | Figuren |
 | --- | --- |
-| [combat.kit.glb](../../public/models/combat.kit.glb) | Sechs Basismenschen, MC Goldie, Lil Schmidt, Kiki Komet, Bolt und Glubschi |
+| [combat.kit.glb](../../public/models/combat.kit.glb) | Malik, MC Goldie, Lil Schmidt und Kiki Komet |
 | [combat.max.glb](../../public/models/combat.max.glb) | Wikinger Max, TheGoldenSchmidt und die beiden Max-Entwürfe |
 
 Beide GLBs enthalten das Skelett und benannte Animationen ohne Figur, Materialien oder Texturen. Die PWA speichert beide Pakete beim ersten vollständigen Laden für den Offline-Betrieb. Die Galerie liest das passende Paket bei Auswahl von **Kampf**. Das Spiel lädt die ausgewählten [Kampfpakete](../../UnityGames.md#kampfanimationen-für-unity). Für TheGoldenSchmidt schließt die Galerie zusätzlich die rechte Hand über seine Modellform `Fist_R`. The Hot Mili hat eine andere Ruhelage und deshalb ein [eigenes Paket](kampfanimationen-pilot.md#the-hot-mili-eigene-haltung-und-schläge), das Galerie und Spiele laden. Die klassischen Figuren haben kein passendes Skelett.

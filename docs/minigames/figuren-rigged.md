@@ -42,8 +42,8 @@ Ergebnis in `public/models/` (im PWA-Cache):
 | Datei | Inhalt |
 | --- | --- |
 | `body_m.glb`, `body_f.glb` | gehäutete Körper ohne Texturen, mit Kleidungsbereichen je Eckpunkt (≈ 720 KB je Körper) |
-| `hair_*.glb` | sechs Frisuren/Bart am selben Skelett (55–224 KB) |
-| `anims.glb` | benötigte Animationen auf einem nackten Skelett (≈ 780 KB): dazu Klettern (`ClimbUp_1m`, daraus beim Laden auch die Hängepose), Hocken (stehend und gehend), Fahren (`Driving_Loop` für Bumper Mayhem) und „Hintern zeigen“ (`taunt`, kein Bibliotheksclip: von Claude als Posen gesetzt, `kitTaunt` in `scripts/assets/max-animation-styles.mjs`); das Skelett trägt auch Bolt und Glubschi |
+| `hair_*.glb` | zwei Frisuren und ein Bart am selben Skelett |
+| `anims.glb` | benötigte Animationen auf einem nackten Skelett (≈ 780 KB): dazu Klettern (`ClimbUp_1m`, daraus beim Laden auch die Hängepose), Hocken (stehend und gehend), Fahren (`Driving_Loop` für Bumper Mayhem) und „Hintern zeigen“ (`taunt`, kein Bibliotheksclip: von Claude als Posen gesetzt, `kitTaunt` in `scripts/assets/max-animation-styles.mjs`) |
 | `tex/body_<m|f>_<light|dark>.jpg` | Haut/Kleidung 512 px |
 | `tex/outfit_<m|f>.png` | Maske der Kleidung (grau, ungesättigt) |
 | `tex/hair_1.jpg`, `hair_2.jpg`, `eye.jpg` | Haar (graustufig) und Augen |
@@ -73,9 +73,6 @@ Knochennamen eindeutig.
 - **Comic-Look:** gestufte Schattierung (`MeshToonMaterial`), dunkle Kontur als
   umgestülpte Hülle, Knochen-Skalierung für großen Kopf, Hände und Füße (die
   Animationen enthalten keine Skalierung, sie bleibt erhalten).
-- **Eigene Entwürfe (Bolt, Glubschi):** Grundformen auf dem nackten Skelett.
-  Kürzere Beine und Arme entstehen durch skalierte Ruheabstände der Knochen; die
-  Hüfthöhe der Animationen wird im selben Verhältnis skaliert.
 - **Zeichenaufwand:** starre Teile mit gleichem Material am selben Knochen werden
   zu einem Netz zusammengefasst (gemischte Sechsergruppe in der klassischen Arena:
   257 statt 393 Zeichenaufrufe).
@@ -114,7 +111,7 @@ npm run build && node scripts/assets/render-rigged-portraits.mjs rig_max
   Unity: Nach einem Skelettwechsel erneuert `GSG → 4b` Prefab und Controller von `rig_max`. Der WebGL-Build braucht erst dann einen Neubau, wenn die Spiel-Clips die neuen Knochen bewegen.
 - Clips: `idle`, `run` (auf der Stelle), `jump` (ganzer Sprung mit ≈ 0,2 m Hüfthub), `punch` und für die Spiele die Sprungteile `jumpStart`, `air` (gehaltene Gipfelpose) und `land`. In den Sprungteilen ist die Hüfte auf Standhöhe begrenzt, weil die Spielphysik die ganze Figur hebt; sonst wäre der Sprung doppelt so hoch.
 - Laufzeit: `RIGGED_SPECS` mit `kind: "own"`. `OWN_LOOPS`/`OWN_SHOTS` legen die Spielzustände auf die eigenen Clips: Stehen → `idle`, Joggen und Sprinten → `run` (Sprinten schneller), Luft → `air`, Absprung, Landung und Schlag auf ihre Clips, „Hintern zeigen“ auf `taunt` (nur im Stil Claude; das Modell selbst hat keinen, dort steht Max). Alles, wofür das Modell keine Animation hat, steht: Dauerzustände (Klettern, Hängen, Rutschen, Schieben, Hocken, Tanzen, Fahren) nutzen `idle`, Einmal-Aktionen (Treffer, Hechten, Rolle, Jubeln, Ausscheiden) eine kurze Stehpose (0,6 s), danach läuft der Dauerzustand weiter. Materialien `fabric` (matt) und `hardware` (leicht glänzend) teilen sich die Palette; keine Spielerfarbe.
-- Laden: nur wenn die Figur gewählt ist (`loadCharacterKit(ids)` über `loadFigure`/`preloadFigures`). Fehlt das Modell trotzdem, erscheint ein Basismensch nach Farbplatz.
+- Laden: nur wenn die Figur gewählt ist (`loadCharacterKit(ids)` über `loadFigure`/`preloadFigures`). Fehlt das Modell trotzdem, erscheint eine Ersatzfigur nach Farbplatz.
 - Unity: Das Skript legt dieselbe Figur zusätzlich nach `unity/GoldenSchmidtUnity/Assets/GSG/Models/` (ein Material `palette` für die Kontur als zweites Material, V-Koordinate auf glTF-Ursprung gespiegelt). `GSGSetup.OwnFigures` (Menü GSG → 4b) baut daraus `Resources/GSG/Figures/rig_max.prefab` mit eigenem Animator: dieselben Zustandsnamen wie bei den Basismenschen, Laufen/Sprint, Sprungteile und Schlag auf Max' Clips, alles andere auf `idle`. `Figure.OwnIds` lässt die Wahl aus der App (`?figur=`, online `figure`) zu; Bots bleiben Basismenschen. Für den Super Schulterkampf kommen die Kampfzustände `k_*` (`GSGSetup.FightStates`) dazu: Basismenschen aus `fight_anims.glb` (weitere Clips der Universal Animation Library, z. B. Schwertschläge, Pistole schießen/nachladen, Zauber, Schild, Wurf, Trank), Max und TheGoldenSchmidt aus `max_fight.glb` mit denselben Clips, nach dem Quaternius-Stil (unten) auf sein Skelett übertragen; das Modell bleibt unverändert. Erzeugung: `node scripts/assets/build-fight-anims.mjs`. Nach Modelländerungen Skript, GSG → 4b und einen neuen WebGL-Build ausführen ([UnityGames](../../UnityGames.md)).
 
 ### Animationsstile (Prototyp Max)
@@ -189,11 +186,11 @@ Die Porträts `public/characters/lab/<id>.png` zeigen die Figuren auf derselben 
 
 Entwickler und Admins öffnen sie über die Schatztruhe im Startbild (`HomeScreen.tsx`, Tippfläche `.expedition-chest` folgt der gemalten Truhe bei jeder Bildschirmgröße). Für Spieler und Gäste ist die Truhe nur Bild. Ansicht `src/screens/FigureGalleryScreen.tsx`, Bühne `src/three/figureGallery.ts` (eine WebGL-Fläche, Figur auf kleiner schwebender Insel).
 
-- Alle Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Bolt, Glubschi, Wikinger Max), dann die Entwürfe (siehe oben; `ADMIN_ONLY` nur für Admins), dann die sechs Basismenschen. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
+- Alle Skelettfiguren als Portraitleiste: eigene Figuren zuerst (MC Goldie, Lil Schmidt, Kiki Komet, Wikinger Max, TheGoldenSchmidt), dann die Entwürfe (siehe oben; `ADMIN_ONLY` nur für Admins), dann der Basismensch Malik. Klassische `alpha_*`-Figuren fehlen, weil sie kein Skelett haben.
 - Die Clips der Figur mit deutschem Namen, Kennung und Länge: aus `anims.glb` alle 23, bei eigenen Modellen deren eigene (Max: Stehen, Laufen, In der Luft, Springen, Absprung, Landung, Schlagen; „Hintern zeigen“ ist ausgegraut, solange der Stil keinen Clip dafür hat). Bei Max und seinen Entwürfen wählt „Animationsstil“ zwischen Codex, Claude und Quaternius (siehe oben), bei The Hot Mili zwischen Claude und Quaternius. Dauerzustände wechseln die Schleife, Einmal-Aktionen laufen einmal und kehren zurück. Die Namen stehen in `src/figures/riggedAnimations.ts`; neue Clips in `LoopState`/`OneShot` kompilieren erst mit Namen.
 - Bei Figuren mit Kampfpaket und bei The Hot Mili öffnet **Kampf-Pilot öffnen** die Abnahmeansicht der überarbeiteten Kampfclips, mit Alt/Neu-Vergleich, wo es einen Vorgänger gibt ([Kampfanimationen-Pilot](kampfanimationen-pilot.md)).
 - Pause, Tempo 1×/½×/¼×, Drehen (auch durch seitliches Ziehen), Spielerfarbe. Die Kamera hebt sich mit der Hüfte, damit Hochziehen im Bild bleibt.
-- Zoom bis 6× mit zwei Fingern oder +/−: Die Kamera geht dabei von der ganzen Figur zum Gesicht und folgt dem Kopfknochen durch jede Animation (Quaternius-Kopfknochen am Kiefer, Max' Prototyp-Skelett an der Nase; Bolt und Glubschi nach Mitte und Höhe ihres Kopfs, große Köpfe halten mehr Abstand). Vergrößert verschiebt Ziehen nach oben/unten den Ausschnitt. Der Zoom bleibt beim Figurwechsel, damit Gesichter gleich groß vergleichbar sind.
+- Zoom bis 6× mit zwei Fingern oder +/−: Die Kamera geht dabei von der ganzen Figur zum Gesicht und folgt dem Kopfknochen durch jede Animation (Quaternius-Kopfknochen am Kiefer, Max' Prototyp-Skelett an der Nase; große Köpfe halten mehr Abstand). Vergrößert verschiebt Ziehen nach oben/unten den Ausschnitt. Der Zoom bleibt beim Figurwechsel, damit Gesichter gleich groß vergleichbar sind.
 - „Aussehen“ bei Figuren, die es mitbringen (The Hot Mili mit der Farbe des Kleids): wechselt ohne Neustart der Animation und bleibt je Figur beim Figurwechsel erhalten.
 - „Aufbau“ nennt Grundkörper, Haar, Kleidung, Zubehör, Herkunft, Knochen (bei eigenen Modellen mit Namen) sowie die sichtbaren Netze und Dreiecke als Maß für neue Modelle.
 - Ohne WebGL steht das Portrait auf der Bühne; Auswahl und Angaben bleiben nutzbar.

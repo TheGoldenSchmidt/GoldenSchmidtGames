@@ -131,7 +131,7 @@ Je Teilschritt: Warteschlange abarbeiten (Zulässigkeit je Modul verstreut in `i
 - 42 Clips je Skelett (20 CC0, 22 eigene), Generatoren `scripts/assets/build-fight-anims.mjs`, `build-combat-library.mjs`; Web-GLBs `combat.kit.glb` 1,54 MB, `combat.max.glb` 1,21 MB; Unity `fight_anims.glb` 1,67 MB, `max_fight.glb` 1,38 MB.
 - `FightMotion.json` (19 Aktionen) wird von Web (`fightMotion.ts`) und Unity gelesen; `schulterkampf-test.ts` prüft Kontaktposen gegen die Trefferfenster. Für Golden Kombat gibt es diese Prüfung nicht.
 - Alle drei Animator-Controller (`Figur`, `Figur_rig_max`, `Figur_rig_sonnenschmied`) enthalten 59 `k_*`-Zustände **einschließlich `k_kickFront`, `k_kickHigh`, `k_kickLow`** mit gebundenen Clips. Golden Kombat nutzt sie noch nicht und biegt die Tritte prozedural (Umstellung in K11).
-- Zwei Rig-Familien: Quaternius (65 Knochen: Basisfiguren, MC Goldie, Lil Schmidt, Kiki, Bolt, Glubschi) und Max-Prototyp (27 Knochen: Wikinger Max, Sonnenschmied, Max-Entwürfe). Mili-Entwürfe (nur Admin) brauchen eigenes Retargeting (im Schulterkampf nur Schlag) und sind mit ≈ 5–7 MB je Figur groß.
+- Zwei Rig-Familien: Quaternius (65 Knochen: Malik, MC Goldie, Lil Schmidt, Kiki) und Max-Prototyp (27 Knochen: Wikinger Max, Sonnenschmied, Max-Entwürfe). Mili-Entwürfe (nur Admin) brauchen eigenes Retargeting (im Schulterkampf nur Schlag) und sind mit ≈ 5–7 MB je Figur groß.
 
 ## 7. Multiplayer und Vorhersage (belegt)
 

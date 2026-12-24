@@ -122,7 +122,7 @@ Alle Clips bleiben am Platz: Die Hüfte bewegt sich nur relativ zur Wurzel, Orts
 | Jab → Gerade → Haken | `punch` ab 0, `cross` ab 200 (Einstieg 33), `hook` ab 434 (Einstieg 33) | 133 / 367 / 601 ms | `hitLight`, `hitLight`, `hit` |
 | Jab → Gerade → Rundtritt | `punch` ab 0, `cross` ab 200, `roundhouseKick` ab 434 (Einstieg 67) | 133 / 367 / 667 ms | `hitLight`, `hitLight`, `hit` |
 
-Jeder Schritt beginnt am `chain.out` des vorherigen und steigt bei seinem `chain.in` ein. Die Überblendung dauert 70 ms. Die Vorschau berechnet die Kombo mit 60 Bildern pro Sekunde zu einem Clip. Das Ziel ist immer eine Kit-Figur, Basismensch Jonas, mit Jonas als Angreifer Malik. Es reagiert genau bei jedem Kontakt.
+Jeder Schritt beginnt am `chain.out` des vorherigen und steigt bei seinem `chain.in` ein. Die Überblendung dauert 70 ms. Die Vorschau berechnet die Kombo mit 60 Bildern pro Sekunde zu einem Clip. Das Ziel ist immer eine Kit-Figur, der Basismensch Malik, mit Malik als Angreifer Kiki Komet. Es reagiert genau bei jedem Kontakt.
 
 **Abstand.** Die Bühne misst auf den gezeigten Körpern, wo jeder Treffer gerade ankommt (`comboSpacing` in [bodyContact.ts](../../src/three/bodyContact.ts)). Ein Treffer gilt als angekommen, wenn er 1 cm in Kopf oder Rumpf eindringt oder die Deckung höchstens 3,5 cm streift.
 - **Rückstoß:** Nach jedem Treffer rutscht das Ziel höchstens 0,22 s lang zurück, nach dem letzten 0,4 s lang zusätzlich um den Rückstoß der Reaktion (`hitLight` 4 cm, `hit` 28 cm).
@@ -278,7 +278,7 @@ Dauer, Kettenpunkte und Übergangsposen gleichen Stufe 1, die Clips lassen sich 
 
 - **`path`** je Clip im Katalog: Weg der Wurzel je Bild als [vor, hoch] in Metern für eine 1,65 m große Figur. Vorschau und Spiel bewegen die Figur damit.
 - **`pairs`**: Abstand der beiden Figuren, Zeitpunkte der Bodentreffer, des Abtrennens und des Fangens, dazu `contacts`: welche Hand wann welchen Körperteil trifft (für [Feste Körper](#feste-körper)). `hipHeight` skaliert die Tiefe im Boden auf die Hüfthöhe des Verlierers.
-- **Effekte** berechnet die Vorschau aus der Zeitleiste, sie laufen deshalb auch rückwärts und in Einzelbildern: `src/three/fatality.ts` (Ablauf), `severedHead.ts` (trennt die Kopfdreiecke zur Laufzeit ab und schließt beide Schnitte), `impactEffects.ts` (Krater, Tropfen, Feuerschweif). Krösus verliert flüssiges Gold, Bolt Öl, Glubschi Schleim. Bei reduzierter Bewegung entfallen Schweif und die meisten Tropfen.
+- **Effekte** berechnet die Vorschau aus der Zeitleiste, sie laufen deshalb auch rückwärts und in Einzelbildern: `src/three/fatality.ts` (Ablauf), `severedHead.ts` (trennt die Kopfdreiecke zur Laufzeit ab und schließt beide Schnitte), `impactEffects.ts` (Krater, Tropfen, Feuerschweif). Krösus verliert flüssiges Gold. Bei reduzierter Bewegung entfallen Schweif und die meisten Tropfen.
 
 ## Stufe 5: Haltung, Schläge und Würfe des Spiels
 
@@ -361,7 +361,7 @@ Die übrigen Kampfclips überträgt `restance` (`mili-fight-poses.mjs`) aus der 
 
 ### Feuer, Giftwolke und Fatality
 
-**Nur in der Vorschau, Abnahme offen.** Die Effekte gehören nicht zu den Clips. Im Spiel fehlen sie: Giftwolke und Fatality brauchen eigene Züge in den Kampfregeln, die Effekte eine Fassung in Unity. Die Bewegung des Meteorschlags steckt dagegen im Spielpaket; Golden Kombat zeigt sie ohne Feuer, wenn Mili für die Goldene Garde den Meteorhammer (`gMeteor`) schlägt.
+Die Effekte gehören nicht zu den Clips. Die Vorschau zeigt sie aus der Zeitleiste, Golden Kombat [im Web](kampfanimationen.md#golden-kombat-im-web) aus dem Stand der Regeln (`src/three/miliFight.ts`), mit einer kurzen Fassung der Giftwolke für den laufenden Kampf. In Unity fehlen sie.
 
 | Attacke | Effekt |
 | --- | --- |
@@ -375,7 +375,7 @@ Die übrigen Kampfclips überträgt `restance` (`mili-fight-poses.mjs`) aus der 
 - **Giftwolke:** Der Gegner hustet, taumelt, kippt steif nach hinten um (`gassed`), steht wieder auf und bleibt 1,5 s benebelt, mit Sternen um den Kopf.
 - **Fatality „Brennender Luftkuss“** (`kissStrike` und `kissVictim`, Abstand 2,05 m): Große Gaswolke, brennender Luftkuss, Explosion. Der Verlierer verkohlt und verbrennt von oben nach unten bis aufs Skelett. Es betrachtet seine Hände, zuckt mit den Schultern und fällt zu einem Haufen zusammen. Die Kamera geht mit.
 - **Gegner:** Ihre Clips für beide Skelettfamilien stehen in `lab/mili-foe.*.glb`; Mili trifft in Meteorschlag, Supernova, Feuerring, Hitzewelle und Giftwolke einen Gegner.
-- **Zeiten und Orte** kommen aus den Marken des Katalogs (`src/three/miliScene.ts`). **Zeichnung:** Flammen, Gas und Rauch sind Partikel mit eigenem Shader (`fireEffects.ts`), je Attacke zusammengesetzt in `miliEffects.ts`, die Fatality in `fireKiss.ts`. `burnAway.ts` brennt jede Figur samt Kleidung weg, ohne ihre Materialien zu ändern; `skeletonBody.ts` baut die Knochen aus den Gelenken der Figur, auch bei Bolt und Glubschi, die aus festen Teilen statt einer Haut bestehen. Alles hängt nur vom Zeitpunkt ab, die Zeitleiste läuft also auch rückwärts.
+- **Zeiten und Orte** kommen aus den Marken des Katalogs (`src/three/miliScene.ts`). **Zeichnung:** Flammen, Gas und Rauch sind Partikel mit eigenem Shader (`fireEffects.ts`), je Attacke zusammengesetzt in `miliEffects.ts`, die Fatality in `fireKiss.ts`. `burnAway.ts` brennt jede Figur samt Kleidung weg, ohne ihre Materialien zu ändern; `skeletonBody.ts` baut die Knochen aus den Gelenken der Figur, auch wenn sie aus festen Teilen statt einer Haut besteht. Alles hängt nur vom Zeitpunkt ab, die Zeitleiste läuft also auch rückwärts.
 - **Reduzierte Bewegung:** halb so viele Flammen, feste Kamera, ohne Blitze, Funken, Druckwellen und Meteore.
 
 ## Feste Körper
@@ -390,37 +390,32 @@ Gemessen an den echten Dreiecken (`scripts/body-overlap.ts`), jedes Bild der 55 
 
 | Figur | Bilder vorher | Bilder jetzt | tiefste Stelle jetzt |
 | --- | ---: | ---: | ---: |
-| Glubschi | 96,9 % | 3,0 % | 4,0 cm |
-| Bolt | 77,1 % | 0,1 % | 1,2 cm |
 | MC Goldie | 75,6 % | 0,1 % | 2,5 cm |
 | Lil Schmidt (Claude) | 63,7 % | 0,2 % | 1,3 cm |
 | Krösus | 57,9 % | 0 % | 0,9 cm |
 | TheGoldenSchmidt | 44,9 % | 2,3 % | 3,1 cm |
 | Kiki Komet | 36,0 % | 0 % | 1,2 cm |
 | Wikinger Max (Claude) | 34,7 % | 0 % | 0,9 cm |
-| Lena | 33,0 % | 0 % | 0,9 cm |
 | TheGoldenSchmidt (Claude) | 12,5 % | 0 % | 0,9 cm |
-| Jonas | 12,3 % | 0,9 % | 2,3 cm |
 | Wikinger Max | 11,2 % | 0 % | 0,6 cm |
 
 Die Fatality überschnitt sich auf vier gemessenen Paaren in 20 bis 33 % der Bilder, bis 11 cm tief. Jetzt sind es auf 34 Paaren (jede Figur je zweimal Sieger und Verlierer) höchstens 2 von 92 geprüften Bildern, bis 2,9 cm tief.
 
 ### Spielpakete
 
-Web und Unity lösen nicht zur Laufzeit. `scripts/assets/solid-clips.ts` rechnet die Korrektur beim Bauen in Arme und Beine der Clips ein, über mehrere Körper desselben Skeletts nacheinander (Kit: Jonas, Lena, Kiki Komet; Max: Wikinger Max alt und neu, beide TheGoldenSchmidt, Krösus). Tiefste Stelle in allen Clips der Pakete:
+Web und Unity lösen nicht zur Laufzeit. `scripts/assets/solid-clips.ts` rechnet die Korrektur beim Bauen in Arme und Beine der Clips ein, über mehrere Körper desselben Skeletts nacheinander (Kit: Malik, Kiki Komet; Max: Wikinger Max alt und neu, beide TheGoldenSchmidt, Krösus). Tiefste Stelle in allen Clips der Pakete:
 
 | Figur | tiefste Stelle |
 | --- | ---: |
-| TheGoldenSchmidt (neu), Wikinger Max, Lena | 0 cm |
+| TheGoldenSchmidt (neu), Wikinger Max | 0 cm |
 | The Hot Mili, TheGoldenSchmidt | 0,1 / 0,2 cm |
-| Wikinger Max (neu), Kiki Komet, Jonas | 0,5 / 0,6 / 0,8 cm |
+| Wikinger Max (neu), Kiki Komet | 0,5 / 0,6 cm |
 | Krösus | 1,8 cm |
-| Lil Schmidt, MC Goldie, Bolt | 1,2 / 1,3 / 1,3 cm |
-| Glubschi | 3,4 cm |
+| Lil Schmidt, MC Goldie | 1,2 / 1,3 cm |
 
-Die vier letzten sind breiter als die Körper, nach denen das Kit-Paket gerechnet ist; allein damit stünden ihre Arme 7,5 bis 26,8 cm im Rumpf. Super Schulterkampf lädt im Web deshalb je Figur ein Zusatzpaket (`BROAD_PACKS`), das nur die abweichenden Arm- und Beinspuren enthält; fehlt es, gilt das Kit-Paket. In Unity treten diese Figuren als Basismenschen auf.
+Die beiden letzten sind breiter als die Körper, nach denen das Kit-Paket gerechnet ist; allein damit stünden ihre Arme mindestens 7,5 cm im Rumpf. Die Kampfspiele laden im Web deshalb je Figur ein Zusatzpaket (`BROAD_PACKS`), das nur die abweichenden Arm- und Beinspuren enthält; fehlt es, gilt das Kit-Paket. In Unity tritt für sie Malik auf.
 
-**Grenzen:** Im freien Kampf trennt nur der Abstand der Regeln die beiden Körper. Rumpf und Kopf bleiben, wie der Clip sie stellt. Umhänge weichen dem Gegner nicht aus. Gegen Glubschi verfehlt Wikinger Max (Claude) den Bauch um etwa 6 cm, weil Glubschis Arme davor liegen. Das Vorabrechnen dauert im Container bis etwa 0,7 s je Paar; auf echten Handys ist es nicht gemessen.
+**Grenzen:** Im freien Kampf trennt nur der Abstand der Regeln die beiden Körper. Rumpf und Kopf bleiben, wie der Clip sie stellt. Umhänge weichen dem Gegner nicht aus. Das Vorabrechnen dauert im Container bis etwa 0,7 s je Paar; auf echten Handys ist es nicht gemessen.
 
 ## Methode
 
@@ -450,12 +445,12 @@ Gestaltungsregeln für alle Angriffe:
 
 **Sichtprüfung aus der Spielperspektive.** Jeder Clip wurde von der Seite bei Bild 0, an jeder Marke und am Ende gerendert und als Kontaktbogen geprüft. Die Bögen erzeugt [render-combat-sheets.mjs](../../scripts/assets/render-combat-sheets.mjs), auf Wunsch mit der bisherigen Fassung in gleicher Phase darunter. Geprüfte Figuren:
 
-- Basismensch Jonas
+- Basismensch
 - Kiki Komet (größerer Kopf, größere Hände und Füße)
 - Wikinger Max
 - TheGoldenSchmidt mit Tuchknochen
 
-Stufe 2 wurde ebenso geprüft: Basismensch Jonas von der Seite, Kiki Komet, Wikinger Max und TheGoldenSchmidt von vorn, geänderte Clips nach jeder Korrektur erneut.
+Stufe 2 wurde ebenso geprüft: Basismensch von der Seite, Kiki Komet, Wikinger Max und TheGoldenSchmidt von vorn, geänderte Clips nach jeder Korrektur erneut.
 
 Zusätzlich wurden die Kombos mit Ziel bei jedem Kontaktbild sowie Hochformat (390 und 412 px) und Querformat (915 × 412) in der App geprüft. Daraus entstandene Korrekturen:
 
@@ -547,7 +542,7 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 ## Retargeting
 
 - Eine Choreografie wird pro Skelett getrennt gelöst: für das Kit-Skelett aus `anims.glb` und für das Max-Skelett aus `max_hornhelm.glb`. Hüfthöhe, Beinlängen und IK-Ziele stammen aus dem jeweiligen Skelett. Die Animationen binden über Knotennamen; Pfade und Wurzeln entsprechen den bisherigen Paketen.
-- Kit-Figuren mit abweichenden Proportionen (Kiki Komet, Bolt, Glubschi, Rapper) verwenden dasselbe Paket; die breiten bekommen im Web [Zusatzpakete](#spielpakete).
+- Kit-Figuren mit abweichenden Proportionen (Kiki Komet, Rapper) verwenden dasselbe Paket; die breiten bekommen im Web [Zusatzpakete](#spielpakete).
 - TheGoldenSchmidt verwendet das Max-Paket. Die Vorschau schließt seine Fäuste über die Modellform `Fist_R`. Tuch- und Augenknochen bleiben unanimiert.
 - Die geschlossene Faust der Kit-Figuren stammt wie bisher aus `Punch_Cross`.
 - Der Mili-Entwurf und die klassischen Figuren erhalten kein Kampfpaket.
@@ -568,9 +563,9 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 | [combat-pilot5.max.glb](../../public/models/lab/combat-pilot5.max.glb) | dasselbe, Max-Skelett | 334.660 B |
 | [combat-pilot6.kit.glb](../../public/models/lab/combat-pilot6.kit.glb) | 8 Clips der Stufe 6 und `fightIdle`, Kit-Skelett | 301.440 B |
 | [combat-pilot6.max.glb](../../public/models/lab/combat-pilot6.max.glb) | dasselbe, Max-Skelett | 185.676 B |
-| [mili.fight.glb](../../public/models/lab/mili.fight.glb) | 90 Clips auf dem Skelett von The Hot Mili, für Galerie, Web und Unity | 2.229.732 B |
-| [mili-foe.kit.glb](../../public/models/lab/mili-foe.kit.glb), [mili-foe.max.glb](../../public/models/lab/mili-foe.max.glb) | 8 Clips ihrer Gegner für die Vorschau (`gassed`, `kissVictim`, sechs Reaktionen) | 347.136 / 214.148 B |
-| `lil_schmidt`, `mc_goldie`, `bolt`, `glubschi` `.fight.glb` in [public/models/lab](../../public/models/lab) | Zusatzpakete der breiten Figuren, nur Arm- und Beinspuren, fürs Web | 475.044 / 481.536 / 526.632 / 660.840 B |
+| [mili.fight.glb](../../public/models/lab/mili.fight.glb) | 90 Clips auf dem Skelett von The Hot Mili, für Galerie, Web und Unity | 2.392.908 B |
+| [mili-foe.kit.glb](../../public/models/lab/mili-foe.kit.glb), [mili-foe.max.glb](../../public/models/lab/mili-foe.max.glb) | 8 Clips ihrer Gegner für die Vorschau (`gassed`, `kissVictim`, sechs Reaktionen) | 363.512 / 232.468 B |
+| `lil_schmidt`, `mc_goldie` `.fight.glb` in [public/models/lab](../../public/models/lab) | Zusatzpakete der breiten Figuren, nur Arm- und Beinspuren, fürs Web | 518.384 / 524.836 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
 Die Pakete und Kataloge der übrigen Stufen samt Codex bleiben mit Stufe 6 bytegleich. Die vier Codex-Pakete setzen sich wie folgt zusammen.
@@ -598,19 +593,19 @@ Vorschau-Ansicht und -Bühne: `src/screens/CombatPilotView.tsx` und `src/three/c
 ```sh
 node scripts/assets/build-combat-pilot.mjs            # --probe: Gelenkpositionen an den Marken, --only=hook,uppercut
 node scripts/assets/build-combat-pilot.mjs --stage=2  # GROUND_LOG=getUp: Bodenanhebung je Bild
-node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp --figures=rig_jonas,rig_max --views=side,front --old
+node scripts/assets/render-combat-sheets.mjs --stage=2 --clips=getUp --figures=rig_malik,rig_max --views=side,front --old
 # Separate Ausgaben, ohne --codex bleiben die bisherigen Befehle gültig
 for n in 1 2; do
   node scripts/assets/build-combat-pilot.mjs --stage=$n --codex
-  node scripts/assets/render-combat-sheets.mjs --stage=$n --codex --figures=rig_jonas,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old --size=190 --cols=16
+  node scripts/assets/render-combat-sheets.mjs --stage=$n --codex --figures=rig_malik,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old --size=190 --cols=16
 done
 npx tsx scripts/combat-pilot-test.ts
 npx tsx scripts/combat-pilot2-test.ts                 # PILOT_DEBUG=1 für Messwerte
 node scripts/assets/build-combat-pilot.mjs --stage=3
-node scripts/assets/render-combat-sheets.mjs --stage=3 --figures=rig_jonas,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old
+node scripts/assets/render-combat-sheets.mjs --stage=3 --figures=rig_malik,rig_max,rig_kiki_komet,rig_sonnenschmied --views=side,angle --old
 npx tsx scripts/combat-pilot3-test.ts                 # PILOT_DEBUG=1: Streckung, Standfuß, Abstand
 node scripts/assets/build-combat-pilot.mjs --stage=4
-node scripts/assets/render-combat-sheets.mjs --stage=4 --figures=rig_jonas,lab_schmidt_forge --old
+node scripts/assets/render-combat-sheets.mjs --stage=4 --figures=rig_malik,lab_schmidt_forge --old
 npx tsx scripts/combat-pilot4-test.ts                 # PILOT_DEBUG=1: Silhouetten, Treffer der Fatality
 node scripts/assets/build-combat-pilot.mjs --stage=5
 npx tsx scripts/assets/build-fight-anims.mjs          # Spielpakete, nach jeder Änderung an Posen
@@ -620,7 +615,7 @@ npx tsx scripts/combat-pilot5-test.ts                 # PILOT_DEBUG=1: tiefste S
 node scripts/assets/build-combat-pilot.mjs --stage=6
 npx tsx scripts/combat-pilot6-test.ts                 # PILOT_DEBUG=1: Startpunkte, Silhouetten, Boden
 npx tsx scripts/mili-fight-test.ts
-npx tsx scripts/combat-solid-test.ts rig_max:rig_jonas # Überschneidung; ohne Angabe alle, PILOT_DEBUG=1 nennt die Stellen
+npx tsx scripts/combat-solid-test.ts rig_max:rig_malik # Überschneidung; ohne Angabe alle, PILOT_DEBUG=1 nennt die Stellen
 npx tsx scripts/combat-solid-test.ts rig_max@          # dasselbe im Spielpaket
 npm run test:rules
 npm run build
