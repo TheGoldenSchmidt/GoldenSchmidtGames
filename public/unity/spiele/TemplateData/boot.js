@@ -131,8 +131,11 @@
   // phone keeps up. Median over 2 s above 24 ms (below ~42 fps) → one step lower, above 40 ms
   // (below 25 fps) two steps; three good windows in a row (median below 18 ms) → one step higher,
   // unless that step already failed twice. The settled step is remembered for the next start.
+  // Power saving (iOS low power mode) caps the screen at 30 frames per second: no step is faster then.
+  // If the lowest one still runs at a steady 30, one try goes back up to at most 1.5; as long as that is
+  // no slower than the lowest step, the sharper picture stays (`flat` = frame interval of the lowest step).
   // Only while visible and running; hitches over 250 ms (scene loads, tab switches) are skipped.
-  var samples = [], windowStart = 0, last = 0, quietUntil = 0, good = 0, failures = {};
+  var samples = [], windowStart = 0, last = 0, quietUntil = 0, good = 0, failures = {}, flat = 0, tried = false;
   function resetSamples(quiet) { samples = []; windowStart = 0; last = 0; good = 0; quietUntil = performance.now() + quiet; }
   function setLevel(instance, next) {
     level = next;
@@ -159,8 +162,17 @@
       if (now - windowStart < 2000 || samples.length < 20) return;
       var sorted = samples.slice().sort(function (a, b) { return a - b; });
       var median = sorted[sorted.length >> 1];
+      var steady = sorted.filter(function (v) { return Math.abs(v - 1000 / 30) < 3; }).length >= sorted.length * 0.8;
       samples = []; windowStart = now;
-      if (median > 24 && level < levels.length - 1) {
+      if (flat && median < 24) { flat = 0; tried = false; failures = {}; } // power saving is off again
+      var slow = flat ? flat * 1.15 : 24;
+      if (median > slow && level === levels.length - 1 && steady && !tried) {
+        tried = true;
+        flat = median;
+        for (var up = 0; levels[up] > 1.5; up++) { /* first step of at most 1.5 */ }
+        setLevel(instance, up);
+      } else if (median > slow && level < levels.length - 1) {
+        flat = 0;
         failures[level] = (failures[level] || 0) + 1;
         setLevel(instance, Math.min(levels.length - 1, level + (median > 40 ? 2 : 1)));
       } else if (median < 18 && level > 0) {

@@ -29,7 +29,7 @@ namespace GSG.Bombs
         public const int Cols = 11, Rows = 15;
         public const float Fuse = 2000f, FlameMs = 500f, MoveMs = 260f, MinMoveMs = 160f, SpeedStep = 30f, InvulnMs = 1500f, RoundMax = 40000f, ShrinkAfter = 25000f,
             ShrinkEvery = 350f, Pause = 2800f, Knockout = 2f, RoundWin = 3f, DropChance = 0.32f, CrateFill = 0.62f, SuddenMax = 30000f, SuddenShrink = 8000f, KickStepMs = 90f, Assist = 0.3f;
-        public const int Lives = 2, Range = 2, RoundsTotal = 2;
+        public const int Lives = 2, Range = 2, RoundsTotal = 2, RespawnAhead = 8;
         public static readonly (int dx, int dy)[] Dir4 = { (0, -1), (1, 0), (0, 1), (-1, 0) };
         static readonly (int x, int y)[] Spawns = { (1, 1), (9, 13), (9, 1), (1, 13), (1, 7), (9, 7) };
         static readonly List<(int x, int y)> SpiralOrder = Spiral();
@@ -123,6 +123,18 @@ namespace GSG.Bombs
 
         bool Occupied(int x, int y, Bomber except) => bombers.Any(o => o != except && o.alive && ((o.cx == x && o.cy == y) || (o.tx == x && o.ty == y)));
 
+        /// <summary>Respawn place once every start corner is taken or walled up (innerPlace in bombArena.ts): the own cell while it is open, else the nearest free one that does not close soon.</summary>
+        (int, int) InnerPlace(Bomber b)
+        {
+            var own = b.Cell;
+            if (At(own.x, own.y) == '0') return own;
+            var later = Enumerable.Range(shrunk, SpiralOrder.Count - shrunk).Where(i => At(SpiralOrder[i].x, SpiralOrder[i].y) == '0').ToList();
+            var free = later.Where(i => { var (x, y) = SpiralOrder[i]; return !Occupied(x, y, b) && !bombs.Any(o => o.x == x && o.y == y) && !flames.Any(f => f.x == x && f.y == y); }).ToList();
+            var from = free.Count > 0 ? free : later;
+            if (from.Count == 0) return own;
+            return SpiralOrder[from.OrderBy(i => i - shrunk < RespawnAhead && i < SpiralOrder.Count - 9 ? 1 : 0).ThenBy(i => Mathf.Abs(SpiralOrder[i].x - own.x) + Mathf.Abs(SpiralOrder[i].y - own.y)).First()];
+        }
+
         void Hit(Bomber b, int by)
         {
             b.lives--;
@@ -130,7 +142,7 @@ namespace GSG.Bombs
             {
                 float Danger(int x, int y) => Mathf.Min(99f, Mathf.Min(bombs.Count > 0 ? bombs.Min(o => Mathf.Abs(o.x - x) + Mathf.Abs(o.y - y)) : 99, flames.Count > 0 ? flames.Min(f => Mathf.Abs(f.x - x) + Mathf.Abs(f.y - y)) : 99));
                 var options = Spawns.Where(s => At(s.x, s.y) == '0' && !Occupied(s.x, s.y, b)).ToList();
-                var (x, y) = options.Count > 0 ? options.OrderByDescending(s => Danger(s.x, s.y)).First() : (b.cx, b.cy);
+                var (x, y) = options.Count > 0 ? options.OrderByDescending(s => Danger(s.x, s.y)).First() : InnerPlace(b);
                 b.cx = b.tx = x; b.cy = b.ty = y; b.progress = 0f; b.invulnUntil = time + InvulnMs;
                 Emit("hit", b.seat);
                 return;
@@ -184,7 +196,7 @@ namespace GSG.Bombs
             for (int guard = 0; guard < 3 && budget > 1e-6f; guard++)
             {
                 bool moving = b.tx != b.cx || b.ty != b.cy;
-                if (moving && wanted >= 0 && wanted == (b.dir + 2) % 4)
+                if (moving && wanted >= 0 && wanted == (b.dir + 2) % 4 && At(b.cx, b.cy) != '3')
                 {
                     (b.cx, b.tx) = (b.tx, b.cx); (b.cy, b.ty) = (b.ty, b.cy); b.progress = 1f - b.progress; b.dir = wanted;
                 }
@@ -259,6 +271,12 @@ namespace GSG.Bombs
                 bombs.RemoveAll(b => b.x == x && b.y == y); items.RemoveAll(i => i.x == x && i.y == y);
                 Emit("wall", -1, -1, x, y);
                 foreach (var b in bombers) if (b.alive && b.Cell == (x, y)) { b.invulnUntil = 0f; Hit(b, -1); }
+                // Stepping into the cell that closes: back to the cell behind instead of ending up inside the wall.
+                foreach (var b in bombers)
+                    if (b.alive && b.tx == x && b.ty == y && (b.cx != x || b.cy != y))
+                    {
+                        (b.cx, b.tx) = (b.tx, b.cx); (b.cy, b.ty) = (b.ty, b.cy); b.progress = 1f - b.progress; b.dir = (b.dir + 2) % 4;
+                    }
                 if (shrunk == 1) Emit("shrink");
             }
             int left = bombers.Count(b => b.alive);

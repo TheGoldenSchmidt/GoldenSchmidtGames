@@ -120,6 +120,15 @@ const LANE = 8.3;
   run(tapForm, SB.formMs * 2 + 200, () => send(tapForm, "p0"));
   assert.equal(tapForm.game.players.p0.balls, SB.maxBalls, "Im Stand ohne Halten bis zu zwei Bälle");
   assert.equal(tapForm.game.players.p0.forming, false, "Danach hört es auf");
+  // Kurzes Zucken oder ein Ausweichschritt kostet den Fortschritt nicht, längeres Laufen und ein Treffer schon.
+  for (const [away, expected] of [[100, 1], [400, 1], [700, 0]] as const) {
+    const t = make(); put(t, "p0", 2, LANE); put(t, "p1", 20, 20); t.game.players.p0.balls = 0;
+    pressB(t); run(t, 800, () => send(t, "p0"));
+    run(t, away, () => send(t, "p0", { x: .5 }));
+    assert.equal(t.game.players.p0.form, 0, "Beim Laufen ruht das Formen");
+    run(t, 300, () => send(t, "p0"));
+    assert.equal(t.game.players.p0.balls, expected, `${away} ms unterbrochen`);
+  }
   const shot = (p1: [number, number], aim: Partial<MatchInput>, p1Input: Partial<MatchInput> = {}, bot = false) => {
     const s = make(3); put(s, "p0", 2, LANE); put(s, "p1", ...p1); put(s, "p2", 20, 20);
     if (bot) s.players[0].bot = true;
