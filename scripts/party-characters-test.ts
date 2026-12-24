@@ -53,7 +53,7 @@ assert.ok(STAND_INS.every(id=>FIGURE_SPECS[id].kind==="human"),"Ersatzfiguren ko
 // Entwürfe: in der Galerie. Admins wählen einige davon auch im Spiel (ADMIN_CHARACTERS: The Hot Mili und die Schmiede-
 // Figuren), Spiele laden dann ihre Datei, Unity dieselbe Datei zur Laufzeit (LabFigures.cs, nicht im Build). Die
 // übrigen sind nicht wählbar (im Spiel ein Basismensch, nicht in Unity). Nicht im allgemeinen Register.
-const PLAYED_DRAFTS=["lab_mili","lab_schmidt_forge","lab_max_forge","lab_kroesus"];
+const PLAYED_DRAFTS=["lab_mili","lab_schmidt_forge","lab_max_forge","lab_kroesus","lab_goldie_forge"];
 const figureJs=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8");
 const labUnity=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/LabFigures.cs`,import.meta.url),"utf8");
 for(const {id} of LAB_FIGURES){

@@ -194,8 +194,8 @@ foreach (bool timeout in new[] { false, true })
     f.Press(31, Left); f.Press(31, Cross);
     Check(f.FigureId(0) == ConsoleFlow.Sun && f.Pending == Request.None, "A12 nach der Bestätigung fest");
     var seen = Enumerable.Range(0, 12).Select(_ => { f.Press(8, Left); return f.FigureId(1); }).Distinct().ToArray();
-    Check(seen.Length == 5 && !seen.Contains(ConsoleFlow.Sun)
-        && new[] { ConsoleFlow.Max, "lab_schmidt_forge", "lab_max_forge", "lab_kroesus", ConsoleFlow.Mili }.All(seen.Contains), "A12 übrige Figuren im Kreis");
+    Check(seen.Length == 6 && !seen.Contains(ConsoleFlow.Sun)
+        && new[] { ConsoleFlow.Max, "lab_schmidt_forge", "lab_max_forge", "lab_kroesus", "lab_goldie_forge", ConsoleFlow.Mili }.All(seen.Contains), "A12 übrige Figuren im Kreis");
     f.Press(8, Circle); f.Press(7, Cross);
     Check(f.Screen == Page.Figures && f.Device(1) == 8, "A12 nur P1 geht zurück, fremdes Pad ohne Wirkung");
     f.Press(31, Circle);

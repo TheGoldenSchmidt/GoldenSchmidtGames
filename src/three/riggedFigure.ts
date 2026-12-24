@@ -94,8 +94,8 @@ export const LAB_FIGURES = [
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
-/** Figures of the forge (scripts/assets/forge): modelled in Python with Blender, painted from baked maps, on Max' skeleton. */
-export const FORGE_FIGURES: readonly LabFigureId[] = ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus"];
+/** Figures with maps of their own on Max' skeleton: modelled in Python with Blender (scripts/assets/forge), MC Goldie in Node (build-goldie.mjs). */
+export const FORGE_FIGURES: readonly LabFigureId[] = ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus", "lab_goldie_forge"];
 /** Design variants only admins see in the gallery (developers do not). Whom admins may choose in games: `ADMIN_CHARACTERS`. */
 export const ADMIN_ONLY: readonly LabFigureId[] = ["lab_mili"];
 const FORGE_HEAD = "Kopf nach Universal Base Characters von Quaternius (CC0), umgeformt; Körper, Kleidung und Texturen eigene Formen";
@@ -108,6 +108,8 @@ export const FIGURE_SPECS: Record<FigureId, Spec> = {
   lab_lil_forge: { kind: "own", file: "lab/lil_forge", source: "scripts/assets/forge/lil.py", by: "Claude", textured: true, tint: true, skeleton: "Wikinger Max", parts: FORGE_HEAD },
   lab_kroesus: { kind: "own", file: "lab/kroesus", source: "scripts/assets/forge/kroesus.py", by: "Claude", textured: true,
     rig: "Skelett von Wikinger Max plus Schulterplatte und zwölf Umhangknochen", parts: FORGE_HEAD },
+  // MC Goldie anew: clothes and jewellery modelled and painted in Node, head and fists from the forge's Lil Schmidt.
+  lab_goldie_forge: { kind: "own", file: "lab/goldie_forge", source: "scripts/assets/build-goldie.mjs", by: "Claude", textured: true, tint: true, skeleton: "Wikinger Max", parts: FORGE_HEAD },
   // Viking Max modelled independently from the photo by Claude, on the rig of rig_max (same clips).
   lab_max_claude: { kind: "own", file: "lab/max_claude", source: "scripts/assets/build-max-claude.mjs", by: "Claude", skeleton: "Wikinger Max" },
   // The same, but with the head of Quaternius' base character, reshaped and repainted after the photos.

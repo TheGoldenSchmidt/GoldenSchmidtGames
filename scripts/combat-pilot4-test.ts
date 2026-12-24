@@ -93,7 +93,7 @@ export async function checkCombatPilot4() {
   // Every figure with a combat pack gets the stage-4 pack of the same skeleton, the forge figures included.
   const files = new Set((Object.keys(RIGGED_SPECS) as FigureId[]).map(id => pilotFile(id, 4)!));
   assert.deepEqual([...files].sort(), ["lab/combat-pilot4.kit.glb", "lab/combat-pilot4.max.glb"]);
-  for (const id of ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus"] as FigureId[]) assert.equal(pilotFile(id, 4), "lab/combat-pilot4.max.glb");
+  for (const id of ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus", "lab_goldie_forge"] as FigureId[]) assert.equal(pilotFile(id, 4), "lab/combat-pilot4.max.glb");
 
   for (const rig of [
     { file: "lab/combat-pilot4.kit.glb", stage1: "lab/combat-pilot.kit.glb", model: "anims.glb", models: ["anims.glb"], bodies: ["body_m.glb", "body_f.glb"], bones: { lead: "hand_l", rear: "hand_r", leadFoot: "foot_l", rearFoot: "foot_r", head: "Head", hips: "pelvis", shoulderL: "upperarm_l", shoulderR: "upperarm_r" }, neck: "neck_01" },

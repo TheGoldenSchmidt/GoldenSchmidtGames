@@ -87,7 +87,7 @@ export async function checkCombatPilot5() {
   // Every figure with a combat pack plays the pack of its skeleton, the drafts of the smithy included.
   const files = new Set((Object.keys(RIGGED_SPECS) as FigureId[]).map(id => pilotFile(id, 5)!));
   assert.deepEqual([...files].sort(), ["lab/combat-pilot5.kit.glb", "lab/combat-pilot5.max.glb"]);
-  for (const id of ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus"] as FigureId[]) assert.equal(pilotFile(id, 5), "lab/combat-pilot5.max.glb");
+  for (const id of ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus", "lab_goldie_forge"] as FigureId[]) assert.equal(pilotFile(id, 5), "lab/combat-pilot5.max.glb");
 
   for (const rig of [
     { file: "lab/combat-pilot5.kit.glb", models: ["anims.glb", "body_m.glb", "body_f.glb"], figure: "rig_malik" as FigureId, bones: ["hand_l", "hand_r", "foot_l", "foot_r", "Head", "pelvis"], shoulders: ["upperarm_l", "upperarm_r"] },

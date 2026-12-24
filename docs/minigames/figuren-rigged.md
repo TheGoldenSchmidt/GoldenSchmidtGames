@@ -156,7 +156,7 @@ node scripts/assets/build-mili.mjs                          # public/models/lab/
 
 #### Schmiede-Figuren
 
-Vier Entwürfe von Claude zum Vergleich mit den Figuren im Spiel (`FORGE_FIGURES` in `riggedFigure.ts`). TheGoldenSchmidt, Wikinger Max und Krösus können Admins auch im Spiel wählen, Lil Schmidt nur in der Galerie:
+Fünf Entwürfe von Claude zum Vergleich mit den Figuren im Spiel (`FORGE_FIGURES` in `riggedFigure.ts`). TheGoldenSchmidt, Wikinger Max, Krösus und MC Goldie können Admins auch im Spiel wählen, Lil Schmidt nur in der Galerie:
 
 | Kennung | Figur | Dreiecke | Datei | Knochen |
 | --- | --- | ---: | ---: | ---: |
@@ -164,8 +164,10 @@ Vier Entwürfe von Claude zum Vergleich mit den Figuren im Spiel (`FORGE_FIGURES
 | `lab_max_forge` | Wikinger Max: gesteppte Jacke mit Fellkragen, Kapuze unter dem Hornhelm, Wadenwickel | 41.221 | 3,1 MB | 27 |
 | `lab_lil_forge` | Lil Schmidt: Strickmütze, Kapuzenpullover, Goldkette; Mütze und Hose in Spielerfarbe | 43.407 | 2,9 MB | 27 |
 | `lab_kroesus` | Krösus, neue Figur: König aus erkaltender Lava, dessen Berührung zu Gold wird; glühende Risse, Krone, versengter Umhang | 44.251 | 4,3 MB | 40 |
+| `lab_goldie_forge` | MC Goldie: offene Collegejacke mit Lederärmeln, Schirmmütze, Goldrandbrille, Gliederkette mit G-Medaillon und goldenes Mikrofon; Jacke und Mützenschirm in Spielerfarbe | 50.409 | 3,2 MB | 27 |
 
-- **Entstehung:** `scripts/assets/forge/` baut jede Figur in Python: Formen als Abstandsfelder und Flächen (`shapes.py`, `anatomy.py`, `garments.py`), ein feines Modell mit bis zu 1,5 Mio. Dreiecken, daraus ein vereinfachtes mit gebackener Normal- und Verdeckungskarte (`forge.py`, Blender als `bpy`), Farbe, Rauheit und Metall gemalt auf die gebackenen Karten (`paint.py`). Der Kopf geht auf die CC0-Grundfigur von Quaternius zurück und ist je Figur umgeformt.
+- **MC Goldie** entsteht ohne Python und Blender mit `node scripts/assets/build-goldie.mjs` (rund 80 Sekunden, `--grob` für eine schnelle Vorschau): Formen als Abstandsfelder (`sdf-model.mjs`), Farbe, Relief und Material malt `atlas-paint.mjs` auf eine Textur. Kopf und Fäuste stammen von `lil_forge`, umgeformt und neu bemalt.
+- **Entstehung der übrigen:** `scripts/assets/forge/` baut jede Figur in Python: Formen als Abstandsfelder und Flächen (`shapes.py`, `anatomy.py`, `garments.py`), ein feines Modell mit bis zu 1,5 Mio. Dreiecken, daraus ein vereinfachtes mit gebackener Normal- und Verdeckungskarte (`forge.py`, Blender als `bpy`), Farbe, Rauheit und Metall gemalt auf die gebackenen Karten (`paint.py`). Der Kopf geht auf die CC0-Grundfigur von Quaternius zurück und ist je Figur umgeformt.
 - **Skelett:** Max' 27 Knochen, dadurch passen seine Clips, Stile und Kampfpakete. Schmidt und Krösus haben zusätzlich `PauldronR` und zwölf `Cape`-Knochen in vier Ketten am oberen Rückenknochen.
 - **Umhang:** `clothChains.ts` bewegt die Ketten mit Trägheit, Schwerkraft, Körper- und Bodenkontakt. In Standbildern und bei reduzierter Bewegung hängt er ruhig, in Unity folgt er starr dem Rücken.
 - **Materialien:** eine Textur je Karte für die ganze Figur (`main`), Brillengläser (`glass`) und bei Lil ein Material `tint`, das die Spielerfarbe annimmt. Nur die Farbkarte hat 2048 Pixel, Relief, Material und Glut 1024. Normalen liegen als Bytes vor (`KHR_mesh_quantization`); three.js und glTFast lesen das ohne Zusatz.
