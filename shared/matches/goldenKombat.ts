@@ -1173,9 +1173,9 @@ function chooseMove(s: KombatState, id: string): BotIntent {
   const beat = (Math.floor(s.time / 50) + hash(id)) % 3 === 0, shooting = g.shots.some(shot => shot.owner === id);
   // Jump-in: the air special when above or close to the opponent.
   if (!me.ground && !me.airUsed && dx < 2.4 && roll > .55) return { command: GK_CMD.special };
+  // Now and then the Garde swings the Meteorhammer, more often from a little further off.
+  if (superReady(me) && factionOf(me) === "garde" && dx < 3.2 && beat && opp.ground && roll > (dx < 2.2 ? .82 : .55)) return { command: GK_CMD.super, y: -1 };
   if (superReady(me) && dx < 2.2 && beat) return { command: GK_CMD.super };
-  // From a little further off, the Garde's Meteorhammer now and then.
-  if (superReady(me) && factionOf(me) === "garde" && dx < 3.2 && beat && opp.ground && roll > .55) return { command: GK_CMD.super, y: -1 };
   if (dx > 4.2) {
     if (beat && roll < .18 && !shooting) return { command: GK_CMD.special };
     if (beat && roll < .25 && !shooting) return { command: GK_CMD.special, x: fwd };

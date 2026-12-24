@@ -424,6 +424,12 @@ namespace GSG.ConsoleEdition
             Text(right, "Kombos und Spezial", 21, Gold, true).style.marginBottom = 4;
             foreach (var move in KombatSim.DirectionalStrings[faction].Concat(KombatSim.Specials[faction]))
                 Line(right, 440, move.name, Regex.Replace(move.input, @"\bA\b", attack).Replace("Spezial", Name(Key.Triangle)).Replace("Super", Name(Key.R2)));
+            for (int i = 0; i < KombatSim.MeterUses.Length; i++)
+            {
+                var use = KombatSim.MeterUses[i];
+                var line = Line(right, 440, use.name, use.input.Replace("Block", Name(Key.R1)).Replace("Spezial", Name(Key.Triangle)).Replace("Super", Name(Key.R2)));
+                if (i == 0) line.style.marginTop = 8;
+            }
             Foot($"Links / rechts Platz wechseln     ·     {Back} zurück");
         }
     }

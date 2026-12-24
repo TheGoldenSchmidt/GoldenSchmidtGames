@@ -291,6 +291,8 @@ namespace GSG.Kombat
                 g.root.localScale = Vector3.one * (s.boost ? 1.2f : 1f);
                 g.metal.SetColor("_EmissionColor", Palette.KombatBronze * (.25f + (calm ? 0f : 1.6f * (1f - Over(t, 0f, .35f)) + 1.8f * Over(-rest, -.2f, 0f))));
             }
+            // Boosted, a light stays behind it: this one holds against shots.
+            if (s.boost && off < 0f) brush.Spot(new Vector3(s.x, 1.15f, .6f), 1.7f, 2.9f, GoldInk, .5f * Mathf.Clamp01(t / .15f) * Mathf.Clamp01(rest / .2f), EffectBrush.Form.Light);
             // Stripes of light out of the ground.
             float b = (t + .05f) / .5f;
             if (b >= 0f && b < 1f)

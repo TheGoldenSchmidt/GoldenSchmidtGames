@@ -1074,9 +1074,9 @@ namespace GSG.Kombat
             bool beat = ((long)Math.Floor(time / 50) + Hash(id)) % 3 == 0, shooting = shots.Any(shot => shot.owner == id);
             // Jump-in: the air special when above or close to the opponent.
             if (!me.ground && !me.airUsed && dx < 2.4 && roll > .55) return new KombatIntent { command = CmdSpecial };
+            // Now and then the Garde swings the Meteorhammer, more often from a little further off.
+            if (SuperReady(me) && me.Faction == "garde" && dx < 3.2 && beat && opp.ground && roll > (dx < 2.2 ? .82 : .55)) return new KombatIntent { command = CmdSuper, y = -1 };
             if (SuperReady(me) && dx < 2.2 && beat) return new KombatIntent { command = CmdSuper };
-            // From a little further off, the Garde's Meteorhammer now and then.
-            if (SuperReady(me) && me.Faction == "garde" && dx < 3.2 && beat && opp.ground && roll > .55) return new KombatIntent { command = CmdSuper, y = -1 };
             if (dx > 4.2)
             {
                 if (beat && roll < .18 && !shooting) return new KombatIntent { command = CmdSpecial };
