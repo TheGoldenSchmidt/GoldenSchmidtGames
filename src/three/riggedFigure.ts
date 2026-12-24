@@ -11,8 +11,8 @@ import { clothing, clothSurface, type Garment } from "./garments";
 /**
  * Rigged, animated characters. Humans are Quaternius Universal Base Characters
  * (CC0) with hairstyles, outfits painted by garment region, loose clothing as
- * an own cloth layer (see garments.ts), optional comic shading and accessories; "Bolt" and "Glubschi" are own designs built from
- * primitives on the same 65-bone skeleton. All share the clips of the Universal
+ * an own cloth layer (see garments.ts), optional comic shading and accessories.
+ * All share the clips of the Universal
  * Animation Library 1 and 2 (built by scripts/assets/build-characters.mjs).
  * Own models ("Wikinger Max") bring their own skeleton and clips (built by
  * scripts/assets/build-own-figures.mjs); the game states use their nearest clip.
@@ -155,7 +155,7 @@ export const STAND_INS: readonly RiggedCharacterId[] = ["rig_malik", "rig_kiki_k
 export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => { const id = savedCharacter(chosen); return isRiggedCharacter(id) ? id : STAND_INS[((slot % STAND_INS.length) + STAND_INS.length) % STAND_INS.length]; };
 /** The figure a game with skeletons shows: as `riggedIdFor`, plus the drafts admins may choose. */
 export const playedIdFor = (chosen: unknown, slot: number): FigureId => isAdminCharacter(chosen) ? chosen : riggedIdFor(chosen, slot);
-const HAIRS = ["simpleparted", "buns", "buzzed", "long", "buzzedfemale", "beard"] as const;
+const HAIRS = ["buns", "buzzed", "beard"] as const;
 
 /** A loaded own model; `textured` keeps the materials of its file. */
 export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material>; textured?: boolean }
@@ -539,12 +539,6 @@ const std = (color: number, extra: T.MeshStandardMaterialParameters = {}) => new
 function attach(bone: T.Object3D, geometry: T.BufferGeometry, material: T.Material, place: (m: T.Mesh) => void, into: T.Material[]) {
   const mesh = new T.Mesh(geometry, material); place(mesh); mesh.castShadow = true; mesh.updateMatrixWorld(true);
   bone.attach(mesh); if (!into.includes(material)) into.push(material); return mesh;
-}
-
-/** Capsule from bone `a` towards bone `b` (rest pose), following `a`; `reach` < 1 stops short of `b`. */
-function limbPart(model: T.Object3D, a: string, b: string, radius: number, material: T.Material, into: T.Material[], reach = 1) {
-  const p = model.getObjectByName(a)!.getWorldPosition(new T.Vector3()), q = model.getObjectByName(b)!.getWorldPosition(new T.Vector3()).sub(p).multiplyScalar(reach).add(p);
-  return attach(model.getObjectByName(a)!, new T.CapsuleGeometry(radius, Math.max(.01, p.distanceTo(q) - radius), 6, 12), material, m => { m.position.copy(p).lerp(q, .5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.clone().sub(p).normalize()); }, into);
 }
 
 /** Five-pointed star, tip up. */

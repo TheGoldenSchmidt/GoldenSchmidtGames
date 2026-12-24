@@ -4,8 +4,8 @@ using UnityEngine;
 namespace GSG
 {
     /// <summary>
-    /// An approved figure (docs/approved-character-design.md): a base human (Jonas, Amara, Malik,
-    /// Lena, Erik or Zoe) built from body_m/f.glb, a hairstyle and the shared clips of anims.glb,
+    /// An approved figure (docs/approved-character-design.md): a base human (Malik) built from
+    /// body_m.glb, a hairstyle and the shared clips of anims.glb,
     /// with the underwear in the player colour, or an own figure (Wikinger Max) with its own
     /// skeleton, clips and fixed palette; states it has no clip for stand. Prefabs are made by the editor setup; this component
     /// plays the clips (looping states and one-shot actions) and adds squash, lean and blink-free
@@ -15,9 +15,11 @@ namespace GSG
     /// </summary>
     public class Figure : MonoBehaviour
     {
-        public static readonly string[] BaseIds = { "rig_jonas", "rig_amara", "rig_malik", "rig_lena", "rig_erik", "rig_zoe" };
+        public static readonly string[] BaseIds = { "rig_malik" };
         /// <summary>Own figures with a prefab of their own (GSGSetup.OwnFigures).</summary>
         public static readonly string[] OwnIds = { "rig_max", "rig_sonnenschmied" };
+        /// <summary>Every figure of the build, for bots.</summary>
+        public static readonly string[] CastIds = BaseIds.Concat(OwnIds).ToArray();
 
         /// <summary>Whether a figure id can be shown here (base human, own figure, or admin figure loaded at runtime).</summary>
         public static bool Known(string id) => System.Array.IndexOf(BaseIds, id) >= 0 || System.Array.IndexOf(OwnIds, id) >= 0 || LabFigures.Known(id);

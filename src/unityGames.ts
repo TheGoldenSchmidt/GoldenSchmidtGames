@@ -38,10 +38,14 @@ export const isUnityGame = (id: unknown): id is UnityGameId => UNITY_GAMES.some(
 /** Held sideways: in portrait the frame turns by 90°. */
 export const isWideUnityGame = (id: UnityGameId) => UNITY_GAME_CATALOG.some(game => game.id === id && "wide" in game);
 
+/** Figures the Unity build in public/unity/spiele can show; every other one stands in as Malik, in the player's colour. */
+const UNITY_FIGURES: readonly string[] = ["rig_malik", "rig_max", "rig_sonnenschmied", "lab_mili", "lab_schmidt_forge", "lab_max_forge", "lab_kroesus"];
+export const unityFigure = (characterId: string | undefined) => characterId && UNITY_FIGURES.includes(characterId) ? characterId : "rig_malik";
+
 /** Address of a game in the shared build, with the chosen figure, the motion preference and (fighting games) the fight controls handed over to Unity. */
 export function unityGameUrl(id: string, characterId: string | undefined, reducedMotion: boolean) {
   const query = new URLSearchParams({ spiel: id });
-  if (characterId) query.set("figur", characterId);
+  if (characterId) query.set("figur", unityFigure(characterId));
   if (reducedMotion) query.set("ruhig", "1");
   if (id === "schulterkampf" || id === "goldenkombat") {
     if (id === "goldenkombat" && legacyKombat()) query.set("layout", "legacy");

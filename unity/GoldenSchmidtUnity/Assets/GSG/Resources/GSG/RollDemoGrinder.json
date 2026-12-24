@@ -634,7 +634,7 @@
     {
      "id": "me",
      "name": "Max",
-     "characterId": "rig_jonas",
+     "characterId": "rig_malik",
      "slot": 0,
      "position": 1,
      "coins": 14,
@@ -718,11 +718,11 @@
    "error": "",
    "deadline": 0,
    "dice": [
-    1
+    4
    ],
-   "diceKey": "1:0:1",
+   "diceKey": "1:0:4",
    "boost": 0,
-   "steps": 1,
+   "steps": 4,
    "itemUsed": false,
    "moving": true,
    "moveFrom": 1,
@@ -733,7 +733,7 @@
     {
      "id": "me",
      "name": "Max",
-     "characterId": "rig_jonas",
+     "characterId": "rig_malik",
      "slot": 0,
      "position": 1,
      "coins": 14,
@@ -779,7 +779,7 @@
     "b2"
    ],
    "headline": "Max, du bist dran!",
-   "status": "Du ziehst weiter · noch 1 Schritt",
+   "status": "Du ziehst weiter · noch 4 Schritte",
    "paths": [],
    "supplyName": "",
    "supplyPrice": 0,
@@ -832,7 +832,7 @@
     {
      "id": "me",
      "name": "Max",
-     "characterId": "rig_jonas",
+     "characterId": "rig_malik",
      "slot": 0,
      "position": 5,
      "coins": 14,
@@ -954,7 +954,7 @@
     {
      "id": "me",
      "name": "Max",
-     "characterId": "rig_jonas",
+     "characterId": "rig_malik",
      "slot": 0,
      "position": 3,
      "coins": 14,
@@ -1053,7 +1053,7 @@
     {
      "id": "me",
      "name": "Max",
-     "characterId": "rig_jonas",
+     "characterId": "rig_malik",
      "slot": 0,
      "position": 19,
      "coins": 14,
@@ -1152,7 +1152,7 @@
     {
      "id": "me",
      "name": "Max",
-     "characterId": "rig_jonas",
+     "characterId": "rig_malik",
      "slot": 0,
      "position": 30,
      "coins": 14,
@@ -1278,7 +1278,7 @@
     {
      "id": "me",
      "name": "Max",
-     "characterId": "rig_jonas",
+     "characterId": "rig_malik",
      "slot": 0,
      "position": 0,
      "coins": 14,

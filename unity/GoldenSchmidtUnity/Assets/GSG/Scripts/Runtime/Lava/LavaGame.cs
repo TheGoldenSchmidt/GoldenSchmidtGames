@@ -144,7 +144,7 @@ namespace GSG.Lava
 
         void Runners()
         {
-            var ids = new List<string>(Figure.BaseIds);
+            var ids = new List<string>(Figure.CastIds);
             string own = Figure.Known(AppLink.Figure) ? AppLink.Figure : Figure.BaseIds[0];
             ids.Remove(own);
             for (int i = 0; i <= Bots; i++)

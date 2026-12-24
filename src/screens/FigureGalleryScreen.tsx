@@ -18,7 +18,7 @@ const GROUPS: { name: string; ids: FigureId[] }[] = [
 ];
 const COLOR_NAMES = ["Rot", "Blau", "Grün", "Lila", "Orange", "Gelb"];
 const SPEEDS = [{ value: 1, text: "1×", label: "Normales Tempo" }, { value: .5, text: "½×", label: "Halbes Tempo" }, { value: .25, text: "¼×", label: "Viertel Tempo" }];
-const HAIR: Record<string, string> = { simpleparted: "Seitenscheitel", buns: "Dutts", buzzed: "Kurzhaar", long: "Lange Haare", buzzedfemale: "Kurzhaar" };
+const HAIR: Record<string, string> = { buns: "Dutts", buzzed: "Kurzhaar" };
 const EXTRAS: Record<string, string> = { cap: "Cap", shades: "Sonnenbrille", emblem: "Stern-Emblem", mask: "Heldenmaske", beanie: "Beanie", sneakers: "Sneaker" };
 const nameOf = (id: FigureId) => (RIGGED_CHARACTERS.find(c => c.id === id) ?? LAB_FIGURES.find(f => f.id === id))!.name;
 /** Portraits of design variants lie in characters/lab/ (not precached). */

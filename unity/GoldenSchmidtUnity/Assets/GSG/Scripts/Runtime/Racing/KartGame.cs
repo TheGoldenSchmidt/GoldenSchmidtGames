@@ -39,7 +39,7 @@ namespace GSG.Racing
             for (int i = 0; i < PlayerCount; i++)
             {
                 // Alone, the figure of the free seat drives along as the first bot.
-                bool star = i < 2; string id = star ? console.Flow.FigureId(i) : Figure.BaseIds[(i - 2) % Figure.BaseIds.Length];
+                bool star = i < 2; string id = star ? console.Flow.FigureId(i) : Figure.CastIds[(i - 2) % Figure.CastIds.Length];
                 seats.Add(new Seat { slot = i, index = i, isPlayer = i < humans, figureId = id, name = star ? console.Flow.Name(i) : char.ToUpperInvariant(id[4]) + id.Substring(5) });
             }
             Setup();

@@ -90,7 +90,7 @@ console.log("Unity-Brücke Roll It Up! erfolgreich: Brett, Zustand, Bewegung, Ga
 // Every Unity catalog entry, including pending WebGL releases, has a loadable source scene.
 {
   const { readFileSync } = await import("node:fs");
-  const { UNITY_GAME_CATALOG, UNITY_GAMES, isUnityGame, unityGameUrl } = await import("../src/unityGames");
+  const { UNITY_GAME_CATALOG, UNITY_GAMES, isUnityGame, unityFigure, unityGameUrl } = await import("../src/unityGames");
   const root = new URL("../unity/GoldenSchmidtUnity/", import.meta.url);
   const switchSource = readFileSync(new URL("Assets/GSG/Scripts/Runtime/Common/GameSwitch.cs", root), "utf8");
   const buildSettings = readFileSync(new URL("ProjectSettings/EditorBuildSettings.asset", root), "utf8").replaceAll("\r\n", "\n");
@@ -110,6 +110,8 @@ console.log("Unity-Brücke Roll It Up! erfolgreich: Brett, Zustand, Bewegung, Ga
     assert.match(readFileSync(new URL(scenePath, root), "utf8"), /^%YAML/m);
   }
   for (const game of UNITY_GAME_CATALOG) assert.equal(isUnityGame(game.id), !("pendingBuild" in game), `${game.id}: Galerie folgt dem Build-Stand`);
+  // The build knows some figures only; nobody appears there as a figure the collection no longer has.
+  assert.deepEqual(["lab_mili", "lab_kroesus", "lab_goldie_forge", "rig_kiki_komet", "", undefined].map(unityFigure), ["lab_mili", "lab_kroesus", "rig_malik", "rig_malik", "rig_malik", "rig_malik"]);
   assert.equal(unityGameUrl("sumo", "rig_max", true), "/unity/spiele/index.html?spiel=sumo&figur=rig_max&ruhig=1");
   console.log(`Unity-Spielliste erfolgreich: ${ids.length} Quellszenen, ${UNITY_GAMES.length} Spiele in der Galerie`);
 }
