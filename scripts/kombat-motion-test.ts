@@ -1,7 +1,7 @@
 /**
  * Golden Kombat in the web view (src/matches/games/kombatMotion.ts, kombatWorld.ts): every action of the rules has a
  * clip whose blow falls into its hit window, every clip exists in the packs the figures load, and whole bot matches
- * always yield a valid pose. The Hot Mili's fire (src/three/miliFight.ts) belongs to clips she has.
+ * always yield a valid pose. The ultis are staged on their own (kombatUlti.ts): their blows show on the beats of the rules. The Hot Mili's fire (src/three/miliFight.ts) belongs to clips she has.
  * Run alone with `npx tsx scripts/kombat-motion-test.ts`; golden-kombat-test runs it with test:rules.
  */
 import assert from "node:assert/strict";
@@ -9,9 +9,10 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import type { CharacterId } from "../shared/characters";
 import { advanceMatch, botMatchInput, createMatch, setMatchControl } from "../shared/matches/framework";
-import { isThrow, MOVES, type KombatGame, type Move } from "../shared/matches/goldenKombat";
+import { isThrow, isUlti, MOVES, type KombatGame, type Move } from "../shared/matches/goldenKombat";
 import type { MatchState } from "../shared/matches/types";
 import { CLIPS, kombatPose, MOTIONS, newMemory, phaseOf, STAND_IN, stopPose } from "../src/matches/games/kombatMotion";
+import { ULTI_ACTS, ULTIS, ultiPlace, ultiPose, valueAt } from "../src/matches/games/kombatUlti";
 import { FIRE_CLIPS } from "../src/three/miliFight";
 
 /** Names of the animations in a GLB. */
@@ -24,7 +25,7 @@ const MODELS = "public/models/", ASSETS = "unity/GoldenSchmidtUnity/Assets/GSG/M
 export async function checkKombatMotion() {
   // Every action: steps without gaps over its whole length, every blow at its contact.
   for (const [act, move] of Object.entries(MOVES) as [string, Move][]) {
-    if (act === "fatality") continue;
+    if (act === "fatality" || isUlti(act as never)) continue;
     const steps = MOTIONS[act as keyof typeof MOTIONS]!;
     assert.ok(steps?.length, `${act}: ohne Bewegung`);
     if (move.hits) assert.equal(steps.length, move.hits.length, `${act}: ein Clip je Treffer`);
@@ -41,9 +42,29 @@ export async function checkKombatMotion() {
     }
   }
 
+  // The ultis: cuts in order, each blow of the attacker at its peak on a beat, the opponent answers it, and both end where the rules go on.
+  assert.deepEqual([...ULTI_ACTS].sort(), Object.keys(MOVES).filter(a => isUlti(a as never)).sort(), "Jede Ulti ist inszeniert");
+  const PEAKS: Record<string, number> = { cross: .29, uppercut: .35, hammerFist: .47, meteorHammer: .52 }, STRUCK: Record<(typeof ULTI_ACTS)[number], readonly number[]> = { gUlti: [1500, 2060, 3200], sUlti: [3040], fUlti: [2120, 3320] };
+  for (const act of ULTI_ACTS) {
+    const plan = ULTIS[act], move = MOVES[act] as Move, beats = move.hits!.map(h => h.from);
+    assert.equal(plan.last, beats.at(-1), `${act}: letzter Schlag`); assert.ok(plan.length >= move.ms, `${act}: Szene mindestens so lang wie die Regeln`);
+    for (const role of ["by", "on"] as const) {
+      const { cuts, gone } = plan[role];
+      assert.equal(cuts[0].from, 0, `${act}/${role}: beginnt mit dem Ersttreffer`); if (gone) assert.ok(gone[0] < gone[1] && gone[1] < plan.last, `${act}: rechtzeitig zurück`);
+      for (const [i, c] of cuts.entries()) { if (i) assert.ok(c.from > cuts[i - 1].from, `${act}/${role}: Schnitt ${i} in Reihenfolge`); for (const p of [c.a, c.b]) assert.ok(p >= 0 && p <= 1, `${act}/${role}: Phase ${p}`); }
+      for (let t = 0; t <= plan.length; t += 10) {
+        const pose = ultiPose(act, role, t, move.ms), at = ultiPlace(act, role, t);
+        assert.ok(pose.phase >= 0 && pose.phase <= 1 && at.every(Number.isFinite) && valueAt(plan.zoom, t) >= 1, `${act}/${role}: ${t} ms`);
+      }
+    }
+    for (const beat of STRUCK[act]) { assert.ok(beats.includes(beat), `${act}: ${beat} ms ist ein Schlag der Regeln`); const pose = ultiPose(act, "by", beat, move.ms); assert.ok(Math.abs(pose.phase - PEAKS[pose.clip]) < .02, `${act}: ${pose.clip} bei ${beat} ms auf ${pose.phase}`); }
+    for (const beat of beats.slice(0, -1)) assert.ok(plan.on.cuts.some(c => Math.abs(c.from - beat) <= 15), `${act}: Gegner antwortet auf den Schlag bei ${beat} ms`);
+    assert.deepEqual([ultiPlace(act, "by", move.ms), valueAt(plan.zoom, plan.length)], [[0, 0], 1], `${act}: am Ende zurück am Platz`);
+  }
+
   // Every clip of the view is in the packs, for a figure of each kind.
   const source = await readFile(new URL("../src/matches/games/kombatMotion.ts", import.meta.url), "utf8") + await readFile(new URL("../src/matches/games/kombatWorld.ts", import.meta.url), "utf8");
-  const used = new Set([...Object.values(MOTIONS).flatMap(steps => steps!.map(s => s.clip)), ...Array.from(source.matchAll(/"(\w+)"/g), m => m[1]).filter(id => CLIPS.has(id)), "air", "kissStrike"]);
+  const used = new Set([...Object.values(MOTIONS).flatMap(steps => steps!.map(s => s.clip)), ...Array.from(source.matchAll(/"(\w+)"/g), m => m[1]).filter(id => CLIPS.has(id)), "air", "kissStrike", ...ULTI_ACTS.flatMap(act => [...ULTIS[act].by.cuts, ...ULTIS[act].on.cuts].map(c => c.clip)), "airPunch", "kickHigh"]);
   for (const id of ["advance", "airHit", "blockLowHit", "cheer", "dizzy", "fightIdle", "goldStatue", "jumpStart", "shadowGeyser", "thrown", "thrownPush"]) assert.ok(used.has(id), `Nicht erfasst: ${id}`);
   const kit = [...await names(`${ASSETS}fight_anims.glb`), ...await names(`${MODELS}anims.glb`)], max = [...await names(`${ASSETS}max_fight.glb`), ...await names(`${MODELS}max_hornhelm.glb`)], mili = [...await names(`${MODELS}lab/mili.fight.glb`), ...await names(`${MODELS}lab/mili.glb`)];
   for (const id of used) {
@@ -57,10 +78,10 @@ export async function checkKombatMotion() {
   // Her fire: only for clips she has, and every strike and special of the Flammenteufel burns (the poison cloud included).
   const fire = new Set(FIRE_CLIPS.map(id => id.split(":")[0]));
   for (const id of fire) assert.ok(mili.includes(id) && CLIPS.has(id), `Feuer: ${id}`);
-  for (const [act, move] of Object.entries(MOVES) as [string, Move][]) if (act.startsWith("f") && act !== "fatality" && (move.hits || move.shot || isThrow(act as never))) for (const s of MOTIONS[act as keyof typeof MOTIONS]!) assert.ok(fire.has(s.clip), `${act}: ${s.clip} ohne Feuer`);
+  for (const [act, move] of Object.entries(MOVES) as [string, Move][]) if (act.startsWith("f") && act !== "fatality" && !isUlti(act as never) && (move.hits || move.shot || isThrow(act as never))) for (const s of MOTIONS[act as keyof typeof MOTIONS]!) assert.ok(fire.has(s.clip), `${act}: ${s.clip} ohne Feuer`);
 
   // Whole matches: always a known clip at a valid phase, the thrown fighter held by the thrower, hidden only on the way.
-  const seen = new Set<string>(); let hidden = 0;
+  const seen = new Set<string>(); let hidden = 0, ultis = 0;
   for (const [i, pair] of ([["lab_mili", "rig_max"], ["lab_kroesus", "lab_mili"], ["rig_sonnenschmied", "rig_lil_schmidt"], ["lab_mili", "rig_mc_goldie"], ["rig_malik", "lab_mili"], ["lab_mili", "lab_mili"]] as [CharacterId, CharacterId][]).entries()) {
     const s = createMatch("goldenkombat", pair.map((characterId, k) => ({ id: `m${i}${k}`, style: k, bot: true, characterId })), 40 + i) as MatchState<KombatGame>, ids = s.players.map(p => p.id), seq: Record<string, number> = {};
     const memory = Object.fromEntries(ids.map(id => [id, newMemory(s.game.players[id])]));
@@ -70,6 +91,7 @@ export async function checkKombatMotion() {
       for (const id of ids) {
         const me = s.game.players[id], foe = s.game.players[ids.find(o => o !== id)!];
         if (me.act === "fatality" || me.stun === "fatal") continue;
+        if (me.stun === "ulti") { ultis++; assert.ok(foe && isUlti(foe.act), "In der Ulti hält der Gegner die Szene"); }
         for (const pose of [kombatPose(me, foe, s.game, s.time, memory[id]), stopPose(me, foe, memory[id], Boolean(me.act), "heavy")]) {
           assert.ok(mili.includes(pose.clip), `${me.act || me.stun}: ${pose.clip}`);
           assert.ok(Number.isFinite(pose.phase) && pose.phase >= 0 && pose.phase <= 1 && pose.blend >= 0, `${me.act || me.stun}: Phase ${pose.phase}`);
@@ -80,8 +102,8 @@ export async function checkKombatMotion() {
     assert.ok(s.done, `Partie ${i} endet`);
   }
   for (const id of ["throwPush", "thrownPush", "fireBall", "fireLeap", "gasThrow", "gassed", "knockdown", "getUp", "cheer"]) assert.ok(seen.has(id), `In allen Partien nie zu sehen: ${id}`);
-  assert.ok(hidden > 0, "Teleport verschwindet kurz");
-  console.log(`Golden Kombat im Web: ${Object.keys(MOTIONS).length} Aktionen mit Clip und Kontakt im Trefferfenster, ${used.size} Clips in allen Paketen, ${seen.size} davon in sechs Partien gespielt.`);
+  assert.ok(hidden > 0, "Teleport verschwindet kurz"); assert.ok(ultis > 0, "In allen Partien keine Ulti");
+  console.log(`Golden Kombat im Web: ${Object.keys(MOTIONS).length} Aktionen mit Clip und Kontakt im Trefferfenster, ${ULTI_ACTS.length} inszenierte Ultis, ${used.size} Clips in allen Paketen, ${seen.size} davon in sechs Partien gespielt.`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await checkKombatMotion();

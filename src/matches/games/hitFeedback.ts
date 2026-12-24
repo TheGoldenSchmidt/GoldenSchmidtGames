@@ -58,10 +58,11 @@ export function poseStop(events: readonly MatchEvent[], id: string, now: number,
 
 /**
  * Sparks of the recent contacts: a star of `sparks` rays at the contact point in the class colour, growing
- * and fading over SPARK_MS (with reduced motion it fades in place).
+ * and fading over SPARK_MS (with reduced motion it fades in place). `ring`: a ring around a parry, for games whose
+ * parry shows no shield.
  */
 export function drawHitSparks(ctx: CanvasRenderingContext2D, events: readonly MatchEvent[], now: number,
-  X: (x: number) => number, Y: (y: number) => number, scale: number, reduced: boolean) {
+  X: (x: number) => number, Y: (y: number) => number, scale: number, reduced: boolean, ring = true) {
   for (const e of events) {
     const cls = hitClassOf(e), age = now - e.at;
     if (!cls || age < 0 || age >= SPARK_MS) continue;
@@ -78,7 +79,7 @@ export function drawHitSparks(ctx: CanvasRenderingContext2D, events: readonly Ma
       ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
     }
     ctx.stroke();
-    if (cls === "block" || cls === "parry") { ctx.lineWidth = Math.max(2, scale * .05); ctx.beginPath(); ctx.arc(x, y, outer * .7, 0, Math.PI * 2); ctx.stroke(); }
+    if (cls === "parry" && ring) { ctx.lineWidth = Math.max(2, scale * .05); ctx.beginPath(); ctx.arc(x, y, outer * .7, 0, Math.PI * 2); ctx.stroke(); }
     ctx.restore();
   }
 }

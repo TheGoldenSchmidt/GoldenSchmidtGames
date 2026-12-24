@@ -20,12 +20,12 @@ export function owner() {
 }
 
 /** Where the ground breaks at `t` (s): `size` is the radius of the broken ground in metres. `hole` leaves the middle dark and open for a body, `lava` lets the cracks glow until they have cooled down. */
-export interface CraterAt { t: number; x: number; z: number; size: number; hole?: boolean; lava?: boolean }
+export interface CraterAt { t: number; x: number; z: number; size: number; hole?: boolean; lava?: boolean; /** Stone all through, no grass on it. */ bare?: boolean }
 
 export function crater(at: CraterAt, seed: number, calm: boolean): Effect {
   const own = owner(), random = randomFrom(seed), object = new T.Group(); object.position.set(at.x, 0, at.z);
   const dark = own.keep(new T.MeshStandardMaterial({ color: 0x2b2019, roughness: 1 })), stone = own.keep(new T.MeshStandardMaterial({ color: 0x8b7a66, roughness: .95, flatShading: true }));
-  const grass = own.keep(new T.MeshStandardMaterial({ color: 0x4f9a40, roughness: .9, flatShading: true }));
+  const grass = own.keep(new T.MeshStandardMaterial({ color: at.bare ? 0x6b5c55 : 0x4f9a40, roughness: .9, flatShading: true }));
   // Cracks: jagged wedges around a ragged middle.
   const outline: T.Vector2[] = [], arms = 9;
   for (let i = 0; i < arms; i++) {

@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  DIR_NAMES, FACTION_INFO, FATALITIES, FREE_FACTIONS, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, METER_LIST, STEP_LIST, comebackReady, shotDef, superReady, fatalitiesOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
+  DIR_NAMES, FACTION_INFO, FATALITIES, FREE_FACTIONS, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, METER_LIST, STEP_LIST, comebackReady, shotDef, superReady, isUlti, fatalitiesOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
   type Act, type Faction, type FatalityId, type KombatGame, type KombatState, type Kombatant, type Move, type MoveListEntry, type ShotKind
 } from "../../../shared/matches/goldenKombat";
 import { usesKombatV2 } from "../fightControls";
 import { trainingDirName } from "../fightTraining";
 import { CATCH_UP_MS, drawHitSparks, hitClassOf, hitSound, poseStop } from "./hitFeedback";
+import { ULTIS, ultiPlace, ultiRun, valueAt, type UltiPlan, type UltiRun } from "./kombatUlti";
 import { drawCombatDebug } from "./combatDebug";
 import { clearSideTap, newSideTap, trackSideTap } from "../../../shared/matches/combat/input";
 import type { MatchState } from "../../../shared/matches/types";
@@ -141,14 +142,14 @@ const ACT_POSE: Partial<Record<Exclude<Act, "">, ActPose>> = {
   gThrow: { strike: S.grab, after: S.lift, at: [50, GK.throwAt] }, gTaler: { strike: S.coin, wind: S.coinWind },
   gSturz: { strike: S.rise, wind: S.upperWind }, gSchild: { strike: S.shield, at: GK.parry }, gKonter: { strike: S.cross, at: [90, 260] },
   gBann: { strike: S.coin, wind: S.coinWind }, gStatue: { strike: S.raise, wind: S.coinWind }, gDive: { strike: S.airKick },
-  gSuper: { seq: [S.cross, S.jab, S.upper] }, gMeteor: { strike: S.meteor, wind: S.hammerWind },
+  gSuper: { strike: S.cross }, gUlti: { seq: [S.upper, S.over, S.over, S.meteor] }, gMeteor: { strike: S.meteor, wind: S.hammerWind },
   sS1: { strike: S.jab }, sS2: { strike: S.cross }, sS3: { strike: S.palm, wind: S.hookWind }, sK2: { strike: S.kick, wind: S.chamber },
   sS4: { strike: S.jab }, sK5: { strike: S.high, wind: S.chamber }, sT1: { strike: S.kick, wind: S.chamber }, sFS: { strike: S.palm },
   sFT: { strike: S.axe, wind: S.axeWind }, sBS: { strike: S.cross }, sBT: { strike: S.kick, wind: S.chamber }, sBT2: { strike: S.axe, wind: S.axeWind },
   sDS: { strike: S.upper, wind: S.upperWind }, sDT: { strike: S.poke, wind: P.crouch }, sJS: { strike: S.airPunch }, sJT: { strike: S.airKick },
   sThrow: { strike: S.grab, after: S.push, at: [50, GK.throwAt] }, sKlinge: { strike: S.blade, wind: S.bladeWind },
   sSchritt: { strike: S.palm, at: [380, 460] }, sRutsch: { strike: S.slide, wind: P.crouch },
-  sKette: { strike: S.blade, wind: S.bladeWind }, sFontaene: { strike: S.cast, wind: P.crouch }, sPort: { strike: S.airKick }, sSuper: { seq: [S.jab, S.kick, S.cross, S.high] },
+  sKette: { strike: S.blade, wind: S.bladeWind }, sFontaene: { strike: S.cast, wind: P.crouch }, sPort: { strike: S.airKick }, sSuper: { strike: S.jab }, sUlti: { seq: [S.jab, S.kick, S.cross, S.high, S.hook, S.cast, S.upper] },
   fS1: { strike: S.jab }, fS2: { strike: S.cross }, fS3: { strike: S.upper, wind: S.upperWind }, fK2: { strike: S.kick, wind: S.chamber },
   fH3: { strike: S.hook, wind: S.hookWind }, fR4: { strike: S.high, wind: S.chamber }, fT1: { strike: S.kick, wind: S.chamber },
   fFS: { strike: S.palm }, fFS2: { strike: S.over, wind: S.overWind }, fFT: { strike: S.kickHigh, wind: S.chamber }, fBS: { strike: S.hook },
@@ -156,7 +157,7 @@ const ACT_POSE: Partial<Record<Exclude<Act, "">, ActPose>> = {
   fJS: { strike: S.airPunch }, fJT: { strike: S.airKick }, fThrow: { strike: S.grab, after: S.cast, at: [50, GK.throwAt] },
   fBall: { strike: S.cast, wind: S.bladeWind }, fGift: { strike: S.coin, wind: S.coinWind }, fPuls: { strike: S.breaker, wind: P.crouch },
   fSprung: { strike: S.palm, at: [390, 470] }, fHaken: { strike: S.rise, wind: S.upperWind }, fDive: { strike: S.airKick },
-  fSuper: { seq: [S.jab, S.cross, S.hook, S.high] }, fMeteor: { strike: S.meteor, wind: S.hammerWind },
+  fSuper: { strike: S.jab }, fUlti: { seq: [S.cast, S.cast, S.meteor, S.raise] }, fMeteor: { strike: S.meteor, wind: S.hammerWind },
   fDash: { strike: S.dash, at: [50, 180] }, fEvade: { strike: S.evade, at: [50, 190] },
   gDash: { strike: S.dash, at: [60, 200] }, sDash: { strike: S.dash, at: [50, 180] },
   gEvade: { strike: S.evade, at: [60, 200] }, sEvade: { strike: S.evade, at: [50, 190] },
@@ -171,7 +172,7 @@ function basePose(me: Kombatant, now: number, freeze: number): Pose {
     return { ...P.dizzy, lean: -4 + k * 10, head: -16 + Math.sin(t / 190) * 14, hx: k * .06 };
   }
   if (me.stun === "air") return { ...P.air, spin: Math.max(20, Math.min(78, 25 + Math.max(0, -me.vy) * 4.5)) };
-  if (me.stun === "hit" || me.stun === "held") return me.crouch ? P.crouchHit : P.hit;
+  if (me.stun === "hit" || me.stun === "held" || me.stun === "ulti") return me.crouch ? P.crouchHit : P.hit;
   if (me.stun === "block" || me.guard) return me.crouch ? P.crouchBlock : P.block;
   if (!me.ground) return me.vy > 0 ? P.jump : P.fall;
   if (me.crouch) return P.crouch;
@@ -918,6 +919,73 @@ function drawVs(ctx: CanvasRenderingContext2D, v: View, f: MatchFrame, list: Kom
   callout(ctx, v, "VS", w / 2, cy, Math.min(84, h * .22), age - 250);
 }
 
+// ---- ultis ----------------------------------------------------------------------------------------
+
+/** An ulti on screen; it stays until its effects have died down, even when the round ends with it. */
+interface UltiNow { run: UltiRun; plan: UltiPlan; t: number }
+const ultis = new WeakMap<MatchFrame["local"], UltiRun>();
+function ultiNow(f: MatchFrame, g: KombatGame): UltiNow | undefined {
+  const live = ultiRun(g); if (live) ultis.set(f.local, live);
+  const run = live ?? ultis.get(f.local), t = run ? f.simTime - run.start : 0;
+  if (!run || t < 0 || t >= ULTIS[run.act].length || g.phase === "fatality" || g.phase === "vs" || g.phase === "intro") { ultis.delete(f.local); return undefined; }
+  return { run, plan: ULTIS[run.act], t };
+}
+const rise = (t: number, a: number, b: number) => ease((t - a) / (b - a));
+/** The hall goes dark, and behind the two stands what the faction swears by: sun, moon or the pit. */
+function ultiBack(ctx: CanvasRenderingContext2D, v: View, { run, plan, t }: UltiNow) {
+  const { w, h, s } = v, k = rise(t, 60, 420) * (1 - rise(t, plan.last + 420, plan.length - 250)); if (k <= 0) return;
+  const cx = v.X(run.base + run.face * GK.ultiGap), floor = v.Y(0), clock = v.reduced ? 0 : t, burst = Math.max(0, 1 - Math.abs(t - plan.last - 60) / 260);
+  ctx.save(); ctx.globalAlpha = k;
+  if (plan.faction === "garde") {
+    const wall = ctx.createLinearGradient(0, 0, 0, h); wall.addColorStop(0, "#1a0a04f2"); wall.addColorStop(.7, "#4a1d06e6"); wall.addColorStop(1, "#1c0b05e6"); ctx.fillStyle = wall; ctx.fillRect(0, 0, w, h);
+    // The sun climbs behind the anvil and grows with every blow.
+    const up = rise(t, 420, 1100), r = s * (.75 + .25 * rise(t, 1480, 1560) + .3 * rise(t, 2040, 2120) + .9 * rise(t, 2500, 3200) + 1.2 * burst), cy = floor - s * (.2 + .95 * up);
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + clock / 5200, wide = .07 + .03 * (i % 3), far = r * (2.6 + .9 * (i % 2)); const ray = ctx.createRadialGradient(cx, cy, r * .8, cx, cy, far); ray.addColorStop(0, `rgba(255,170,50,${.34 * up})`); ray.addColorStop(1, "rgba(255,140,30,0)"); ctx.fillStyle = ray; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, far, a - wide, a + wide); ctx.closePath(); ctx.fill(); }
+    const sun = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 1.35); sun.addColorStop(0, `rgba(255,214,120,${.85 * up})`); sun.addColorStop(.62, `rgba(255,150,36,${.75 * up})`); sun.addColorStop(.74, `rgba(230,96,14,${.4 * up})`); sun.addColorStop(1, "rgba(200,70,10,0)"); ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(cx, cy, r * 1.35, 0, Math.PI * 2); ctx.fill();
+  } else if (plan.faction === "schatten") {
+    ctx.fillStyle = "#05030bf5"; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 46; i++) { ctx.fillStyle = `rgba(214,190,255,${.25 + .5 * rnd(i, 7)})`; const r = .6 + 1.1 * rnd(i, 3); ctx.fillRect(rnd(i, 1) * w, rnd(i, 2) * floor * .8, r, r); }
+    // A sickle moon; the last cut goes through it as well.
+    const r = s * (1.12 + .1 * rise(t, 1360, 2060)), my = floor - s * 1.55, mx = cx - run.face * .1 * s, apart = rise(t, plan.last, plan.last + 500) * .34 * s, tilt = -.62 * run.face;
+    const halo = ctx.createRadialGradient(mx, my, r * .5, mx, my, r * 2.1); halo.addColorStop(0, `rgba(140,84,255,${.42 + .3 * burst})`); halo.addColorStop(1, "rgba(90,40,190,0)"); ctx.fillStyle = halo; ctx.fillRect(0, 0, w, h);
+    for (const half of apart > 0 ? [-1, 1] : [0]) {
+      ctx.save(); ctx.translate(mx, my); ctx.rotate(tilt);
+      if (half) { ctx.beginPath(); ctx.rect(-r * 2, half < 0 ? -r * 2 : 0, r * 4, r * 2); ctx.clip(); ctx.translate(half * apart * .8, half * apart * .35); }
+      ctx.rotate(-tilt); const face = ctx.createLinearGradient(-r, -r, r, r); face.addColorStop(0, "#fbf4ff"); face.addColorStop(1, "#b79af0"); ctx.fillStyle = face;
+      ctx.beginPath(); ctx.arc(0, 0, r, .62, Math.PI * 2 - .62); ctx.arc(r * .46, 0, r * .68, Math.PI * 2 - 1.02, 1.02, true); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    const mist = ctx.createLinearGradient(0, floor - .5 * s, 0, h); mist.addColorStop(0, "rgba(84,48,138,0)"); mist.addColorStop(.6, "rgba(84,48,138,.42)"); mist.addColorStop(1, "rgba(20,10,40,.6)"); ctx.fillStyle = mist; ctx.fillRect(0, floor - .5 * s, w, h);
+  } else {
+    const pit = ctx.createLinearGradient(0, 0, 0, h); pit.addColorStop(0, "#0d0303f5"); pit.addColorStop(.5, "#2a0704f2"); pit.addColorStop(.80, "#6b1a06ec"); pit.addColorStop(.88, "#3a0d05f0"); pit.addColorStop(1, "#160403f5"); ctx.fillStyle = pit; ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = "lighter";
+    // Tongues of the pit along the horizon, sparks that rise from it.
+    const horizon = floor - .28 * s, tall = .55 + .45 * rise(t, 400, 1000) + .8 * burst;
+    for (const [deep, count, high] of [[0, 15, 1.9], [1, 21, 1.2]] as const) for (let i = 0; i < count; i++) {
+      const wob = Math.sin(clock / (190 + 60 * rnd(i, deep)) + i * 2.4), x = (i + .5 + .5 * (rnd(i, 11 + deep) - .5)) / count * w, up = s * high * tall * (.45 + .55 * rnd(i, 13 + deep) + .16 * wob), wide = w / count * (.75 + .35 * rnd(i, 15)), lean = wob * wide * .35;
+      const heat = ctx.createLinearGradient(0, horizon, 0, horizon - up); heat.addColorStop(0, deep ? "rgba(255,120,24,.46)" : "rgba(190,44,8,.42)"); heat.addColorStop(1, "rgba(150,24,4,0)"); ctx.fillStyle = heat;
+      ctx.beginPath(); ctx.moveTo(x - wide, horizon); ctx.bezierCurveTo(x - wide * .75, horizon - up * .45, x + lean - wide * .1, horizon - up * .55, x + lean, horizon - up); ctx.bezierCurveTo(x + lean + wide * .15, horizon - up * .5, x + wide * .8, horizon - up * .4, x + wide, horizon); ctx.closePath(); ctx.fill();
+    }
+    for (let i = 0; i < (v.reduced ? 12 : 44); i++) { const u = (rnd(i, 4) + clock / (1500 + 1400 * rnd(i, 5))) % 1, x = rnd(i, 6) * w + Math.sin(u * 9 + i) * 8; ctx.fillStyle = `rgba(255,${120 + Math.round(90 * rnd(i, 8))},40,${.8 * (1 - u)})`; const r = 1 + 1.8 * rnd(i, 9); ctx.fillRect(x, floor - u * floor, r, r); }
+  }
+  ctx.restore();
+}
+/** Light over everything at the great blows, and the call with the name. */
+function ultiFront(ctx: CanvasRenderingContext2D, v: View, { plan, t }: UltiNow, y: number, size: number) {
+  const age = t - plan.last, tone = plan.faction === "garde" ? "255,236,176" : plan.faction === "schatten" ? "226,208,255" : "255,196,120";
+  if (!v.reduced && age >= 0 && age < 170) { ctx.fillStyle = `rgba(${tone},${.42 * (1 - age / 170) ** 1.4})`; ctx.fillRect(0, 0, v.w, v.h); }
+  if (t > 160 && t < 1500) { ctx.save(); ctx.globalAlpha = 1 - rise(t, 1280, 1500); callout(ctx, v, plan.name, v.w / 2, y, size, t - 160, plan.faction === "garde" ? [PAPER, GOLD_HI] : plan.faction === "schatten" ? [PAPER, AME_LO] : [PAPER, EMBER]); ctx.restore(); }
+}
+
+/** The faction's shield without 3D: in front of the forearms, turned a little towards us. */
+function drawShield(ctx: CanvasRenderingContext2D, v: View, me: Kombatant, x: number, y: number, hit: number) {
+  const { s } = v, faction = factionOf(me), tone = TONES[faction], jolt = hit < 220 ? 1 - hit / 220 : 0; ctx.save(); ctx.translate(v.X(x + me.face * (.5 - .1 * jolt)), v.Y(y + (me.crouch ? .56 : 1.1))); ctx.scale(me.face * s * .3, -s * .46); ctx.beginPath();
+  if (faction === "garde") { ctx.moveTo(-.9, .85); ctx.lineTo(0, 1); ctx.lineTo(.9, .85); ctx.lineTo(.95, 0); ctx.quadraticCurveTo(.7, -.7, 0, -1); ctx.quadraticCurveTo(-.7, -.7, -.95, 0); }
+  else if (faction === "schatten") { ctx.moveTo(.1, 1.1); ctx.quadraticCurveTo(1.7, 0, .1, -1.1); ctx.quadraticCurveTo(.75, 0, .1, 1.1); ctx.moveTo(-.1, 1.1); ctx.quadraticCurveTo(-1.7, 0, -.1, -1.1); ctx.quadraticCurveTo(-.75, 0, -.1, 1.1); ctx.moveTo(0, .75); ctx.lineTo(.5, 0); ctx.lineTo(0, -.75); ctx.lineTo(-.5, 0); }
+  else { ctx.moveTo(-1, 1.25); ctx.lineTo(-.55, .75); ctx.lineTo(0, .6); ctx.lineTo(.55, .75); ctx.lineTo(1, 1.25); ctx.lineTo(.95, 0); ctx.lineTo(.5, -.75); ctx.lineTo(0, -1); ctx.lineTo(-.6, -.7); ctx.lineTo(-.95, 0); }
+  ctx.closePath(); ctx.restore(); const [hi, lo] = tone.card; ctx.fillStyle = jolt > .5 ? PAPER : faction === "garde" ? lo : faction === "flammen" ? hi : "#4a3b66"; ctx.fill(); ctx.strokeStyle = tone.hi; ctx.lineWidth = Math.max(2, .05 * s); ctx.lineJoin = "round"; ctx.stroke();
+}
+
 // ---- frame ---------------------------------------------------------------------------------------
 
 interface HeldPose { seq: number; x: number; y: number; pose: Pose; overShoulder: boolean }
@@ -941,6 +1009,7 @@ export interface KombatPicture {
   s: number; ax: number; camX: number; floor: number;
   fighters: { me: Kombatant; x: number; y: number; /** Contact event whose pose is held. */ stop?: number; alpha: number }[];
   scene?: { id: FatalityId; age: number; winner: string; loser: string; x: number; face: 1 | -1 };
+  ulti?: UltiNow;
 }
 
 export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (picture: KombatPicture) => Map<string, V> | void) {
@@ -953,9 +1022,14 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     const b = prev.players?.[me.id], jump = !b || Math.abs(b.x - me.x) > 1.5;
     return { x: jump ? me.x : lerp(b.x, me.x, f.alpha), y: jump ? me.y : lerp(b.y, me.y, f.alpha) };
   };
+  const ulti = ultiNow(f, g);
+  /** Whoever the ulti moves right now; afterwards the rules take over again. */
+  const staged = (me: Kombatant) => ulti && (me.id === ulti.run.by ? me.act === ulti.run.act : me.stun === "ulti") ? me.id === ulti.run.by ? "by" as const : "on" as const : undefined;
   let held = holds.get(f.local);
   if (!held) { held = new Map(); holds.set(f.local, held); }
   const at = list.map(me => {
+    const role = staged(me);
+    if (role) { held.delete(me.id); const [z, y] = ultiPlace(ulti!.run.act, role, ulti!.t); return { x: ulti!.run.base + ulti!.run.face * z, y, pose: undefined, stop: undefined }; }
     const current = pos(me);
     const stop = g.phase === "fight" || g.phase === "ko" || g.phase === "finish" ? poseStop(s0.events, me.id, now, true) : undefined;
     if (!stop) { held.delete(me.id); return { ...current, pose: undefined, stop: undefined }; }
@@ -979,16 +1053,20 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   const hudBottom = top + 60, floorY = h - Math.max(22, Math.round(h * .07));
   const sMax = Math.max(26, Math.min(w / 9.6, (floorY - hudBottom - 8) / 2.5)), sMin = Math.min(sMax, Math.max(24, w / 16));
   const gap = at.length === 2 ? Math.abs(at[0].x - at[1].x) : 0;
-  const s = Math.max(sMin, Math.min(sMax, w * .6 / (gap + 2.2))), ax = w * .46;
+  const zoom = ulti && !f.reduced ? valueAt(ulti.plan.zoom, ulti.t) : 1;
+  const s = Math.max(sMin, Math.min(sMax, w * .6 / (gap + 2.2))) * zoom, ax = w * .46;
   const x0 = GK.arena.x0 - 1.1, x1 = GK.arena.x1 + 1.1, left = ax / s, right = (w - ax) / s;
-  const mid = at.reduce((sum, p) => sum + p.x, 0) / at.length;
+  const between = at.reduce((sum, p) => sum + p.x, 0) / at.length;
+  // An ulti keeps the camera where it began until the opponent flies.
+  const mid = ulti ? lerp(between, ulti.run.base + ulti.run.face * GK.ultiGap * .62, valueAt([[0, 0], [260, 1], [ulti.plan.last + 60, 1], [ulti.plan.last + 520, 0]], ulti.t)) : between;
   const camX = left + right >= x1 - x0 ? (left - right) / 2 : Math.max(x0 + left, Math.min(x1 - right, mid));
-  const room = (floorY - hudBottom - 8) / s, camY = Math.max(0, Math.max(...at.map(p => p.y)) + 2.05 - room);
+  const room = (floorY - hudBottom - 8) / s, camY = Math.max(0, Math.max(...at.map((p, i) => staged(list[i]) ? 0 : p.y)) + 2.05 - room);
   // Screen shake for heavy hits (not with reduced motion).
   let shake = 0;
   if (!f.reduced) for (const e of s0.events) {
     const cls = hitClassOf(e);
-    const age = now - e.at, amp = cls ? (cls === "heavy" ? 5 : 0) : e.kind === "bighit" ? 5 : e.kind === "throw" || e.kind === "ko" ? 7 : e.kind === "finished" ? 8 : 0;
+    const last = e.kind === "bighit", ours = isUlti(e.hit?.move as Act);
+    const age = (now - e.at) * (ours && last ? .55 : 1), amp = ours ? last ? 13 : 7 : cls ? (cls === "heavy" ? 5 : 0) : e.kind === "bighit" ? 5 : e.kind === "throw" || e.kind === "ko" ? 7 : e.kind === "finished" ? 8 : 0;
     if (amp && age >= 0 && age < 220) shake = Math.max(shake, amp * (1 - age / 220));
   }
   const shakeX = shake ? Math.sin(f.t / 18) * shake : 0, shakeY = shake ? Math.cos(f.t / 23) * shake * .6 : 0;
@@ -996,6 +1074,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   // The banners of the fighting factions hang over their side; until the pick those of the two open ones.
   const flags = list.map(me => me.faction);
   drawArena(ctx, v, camX, f.t, [flags[0] || "garde", flags[1] || "schatten"]);
+  if (ulti) ultiBack(ctx, v, ulti);
 
   // Fatality scene timing; reduced motion shows the end state at once.
   const winner = g.winner ? g.players[g.winner] : undefined, loser = g.loser ? g.players[g.loser] : undefined;
@@ -1015,9 +1094,10 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   list.forEach((me, i) => {
     const { x, y } = at[i], k = Math.max(.4, 1 - y / 4);
     if (scene?.def && me === loser && scene.age > LOSER_GONE[scene.def.id]) return;
+    const role = staged(me), gone = role && ulti!.plan[role].gone; if (gone && ulti!.t >= gone[0] && ulti!.t < gone[1]) return;
     ctx.fillStyle = "#0b061466"; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0) + 2, .5 * s * k, .1 * s * k, 0, 0, Math.PI * 2); ctx.fill();
     const player = s0.players.find(p => p.id === me.id);
-    if (player) { ctx.strokeStyle = playerColor(player.style); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0) + 2, .52 * s, .13 * s, 0, 0, Math.PI * 2); ctx.stroke(); }
+    if (player && !role) { ctx.strokeStyle = playerColor(player.style); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0) + 2, .52 * s, .13 * s, 0, 0, Math.PI * 2); ctx.stroke(); }
   });
 
   /** Things that belong to a fighter and lie over it; `sk` where its head, hands and shoulders are. */
@@ -1025,7 +1105,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     if ((me.act === "gMeteor" || (me.act === "fMeteor" && !world)) && t >= 700) crater(ctx, v, x + me.face * .6, .5, t - 700, true, 1 - ease((t - 1150) / 250));
     // Goldschild: a disc of light in the parry window.
     const parry = me.boost ? GK.boostParry : GK.parry;
-    if (me.act === "gSchild" && t >= parry[0] && t < parry[1]) {
+    if (!world && me.act === "gSchild" && t >= parry[0] && t < parry[1]) {
       ctx.strokeStyle = GOLD_HI; ctx.lineWidth = 4; ctx.fillStyle = "#ffd77744";
       ctx.beginPath(); ctx.ellipse(v.X(x + me.face * (sk.fh[0] + .08)), v.Y(y + sk.fh[1]), .16 * s, .42 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
@@ -1050,8 +1130,8 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   /** Special glow behind the body while a special move or the super runs. */
   const aura = (me: Kombatant, x: number, y: number, shoulder: V) => {
     const def = me.act ? MOVES[me.act] as Move : undefined;
-    if (!def?.special && me.act !== "breaker" && me.act !== "fatality") return;
-    const cx = v.X(x + me.face * shoulder[0]), cy = v.Y(y + shoulder[1] - .2), r = (me.act.endsWith("Super") || me.act.endsWith("Meteor") || me.boost ? 1.3 : .9) * s;
+    if (staged(me) || !def?.special && me.act !== "breaker" && me.act !== "fatality") return;
+    const cx = v.X(x + me.face * shoulder[0]), cy = v.Y(y + shoulder[1] - .2), r = (isUlti(me.act) || me.act.endsWith("Super") || me.act.endsWith("Meteor") || me.boost ? 1.3 : .9) * s;
     const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r), { lo } = toneOf(me);
     glow.addColorStop(0, lo + (me.boost ? "cc" : "66")); glow.addColorStop(1, `${lo}00`);
     ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
@@ -1062,8 +1142,8 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     list.forEach((me, i) => { if (!scene) aura(me, at[i].x, at[i].y, [0, 1.35]); });
     const heads = world({ frame: f, game: g, prev, s, ax: ax + shakeX, camX, floor: v.Y(0),
       fighters: list.map((me, i) => ({ me, x: at[i].x, y: at[i].y, stop: at[i].stop, alpha: scene ? 1 : alphaOf(me.act, now - me.actAt) })),
-      ...(scene?.def && winner && loser && { scene: { id: scene.def.id, age: scene.age, winner: winner.id, loser: loser.id, x: scene.at.x, face: scene.face } }) });
-    if (!scene) list.forEach((me, i) => { const low = me.crouch || me.stun === "down" || me.stun === "ko"; const head = heads?.get(me.id); attachments(me, at[i].x, at[i].y, { head: head ? [(head[0] - at[i].x) * me.face, head[1] - at[i].y] : [.08, low ? 1.15 : 1.62], fh: [.5, 1.3] }, now - me.actAt); });
+      ...(scene?.def && winner && loser && { scene: { id: scene.def.id, age: scene.age, winner: winner.id, loser: loser.id, x: scene.at.x, face: scene.face } }), ...(ulti && !scene && { ulti }) });
+    if (!scene) list.forEach((me, i) => { if (staged(me)) return; const low = me.crouch || me.stun === "down" || me.stun === "ko"; const head = heads?.get(me.id); attachments(me, at[i].x, at[i].y, { head: head ? [(head[0] - at[i].x) * me.face, head[1] - at[i].y] : [.08, low ? 1.15 : 1.62], fh: [.5, 1.3] }, now - me.actAt); });
   }
 
   // Fighters without 3D: the attacker is drawn on top.
@@ -1076,7 +1156,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     const drawn = at[i];
     const sk = skeleton(drawn.pose ? mix(drawn.pose, p, drawn.blend) : p);
     aura(me, x, y, sk.sh);
-    const alpha = alphaOf(me.act, t);
+    const role = staged(me), gone = role && ulti!.plan[role].gone, alpha = gone && ulti!.t >= gone[0] && ulti!.t < gone[1] ? 0 : alphaOf(me.act, t);
     if (scene && me === loser) {
       if (nailing) {
         const { age, face } = nailing, off = age >= NAIL.off, deep = nailDepth(age);
@@ -1111,7 +1191,8 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     drawFighter(ctx, v, x, y, me.face, sk, look, faction, now);
     if (now - me.hurtAt >= 0 && now - me.hurtAt < 110) { ctx.globalAlpha = .45 * alpha; drawFighter(ctx, v, x, y, me.face, sk, FLASH, faction, now); }
     ctx.globalAlpha = 1;
-    attachments(me, x, y, sk, t);
+    if (me.ground && !me.act && (me.guard || me.stun === "block")) drawShield(ctx, v, me, x, y, now - Math.max(-1e6, ...s0.events.filter(e => e.ids[0] === me.id && hitClassOf(e) === "block").map(e => e.at)));
+    if (!role) attachments(me, x, y, sk, t);
   }
 
   // Projectiles.
@@ -1121,7 +1202,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     const owner = g.players[shot.owner], from = owner ? lerp(prev.players[owner.id]?.x ?? owner.x, owner.x, f.alpha) + owner.face * .5 : x;
     drawShot(ctx, v, shot.kind, !!shot.boost, x, shot.y, Math.sign(shot.vx) || owner?.face || 1, f.reduced ? 0 : now, now - shot.born, from);
   }
-  drawHitSparks(ctx, s0.events, now, v.X, v.Y, s, f.reduced);
+  drawHitSparks(ctx, world ? s0.events.filter(e => !isUlti(e.hit?.move as Act)) : s0.events, now, v.X, v.Y, s, f.reduced, false);
   // Clashes and saved contacts from before the optional hit metadata.
   for (const e of s0.events) {
     if (hitClassOf(e)) continue;
@@ -1156,6 +1237,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   // The head held up stands where the call usually goes: it moves over the crater beside it.
   const cx = nailing ? Math.max(w * .24, Math.min(w * .76, v.X(nailing.at.x + nailing.face * .75))) : w / 2;
   const name = (id?: string) => id ? (id === f.viewer ? "Du" : (f.names[id] ?? "?").slice(0, 14)) : "";
+  if (ulti && !scene) ultiFront(ctx, v, ulti, cy, big * .9);
   switch (g.phase) {
     case "select": ctx.fillStyle = "#110b1d99"; ctx.fillRect(0, 0, w, h); break;
     case "vs": drawVs(ctx, v, f, list, top, age); break;
@@ -1167,7 +1249,8 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     }
     case "fight": {
       const back = [...s0.events].reverse().find(e => e.kind === "super" && e.text && now - e.at < 1100);
-      if (back) callout(ctx, v, "Comeback!", w / 2, cy, big * .8, now - back.at, [PAPER, EMBER]);
+      if (back && ulti) pill(ctx, "Comeback!", w / 2, cy + big, 14);
+      else if (back) callout(ctx, v, "Comeback!", w / 2, cy, big * .8, now - back.at, [PAPER, EMBER]);
       break;
     }
     case "ko": {

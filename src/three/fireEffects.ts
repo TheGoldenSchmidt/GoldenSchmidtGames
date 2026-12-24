@@ -52,7 +52,7 @@ varying vec2 vAt; varying vec4 vLook; varying float vHigh; uniform float uPush;
 void main() {
   vAt = position.xy; vLook = aLook;
   vec4 mv = viewMatrix * modelMatrix * vec4(aPlace.xyz, 1.);
-  vec2 way = (viewMatrix * vec4(aWay, 0.)).xy; float seen = length(way);
+  vec2 way = (viewMatrix * modelMatrix * vec4(aWay, 0.)).xy; float seen = length(way);
   vec2 up = seen > .001 ? way / seen : vec2(0., 1.);
   mv.xy += (vec2(up.y, -up.x) * position.x + up * position.y * mix(1., aLook.z, min(1., seen))) * aPlace.w;
   mv.z += aPlace.w * .3 + uPush;
@@ -89,7 +89,7 @@ export function puffs({ own, object, calm }: Pick<Stage, "own" | "object" | "cal
   for (const a of [spot, state, way]) a.setUsage(T.DynamicDrawUsage);
   shape.setAttribute("aPlace", spot); shape.setAttribute("aLook", state); shape.setAttribute("aWay", way);
   const uniforms = { uNoise: { value: own.keep(noiseTexture()) }, uRamp: { value: look.ramp.map(c => new T.Color(c)) }, uTip: { value: look.tip }, uOpacity: { value: look.opacity ?? 1 }, uCover: { value: look.cover ?? 1 }, uFlow: { value: 0 }, uPush: { value: look.push ?? 0 } };
-  const paint = own.keep(new T.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor }));
+  const paint = own.keep(new T.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, /* Seen in mirrored scenes too. */ side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor }));
   const mesh = new T.Mesh(shape, paint); mesh.frustumCulled = false; mesh.renderOrder = look.tip ? 3 : 2; object.add(mesh);
   const random = randomFrom(n * 31 + 7), seeds = list.map(random), p = new T.Vector3(), dir = new T.Vector3();
   return now => {

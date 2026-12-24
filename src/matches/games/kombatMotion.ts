@@ -1,6 +1,7 @@
-import { GK, MOVES, isRiser, isThrow, isWarp, type Act, type Kombatant, type KombatGame, type Move } from "../../../shared/matches/goldenKombat";
+import { GK, MOVES, isRiser, isThrow, isUlti, isWarp, type Act, type Kombatant, type KombatGame, type Move } from "../../../shared/matches/goldenKombat";
 import { clips as DATA } from "../../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
 import MILI from "../../figures/combatPilotMili.json";
+import { ultiPose, type UltiAct } from "./kombatUlti";
 
 /**
  * Which clip a Golden Kombat fighter shows at a moment, and how far it is: the web twin of the Unity KombatMotion.cs
@@ -18,11 +19,11 @@ const clipOf = (id: string) => CLIPS.get(id)!;
 /** One clip per contact; the rules own the hit windows and the recovery. */
 const STRIKES: Partial<Record<Act, readonly string[]>> = {
   gS1: ["punch"], gS2: ["cross"], gK3: ["kickFront"], gT1: ["kickFront"], gT2: ["kickHigh"], gS3: ["uppercut"], gFS: ["hammerFist"], gFS2: ["cross"], gFT: ["kickFront"], gBS: ["hook"],
-  gBT: ["roundhouseKick"], gDS: ["uppercut"], gDT: ["sweep"], gJS: ["airPunch"], gJT: ["jumpKick"], gSturz: ["uppercut"], gDive: ["goldDive"], gSuper: ["punch", "cross", "uppercut"], gMeteor: ["meteorHammer"],
+  gBT: ["roundhouseKick"], gDS: ["uppercut"], gDT: ["sweep"], gJS: ["airPunch"], gJT: ["jumpKick"], gSturz: ["uppercut"], gDive: ["goldDive"], gSuper: ["cross"], gMeteor: ["meteorHammer"],
   sS1: ["punch"], sS2: ["cross"], sS3: ["bodyCheck"], sK2: ["kickFront"], sS4: ["punch"], sK5: ["roundhouseKick"], sT1: ["kickFront"], sFS: ["cross"], sFT: ["kickHigh"], sBS: ["hook"], sBT: ["kickFront"], sBT2: ["roundhouseKick"],
-  sDS: ["uppercut"], sDT: ["kickLow"], sJS: ["airPunch"], sJT: ["jumpKick"], sSchritt: ["cross"], sRutsch: ["slideStart"], sSuper: ["punch", "cross", "hook", "kickHigh"], sPort: ["portKick"],
+  sDS: ["uppercut"], sDT: ["kickLow"], sJS: ["airPunch"], sJT: ["jumpKick"], sSchritt: ["cross"], sRutsch: ["slideStart"], sSuper: ["cross"], sPort: ["portKick"],
   fS1: ["punch"], fS2: ["cross"], fS3: ["uppercut"], fK2: ["kickFront"], fH3: ["hook"], fR4: ["roundhouseKick"], fT1: ["kickFront"], fFS: ["shoulder"], fFS2: ["hammerFist"], fFT: ["kickHigh"], fBS: ["hook"], fBT: ["roundhouseKick"],
-  fDS: ["uppercut"], fDT: ["sweep"], fJS: ["airPunch"], fJT: ["jumpKick"], fPuls: ["sunPulse"], fSprung: ["fireLeap"], fHaken: ["uppercut"], fDive: ["goldDive"], fSuper: ["punch", "hook", "roundhouseKick", "superPunch"], fMeteor: ["meteorHammer"]
+  fDS: ["uppercut"], fDT: ["sweep"], fJS: ["airPunch"], fJT: ["jumpKick"], fPuls: ["sunPulse"], fSprung: ["fireLeap"], fHaken: ["uppercut"], fDive: ["goldDive"], fSuper: ["cross"], fMeteor: ["meteorHammer"]
 };
 /** Shots with a clip of their own; the others throw. */
 const CASTS: Partial<Record<Act, string>> = { gBann: "goldBind", gStatue: "goldStatue", sKette: "chainHook", sFontaene: "shadowGeyser", fBall: "fireBall", fGift: "gasThrow" };
@@ -65,8 +66,8 @@ function bind(act: Exclude<Act, "">): Step[] {
     default: return [];
   }
 }
-/** Every action of the rules but the fatality, which has its own scene. */
-export const MOTIONS = Object.fromEntries(Object.keys(MOVES).filter(a => a !== "fatality").map(a => [a, bind(a as Exclude<Act, "">)])) as Partial<Record<Act, Step[]>>;
+/** Every action of the rules but those with a scene of their own: the fatality and the ultis (kombatUlti.ts). */
+export const MOTIONS = Object.fromEntries(Object.keys(MOVES).filter(a => a !== "fatality" && !isUlti(a as Act)).map(a => [a, bind(a as Exclude<Act, "">)])) as Partial<Record<Act, Step[]>>;
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x)), between = (a: number, b: number, u: number) => a + (b - a) * clamp(u);
 /** Phase of a step's clip `t` ms after the start of the action; `landed`: the blow connected. */
@@ -79,7 +80,7 @@ export function phaseOf(m: Step, t: number, linked: boolean, landed: boolean) {
 }
 
 /** What a fighter shows: a clip at a phase (0 … 1), or running freely without one. */
-export interface KombatPose { clip: string; phase: number; /** Which part of an attack it is, for the effects. */ step?: Step; /** ms the figure takes to get there from its last pose. */ blend: number; hidden?: boolean }
+export interface KombatPose { clip: string; phase: number; /** Which part of an attack it is, for the effects. */ step?: Step; /** ms the figure takes to get there from its last pose. */ blend: number; hidden?: boolean; /** Tells two parts of a scene apart that use the same clip. */ part?: string }
 /** Memory of a fighter between two frames. */
 export interface KombatMemory { act: Act; actAt: number; linked: boolean; stun: string; stunUntil: number; stunAt: number; ground: boolean; takeOff: number; hurtAt: number; thrown?: ClipInfo; face: number; gripped: boolean; wonAt: number }
 export const newMemory = (me: Kombatant): KombatMemory => ({ act: "", actAt: -1, linked: false, stun: "", stunUntil: 0, stunAt: me.hurtAt, ground: me.ground, takeOff: -1e6, hurtAt: me.hurtAt, face: me.face, gripped: false, wonAt: -1 });
@@ -116,6 +117,7 @@ export function kombatPose(me: Kombatant, foe: Kombatant | undefined, g: KombatG
   if (!won) m.wonAt = -1; else if (m.wonAt < 0) m.wonAt = now;
 
   const down = clipOf("knockdown"), pose = (clip: string, phase: number, blend = 60): KombatPose => ({ clip, phase: clamp(phase), blend });
+  const staged = (act: Act, role: "by" | "on", since: number): KombatPose => { const { cut, ...shown } = ultiPose(act as UltiAct, role, now - since, MOVES[act as UltiAct].ms); return { ...shown, part: `${act}:${since}:${cut}` }; };
   switch (me.stun) {
     // A throw ends flat on the back: the fall goes on where the back hits the ground.
     case "down": if (me.gassed) return pose("gassed", between(TIPPED, 1, 1 - (me.stunUntil - now) / GK.downMs)); return pose("knockdown", between(m.thrown ? down.ground! : 0, 1, 1 - (me.stunUntil - now) / GK.downMs));
@@ -128,9 +130,11 @@ export function kombatPose(me: Kombatant, foe: Kombatant | undefined, g: KombatG
       if (!block && (me.dazedUntil ?? 0) > now && now - me.hurtAt > 260) return { clip: "dizzy", phase: loop(now, "dizzy", LOOPS.dizzy), blend: 160 };
       return pose(block ? me.crouch ? "blockLowHit" : "blockHit" : length > 350 ? "hit" : "hitLight", (now - since) / length, 35);
     }
+    case "ulti": return foe && isUlti(foe.act) ? staged(foe.act, "on", foe.actAt) : pose("hit", STILL);
     case "dizzy": case "fatal": return { clip: "dizzy", phase: loop(now, "dizzy", LOOPS.dizzy), blend: 140 };
   }
   if (won) return pose("cheer", (now - m.wonAt) / clipOf("cheer").ms, 160);
+  if (isUlti(me.act)) return staged(me.act, "by", me.actAt);
   if (isThrow(me.act)) {
     // Reach, the whole throw while the grip lasts, then the follow-through. A miss pulls back.
     const c = throwOf(me.act), rest = (MOVES[me.act as "gThrow"] as Move).ms - GK.throwAt, held = foe?.stun === "held", s = MOTIONS[me.act]![0]; if (held) m.gripped = true;
