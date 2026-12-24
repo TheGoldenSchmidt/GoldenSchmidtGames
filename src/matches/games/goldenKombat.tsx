@@ -1141,7 +1141,7 @@ function MovePanel({ v2, faction, onClose }: { v2: boolean; faction: Faction; on
       <ul>{FATALITIES[faction].map(fat => <li key={fat.id}><b>{fat.name}</b><kbd>{fat.seq.map(d => DIR_NAMES[d]).join(" · ")} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : "mit mindestens drei Metern Abstand"}, nach FINISH IT!</span></li>)}</ul>
       <h4>Allgemein</h4>
       <ul>
-        {v2 && [...METER_LIST, ...STEP_LIST].map(row)}
+        {(v2 ? [...METER_LIST, ...STEP_LIST] : METER_LIST.slice(1)).map(row)}
         <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
         <li><b>Ausbrechen</b><kbd>Block tippen</kbd><span>während einer gegnerischen Kombo, kostet die halbe Leiste</span></li>
         <li><b>Wurf</b><kbd>Wurf</kbd><span>packt aus der Nähe, auch durch den Block</span></li>

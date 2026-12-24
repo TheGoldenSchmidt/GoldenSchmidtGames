@@ -204,7 +204,8 @@ namespace GSG.Kombat
                 }
                 // Out of the flow, so the plate never grows: what the super is ready with.
                 plate.state = Text(plate.root, "", 10, Palette.Gold);
-                plate.state.style.position = Position.Absolute; plate.state.style.bottom = 0;
+                plate.state.style.position = Position.Absolute; plate.state.style.bottom = -5; // Level with the meter, clear of the health bar.
+                plate.state.style.unityTextOutlineWidth = 1f; plate.state.style.unityTextOutlineColor = Plum;
                 if (right) plate.state.style.left = 4; else plate.state.style.right = 4;
                 plates[i] = plate;
                 if (i == 0)
@@ -404,8 +405,9 @@ namespace GSG.Kombat
             string faction = Own.Faction;
             moves = new VisualElement { name = "kombat-moves" };
             moves.AddToClassList("gsg-block");
-            moves.style.position = Position.Absolute; moves.style.left = Length.Percent(5); moves.style.right = Length.Percent(5);
-            moves.style.top = 64; moves.style.bottom = 10;
+            // Over the plates for the height the rows need, clear of the corner buttons like the plates.
+            moves.style.position = Position.Absolute; moves.style.left = 54; moves.style.right = 100;
+            moves.style.top = 6; moves.style.bottom = 8;
             moves.style.backgroundColor = Palette.Paper; Round(moves, 16); Border(moves, 3, Palette.Ink); moves.style.borderBottomWidth = 6;
             moves.style.paddingLeft = moves.style.paddingRight = 16; moves.style.paddingTop = 8; moves.style.paddingBottom = 8;
             moves.pickingMode = PickingMode.Position;
@@ -448,8 +450,9 @@ namespace GSG.Kombat
             {
                 foreach (var fat in KombatSim.Fatalities[faction]) Row(a, string.Join(" · ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
                     (fat.range == "nah" ? "nah dran" : "mit mindestens drei Metern Abstand") + ", nach FINISH IT!");
-                if (V2) foreach (var step in KombatSim.MeterUses.Concat(KombatSim.Steps)) Row(a, step.input, step.name, step.note);
-                Row(b, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
+                if (V2) foreach (var step in KombatSim.Steps) Row(a, step.input, step.name, step.note);
+                Row(a, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
+                foreach (var use in KombatSim.MeterUses.Skip(V2 ? 0 : 1)) Row(b, use.input, use.name, use.note);
                 Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
                 Row(b, "Wurf", "Wurf", "packt aus der Nähe, auch durch den Block");
                 Row(b, "Wurf", "Wurf lösen", "sofort tippen, wenn du gepackt wirst");
