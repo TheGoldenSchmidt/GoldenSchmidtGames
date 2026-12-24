@@ -1,4 +1,6 @@
-import { isPartyMode } from "../../shared/games";
+import { isPartyMode, RACE_KINDS } from "../../shared/games";
+import { RaceSettings } from "../components/RaceSettings";
+import type { RaceOptions } from "../../shared/race";
 import { useEffect, useMemo, useState } from "react";
 import { getGame } from "../../shared/games";
 import type { GameId, GuestProfile, RoomState } from "../../shared/types";
@@ -26,6 +28,7 @@ const unityMini = (id: string) => hasUnityMatch(id) && defaultLook(id)?.renderer
 /** Whether the room's game can bring a minigame drawn by Unity by default (fixed minigame or the draw pool). */
 export function lobbyCanBringUnity(room: RoomState) {
   const id = room.config.gameId;
+  if (RACE_KINDS[id]) return true;
   try {
     if (isMinigameMode(id)) {
       const options = minigameOptions(room.config.minigames), fixed = fixedMini(id, options);
@@ -91,6 +94,13 @@ export function RoomScreen({
   function configure(gameId: GameId, playerCount: number, durakCheatMode = room.config.durakCheatMode ?? false, party:PartyOptions|undefined=room.config.party, minigames:MinigameOptions|undefined=room.config.minigames, reihenLevel=room.config.reihenLevel, wegeFormat=room.config.wegeFormat, quizLength=room.config.quizLength, quizTopics=room.config.quizTopics) {
     setError("");
     socket.emit("room:configure", { gameId, playerCount, durakCheatMode, party, minigames, reihenLevel, wegeFormat, quizLength, quizTopics }, (response: { ok: boolean; error?: string }) => {
+      if (!response.ok) setError(response.error ?? "Einstellung konnte nicht gespeichert werden.");
+    });
+  }
+
+  function configureRace(race: Partial<RaceOptions>) {
+    setError("");
+    socket.emit("room:configure", { gameId: room.config.gameId, playerCount: room.config.playerCount, race }, (response: { ok: boolean; error?: string }) => {
       if (!response.ok) setError(response.error ?? "Einstellung konnte nicht gespeichert werden.");
     });
   }
@@ -196,6 +206,7 @@ export function RoomScreen({
               {QUIZ_LENGTHS.map(length => <option key={length} value={length}>{length} Fragen</option>)}
             </select>
           </label>}
+          {RACE_KINDS[room.config.gameId] && <RaceSettings kind={RACE_KINDS[room.config.gameId]!} value={room.config.race} disabled={!isHost} onChange={configureRace}/>}
         </div>
 
         {isMinigameMode(room.config.gameId)

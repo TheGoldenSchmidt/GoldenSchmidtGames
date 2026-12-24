@@ -14,6 +14,11 @@ namespace GSG.Racing
     public static class TrackGenerator
     {
         public const int Numbers = 10000, Tries = 60;
+        /// <summary>First number of each length: 0–2999 kurz, 3000–6999 mittel, 7000–9999 lang.</summary>
+        static readonly int[] From = { 0, 3000, 7000, Numbers };
+        public static RaceLength SizeOf(int number) => number < From[1] ? RaceLength.Short : number < From[2] ? RaceLength.Medium : RaceLength.Long;
+        /// <summary>Numbers of one length, the second one excluded; −1 = any length.</summary>
+        public static (int from, int to) Range(int size) => size < 0 ? (0, Numbers) : (From[size], From[size + 1]);
         const uint TrickyGame = 0x51F15E5Du, KartGame = 0x2C1B3C6Du;
 
         public struct Result
@@ -38,7 +43,7 @@ namespace GSG.Racing
         public static Result Kart(int number) => Make(true, number);
 
         static RaceTrack Plan(bool kart, int number, int attempt, out string wrong) =>
-            kart ? KartPlan(Dice(number, attempt, KartGame), out wrong) : TrickyPlan(Dice(number, attempt, TrickyGame), out wrong);
+            kart ? KartPlan(Dice(number, attempt, KartGame), SizeOf(number), out wrong) : TrickyPlan(Dice(number, attempt, TrickyGame), SizeOf(number), out wrong);
 
         /// <param name="drive">Ignore the table and drive every try; <paramref name="more"/> asks for further proof (table tool).</param>
         public static Result Make(bool kart, int number, bool drive = false, Func<RaceTrack, string> more = null)
@@ -53,14 +58,15 @@ namespace GSG.Racing
             {
                 result.tries = i + 1;
                 var t = Plan(kart, number, i, out wrong);
-                wrong ??= kart ? TrackCheck.Kart(t) : TrackCheck.Tricky(t, out _, 25f, 54f);
+                wrong ??= kart ? TrackCheck.Kart(t) : TrackCheck.Tricky(t, out _);
                 wrong ??= more?.Invoke(t);
                 if (wrong == null) { result.track = Sign(t, kart, number); return result; }
                 result.rejected.Add(wrong);
             }
             result.fallback = true;
             var made = kart ? RaceTracks.Kart : RaceTracks.Tricky;
-            result.track = Sign(made[number % made.Length](), kart, number);
+            int spare = Array.IndexOf(kart ? RaceTracks.KartSizes : RaceTracks.TrickySizes, SizeOf(number));
+            result.track = Sign(made[spare](), kart, number);
             return result;
         }
 
@@ -89,7 +95,7 @@ namespace GSG.Racing
         // ---- Tricky Tracks: a chain from start to finish -----------------------------------------
 
         /// <summary>One try: null and a reason when the pieces found no room.</summary>
-        static RaceTrack TrickyPlan(RaceRandom r, out string wrong)
+        static RaceTrack TrickyPlan(RaceRandom r, RaceLength size, out string wrong)
         {
             var b = new TrackBuilder(new Vector3(0f, 90f, 0f), 0f).Width(8f).Walls(true, true).Zone(RaceTracks.Plateau).Bridge(false)
                 .Straight(16f).Start(-8f).Straight(64f, -3f, 0f);
@@ -176,7 +182,7 @@ namespace GSG.Racing
 
             var deck = new List<Action<float>> { Jump, Glide, Loop, Roll, Over, Steep, Coast, Ice, Dirt, Waves, Cockpit };
             Shuffle(deck, r);
-            int parts = r.Range(4, 7), laid = 0;
+            int parts = size == RaceLength.Short ? r.Range(2, 4) : size == RaceLength.Medium ? r.Range(4, 7) : r.Range(8, 11), least = size == RaceLength.Short ? 2 : size == RaceLength.Medium ? 4 : 7, laid = 0;
             // The first gate counts from here on; afterwards one gate per part.
             for (int i = 0; i < deck.Count && laid < parts; i++)
             {
@@ -187,7 +193,7 @@ namespace GSG.Racing
                 laid++;
                 if (r.Value() < 0.3f) Try(Bend);
             }
-            wrong = laid < 4 ? "zu wenig Platz für die Bauteile" : null;
+            wrong = laid < least ? "zu wenig Platz für die Bauteile" : null;
             if (wrong != null) return null;
             bool end = Try(Bend); if (end) b.Checkpoint(-3f);
             bool leap = r.Value() < 0.6f;
@@ -199,18 +205,19 @@ namespace GSG.Racing
             });
             if (!end) { wrong = "kein Platz für das Ziel"; return null; }
             var t = b.Build("");
-            t.theme = r.Range(0, 3);
+            t.theme = r.Range(0, 3); t.size = size;
             return t;
         }
 
         // ---- Kart Adventure: a closed ring of corners --------------------------------------------
 
-        static RaceTrack KartPlan(RaceRandom r, out string wrong)
+        static RaceTrack KartPlan(RaceRandom r, RaceLength length, out string wrong)
         {
             var ring = new KartRing(); var points = new List<Vector3>();
             bool eight = r.Value() < 0.45f;
             int n = eight ? r.Range(9, 12) : r.Range(7, 11);
             float turn = r.Range(0f, MathF.PI * 2f), size = eight ? r.Range(180f, 225f) : r.Range(175f, 220f), tall = r.Range(2f, 7f), swing = r.Range(0f, 6.28f), mirror = r.Value() < 0.5f ? -1f : 1f;
+            if (length == RaceLength.Short) { size *= 0.8f; n = Math.Max(7, n - 2); } else if (length == RaceLength.Long) { size *= 1.14f; n = Math.Min(12, n + 1); }
             for (int i = 0; i < n; i++)
             {
                 float a = (i + r.Range(-0.24f, 0.24f)) / n * MathF.PI * 2f; Vector3 p;
@@ -276,10 +283,10 @@ namespace GSG.Racing
                 if (card >= 0) { ring.pieces[i] = deck[card]; deck.RemoveAt(card); laid++; }
                 else if (ring.Fits(i, KartPieces.Open(1f))) ring.pieces[i] = KartPieces.Open(S());
             }
-            if (laid < 4) { wrong = "zu wenig Platz für die Bauteile"; return null; }
-            var t = ring.Build("", out float error);
+            if (laid < (length == RaceLength.Short ? 3 : 4)) { wrong = "zu wenig Platz für die Bauteile"; return null; }
+            var t = ring.Build("", out float error, length);
             t.theme = r.Range(0, 3);
-            wrong = error > 1.5f ? $"Ring schließt nicht ({error:0.0} m)" : t.Length < 750f || t.Length > 1900f ? $"Länge {t.Length:0} m" : null;
+            wrong = error > 1.5f ? $"Ring schließt nicht ({error:0.0} m)" : t.Length < 750f || t.Length > 2200f ? $"Länge {t.Length:0} m" : null;
             return t;
         }
     }

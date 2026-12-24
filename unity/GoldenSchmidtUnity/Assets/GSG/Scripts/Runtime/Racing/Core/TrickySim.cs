@@ -196,6 +196,17 @@ namespace GSG.Racing
             events.Clear(); splits.Clear(); ghost.Clear();
         }
 
+        /// <summary>Online after a reload: on from the last checkpoint before <paramref name="way"/>, with the time that has passed.</summary>
+        public void Resume(float way, float passed)
+        {
+            steps = (int)(passed / Dt);
+            while (next < track.checkpoints.Count && track.checkpoints[next] <= track.start + way) { next++; splits.Add(passed); }
+            Respawn(); events.Clear();
+        }
+
+        /// <summary>Online: the phone hung for a moment, the clock did not.</summary>
+        public void Skip(int missed) { if (!finished) steps += missed; }
+
         /// <summary>Back to the last checkpoint with a rolling start.</summary>
         public void Respawn()
         {

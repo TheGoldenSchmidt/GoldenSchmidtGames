@@ -29,7 +29,7 @@ namespace GSG.Racing
             bool right = tv && split && kart.index == 1;
             if (right) corner.At(null, null, 24f, 18f); else if (tv) corner.At(24f, null, null, 18f); else corner.At(74f, 6f);
             place = RaceUi.Label(corner, "6", 58f * k, Palette.Paper, true, TextAnchor.LowerLeft, 3f);
-            var of = RaceUi.Label(corner, "/6", 22f * k, Palette.Paper, true, TextAnchor.LowerLeft, 2f); of.style.marginBottom = 9f * k;
+            var of = RaceUi.Label(corner, $"/{sim.karts.Length}", 22f * k, Palette.Paper, true, TextAnchor.LowerLeft, 2f); of.style.marginBottom = 9f * k;
             var status = RaceUi.Box(root); status.style.flexDirection = FlexDirection.Row;
             if (tv) status.At(null, 20f, 22f); else status.At(166f, 14f);
             lap = Chip(status); coins = Chip(status);

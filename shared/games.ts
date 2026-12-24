@@ -1,9 +1,13 @@
 import type { GameDefinition, GameId } from "./types";
+import type { RaceKind } from "./raceTracks";
 import { isMinigameMode, type MinigameMode } from "./minigameModes";
 
 export function isPartyMode(id: unknown): id is "party" | "roll-it-up" | MinigameMode {
   return id === "party" || id === "roll-it-up" || isMinigameMode(id);
 }
+
+/** Online-Rennen: Raumspiel → Fahrspiel im Unity-Build. */
+export const RACE_KINDS: Partial<Record<GameId, RaceKind>> = { kart: "kart", "tricky-tracks": "tricky" };
 
 export const GAMES: GameDefinition[] = [
   { id: "roll-it-up", name: "Roll It Up!", shortDescription: "Sammle sechs Utensilien in der Bauschale und erreiche den Jayspot.", minPlayers: 2, maxPlayers: 6, status: "ready" },
@@ -12,6 +16,8 @@ export const GAMES: GameDefinition[] = [
   { id: "goldenschmidt", name: "Schlag den GoldenSchmidt", shortDescription: "Zufällige Minispiele, einmalige Einsätze und ein Gesamtsieg.", minPlayers: 2, maxPlayers: 6, status: "ready" },
   { id: "schulterkampf", name: "Super Schulterkampf", shortDescription: "Plattformkampf mit drei Leben: Schaden sammeln, rausrempeln, als Letzter stehen.", minPlayers: 2, maxPlayers: 6, status: "ready" },
   { id: "golden-kombat", name: "Golden Kombat", shortDescription: "1 gegen 1 mit drei Fraktionen: Kombos, Spezialangriffe und zum Schluss die Fatality.", minPlayers: 2, maxPlayers: 2, status: "ready" },
+  { id: "kart", name: "Kart Adventure", shortDescription: "Party-Kart mit Drift, Items und Glück: einzeln oder als Grand Prix.", minPlayers: 2, maxPlayers: 6, status: "ready", onlineOnly: true },
+  { id: "tricky-tracks", name: "Tricky Tracks", shortDescription: "Alle starten gleichzeitig, wer die schnellste Linie fährt, gewinnt.", minPlayers: 2, maxPlayers: 6, status: "ready", onlineOnly: true },
   {
     id: "qwixx",
     name: "Qwixx",

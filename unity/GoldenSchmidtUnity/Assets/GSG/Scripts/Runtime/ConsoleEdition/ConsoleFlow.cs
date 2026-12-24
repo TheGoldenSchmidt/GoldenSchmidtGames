@@ -61,7 +61,9 @@ namespace GSG.ConsoleEdition
         public int BotSteps { get; private set; }
         public bool Frozen => Running && Screen != Page.Duel && Screen != Page.Result;
         public string Error { get; private set; }
-        public string Question => confirm == Request.Quit ? "Spiel beenden?" :
+        /// <summary>A Grand Prix runs: its races follow each other, single ones cannot be repeated.</summary>
+        public bool Cup => Racing && Tracks.Running;
+        public string Question => confirm == Request.Quit ? "Spiel beenden?" : Cup ? "Grand Prix beenden?" :
             (Racing ? "Rennen " : "Duell ") + (confirm == Request.Start ? "neu starten?" : "verlassen?");
         readonly int[] devices = { -1, -1 };
         readonly int[] disconnected = { -1, -1 };
@@ -98,6 +100,7 @@ namespace GSG.ConsoleEdition
 
         void Load(Request action)
         {
+            if (action == Request.Start && Racing) Tracks.Begin();
             if (action == Request.Games)
             {
                 devices[1] = -1;
@@ -108,6 +111,7 @@ namespace GSG.ConsoleEdition
             else if (action == Request.Figures) { rematch = null; changeFigures = true; }
             else if (action == Request.Tracks) same = true;
             else if (action == Request.Quit) { Pending = action; return; }
+            if (action != Request.Start && Racing) Tracks.End(dice.Next());
             Match = null;
             raceOn = raceDone = false;
             Array.Clear(Race, 0, 2);
@@ -215,6 +219,11 @@ namespace GSG.ConsoleEdition
 
         void Again()
         {
+            if (raceOn && Cup)
+            {
+                if (!Tracks.Plan.Last) Tracks.Next(); else { Tracks.End(dice.Next()); Tracks.Begin(); }
+                Load(Request.Start); return;
+            }
             // Tricky Tracks restarts within the running scene; everything else is built anew.
             if (raceOn && Target == "trickytracks") { raceDone = false; Array.Clear(Race, 0, 2); Race[0].restart = true; Show(Page.Duel); return; }
             if (!Racing && Match.players[0].faction != "" && Match.players[1].faction != "")
@@ -287,7 +296,7 @@ namespace GSG.ConsoleEdition
                 int now = Tracks.Number / unit % 10;
                 Tracks.Dial(Tracks.Number + ((now - delta + 10) % 10 - now) * unit);
             }
-            else if (key == Key.Square) Tracks.Dial(dice.Next(1, TrackGenerator.Numbers));
+            else if (key == Key.Square) Tracks.Roll(dice.Next());
             else Digit = -1;
         }
 
@@ -372,9 +381,15 @@ namespace GSG.ConsoleEdition
                     break;
                 case Page.Track:
                     if (Digit >= 0) { Dial(key, delta); break; }
-                    if (horizontal) delta = key == Key.Right ? 1 : -1;
-                    Move(Tracks.Count); Tracks.Select(Focus);
-                    if (key == Key.Square) { Focus = Tracks.Fixed; Tracks.Select(Focus); Tracks.Dial(dice.Next(1, TrackGenerator.Numbers)); }
+                    // Up and down change the length, R1 switches between single race and Grand Prix.
+                    if (delta != 0) Tracks.Want((Tracks.Size + 5 + delta) % 4 - 1, dice.Next());
+                    else if (key == Key.R1) Tracks.SetCup(!Tracks.Cup, Tracks.Races, dice.Next());
+                    else if (horizontal && Tracks.Cup) Tracks.SetCup(true, Tracks.Races == RaceCup.Sizes[0] ? RaceCup.Sizes[1] : RaceCup.Sizes[0], dice.Next());
+                    else if (horizontal) Tracks.Leaf(key == Key.Right ? 1 : -1);
+                    Focus = Tracks.Index;
+                    if (key == Key.Square && Tracks.Cup) Tracks.Redraw(dice.Next());
+                    else if (key == Key.Square) { Focus = Tracks.Fixed; Tracks.Select(Focus); Tracks.Roll(dice.Next()); }
+                    else if (key == Key.Triangle && Tracks.Cup) break;
                     else if (key == Key.Triangle) { Focus = Tracks.Fixed; Tracks.Select(Focus); Digit = Digits - 1; }
                     else if (back) { same = false; devices[1] = -1; Two = false; Show(Page.Games, Game); }
                     else if (ok && Target == "trickytracks") { Two = false; Load(Request.Start); }
@@ -391,10 +406,11 @@ namespace GSG.ConsoleEdition
                     if (back) Show(Page.Mode, 1);
                     break;
                 case Page.Pause:
-                    Move(Racing ? 5 : 4);
+                    bool single = Racing && !Cup;
+                    Move(single ? 5 : 4);
                     if (back || key == Key.Options || ok && Focus == 0) Show(Page.Duel);
                     else if (ok && Focus == 1) { HelpSide = Owner; Show(Page.Help); }
-                    else if (ok) Ask(Focus == 2 ? Request.Start : Racing && Focus == 3 ? Request.Tracks : Request.Games);
+                    else if (ok) Ask(Focus == 2 ? Cup ? Request.Tracks : Request.Start : single && Focus == 3 ? Request.Tracks : Request.Games);
                     break;
                 case Page.Help:
                     if (horizontal) HelpSide = 1 - HelpSide;

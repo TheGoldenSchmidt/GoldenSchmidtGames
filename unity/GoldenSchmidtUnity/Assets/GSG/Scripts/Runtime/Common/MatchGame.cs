@@ -86,7 +86,8 @@ namespace GSG
             {
                 // Unity's own HUD, controls, countdown, sounds and effects; the room computes and the app shows the result.
                 OnBegin();
-                StartCoroutine(OnlineCountdown(MatchBridge.Setup.startIn / 1000f));
+                if (WaitsForSignal) { phase = Phase.Countdown; hud.SetControlsVisible(false); }
+                else StartCoroutine(OnlineCountdown(MatchBridge.Setup.startIn / 1000f));
                 return;
             }
             ShowTitle();
@@ -147,6 +148,10 @@ namespace GSG
 
         protected virtual void OnPlay() { }
 
+        /// <summary>Online: the scene waits until everyone has loaded; <see cref="Signal"/> then starts the countdown.</summary>
+        protected virtual bool WaitsForSignal => false;
+        protected void Signal(float seconds) => StartCoroutine(OnlineCountdown(seconds));
+
         /// <summary>Online: the room's start signal (3-2-1 like the local games; late joiners start at once).</summary>
         IEnumerator OnlineCountdown(float seconds)
         {
@@ -184,10 +189,18 @@ namespace GSG
             Sfx.Play(place == 1 ? "fanfare" : "sting");
             if (place == 1 && focus) Fx.Confetti(focus.position + Vector3.up * 2f, 60);
             string heading = tied ? $"Geteilter {place}. Platz" : place == 1 ? "Du hast gewonnen!" : $"Platz {place}";
+            ShowResult(heading, order);
+        }
+
+        /// <summary>The result table with its buttons.</summary>
+        protected virtual void ShowResult(string heading, List<(Seat seat, string value)> order)
+        {
             panel = hud.Panel("Ergebnis", heading, ResultText,
                 new List<(string, Hud.Tone, System.Action)> { ("Nochmal spielen", Hud.Tone.Gold, Restart) });
             foreach (var (seat, value) in order) hud.AddRow(panel, seat.Color, seat.name, value);
         }
+
+        protected virtual string RestartLabel => "Neu starten";
 
         protected void Pause()
         {
@@ -204,7 +217,7 @@ namespace GSG
             var entries = new List<(string, Hud.Tone, System.Action)>
                 {
                     ("Weiter", Hud.Tone.Gold, Resume),
-                    ("Neu starten", Hud.Tone.Stone, Restart),
+                    (RestartLabel, Hud.Tone.Stone, Restart),
                     (Sfx.SfxOn ? "Geräusche aus" : "Geräusche an", Hud.Tone.Stone, () => { Sfx.SfxOn = !Sfx.SfxOn; Sfx.Instance.ApplyGain(); hud.Close(panel); BuildPause(); }),
                     (Sfx.MusicOn ? "Musik aus" : "Musik an", Hud.Tone.Stone, () => { Sfx.MusicOn = !Sfx.MusicOn; Sfx.Instance.ApplyGain(); hud.Close(panel); BuildPause(); })
                 };

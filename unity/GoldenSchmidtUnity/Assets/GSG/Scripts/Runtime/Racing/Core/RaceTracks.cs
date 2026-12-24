@@ -17,12 +17,14 @@ namespace GSG.Racing
         /// <summary>The worlds a track can stand in.</summary>
         public const int CanyonWorld = 0, NeonWorld = 1, FrostWorld = 2, IslandWorld = 0, SkyWorld = 1, MineWorld = 2;
 
-        public static readonly System.Func<RaceTrack>[] Tricky = { GoldenCanyon, NeonNight, FrostRidge };
+        public static readonly System.Func<RaceTrack>[] Tricky = { GoldenCanyon, NeonNight, FrostRidge, TitanRun };
         public static readonly System.Func<RaceTrack>[] Kart = { ForgeIsland, SkyYard, GoldMine };
-        public static readonly string[] TrickyNames = { "Goldene Schlucht", "Neonnacht", "Frostgrat" };
+        public static readonly string[] TrickyNames = { "Goldene Schlucht", "Neonnacht", "Frostgrat", "Titanenlauf" };
         public static readonly string[] KartNames = { "Goldschmiede-Eiland", "Himmelswerft", "Goldgräberstollen" };
+        /// <summary>Length of each track in the order above; known without building it.</summary>
+        public static readonly RaceLength[] TrickySizes = { RaceLength.Medium, RaceLength.Short, RaceLength.Medium, RaceLength.Long }, KartSizes = { RaceLength.Short, RaceLength.Medium, RaceLength.Long };
 
-        static RaceTrack In(this RaceTrack t, string id, int theme) { t.id = id; t.theme = theme; return t; }
+        static RaceTrack In(this RaceTrack t, string id, int theme, RaceLength size = RaceLength.Medium, int laps = 0) { t.id = id; t.theme = theme; t.size = size; if (laps > 0) t.laps = laps; return t; }
 
         /// <summary>Tricky Tracks: from the plateau down into the canyon, through a loop and a mine to the arena.</summary>
         public static RaceTrack GoldenCanyon() => new TrackBuilder(new Vector3(0f, 74f, 0f), 0f)
@@ -84,7 +86,7 @@ namespace GSG.Racing
             .Ramp(28f, 3f).Effect(Effect.SlowMotion).Gap(64f, 9f, -0.18f).Effect(Effect.SlowMotion, false)
             .Zone(Arena).Width(10.5f).Straight(118f, -9f, 0f).Finish(-10f)
             .Straight(110f)
-            .Build("Neonnacht").In("neonnacht", NeonWorld);
+            .Build("Neonnacht").In("neonnacht", NeonWorld, RaceLength.Short);
 
         /// <summary>
         /// Tricky Tracks: down from the frozen summit. Ice, a long ride without the engine and the crests at the
@@ -113,18 +115,54 @@ namespace GSG.Racing
             .Straight(110f)
             .Build("Frostgrat").In("frostgrat", FrostWorld);
 
-        static RaceTrack Ring(string name, string id, int theme, KartRing.Corner[] corners, params KartPiece[] pieces)
+        /// <summary>
+        /// Tricky Tracks: the long one. Two loops, a ride along the ceiling, the old mine, a stretch without the
+        /// engine and three jumps: whoever keeps the nerve for a whole minute is a titan.
+        /// </summary>
+        public static RaceTrack TitanRun() => new TrackBuilder(new Vector3(0f, 150f, 0f), 0f)
+            .Width(8f).Walls(true, true).Zone(Plateau).Bridge(false)
+            .Straight(16f).Start(-8f)
+            .Straight(70f, -4f, -0.08f).Boost(-30f)
+            .Zone(Canyon).Curve(62f, 88f, -5f, 12f, -0.04f).Straight(70f, -2f, 0f).Boost(-50f, true, 0f, 3.5f, 12f)
+            // First loop, then a hairpin.
+            .Zone(Scaffold).Bridge(true).Width(6.5f).Loop(16f, -19f).Straight(50f).Width(8f)
+            .Zone(Canyon).Bridge(false).Width(9f).Curve(-172f, 35f, 0f, 8f).Checkpoint(8f).Width(8f)
+            .Straight(68f).Boost(-50f)
+            .Zone(Scaffold).Bridge(true).Ramp(26f, 2.2f).Gap(50f, 6f, -0.17f).Width(9f).Straight(90f, -8f, 0f).Width(8f)
+            .Zone(Canyon).Bridge(false).Curve(118f, 46f, 0f, 9f).Checkpoint(6f)
+            // Without the engine down to the old mine.
+            .Straight(62f, -2f, -0.07f).Boost(-44f, true, 0f, 3.5f, 12f)
+            .Effect(Effect.EngineOff).Straight(38f, -3.8f, -0.11f).Curve(-66f, 92f, -12f, 10f, -0.11f).Curve(58f, 86f, -10f, 10f, -0.11f).Straight(44f, -4f, -0.05f).Effect(Effect.EngineOff, false)
+            .Straight(30f, -0.7f, 0f).Boost(-22f).Checkpoint(-4f)
+            .Zone(Tunnel).Surface(Ground.Dirt).Curve(-54f, 74f, -2f, 6f).Curve(66f, 62f, -2f, 6f).Curve(-44f, 70f, 0f, 5f).Straight(32f).Surface(Ground.Road)
+            .Zone(Canyon).Straight(20f).Curve(-128f, 42f, 0f, 9f).Checkpoint(6f)
+            // Along the ceiling.
+            .Straight(64f).Boost(-48f)
+            .Zone(Scaffold).Bridge(true).Width(7f).Effect(Effect.Magnet).Straight(10f).Roll(76f, 0.5f, 7f).Straight(34f).Curve(-30f, 135f).Straight(26f).Roll(76f, 0.5f, 7f).Straight(12f).Effect(Effect.Magnet, false)
+            .Width(8f).Straight(24f).Zone(Canyon).Bridge(false).Curve(-84f, 52f, 0f, 9f).Straight(30f).Checkpoint(-3f)
+            .Straight(20f).Waves(4, 1.5f, 27f).Straight(26f)
+            // Steep wall and the second loop in one go.
+            .Straight(52f).Boost(-38f).Zone(Scaffold).Bridge(true).Curve(142f, 60f, 0f, 62f).Straight(66f).Boost(-50f, true, 0f, 3.5f, 12f)
+            .Width(6.5f).Loop(15f, 18f).Straight(48f).Width(8f)
+            .Zone(Canyon).Bridge(false).Curve(-96f, 50f, 0f, 9f).Checkpoint(5f)
+            .Straight(76f).Boost(-60f, true, 0f, 3.5f, 12f)
+            .Zone(Scaffold).Bridge(true).Ramp(30f, 3f).Gap(68f, 9f, -0.19f)
+            .Zone(Arena).Bridge(false).Width(11f).Straight(120f, -10f, 0f).Finish(-10f)
+            .Straight(110f)
+            .Build("Titanenlauf").In("titanenlauf", CanyonWorld, RaceLength.Long);
+
+        static RaceTrack Ring(string name, string id, int theme, RaceLength size, int laps, KartRing.Corner[] corners, params KartPiece[] pieces)
         {
             var ring = new KartRing();
             ring.corners.AddRange(corners); ring.pieces.AddRange(pieces);
             string tight = "";
             for (int i = 0; i < pieces.Length; i++) if (!ring.Fits(i, pieces[i])) tight += $" Stück {i} braucht {pieces[i].need:0} m ({pieces[i].low:0} … {pieces[i].high:0} m hoch), Platz ist {ring.Room(i):0} m bei {ring.Climb(i):0} m Höhe.";
             if (tight != "") throw new System.InvalidOperationException(name + ":" + tight);
-            return ring.Build(name, out _).In(id, theme);
+            return ring.Build(name, out _).In(id, theme, size, laps);
         }
 
         /// <summary>Kart Adventure: the airship yard above the clouds. Almost everything here flies.</summary>
-        public static RaceTrack SkyYard() => Ring("Himmelswerft", "himmelswerft", SkyWorld, new KartRing.Corner[]
+        public static RaceTrack SkyYard() => Ring("Himmelswerft", "himmelswerft", SkyWorld, RaceLength.Medium, 2, new KartRing.Corner[]
         {
             new(0f, -104f, 20f, 34f), new(0f, 88f, 20f, 34f), new(-82f, 158f, 22f, 31f), new(-22f, 296f, 28f, 30f), new(176f, 258f, 40f, 34f),
             new(196f, 58f, 40f, 33f), new(92f, 22f, 39f, 25f), new(140f, -124f, 38f, 27f), new(-124f, -70f, 24f, 34f), new(-134f, -196f, 21f, 32f), new(-36f, -206f, 20f, 32f)
@@ -132,7 +170,7 @@ namespace GSG.Racing
             KartPieces.Start(), KartPieces.LuckRow(0), KartPieces.Roll(1f), KartPieces.Cannon(68f), KartPieces.Loop(-1f), KartPieces.Gold(-1f), KartPieces.Drums(12f), KartPieces.Glider(86f), KartPieces.Gold(1f), KartPieces.Open(-1f), KartPieces.Link());
 
         /// <summary>Kart Adventure: the gold diggers' pit. Belts, barrels and hammers never stop working.</summary>
-        public static RaceTrack GoldMine() => Ring("Goldgräberstollen", "goldgraeberstollen", MineWorld, new KartRing.Corner[]
+        public static RaceTrack GoldMine() => Ring("Goldgräberstollen", "goldgraeberstollen", MineWorld, RaceLength.Long, 3, new KartRing.Corner[]
         {
             new(0f, -100f, 17f, 34f), new(0f, 92f, 17f, 34f), new(74f, 166f, 14f, 32f), new(206f, 128f, 10f, 33f), new(202f, -20f, 6f, 32f), new(92f, -52f, 4f, 26f),
             new(-128f, -30f, 4f, 36f), new(-168f, 92f, 8f, 29f), new(-98f, 168f, 12f, 27f), new(-64f, 40f, 15f, 32f), new(-64f, -182f, 17f, 27f)
@@ -205,7 +243,7 @@ namespace GSG.Racing
             t.hammers.Add(new Hammer { s = at[5] + 26f, lat = -3.9f, half = 3.4f, period = 3.2f, phase = 0f });
             t.hammers.Add(new Hammer { s = at[5] + 26f, lat = 3.9f, half = 3.4f, period = 3.2f, phase = 0.5f });
             t.hammers.Add(new Hammer { s = at[6] + 6f, lat = 0f, half = 3.4f, period = 2.6f, phase = 0.25f });
-            return t.In("goldschmiede-eiland", IslandWorld);
+            return t.In("goldschmiede-eiland", IslandWorld, RaceLength.Short, 2);
         }
     }
 }

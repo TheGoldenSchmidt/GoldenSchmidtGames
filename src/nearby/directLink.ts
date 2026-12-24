@@ -25,9 +25,9 @@ export async function decode(text: string): Promise<Signal> {
   return s;
 }
 
-/** Messages on the unreliable live channel: steering, arena states and the "Unity · Host rechnet" relay. */
-const REALTIME_EVENTS = new Set(["party:arena", "party:unity-input", "party:unity-snap"]);
-const isRealtime = (p: { kind: string; event?: string }) => (p.kind === "call" && p.event === "party:control") || (p.kind === "event" && REALTIME_EVENTS.has(p.event ?? ""));
+/** Messages on the unreliable live channel: steering, arena states, the "Unity · Host rechnet" relay and driving reports of a race. */
+const REALTIME_EVENTS = new Set(["party:arena", "party:unity-input", "party:unity-snap", "race:state"]);
+const isRealtime = (p: { kind: string; event?: string }) => (p.kind === "call" && (p.event === "party:control" || p.event === "race:state")) || (p.kind === "event" && REALTIME_EVENTS.has(p.event ?? ""));
 
 export class DirectLink {
   private pc = new RTCPeerConnection({ iceServers: [] });

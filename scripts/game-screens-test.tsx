@@ -28,6 +28,9 @@ import { LocalSetupScreen } from "../src/screens/LocalSetupScreen";
 import { ReihenSpielGameScreen } from "../src/screens/ReihenSpielGameScreen";
 import { createWegeGame, finishWegeTactic, moveWegeFigure, nextWegeGame, placeWege, publicWege, type Piece, type WegeGame } from "../shared/fuenfWege";
 import { GameCardFace } from "../src/components/GameCardFace";
+import { RaceGameScreen } from "../src/screens/RaceGameScreen";
+import { RaceSettings } from "../src/components/RaceSettings";
+import { createRaceGame, endRace, goalRace, nextRace, publicRace, RACE_DEFAULTS, readyRace, tickRace, type RaceGame } from "../shared/race";
 import { QuizGameScreen, quizNumber } from "../src/screens/QuizGameScreen";
 import { answerQuiz, createQuizGame, nextQuiz, publicQuiz, reportQuiz, type QuizGame } from "../shared/quiz";
 import { QUIZ_CATEGORIES, type QuizQuestion } from "../shared/quizPack/types";
@@ -179,6 +182,26 @@ assert.doesNotMatch(localSetup,/Das Reihen Spiel/,"Das Reihen Spiel für ein Han
   assert.match(view(tie),/Hat gewählt/);assert.doesNotMatch(view(tie),/Ben.{0,40}Stein/);
   tie=chooseReihenRps(tie,"a","Papier");
   html=view(tie);assert.match(html,/Du gewinnst!/);assert.match(html,/Stichentscheid hast du Papier gewählt, Ben Stein/);assert.match(html,/Zurück zur Lobby/);
+}
+// Online-Rennen: Warten, Zwischenstand und Pokal. Ohne WebGL nennt die Tafel den Grund und zeigt die Wertung trotzdem.
+assert.doesNotMatch(localSetup,/Alle starten gleichzeitig/,"Rennen gegeneinander brauchen getrennte Handys");
+{
+  assert.match(renderToString(<GameCardFace game={getGame("kart")}/>).replaceAll("<!-- -->",""),/2–6 Spieler · Rennen/);
+  assert.match(renderToString(<GameCardFace game={getGame("tricky-tracks")}/>),/game-art--trickytracks/);
+  const settings=renderToString(<RaceSettings kind="tricky" value={{...RACE_DEFAULTS,races:3,pool:"fest",size:"lang"}} disabled={false} onChange={()=>undefined}/>).replaceAll("<!-- -->","");
+  assert.match(settings,/Grand Prix · 3 Rennen/);assert.match(settings,/nur eine feste Strecke/);assert.doesNotMatch(settings,/Bots/);
+  const all=new Set(players.slice(0,2).map(player=>player.id)),at=100_000;
+  const view=(game:RaceGame,id="a",now=at)=>{const raceRoom=structuredClone(room);raceRoom.hostId="a";raceRoom.config={gameId:"kart",playerCount:2};raceRoom.raceGame=publicRace(game,now);
+    return renderToString(<RaceGameScreen profile={{...profile,id}} initialRoom={raceRoom} onExit={exit} onLobby={exit}/>).replaceAll("<!-- -->","");};
+  let game=createRaceGame(players.slice(0,2),"kart",{...RACE_DEFAULTS,races:3,pool:"fest"},()=>.4,0);
+  let html=view(game);
+  assert.match(html,/Rennen 1 von 3/);assert.match(html,/Rennen beenden/);assert.match(html,/3D-Ansicht nicht zeigen/);assert.doesNotMatch(view(game,"b"),/Rennen beenden/);
+  game=tickRace(readyRace(readyRace(game,"a",0),"b",0),all,0);
+  game=goalRace(goalRace(game,"a",0,0,80,at),"b",0,1,81.5,at);game=tickRace(game,all,at);game=tickRace(game,all,game.endsAt);
+  html=view(game);
+  assert.match(html,/Nächstes Rennen/);assert.match(html,/Als Nächstes: /);assert.match(html,/1:20,00/);assert.match(html,/10<em>\+10/);assert.match(html,/nicht im Ziel/);assert.doesNotMatch(view(game,"b"),/Nächstes Rennen|Grand Prix beenden/);
+  game=endRace(nextRace(game,0,at),at);
+  assert.match(view(game),/Der Pokal gehört dir!/);assert.match(view(game,"b"),/Anna[^<]* gewinnt!/);assert.match(view(game,"b"),/Zurück zur Lobby/);
 }
 // Goldwissen: Annas Handy zeigt vor der Auflösung nur die Frage, danach Lösung, Quelle und Punkte. Eigene Testfragen, keine aus dem Paket.
 assert.doesNotMatch(localSetup,/Goldwissen/,"Goldwissen braucht getrennte Handys");

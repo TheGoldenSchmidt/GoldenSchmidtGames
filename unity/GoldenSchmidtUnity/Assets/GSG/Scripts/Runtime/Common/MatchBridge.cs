@@ -7,7 +7,9 @@ namespace GSG
 {
     [Serializable] public class OnlinePlayer { public string id, name, figure; public int slot; public bool bot; }
     /// <summary>`role` "host": this scene simulates for the room (pilot "Unity · Host rechnet"), otherwise it draws. `resume`: last report for a reloaded host. `pad`, `size`, `moveSide`, `opacity`: the phone's fight controls.</summary>
-    [Serializable] public class OnlineSetup { public string type, game, view, viewer, role, resume, pad, size, moveSide; public int opacity; public bool reduced, sound, duelV2; public int startIn; public OnlinePlayer[] players; }
+    [Serializable] public class OnlineSetup { public string type, game, view, viewer, role, resume, pad, size, moveSide; public int opacity; public bool reduced, sound, duelV2; public int startIn; public OnlinePlayer[] players;
+        /// <summary>Races: the track (index of the fixed ones, otherwise the random one with its number), the luck of this race, who drives the bots, and the times of those who are in the finish (0 = driving).</summary>
+        public int track, number, seed; public bool pilot; public float[] times; }
     [Serializable] class OnlineEnvelope { public string type; }
     [Serializable] class OnlineSnapTime { public double time; public bool done; }
     /// <summary>One event of the room (kind, short text, player ids) for sounds, toasts and effects.</summary>
@@ -32,6 +34,12 @@ namespace GSG
     public interface IOnlineInputs
     {
         void OnInputs(string json);
+    }
+
+    /// <summary>A race of the room: every phone drives itself (<c>race</c>, <c>race-go</c>, <c>race-pilot</c>).</summary>
+    public interface IOnlineRace
+    {
+        void OnRace(string type, string json);
     }
 
     public interface IOnlineMatch
@@ -64,6 +72,7 @@ namespace GSG
         public static OnlineSetup Setup { get; private set; }
         public static bool Online => Setup != null;
         static IOnlineMatch game;
+        static IOnlineRace race;
         static MatchBridge instance;
         string pending;
         static readonly OnlineInput lastInput = new();
@@ -100,7 +109,8 @@ namespace GSG
         /// <summary>Called from JavaScript with one JSON message.</summary>
         public void OnMessage(string json)
         {
-            switch (JsonUtility.FromJson<OnlineEnvelope>(json)?.type)
+            var type = JsonUtility.FromJson<OnlineEnvelope>(json)?.type;
+            switch (type)
             {
                 case "setup":
                     var setup = JsonUtility.FromJson<OnlineSetup>(json);
@@ -110,7 +120,7 @@ namespace GSG
                         return;
                     }
                     Setup = setup;
-                    game = null;
+                    game = null; race = null;
                     pending = null;
                     ResetBuffer();
                     Fx.Reduced = setup.reduced || AppLink.ReducedMotion;
@@ -120,6 +130,9 @@ namespace GSG
                     FightControls.Set(setup.pad, setup.size, setup.moveSide, setup.opacity);
                     Application.targetFrameRate = 60;
                     SceneManager.LoadScene(scene);
+                    break;
+                case "race": case "race-go": case "race-pilot":
+                    race?.OnRace(type, json);
                     break;
                 case "snap":
                     Buffer(json);
@@ -146,7 +159,7 @@ namespace GSG
                     (game as IOnlineHitView)?.OnHitView(JsonUtility.FromJson<OnlineHitView>(json));
                     break;
                 case "idle":
-                    game = null;
+                    game = null; race = null;
                     pending = null;
                     ResetBuffer();
                     Application.targetFrameRate = 4;
@@ -202,6 +215,13 @@ namespace GSG
             // From now on Unity's own HUD takes the touches; the app hides its controls.
             GSG_Post(JsonUtility.ToJson(new OnlinePlaying()));
             if (instance && instance.pending != null) { var json = instance.pending; instance.pending = null; match.OnSnapshot(json); }
+        }
+
+        /// <summary>A race is built and waits for the start.</summary>
+        public static void Register(IOnlineRace scene)
+        {
+            race = scene;
+            GSG_Post(JsonUtility.ToJson(new OnlinePlaying()));
         }
 
         /// <summary>

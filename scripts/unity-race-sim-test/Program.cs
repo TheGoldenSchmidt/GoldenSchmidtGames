@@ -36,7 +36,7 @@ if (args.Contains("trace")) { Trace(trickys.FirstOrDefault(t => args.Contains(t.
 // ---- Strecken ---------------------------------------------------------------------------------
 foreach (var t in trickys.Concat(karts))
 {
-    Check($"{t.name}: Länge", t.Length > 900f && t.Length < 3000f, $"{t.Length:0} m");
+    Check($"{t.name}: Länge", t.Length > 900f && t.Length < 4000f, $"{t.Length:0} m");
     Check($"{t.name}: keine Überschneidung", t.Collisions().Count == 0, string.Join(" ", t.Collisions().Select(c => $"{c.a:0}/{c.b:0}")));
     Check($"{t.name}: Achsen rechtwinklig", t.samples.All(o => MathF.Abs(Vector3.Dot(o.fwd, o.up)) < 0.01f && MathF.Abs(o.up.Length() - 1f) < 0.01f && MathF.Abs(Vector3.Dot(o.right, o.up)) < 0.01f));
     Check($"{t.name}: Kontrollpunkte auf Straße", t.checkpoints.Count >= 3 && t.checkpoints.All(c => t.At(c).ground != Ground.None));
@@ -53,6 +53,93 @@ foreach (var t in karts)
 {
     string wrong = TrackCheck.Kart(t);
     Check($"{t.name}: Prüfregeln", wrong == null, wrong ?? $"{t.laps} Runden, ohne Lenken {TrackCheck.Lazy(t):0} s, {string.Join(", ", t.Parts())}");
+}
+
+// ---- Auswahl, Grand Prix und die Fassung für den Online-Raum -----------------------------------
+foreach (bool kart in new[] { true, false })
+{
+    string game = kart ? "Kart" : "Tricky"; bool drawn = true, doubled = false; int made = RaceCup.FixedOf(kart);
+    foreach (int count in RaceCup.Sizes) for (int size = -1; size < 3; size++) for (uint seed = 1; seed < 200; seed++)
+    {
+        var plan = RaceCup.Draw(kart, count, size, seed);
+        drawn &= plan.stops.Count == count && (size < 0 || Enumerable.Range(0, count).All(i => (int)plan.Size(i) == size)) && Enumerable.Range(0, count).Any(i => !plan.Random(i));
+        doubled |= plan.stops.Distinct().Count() < count;
+    }
+    Check($"{game}: Grand Prix hat die gewünschte Anzahl und Länge, keine Strecke doppelt", drawn && !doubled);
+
+    var c = kart ? RaceChoice.Kart : RaceChoice.Tricky;
+    c.Select(1); c.Dial(5123); c.Want(2, 77);
+    Check($"{game}: Längenfilter zeigt nur lange Strecken", Enumerable.Range(0, c.Fixed).All(i => c.Shows(i) == (c.SizeOf(i) == RaceLength.Long)) && c.Shows(c.Index) && TrackGenerator.SizeOf(c.Number) == RaceLength.Long);
+    bool only = true; for (int i = 0; i < 9; i++) { c.Leaf(i % 2 == 0 ? 1 : -1); c.Roll(i * 7919); only &= c.Shows(c.Index) && TrackGenerator.SizeOf(c.Number) == RaceLength.Long; }
+    Check($"{game}: Blättern und Würfeln bleiben in der Länge", only);
+    c.Dial(12); Check($"{game}: eine getippte Nummer stellt den Filter um", c.Size == 0 && c.Number == 12);
+    c.Want(-1, 5); c.Select(1); c.SetCup(true, 3, 99); var shown = c.Plan.stops.ToArray(); c.Begin();
+    Check($"{game}: der gezeigte Grand Prix startet", c.Running && c.Plan.stops.SequenceEqual(shown) && c.Index == shown[0].index);
+    c.Next(); c.Next();
+    Check($"{game}: letztes Rennen", c.Plan.Last && c.Index == shown[2].index && (shown[2].index < made || c.Number == shown[2].number));
+    c.End(3); Check($"{game}: danach steht wieder die eigene Strecke da", !c.Running && c.Index == 1 && c.Number == 12);
+    c.SetCup(false, 3, 1); c.Select(0); c.Dial(1); c.Want(-1, 1);
+}
+{
+    var plan = RaceCup.Draw(true, 3, -1, 1); plan.Score(new[] { 2, 0, 1, 3, 4, 5 }); plan.Score(new[] { 0, 1, 2, 3, 4, 5 });
+    Check("Grand Prix: Punkte zählen je Rennen einmal", plan.total.SequenceEqual(new[] { 7, 5, 10, 3, 2, 1 }));
+    plan.Next(); plan.Score(new[] { 0, 1, 2, 3, 4, 5 });
+    Check("Grand Prix: Zwischenstand", plan.total.SequenceEqual(new[] { 17, 12, 15, 6, 4, 2 }) && plan.Order(6).SequenceEqual(new[] { 0, 2, 1, 3, 4, 5 }));
+
+    string root = AppContext.BaseDirectory; while (!File.Exists(Path.Combine(root, "shared", "raceTracks.ts"))) root = Path.GetDirectoryName(root);
+    string ts = File.ReadAllText(Path.Combine(root, "shared", "raceTracks.ts")), rules = File.ReadAllText(Path.Combine(root, "shared", "race.ts")); string[] words = { "kurz", "mittel", "lang" };
+    string List(string[] names, RaceLength[] sizes) => string.Join(",\n", names.Select((n, i) => $"    {{ name: \"{n}\", size: \"{words[(int)sizes[i]]}\" }}"));
+    Check("shared/raceTracks.ts nennt dieselben Strecken", ts.Contains($"  kart: [\n{List(RaceTracks.KartNames, RaceTracks.KartSizes)}\n  ],\n  tricky: [\n{List(RaceTracks.TrickyNames, RaceTracks.TrickySizes)}\n  ]"));
+    Check("shared/raceTracks.ts nennt dieselben Nummern", ts.Contains("{ " + string.Join(", ", words.Select((w, i) => { var (from, to) = TrackGenerator.Range(i); return $"{w}: [{from}, {to}]"; })) + " }"));
+    Check("shared/race.ts: Punkte und Meldungsgrößen", rules.Contains($"RACE_POINTS = [{string.Join(", ", RaceCup.Points)}]") && rules.Contains($"RACE_ROW = {RaceGuest.Fields}, RACE_EVENT = {KartSim.EventFields}"));
+}
+
+// ---- Online: drei Handys mit Verzögerung fahren dasselbe Kartrennen ------------------------------
+foreach (var t in karts)
+{
+    const int Phones = 3, Late = 12;
+    var sims = new KartSim[Phones]; var post = new List<(int due, int from, float clock, float[] rows, float[] events)>();
+    for (int p = 0; p < Phones; p++)
+    {
+        var order = new List<int> { p }; for (int i = 0; i < 6; i++) if (i != p) order.Add(i);
+        sims[p] = new KartSim(t, 6, 1, (uint)(500 + p)); sims[p].Join(order.ToArray(), Phones); sims[p].Lead(p == 0);
+        sims[p].karts[0].controller = -1; sims[p].running = true; // Der Testfahrer sitzt am eigenen Kart.
+    }
+    int[][] at = Enumerable.Range(0, Phones).Select(p => Enumerable.Range(0, 6).Select(room => room == p ? 0 : room < p ? room + 1 : room).ToArray()).ToArray();
+    int pilot = 0, taken = 0, hits = 0, far = 0, seen = 0; float worst = 0f; double sum = 0; bool fine = true;
+    for (int step = 0; step < 40000 && sims.Any(s => s.karts.Any(k => !k.finished)); step++)
+    {
+        // Nach 30 Sekunden übernimmt das zweite Handy die Bots.
+        if (step == 3000) { sims[0].Lead(false); sims[1].Lead(true); pilot = 1; }
+        for (int i = post.Count - 1; i >= 0; i--) if (post[i].due == step) { var m = post[i]; post.RemoveAt(i); for (int p = 0; p < Phones; p++) if (p != m.from) sims[p].Hear(m.rows, m.events, sims[p].Clock - m.clock); }
+        for (int p = 0; p < Phones; p++)
+        {
+            sims[p].Step(Array.Empty<RaceInput>());
+            foreach (var n in sims[p].news) { if (n.kind == KartEvent.Use && n.kart != 0) taken++; if (n.kind == KartEvent.Hit && n.kart == 0 && n.other > 0) hits++; }
+            sims[p].news.Clear();
+            if ((step + p * 2) % 7 != 0) continue;
+            var rows = new List<float>(); sims[p].Report(rows);
+            post.Add((step + Late, p, sims[p].Clock, rows.ToArray(), sims[p].wire.ToArray())); sims[p].wire.Clear();
+        }
+        if (step % 10 != 0 || step < 100 || (step > 2990 && step < 3100)) continue;
+        for (int room = 0; room < 6; room++)
+        {
+            int home = room < Phones ? room : pilot, away = (home + 1) % Phones; Kart here = sims[home].karts[at[home][room]], there = sims[away].karts[at[away][room]];
+            if (here.respawn > 0f || here.finished || there.respawn > 0f) continue;
+            float d = (here.body.pos - there.body.pos).Length(); fine &= float.IsFinite(d); worst = Math.Max(worst, d); sum += d; seen++; if (d > 4f) far++;
+        }
+    }
+    string places = string.Join(" | ", sims.Select((s, p) => string.Join(" ", at[p].Select(i => s.karts[i].place))));
+    Check($"{t.name} online: alle kommen auf allen Handys ins Ziel", fine && sims.All(s => s.karts.All(k => k.finished)));
+    Check($"{t.name} online: gleiche Plätze auf allen Handys", places.Split(" | ").Distinct().Count() == 1, places);
+    Check($"{t.name} online: Karts stehen überall fast gleich", sum / seen < 1.2 && far < seen * 0.03, $"im Mittel {sum / seen:0.00} m, über 4 m {far * 100f / seen:0.0} %, höchstens {worst:0} m");
+    Check($"{t.name} online: Items wirken auf andere Handys", taken > 0 && hits > 0, $"{taken} gesehen, {hits} Treffer");
+}
+
+foreach (var (game, tracks, sizes, names) in new[] { ("Tricky", trickys, RaceTracks.TrickySizes, RaceTracks.TrickyNames), ("Kart", karts, RaceTracks.KartSizes, RaceTracks.KartNames) })
+{
+    Check($"{game}: Länge und Name stehen auch in den Listen", tracks.Select(t => t.size).SequenceEqual(sizes) && tracks.Select(t => t.name).SequenceEqual(names));
+    Check($"{game}: kurze, mittlere und lange Strecke vorhanden", sizes.Distinct().Count() == 3, string.Join(", ", tracks.Select(t => $"{t.name} {t.size}")));
 }
 
 // ---- Bauteile ---------------------------------------------------------------------------------
@@ -137,14 +224,14 @@ foreach (var t in trickys)
         int number = (i / 2) * 83 + 7;
         if (i % 2 == 0)
         {
-            var r = tricky[i / 2] = TrackGenerator.Tricky(number); string wrong = TrackCheck.Tricky(r.track, out _);
+            var r = tricky[i / 2] = TrackGenerator.Tricky(number); string wrong = TrackCheck.Tricky(r.track, out _, 0.1f);
             if (wrong != null) bad.Add($"Tricky {number}: {wrong}");
             wrong = More(r.track, number);
             if (wrong != null) bad.Add($"Tricky {number}: {wrong}");
         }
         else
         {
-            var r = kart[i / 2] = TrackGenerator.Kart(number); string wrong = TrackCheck.Kart(r.track);
+            var r = kart[i / 2] = TrackGenerator.Kart(number); string wrong = TrackCheck.Kart(r.track, slack: 0.1f);
             if (wrong != null) bad.Add($"Kart {number}: {wrong}");
             wrong = More(r.track, number);
             if (wrong != null) bad.Add($"Kart {number}: {wrong}");
@@ -157,7 +244,8 @@ foreach (var t in trickys)
     Check("Zufall: ohne Tabelle fährt der Generator selbst und kommt zum selben Ergebnis", Enumerable.Range(0, 6).All(i => Same(TrackGenerator.Make(i % 2 == 1, 7 + i * 83, true, t => More(t, 7 + i * 83)).track, (i % 2 == 1 ? kart : tricky)[i].track)));
     Check("Zufall: nie auf eine feste Strecke zurückgefallen", !tricky.Concat(kart).Any(r => r.fallback), $"Versuche höchstens {tricky.Max(r => r.tries)} und {kart.Max(r => r.tries)}");
     Check("Zufall: jedes Bauteil kommt vor", tricky.SelectMany(r => r.track.Parts()).ToHashSet().SetEquals(TrackKit.Tricky.Select(p => p.part)) && kart.SelectMany(r => r.track.Parts()).ToHashSet().SetEquals(TrackKit.Kart.Select(p => p.part)));
-    Check("Zufall: jede Strecke mit mehreren Bauteilen", tricky.Min(r => r.track.Parts().Count) >= 5 && kart.Min(r => r.track.Parts().Count) >= 4);
+    Check("Zufall: jede Strecke mit mehreren Bauteilen", tricky.Concat(kart).All(r => r.track.Parts().Count >= (r.track.size == RaceLength.Short ? 3 : 4)));
+    Check("Zufall: die Nummer legt die Länge fest", Enumerable.Range(0, count).All(i => tricky[i].track.size == TrackGenerator.SizeOf(i * 83 + 7) && kart[i].track.size == TrackGenerator.SizeOf(i * 83 + 7)) && Enumerable.Range(0, 3).All(s => { var (from, to) = TrackGenerator.Range(s); return (int)TrackGenerator.SizeOf(from) == s && (int)TrackGenerator.SizeOf(to - 1) == s; }));
     Check("Zufall: alle drei Welten", tricky.Select(r => r.track.theme).Distinct().Count() == 3 && kart.Select(r => r.track.theme).Distinct().Count() == 3);
     Check("Zufall: verschiedene Strecken", tricky.Select(r => r.track.Length).Distinct().Count() > count * 0.95f && kart.Select(r => r.track.Length).Distinct().Count() > count * 0.95f);
     static bool Same(RaceTrack a, RaceTrack b) => a.name == b.name && a.Count == b.Count && a.samples.Zip(b.samples, (x, y) => x.pos == y.pos && x.ground == y.ground).All(x => x);
@@ -363,14 +451,14 @@ void Trace(RaceTrack track)
 static void Mass(int count)
 {
     foreach (bool kart in new[] { false, true })
-    {
-        var all = new TrackGenerator.Result[count]; var time = new double[count];
-        Parallel.For(0, count, i => { var w = System.Diagnostics.Stopwatch.StartNew(); all[i] = TrackGenerator.Make(kart, i, true); time[i] = w.Elapsed.TotalMilliseconds; });
-        Console.WriteLine($"{(kart ? "Kart" : "Tricky")}: {count} Nummern, Rückfall {all.Count(r => r.fallback)}, Versuche Ø {all.Average(r => r.tries):0.0} max {all.Max(r => r.tries)}, Dauer Ø {time.Average():0} ms max {time.Max():0} ms, Länge {all.Min(r => r.track.Length):0}–{all.Max(r => r.track.Length):0} m");
-        Console.WriteLine("  verworfen: " + string.Join(", ", all.SelectMany(r => r.rejected).GroupBy(w => System.Text.RegularExpressions.Regex.Replace(w, "[0-9.,/()]+", "#")).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}")));
-        foreach (string w in all.SelectMany(r => r.rejected).Where(w => w.Contains("Bots") || w.Contains("Ring") || w.Contains("Testfahrer") || w.Contains("Kontrollpunkt")).Take(12)) Console.WriteLine("    " + w);
-        Console.WriteLine("  Bauteile: " + string.Join(", ", all.SelectMany(r => r.track.Parts()).GroupBy(p => p).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count() * 100 / count}%")) + $"; je Strecke {all.Min(r => r.track.Parts().Count)}–{all.Max(r => r.track.Parts().Count)}");
-    }
+        for (int size = 0; size < 3; size++)
+        {
+            var all = new TrackGenerator.Result[count]; var time = new double[count]; int from = TrackGenerator.Range(size).from;
+            Parallel.For(0, count, i => { var w = System.Diagnostics.Stopwatch.StartNew(); all[i] = TrackGenerator.Make(kart, from + i, true); time[i] = w.Elapsed.TotalMilliseconds; });
+            Console.WriteLine($"{(kart ? "Kart" : "Tricky")} {(RaceLength)size}: {count} Nummern, Rückfall {all.Count(r => r.fallback)}, Versuche Ø {all.Average(r => r.tries):0.0} max {all.Max(r => r.tries)}, Dauer Ø {time.Average():0} ms max {time.Max():0} ms, Länge {all.Min(r => r.track.Length):0}–{all.Max(r => r.track.Length):0} m, Runden {string.Join("/", all.Select(r => r.track.laps).Distinct().OrderBy(n => n))}");
+            Console.WriteLine("  verworfen: " + string.Join(", ", all.SelectMany(r => r.rejected).GroupBy(w => System.Text.RegularExpressions.Regex.Replace(w, "[0-9.,/()]+", "#")).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}").Take(8)));
+            Console.WriteLine("  Bauteile: " + string.Join(", ", all.SelectMany(r => r.track.Parts()).GroupBy(p => p).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count() * 100 / count}%")) + $"; je Strecke {all.Min(r => r.track.Parts().Count)}–{all.Max(r => r.track.Parts().Count)}");
+        }
 }
 
 // Wie die Bots durch jede Strecke kommen: Stürze, Dreher und Ereignisse der Bauteile.
