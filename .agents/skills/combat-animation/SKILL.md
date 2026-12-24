@@ -12,7 +12,7 @@ description: Kampfanimationen für Kit- und Max-Skelett erstellen, überarbeiten
 ## Grenzen
 
 - Kampfregeln, Steuerung, Netzwerk, `shared/matches/`, Move-Tabellen, Trefferfenster, `FightMotion.json` und Unity-Kampfcode gehören der Kampfsystem-Arbeit. Trefferfenster nur lesen; Abweichungen in den Integrationshinweisen melden.
-- `combat.kit.glb` und `combat.max.glb` bleiben bis zur Freigabe unverändert; sie sind der Vergleich *Bisher*. Neue Fassungen liegen als Lab-Pakete in `public/models/lab/`, außerhalb des PWA-Vorabspeichers.
+- `combat.kit.glb` und `combat.max.glb` bleiben bis zur Freigabe unverändert; sie sind die Fassung *Vorher*. Neue Fassungen liegen als Lab-Pakete in `public/models/lab/`, außerhalb des PWA-Vorabspeichers.
 - Integration ins Spiel (Web und Unity) erst nach ausdrücklicher visueller Freigabe durch TheGoldenSchmidt, abgestimmt mit der Kampfsystem-Arbeit.
 - Clip-Kennungen nicht umbenennen. Keine neuen Abhängigkeiten, kein Motion Capture ohne Absprache.
 
@@ -24,8 +24,8 @@ description: Kampfanimationen für Kit- und Max-Skelett erstellen, überarbeiten
 | `scripts/assets/combat-pilot-timeline.mjs` | Schlüssel auf 1/30 s, Easing (`strike`, `snap`, `brake`, `settle` …), Verzögerung `lag` je Kanal |
 | `scripts/assets/combat-pilot-poses.mjs`, `combat-pilot2-poses.mjs` bis `combat-pilot6-poses.mjs` | Posen, Übergangsposen, Katalogeinträge, Kombos und Folgen je Stufe; neue Clips in der `GUARD` der Stufe 5 |
 | `scripts/assets/build-combat-pilot.mjs` | Generator je Stufe: GLBs und `src/figures/combatPilot*.json` (generiert, nie von Hand ändern) |
-| `src/three/combatPilot.ts`, `src/three/bodyContact.ts`, `src/screens/CombatPilotView.tsx` | Vorschau, Kombo-Ablauf, Körpermodell, Abstand und Rückstoß |
-| `scripts/combat-pilot-test.ts`, `scripts/combat-pilot2-test.ts` bis `scripts/combat-pilot6-test.ts` | Prüfung je Stufe, läuft in `npm run test:rules` |
+| `src/figures/pilotThemes.ts`, `src/screens/CombatPilotView.tsx`, `src/three/combatPilot.ts`, `src/three/bodyContact.ts` | Themen und Fassungen der Vorschau, Ansicht, Kombo-Ablauf, Körpermodell, Abstand und Rückstoß |
+| `scripts/combat-pilot-test.ts`, `scripts/combat-pilot2-test.ts` bis `scripts/combat-pilot6-test.ts` | Prüfung je Stufe, dazu `scripts/pilot-themes-test.ts` für Themen und Fassungen; laufen in `npm run test:rules` |
 | `scripts/assets/render-combat-sheets.mjs` | Kontaktbögen für die Sichtprüfung |
 
 ## Ablauf je Änderung
@@ -73,4 +73,4 @@ Der Nutzer bewertet 1–5. Freigabe in der Regel ab 4 bei Kraft, Lesbarkeit und 
 
 ## Abnahme
 
-Vorschau: Schatztruhe → Figurengalerie → Figur → Animationen → Kampf-Pilot öffnen → Stufe. Der Nutzer bewertet je Clip 1–5 und schickt die kopierte Tabelle. Jede Note bis 3 mit einem Kontaktbogen vorher/nachher beantworten. Übergabe nach AGENTS.md; Bilder, die der Nutzer sehen soll, als Datei mitschicken.
+Vorschau: Schatztruhe → Figurengalerie → Figur → Animationen → Kampf-Pilot öffnen → Thema. Neue Clips dafür in `src/figures/pilotThemes.ts` einordnen, eine wartende Stufe mit `waiting: true`. Der Nutzer bewertet je Clip 1–5 und schickt die kopierte Tabelle. Jede Note bis 3 mit einem Kontaktbogen vorher/nachher beantworten. Übergabe nach AGENTS.md; Bilder, die der Nutzer sehen soll, als Datei mitschicken.

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { loginTestOwner } from "./account-session";
 
 test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Animationen und Rückkehr", async ({ page }, info) => {
@@ -356,415 +356,352 @@ test("Kampfanimationen laden erst bei Auswahl und bleiben beim Wechsel des Skele
   expect(errors).toEqual([]);
 });
 
-test("Kampf-Pilot: neue Clips laden erst beim Öffnen, vergleichen Alt und Neu auf beiden Skeletten und zeigen Kombos", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "Nur Smartphone");
-  const requests: string[] = [], errors: string[] = [];
+/** Opens the pilot from the gallery's first figure (MC Goldie); collects page errors, bindings that find no bone, and the fight packs loaded. */
+async function openPilot(page: Page) {
+  const errors: string[] = [], packs: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
-  page.on("request", r => { if (/\/models\/(lab\/)?combat/.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
+  page.on("request", r => {
+    const file = new URL(r.url()).pathname.split("/").pop()!.replace(/-[\w-]{8}\.glb$/, ".glb");
+    if (/^(combat|fight_anims|max_fight).*\.glb$|(\.fight|forge|kroesus)\.glb$/.test(file)) packs.push(file);
+  });
   await loginTestOwner(page.request);
   await page.goto("/");
-  await page.getByRole("button", { name: "Figurengalerie öffnen" }).tap();
-  await expect(page.getByRole("img", { name: /^3D-Ansicht/ })).toHaveAttribute("data-webgl", "ready");
-  expect(requests).toEqual([]);
-
-  await page.getByRole("button", { name: /^Kampf-Pilot öffnen/ }).tap();
+  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
+  const stage = page.getByRole("img", { name: /^3D-Ansicht/ }), pilot = page.locator(".combat-pilot"), slider = page.getByRole("slider", { name: "Zeitpunkt in Bildern" });
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true }).tap();
+  const group = (name: string) => page.getByRole("group", { name, exact: true });
+  /** Picks a theme and one of its animations; the tab stays „Auswahl“. */
+  const choose = async (theme: string, name: string) => {
+    await tab("Auswahl");
+    await group("Thema").getByRole("button", { name: theme, exact: true }).tap();
+    await page.locator(".combat-pilot__clip").filter({ hasText: new RegExp(`^${name}`) }).first().tap();
+  };
+  const figure = async (name: string) => { await tab("Figur"); await page.locator(".combat-pilot__figures").getByRole("button", { name, exact: true }).tap(); };
+  const at = async (frame: number) => { await slider.fill(`${frame}`); await expect(slider).toHaveValue(`${frame}`); };
+  await button("Figurengalerie öffnen").tap();
+  await expect(stage).toHaveAttribute("data-webgl", "ready");
+  expect(packs).toEqual([]);
+  await button(/^Kampf-Pilot öffnen/).tap();
   await expect(page.getByRole("heading", { name: "Kampf-Pilot", exact: true })).toBeVisible();
-  const stage = page.getByRole("img", { name: /^3D-Ansicht/ }), tile = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
-  // Old and new version of the same clip on the same figure, one pane each; portrait stacks the panes.
-  await expect(stage).toHaveAttribute("data-figures", /^(\S+):punch \1:neu:punch$/);
-  await expect(stage).toHaveAttribute("data-layout", "rows");
-  await expect(page.locator(".combat-pilot__clip")).toHaveCount(23);
-  await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(1);
+  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:spiel:goldCoin rig_jonas:ziel");
+  return { errors, packs, button, stage, pilot, slider, tab, group, choose, figure, at, clips: page.locator(".combat-pilot__clip"), contacts: page.locator(".combat-pilot__ticks li[data-kind=contact]"), phase: page.locator(".combat-pilot__phase") };
+}
 
-  await tile("Haken").tap();
-  await page.getByRole("button", { name: "Bisher", exact: true }).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:hook$/);
-  await page.getByRole("button", { name: "Neu", exact: true }).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:hook$/);
+test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern mit den Pfeilen und nur das Paket des Spiels", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const { errors, packs, button, stage, pilot, tab, group, clips, choose, phase, at } = await openPilot(page);
+  // The figure's fight clips as the games play them, and nothing older.
+  expect(new Set(packs)).toEqual(new Set(["fight_anims.glb", "mc_goldie.fight.glb"]));
+  // Themes, tabs, stage and timeline are on the screen without scrolling.
+  const themes = group("Thema").getByRole("button");
+  await expect(themes).toHaveText(["Garde", "Schatten", "Schläge", "Tritte", "Luft", "Kombos", "Würfe", "Bewegung", "Abwehr", "Treffer"]);
+  for (const part of [...await themes.all(), ...await page.getByRole("tab").all(), stage, page.getByRole("slider"), clips.first()]) await expect(part).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("pilot-themen.png") });
+  // Every special attack of a faction stands together in its theme.
+  await expect(clips).toHaveText([/^Goldtaler/, /^Goldbann/, /^Goldschild/, /^Kronensturz/, /^Goldsturz/, /^Goldstatue/, /^Meteorhammer/, /^Nägel mit Köpfen/, /^Sieger/, /^Verlierer/]);
+  await themes.filter({ hasText: "Schatten" }).tap();
+  await expect(clips).toHaveText([/^Schattenklinge/, /^Schattenkette/, /^Schattenschritt/, /^Schattensprung/, /^Sichelrutsch/, /^Schattenfontäne/]);
+  // Looking into a theme does not change the stage; every animation is offered exactly once.
+  await expect(pilot).toHaveAttribute("data-item", "goldCoin");
+  const names: string[] = [];
+  for (const theme of await themes.all()) { await theme.tap(); await expect(theme).toHaveAttribute("aria-pressed", "true"); names.push(...await clips.allTextContents()); }
+  expect(names.length).toBe(80); expect(new Set(names).size).toBe(80);
 
-  // A clip without predecessor: comparison off, scrubbing to the contact frame names the phase.
-  await tile("Rundtritt").tap();
-  await expect(page.getByRole("button", { name: "Bisher", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Pause" }).tap();
-  await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("9");
-  await expect(page.locator(".combat-pilot__phase")).toHaveText("Kontakt");
-  await page.getByRole("button", { name: "Ein Bild zurück" }).tap();
-  await expect(page.locator(".combat-pilot__phase")).toHaveText("Beschleunigen");
-  await page.getByRole("button", { name: "Viertel Tempo" }).tap();
-  await page.screenshot({ path: info.outputPath("pilot-rundtritt.png") });
+  // The arrows on the stage step through everything, across the themes and from any tab.
+  await tab("Ansicht");
+  await button("Vorige Animation").tap();
+  await expect(pilot).toHaveAttribute("data-item", "death");
+  await expect(pilot).toHaveAttribute("data-theme", "treffer");
+  await button("Nächste Animation").tap();
+  await button("Nächste Animation").tap();
+  await expect(stage).toHaveAttribute("data-figures", /^rig_mc_goldie:spiel:goldBind /);
+  await choose("Garde", "Verlierer");
+  await button("Nächste Animation").tap();
+  await expect(pilot).toHaveAttribute("data-item", "shadowBlade");
+  await expect(clips.filter({ hasText: "Schattenklinge" })).toHaveAttribute("aria-pressed", "true");
 
-  await page.getByRole("button", { name: /Jab → Gerade → Haken/ }).tap();
-  await expect(stage).toHaveAttribute("data-clip", "kombo:jabCrossHook");
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:jabCrossHook \S+:ziel:jabCrossHook$/);
-  await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(3);
+  // Frame by frame with the clip's marks.
+  await choose("Schläge", "Jab");
+  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:spiel:punch");
+  await button("Pause").tap();
+  const ms = Number((await page.locator(".combat-pilot__ticks li[data-kind=contact]").textContent())!.match(/bei (\d+),(\d+)/)!.slice(1).join("")), frame = Math.round(ms * .03);
+  await at(frame);
+  await expect(phase).toHaveText("Kontakt");
+  await button("Ein Bild zurück").tap();
+  await expect(phase).toHaveText("Beschleunigen");
+  await button("Viertel Tempo").tap();
+  await expect(button("Viertel Tempo")).toHaveAttribute("aria-pressed", "true");
+  await tab("Ansicht");
+  await button("Marken").tap();
+  await expect(page.locator(".combat-pilot__ticks")).toHaveCount(0);
+  for (const camera of ["Gegenseite", "Schräg", "Vorne"]) { await button(camera).tap(); await expect(button(camera)).toHaveAttribute("aria-pressed", "true"); }
+
+  await button("Zurück").tap();
+  await expect(page.getByRole("heading", { name: "Figurengalerie", exact: true })).toBeVisible();
+  expect(new Set(packs)).toEqual(new Set(["fight_anims.glb", "mc_goldie.fight.glb"]));
+  expect(errors).toEqual([]);
+});
+
+test("Kampf-Pilot: Spezialangriffe beider Fraktionen mit Effekten und Gegner über die ganze Zeitleiste, beides abschaltbar", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const { errors, packs, button, stage, slider, tab, group, choose, figure, contacts, phase, at } = await openPilot(page);
+  const all = [["Garde", "Goldtaler", "goldCoin"], ["Garde", "Goldbann", "goldBind"], ["Garde", "Goldschild", "goldShield"], ["Garde", "Kronensturz", "goldCrown"], ["Garde", "Goldsturz", "goldDive"], ["Garde", "Goldstatue", "goldStatue"],
+    ["Schatten", "Schattenklinge", "shadowBlade"], ["Schatten", "Schattenkette", "chainHook"], ["Schatten", "Schattenschritt", "shadowStep"], ["Schatten", "Schattensprung", "portKick"], ["Schatten", "Sichelrutsch", "shadowSlide"], ["Schatten", "Schattenfontäne", "shadowGeyser"],
+    ["Bewegung", "Vorstoß", "dashStep"], ["Bewegung", "Ausweichschritt", "backStep"]] as const;
+  for (const [theme, name, id] of all) {
+    await choose(theme, name);
+    await expect(stage).toHaveAttribute("data-effect", `Effekt ${id}`);
+    await expect(stage).toHaveAttribute("data-figures", ["goldStatue", "dashStep", "backStep"].includes(id) ? `rig_mc_goldie:spiel:${id}` : `rig_mc_goldie:spiel:${id} rig_jonas:ziel`);
+    await button("Pause").tap();
+    const last = Number(await slider.getAttribute("max"));
+    for (const part of [.1, .2, .3, .45, .7, 1]) await at(Math.round(last * part));
+  }
+  // The caught blow: shield, counter and fall are marked, and the picture stops where the counter lands.
+  await choose("Garde", "Goldschild");
+  await expect(page.locator(".combat-pilot__ticks li")).toHaveText([/^Schild steht/, /^Abgefangen, Konter/, /^Gegner fällt/, /^Konter endet/]);
+  await button("Pause").tap();
+  await at(10);
+  await expect(phase).toHaveText("Abgefangen, Konter");
+  await page.screenshot({ path: info.outputPath("pilot-goldschild.png") });
+  await choose("Schatten", "Schattenklinge");
+  await expect(contacts).toHaveCount(1);
+
+  await tab("Ansicht");
+  await button("Gegner").tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:spiel:shadowBlade");
+  await button("Effekte").tap();
+  await expect(button("Effekte")).toHaveAttribute("aria-pressed", "false");
+  await expect(stage).not.toHaveAttribute("data-effect", /./);
+  await button("Effekte").tap();
+  await button("Gegner").tap();
+  await expect(stage).toHaveAttribute("data-effect", "Effekt shadowBlade");
+
+  // The other skeleton plays them from its own pack; the clip each one borrowed before stands beside it.
+  await figure("Wikinger Max");
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:spiel:shadowBlade rig_jonas:ziel");
+  expect(packs).toContain("max_fight.glb");
+  for (const [theme, name, id] of all.filter(a => ["goldCrown", "shadowSlide", "shadowStep"].includes(a[2]))) {
+    await choose(theme, name);
+    await expect(stage).toHaveAttribute("data-effect", `Effekt ${id}`);
+    await button("Pause").tap();
+    await at(11);
+    await page.screenshot({ path: info.outputPath(`pilot-max-${id}.png`) });
+  }
+  await choose("Schatten", "Schattenfontäne");
+  await tab("Fassung");
+  await group("Fassung").getByRole("button", { name: /^Vorher/ }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:vorher:sunQuake");
+  await group("Fassung").getByRole("button", { name: /^Im Spiel/ }).tap();
+  await group("Daneben zeigen").getByRole("button", { name: /^Vorher/ }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:vorher:sunQuake rig_max:spiel:shadowGeyser rig_jonas:ziel");
+  await expect(stage).toHaveAttribute("data-effect", "Effekt shadowGeyser");
+  expect(errors).toEqual([]);
+});
+
+test("Kampf-Pilot: Fassungen laden erst auf Wahl und stehen auf beiden Skeletten nebeneinander, Noten bleiben je Fassung", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  // Grades from the time of the stages, under their old keys.
+  await page.addInitScript(() => {
+    if (localStorage.getItem("gsg-combat-pilot-ratings")) return;
+    localStorage.setItem("gsg-combat-pilot-ratings", JSON.stringify({ roundhouseKick: { score: 2, speed: 1 }, "codex:roundhouseKick": { score: 5, speed: 1, note: "So lassen" } }));
+    localStorage.setItem("gsg-combat-pilot5-ratings", JSON.stringify({ "paar:throwOver": { score: 4, speed: .8 } }));
+  });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { errors, packs, button, stage, pilot, tab, group, clips, choose, figure } = await openPilot(page);
+  await choose("Würfe", "Wurf über");
+  await expect(clips.filter({ hasText: "Wurf über" })).toContainText("Note 4");
+
+  // The round kick of the games is the Codex version; the first one loads once it is wanted.
+  await choose("Tritte", "Rundtritt");
+  await expect(clips.filter({ hasText: "Rundtritt" })).toContainText("Note 5");
+  await tab("Fassung");
+  const version = group("Fassung").getByRole("button"), beside = group("Daneben zeigen").getByRole("button");
+  await expect(version).toHaveText([/^Im Spiel/, /^Erste Fassung/]);
+  expect(packs.filter(f => f.includes("pilot"))).toEqual([]);
+  await beside.filter({ hasText: "Erste Fassung" }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:erste:roundhouseKick rig_mc_goldie:spiel:roundhouseKick");
+  await expect(stage).toHaveAttribute("data-layout", "cols");
+  await expect(page.locator(".combat-pilot__panes span")).toHaveText(["Erste Fassung", "Im Spiel"]);
+  expect(packs.filter(f => f.includes("pilot"))).toEqual(["combat-pilot.kit.glb"]);
+  await button(/^Gleiche Phase/).tap();
+  await expect(button(/^Gleiche Phase/)).toHaveAttribute("aria-pressed", "true");
+  await button("80 % Tempo").tap();
+  await tab("Bewerten");
+  const rated = group("Fassung bewerten").getByRole("button");
+  await expect(rated).toHaveText([/^Im SpielNote 5/, /^Erste FassungNote 2/]);
+  await expect(page.getByLabel("Anmerkung")).toHaveValue("So lassen");
+  await rated.filter({ hasText: "Erste Fassung" }).tap();
+  await expect(button("Note 2 von 5")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Anmerkung")).toHaveValue("");
+  await button("Note 3 von 5").tap();
+  await page.getByLabel("Anmerkung").fill("Zu weich | im Stand");
+  await button("Bewertungen kopieren").tap();
+  await expect(page.getByText("Als Tabelle kopiert.")).toBeVisible();
+  const table = await page.evaluate(() => navigator.clipboard.readText());
+  expect(table).toContain("| Rundtritt | `roundhouseKick` | Im Spiel | 5 | 100 % | So lassen |");
+  expect(table).toContain("| Rundtritt | `roundhouseKick` | Erste Fassung | 3 | 80 % | Zu weich / im Stand |");
+  expect(table).toContain("| Wurf über die Schulter | `paar:throwOver` | Im Spiel | 4 | 80 % |  |");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("gsg-combat-pilot-ratings")!).roundhouseKick.score)).toBe(3);
+
+  // The blow with the most versions: five, down to the one before the pilot; the comparison stays while stepping on.
+  await choose("Schläge", "Aufwärtshaken");
+  await tab("Fassung");
+  await expect(version).toHaveText([/^Im Spiel/, /^Zweite Fassung/, /^Codex/, /^Erste Fassung/, /^Vorher/]);
+  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:erste:uppercut rig_mc_goldie:spiel:uppercut");
+  await figure("Wikinger Max");
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:erste:uppercut rig_max:spiel:uppercut");
+  await tab("Fassung");
+  for (const [name, id, pack] of [["Zweite Fassung", "zweite", "combat-pilot4.max.glb"], ["Codex", "codex", "combat-pilot-codex.max.glb"], ["Vorher", "vorher", "combat.max.glb"]]) {
+    await beside.filter({ hasText: name }).tap();
+    await expect(stage).toHaveAttribute("data-figures", new RegExp(`^rig_max:${id}:\\S+ rig_max:spiel:uppercut$`));
+    expect(packs).toContain(pack);
+  }
+  await page.screenshot({ path: info.outputPath("pilot-vergleich-max.png") });
+  await version.filter({ hasText: "Vorher" }).tap();
+  await expect(pilot).toHaveAttribute("data-against", "");
+  await tab("Bewerten");
+  await expect(page.getByText("Die Fassung vor dem Pilot wird nicht bewertet.")).toBeVisible();
+  await tab("Fassung");
+  await button("Nächste Animation").tap();
+  await expect(pilot).toHaveAttribute("data-version", "spiel");
+  await expect(pilot).toHaveAttribute("data-item", "jabRun");
+
+  // Everything stays reachable on a small phone and in landscape; nothing runs out of the side.
+  for (const [width, height] of [[320, 568], [915, 412]]) {
+    await page.setViewportSize({ width, height });
+    for (const part of [button("80 % Tempo"), button("Neustart"), button("Nächste Animation"), ...await page.getByRole("tab").all()]) await expect(part).toBeInViewport({ ratio: 1 });
+    for (const name of ["Auswahl", "Fassung", "Figur", "Ansicht", "Bewerten"]) {
+      await tab(name);
+      expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".combat-pilot__transport, .combat-pilot__panel, .combat-pilot__tabs")].filter(el => el.scrollWidth > el.clientWidth).length), `${width} ${name}`).toBe(0);
+      expect(await page.locator(".combat-pilot button:visible, .combat-pilot [role=tab]:visible").evaluateAll(all => all.filter(b => { const r = b.getBoundingClientRect(); return r.width < 43.9 || r.height < 43.9; }).map(b => b.textContent)), `${width} ${name}`).toEqual([]);
+    }
+    await tab("Auswahl");
+    await page.screenshot({ path: info.outputPath(`pilot-${width}.png`) });
+  }
+  expect(errors).toEqual([]);
+});
+
+test("Kampf-Pilot: Schlagfolgen gegen ein reagierendes Ziel, Abstand je Treffer, ältere Fassungen der ganzen Folge", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const { errors, packs, button, stage, tab, choose, figure, contacts, at } = await openPilot(page);
+  await choose("Kombos", "Jab → Gerade → Haken");
+  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:spiel:jabCrossHook rig_jonas:spiel:ziel:jabCrossHook");
+  await expect(contacts).toHaveCount(3);
   // The target stands where each hit just lands (measured on the shown bodies) and only ever slides back.
   await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3} \d\.\d{3} \d\.\d{3}$/);
-  const gaps = (await stage.getAttribute("data-spacing"))!.split(" ").map(Number);
-  for (const gap of gaps) expect(gap).toBeGreaterThan(.6);
-  await page.getByRole("button", { name: "Ziel", exact: true }).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:jabCrossHook$/);
+  for (const gap of (await stage.getAttribute("data-spacing"))!.split(" ").map(Number)) expect(gap).toBeGreaterThan(.6);
+  await tab("Ansicht");
+  await button("Gegner").tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:spiel:jabCrossHook");
   await expect(stage).not.toHaveAttribute("data-spacing", /./);
-
-  await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:kombo:jabCrossHook");
-  await tile("Sonnenbeben").tap();
-  await page.getByRole("button", { name: "Beide", exact: true }).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:sunQuake rig_max:neu:sunQuake");
-  await page.getByRole("button", { name: "Note 4 von 5" }).tap();
-  await expect(page.getByRole("button", { name: "Note 4 von 5" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(/^1 von 23 bewertet/)).toBeVisible();
-  await page.screenshot({ path: info.outputPath("pilot-max-vergleich.png") });
-
-  await page.getByRole("button", { name: "Zurück", exact: true }).tap();
-  await expect(page.getByRole("heading", { name: "Figurengalerie", exact: true })).toBeVisible();
-  expect(new Set(requests)).toEqual(new Set(["lab/combat-pilot.kit.glb", "combat.kit.glb", "lab/combat-pilot.max.glb", "combat.max.glb"]));
-  expect(requests.length).toBe(4);
-  expect(errors).toEqual([]);
-});
-
-test("Kampf-Pilot Stufe 2: eigenes Paket erst bei Bedarf, Vergleich, Folgen mit reagierendem Ziel und getrennte Bewertung", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "Nur Smartphone");
-  const requests: string[] = [], errors: string[] = [];
-  page.on("pageerror", e => errors.push(e.message));
-  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
-  page.on("request", r => { if (/\/models\/(lab\/)?combat/.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
-  await loginTestOwner(page.request);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Figurengalerie öffnen" }).tap();
-  await page.getByRole("button", { name: /^Kampf-Pilot öffnen/ }).tap();
-  const stage = page.getByRole("img", { name: /^3D-Ansicht/ }), tile = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
-  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
-  expect(requests).not.toContain("lab/combat-pilot2.kit.glb");
-
-  await page.getByRole("button", { name: /^Stufe 2/ }).tap();
-  await expect(page.locator(".combat-pilot")).toHaveAttribute("data-tier", "2");
-  await expect(page.locator(".combat-pilot__clip")).toHaveCount(23);
-  await expect(page.getByRole("heading", { name: "Folgen", exact: true })).toBeVisible();
-  // The first clip of the stage, kept from the existing pack, against itself.
-  await expect(stage).toHaveAttribute("data-figures", /^(\S+):retreat \1:neu:retreat$/);
-  await tile("Niederschlag").tap();
-  await expect(stage).toHaveAttribute("data-figures", /^(\S+):hit \1:neu:knockdown$/);
-  await page.getByRole("button", { name: "Neu", exact: true }).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:knockdown$/);
-  await page.getByRole("button", { name: "Pause" }).tap();
-  await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("13");
-  await expect(page.locator(".combat-pilot__phase")).toHaveText("Bodenkontakt");
-  await expect(page.getByText("Kampfhaltung → Am Boden")).toBeVisible();
-
-  // Low, then high: the target blocks low, stands up, is knocked down and gets up again.
-  await page.getByRole("button", { name: /Tief, dann hoch/ }).tap();
-  await expect(stage).toHaveAttribute("data-clip", "kombo:lowHigh");
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:lowHigh \S+:ziel:lowHigh$/);
-  await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(2);
-  await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3} \d\.\d{3}$/);
-  await expect(page.getByText("Tiefe Deckung, zwischen den Treffern Kampfhaltung")).toBeVisible();
-  await page.getByRole("button", { name: "Pause" }).tap();
-  for (const [frame, name] of [["7", "tief"], ["28", "hoch"], ["60", "aufstehen"]] as const) {
-    await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill(frame);
-    await page.screenshot({ path: info.outputPath(`pilot2-folge-${name}.png`) });
-  }
-
-  // Charge against the guard: one hit breaks the high block, the target stays dizzy.
-  await page.getByRole("button", { name: /Aufladen gegen Deckung/ }).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:chargeBreak \S+:ziel:chargeBreak$/);
-  await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(1);
-  await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3}$/);
-  await page.getByRole("button", { name: "Pause" }).tap();
-  await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("28");
-  await page.screenshot({ path: info.outputPath("pilot2-blockbruch.png") });
-
-  await page.getByRole("button", { name: "Wikinger Max", exact: true }).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^rig_max:kombo:chargeBreak \S+:ziel:chargeBreak$/);
-  await tile("Superschlag").tap();
-  await page.getByRole("button", { name: "Beide", exact: true }).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:superPunch rig_max:neu:superPunch");
-
-  // Ratings of each stage are kept apart.
-  await page.getByRole("button", { name: "Note 5 von 5" }).tap();
-  await expect(page.getByText(/^1 von 23 bewertet/)).toBeVisible();
-  await page.getByRole("button", { name: /^Stufe 1/ }).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:punch rig_max:neu:punch");
-  await expect(page.getByText(/^0 von 23 bewertet/)).toBeVisible();
-
-  expect(new Set(requests)).toEqual(new Set(["lab/combat-pilot.kit.glb", "combat.kit.glb", "lab/combat-pilot2.kit.glb", "lab/combat-pilot2.max.glb", "combat.max.glb", "lab/combat-pilot.max.glb"]));
-  expect(requests.length).toBe(6);
-  expect(errors).toEqual([]);
-});
-
-test("Kampf-Pilot Stufe 3: geliehene Züge gegen den bisherigen Clip, ohne Codex, Folgen mit Stufe-1-Clips", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "Nur Smartphone");
-  const requests: string[] = [], errors: string[] = [];
-  page.on("pageerror", e => errors.push(e.message));
-  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
-  page.on("request", r => { if (/\/models\/(lab\/)?combat/.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
-  await loginTestOwner(page.request);
-  await page.goto("/");
-  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
-  const stage = page.getByRole("img", { name: /^3D-Ansicht/ });
-  await button("Figurengalerie öffnen").tap();
-  await button(/^Kampf-Pilot öffnen/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
-  // All stages share one row: a wrapped third stage stays out of sight in the phone's small panel.
-  const top = async (name: RegExp) => (await button(name).boundingBox())!.y;
-  expect(await top(/^Stufe 3/)).toBe(await top(/^Stufe 1/));
-  // Stage 3 has no alternatives: the Codex view switches off and stays unavailable there.
-  await button(/^Codex-Varianten/).tap();
-  await expect(page.locator(".combat-pilot")).toHaveAttribute("data-codex", "true");
-  await button(/^Stufe 3/).tap();
-  await expect(page.locator(".combat-pilot")).toHaveAttribute("data-tier", "3");
-  await expect(page.locator(".combat-pilot")).toHaveAttribute("data-codex", "false");
-  await expect(button(/^Codex-Varianten/)).toBeDisabled();
-  await expect(page.locator(".combat-pilot__clip")).toHaveCount(9);
-  await expect(page.getByRole("heading", { name: "Folgen", exact: true })).toBeVisible();
-  // The running jab against the jab the game plays today.
-  await expect(stage).toHaveAttribute("data-figures", /^(\S+):punch \1:neu:jabRun$/);
-  await page.screenshot({ path: info.outputPath("pilot3-laufschlag.png") });
-  await button(/^Geworfen/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:thrown$/);
-  await expect(page.getByText("Neu, ohne Vorgänger: nichts zum Vergleichen.")).toBeVisible();
-
-  // The running jab continues with the stage-1 cross against a reacting target.
-  await button(/Laufschlag → Gerade/).tap();
-  await expect(stage).toHaveAttribute("data-clip", "kombo:runJabCross");
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:kombo:runJabCross \S+:ziel:runJabCross$/);
-  await expect(page.locator(".combat-pilot__ticks li[data-kind=contact]")).toHaveCount(2);
-  await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3} \d\.\d{3}$/);
-
-  await button("Wikinger Max").tap();
-  await button(/^Fußfeger/).tap();
-  await button("Beide").tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:kickLow rig_max:neu:sweep");
-  await page.screenshot({ path: info.outputPath("pilot3-fussfeger-max.png") });
-  await button("Note 4 von 5").tap();
-  await expect(page.getByText(/^1 von 9 bewertet/)).toBeVisible();
-  await button(/^Stufe 2/).tap();
-  await expect(page.getByText(/^0 von 23 bewertet/)).toBeVisible();
-
-  expect(new Set(requests)).toEqual(new Set(["lab/combat-pilot.kit.glb", "combat.kit.glb", "lab/combat-pilot-codex.kit.glb", "lab/combat-pilot3.kit.glb",
-    "lab/combat-pilot3.max.glb", "combat.max.glb", "lab/combat-pilot2.max.glb"]));
-  expect(errors).toEqual([]);
-});
-
-test("Kampf-Pilot Stufe 4: zweite Fassungen gegen Stufe 1, Spezialattacke, Fatality zu zweit und Entwürfe auf Wahl", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "Nur Smartphone");
-  const requests: string[] = [], errors: string[] = [];
-  page.on("pageerror", e => errors.push(e.message));
-  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
-  page.on("request", r => { if (/\/models\/lab\//.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
-  await loginTestOwner(page.request);
-  await page.goto("/");
-  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
-  const stage = page.getByRole("img", { name: /^3D-Ansicht/ });
-  await button("Figurengalerie öffnen").tap();
-  await button(/^Kampf-Pilot öffnen/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
-  await button(/^Stufe 4/).tap();
-  await expect(page.locator(".combat-pilot")).toHaveAttribute("data-tier", "4");
-  // Six clips, the fatality of two of them together, two combos.
-  await expect(page.locator(".combat-pilot__clip")).toHaveCount(9);
-  // The second version stands beside the stage-1 clip it replaces, not beside the old one of the game.
-  await button("Beide").tap();
-  await expect(stage).toHaveAttribute("data-figures", /^(\S+):uppercut \1:neu:uppercut$/);
-  expect(requests).toContain("lab/combat-pilot.kit.glb");
-  await button(/^Meteorhammer/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:meteorHammer$/);
-  await expect(button("Effekte")).toHaveAttribute("aria-pressed", "true");
   // Bodies are solid unless switched off, which shows the clips as they are.
-  await expect(button("Feste Körper")).toHaveAttribute("aria-pressed", "true");
   await button("Feste Körper").tap();
   await expect(button("Feste Körper")).toHaveAttribute("aria-pressed", "false");
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:meteorHammer$/);
   await button("Feste Körper").tap();
+  await button("Gegner").tap();
 
-  // The fatality: two figures. Drafts load only once chosen, as attacker or as opponent.
-  await button(/^Nägel mit Köpfen nailStrike \+ nailVictim/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:\S+ rig_malik:\S+$/);
-  expect(requests.filter(f => /forge|kroesus/.test(f))).toEqual([]);
-  await page.getByRole("group", { name: "Entwürfe" }).getByRole("button", { name: "TheGoldenSchmidt (neu)" }).tap();
-  await page.getByRole("group", { name: "Gegner" }).getByRole("button", { name: "Krösus" }).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^lab_schmidt_forge:\S+ lab_kroesus:\S+$/, { timeout: 30000 });
-  expect(new Set(requests.filter(f => /forge|kroesus/.test(f)))).toEqual(new Set(["lab/schmidt_forge.glb", "lab/kroesus.glb"]));
-  await button("Pause").tap();
-  const slider = page.getByRole("slider", { name: "Zeitpunkt in Bildern" });
-  for (const [frame, name] of [["52", "hammer"], ["104", "kopf"], ["138", "trophaee"]]) {
-    await slider.fill(frame);
-    await page.screenshot({ path: info.outputPath(`pilot4-${name}.png`) });
+  // Every sequence runs with its target.
+  for (const [name, id, hits] of [["Jab → Gerade → Aufwärtshaken", "jabCrossUppercut", 3], ["Jab → Gerade → Rundtritt", "jabCrossRoundhouse", 3], ["Gerade → Aufwärtshaken", "crossUppercut", 2], ["Haken → Aufwärtshaken", "hookUppercut", 2], ["Haken → Rempler", "hookCheck", 2],
+    ["Laufschlag → Gerade", "runJabCross", 2], ["Hammerfaust gegen Ziel", "hammerHit", 1], ["Aufladen gegen Deckung", "chargeBreak", 1], ["Tief, dann hoch", "lowHigh", 2]] as const) {
+    await choose("Kombos", name);
+    await expect(stage).toHaveAttribute("data-figures", `rig_mc_goldie:spiel:${id} rig_jonas:spiel:ziel:${id}`);
+    await expect(contacts).toHaveCount(hits);
+    // The shoulder charge hits with the body: no limb to measure, the target keeps a fixed distance.
+    if (id === "hookCheck") await expect(stage).not.toHaveAttribute("data-spacing", /./);
+    else await expect(stage).toHaveAttribute("data-spacing", new RegExp(`^\\d\\.\\d{3}( \\d\\.\\d{3}){${hits - 1}}$`));
   }
-  await button("Note 4 von 5").tap();
-  await expect(page.getByText(/^1 von 9 bewertet/)).toBeVisible();
+  // Low, then high: the target blocks low, stands up, is knocked down and gets up again.
+  await tab("Bewerten");
+  await expect(page.getByText("Tiefe Deckung, zwischen den Treffern Kampfhaltung")).toBeVisible();
+  await button("Pause").tap();
+  for (const [frame, name] of [[7, "tief"], [28, "hoch"], [60, "aufstehen"]] as const) { await at(frame); await page.screenshot({ path: info.outputPath(`pilot-folge-${name}.png`) }); }
+
+  await figure("Wikinger Max");
+  await expect(stage).toHaveAttribute("data-figures", /^rig_max:spiel:lowHigh \S+:spiel:ziel:lowHigh$/);
+  expect(packs.filter(f => f.includes("pilot"))).toEqual([]);
+  await tab("Fassung");
+  await button(/^Codex/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^rig_max:codex:lowHigh \S+:codex:ziel:lowHigh$/);
+  await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3} \d\.\d{3}$/);
+  await button(/^Erste Fassung/).tap();
+  await expect(stage).toHaveAttribute("data-figures", /^rig_max:erste:lowHigh \S+:erste:ziel:lowHigh$/);
+  expect(new Set(packs.filter(f => f.includes("pilot")))).toEqual(new Set(["combat-pilot2-codex.max.glb", "combat-pilot2.max.glb", "combat-pilot2-codex.kit.glb", "combat-pilot2.kit.glb"]));
   expect(errors).toEqual([]);
 });
 
-test("Kampf-Pilot Stufe 5 und The Hot Mili: Spielfassung mit Würfen zu zweit, eigene Haltung und Schläge nur bei ihr", async ({ page }, info) => {
+test("Kampf-Pilot: Würfe und Fatality zu zweit, Entwürfe laden erst auf Wahl als Figur oder Gegner", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
-  const requests: string[] = [], errors: string[] = [];
-  page.on("pageerror", e => errors.push(e.message));
-  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
-  page.on("request", r => { if (/\/models\/lab\//.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
-  await loginTestOwner(page.request);
-  await page.goto("/");
-  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
-  const stage = page.getByRole("img", { name: /^3D-Ansicht/ }), pilot = page.locator(".combat-pilot"), clips = page.locator(".combat-pilot__clip");
-  await button("Figurengalerie öffnen").tap();
-  await button(/^Kampf-Pilot öffnen/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
-  await button(/^Stufe 5/).tap();
-  await expect(pilot).toHaveAttribute("data-tier", "5");
-  // Twelve clips, both throws with their victim, three combos.
-  await expect(clips).toHaveCount(17);
-  await page.getByRole("group", { name: "Entwürfe" }).getByRole("button", { name: "TheGoldenSchmidt (neu)" }).tap();
-  await button(/^Wurf über die Schulter throwOver \+ thrown/).tap();
-  await page.getByRole("group", { name: "Gegner" }).getByRole("button", { name: "Krösus" }).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^lab_schmidt_forge:\S+ lab_kroesus:\S+$/, { timeout: 30000 });
+  const { errors, packs, button, stage, tab, group, choose, figure, at } = await openPilot(page);
+  await choose("Garde", "Meteorhammer");
+  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:spiel:meteorHammer");
+  await expect(stage).toHaveAttribute("data-effect", /./);
+  await choose("Garde", "Nägel mit Köpfen");
+  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:spiel:nailStrike rig_malik:spiel:nailVictim");
+  expect(packs.filter(f => /forge|kroesus/.test(f))).toEqual([]);
+  await figure("TheGoldenSchmidt (neu)");
+  await group("Gegner").getByRole("button", { name: "Krösus", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "lab_schmidt_forge:spiel:nailStrike lab_kroesus:spiel:nailVictim", { timeout: 30000 });
+  expect(new Set(packs.filter(f => /forge|kroesus/.test(f)))).toEqual(new Set(["schmidt_forge.glb", "kroesus.glb"]));
   await button("Pause").tap();
-  await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("10");
-  await page.screenshot({ path: info.outputPath("pilot5-wurf.png") });
-  expect(requests).not.toContain("lab/mili.fight.glb");
+  for (const [frame, name] of [[52, "hammer"], [104, "kopf"], [138, "trophaee"]] as const) { await at(frame); await page.screenshot({ path: info.outputPath(`pilot-fatality-${name}.png`) }); }
+  for (const [name, attacker, victim] of [["Wurf über die Schulter", "throwOver", "thrown"], ["Wurf nach vorn", "throwPush", "thrownPush"]]) {
+    await choose("Würfe", name);
+    await expect(stage).toHaveAttribute("data-figures", `lab_schmidt_forge:${attacker} lab_kroesus:${victim}`);
+    await expect(page.locator(".combat-pilot__ticks li")).toHaveText([/^Griff/, /^Losgelassen/]);
+    await button("Pause").tap();
+    await at(10);
+    await page.screenshot({ path: info.outputPath(`pilot-${attacker}.png`) });
+  }
+  await tab("Bewerten");
+  await button("Note 4 von 5").tap();
+  await expect(page.getByText(/^1 Bewertung,/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
-  // Her stage opens with her and closes with the next figure: no other skeleton plays her clips.
-  await button("The Hot Mili").tap();
-  await expect(pilot).toHaveAttribute("data-tier", "7");
-  await expect(page.locator(".combat-pilot__tiers button")).toHaveText([/^The Hot Mili/]);
-  await expect(clips).toHaveCount(15);
-  await button(/^Flammenrad/).tap();
-  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:roundhouseKick", { timeout: 30000 });
-  expect(requests).toContain("lab/mili.fight.glb");
+test("Kampf-Pilot: The Hot Mili spielt dieselben Themen aus ihrem eigenen Paket, mit eigenen Schlägen und Folgen", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const { errors, packs, button, stage, pilot, tab, clips, group, choose, figure, at } = await openPilot(page);
+  expect(packs).not.toContain("mili.fight.glb");
+  await figure("The Hot Mili");
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:spiel:goldCoin rig_jonas:ziel", { timeout: 30000 });
+  expect(packs).toContain("mili.fight.glb");
+  await tab("Auswahl");
+  await expect(group("Thema").getByRole("button")).toHaveCount(10);
+  await choose("Tritte", "Flammenrad");
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:spiel:roundhouseKick");
   await button("Pause").tap();
-  await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("11");
+  await at(11);
   await page.screenshot({ path: info.outputPath("mili-flammenrad.png") });
-  await button(/^Glutstoß → Stichflamme/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^lab_mili:kombo:flamme \S+:ziel:flamme$/);
-  await button(/^Backpfeife → Flammenrad/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^lab_mili:kombo:rad \S+:ziel:rad$/);
-  await button("Wikinger Max").tap();
-  await expect(pilot).toHaveAttribute("data-tier", "5");
-  await expect(clips).toHaveCount(17);
+  await tab("Fassung");
+  await expect(page.getByText("Flammenrad gibt es nur in dieser Fassung.")).toBeVisible();
+  await tab("Auswahl");
+  await button("Kombos").tap();
+  await expect(clips).toHaveCount(3);
+  for (const [name, id] of [["Glutstoß → Stichflamme", "flamme"], ["Backpfeife → Flammenrad", "rad"]]) {
+    await choose("Kombos", name);
+    await expect(stage).toHaveAttribute("data-figures", `lab_mili:spiel:${id} rig_jonas:spiel:ziel:${id}`);
+  }
+  for (const [theme, name, id] of [["Garde", "Kronensturz", "goldCrown"], ["Schatten", "Sichelrutsch", "shadowSlide"], ["Schatten", "Schattenkette", "chainHook"]]) {
+    await choose(theme, name);
+    await expect(stage).toHaveAttribute("data-effect", `Effekt ${id}`);
+    await expect(stage).toHaveAttribute("data-figures", `lab_mili:spiel:${id} rig_jonas:ziel`);
+  }
+  await choose("Würfe", "Wurf nach vorn");
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:throwPush rig_malik:thrownPush");
+
+  // Her own sequences end with her: the next figure gets the theme's first one, from its own pack.
+  await choose("Kombos", "Glutstoß");
+  await figure("Wikinger Max");
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:spiel:jabCrossHook rig_jonas:spiel:ziel:jabCrossHook");
+  await tab("Auswahl");
+  await expect(clips).toHaveCount(10);
 
   // From her page in the gallery the pilot opens with her at once.
   await page.goBack();
   await button("The Hot Mili").tap();
   await button(/^Kampf-Pilot öffnen/).tap();
-  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:fightIdle", { timeout: 30000 });
-  expect(errors).toEqual([]);
-});
-
-test("Kampf-Pilot Stufe 6: Spezialangriffe von Golden Kombat gegen den geliehenen Clip, ohne Folgen", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "Nur Smartphone");
-  const requests: string[] = [], errors: string[] = [];
-  page.on("pageerror", e => errors.push(e.message));
-  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
-  page.on("request", r => { if (/\/models\/(lab\/)?combat/.test(r.url())) requests.push(r.url().split("/models/").pop()!); });
-  await loginTestOwner(page.request);
-  await page.goto("/");
-  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
-  const stage = page.getByRole("img", { name: /^3D-Ansicht/ }), pilot = page.locator(".combat-pilot"), slider = page.getByRole("slider", { name: "Zeitpunkt in Bildern" });
-  await button("Figurengalerie öffnen").tap();
-  await button(/^Kampf-Pilot öffnen/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
-  await button(/^Stufe 6/).tap();
-  await expect(pilot).toHaveAttribute("data-tier", "6");
-  await expect(page.locator(".combat-pilot__clip")).toHaveCount(8);
-  await expect(page.getByRole("heading", { name: "Folgen", exact: true })).toHaveCount(0);
-  // The specials open with their effects and an opponent who answers them; both can be left out.
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:goldBind rig_(jonas|malik):ziel$/);
-  await expect(page.getByText("Neu, ohne Vorgänger: nichts zum Vergleichen.")).toBeVisible();
-  await expect(button("Effekte")).toHaveAttribute("aria-pressed", "true");
-  await button("Ziel").tap();
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:goldBind$/);
-  await button("Ziel").tap();
-  // Every effect runs through its whole timeline without an error, and can be switched off.
-  for (const [name, id] of [["Goldbann", "goldBind"], ["Goldstatue", "goldStatue"], ["Goldsturz", "goldDive"], ["Schattenkette", "chainHook"], ["Schattensprung", "portKick"], ["Ausweichschritt", "backStep"], ["Vorstoß", "dashStep"]]) {
-    await button(new RegExp(`^${name}`)).tap();
-    await expect(stage).toHaveAttribute("data-effect", `Effekt ${id}`);
-    await button("Pause").tap();
-    for (const frame of ["6", "9", "15", "20"]) { await slider.fill(frame); await expect(slider).toHaveValue(frame); }
-  }
-  await button(/^Schattenkette/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^\S+:neu:chainHook rig_(jonas|malik):ziel$/);
-  await button("Pause").tap();
-  await slider.fill("10");
-  await page.screenshot({ path: info.outputPath("pilot6-kette.png") });
-  await button("Effekte").tap();
-  await expect(button("Effekte")).toHaveAttribute("aria-pressed", "false");
-  await expect(stage).not.toHaveAttribute("data-effect", /./);
-  await button("Effekte").tap();
-  await expect(stage).toHaveAttribute("data-effect", "Effekt chainHook");
-  // The clip the game borrows today comes from the stage it belongs to.
-  await button(/^Schattenfontäne/).tap();
-  await button("Beide").tap();
-  await expect(stage).toHaveAttribute("data-figures", /^(\S+):sunQuake \1:neu:shadowGeyser rig_(jonas|malik):ziel$/);
-  await button("Pause").tap();
-  await slider.fill("10");
-  await page.screenshot({ path: info.outputPath("pilot6-fontaene.png") });
-  await button("Wikinger Max").tap();
-  await button(/^Goldsturz/).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:airSlam rig_max:neu:goldDive rig_jonas:ziel");
-  await button(/^Vorstoß/).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:advance rig_max:neu:dashStep");
-  await button("Note 5 von 5").tap();
-  await expect(page.getByText(/^1 von 8 bewertet/)).toBeVisible();
-  expect(requests).toContain("lab/combat-pilot6.kit.glb"); expect(requests).toContain("lab/combat-pilot6.max.glb");
-  expect(errors).toEqual([]);
-});
-
-test("Kampf-Pilot vergleicht Pilot und Codex bei 80 % und trennt ihre Noten", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "Nur Smartphone");
-  const errors: string[] = [], requests: string[] = [];
-  page.on("pageerror", e => errors.push(e.message));
-  page.on("console", m => { if (m.text().includes("PropertyBinding")) errors.push(m.text()); });
-  page.on("request", r => { if (r.url().includes("-codex.")) requests.push(r.url().split("/models/").pop()!); });
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await loginTestOwner(page.request);
-  await page.goto("/");
-  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
-  const stage = page.getByRole("img", { name: /^3D-Ansicht/ });
-  await button("Figurengalerie öffnen").tap();
-  await button(/^Kampf-Pilot öffnen/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /:neu:punch$/);
-  expect(requests).toEqual([]);
-  await button(/^Codex-Varianten/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^(\S+):neu:punch \1:codex:punch$/);
-  await expect(page.locator(".combat-pilot__clip")).toHaveCount(11);
-  await button("80 % Tempo").tap();
-  await expect(button("80 % Tempo")).toHaveAttribute("aria-pressed", "true");
-  await page.screenshot({ path: info.outputPath("codex-vergleich.png") });
-  await button(/^Rundtritt/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /:neu:roundhouseKick \S+:codex:roundhouseKick$/);
-  await button("Note 4 von 5").tap();
-  await page.getByLabel("Anmerkung").fill("Besser lesbar");
-  await button(/^Pilot Note/).tap();
-  await expect(page.getByLabel("Anmerkung")).toHaveValue("");
-  await button("Note 3 von 5").tap();
-  await button("Bewertungen kopieren").tap();
-  await expect(page.getByText("Als Tabelle kopiert.")).toBeVisible();
-  const table = await page.evaluate(() => navigator.clipboard.readText());
-  expect(table).toContain("| Pilot | 3 | 80 % |  |");
-  expect(table).toContain("| Codex | 4 | 80 % | Besser lesbar |");
-  await button(/^Spiel & Pilot/).tap();
-  await expect(button("Note 3 von 5")).toHaveAttribute("aria-pressed", "true");
-  await button(/^Codex-Varianten/).tap();
-  await expect(button("Note 4 von 5")).toHaveAttribute("aria-pressed", "true");
-  await button("Wikinger Max").tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:neu:roundhouseKick rig_max:codex:roundhouseKick");
-  await button(/^Stufe 2/).tap();
-  await expect(page.locator(".combat-pilot__clip")).toHaveCount(10);
-  await button(/Tief, dann hoch/).tap();
-  await expect(stage).toHaveAttribute("data-figures", /^rig_max:codex:kombo:lowHigh \S+:codex:ziel:lowHigh$/);
-  await expect(stage).toHaveAttribute("data-spacing", /^\d\.\d{3} \d\.\d{3}$/);
-  await button("Pilot").tap();
-  await expect(stage).toHaveAttribute("data-figures", /^rig_max:kombo:lowHigh \S+:ziel:lowHigh$/);
-  await button(/^Niederschlag/).tap();
-  await button("Beide").tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:neu:knockdown rig_max:codex:knockdown");
-  for (const [width, height] of [[320, 568], [915, 412]]) {
-    await page.setViewportSize({ width, height });
-    await expect(button("80 % Tempo")).toBeInViewport();
-    const bar = page.locator(".combat-pilot__transport");
-    expect(await bar.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await page.screenshot({ path: info.outputPath(`codex-${width}.png`) });
-  }
-  expect(requests.sort()).toEqual(["lab/combat-pilot-codex.kit.glb", "lab/combat-pilot-codex.max.glb",
-    "lab/combat-pilot2-codex.kit.glb", "lab/combat-pilot2-codex.max.glb"]);
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:spiel:goldCoin rig_jonas:ziel", { timeout: 30000 });
+  await expect(pilot).toHaveAttribute("data-theme", "garde");
   expect(errors).toEqual([]);
 });
