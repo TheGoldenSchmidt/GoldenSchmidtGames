@@ -10,7 +10,7 @@
 
 **[Stufe 5](#stufe-5-haltung-schläge-und-würfe-des-spiels)** (12 Clips): die Fassung, die das Spiel lädt, mit neuer Kampfhaltung, sauberen Schlägen und Würfen mit gemeinsamem Griff. **[The Hot Mili](#the-hot-mili-eigene-haltung-und-schläge)** hat alle Kampfclips in eigener Haltung, zwölf davon als eigene Bewegungen. Beides läuft im Web und in Unity.
 
-**[Stufe 6](#stufe-6-spezialangriffe-von-golden-kombat)** (8 Clips, nur in der Vorschau): eigene Bewegungen für die Spezialangriffe und die Schritte per Doppeltipp, die in Golden Kombat noch einen fremden Clip ausleihen. Sie kommen erst nach der Abnahme ins Spiel.
+**[Stufe 6](#stufe-6-spezialangriffe-von-golden-kombat)** (8 Clips, abgenommen und in Unity im Spiel): eigene Bewegungen und Effekte für die Spezialangriffe und die Schritte per Doppeltipp von Golden Kombat.
 
 Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Die Spielansichten verwenden gemeinsame Kampfpakete.
 
@@ -20,7 +20,7 @@ Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. 
 
 Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Pilotdateien laden erst dort.
 
-- **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1* bis *Stufe 6*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl. Stufe 3 hat keine Codex-Varianten; der Vergleich *Bisher* zeigt dort den Clip, den das Spiel vorher auslieh. Die Stufen 4 und 5 vergleichen mit der Fassung aus der Stufe, die sie ersetzen, Stufe 6 mit dem Clip, den Golden Kombat heute ausleiht. Mit The Hot Mili (nur Admins) zeigt die Karte statt der Stufen ihre eigenen Clips.
+- **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1* bis *Stufe 6*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl. Stufe 3 hat keine Codex-Varianten; der Vergleich *Bisher* zeigt dort den Clip, den das Spiel vorher auslieh. Die Stufen 4 und 5 vergleichen mit der Fassung aus der Stufe, die sie ersetzen, Stufe 6 mit dem Clip, den Golden Kombat vorher auslieh. Mit The Hot Mili (nur Admins) zeigt die Karte statt der Stufen ihre eigenen Clips.
 - **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt), davor die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren); diese laden erst beim Antippen. Zur Fatality und zu den Würfen wählt *Gegner* die zweite Figur.
 - **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
 - **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1×, 80 % und ¼×.
@@ -301,7 +301,7 @@ Grundlage der Spielpakete. Zwölf Clips sind neu gezeichnet oder aus Stufe 4 üb
 
 ## Stufe 6: Spezialangriffe von Golden Kombat
 
-Eigene Clips für die [Ersatzbewegungen](kampfanimationen.md#ersatzanimationen-in-unity) der sechs Spezialangriffe und der beiden Schritte per Doppeltipp, **zur Abnahme, noch nicht im Spiel**. Alle beginnen in der Haltung der Stufe 5. Zeiten in ms; *Kontakt* ist der Moment, in dem die Regeln wirken: Das Geschoss fliegt los, Statue oder Warnring erscheinen, oder der Schlag steht.
+Eigene Clips für die sechs Spezialangriffe und die beiden Schritte per Doppeltipp, abgenommen und seit U4e in Unity im Spiel. Alle beginnen in der Haltung der Stufe 5. Zeiten in ms; *Kontakt* ist der Moment, in dem die Regeln wirken: Das Geschoss fliegt los, Statue oder Warnring erscheinen, oder der Schlag steht.
 
 | Fraktion | Clip | Kennung | Zug | Bisher | Neu | Start → Ende | Kontakt (Regel) | Bewegung |
 | --- | --- | --- | --- | --- | ---: | --- | ---: | --- |
@@ -314,7 +314,7 @@ Eigene Clips für die [Ersatzbewegungen](kampfanimationen.md#ersatzanimationen-i
 | Beide | Vorstoß | `dashStep` | `gDash`, `sDash` | `advance` | 300 | GUARD → GUARD | – | Das hintere Bein drückt ab, der Körper schießt flach nach vorn, bei 167 ms steht der vordere Fuß |
 | | Ausweichschritt | `backStep` | `gEvade`, `sEvade` | `retreat` | 333 | GUARD → GUARD | – | Der vordere Fuß stößt ab, die Hüfte flieht zuerst, bei 167 ms fängt das hintere Bein tief ab |
 
-- **DIVE und KICKFALL** sind gehaltene Endposen: Das Spiel zeigt sie bis zur Landung. Goldbann und Schattenkette leihen sich heute `k_throw` aus dem allgemeinen Paket; dafür zeigt die Vorschau „ohne Vorgänger“.
+- **DIVE und KICKFALL** sind gehaltene Endposen: Das Spiel zeigt sie bis zur Landung. Goldbann und Schattenkette liehen sich `k_throw` aus dem allgemeinen Paket; dafür zeigt die Vorschau „ohne Vorgänger“.
 - **Schritte:** Beide Fraktionen teilen sich den Clip. Er läuft über die Dauer des Zugs (280–360 ms), höchstens ein Sechstel schneller oder langsamer. Den Weg macht das Spiel; die Vorschau zeigt ihn mit den Werten der Garde.
 - Weitere Marken: `pull` (Heranreißen, Hochreißen) und `vanish` (eingerollt, das Spiel blendet die Figur aus).
 
@@ -334,7 +334,7 @@ Die Clips enthalten nur den Körper. Münze, Kette, Statue, Säule und Rauch rec
 
 - **Zeiten und Orte** kommen aus den Regeln (`src/three/specialScene.ts` liest `MOVES` und `SHOTS`): Abwurf, Flugzeit, Betäubung, Lebensdauer, Zugweite, Sturz und Wurfhöhe. Eine Abweichung ist gewollt: Die Regeln setzen den Gehakten sofort heran, die Vorschau zeigt den Weg in 210 ms.
 - **Zeichnung** in `src/three/specialEffects.ts`, mit Krater und Schweif aus `impactEffects.ts`. Bei reduzierter Bewegung bleiben Münze, Bänder, Statue, Kette, Strudel, Säule und Krater; Schweife, Funken, Blitze und Druckwellen entfallen.
-- **Im Spiel** zeichnet Unity diese Effekte noch einfacher (`KombatGame.Views.cs`). Sie werden mit der Übernahme der Clips angeglichen.
+- **Im Spiel** zeichnet Unity dieselben Effekte ([Aufbau](../../UnityGames.md#effekte-der-spezialangriffe)). Der Gebannte erstarrt in der Trefferpose, der Gehakte wird auch dort sichtbar herangezogen. Farben und Leuchten sind auf das Licht der Goldschmiede abgestimmt.
 
 ## The Hot Mili: eigene Haltung und Schläge
 
@@ -608,7 +608,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 
 ## Bekannte Einschränkungen
 
-- **Spielpakete** vor der WebGL-Kompression mit allen Schlüsseln der Waffenangriffe und Zauberhaltung. `fight_anims.glb` wächst von 2.210.780 auf 2.252.796 Bytes, `max_fight.glb` von 1.483.200 auf 1.588.164 Bytes. Mit Stufe 5, Meteorhammer und Fatality sind es 2.698.168 und 1.949.724 Bytes. Vite übernimmt die Dateien unverändert.
+- **Spielpakete** vor der WebGL-Kompression mit allen Schlüsseln der Waffenangriffe und Zauberhaltung. `fight_anims.glb` wächst von 2.210.780 auf 2.252.796 Bytes, `max_fight.glb` von 1.483.200 auf 1.588.164 Bytes. Mit Stufe 5, Meteorhammer und Fatality sind es 2.698.168 und 1.949.724 Bytes, mit Stufe 6 2.951.448 und 2.113.692 Bytes. Vite übernimmt die Dateien unverändert.
 - **Sonnenschmied:** Sein Tuch folgt dem Körper ohne eigene Nachbewegung.
 - **Starker Treffer:** `hit` ist ein stehender Taumel. Für Niederschlag und Umfallen im Plattformkampf passt weiterhin die bisherige Fassung.
 - **Sprungkick:** `jumpKick` enthält nur die Luftphase. Absprung und Landung kommen aus `jumpStart` und `land`.
@@ -642,7 +642,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Stufe 2, Rückstoß:** Die Werte der Vorschau (5, 30 und 12 cm) sind Anhaltspunkte für Pushbox und Rückstoß, keine Regelwerte.
 - **Stufe 3:** `FightMotion.json` ordnet `jabRun` und `airUp` ihren Clips zu. `KombatMotion.cs` spielt `hammerFist` für `gFS`, `sweep` für `gDT`, `throwOver` für `gThrow` und `throwPush` für `sThrow`; der Griff liegt beim Wurfzeitpunkt der Regeln. Ein Treffer in der Luft wechselt zu `airHit`. `gFS2` und `sDT` behalten Gerade und tiefen Tritt.
 - **Stufe 5, Würfe in Golden Kombat:** `CombatClips.json` enthält `release`, `grip` und `path`. Bis zum Loslassen führt `KombatGame.Views` den Geworfenen auf seinem Weg am Werfer, zum Werfer gedreht (`thrown` bei `gThrow`, `thrownPush` bei `sThrow`); danach geht er in die Flugbahn der Regeln über und landet auf dem Rücken. Der Trefferstopp liegt im Bild des Loslassens.
-- **Stufe 6 (nach der Abnahme):** Bodenzüge beginnen mit dem Zug, `contact` liegt auf `shot.at`. `KombatMotion.cs` legt den Kontakt bisher in die Mitte des Trefferfensters; bei `gDive` und `sPort` reicht das Fenster bis zum Ende des Zugs, dort gehört der Kontakt an den Anfang, danach die Endpose bis zur Landung halten. `portKick` beginnt mit dem Zug (nicht erst bei `port`), `vanish` liegt vor dem Versetzen. Die Clips müssen in die [Spielpakete](#spielpakete), auch für Mili und die breiten Figuren.
+- **Stufe 6:** `KombatMotion.cs` legt den Kontakt der Bodenzüge auf `shot.at`. `goldDive` und `portKick` beginnen mit dem Zug, laufen in Echtzeit und halten danach die Endpose bis zur Landung; `vanish` liegt vor dem Versetzen. Die Schritte laufen über die Dauer des Zugs. Die Clips stecken auch in den Paketen von Mili und den breiten Figuren.
 - **The Hot Mili im Spiel:** `fightWorld.ts` lädt `lab/mili.fight.glb` statt des Pakets nach Skelett, Unity dieselbe Datei zur Laufzeit (`LabFigures.cs`, `Spec.fight`). Die Marken kommen für alle aus `CombatClips.json`.
 - **Meteorhammer (`gMeteor`):** ↑ + Super der Goldenen Garde bei voller Leiste. 1.400 ms, bis 420 ms unverwundbar, Treffer 720–800 ms: Überkopf, 28 Schaden, Abschuss. Stehend geblockt bleiben 7 Schaden und ein kurzer Rückstoß, ein Sprung weicht aus. In Unity landet die Figur bis 36 cm kürzer, wenn der Gegner sonst im Weg stünde (`MeteorRoom`).
 - **Nägel mit Köpfen (`nagel`):** zweite Fatality der Goldenen Garde neben der Statue, ↓ → ↓ + Angriff aus höchstens 1,9 m. `KombatGame.Nail.cs` führt beide Figuren auf den Abstand der Szene, passt die Tiefe an die Hüfthöhe des Verlierers an, trennt den Kopf und zeichnet Krater (`Crater.cs`) und Tropfen. Am Ende dreht sich der Sieger zur Kamera. Das Web zeigt dieselbe Szene in 2D. Bei reduzierter Bewegung erscheint nur das Endbild.
