@@ -489,7 +489,7 @@ namespace GSG.Kombat
                 v.guard.rotation = Facing(b.face);
                 v.guard.localScale = Vector3.one * (b.crouch ? 0.75f : 1f) * (Fx.Reduced ? 1f : 1f + Mathf.Sin(Time.time * 18f) * 0.03f);
             }
-            bool parry = b.act == "gSchild" && t >= KombatSim.ParryFrom && t < KombatSim.ParryTo;
+            bool parry = KombatSim.Shielded(b, now);
             v.parry.gameObject.SetActive(parry);
             if (parry)
             {
@@ -534,6 +534,7 @@ namespace GSG.Kombat
         {
             bool gold = shot.kind == "taler";
             var root = new GameObject(gold ? "Goldtaler" : "Schattenklinge").transform;
+            if (shot.boost) root.localScale = Vector3.one * 1.4f;
             var spin = new GameObject("Drehung").transform; spin.SetParent(root, false);
             if (gold)
             {

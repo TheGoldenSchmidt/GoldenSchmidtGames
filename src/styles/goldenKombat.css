@@ -49,6 +49,7 @@
 .gk-moves li b { font-weight:600; }
 .gk-moves kbd { justify-self:end; padding:1px 8px; border-radius:999px; background:#1f1c54; color:#ffd777; font:600 .68rem var(--iw-font-ui); white-space:nowrap; }
 .gk-moves li span { grid-column:1 / -1; color:#4a3f63; }
+.gk-moves li .gk-moves__boost { color:#7a4a00; font-weight:600; }
 
 /* FINISH IT!: Eingabe der Fatality mit Fortschritt und Abstand. */
 .gk-finish { position:absolute; left:50%; top:calc(var(--match-top) + 64px); transform:translateX(-50%); display:flex; align-items:center; justify-content:center;

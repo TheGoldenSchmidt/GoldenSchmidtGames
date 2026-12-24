@@ -23,6 +23,8 @@ namespace GSG.Kombat
             "shadowGeyser" => DrawGeyser(s, now),
             "portKick" => DrawPort(s, now),
             "step" => DrawStep(s, now),
+            "boost" => DrawBoost(s, now),
+            "bolt" => DrawBolt(s, now),
             _ => DrawBurst(s, now)
         };
 
@@ -30,14 +32,74 @@ namespace GSG.Kombat
         void Burst(int by, Vector3 at, double now)
         {
             var s = Stage("burst", by, now);
-            s.from = at;
+            s.from = at; s.boost = sim.players[by].boost;
         }
         bool DrawBurst(Special s, double now)
         {
-            float t = Sec(now - s.at); bool gold = views[s.by].faction == "garde";
-            Flash(t, s.from, gold ? GoldInk : Violet, 1.2f);
-            Splinters(s.seed, t, s.from, gold ? GoldLight : VioletLight, 24, 2.3f, .4f, .35f, .026f);
+            float t = Sec(now - s.at), more = s.boost ? 1.5f : 1f; bool gold = views[s.by].faction == "garde";
+            Flash(t, s.from, gold ? GoldInk : Violet, 1.2f * more);
+            if (s.boost) Shock(t, s.from.x, 1.3f, gold ? GoldInk : Violet);
+            Splinters(s.seed, t, s.from, gold ? GoldLight : VioletLight, s.boost ? 44 : 24, 2.3f * more, .4f, .35f, .026f);
             return t < .5f;
+        }
+
+        // ---- boosted (Block + Spezial) -------------------------------------------------------------------
+
+        /// <summary>The paid third of the meter: it bursts out of the body, then flames of the faction's colour run up it as long as the move lasts.</summary>
+        bool DrawBoost(Special s, double now)
+        {
+            const float fade = .22f;
+            float t = Sec(now - s.at); bool gold = views[s.by].faction == "garde", calm = Fx.Reduced;
+            var v = views[s.by]; Color outer = gold ? GoldInk : Violet, inner = gold ? GoldLight : VioletLight;
+            if (double.IsNaN(s.end) && !sim.players[s.by].boost && t > .05f) s.end = now;
+            float rest = double.IsNaN(s.end) ? 1f : 1f - Sec(now - s.end) / fade;
+            Flash(t, s.from, outer, 2.1f, .2f);
+            Shock(t, s.from.x, 1.25f, outer, .34f);
+            Splinters(s.seed, t, s.from, inner, 34, 2.6f, 1.2f, .42f, .028f);
+            float u = t / .24f;
+            if (!calm && u < 1f) { float r = .3f + .95f * Out(u); brush.Ring(s.from + Vector3.back * .35f, Vector3.right * r, Vector3.up * r, .88f, inner, .9f * Mathf.Pow(1f - u, 1.4f), .45f); }
+            if (rest <= 0f) return t < .6f;
+            if (v.hidden) return true;
+            var hips = BonesOf(v).hips; var at = hips ? hips.position : v.root.position;
+            float on = Mathf.Min(1f, t / .06f) * rest;
+            // Behind the body, so the pose stays readable.
+            brush.Spot(at + new Vector3(0f, .12f, .45f), 1.35f, 2.05f, outer, .5f * on, EffectBrush.Form.Light);
+            if (calm) return true;
+            for (int i = 0; i < 12; i++)
+            {
+                float k = Mathf.Repeat(t * (1.7f + .8f * Rnd(s.seed, i, 1)) + Rnd(s.seed, i, 2), 1f), side = (i + .5f) / 12f * 2f - 1f;
+                var foot = at + new Vector3(side * .42f, -.85f + 1.45f * k, .22f + .2f * Rnd(s.seed, i, 3));
+                float tall = .30f + .34f * Rnd(s.seed, i, 4);
+                for (int j = 0; j < 6; j++)
+                {
+                    float w = j / 5f;
+                    brush.way[j] = foot + new Vector3(.07f * Mathf.Sin(t * 19f + i * 1.7f + w * 4f) * w - side * .16f * w, tall * w, 0f);
+                    brush.wide[j] = .062f * Mathf.Sin(Mathf.PI * Mathf.Clamp(.18f + .82f * w, 0f, .985f));
+                    brush.cover[j] = 1f - w;
+                }
+                brush.Ribbon(6, i % 3 == 0 ? inner : outer, .85f * on * Mathf.Sin(Mathf.PI * k), .7f);
+            }
+            return true;
+        }
+
+        /// <summary>A boosted Goldtaler or Schattenklinge: a comet behind the shot (KombatGame.Views.cs), a burst where it ends.</summary>
+        bool DrawBolt(Special s, double now)
+        {
+            bool gold = views[s.by].faction == "garde"; Color outer = gold ? GoldInk : Violet, inner = gold ? GoldLight : VioletLight;
+            var at = new Vector3(s.x, s.y, 0f);
+            if (double.IsNaN(s.gone)) s.body.Add(now, at);
+            double end = double.IsNaN(s.gone) ? now : s.gone;
+            Comet(s.body, now, s.at, end, .34f, .16f, outer, gold ? GoldWarm : inner);
+            if (double.IsNaN(s.gone))
+            {
+                brush.Spot(at + Vector3.forward * .1f, 1.1f, 1.1f, outer, .75f, EffectBrush.Form.Light);
+                return true;
+            }
+            float t = Sec(now - s.gone);
+            Flash(t, at, outer, 1.7f, .2f);
+            Shock(t, at.x, 1.2f, outer);
+            Splinters(s.seed, t, at, inner, 40, 3f, .7f, .45f, .028f);
+            return t < .6f;
         }
 
         void Crack(Special s, float x, float size, float age, float stay)
@@ -77,7 +139,7 @@ namespace GSG.Kombat
                         brush.Ribbon(rows, layer == 0 ? GoldInk : GoldWarm, layer == 0 ? .9f : .8f, .75f);
                     }
                 }
-                Coin(at, t, Out((t + .02f) / .06f));
+                Coin(at, t, Out((t + .02f) / .06f) * (s.boost ? 1.45f : 1f));
                 return true;
             }
             if (!s.struck)
@@ -105,7 +167,7 @@ namespace GSG.Kombat
         /// <summary>Out of the hand onto the straight way of the shot.</summary>
         static Vector3 Path(Special s, float t)
         {
-            var shot = KombatSim.Shots["bann"];
+            var shot = KombatSim.ShotOf("bann", s.boost);
             var line = new Vector3(s.x + (float)shot.speed * s.face * (t - s.flown), (float)shot.y, 0f);
             return Vector3.Lerp(s.from, line, t / .08f);
         }
@@ -216,7 +278,7 @@ namespace GSG.Kombat
         /// <summary>Goldstatue: the guardian rises out of the ground in a beam of light and bursts into coins.</summary>
         bool DrawStatue(Special s, double now)
         {
-            float t = Sec(now - s.at), off = double.IsNaN(s.gone) ? -1f : Sec(now - s.gone), rest = Sec(KombatSim.Shots["statue"].life) - t;
+            float t = Sec(now - s.at), off = double.IsNaN(s.gone) ? -1f : Sec(now - s.gone), rest = Sec(KombatSim.ShotOf("statue", s.boost).life) - t;
             bool calm = Fx.Reduced;
             var ground = new Vector3(s.x, .12f, 0f);
             var g = guardians[s.by];
@@ -226,6 +288,7 @@ namespace GSG.Kombat
                 float shake = calm ? 0f : Over(-rest, -.22f, 0f) * .012f;
                 g.used = true;
                 g.root.SetPositionAndRotation(new Vector3(s.x + Mathf.Sin(t * 190f) * shake, Mathf.Lerp(-2.3f, 0f, up) + over, 0f), Quaternion.Euler(0f, s.face * 90f, 0f));
+                g.root.localScale = Vector3.one * (s.boost ? 1.2f : 1f);
                 g.metal.SetColor("_EmissionColor", Palette.KombatBronze * (.25f + (calm ? 0f : 1.6f * (1f - Over(t, 0f, .35f)) + 1.8f * Over(-rest, -.2f, 0f))));
             }
             // Stripes of light out of the ground.
@@ -338,7 +401,7 @@ namespace GSG.Kombat
                 var flat = Vector3.ProjectOnPlane(Vector3.forward, along).normalized;
                 var turn = Quaternion.LookRotation(flat, Vector3.Cross(flat, along));
                 if (!calm && cast && gone < 0f) turn *= Quaternion.AngleAxis((t - castAt) * 2292f, Vector3.right);
-                var blade = Matrix4x4.TRS(tip, turn, Vector3.one * size);
+                var blade = Matrix4x4.TRS(tip, turn, Vector3.one * size * (s.boost ? 1.45f : 1f));
                 steelParts.Add(crescent, blade); edgeParts.Add(crescentEdge, blade);
                 steelParts.Add(shaftPart, blade * Matrix4x4.TRS(new Vector3(.04f, 0f, 0f), Quaternion.Euler(0f, 0f, -90f), Vector3.one));
                 steelParts.Add(eyePart, blade * Matrix4x4.TRS(new Vector3(-.085f, 0f, 0f), Quaternion.Euler(90f, 0f, 0f), Vector3.one));
@@ -403,7 +466,7 @@ namespace GSG.Kombat
         bool DrawGeyser(Special s, double now)
         {
             const float fade = .30f, high = 2.75f;
-            var shot = KombatSim.Shots["fontaene"];
+            var shot = KombatSim.ShotOf("fontaene", s.boost);
             float t = Sec(now - s.at), hit = Sec(shot.arm), end = Sec(shot.life), x = s.x;
             bool calm = Fx.Reduced;
             // Swept away before it broke out (end of the round).

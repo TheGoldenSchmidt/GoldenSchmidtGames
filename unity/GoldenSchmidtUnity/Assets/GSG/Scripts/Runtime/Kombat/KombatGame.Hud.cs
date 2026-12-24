@@ -16,7 +16,7 @@ namespace GSG.Kombat
         class Plate
         {
             public VisualElement root, fill, trail, meter, emblem, dots;
-            public Label name;
+            public Label name, state;
             public float shownHp = 1f, trailHp = 1f;
             public string faction = "-";
             public int rounds = -1;
@@ -194,6 +194,18 @@ namespace GSG.Kombat
                 plate.meter.style.position = Position.Absolute; plate.meter.style.top = 0; plate.meter.style.bottom = 0; plate.meter.style.width = 0;
                 if (right) plate.meter.style.right = 0; else plate.meter.style.left = 0;
                 plate.meter.style.backgroundColor = Amethyst;
+                // Cut into thirds: one of them boosts a special.
+                for (int k = 1; k <= 2; k++)
+                {
+                    var cut = Div(meter);
+                    cut.style.position = Position.Absolute; cut.style.top = 0; cut.style.bottom = 0; cut.style.width = 2; cut.style.backgroundColor = Plum;
+                    var at = Length.Percent((float)(k * KombatSim.BoostCost));
+                    if (right) cut.style.right = at; else cut.style.left = at;
+                }
+                // Out of the flow, so the plate never grows: what the super is ready with.
+                plate.state = Text(plate.root, "", 10, Palette.Gold);
+                plate.state.style.position = Position.Absolute; plate.state.style.bottom = 0;
+                if (right) plate.state.style.left = 4; else plate.state.style.right = 4;
                 plates[i] = plate;
                 if (i == 0)
                 {
@@ -247,6 +259,9 @@ namespace GSG.Kombat
                 float meter = Mathf.Clamp01((float)(b.meter / KombatSim.MeterMax));
                 plate.meter.style.width = Length.Percent(meter * 100f);
                 plate.meter.style.backgroundColor = meter >= 1f ? Palette.Gold : Amethyst;
+                bool full = meter >= 1f, comeback = !full && b.faction != "" && KombatSim.ComebackReady(b);
+                string state = full ? "Super" : comeback ? "Comeback" : "";
+                if (plate.state.text != state) { plate.state.text = state; plate.state.style.color = full ? Palette.Gold : Ember; }
                 if (plate.rounds != b.rounds)
                 {
                     plate.rounds = b.rounds;
@@ -428,12 +443,12 @@ namespace GSG.Kombat
                 for (int i = 0; i < list.Length; i++) Row(i < (list.Length + 1) / 2 ? a : b, list[i].input, list[i].name, list[i].note);
             }
             if (page == 0) Rows(Strings[faction].Select(e => (e.input, e.name, e.note)).ToArray());
-            else if (page == 1) Rows(KombatSim.Specials[faction].Select(e => (e.input, e.name, e.note)).ToArray());
+            else if (page == 1) Rows(KombatSim.Specials[faction].Select(e => (e.input, e.name, V2 && KombatSim.BoostNotes.TryGetValue(e.name, out var more) ? $"{e.note}\n<b>Verstärkt:</b> {more}" : e.note)).ToArray());
             else
             {
                 foreach (var fat in KombatSim.Fatalities[faction]) Row(a, string.Join(" · ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
                     (fat.range == "nah" ? "nah dran" : "mit mindestens drei Metern Abstand") + ", nach FINISH IT!");
-                if (V2) foreach (var step in KombatSim.Steps) Row(a, step.input, step.name, step.note);
+                if (V2) foreach (var step in KombatSim.MeterUses.Concat(KombatSim.Steps)) Row(a, step.input, step.name, step.note);
                 Row(b, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
                 Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
                 Row(b, "Wurf", "Wurf", "packt aus der Nähe, auch durch den Block");
@@ -697,7 +712,11 @@ namespace GSG.Kombat
                     if (label != null && label.text != (held ? "Lösen" : "Wurf")) label.text = held ? "Lösen" : "Wurf";
                 }
                 float charge = Mathf.Clamp01((float)(own.meter / KombatSim.MeterMax));
-                bool ready = charge >= 1f;
+                bool ready = KombatSim.SuperReady(own);
+                // The held block turns Spezial into its boosted version, if the meter pays for it.
+                bool boosting = V2 && controlled && hud.Held("bl") && own.meter >= KombatSim.BoostCost;
+                var special = hud.Root.Q("btn-sp");
+                if (special != null) { special.EnableInClassList("gsg-action--gold", boosting); special.EnableInClassList("gsg-action--cyan", !boosting); }
                 hud.SetActionEnabled("su", controlled && ready);
                 var super = hud.Root.Q("btn-su");
                 if (super != null) { super.EnableInClassList("gsg-action--gold", ready); super.EnableInClassList("gsg-action--stone", !ready); }

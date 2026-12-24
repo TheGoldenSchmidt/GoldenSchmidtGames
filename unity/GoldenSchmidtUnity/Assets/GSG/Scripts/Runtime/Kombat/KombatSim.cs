@@ -698,7 +698,7 @@ namespace GSG.Kombat
         }
 
         /// <summary>The Goldschild catches hits now; boosted sooner and longer.</summary>
-        static bool Shielded(Kombatant o, double now) => o.act == "gSchild"
+        public static bool Shielded(Kombatant o, double now) => o.act == "gSchild"
             && CombatKit.InWindow(now - o.actAt, o.boost ? BoostParryFrom : ParryFrom, o.boost ? BoostParryTo : ParryTo);
 
         /// <summary>Collects the active hit boxes touching the opponent; each box hits once per move, link hits only after a landed one.</summary>
