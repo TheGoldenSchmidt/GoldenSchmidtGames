@@ -15,17 +15,17 @@ namespace GSG.Kombat
     /// </summary>
     public partial class KombatGame
     {
-        [Serializable] class SnapQueued { public string k; public double x, y, at; }
+        [Serializable] class SnapQueued { public string k; public double x, y, at; public bool boost; }
         [Serializable] class SnapDir { public int d; public double at; }
         [Serializable] class SnapFighter
         {
             public string id, faction, act, stun;
             public int face, rounds, combo, juggle, landed, blocked, dir, usedA, usedB, usedN;
-            public double x, y, vx, vy, hp, meter, dealt, actAt, stunUntil, invUntil, hurtAt;
-            public bool ground, crouch, guard, airUsed, fatality, fired, gone;
+            public double x, y, vx, vy, hp, meter, dealt, actAt, stunUntil, invUntil, hurtAt, blockAt;
+            public bool ground, crouch, guard, airUsed, fatality, fired, gone, boost, comeback;
             public string[] hitIds; public SnapQueued[] queue; public SnapDir[] hist;
         }
-        [Serializable] class SnapShot { public int id; public string kind, owner; public double x, y, vx, born; }
+        [Serializable] class SnapShot { public int id; public string kind, owner; public double x, y, vx, born; public bool boost; }
         [Serializable] class Snap
         {
             public double time, phaseAt, roundStart; public int round, nextId; public bool training, done, decided, flawless;
@@ -163,17 +163,17 @@ namespace GSG.Kombat
                 b.faction = f.faction ?? "";
                 b.x = f.x; b.y = f.y; b.vx = f.vx; b.vy = f.vy; b.face = f.face < 0 ? -1 : 1;
                 b.ground = f.ground; b.crouch = f.crouch; b.guard = f.guard; b.airUsed = f.airUsed;
-                b.hp = f.hp; b.rounds = f.rounds; b.meter = f.meter; b.dealt = f.dealt; b.fatality = f.fatality;
-                b.act = f.act ?? ""; b.actAt = f.actAt; b.stun = f.stun ?? ""; b.stunUntil = f.stunUntil; b.invUntil = f.invUntil;
+                b.hp = f.hp; b.rounds = f.rounds; b.meter = f.meter; b.dealt = f.dealt; b.fatality = f.fatality; b.comeback = f.comeback;
+                b.act = f.act ?? ""; b.actAt = f.actAt; b.boost = f.boost; b.blockAt = f.blockAt; b.stun = f.stun ?? ""; b.stunUntil = f.stunUntil; b.invUntil = f.invUntil;
                 b.combo = f.combo; b.juggle = f.juggle; b.hurtAt = f.hurtAt;
                 b.hitIds = f.hitIds != null ? f.hitIds.ToList() : new List<string>();
                 b.landed = f.landed; b.blocked = f.blocked; b.fired = f.fired;
                 b.hist = f.hist != null ? f.hist.Select(h => new KombatDirAt { d = h.d, at = h.at }).ToList() : new List<KombatDirAt>();
                 b.dir = f.dir;
-                b.queue = f.queue != null ? f.queue.Select(q => new KombatQueued { k = q.k, x = q.x, y = q.y, at = q.at }).ToList() : new List<KombatQueued>();
+                b.queue = f.queue != null ? f.queue.Select(q => new KombatQueued { k = q.k, x = q.x, y = q.y, at = q.at, boost = q.boost }).ToList() : new List<KombatQueued>();
                 sim.gone[i] = f.gone;
             }
-            sim.shots = (snap.shots ?? new SnapShot[0]).Select(s => new KombatShot { id = s.id, kind = s.kind, owner = s.owner, x = s.x, y = s.y, vx = s.vx, born = s.born }).ToList();
+            sim.shots = (snap.shots ?? new SnapShot[0]).Select(s => new KombatShot { id = s.id, kind = s.kind, owner = s.owner, x = s.x, y = s.y, vx = s.vx, born = s.born, boost = s.boost }).ToList();
             sim.time = snap.time; sim.phase = snap.phase ?? "select"; sim.phaseAt = snap.phaseAt; sim.round = snap.round; sim.roundStart = snap.roundStart;
             sim.roundWinner = snap.roundWinner ?? ""; sim.roundEnd = Opt(snap.roundEnd); sim.flawless = snap.flawless;
             sim.nextId = snap.nextId; sim.winner = Opt(snap.winner); sim.loser = Opt(snap.loser); sim.finisher = snap.finisher ?? ""; sim.fatality = Opt(snap.fatality);

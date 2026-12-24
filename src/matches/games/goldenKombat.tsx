@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, SHOTS, STEP_LIST, fatalitiesOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
-  type Act, type Faction, type FatalityId, type KombatGame, type KombatState, type Kombatant, type Move, type ShotKind
+  DIR_NAMES, FACTION_INFO, FACTIONS, FATALITIES, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, METER_LIST, STEP_LIST, comebackReady, shotDef, superReady, fatalitiesOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
+  type Act, type Faction, type FatalityId, type KombatGame, type KombatState, type Kombatant, type Move, type MoveListEntry, type ShotKind
 } from "../../../shared/matches/goldenKombat";
 import { usesKombatV2 } from "../fightControls";
 import { trainingDirName } from "../fightTraining";
@@ -467,11 +467,18 @@ function sparkAt(ctx: CanvasRenderingContext2D, x: number, y: number, age: numbe
   ctx.globalAlpha = 1;
 }
 
-function drawShot(ctx: CanvasRenderingContext2D, v: View, kind: ShotKind, x: number, y: number, dir: number, t: number, age: number, fromX: number) {
-  const s = v.s, r = SHOTS[kind].r * s, sx = v.X(x), sy = v.Y(y);
+function drawShot(ctx: CanvasRenderingContext2D, v: View, kind: ShotKind, boost: boolean, x: number, y: number, dir: number, t: number, age: number, fromX: number) {
+  const def = shotDef(kind, boost), s = v.s, r = def.r * s, sx = v.X(x), sy = v.Y(y);
+  if (boost) {
+    // Boosted: a wide glow in the faction's colour behind the projectile.
+    const garde = kind === "taler" || kind === "bann" || kind === "statue", gy = kind === "fontaene" ? v.Y(.9) : sy, wide = kind === "statue" || kind === "fontaene" ? 1.5 * s : r * 2.6;
+    const glow = ctx.createRadialGradient(sx, gy, 0, sx, gy, wide);
+    glow.addColorStop(0, garde ? "#fff1c4cc" : "#e9d9ffcc"); glow.addColorStop(.45, garde ? "#ffb63a77" : "#9a5ff077"); glow.addColorStop(1, "#00000000");
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(sx, gy, wide, 0, Math.PI * 2); ctx.fill();
+  }
   if (kind === "statue") {
     // Goldstatue: a small golden guardian on a plinth; fades at the end of its life.
-    ctx.globalAlpha = clamp01((1500 - age) / 200) * clamp01(age / 80 + .3);
+    ctx.globalAlpha = clamp01(((def.life ?? 0) - age) / 200) * clamp01(age / 80 + .3);
     const base = v.Y(0), top = v.Y(1.75), w = .32 * s, grad = ctx.createLinearGradient(sx - w, 0, sx + w, 0);
     grad.addColorStop(0, GOLD_LO); grad.addColorStop(.45, GOLD_HI); grad.addColorStop(1, GOLD_LO);
     ctx.fillStyle = grad; ctx.strokeStyle = INK; ctx.lineWidth = 2;
@@ -590,7 +597,7 @@ function drawHud(ctx: CanvasRenderingContext2D, f: MatchFrame, g: KombatGame, li
     hpGrad.addColorStop(0, k < .25 ? "#ffb08a" : GOLD_HI); hpGrad.addColorStop(1, k < .25 ? EMBER : GOLD_LO);
     ctx.fillStyle = hpGrad; ctx.fillRect(fillX(k), by, barW * k, barH);
     ctx.strokeStyle = PAPER; ctx.lineWidth = 1.5; ctx.strokeRect(x0, by, barW, barH);
-    // Round coins and the meter (mark at the breaker cost).
+    // Round coins and the meter: cut into thirds (one boosts a special), light mark at the breaker cost.
     const ry = by + barH + 9;
     for (let i = 0; i < GK.wins; i++) {
       const cx = left ? x0 + 7 + i * 16 : x0 + barW - 7 - i * 16;
@@ -602,8 +609,9 @@ function drawHud(ctx: CanvasRenderingContext2D, f: MatchFrame, g: KombatGame, li
     ctx.fillStyle = "#120c1f"; ctx.fillRect(mx0, ry - 3, mw, 6);
     ctx.fillStyle = full ? (f.reduced || Math.floor(f.t / 220) % 2 ? GOLD_HI : PAPER) : AME_LO;
     ctx.fillRect(left ? mx0 + mw * (1 - mk) : mx0, ry - 3, mw * mk, 6);
+    ctx.fillStyle = "#120c1f"; for (const q of [GK.boostCost, 2 * GK.boostCost]) ctx.fillRect((left ? mx0 + mw * (1 - q / GK.meterMax) : mx0 + mw * q / GK.meterMax) - 1, ry - 3, 2, 6);
     ctx.fillStyle = PAPER; ctx.fillRect(mx0 + mw / 2 - .75, ry - 4, 1.5, 8);
-    if (full) { ctx.font = `600 10px ${UI}`; ctx.textAlign = left ? "right" : "left"; ctx.fillStyle = GOLD_HI; ctx.fillText("Super bereit", left ? mx0 - 6 : mx0 + mw + 6, ry); }
+    if (full || comebackReady(me)) { ctx.font = `600 10px ${UI}`; ctx.textAlign = left ? "right" : "left"; ctx.fillStyle = full ? GOLD_HI : "#ffb08a"; ctx.fillText(full ? "Super bereit" : "Comeback bereit", left ? mx0 - 6 : mx0 + mw + 6, ry); }
   }
   // Timer medallion.
   let clock = "";
@@ -898,9 +906,9 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     // Special glow behind the body while a special move or the super runs.
     const def = me.act ? MOVES[me.act] as Move : undefined;
     if (def?.special || me.act === "breaker" || me.act === "fatality") {
-      const cx = v.X(x + me.face * sk.sh[0]), cy = v.Y(y + sk.sh[1] - .2), r = (me.act === "gSuper" || me.act === "sSuper" || me.act === "gMeteor" ? 1.3 : .9) * s;
+      const cx = v.X(x + me.face * sk.sh[0]), cy = v.Y(y + sk.sh[1] - .2), r = (me.act === "gSuper" || me.act === "sSuper" || me.act === "gMeteor" || me.boost ? 1.3 : .9) * s;
       const aura = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      aura.addColorStop(0, faction === "schatten" ? "#c18ef266" : "#ffd77766"); aura.addColorStop(1, "#ffd77700");
+      aura.addColorStop(0, (faction === "schatten" ? "#c18ef2" : "#ffd777") + (me.boost ? "cc" : "66")); aura.addColorStop(1, "#ffd77700");
       ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
     }
     let alpha = 1;
@@ -938,7 +946,8 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
     ctx.globalAlpha = 1;
     if (me.act === "gMeteor" && t >= 700) crater(ctx, v, x + me.face * .6, .5, t - 700, true, 1 - ease((t - 1150) / 250));
     // Goldschild: a disc of light in the parry window.
-    if (me.act === "gSchild" && t >= GK.parry[0] && t < GK.parry[1]) {
+    const parry = me.boost ? GK.boostParry : GK.parry;
+    if (me.act === "gSchild" && t >= parry[0] && t < parry[1]) {
       ctx.strokeStyle = GOLD_HI; ctx.lineWidth = 4; ctx.fillStyle = "#ffd77744";
       ctx.beginPath(); ctx.ellipse(v.X(x + me.face * (sk.fh[0] + .08)), v.Y(y + sk.fh[1]), .16 * s, .42 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
@@ -963,7 +972,7 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
   for (const shot of g.shots) {
     const b = prev.shots?.find(o => o.id === shot.id), x = b ? lerp(b.x, shot.x, f.alpha) : shot.x;
     const owner = g.players[shot.owner], from = owner ? lerp(prev.players[owner.id]?.x ?? owner.x, owner.x, f.alpha) + owner.face * .5 : x;
-    drawShot(ctx, v, shot.kind, x, shot.y, Math.sign(shot.vx) || owner?.face || 1, f.reduced ? 0 : now, now - shot.born, from);
+    drawShot(ctx, v, shot.kind, !!shot.boost, x, shot.y, Math.sign(shot.vx) || owner?.face || 1, f.reduced ? 0 : now, now - shot.born, from);
   }
   drawHitSparks(ctx, s0.events, now, v.X, v.Y, s, f.reduced);
   // Clashes and saved contacts from before the optional hit metadata.
@@ -978,6 +987,11 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
       else sparkAt(ctx, sx, sy, age, (big ? 1 : .7) * s, big ? [GOLD_HI, EMBER] : [PAPER, GOLD_HI], big ? 10 : 8);
     } else if (e.kind === "parry" && o) sparkAt(ctx, v.X(o.x + o.face * .5), v.Y(o.y + 1.4), age, .9 * s, [GOLD_HI, PAPER], 12);
     else if (e.kind === "clash" && list.length === 2) sparkAt(ctx, v.X((list[0].x + list[1].x) / 2), v.Y(1.3), age, .8 * s, [AME_HI, GOLD_HI], 10);
+    else if (e.kind === "boost" && o && !f.reduced) {
+      // The paid third of the meter bursts out of the body.
+      ctx.strokeStyle = o.faction === "schatten" ? AME_HI : GOLD_HI; ctx.globalAlpha = 1 - age / 240; ctx.lineWidth = 5 * (1 - age / 240) + 1;
+      ctx.beginPath(); ctx.arc(v.X(o.x), v.Y(o.y + 1), (.3 + age / 240 * 1.1) * s, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+    }
     else if (e.kind === "teleport" && o) {
       ctx.fillStyle = `rgba(58,42,92,${.7 * (1 - age / 240)})`;
       for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(v.X(o.x + (k - 2) * .2), v.Y(o.y + .4 + (k % 2) * .5), (.25 + age / 600) * s, 0, Math.PI * 2); ctx.fill(); }
@@ -1004,7 +1018,11 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
       else if (age >= GK.introMs - 400) callout(ctx, v, "Los!", w / 2, cy, big, age - (GK.introMs - 400), [PAPER, GOLD_HI]);
       break;
     }
-    case "fight": break;
+    case "fight": {
+      const back = [...s0.events].reverse().find(e => e.kind === "super" && e.text && now - e.at < 1100);
+      if (back) callout(ctx, v, "Comeback!", w / 2, cy, big * .8, now - back.at, [PAPER, EMBER]);
+      break;
+    }
     case "ko": {
       if (age < 700) callout(ctx, v, g.roundEnd === "time" ? "Zeit!" : "K.O.", w / 2, cy, big, age, [PAPER, EMBER]);
       else pill(ctx, g.roundWinner ? `${name(g.roundWinner)} ${g.roundWinner === f.viewer ? "gewinnst" : "gewinnt"} die Runde${g.flawless ? " · makellos" : ""}` : "Unentschieden", w / 2, cy + big, 14);
@@ -1111,7 +1129,8 @@ function FactionPick({ v2, g, me, viewer, io, active, now }: { v2: boolean; g: K
 
 function MovePanel({ v2, faction, onClose }: { v2: boolean; faction: Faction; onClose: () => void }) {
   const list = (v2 ? V2_MOVE_LIST : MOVE_LIST)[faction];
-  const row = (e: { input: string; name: string; note: string }) => <li key={e.input}><b>{e.name}</b><kbd>{moveKeys(e.input)}</kbd><span>{e.note}</span></li>;
+  const row = (e: MoveListEntry) => <li key={e.input}><b>{e.name}</b><kbd>{moveKeys(e.input)}</kbd><span>{e.note}</span>
+    {v2 && e.boost && <span className="gk-moves__boost">Verstärkt: {e.boost}</span>}</li>;
   return <section className="gk-moves" aria-label={`Kombos der ${FACTION_INFO[faction].name}`}>
     <header><h3>{FACTION_INFO[faction].name}</h3><button type="button" onClick={onClose}>Schließen</button></header>
     <div className="gk-moves__scroll">
@@ -1122,7 +1141,7 @@ function MovePanel({ v2, faction, onClose }: { v2: boolean; faction: Faction; on
       <ul>{FATALITIES[faction].map(fat => <li key={fat.id}><b>{fat.name}</b><kbd>{fat.seq.map(d => DIR_NAMES[d]).join(" · ")} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : "mit mindestens drei Metern Abstand"}, nach FINISH IT!</span></li>)}</ul>
       <h4>Allgemein</h4>
       <ul>
-        {v2 && STEP_LIST.map(row)}
+        {(v2 ? [...METER_LIST, ...STEP_LIST] : METER_LIST.slice(1)).map(row)}
         <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
         <li><b>Ausbrechen</b><kbd>Block tippen</kbd><span>während einer gegnerischen Kombo, kostet die halbe Leiste</span></li>
         <li><b>Wurf</b><kbd>Wurf</kbd><span>packt aus der Nähe, auch durch den Block</span></li>
@@ -1158,12 +1177,15 @@ function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
   const [v2] = useState(() => usesKombatV2(view));
   const [moves, setMoves] = useState(false);
   const [steps] = useState(newSideTap);
+  const [blocking, setBlocking] = useState(false);
   const controlled = active && !!me && (g.phase === "fight" || (g.phase === "finish" && g.winner === viewer && g.phaseAt >= 0));
   // A held block must not outlast the fight (a disabled button gets no release).
-  useEffect(() => { if (!controlled) io.set({ ha: false }, true); }, [controlled, io]);
+  useEffect(() => { if (!controlled) { io.set({ ha: false }, true); setBlocking(false); } }, [controlled, io]);
   if (!me) return null;
   if (g.phase === "select") return <FactionPick v2={v2} g={g} me={me} viewer={viewer} io={io} active={active} now={view.time} />;
-  const faction = factionOf(me), superReady = me.meter >= GK.meterMax, opp = opponentOf(g, viewer);
+  const faction = factionOf(me), ready = superReady(me), opp = opponentOf(g, viewer);
+  // The held block turns Spezial into its boosted version, if the meter pays for it.
+  const boosting = v2 && blocking && me.meter >= GK.boostCost;
   const inReach = v2 && me.ground && opp?.ground && Math.abs(opp.x - me.x) <= GK.throwRange, held = me.stun === "held";
   const finishing = g.phase === "finish" && g.winner === viewer && g.phaseAt >= 0;
   // Two quick taps to one side are a step, only during the fight; an action button in between keeps them apart.
@@ -1179,12 +1201,12 @@ function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
       aside={<button type="button" className="gk-moves-toggle" aria-expanded={moves} onClick={() => setMoves(!moves)}>Kombos</button>}>
       <PadButton slot="main" tone="gold" label={v2 ? "Angriff" : "Schlag"} glyph={ICON.fist} disabled={!controlled} onDown={act(() => io.press("a"))} />
       <PadButton slot="left" tone={v2 ? "glass" : "amethyst"} label={v2 ? "Sprung" : "Tritt"} glyph={v2 ? ICON.jump : ICON.kick} disabled={!controlled} onDown={act(() => v2 ? io.command(GK_CMD.jump) : io.press("b"))} />
-      <PadButton slot="diag" tone="glass" label="Spezial" glyph={ICON.spark} disabled={!controlled} onDown={act(() => io.command(v2 ? GK_CMD.specialV2 : GK_CMD.special))} />
+      <PadButton slot="diag" tone={boosting ? "gold" : "glass"} label="Spezial" glyph={ICON.spark} disabled={!controlled} ready={boosting} onDown={act(() => io.command(v2 ? GK_CMD.specialV2 : GK_CMD.special))} />
       <PadButton slot="up" tone="stone" label="Block" glyph={ICON.shield} disabled={!controlled}
-        onDown={act(() => { io.set({ ha: true }); io.command(GK_CMD.block); })} onUp={() => io.set({ ha: false }, true)} />
+        onDown={act(() => { setBlocking(true); io.set({ ha: true }); io.command(GK_CMD.block); })} onUp={() => { setBlocking(false); io.set({ ha: false }, true); }} />
       <PadButton slot="edge-up" tone={inReach || held ? "gold" : "stone"} label={held ? "Lösen" : "Wurf"} glyph={ICON.grab} disabled={!controlled} ready={held}
         onDown={act(() => io.command(GK_CMD.throw))} />
-      <PadButton slot="edge-left" tone={superReady ? "gold" : "glass"} label="Super" glyph={ICON.flame} disabled={!controlled || !superReady} ready={superReady}
+      <PadButton slot="edge-left" tone={ready ? "gold" : "glass"} label="Super" glyph={ICON.flame} disabled={!controlled || !ready} ready={ready}
         charge={me.meter / GK.meterMax} onDown={act(() => io.command(GK_CMD.super))} />
     </FightControlsFrame>
   </>;
@@ -1227,7 +1249,7 @@ export const goldenKombatClient: MatchClient = {
       case "block": case "clash": case "grab": return "bounce";
       case "throw": case "ko": case "time": case "fatality": return "boom";
       case "shot": return event.ids.includes(viewer) ? "shot" : undefined;
-      case "parry": case "super": case "breaker": return "power";
+      case "parry": case "super": case "breaker": case "boost": return "power";
       case "round": case "pick": return "tick";
       case "fight": case "finish": return "go";
       case "finished": return "hit";

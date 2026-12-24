@@ -43,6 +43,12 @@ export const GK = {
   selectMs: 15000, vsMs: 2000, introMs: 1800, fightCall: 1100, koMs: 2600, finishMs: 6500, fatalityMs: 4600, endMs: 2200,
   buffer: 200,
   meterMax: 100, breakerCost: 50, breakerInv: 450,
+  /** Boosted special (block held + Spezial): a third of the meter. */
+  boostCost: 33,
+  /** Block let go this many ms ago still boosts, so one thumb can change from Block to Spezial. */
+  boostGrace: 200,
+  /** Below this energy the super works once per fight without a full meter. */
+  comebackHp: 30,
   downMs: 650, getupMs: 320, landMs: 80,
   throwRange: 1.3, throwAt: 110,
   /** A throw holds both fighters this long after the grip; the held fighter's throw button frees them. */
@@ -52,7 +58,7 @@ export const GK = {
   /** A neutral opener still becomes the move of a direction that comes this many ms after the tap. */
   lateAim: 50,
   /** Goldschild: a hit inside this window (ms into the move) is caught and countered. */
-  parry: [70, 520] as const,
+  parry: [70, 520] as const, boostParry: [30, 640] as const, counterDmg: 12, boostCounterDmg: 18,
   /** Direction inputs older than this do not count towards a fatality. */
   historyMs: 2200
 } as const;
@@ -171,15 +177,27 @@ export const MOVES = {
   fatality: { ms: GK.fatalityMs, inv: [0, GK.fatalityMs] }
 } satisfies Record<string, Move>;
 export type Act = keyof typeof MOVES | "";
-const move = (act: Act): Move | undefined => act ? (MOVES as Record<string, Move>)[act] : undefined;
+/** Boosted specials that differ in their own data; the act keeps its name, `Kombatant.boost` marks it. */
+export const BOOST_MOVES = {
+  gSturz: { ...MOVES.gSturz, inv: [0, 300], hits: [hit(110, 380, .6, 1.8, .65, 17, "mid", 0, 300, 0, { launch: [2, 15.5], chip: .2 })] },
+  gSchild: { ...MOVES.gSchild },
+  gDive: { ...MOVES.gDive, hits: [hit(60, 900, .55, .45, .55, 13, "over", 0, 300, 3, { launch: [3, 9], chip: .2 })] },
+  sSchritt: { ...MOVES.sSchritt, inv: [0, 440], hits: [hit(380, 460, .85, 1.25, .52, 13, "mid", 0, 300, 6, { launch: [3.5, 9.5], chip: .2 })] },
+  sPort: { ...MOVES.sPort, hits: [hit(170, 1000, .3, .15, .65, 14, "over", 0, 300, 3, { launch: [2, 9], chip: .2 })] },
+  sRutsch: { ...MOVES.sRutsch, hits: [hit(100, 420, .7, .3, .5, 12, "low", 0, 300, 0, { launch: [2, 10], chip: .2 })] }
+} satisfies Partial<Record<keyof typeof MOVES, Move>>;
+const moveOf = (act: Act, boost?: boolean): Move | undefined => !act ? undefined
+  : boost && (BOOST_MOVES as Record<string, Move>)[act] || (MOVES as Record<string, Move>)[act];
+/** The move a fighter is in, in its boosted version if paid for. */
+const defOf = (me: Kombatant) => moveOf(me.act, me.boost);
 
 /**
  * Projectiles: speed (m/s), radius, flight height and their hit. `life`: gone after so many ms; `spawn`:
  * distance in front of the owner (default 0.7 m); `target`: appears under the opponent instead, never clashes;
  * `arm`: harmless warning for so many ms; `pull`: a hit pulls the target to this distance in front of the
- * owner. A shot without speed stands where it appeared.
+ * owner; `strong`: clears an ordinary projectile and goes on. A shot without speed stands where it appeared.
  */
-export interface ShotDef { speed: number; r: number; y: number; hit: Hit; life?: number; spawn?: number; target?: boolean; arm?: number; pull?: number }
+export interface ShotDef { speed: number; r: number; y: number; hit: Hit; life?: number; spawn?: number; target?: boolean; arm?: number; pull?: number; strong?: boolean }
 export const SHOTS = {
   taler: { speed: 9, r: .32, y: 1.3, hit: hit(0, 0, 0, 0, 0, 8, "mid", 420, 250, 3, { chip: .25 }) },
   klinge: { speed: 13, r: .26, y: 1.3, hit: hit(0, 0, 0, 0, 0, 6, "mid", 360, 220, 2.6, { chip: .25 }) },
@@ -193,7 +211,17 @@ export const SHOTS = {
   fontaene: { speed: 0, r: .42, y: .8, life: 440, arm: 280, target: true, hit: hit(0, 0, 0, 0, 0, 9, "mid", 0, 260, 0, { launch: [.5, 12], chip: .2 }) }
 } satisfies Record<string, ShotDef>;
 export type ShotKind = keyof typeof SHOTS;
-const shotDef = (kind: ShotKind): ShotDef => SHOTS[kind];
+/** The projectiles of boosted specials. */
+export const BOOST_SHOTS: Record<ShotKind, ShotDef> = {
+  taler: { ...SHOTS.taler, r: .42, strong: true, hit: hit(0, 0, 0, 0, 0, 12, "mid", 480, 280, 4, { chip: .25 }) },
+  klinge: { ...SHOTS.klinge, r: .36, strong: true, hit: hit(0, 0, 0, 0, 0, 9, "mid", 440, 250, 3.4, { chip: .25 }) },
+  bann: { ...SHOTS.bann, speed: 9, r: .42, hit: hit(0, 0, 0, 0, 0, 7, "mid", 1250, 280, 0, { chip: .2 }) },
+  kette: { ...SHOTS.kette, life: 420, hit: hit(0, 0, 0, 0, 0, 9, "mid", 1000, 250, 0, { chip: .2 }) },
+  statue: { ...SHOTS.statue, r: .55, life: 2000, strong: true, hit: hit(0, 0, 0, 0, 0, 8, "mid", 1100, 230, 0) },
+  fontaene: { ...SHOTS.fontaene, r: .6, arm: 220, hit: hit(0, 0, 0, 0, 0, 13, "mid", 0, 300, 0, { launch: [.5, 13.5], chip: .2 }) }
+};
+/** Data of a projectile, in its boosted version if thrown so. */
+export const shotDef = (kind: ShotKind, boost?: boolean): ShotDef => boost ? BOOST_SHOTS[kind] : SHOTS[kind];
 
 /** Inputs per faction: what the move list and the controls show. */
 export type Slot = "S1" | "T1" | "FS" | "FT" | "BS" | "BT" | "DS" | "DT" | "JS" | "JT" | "Throw" | "Shot" | "Fwd" | "Down" | "Back" | "Up" | "Air" | "Super" | "UpSuper" | "Dash" | "Evade";
@@ -217,7 +245,9 @@ export const FATALITIES: Record<Faction, readonly FatalityDef[]> = {
 };
 
 /** Move list for the controls' help panel and the rules text. */
-export interface MoveListEntry { input: string; name: string; note: string }
+export interface MoveListEntry { input: string; name: string; note: string;
+  /** Specials: what the boosted version (block held) adds. */
+  boost?: string }
 export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: MoveListEntry[] }> = {
   garde: {
     strings: [
@@ -228,12 +258,12 @@ export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: Mo
       { input: "↓ Tritt", name: "Fußfeger", note: "tief, wirft um" }
     ],
     specials: [
-      { input: "Spezial", name: "Goldtaler", note: "Münzwurf" },
-      { input: "→ Spezial", name: "Goldbann", note: "langsame Münze, hält fest für eine Kombo" },
-      { input: "← Spezial", name: "Goldschild", note: "fängt einen Treffer und kontert" },
-      { input: "↓ Spezial", name: "Kronensturz", note: "steigender Haken, kurz unverwundbar" },
-      { input: "↑ Spezial", name: "Goldstatue", note: "Wächter fängt ein Geschoss oder hält fest" },
-      { input: "Spezial in der Luft", name: "Goldsturz", note: "Sturzflug schräg nach vorn, Überkopf" },
+      { input: "Spezial", name: "Goldtaler", note: "Münzwurf", boost: "mehr Schaden, räumt Geschosse weg" },
+      { input: "→ Spezial", name: "Goldbann", note: "langsame Münze, hält fest für eine Kombo", boost: "schneller, hält länger fest" },
+      { input: "← Spezial", name: "Goldschild", note: "fängt einen Treffer und kontert", boost: "fängt länger, kontert härter" },
+      { input: "↓ Spezial", name: "Kronensturz", note: "steigender Haken, kurz unverwundbar", boost: "mehr Schaden, länger unverwundbar" },
+      { input: "↑ Spezial", name: "Goldstatue", note: "Wächter fängt ein Geschoss oder hält fest", boost: "steht länger, übersteht Geschosse" },
+      { input: "Spezial in der Luft", name: "Goldsturz", note: "Sturzflug schräg nach vorn, Überkopf", boost: "mehr Schaden, schleudert hoch" },
       { input: "Super (volle Leiste)", name: "Goldene Faust", note: "3 Treffer" },
       { input: "↑ Super (volle Leiste)", name: "Meteorhammer", note: "Sprung, dann schlagen beide Fäuste auf; Überkopf" }
     ]
@@ -247,12 +277,12 @@ export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: Mo
       { input: "↓ Tritt", name: "Schienbeintritt", note: "tief und schnell" }
     ],
     specials: [
-      { input: "Spezial", name: "Schattenklinge", note: "schnelle Wurfklinge" },
-      { input: "→ Spezial", name: "Schattenkette", note: "Sichelkette zieht heran, Kombo folgt" },
-      { input: "← Spezial", name: "Sichelrutsch", note: "tiefer Rutschtritt" },
-      { input: "↓ Spezial", name: "Schattenschritt", note: "Teleport hinter den Gegner" },
-      { input: "↑ Spezial", name: "Schattenfontäne", note: "Säule unter dem Gegner, schleudert hoch" },
-      { input: "Spezial in der Luft", name: "Schattensprung", note: "Teleport über den Gegner, Tritt von oben" },
+      { input: "Spezial", name: "Schattenklinge", note: "schnelle Wurfklinge", boost: "mehr Schaden, räumt Geschosse weg" },
+      { input: "→ Spezial", name: "Schattenkette", note: "Sichelkette zieht heran, Kombo folgt", boost: "mehr Reichweite, hält länger fest" },
+      { input: "← Spezial", name: "Sichelrutsch", note: "tiefer Rutschtritt", boost: "mehr Schaden, schleudert hoch" },
+      { input: "↓ Spezial", name: "Schattenschritt", note: "Teleport hinter den Gegner", boost: "länger unverwundbar, schleudert hoch" },
+      { input: "↑ Spezial", name: "Schattenfontäne", note: "Säule unter dem Gegner, schleudert hoch", boost: "breiter, bricht früher aus" },
+      { input: "Spezial in der Luft", name: "Schattensprung", note: "Teleport über den Gegner, Tritt von oben", boost: "mehr Schaden, schleudert hoch" },
       { input: "Super (volle Leiste)", name: "Tausend Schatten", note: "4 Treffer" }
     ]
   }
@@ -276,6 +306,12 @@ export const STEP_LIST: readonly MoveListEntry[] = [
   { input: "→→", name: "Vorstoß", note: "zweimal tippen, danach sofort Angriff, Wurf oder Block" },
   { input: "←←", name: "Ausweichschritt", note: "zweimal tippen, kurz unverwundbar" }
 ];
+/** What the meter pays for (boosting: new layout only) and the comeback, the same for both factions. */
+export const METER_LIST: readonly MoveListEntry[] = [
+  { input: "Block halten + Spezial", name: "Verstärken", note: "jeder Spezialangriff wird stärker, kostet ein Drittel der Leiste" },
+  { input: "Super unter 30 % Energie", name: "Comeback", note: "einmal pro Kampf ohne volle Leiste" }
+];
+
 export const V2_MOVE_LIST: typeof MOVE_LIST = {
   garde: directionalList("garde", ["A · A · A", "↘A · A · A", "→A · A", "↑A", "↓A / ↙A"]),
   schatten: directionalList("schatten", ["A · →A · A · A", "A · A · A", "↖A · A", "↑A", "↓A / ↙A"])
@@ -283,7 +319,9 @@ export const V2_MOVE_LIST: typeof MOVE_LIST = {
 
 /** Stun states: hit/block slide on the ground, held = in a throw's grip, air = launched, down = knocked down, dizzy = waiting for the finisher, ko/fatal = out. */
 export type Stun = "" | "hit" | "block" | "held" | "air" | "down" | "dizzy" | "ko" | "fatal";
-interface Queued { k: "a" | "b" | "attack" | "jump" | "dash" | "sp2" | "sp" | "su" | "th" | "bl"; x: number; y: number; at: number }
+interface Queued { k: "a" | "b" | "attack" | "jump" | "dash" | "sp2" | "sp" | "su" | "th" | "bl"; x: number; y: number; at: number;
+  /** Spezial pressed with the block: boosted if the meter pays for it. */
+  boost?: boolean }
 
 export interface Kombatant {
   id: string; slot: number;
@@ -291,7 +329,11 @@ export interface Kombatant {
   x: number; y: number; vx: number; vy: number; face: 1 | -1;
   ground: boolean; crouch: boolean; guard: boolean; airUsed: boolean;
   hp: number; rounds: number; meter: number; dealt: number; fatality: boolean;
+  /** The super without a full meter was used in this fight (absent on older hosts). */
+  comeback?: boolean;
   act: Act; actAt: number;
+  /** The running special is boosted; last time the block was held. */
+  boost?: boolean; blockAt?: number;
   stun: Stun; stunUntil: number; invUntil: number;
   /** Hits taken in the running combo and juggle hits in the current flight. */
   combo: number; juggle: number;
@@ -305,7 +347,7 @@ export interface Kombatant {
   /** Presses waiting for the next sub-step (own view only). */
   queue: Queued[];
 }
-export interface KombatShot { id: number; kind: ShotKind; owner: string; x: number; y: number; vx: number; born: number }
+export interface KombatShot { id: number; kind: ShotKind; owner: string; x: number; y: number; vx: number; born: number; boost?: boolean }
 export type KombatPhase = "select" | "vs" | "intro" | "fight" | "ko" | "finish" | "fatality" | "end";
 export interface KombatGame {
   /** Absent on older hosts and persisted V1 matches. */
@@ -334,6 +376,9 @@ const isThrow = (act: Act) => act === "gThrow" || act === "sThrow";
 const isDash = (act: Act) => act === "gDash" || act === "sDash";
 const isSuper = (act: Act) => act === "gSuper" || act === "sSuper" || act === "gMeteor";
 export const factionOf = (me: Kombatant): Faction => me.faction || "garde";
+/** Low on energy, once per fight: the super works without a full meter. */
+export const comebackReady = (me: Kombatant) => !me.comeback && me.hp > 0 && me.hp < GK.comebackHp;
+export const superReady = (me: Kombatant) => me.meter >= GK.meterMax || comebackReady(me);
 export const opponentOf = (g: KombatGame, id: string) => Object.values(g.players).find(o => o.id !== id);
 export const fatalitiesOf = (me: Kombatant) => FATALITIES[factionOf(me)];
 /** The fatality that ended this match, once there is a winner. */
@@ -362,23 +407,30 @@ function newFighter(id: string, slot: number): Kombatant {
     act: "", actAt: 0, stun: "", stunUntil: 0, invUntil: 0, combo: 0, juggle: 0, hurtAt: -1e9,
     hitIds: [], landed: 0, blocked: 0, fired: false, hist: [], dir: 0, queue: [] };
 }
-function startAct(me: Kombatant, act: Act, now: number) { me.act = act; me.actAt = now; me.hitIds = []; me.landed = 0; me.blocked = 0; me.fired = false; }
-function endAct(me: Kombatant) { me.act = ""; me.hitIds = []; me.landed = 0; me.blocked = 0; me.fired = false; }
+function startAct(me: Kombatant, act: Act, now: number) { endAct(me); me.act = act; me.actAt = now; }
+function endAct(me: Kombatant) { me.act = ""; me.boost = false; me.hitIds = []; me.landed = 0; me.blocked = 0; me.fired = false; }
+/** Starts a special, boosted when pressed with the block and the meter pays for it. */
+function startSpecial(s: KombatState, me: Kombatant, act: Act, boost: boolean | undefined, now: number) {
+  startAct(me, act, now);
+  if (!boost || me.meter < GK.boostCost) return;
+  me.boost = true; me.meter -= GK.boostCost;
+  emit(s, "boost", "", [me.id]);
+}
 
 const invulnerable = (me: Kombatant, now: number) => {
   if (now < me.invUntil || me.stun === "down" || me.stun === "ko" || me.stun === "fatal") return true;
-  const inv = move(me.act)?.inv;
+  const inv = defOf(me)?.inv;
   return !!inv && inWindow(now - me.actAt, inv[0], inv[1]);
 };
 /** Crouching hurt box: ducking, crouch-blocking or a low-profile move. */
-const ducking = (me: Kombatant) => me.ground && (me.crouch || !!move(me.act)?.low);
+const ducking = (me: Kombatant) => me.ground && (me.crouch || !!defOf(me)?.low);
 const hurtHeight = (me: Kombatant) => ducking(me) ? GK.crouch : GK.height;
 /** A fighter's body box: what hit circles must touch (lower while ducking). */
 export const bodyBox = (o: Kombatant): Box => ({ x0: o.x - GK.halfW, x1: o.x + GK.halfW, y0: o.y, y1: o.y + hurtHeight(o) });
 const touches = (o: Kombatant, cx: number, cy: number, r: number) => circleTouchesBox({ x: cx, y: cy, r }, bodyBox(o));
 /** The hit circles of a fighter's move active at `now`; a link hit only after a landed one. */
 export function activeHits(me: Kombatant, now: number): { i: number; box: Hit; c: Circle }[] {
-  const def = move(me.act), t = now - me.actAt, out: { i: number; box: Hit; c: Circle }[] = [];
+  const def = defOf(me), t = now - me.actAt, out: { i: number; box: Hit; c: Circle }[] = [];
   (def?.hits ?? []).forEach((box, i) => {
     if (inWindow(t, box.from, box.to) && !(box.link && me.landed === 0)) out.push({ i, box, c: { x: me.x + me.face * box.x, y: me.y + box.y, r: box.r } });
   });
@@ -504,7 +556,7 @@ function handleQueue(s: KombatState, me: Kombatant, opp: Kombatant, now: number)
       if ((me.stun === "hit" || me.stun === "air") && me.meter >= GK.breakerCost && g.phase === "fight") breaker(s, me, opp, now);
       continue;
     }
-    const def = move(me.act), t = now - me.actAt, open = def?.cancel !== undefined && t >= def.cancel;
+    const def = defOf(me), t = now - me.actAt, open = def?.cancel !== undefined && t >= def.cancel;
     // A dash that has to wait never holds up a later press.
     if (q.k === "dash" && me.queue.length > 1 && (me.stun !== "" || !me.ground || (me.act && !open))) { me.queue.shift(); continue; }
     if (me.stun !== "" || !fighting(g)) return;
@@ -558,22 +610,25 @@ function startPress(s: KombatState, me: Kombatant, opp: Kombatant, q: Queued, di
   }
   if (!me.ground) {
     // Spezial in the air: one air action per jump, like a jump attack.
-    if ((q.k === "sp" || q.k === "sp2") && !me.airUsed) { me.airUsed = true; startAct(me, slotAct(me, "Air"), now); }
+    if ((q.k === "sp" || q.k === "sp2") && !me.airUsed) { me.airUsed = true; startSpecial(s, me, slotAct(me, "Air"), q.boost, now); }
     return;
   }
   me.crouch = false;
   if (q.k === "th") { startAct(me, slotAct(me, "Throw"), now); return; }
   if (q.k === "su") {
-    if (me.meter < GK.meterMax) return;
-    me.meter = 0; startAct(me, slotAct(me, dir === 4 ? "UpSuper" : "Super"), now);
-    emit(s, "super", "", [me.id]);
+    if (!superReady(me)) return;
+    // A full meter pays first; the comeback stays for later.
+    const comeback = me.meter < GK.meterMax;
+    if (comeback) me.comeback = true; else me.meter = 0;
+    startAct(me, slotAct(me, dir === 4 ? "UpSuper" : "Super"), now);
+    emit(s, "super", comeback ? "Comeback" : "", [me.id]);
     return;
   }
   // Spezial: the direction picks one of five; a projectile only while none of one's own flies.
   const slot: Slot = dir === 1 ? "Fwd" : dir === 2 ? "Back" : dir === 3 ? "Down" : dir === 4 ? "Up" : "Shot";
   const act = slotAct(me, slot);
-  if (move(act)?.shot && g.shots.some(shot => shot.owner === me.id)) return;
-  startAct(me, act, now);
+  if (moveOf(act)?.shot && g.shots.some(shot => shot.owner === me.id)) return;
+  startSpecial(s, me, act, q.boost, now);
 }
 
 /**
@@ -624,6 +679,7 @@ function jump(me: Kombatant, x: number) {
 function moveFighter(s: KombatState, p: MatchPlayer, me: Kombatant, opp: Kombatant, now: number, h: number) {
   const g = s.game, input = inputOfPlayer(s, p);
   const controlled = g.phase === "fight" || (g.phase === "finish" && g.winner === me.id && g.phaseAt >= 0);
+  if (input.ha) me.blockAt = now;
   // Stuns run out.
   if ((me.stun === "hit" || me.stun === "block") && now >= me.stunUntil) { me.stun = ""; }
   if (me.stun === "down" && now >= me.stunUntil) { me.stun = ""; startAct(me, "getup", now); }
@@ -631,7 +687,7 @@ function moveFighter(s: KombatState, p: MatchPlayer, me: Kombatant, opp: Kombata
   // A grip stops the thrower's move clock until the throw lands or is escaped.
   if (opp.stun === "held" && isThrow(me.act) && me.fired) me.actAt += h * 1000;
   // Moves end (jump attacks on landing).
-  const def = move(me.act);
+  const def = defOf(me);
   if (def && now - me.actAt >= def.ms && !(def.air && !me.ground)) endAct(me);
   else if (def?.cancel !== undefined && now - me.actAt >= def.cancel && controlled && input.ha) endAct(me);
 
@@ -650,7 +706,7 @@ function moveFighter(s: KombatState, p: MatchPlayer, me: Kombatant, opp: Kombata
   actEffects(s, me, opp, now);
 
   // Horizontal motion.
-  const act = me.act, t = now - me.actAt, d = move(act);
+  const act = me.act, t = now - me.actAt, d = defOf(me);
   if (me.ground) {
     if (free(me) && controlled && !me.guard && !me.crouch && input.y >= -.55 && Math.abs(input.x) > .3) {
       const forward = sign(input.x) === me.face, faction = factionOf(me);
@@ -689,21 +745,21 @@ function land(s: KombatState, me: Kombatant, now: number) {
     return;
   }
   me.vx = 0;
-  const def = move(me.act);
+  const def = defOf(me);
   // The Meteorhammer strikes the ground and goes on with its recovery.
   if (def?.air || me.act === "gSturz") startAct(me, "land", now);
 }
 
 /** Projectiles and the teleport at their moment in the move (throws: resolveThrows). */
 function actEffects(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
-  const g = s.game, t = now - me.actAt, def = move(me.act);
+  const g = s.game, t = now - me.actAt, def = defOf(me);
   if (!def || me.fired) return;
   if (def.shot && t >= def.shot.at) {
     me.fired = true;
-    const shot = shotDef(def.shot.kind);
+    const shot = shotDef(def.shot.kind, me.boost);
     const lo = GK.arena.x0 + .3, hi = GK.arena.x1 - .3;
     const x = shot.target ? opp.x : shot.speed ? me.x + me.face * (shot.spawn ?? .7) : Math.max(lo, Math.min(hi, me.x + me.face * (shot.spawn ?? .7)));
-    g.shots.push({ id: g.nextId++, kind: def.shot.kind, owner: me.id, x, y: shot.y, vx: me.face * shot.speed, born: now });
+    g.shots.push({ id: g.nextId++, kind: def.shot.kind, owner: me.id, x, y: shot.y, vx: me.face * shot.speed, born: now, ...(me.boost ? { boost: true } : {}) });
     emit(s, "shot", "", [me.id]);
   } else if (def.dive) {
     me.fired = true;
@@ -726,12 +782,12 @@ function actEffects(s: KombatState, me: Kombatant, opp: Kombatant, now: number) 
   }
 }
 
-function damage(s: KombatState, by: Kombatant, o: Kombatant, amount: number, now: number, act: Act = by.act) {
+function damage(s: KombatState, by: Kombatant, o: Kombatant, amount: number, now: number, act: Act = by.act, paid = false) {
   const dealt = Math.min(o.hp, amount);
   o.hp = Math.max(0, o.hp - amount); o.hurtAt = now;
   by.dealt += dealt;
-  // The super pays with the whole meter; its own hits do not refill it (`act`: the move that hit).
-  if (!isSuper(act)) by.meter = Math.min(GK.meterMax, by.meter + amount * .9);
+  // What the meter paid for does not refill it: the super (`act`: the move that hit) and boosted specials (`paid`).
+  if (!isSuper(act) && !paid) by.meter = Math.min(GK.meterMax, by.meter + amount * .9);
   o.meter = Math.min(GK.meterMax, o.meter + amount * .6);
 }
 
@@ -745,7 +801,7 @@ function impact(by: Kombatant, target: Kombatant, move: string, cls: HitClass, x
 const scaleOf = (combo: number) => combo < 2 ? 1 : Math.max(.5, 1 - (combo - 1) * .1);
 
 /** A hit box or projectile touching the opponent in this sub-step, with the attacker's move at that moment. */
-interface Contact { by: Kombatant; o: Kombatant; h: Hit; dirX: 1 | -1; projectile: boolean; shot?: ShotKind; act: Act; name?: string; at: Circle }
+interface Contact { by: Kombatant; o: Kombatant; h: Hit; dirX: 1 | -1; projectile: boolean; shot?: ShotKind; boost?: boolean; act: Act; name?: string; at: Circle }
 /** Contacts of a sub-step in canonical order: attackers by id, then projectiles by id; "clash" marks two projectiles cancelling. */
 type Touch = Contact | "clash";
 
@@ -814,38 +870,50 @@ function escapeThrow(s: KombatState, me: Kombatant, opp: Kombatant, now: number)
   emit(s, "escape", "Wurf gelöst", [opp.id, me.id], hit);
 }
 
+/** The Goldschild catches hits now; boosted sooner and longer. */
+function shielded(o: Kombatant, now: number) {
+  const window = o.boost ? GK.boostParry : GK.parry;
+  return o.act === "gSchild" && inWindow(now - o.actAt, window[0], window[1]);
+}
+
 /** Collects the active hit boxes touching the opponent; each box hits once per move (`hitIds`), link hits only after a landed one. */
 function collectMelee(s: KombatState, a: Kombatant, b: Kombatant, now: number, out: Touch[]) {
   const g = s.game;
   for (const me of [a, b]) {
-    const o = me === a ? b : a, def = move(me.act);
+    const o = me === a ? b : a, def = defOf(me);
     if (!def?.hits || me.stun !== "" || invulnerable(o, now) || (g.phase === "finish" && o.stun !== "dizzy")) continue;
     if (o.stun === "ko" || o.stun === "fatal") continue;
     for (const { i, box, c } of activeHits(me, now)) {
       if (me.hitIds.includes(`${o.id}:${i}`) || !touches(o, c.x, c.y, c.r)) continue;
       me.hitIds.push(`${o.id}:${i}`);
-      out.push({ by: me, o, h: box, dirX: me.face, projectile: false, act: me.act, name: def.name, at: c });
+      out.push({ by: me, o, h: box, dirX: me.face, projectile: false, boost: me.boost, act: me.act, name: def.name, at: c });
     }
   }
 }
 
-/** Moves projectiles: two meeting cancel each other, a hit joins the sub-step's contacts. */
+/** Moves projectiles: two meeting cancel each other, a strong one clears an ordinary one; a hit joins the sub-step's contacts. */
 function moveShots(s: KombatState, now: number, h: number, out: Touch[]) {
   const g = s.game, gone = new Set<KombatShot>();
   for (const shot of g.shots) shot.x += shot.vx * h;
   for (const shot of g.shots) {
     if (gone.has(shot)) continue;
-    const def = shotDef(shot.kind);
+    const def = shotDef(shot.kind, shot.boost);
     if (shot.x < GK.arena.x0 - .5 || shot.x > GK.arena.x1 + .5 || (def.life !== undefined && now - shot.born >= def.life)) { gone.add(shot); continue; }
     if (def.arm && now - shot.born < def.arm) continue;
-    const clash = !def.target && g.shots.find(o => o !== shot && !gone.has(o) && o.owner !== shot.owner && !shotDef(o.kind).target && Math.abs(o.x - shot.x) < shotDef(o.kind).r + def.r);
-    if (clash) { gone.add(shot); gone.add(clash); out.push("clash"); continue; }
+    const clash = !def.target && g.shots.find(o => o !== shot && !gone.has(o) && o.owner !== shot.owner && !shotDef(o.kind).target && Math.abs(o.x - shot.x) < shotDef(o.kind, o.boost).r + def.r);
+    if (clash) {
+      const other = shotDef(clash.kind, clash.boost), wins = !!def.strong && !other.strong;
+      if (!wins) gone.add(shot);
+      if (!other.strong || def.strong) gone.add(clash);
+      out.push("clash");
+      if (!wins) continue;
+    }
     const owner = g.players[shot.owner], o = opponentOf(g, shot.owner);
     if (o && owner && fighting(g) && !invulnerable(o, now) && o.stun !== "ko" && o.stun !== "fatal" && !(g.phase === "finish" && o.stun !== "dizzy") && touches(o, shot.x, shot.y, def.r)) {
       gone.add(shot);
       // A standing shot pushes away from where it stands.
       const dirX = shot.vx > 0 ? 1 : shot.vx < 0 ? -1 : o.x >= shot.x ? 1 : -1;
-      out.push({ by: owner, o, h: def.hit, dirX, projectile: true, shot: shot.kind, act: owner.act, at: { x: shot.x, y: shot.y, r: def.r } });
+      out.push({ by: owner, o, h: def.hit, dirX, projectile: true, shot: shot.kind, boost: shot.boost, act: owner.act, at: { x: shot.x, y: shot.y, r: def.r } });
     }
   }
   g.shots = g.shots.filter(shot => !gone.has(shot));
@@ -863,7 +931,7 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
   const outcome = list.map(c => {
     if (c === "clash") return "";
     const o = c.o, h = c.h;
-    if (o.act === "gSchild" && now - o.actAt >= GK.parry[0] && now - o.actAt < GK.parry[1]) return "parry";
+    if (shielded(o, now)) return "parry";
     if (o.stun === "dizzy") return "finish";
     const stands = !ducking(o);
     return o.guard && o.ground && (h.level === "high" || h.level === "mid" || (h.level === "low" && !stands) || (h.level === "over" && stands)) ? "block" : "hit";
@@ -897,12 +965,14 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
     const { by, o, h, dirX } = c;
     if (outcome[i] === "parry") {
       // Goldschild: catches the hit and counters a close attacker.
+      const boost = o.boost;
       startAct(o, "gKonter", now);
-      o.meter = Math.min(GK.meterMax, o.meter + 5);
+      o.boost = boost;
+      if (!boost) o.meter = Math.min(GK.meterMax, o.meter + 5);
       emit(s, "parry", "", [o.id], impacts[i]);
       if (!c.projectile) {
         endAct(by); by.queue = [];
-        damage(s, o, by, 12, now); by.combo = 1;
+        damage(s, o, by, boost ? GK.boostCounterDmg : GK.counterDmg, now, "gKonter", boost); by.combo = 1;
         by.ground = false; by.y = Math.max(by.y, .05); by.vy = 9; by.vx = -dirX * 4; by.stun = "air"; by.juggle = 2;
         emit(s, "hit", "", [by.id], impact(o, by, "gKonter", "heavy", o.x, o.y + 1.25));
       }
@@ -920,13 +990,13 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
     if (outcome[i] === "block") {
       o.stun = "block"; o.stunUntil = now + h.block; o.vx = dirX * h.push * .7;
       if (h.chip) { const chip = Math.max(1, Math.round(h.dmg * h.chip)); o.hp = Math.max(1, o.hp - chip); o.hurtAt = now; }
-      o.meter = Math.min(GK.meterMax, o.meter + 3); by.meter = Math.min(GK.meterMax, by.meter + 2);
+      o.meter = Math.min(GK.meterMax, o.meter + 3); if (!c.boost) by.meter = Math.min(GK.meterMax, by.meter + 2);
       emit(s, "block", "", [o.id], impacts[i]);
       continue;
     }
     const dmg = Math.max(1, Math.round(h.dmg * scaleOf(o.combo)));
     endAct(o); o.queue = []; o.guard = false;
-    damage(s, by, o, dmg, now, c.act);
+    damage(s, by, o, dmg, now, c.act, c.boost);
     o.combo++;
     if (h.launch || !o.ground || o.stun === "air") {
       // Launch or juggle: into the air until landing; each juggle hit lifts less.
@@ -937,7 +1007,7 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
       o.stun = "hit"; o.stunUntil = now + h.stun; o.vx = dirX * h.push;
     }
     // Schattenkette: the hit pulls the target in front of the thrower.
-    const pull = c.shot ? shotDef(c.shot).pull : undefined;
+    const pull = c.shot ? shotDef(c.shot, c.boost).pull : undefined;
     if (pull !== undefined && o.stun === "hit") o.x = Math.max(GK.arena.x0 + GK.halfW, Math.min(GK.arena.x1 - GK.halfW, by.x + dirX * pull));
     emit(s, dmg >= 10 ? "bighit" : "hit", "", [o.id], impacts[i]);
     if (c.name && o.combo >= 3) emit(s, "combo", c.name, [by.id]);
@@ -950,7 +1020,7 @@ function checkKo(s: KombatState, now: number) {
   if (g.phase !== "fight") return;
   // Training: no K.o.; the energy fills up again and the fight goes on.
   if (g.training) {
-    for (const me of byId(Object.values(g.players))) if (me.hp <= 0) { me.hp = GK.hp; me.combo = 0; emit(s, "refill", "Energie aufgefüllt", [me.id]); }
+    for (const me of byId(Object.values(g.players))) if (me.hp <= 0) { me.hp = GK.hp; me.combo = 0; me.comeback = false; emit(s, "refill", "Energie aufgefüllt", [me.id]); }
     return;
   }
   if (Object.values(g.players).some(me => me.hp <= 0)) endRound(s, now, "ko");
@@ -1011,7 +1081,8 @@ function press(s: KombatState, p: MatchPlayer, kind: Press, _at: number, value: 
   const k: Queued["k"] | undefined = kind === "a" ? (v2 && p.input.hb ? "attack" : "a") : kind === "b" ? "b"
     : v2 && value === GK_CMD.jump ? "jump" : v2 && value === GK_CMD.dash ? "dash" : v2 && value === GK_CMD.specialV2 ? "sp2"
     : value === GK_CMD.special ? "sp" : value === GK_CMD.super ? "su" : value === GK_CMD.throw ? "th" : value === GK_CMD.block ? "bl" : undefined;
-  if (k && fighting(g)) queuePress(me.queue, { k, x: p.input.x, y: p.input.y, at: s.time });
+  const boost = k === "sp2" && (p.input.ha || (me.blockAt !== undefined && s.time - me.blockAt <= GK.boostGrace));
+  if (k && fighting(g)) queuePress(me.queue, { k, x: p.input.x, y: p.input.y, at: s.time, ...(boost ? { boost } : {}) });
 }
 
 // ---- bots ------------------------------------------------------------------------------------
@@ -1028,10 +1099,11 @@ function botIntent(s: KombatState, id: string): BotIntent {
   const intent = chooseMove(s, id), me = s.game.players[id];
   if (!me || s.game.controlsVersion !== 2) return intent;
   if (s.game.phase === "finish" && intent.pressB) return { command: GK_CMD.specialV2 };
-  if (intent.command === GK_CMD.special) return { ...intent, command: GK_CMD.specialV2, hb: true };
+  // Two of five specials boosted while the meter pays for them.
+  if (intent.command === GK_CMD.special) return { ...intent, command: GK_CMD.specialV2, hb: true, ha: me.meter >= GK.boostCost && hash(`${id}:boost:${Math.floor(s.time / 300)}`) % 5 < 2 };
   if (intent.command === GK_CMD.super && intent.y) return { ...intent, hb: true };
   if (intent.pressA || intent.pressB) {
-    const next = move(me.act)?.next;
+    const next = moveOf(me.act)?.next;
     const v2 = { pressA: true, hb: true };
     if (next) return { ...v2, x: next.a && next.b && intent.pressB ? me.face : 0 };
     if (intent.y === 1) return { ...v2, y: intent.pressB ? 1 : -1 };
@@ -1072,7 +1144,7 @@ function chooseMove(s: KombatState, id: string): BotIntent {
   // Throw escape after a human-like reaction, in about two of five grips.
   if (me.stun === "held") return s.time - (me.stunUntil - GK.grabMs) >= 150 && roll < .3 ? { command: GK_CMD.throw } : {};
   if (me.stun === "air" || me.stun === "down") return {};
-  const oppDef = move(opp.act), oppT = s.time - opp.actAt;
+  const oppDef = moveOf(opp.act), oppT = s.time - opp.actAt;
   // Defence: block a coming attack (crouching against lows), sometimes too late.
   const swing = !!oppDef?.hits?.some(box => oppT < box.to && box.from - oppT < 260), threat = swing || g.shots.some(shot => shot.owner === opp.id && Math.abs(shot.x - me.x) < 4 && sign(me.x - shot.x) === sign(shot.vx));
   if (threat && dx < 3.2 + (g.shots.length ? 2 : 0) && roll < .62) {
@@ -1085,7 +1157,7 @@ function chooseMove(s: KombatState, id: string): BotIntent {
   if (!opp.ground && opp.stun === "" && dx < 2.2 && opp.vy < 2 && roll < .55) return { y: 1, pressA: true };
   if (me.act) {
     // Continue the chosen string inside the chain window.
-    const def = move(me.act), plan = BOT_STRINGS[factionOf(me)][salt % 3];
+    const def = moveOf(me.act), plan = BOT_STRINGS[factionOf(me)][salt % 3];
     // Out of a dash straight into a throw or the opener.
     if (isDash(me.act) && s.time - me.actAt >= def!.cancel! && dx < 1.35 && roll < .8) return opp.guard ? { command: GK_CMD.throw } : { pressA: true };
     if (def?.next && s.time - me.actAt >= def.next.from) {
@@ -1101,9 +1173,9 @@ function chooseMove(s: KombatState, id: string): BotIntent {
   const beat = (Math.floor(s.time / 50) + hash(id)) % 3 === 0, shooting = g.shots.some(shot => shot.owner === id);
   // Jump-in: the air special when above or close to the opponent.
   if (!me.ground && !me.airUsed && dx < 2.4 && roll > .55) return { command: GK_CMD.special };
-  if (me.meter >= GK.meterMax && dx < 2.2 && beat) return { command: GK_CMD.super };
-  // From a little further off, the Garde's Meteorhammer now and then.
-  if (me.meter >= GK.meterMax && factionOf(me) === "garde" && dx < 3.2 && beat && opp.ground && roll > .55) return { command: GK_CMD.super, y: -1 };
+  // Now and then the Garde swings the Meteorhammer, more often from a little further off.
+  if (superReady(me) && factionOf(me) === "garde" && dx < 3.2 && beat && opp.ground && roll > (dx < 2.2 ? .82 : .55)) return { command: GK_CMD.super, y: -1 };
+  if (superReady(me) && dx < 2.2 && beat) return { command: GK_CMD.super };
   if (dx > 4.2) {
     if (beat && roll < .18 && !shooting) return { command: GK_CMD.special };
     if (beat && roll < .25 && !shooting) return { command: GK_CMD.special, x: fwd };
@@ -1141,7 +1213,7 @@ function trainingIntent(s: KombatState, me: Kombatant, opp: Kombatant, training:
   if (mode === "springen") return me.ground && !me.act && Math.floor(s.time / 50) % 24 === 0 ? { y: -1 } : {};
   if (mode !== "angreifen") return {};
   if (me.act) {
-    const def = move(me.act), plan = BOT_STRINGS[factionOf(me)][0];
+    const def = moveOf(me.act), plan = BOT_STRINGS[factionOf(me)][0];
     const next = def?.next && s.time - me.actAt >= def.next.from ? plan.rest.find(k => def.next![k]) : undefined;
     return next === "a" ? { pressA: true } : next === "b" ? { pressB: true } : {};
   }
@@ -1174,8 +1246,8 @@ const QUEUE_NAMES: Record<Queued["k"], string> = { attack: "Angriff", jump: "Spr
 export function kombatDebug(s: KombatState, viewer: string): CombatDebug {
   const g = s.game, now = s.time;
   const fighters = byId(Object.values(g.players)).map(me => {
-    const def = move(me.act), t = now - me.actAt, { phase, window } = movePhase(def?.hits, t);
-    const shield = me.act === "gSchild" && t >= GK.parry[0] && t < GK.parry[1];
+    const def = defOf(me), t = now - me.actAt, { phase, window } = movePhase(def?.hits, t);
+    const shield = shielded(me, now);
     return { id: me.id, body: bodyBox(me), hits: me.stun === "" ? activeHits(me, now).map(h => h.c) : [], act: me.act, t: me.act ? t : 0, phase, window,
       inv: invulnerable(me, now), guard: shield ? "Goldschild" : me.guard && me.ground ? (ducking(me) ? "tief" : "hoch") : "" };
   });
@@ -1184,7 +1256,7 @@ export function kombatDebug(s: KombatState, viewer: string): CombatDebug {
 
 // ---- module ----------------------------------------------------------------------------------
 
-export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Zu Beginn wählt jede Person ihre Fraktion: Goldene Garde (schwer, harte Treffer) oder Schattenklan (schnell, lange Kombos). Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Mit dem Stick laufen und nach unten ducken. Zweimal kurz zum Gegner tippen ist ein Vorstoß, zweimal weg ein Ausweichschritt, der kurz unverwundbar macht. Zum Springen Sprung tippen. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Angriff (A) im Takt drücken für Kombos. ↑A ist der Aufwärtshaken, ↓A trifft tief, Schräg nach vorn unten + A startet mit einem Tritt. Pfeile gelten mit Blick nach rechts. Bei der klassischen Belegung im Profil sind Schlag und Tritt getrennt, hoch springt und ↓ Schlag ist der Aufwärtshaken. Spezial löst je nach Richtung einen von fünf Spezialangriffen aus, in der Luft einen sechsten. Treffer füllen die Leiste: voll gibt es den Super, für die Goldene Garde mit ↑ auch den Meteorhammer (Überkopf). Mit halber Leiste bricht Block während einer gegnerischen Kombo aus. Wurf packt Blockende aus der Nähe. Nach der entscheidenden Runde heißt es FINISH IT!: Mit einer der eingeblendeten Eingaben im richtigen Abstand gelingt die Fatality, die Goldene Garde hat zwei zur Wahl.";
+export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Zu Beginn wählt jede Person ihre Fraktion: Goldene Garde (schwer, harte Treffer) oder Schattenklan (schnell, lange Kombos). Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Mit dem Stick laufen und nach unten ducken. Zweimal kurz zum Gegner tippen ist ein Vorstoß, zweimal weg ein Ausweichschritt, der kurz unverwundbar macht. Zum Springen Sprung tippen. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Angriff (A) im Takt drücken für Kombos. ↑A ist der Aufwärtshaken, ↓A trifft tief, Schräg nach vorn unten + A startet mit einem Tritt. Pfeile gelten mit Blick nach rechts. Bei der klassischen Belegung im Profil sind Schlag und Tritt getrennt, hoch springt und ↓ Schlag ist der Aufwärtshaken. Spezial löst je nach Richtung einen von fünf Spezialangriffen aus, in der Luft einen sechsten. Treffer füllen die Leiste: voll gibt es den Super, für die Goldene Garde mit ↑ auch den Meteorhammer (Überkopf). Block halten und Spezial drücken verstärkt den Spezialangriff für ein Drittel der Leiste. Unter 30 % Energie geht der Super einmal pro Kampf ohne volle Leiste. Mit halber Leiste bricht Block während einer gegnerischen Kombo aus. Wurf packt Blockende aus der Nähe. Nach der entscheidenden Runde heißt es FINISH IT!: Mit einer der eingeblendeten Eingaben im richtigen Abstand gelingt die Fatality, die Goldene Garde hat zwei zur Wahl.";
 
 export const goldenKombat: MatchModule<KombatGame> = {
   id: "goldenkombat",
@@ -1192,7 +1264,7 @@ export const goldenKombat: MatchModule<KombatGame> = {
     name: "Golden Kombat", seconds: 360, players: [2], hz: 20,
     instruction: "Wähle deine Fraktion und gewinne zwei Runden. Kombos, Spezialangriffe und am Ende eine Fatality.",
     rules: GOLDEN_KOMBAT_RULES,
-    controls: "Stick laufen und ducken, doppelt tippen für Vorstoß und Ausweichschritt · Angriff, die Richtung wählt den Zug · Sprung · Block halten · Spezial mit Richtung · Wurf in Reichweite · Super bei voller Leiste.",
+    controls: "Stick laufen und ducken, doppelt tippen für Vorstoß und Ausweichschritt · Angriff, die Richtung wählt den Zug · Sprung · Block halten · Spezial mit Richtung · mit Block verstärkt · Wurf in Reichweite · Super bei voller Leiste.",
     look: { icon: "♛", action: "Kombos, Spezialangriffe, Fatality", hint: "Stick · Angriff · Sprung · Block · Spezial", goal: "Zwei Runden gewinnen" }
   },
   create(s) {
