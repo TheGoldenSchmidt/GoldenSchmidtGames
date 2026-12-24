@@ -22,7 +22,7 @@ export async function checkUnityCombatClips() {
   const mapped = [...moves, ...items].map(m => m.act).concat(special);
   assert.deepEqual(mapped.sort(), Object.keys(platform).sort(), "Alle Züge genau einmal zuordnen");
   const ids = new Set(clips.map(c => c.id));
-  assert.equal(ids.size, 53);
+  assert.equal(ids.size, 61);
   assert.equal(clips.length, ids.size);
   for (const [rig, file] of [["kit", "fight_anims"], ["max", "max_fight"]]) {
     const pack = await load(root + "Models/" + file + ".glb");
@@ -53,13 +53,13 @@ export async function checkUnityCombatClips() {
     }
     const visited = new Set<string>();
     let checked = 0;
-    // Stage 5 replaces its predecessors, stage 4 adds the Meteorhammer and "Nägel mit Köpfen"; stages 3 to 5 have no Codex variants. The packs hold the older clips in
+    // Stage 5 replaces its predecessors, stage 4 adds the Meteorhammer and "Nägel mit Köpfen", stage 6 the specials and steps of Golden Kombat; stages 3 to 6 have no Codex variants. The packs hold the older clips in
     // the new guard and with the arms and legs out of the body: trunk and head move as in the pilot, limbs by their own keys.
     const trunk = /^(pelvis|spine_0\d|neck_01|Head|Hips|Spine|Chest|Neck)\./;
-    for (const stage of ["5", "", "2", "3", "4"]) {
+    for (const stage of ["5", "", "2", "3", "4", "6"]) {
       const prefix = "public/models/lab/combat-pilot" + stage;
       const pilot = await load(prefix + "." + rig + ".glb");
-      const alone = ["3", "4", "5"].includes(stage);
+      const alone = ["3", "4", "5", "6"].includes(stage);
       const variants = alone ? [] : await load(prefix + "-codex." + rig + ".glb");
       const catalog = JSON.parse(await readFile("src/figures/combatPilot" + stage + ".json", "utf8"));
       const codex = alone ? { clips: [] } : JSON.parse(await readFile("src/figures/combatPilot" + stage + "Codex.json", "utf8"));
@@ -119,11 +119,15 @@ export async function checkUnityCombatClips() {
     assert.equal(steps?.length, move.hits.length, act);
     if (act === "gFS") assert.deepEqual(steps, ["hammerFist"]);
     if (act === "gDT") assert.deepEqual(steps, ["sweep"]);
+    if (act === "gDive") assert.deepEqual(steps, ["goldDive"]);
+    if (act === "sPort") assert.deepEqual(steps, ["portKick"]);
     if (act === "sRutsch") assert.deepEqual(steps, ["slideStart"]);
     else for (const id of steps!) assert.ok(clips.find(c => c.id === id)?.peak, act + " / " + id);
   }
   for (const [act, clip] of [["jabRun", "jabRun"], ["airUp", "airUp"]]) assert.equal(moves.find(m => m.act === act)?.clip, clip, act);
   assert.match(view, /clips\[act == "gThrow" \? "throwOver" : "throwPush"\]/, "Würfe beider Fraktionen");
+  for (const [act, clip] of [["gBann", "goldBind"], ["gStatue", "goldStatue"], ["sKette", "chainHook"], ["sFontaene", "shadowGeyser"]]) assert.ok(view.includes(`["${act}"] = "${clip}"`), act);
+  assert.match(view, /"dashStep" : "backStep"/, "Vorstoß und Ausweichschritt");
   const views = await readFile(root + "Scripts/Runtime/Kombat/KombatGame.Views.cs", "utf8");
   assert.match(views, /act == "gThrow" \? "throwOver" : "throwPush"/, "Wurf beider Fraktionen");
   assert.match(views, /act == "gThrow" \? "thrown" : "thrownPush"/, "Geworfene Figur je Wurf");
