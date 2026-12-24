@@ -7,6 +7,12 @@ import type { QuizCategory, QuizQuestion, QuizSource } from "./quizPack/types";
 export const QUIZ_LENGTHS = [8, 12, 16] as const;
 export type QuizLength = (typeof QUIZ_LENGTHS)[number];
 export const QUIZ_DEFAULT_LENGTH: QuizLength = 12;
+/** Was gefragt wird; „beides“ mischt einzelne Logikrätsel unter die Wissensfragen. */
+export const QUIZ_TOPICS = ["wissen", "logik", "beides"] as const;
+export type QuizTopics = (typeof QUIZ_TOPICS)[number];
+export const QUIZ_DEFAULT_TOPICS: QuizTopics = "wissen";
+/** Bei „beides“ kommen so viele Rätsel; der Rest sind Wissensfragen. */
+export const QUIZ_MIXED_LOGIC: Record<QuizLength, number> = { 8: 2, 12: 2, 16: 3 };
 /** Richtige Auswahl und nächste Schätzung zählen gleich viel; ein Volltreffer beim Schätzen bringt einen Punkt mehr. */
 export const QUIZ_POINTS = { choice: 2, nearest: 2, exact: 3, second: 1 } as const;
 /** Ab so vielen Schätzungen zählt auch die zweitnächste. */
@@ -19,6 +25,8 @@ export interface QuizRound {
   kind: "choice" | "estimate";
   category: QuizCategory;
   text: string;
+  /** Angaben und Hinweise eines Logikrätsels. */
+  clues?: string[];
   /** Vier gemischte Antworten, beim Schätzen leer. */
   answers: string[];
   unit: string;
@@ -52,6 +60,10 @@ export function isQuizLength(value: unknown): value is QuizLength {
   return QUIZ_LENGTHS.includes(value as QuizLength);
 }
 
+export function isQuizTopics(value: unknown): value is QuizTopics {
+  return QUIZ_TOPICS.includes(value as QuizTopics);
+}
+
 function shuffled<T>(entries: readonly T[], random: () => number): T[] {
   const result = [...entries];
   for (let i = result.length - 1; i > 0; i--) {
@@ -62,23 +74,35 @@ function shuffled<T>(entries: readonly T[], random: () => number): T[] {
 }
 
 /** Satzmuster einer Frage („wd-hauptstadt“); übersetzte Fragen sind jede für sich ein eigenes Muster. */
-const template = (question: QuizQuestion) => question.source === "wikidata" ? question.id.split("-")[1] : "";
+const template = (question: QuizQuestion) => question.source === "trivia-api" ? "" : question.id.split("-")[1];
+const isLogic = (question: QuizQuestion) => question.category === "Logik";
+
+/** Art jeder Frage der Partie: Wissensfragen mit jeder dritten zum Schätzen, Rätsel gleichmäßig auf Auswahlplätze verteilt. */
+export function quizSlots(length: QuizLength, topics: QuizTopics): Array<"choice" | "estimate" | "logic"> {
+  if (topics === "logik") return Array.from({ length }, () => "logic");
+  const slots = Array.from({ length }, (_, slot): "choice" | "estimate" | "logic" => slot % 3 === 2 ? "estimate" : "choice");
+  const puzzles = topics === "beides" ? QUIZ_MIXED_LOGIC[length] : 0;
+  for (let n = 1; n <= puzzles; n++) {
+    const slot = Math.floor(n * length / puzzles) - 1;
+    slots[slots[slot] === "estimate" ? slot - 1 : slot] = "logic";
+  }
+  return slots;
+}
 
 /**
- * Zieht eine abwechslungsreiche Folge: jede dritte Frage zum Schätzen, sonst abwechselnd aus beiden Quellen,
- * dabei möglichst wenig wiederholte Kategorien und Satzmuster. Bekannte Fragen kommen erst dran, wenn neue fehlen.
+ * Zieht eine abwechslungsreiche Folge nach `quizSlots`: Wissensfragen abwechselnd aus beiden Quellen, dabei möglichst
+ * wenig wiederholte Kategorien, Satzmuster und Rätselarten. Wissen und Logik ersetzen einander nie. Bekannte Fragen kommen erst dran, wenn neue fehlen.
  */
-export function drawQuiz(pack: readonly QuizQuestion[], length: number, seen: ReadonlySet<string>, random: () => number): QuizQuestion[] {
+export function drawQuiz(pack: readonly QuizQuestion[], length: QuizLength, seen: ReadonlySet<string>, random: () => number, topics: QuizTopics = QUIZ_DEFAULT_TOPICS): QuizQuestion[] {
   const pool = shuffled(pack, random), used = new Set<string>();
   const categories = new Map<string, number>(), templates = new Map<string, number>();
   let choices = 0;
-  return Array.from({ length }, (_, slot) => {
-    const kind = slot % 3 === 2 ? "estimate" : "choice";
+  return quizSlots(length, topics).map(kind => {
     const source = kind === "choice" && choices++ % 2 ? "wikidata" : "trivia-api";
     let best: QuizQuestion | undefined, bestCost = Infinity;
     for (const question of pool) {
-      if (used.has(question.id)) continue;
-      const cost = (question.kind === kind ? 0 : 1000) + (seen.has(question.id) ? 100 : 0) + (kind === "choice" && question.source !== source ? 10 : 0)
+      if (used.has(question.id) || isLogic(question) !== (kind === "logic")) continue;
+      const cost = (kind === "logic" || question.kind === kind ? 0 : 1000) + (seen.has(question.id) ? 100 : 0) + (kind === "choice" && question.source !== source ? 10 : 0)
         + 2 * (categories.get(question.category) ?? 0) + 3 * (templates.get(template(question)) ?? 0);
       if (cost < bestCost) { best = question; bestCost = cost; }
     }
@@ -90,15 +114,16 @@ export function drawQuiz(pack: readonly QuizQuestion[], length: number, seen: Re
   });
 }
 
-export function createQuizGame(players: { id: string; name: string }[], length: QuizLength, pack: readonly QuizQuestion[], seen: readonly string[] = [], random: () => number = Math.random): QuizGame {
+export function createQuizGame(players: { id: string; name: string }[], length: QuizLength, pack: readonly QuizQuestion[], seen: readonly string[] = [], random: () => number = Math.random, topics: QuizTopics = QUIZ_DEFAULT_TOPICS): QuizGame {
   if (players.length < 2 || players.length > 6) throw new Error("Das Quiz braucht zwei bis sechs Personen.");
   if (!isQuizLength(length)) throw new Error("Unbekannte Anzahl an Fragen.");
+  if (!isQuizTopics(topics)) throw new Error("Unbekannte Fragenart.");
   const order = players.map(player => player.id);
-  const rounds = drawQuiz(pack, length, new Set(seen), random).map((question): QuizRound => {
+  const rounds = drawQuiz(pack, length, new Set(seen), random, topics).map((question): QuizRound => {
     const { id, kind, category, text, source, url } = question;
     if (question.kind === "estimate") return { id, kind, category, text, answers: [], unit: question.unit, solution: question.solution, source, url };
     const answers = shuffled(question.answers, random);
-    return { id, kind, category, text, answers, unit: "", solution: answers.indexOf(question.answers[0]), source, url };
+    return { id, kind, category, text, ...(question.clues ? { clues: question.clues } : {}), answers, unit: "", solution: answers.indexOf(question.answers[0]), source, url };
   });
   return { order, names: Object.fromEntries(players.map(player => [player.id, player.name])), length, rounds, index: 0, phase: "question",
     answers: Object.fromEntries(order.map(id => [id, null])), answered: Object.fromEntries(order.map(id => [id, false])),

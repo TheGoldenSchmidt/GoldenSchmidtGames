@@ -9,7 +9,7 @@ Bei jeder UI-Erweiterung und -Bearbeitung anwenden. Technik und Prüfungen: [AGE
 | Start, lokale/Online-Auswahl, Lobby, Profil, QR, Wiederverbindung, Figurengalerie | Inselwelt: `HomeScreen.tsx`, `AdventureChoice.tsx`, `home.css`, `menus.css`, `figureGallery.css` |
 | Rich’s Universe: Zugang/Experimentliste | Inselwelt; [Bereich](src/richs-universe/README.md). Nur dortige `experiments/` gestalten sich frei. |
 | Roll It Up! | Bauschale mit Inselwelt-HUD; [Umsetzung](docs/inselparty-3d.md#roll-it-up-die-bauschale) |
-| Schlag den GoldenSchmidt und Freies Minispiel zwischen den Spielen | Gameshow-Studio: `.gs-studio`, `studio.css` (dunkle Bühne, Gold für Hauptaktion und Einsatzmünzen, Glas für Status, Lilita/Lexend) |
+| Schlag den GoldenSchmidt und Freies Minispiel zwischen den Spielen, Goldwissen durchgehend | Gameshow-Studio: `.gs-studio`, `studio.css` (dunkle Bühne, Gold für Hauptaktion und Einsatzmünzen, Glas für Status, Lilita/Lexend); Goldwissen zusätzlich `quiz.css` (Fragenlampen, Antworttafeln, Zahlenstrahl, Grün nur für die richtige Antwort) |
 | Minispiele | Vollbild; Match-Spiele mit dunklem Glas-HUD, klassische Arenen mit Inselwelt-Tafeln (siehe [Spielflächen](#spielflächen)) |
 | Übrige Spiele/Live-HUDs | Eigene bisherige Gestaltung; Umstellung nur auf Auftrag |
 

@@ -5,7 +5,7 @@ import type { Ack, GuestProfile, RoomState } from "../../shared/types";
 import { sendGameMove, socket } from "../lib/socket";
 
 const LETTERS = ["A", "B", "C", "D"];
-const sourceName = { wikidata: "Wikidata", "trivia-api": "The Trivia API" } as const;
+const sourceName = { wikidata: "Wikidata", "trivia-api": "The Trivia API", udgam: "Udgam Labs" } as const;
 
 /** Jahreszahlen (ohne Einheit) bleiben ohne Tausenderpunkt. */
 export function quizNumber(value: number, unit: string) {
@@ -92,7 +92,7 @@ function Finish({ game, figures, me, onLobby }: { game: QuizGame; figures: Figur
       <ul>{game.reported.map(id => <li key={id}><code>{id}</code></li>)}</ul>
       <button className="button button--secondary" onClick={() => void copy()}>{copied ? "Kennungen kopiert" : "Kennungen kopieren"}</button>
     </section>}
-    <p className="gs-note quiz-credits">Fragen aus <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a> (CC0) und von <a href="https://the-trivia-api.com" target="_blank" rel="noreferrer">The Trivia API</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.de" target="_blank" rel="noreferrer">CC BY-NC 4.0</a>, ins Deutsche übersetzt).</p>
+    <p className="gs-note quiz-credits">Fragen aus <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a> (CC0) und von <a href="https://the-trivia-api.com" target="_blank" rel="noreferrer">The Trivia API</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.de" target="_blank" rel="noreferrer">CC BY-NC 4.0</a>, ins Deutsche übersetzt). Logikrätsel aus <a href="https://huggingface.co/datasets/udgamlabs/logic-puzzles" target="_blank" rel="noreferrer">Udgam Logic Puzzles</a> von Udgam Labs (<a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noreferrer">CC BY 4.0</a>, übersetzt und um falsche Antworten ergänzt).</p>
   </section>;
 }
 
@@ -164,6 +164,7 @@ export function QuizGameScreen({ profile, initialRoom, onExit, onLobby }: {
         <section className="quiz-question" aria-labelledby="quiz-title">
           <p className="quiz-category">{round.category}{round.kind === "estimate" && <span>Schätzfrage</span>}</p>
           <h1 id="quiz-title">{round.text}</h1>
+          {round.clues && <ul className="quiz-clues" aria-label="Angaben">{round.clues.map(clue => <li key={clue}>{clue}</li>)}</ul>}
           {round.kind === "choice" ? <ul className="quiz-answers" aria-label="Antworten">
             {round.answers.map((answer, i) => {
               const right = reveal && i === round.solution, mine = (locked ? own : choice) === i, takers = reveal ? game.order.filter(id => game.answers[id] === i) : [];

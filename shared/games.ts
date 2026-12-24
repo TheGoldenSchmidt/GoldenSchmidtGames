@@ -57,7 +57,7 @@ export const GAMES: GameDefinition[] = [
   {
     id: "quiz",
     name: "Goldwissen",
-    shortDescription: "Wisst ihr’s oder schätzt ihr’s? Alle antworten gleichzeitig und verdeckt.",
+    shortDescription: "Wissen, Schätzen, Knobeln: Alle antworten gleichzeitig und verdeckt.",
     minPlayers: 2,
     maxPlayers: 6,
     status: "ready",

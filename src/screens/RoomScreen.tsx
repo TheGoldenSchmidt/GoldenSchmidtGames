@@ -13,7 +13,7 @@ import { miniPool } from "../../shared/minigameCatalog";
 import { defaultLook } from "../../shared/minigameLooks";
 import { hasUnityMatch } from "../unityMatch";
 import type { PartyOptions } from "../../shared/party";
-import { isQuizLength, QUIZ_DEFAULT_LENGTH, QUIZ_LENGTHS } from "../../shared/quiz";
+import { isQuizLength, isQuizTopics, QUIZ_DEFAULT_LENGTH, QUIZ_DEFAULT_TOPICS, QUIZ_LENGTHS, QUIZ_TOPICS } from "../../shared/quiz";
 import { isWegeFormat, WEGE_FORMATS, winsNeeded, type WegeFormat } from "../../shared/fuenfWege";
 import { GameGallery, CharacterGallery } from "../components/RoomGalleries";
 import {CharacterAvatar} from "../components/CharacterAvatar";
@@ -88,9 +88,9 @@ export function RoomScreen({
   const unityAhead=lobbyCanBringUnity(room);
   useEffect(()=>{if(unityAhead&&webglAvailable())void prefetchUnityBuild();},[unityAhead]);
 
-  function configure(gameId: GameId, playerCount: number, durakCheatMode = room.config.durakCheatMode ?? false, party:PartyOptions|undefined=room.config.party, minigames:MinigameOptions|undefined=room.config.minigames, reihenLevel=room.config.reihenLevel, wegeFormat=room.config.wegeFormat, quizLength=room.config.quizLength) {
+  function configure(gameId: GameId, playerCount: number, durakCheatMode = room.config.durakCheatMode ?? false, party:PartyOptions|undefined=room.config.party, minigames:MinigameOptions|undefined=room.config.minigames, reihenLevel=room.config.reihenLevel, wegeFormat=room.config.wegeFormat, quizLength=room.config.quizLength, quizTopics=room.config.quizTopics) {
     setError("");
-    socket.emit("room:configure", { gameId, playerCount, durakCheatMode, party, minigames, reihenLevel, wegeFormat, quizLength }, (response: { ok: boolean; error?: string }) => {
+    socket.emit("room:configure", { gameId, playerCount, durakCheatMode, party, minigames, reihenLevel, wegeFormat, quizLength, quizTopics }, (response: { ok: boolean; error?: string }) => {
       if (!response.ok) setError(response.error ?? "Einstellung konnte nicht gespeichert werden.");
     });
   }
@@ -182,6 +182,12 @@ export function RoomScreen({
             <span>Serie</span>
             <select value={room.config.wegeFormat ?? 1} disabled={!isHost} onChange={(event) => configure("fuenf-wege", room.config.playerCount, false, room.config.party, room.config.minigames, undefined, isWegeFormat(Number(event.target.value)) ? Number(event.target.value) as WegeFormat : 1)}>
               {WEGE_FORMATS.map(format => <option key={format} value={format}>Best of {format} · {winsNeeded(format)} {format === 1 ? "Sieg" : "Siege"}</option>)}
+            </select>
+          </label>}
+          {room.config.gameId === "quiz" && <label>
+            <span>Fragenart</span>
+            <select value={room.config.quizTopics ?? QUIZ_DEFAULT_TOPICS} disabled={!isHost} onChange={(event) => { const topics = event.target.value; if (isQuizTopics(topics)) configure("quiz", room.config.playerCount, false, room.config.party, room.config.minigames, undefined, undefined, undefined, topics); }}>
+              {QUIZ_TOPICS.map(topics => <option key={topics} value={topics}>{{ wissen: "Wissen", logik: "Logik", beides: "Beides" }[topics]}</option>)}
             </select>
           </label>}
           {room.config.gameId === "quiz" && <label>

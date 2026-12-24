@@ -17,6 +17,11 @@
 .quiz-category span { padding: 3px 10px; border-radius: 999px; background: rgb(193 142 242 / .28); color: var(--gs-paper); font-size: .78rem; }
 .gs-studio.quiz h1 { margin: 8px 0 18px; font-size: clamp(1.45rem, 6.2vw, 2.1rem); line-height: 1.18; text-wrap: balance; hyphens: auto; }
 
+/* Logikrätsel: Angaben als ruhige Zeilen zwischen Frage und Antworten, eine je Hinweis. */
+.quiz-clues { list-style: none; margin: -6px 0 18px; padding: 4px 14px; border-radius: 14px; background: rgb(255 255 255 / .07); }
+.quiz-clues li { padding: 8px 0; font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere; }
+.quiz-clues li + li { border-top: 1px solid rgb(255 255 255 / .1); }
+
 .quiz-answers { list-style: none; display: grid; gap: 10px; margin: 0; padding: 0; }
 .quiz-answer { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 9px 12px 9px 10px; border: 2px solid rgb(255 255 255 / .16); border-radius: 16px; background: var(--gs-glass); color: var(--gs-paper); font: 500 1rem/1.3 var(--iw-font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .quiz-answer:disabled { cursor: default; }
