@@ -16,7 +16,7 @@ namespace GSG.Snow
     public class Baller
     {
         public int seat, balls = 1, hits, dealt;
-        public float x, y, fx, fy, form, lastThrow = -1e9f, hitAt = -1e9f, outAt = -1f;
+        public float x, y, fx, fy, form, formKept, formKeptUntil = -1f, lastThrow = -1e9f, hitAt = -1e9f, outAt = -1f;
         public bool forming;
         public bool Out => outAt >= 0f;
     }
@@ -27,7 +27,7 @@ namespace GSG.Snow
 
     public class SnowSim
     {
-        public const float Size = 22f, Radius = 0.42f, Speed = 4.4f, SlowPerHit = 0.1f, FormMs = 1000f, ThrowGap = 450f, BallSpeed = 15f, Range = 12f, BallRadius = 0.2f,
+        public const float Size = 22f, Radius = 0.42f, Speed = 4.4f, SlowPerHit = 0.1f, FormMs = 1000f, FormKeep = 500f, ThrowGap = 450f, BallSpeed = 15f, Range = 12f, BallRadius = 0.2f,
             HitGrace = 500f, PileRespawn = 6000f, PileRadius = 0.7f, MaxMs = 120000f, Assist = 0.38f, TapCone = 1.15f;
         /// <summary>Unity change (feedback "trifft zu einfach"): the player's tap throw only locks within ±11° of the view and does not lead the target.</summary>
         public const float PlayerCone = 0.2f;
@@ -137,10 +137,17 @@ namespace GSG.Snow
             if (me.balls >= MaxBalls) me.forming = false;
             if ((holdForm || me.forming) && stick <= 0.15f && me.balls < MaxBalls)
             {
+                if (me.form == 0f && time <= me.formKeptUntil) me.form = me.formKept;
+                me.formKeptUntil = -1f;
                 me.form += h * 1000f;
                 if (me.form >= FormMs) { me.balls++; me.form = 0f; if (me.balls >= MaxBalls) me.forming = false; Emit("formed", me.seat); }
             }
-            else me.form = 0f;
+            else
+            {
+                // A short interruption keeps the progress (snowball.ts, SB.formKeep).
+                if (me.form > 0f && me.forming && me.balls < MaxBalls) { me.formKept = me.form; me.formKeptUntil = time + FormKeep; }
+                me.form = 0f;
+            }
             me.x = Mathf.Clamp(me.x, Radius, Size - Radius); me.y = Mathf.Clamp(me.y, Radius, Size - Radius);
             foreach (var w in Walls) PushOut(me, Radius, w);
             foreach (var t in Trees)
@@ -182,7 +189,7 @@ namespace GSG.Snow
                 foreach (var t in players)
                 {
                     if (t.Out || t.seat == b.owner || time - t.hitAt < HitGrace || Dist(t.x, t.y, b.x, b.y) > Radius + BallRadius) continue;
-                    gone.Add(b.id); t.hits++; t.hitAt = time; t.form = 0f; t.forming = false;
+                    gone.Add(b.id); t.hits++; t.hitAt = time; t.form = 0f; t.forming = false; t.formKeptUntil = -1f;
                     players[b.owner].dealt++;
                     if (t.hits >= HitsOut) { t.outAt = time; t.balls = 0; Emit("frozen", t.seat, b.owner, b.x, b.y); }
                     else Emit("hit", t.seat, b.owner, b.x, b.y);
@@ -239,7 +246,7 @@ namespace GSG.Snow
                 float lx = target.x + run.x * v * fly - me.x, ly = target.y + run.y * v * fly - me.y, n = Mathf.Max(1e-6f, Mathf.Sqrt(lx * lx + ly * ly));
                 dx = lx / n; dy = ly / n;
             }
-            me.fx = dx; me.fy = dy; me.balls--; me.lastThrow = time; me.form = 0f; me.forming = false;
+            me.fx = dx; me.fy = dy; me.balls--; me.lastThrow = time; me.form = 0f; me.forming = false; me.formKeptUntil = -1f;
             float x = me.x + dx * (Radius + 0.1f), y = me.y + dy * (Radius + 0.1f);
             balls.Add(new Ball { id = nextId++, owner = seat, x = x, y = y, vx = dx * BallSpeed, vy = dy * BallSpeed, sx = x, sy = y, born = time });
             Emit("throw", seat);

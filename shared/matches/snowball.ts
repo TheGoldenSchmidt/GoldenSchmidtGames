@@ -13,7 +13,9 @@ import { emit, hash, inputOfPlayer, presence, rank, PRESS_BUFFER, type MatchModu
  */
 export const SB = {
   size: 22, radius: .42, speed: 4.4, slowPerHit: .1, hitsOut: 3, maxBalls: 2,
-  formMs: 1000, throwGap: 450, ballSpeed: 15, range: 12, ballRadius: .2, hitGrace: 500,
+  formMs: 1000,
+  /** A short interruption (twitching thumb, sidestep) keeps the progress of a ball being formed this long. */
+  formKeep: 500, throwGap: 450, ballSpeed: 15, range: 12, ballRadius: .2, hitGrace: 500,
   pileRespawn: 6000, pileRadius: .7, maxMs: 120000, substeps: 2,
   /** A throw without aim in its own packet uses the aim seen this recently. */
   aimMemory: 800,
@@ -33,6 +35,8 @@ export interface Snowballer {
   balls: number; hits: number; dealt: number;
   /** Forming a ball: progress in ms while standing still (after a tap on the button, or while holding it). */
   form: number;
+  /** Progress set aside when a run interrupts the forming, and until when standing still again continues it (see `SB.formKeep`). */
+  formKept?: number; formKeptUntil?: number;
   /** Tapped "form": forms whenever standing still until two balls are carried; running pauses it, a throw or a hit stops it. */
   forming?: boolean;
   lastThrow: number; hitAt: number; outAt?: number;
@@ -91,9 +95,15 @@ function move(s: MatchState<SnowGame>, p: MatchPlayer, me: Snowballer, h: number
   // Forming needs standing still, after a tap on the button (or while holding it).
   if (me.balls >= SB.maxBalls) me.forming = false;
   if ((input.hb || me.forming) && stick <= .15 && me.balls < SB.maxBalls) {
+    if (me.form === 0 && s.time <= (me.formKeptUntil ?? 0)) me.form = me.formKept ?? 0;
+    me.formKeptUntil = undefined;
     me.form += h * 1000;
     if (me.form >= SB.formMs) { me.balls++; me.form = 0; if (me.balls >= SB.maxBalls) me.forming = false; emit(s, "formed", "Schneeball geformt!", [me.id]); }
-  } else me.form = 0;
+  } else {
+    // `form` itself drops to 0 at once: the views show the crouch only while it runs.
+    if (me.form > 0 && me.forming && me.balls < SB.maxBalls) { me.formKept = me.form; me.formKeptUntil = s.time + SB.formKeep; }
+    me.form = 0;
+  }
   me.x = clamp(me.x, SB.radius, SB.size - SB.radius); me.y = clamp(me.y, SB.radius, SB.size - SB.radius);
   for (const w of SNOW_WALLS) pushCircleOut(me, SB.radius, w);
   for (const t of SNOW_TREES) {
@@ -133,7 +143,7 @@ function flyBalls(s: MatchState<SnowGame>, h: number) {
     for (const p of s.players) {
       const t = g.players[p.id];
       if (p.gone || t.outAt !== undefined || t.id === b.owner || s.time - t.hitAt < SB.hitGrace || dist(t.x, t.y, b.x, b.y) > SB.radius + SB.ballRadius) continue;
-      gone.add(b.id); t.hits++; t.hitAt = s.time; t.form = 0; t.forming = false;
+      gone.add(b.id); t.hits++; t.hitAt = s.time; t.form = 0; t.forming = false; t.formKeptUntil = undefined;
       const thrower = g.players[b.owner]; if (thrower) thrower.dealt++;
       if (t.hits >= SB.hitsOut) { t.outAt = s.time; t.balls = 0; emit(s, "frozen", "Zum Schneemann erstarrt!", [t.id, b.owner]); }
       else emit(s, "hit", `Treffer! ${Math.round(SB.slowPerHit * t.hits * 100)} % langsamer`, [t.id, b.owner]);
@@ -211,7 +221,7 @@ export const snowball: MatchModule<SnowGame> = {
       const lx = target.x + (run?.x ?? 0) * v * fly - me.x, ly = target.y + (run?.y ?? 0) * v * fly - me.y, n = Math.hypot(lx, ly) || 1;
       dx = lx / n; dy = ly / n;
     }
-    me.fx = dx; me.fy = dy; me.balls--; me.lastThrow = s.time; me.form = 0; me.forming = false;
+    me.fx = dx; me.fy = dy; me.balls--; me.lastThrow = s.time; me.form = 0; me.forming = false; me.formKeptUntil = undefined;
     const x = me.x + dx * (SB.radius + .1), y = me.y + dy * (SB.radius + .1);
     s.game.balls.push({ id: s.game.nextId++, owner: me.id, x, y, vx: dx * SB.ballSpeed, vy: dy * SB.ballSpeed, born: s.time, sx: x, sy: y });
     emit(s, "throw", "", [me.id]);

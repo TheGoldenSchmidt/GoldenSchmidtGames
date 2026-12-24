@@ -13,7 +13,9 @@ export const BA = {
   pause: 2800, rounds: 2, knockout: 2, roundWin: 3, dropChance: .32, crateFill: .62,
   suddenMax: 30000, suddenShrink: 8000, kickStepMs: 90,
   /** Corner assist: share of the stick's side component that still counts as a wish to turn. */
-  assist: .3
+  assist: .3,
+  /** A bomber hit after the start corners are walled up returns to an inner cell that stays open at least this many closing steps. */
+  respawnAhead: 8
 } as const;
 export type BombPower = "range" | "bomb" | "speed" | "kick";
 export interface Bomber { id: string; cx: number; cy: number; tx: number; ty: number; progress: number; dir: number; lives: number; alive: boolean; invulnUntil: number; maxBombs: number; range: number; speed: number; kick: boolean; hitGroups: number[]; knockedAt?: number }
@@ -101,14 +103,25 @@ function endRound(s: MatchState<BombGame>) {
   emit(s, "result", winners.length === 1 ? "Durchgang gewonnen!" : winners.length ? "Geteilter Sieg" : "Niemand übrig", winners);
 }
 
+/** Respawn place once every start corner is taken or walled up: the own cell while it is open, else the nearest free one that does not close soon. */
+function innerPlace(g: BombGame, b: Bomber, taken: (x: number, y: number) => boolean) {
+  const [ox, oy] = cellOf(b);
+  if (at(g, ox, oy) === "0") return [ox, oy] as const;
+  const later = SPIRAL.slice(g.shrunk).map(([x, y], i) => ({ x, y, soon: i < BA.respawnAhead && g.shrunk + i < SPIRAL.length - 9, d: Math.abs(x - ox) + Math.abs(y - oy) })).filter(c => at(g, c.x, c.y) === "0");
+  const free = later.filter(c => !taken(c.x, c.y) && !g.bombs.some(o => o.x === c.x && o.y === c.y) && !g.flames.some(f => f.x === c.x && f.y === c.y));
+  const best = (free.length ? free : later).sort((a, c) => Number(a.soon) - Number(c.soon) || a.d - c.d)[0];
+  return best ? [best.x, best.y] as const : [ox, oy] as const;
+}
+
 function hit(s: MatchState<BombGame>, b: Bomber, by: string | undefined) {
   const g = s.game;
   b.lives--;
   if (b.lives > 0) {
     // Safe respawn: the spawn farthest from bombs and flames.
     const danger = (x: number, y: number) => Math.min(99, ...g.bombs.map(o => Math.abs(o.x - x) + Math.abs(o.y - y)), ...g.flames.map(f => Math.abs(f.x - x) + Math.abs(f.y - y)));
-    const options = SPAWNS.filter(([x, y]) => at(g, x, y) === "0" && !Object.values(g.bombers).some(o => o.id !== b.id && o.alive && ((o.cx === x && o.cy === y) || (o.tx === x && o.ty === y))));
-    const [x, y] = options.length ? [...options].sort((a, c) => danger(c[0], c[1]) - danger(a[0], a[1]))[0] : [b.cx, b.cy];
+    const taken = (x: number, y: number) => Object.values(g.bombers).some(o => o.id !== b.id && o.alive && ((o.cx === x && o.cy === y) || (o.tx === x && o.ty === y)));
+    const options = SPAWNS.filter(([x, y]) => at(g, x, y) === "0" && !taken(x, y));
+    const [x, y] = options.length ? [...options].sort((a, c) => danger(c[0], c[1]) - danger(a[0], a[1]))[0] : innerPlace(g, b, taken);
     Object.assign(b, { cx: x, cy: y, tx: x, ty: y, progress: 0, invulnUntil: s.time + BA.invulnMs });
     emit(s, "hit", "Getroffen! Sicherer Neustart", [b.id]);
     return;
@@ -157,8 +170,8 @@ function moveBomber(s: MatchState<BombGame>, p: MatchPlayer, b: Bomber, dt: numb
   let budget = dt * 1000 / moveMs;
   for (let guard = 0; guard < 3 && budget > 1e-9; guard++) {
     const moving = b.tx !== b.cx || b.ty !== b.cy;
-    if (moving && wanted >= 0 && wanted === (b.dir + 2) % 4) {
-      // Turning back mid-step is allowed and keeps the position continuous.
+    if (moving && wanted >= 0 && wanted === (b.dir + 2) % 4 && at(g, b.cx, b.cy) !== "3") {
+      // Turning back mid-step is allowed (not into a cell that just closed) and keeps the position continuous.
       [b.cx, b.tx, b.cy, b.ty] = [b.tx, b.cx, b.ty, b.cy]; b.progress = 1 - b.progress; b.dir = wanted;
     }
     if (b.tx !== b.cx || b.ty !== b.cy) {
@@ -236,6 +249,10 @@ export const bombArena: MatchModule<BombGame> = {
       setCell(g, x, y, "3");
       g.bombs = g.bombs.filter(b => b.x !== x || b.y !== y); g.items = g.items.filter(i => i.x !== x || i.y !== y);
       for (const b of Object.values(g.bombers)) if (b.alive && cellOf(b)[0] === x && cellOf(b)[1] === y) { b.invulnUntil = 0; hit(s, b, undefined); }
+      // Stepping into the cell that closes: back to the cell behind instead of ending up inside the wall.
+      for (const b of Object.values(g.bombers)) if (b.alive && b.tx === x && b.ty === y && (b.cx !== x || b.cy !== y)) {
+        [b.cx, b.tx, b.cy, b.ty] = [b.tx, b.cx, b.ty, b.cy]; b.progress = 1 - b.progress; b.dir = (b.dir + 2) % 4;
+      }
       if (g.shrunk === 1) emit(s, "shrink", "Die Arena schließt sich!", []);
     }
     const alive = Object.values(g.bombers).filter(b => b.alive);

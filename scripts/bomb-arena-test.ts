@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { advanceMatch, botMatchInput, createMatch, matchStandings, removeMatchPlayer, setMatchControl } from "../shared/matches/framework";
-import { BA, spiral, type Bomb, type BombGame } from "../shared/matches/bombArena";
+import { BA, cellOf, spiral, type Bomb, type BombGame } from "../shared/matches/bombArena";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 import { createPartyGame, partyMiniResults, tickParty } from "../shared/party";
 import { PartyBotDriver } from "../shared/partyBots";
@@ -167,6 +167,37 @@ for (let seed = 1; seed < 30; seed++) {
   assert.equal(t.game.phase, "pause");
   assert.deepEqual(t.game.history[0].winners.sort(), ["p0", "p1"]);
   assert.equal(t.game.points.p0, BA.roundWin / 2);
+}
+
+// Schließende Mauer: Wer hineinläuft, geht aufs Feld dahinter zurück; wer getroffen wird, startet auf einem offenen Innenfeld neu.
+{
+  const s = make(2); clear(s); put(s, "p1", 5, 9); s.game.shrunk = 0;
+  advanceMatch(s, BA.shrinkAfter - 50);
+  put(s, "p0", 1, 2); Object.assign(s.game.bombers.p0, { ty: 1, dir: 0, progress: .3 }); // unterwegs nach (1,1), dem ersten Feld der Spirale
+  const b = s.game.bombers.p0, where = () => b.cy + (b.ty - b.cy) * b.progress, before = where();
+  send(s, "p0", { y: -1 }); step(s, 50);
+  assert.equal(cell(s, 1, 1), "3"); assert.equal(b.lives, BA.lives, "Kein Schaden: noch auf dem offenen Feld");
+  assert.ok(Math.abs(where() - before) < .25, "Umkehr ohne Sprung");
+  step(s, 300);
+  assert.deepEqual([b.cx, b.cy, b.tx, b.ty], [1, 2, 1, 2], "Zurück auf dem offenen Feld, auch mit Stick zur Mauer");
+  // Alle Startecken zu: Treffer durch die Mauer führt auf ein offenes Feld, das nicht gleich schließt.
+  const t = make(2); clear(t); const order = spiral(), n = order.findIndex(([x, y]) => x === 3 && y === 2);
+  put(t, "p0", 5, 9); put(t, "p1", 5, 7);
+  advanceMatch(t, BA.shrinkAfter + n * BA.shrinkEvery - 50);
+  put(t, "p0", 3, 2); const hitAt = t.time;
+  while (t.game.bombers.p0.lives === 2 && t.time < hitAt + 1000) step(t, 50);
+  const p = t.game.bombers.p0;
+  assert.equal(p.lives, 1); assert.equal(cell(t, p.cx, p.cy), "0", "Neustart außerhalb der Mauer");
+  assert.ok(order.findIndex(([x, y]) => x === p.cx && y === p.cy) >= Math.min(order.length - 9, t.game.shrunk + BA.respawnAhead), "Feld bleibt vorerst offen");
+}
+// Kein lebender Spieler steht je in einer geschlossenen Mauer.
+for (let seed = 1; seed <= 20; seed++) {
+  const s = make(4, seed * 7919);
+  for (let n = 1; !s.done; n++) {
+    if (n % 2) for (const p of s.players) setMatchControl(s, p.id, botMatchInput(s, p.id), n, s.time);
+    step(s, 50);
+    if (s.game.phase === "play") for (const b of Object.values(s.game.bombers)) if (b.alive) { const [x, y] = cellOf(b); assert.notEqual(cell(s, x, y), "3", `Startwert ${seed}: ${b.id} in der Mauer`); }
+  }
 }
 
 // Zwei Durchgänge, Gesamtgleichstand → Sudden Death; Aufgeben.
