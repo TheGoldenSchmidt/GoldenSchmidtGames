@@ -427,7 +427,7 @@ namespace GSG.Kombat
             }
             for (int i = 0; i < MovePages.Length; i++) { int at = i; Pill(MovePages[i], i == page ? Palette.Ink : Palette.Paper, i == page ? Palette.Paper : Palette.Ink, () => ShowMoves(true, at)); }
             Pill("Schließen", Palette.Gold, Palette.Ink, () => ShowMoves(false));
-            Text(moves, (V2 ? "A = Angriff. " : "") + "„vor“ heißt zum Gegenüber, „zurück“ weg. Tasten im Takt drücken.", 11, Palette.Stone2);
+            Text(moves, V2 && page == 1 ? "„vor“ heißt zum Gegenüber. Mit „+“: Block halten, kostet ein Drittel der Leiste." : (V2 ? "A = Angriff. " : "") + "„vor“ heißt zum Gegenüber, „zurück“ weg. Tasten im Takt drücken.", 11, Palette.Stone2);
             var cols = Div(moves);
             cols.style.flexDirection = FlexDirection.Row; cols.style.flexGrow = 1; cols.style.marginTop = 4;
             var a = Div(cols); a.style.flexGrow = 1; a.style.flexBasis = 0; a.style.marginRight = 12;
@@ -445,7 +445,7 @@ namespace GSG.Kombat
                 for (int i = 0; i < list.Length; i++) Row(i < (list.Length + 1) / 2 ? a : b, list[i].input, list[i].name, list[i].note);
             }
             if (page == 0) Rows(Strings[faction].Select(e => (e.input, e.name, e.note)).ToArray());
-            else if (page == 1) Rows(KombatSim.Specials[faction].Select(e => (e.input, e.name, V2 && KombatSim.BoostNotes.TryGetValue(e.name, out var more) ? $"{e.note}\n<b>Verstärkt:</b> {more}" : e.note)).ToArray());
+            else if (page == 1) Rows(KombatSim.Specials[faction].Select(e => (e.input, e.name, V2 && KombatSim.BoostNotes.TryGetValue(e.name, out var more) ? $"{e.note}\n<b>+</b> {more}" : e.note)).ToArray());
             else
             {
                 foreach (var fat in KombatSim.Fatalities[faction]) Row(a, string.Join(" · ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
@@ -457,6 +457,13 @@ namespace GSG.Kombat
                 Row(b, "Wurf", "Wurf", "packt aus der Nähe, auch durch den Block");
                 Row(b, "Wurf", "Wurf lösen", "sofort tippen, wenn du gepackt wirst");
             }
+            // On a smaller phone the rows shrink instead of running out of the panel.
+            cols.style.transformOrigin = new TransformOrigin(0f, 0f);
+            cols.RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                float need = Mathf.Max(a.childCount > 0 ? a[a.childCount - 1].layout.yMax : 0f, b.childCount > 0 ? b[b.childCount - 1].layout.yMax : 0f), room = cols.layout.height;
+                if (need > 0f && room > 0f) cols.style.scale = new Scale(Vector3.one * Mathf.Min(1f, room / need));
+            });
             AddLayer(moves);
             movesFaction = faction;
         }

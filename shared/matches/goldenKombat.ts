@@ -306,7 +306,7 @@ export const STEP_LIST: readonly MoveListEntry[] = [
   { input: "→→", name: "Vorstoß", note: "zweimal tippen, danach sofort Angriff, Wurf oder Block" },
   { input: "←←", name: "Ausweichschritt", note: "zweimal tippen, kurz unverwundbar" }
 ];
-/** What the meter pays for and the comeback (new layout), the same for both factions. */
+/** What the meter pays for (boosting: new layout only) and the comeback, the same for both factions. */
 export const METER_LIST: readonly MoveListEntry[] = [
   { input: "Block halten + Spezial", name: "Verstärken", note: "jeder Spezialangriff wird stärker, kostet ein Drittel der Leiste" },
   { input: "Super unter 30 % Energie", name: "Comeback", note: "einmal pro Kampf ohne volle Leiste" }
