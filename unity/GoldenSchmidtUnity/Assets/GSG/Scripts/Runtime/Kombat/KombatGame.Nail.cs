@@ -176,7 +176,7 @@ namespace GSG.Kombat
             v.blend.Fist(winner ? at < NailStrike.caught - 350f : at < NailStrike.blows[3]);
             v.figure.Tick(Vector3.zero, dt);
             v.lastAct = sim.players[views.IndexOf(v)].act; v.wasGround = true;
-            foreach (var t in new[] { v.guard, v.parry, v.stars }) t.gameObject.SetActive(false);
+            foreach (var t in new[] { v.guard, v.stars }) t.gameObject.SetActive(false);
             if (v.marker) v.marker.gameObject.SetActive(winner);
             v.ring.gameObject.SetActive(winner);
             v.ring.position = new Vector3(v.root.position.x, 0.02f, 0f);
