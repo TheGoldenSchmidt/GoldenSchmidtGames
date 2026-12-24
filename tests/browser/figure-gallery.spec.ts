@@ -641,9 +641,12 @@ test("Kampf-Pilot Stufe 5 und The Hot Mili: Spielfassung mit Würfen zu zweit, e
   await expect(stage).toHaveAttribute("data-figures", /^lab_mili:kombo:rad \S+:ziel:rad$/);
   await expect(stage).toHaveAttribute("data-effect", /hook roundhouseKick/);
 
-  // The poison cloud has an opponent who answers it; without a target and without effects the clip stays.
+  // The poison cloud has an opponent who answers it, first the one chosen for the throws; without a target and without effects the clip stays.
   await button(/^Giftwolke/).tap();
-  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:gasCloud rig_malik:ziel");
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:gasCloud lab_kroesus:ziel", { timeout: 30000 });
+  expect(requests).toContain("lab/mili-foe.max.glb");
+  await page.getByRole("group", { name: "Gegner" }).getByRole("button", { name: "Malik" }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:gasCloud rig_malik:ziel", { timeout: 30000 });
   await expect(stage).toHaveAttribute("data-effect", /gasCloud/);
   expect(requests).toContain("lab/mili-foe.kit.glb");
   await button("Pause").tap();
@@ -668,7 +671,6 @@ test("Kampf-Pilot Stufe 5 und The Hot Mili: Spielfassung mit Würfen zu zweit, e
   }
   await page.getByRole("group", { name: "Gegner" }).getByRole("button", { name: "Krösus" }).tap();
   await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:kissStrike lab_kroesus:neu:kissVictim", { timeout: 30000 });
-  expect(requests).toContain("lab/mili-foe.max.glb");
   await button("Wikinger Max").tap();
   await expect(pilot).toHaveAttribute("data-tier", "5");
   await expect(clips).toHaveCount(17);
