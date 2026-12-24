@@ -18,14 +18,15 @@ import { BASE_HUMANS, FORGE_FIGURES, LAB_FIGURES, isLabFigure, loadCharacterKit,
 import { PLAYER_COLORS } from "../three/sceneKit";
 import type { Limb } from "../three/bodyContact";
 import type { PairSpec } from "../three/fatality";
-import { framesOf, specialScene, type SpecialId, type SpecialScene } from "../three/specialScene";
-import { bakeSequence, codexFile, comboSequence, createCombatPilotStage, gripScene, pilotFile, withFist, withVariants, type ComboSpec, type GripSpec, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotTier, type PilotView } from "../three/combatPilot";
+import { miliScene, type BurnSpec } from "../three/miliScene";
+import { framesOf, specialScene, type SpecialId } from "../three/specialScene";
+import { bakeSequence, burnScene, codexFile, comboSequence, createCombatPilotStage, gripScene, miliStage, pilotFile, specialFoe, withFist, withVariants, type ComboSpec, type GripSpec, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotTier, type PilotView } from "../three/combatPilot";
 import "../styles/combatPilot.css";
 
 /**
  * Combat animation pilot (docs/minigames/kampfanimationen-pilot.md): every pilot clip of all
  * stages on the figures of both skeletons, against its predecessor, frame by frame, with markers,
- * the combos of stage 1, the sequences of the later stages and the fatality of stage 4. A developer preview inside the figure
+ * the combos of stage 1, the sequences of the later stages, the fatality of stage 4 and The Hot Mili's fire. A developer preview inside the figure
  * gallery; ratings stay on this device until copied.
  */
 interface Marker { ms: number; phase: number }
@@ -40,11 +41,12 @@ interface Entry {
   path?: number[][]; ground?: boolean;
 }
 interface Combo extends ComboSpec { id: string; name: string }
-/** Two figures on one timeline: a fatality or a throw (the victim is held until its release). */
-type DuoSpec = PairSpec | GripSpec;
+/** Two figures on one timeline: a fatality, a throw (the victim is held until its release) or The Hot Mili's fatality. */
+type DuoSpec = PairSpec | GripSpec | BurnSpec;
+const isBurn = (pair: DuoSpec | undefined): pair is BurnSpec => Boolean(pair && "ignite" in pair);
 const isGrip = (pair: DuoSpec | undefined): pair is GripSpec => Boolean(pair && "release" in pair);
 interface Tier { entries: Entry[]; combos: Combo[]; categories: string[]; ratingsKey: string; pairs?: DuoSpec[] }
-/** Stage 1: the attacks with their combos; stage 2: movement, defence, reactions and round end with test sequences; stage 3: the moves the games still borrow a clip for; stage 4: three attacks anew, a special attack and a fatality for two; stage 5: guard, charging, blows and throws as the games play them; stage 6: the specials of Golden Kombat that still borrow a clip; 7: The Hot Mili's own clips. */
+/** Stage 1: the attacks with their combos; stage 2: movement, defence, reactions and round end with test sequences; stage 3: the moves the games still borrow a clip for; stage 4: three attacks anew, a special attack and a fatality for two; stage 5: guard, charging, blows and throws as the games play them; stage 6: the specials of Golden Kombat that still borrow a clip; 7: The Hot Mili's own clips with her fire, her opponents and her fatality. */
 const TIERS: Record<PilotTier, Tier> = {
   1: { entries: catalog1.clips as unknown as Entry[], combos: catalog1.combos as Combo[], categories: catalog1.categories, ratingsKey: "gsg-combat-pilot-ratings" },
   2: { entries: catalog2.clips as unknown as Entry[], combos: catalog2.combos as Combo[], categories: catalog2.categories, ratingsKey: "gsg-combat-pilot2-ratings" },
@@ -52,9 +54,9 @@ const TIERS: Record<PilotTier, Tier> = {
   4: { entries: catalog4.clips as unknown as Entry[], combos: catalog4.combos as Combo[], categories: catalog4.categories, ratingsKey: "gsg-combat-pilot4-ratings", pairs: catalog4.pairs as PairSpec[] },
   5: { entries: catalog5.clips as unknown as Entry[], combos: catalog5.combos as Combo[], categories: catalog5.categories, ratingsKey: "gsg-combat-pilot5-ratings", pairs: catalog5.pairs as GripSpec[] },
   6: { entries: catalog6.clips as unknown as Entry[], combos: catalog6.combos as Combo[], categories: catalog6.categories, ratingsKey: "gsg-combat-pilot6-ratings" },
-  7: { entries: catalogMili.clips as unknown as Entry[], combos: catalogMili.combos as Combo[], categories: catalogMili.categories, ratingsKey: "gsg-combat-pilot-mili-ratings" }
+  7: { entries: catalogMili.clips as unknown as Entry[], combos: catalogMili.combos as Combo[], categories: catalogMili.categories, ratingsKey: "gsg-combat-pilot-mili-ratings", pairs: catalogMili.pairs as unknown as BurnSpec[] }
 };
-const TIER_IDS = [1, 2, 3, 4, 5, 6, 7] as const, TIER_NOTES: Record<PilotTier, string> = { 1: "Angriffe und Kombos", 2: "Bewegung, Abwehr, Reaktionen", 3: "Bisher geliehene Züge", 4: "Neue Fassungen, Spezial, Fatality", 5: "Haltung, Schläge, Würfe im Spiel", 6: "Spezialangriffe Golden Kombat", 7: "Eigene Haltung und Schläge" };
+const TIER_IDS = [1, 2, 3, 4, 5, 6, 7] as const, TIER_NOTES: Record<PilotTier, string> = { 1: "Angriffe und Kombos", 2: "Bewegung, Abwehr, Reaktionen", 3: "Bisher geliehene Züge", 4: "Neue Fassungen, Spezial, Fatality", 5: "Haltung, Schläge, Würfe im Spiel", 6: "Spezialangriffe Golden Kombat", 7: "Eigene Schläge, Feuer, Fatality" };
 const byTier = <V,>(make: (tier: PilotTier) => V) => Object.fromEntries(TIER_IDS.map(t => [t, make(t)])) as Record<PilotTier, V>;
 const CODEX: Record<PilotTier, Entry[]> = { 1: codex1.clips as unknown as Entry[], 2: codex2.clips as unknown as Entry[], 3: [], 4: [], 5: [], 6: [], 7: [] };
 const FPS = catalog1.fps;
@@ -75,7 +77,7 @@ const familyOf = (id: FigureId) => id === MILI ? "Eigenes Skelett (31 Knochen)" 
 
 const MARKERS: Record<string, string> = {
   anticipation: "Ausholen endet", contact: "Kontakt", follow: "Durchziehen endet", recovery: "Erholung beginnt", footDown: "Fuß setzt auf",
-  peak: "Höhepunkt", stable: "Stabil", pushOff: "Absprung", beat: "Takt", footUp: "Fuß oben", ground: "Bodenkontakt", pull: "Zug", vanish: "Verschwindet"
+  peak: "Höhepunkt", stable: "Stabil", pushOff: "Absprung", beat: "Takt", footUp: "Fuß oben", ground: "Bodenkontakt", pull: "Zug", vanish: "Verschwindet", puff: "Pups"
 };
 const STATUS: Record<string, string> = { neu: "Neu", verbessert: "Verbessert", behalten: "Behalten" };
 const POSES: Record<string, string> = {
@@ -112,21 +114,7 @@ function comboPlan(combo: Combo, entryOf: (id: string) => Entry, attacker: ClipS
     figures.push({ id: targetId, color: PLAYER_COLORS[1], z: TARGET_Z, facing: -1, clip: bakeSequence(`${prefix}ziel:${combo.id}`, plan.reactions, plan.length) });
   }
   const spacing = plan.reactions && plan.hits ? { attacker: 0, target: 1, hits: plan.hits } : undefined;
-  return { figures, length: plan.length, contacts: plan.contacts, spacing, starts: plan.steps.map(s => s.start) };
-}
-
-/** A clip that stands still at time `t` of another one. */
-function still(clip: T.AnimationClip, t: number) {
-  return new T.AnimationClip(clip.name, 1, clip.tracks.map(track => {
-    const at = (track as unknown as { createInterpolant(): T.Interpolant }).createInterpolant().evaluate(t) as ArrayLike<number>, value = Array.from(at);
-    return new (track.constructor as new (name: string, times: number[], values: number[]) => T.KeyframeTrack)(track.name, [0, 1], [...value, ...value]);
-  }));
-}
-/** The opponent of a special attack: a base human with the pilot's reactions, where the rules put it. */
-function specialFoe(plan: SpecialScene, clips: T.AnimationClip[], figure: FigureId, pane: 0 | 1): PilotFigure[] {
-  const foe = plan.foe; if (!foe) return [];
-  const steps = foe.clips.map(c => { const clip = clips.find(x => x.name === c.id)!; return { clip: c.hold ? still(clip, clip.duration * .35) : clip, start: c.start, from: c.from ?? 0, loop: c.loop, blend: c.blend }; });
-  return [{ id: figure === "rig_jonas" ? "rig_malik" : "rig_jonas", color: PLAYER_COLORS[1], z: foe.at, facing: -1, pane, path: framesOf(t => { const [z, y] = foe.way(t); return [-z, y]; }, plan.length), clip: bakeSequence("ziel", steps, plan.length) }];
+  return { figures, length: plan.length, contacts: plan.contacts, spacing, starts: plan.steps.map(s => s.start), entries: plan.steps.map(s => s.from) };
 }
 
 /** A one-colour symbol for the transport buttons; their names are the buttons' labels. */
@@ -190,11 +178,13 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
   const baseFile = pilotFile(figure, tier)!, kitPilot = pilotFile("rig_jonas", tier)!;
   const newFile = useVariant ? codexFile(baseFile) : baseFile, oldFile = codex ? baseFile : entry?.oldStage ? pilotFile(figure, entry.oldStage)! : combatFile(figure)!;
   const rivalFile = pilotFile(rival, tier)!;
+  // The Hot Mili plays with her fire; some of her attacks have an opponent who answers them.
+  const fire = !combo && !pair && tier === MILI_TIER ? miliScene(entry?.id) : undefined, opponent = target && fire?.foe ? rivalFile : undefined;
   // The specials of Golden Kombat play with their effects and an opponent who answers them.
   const special = !combo && !pair && tier === 6 ? specialScene(entry?.id) : undefined, foeFile = special ? pilotFile("rig_jonas", special.foe?.tier ?? 5)! : undefined;
   const comboFiles = [...new Set([baseFile, ...(target ? [kitPilot] : [])])];
   const files = combo ? [...comboFiles, ...(useVariant ? comboFiles.map(codexFile) : [])]
-    : pair ? [...new Set([baseFile, rivalFile])] : [newFile, ...(shown === "beide" || (!codex && shown === "alt") ? [oldFile] : []), ...(foeFile ? [foeFile] : [])];
+    : pair ? [...new Set([baseFile, rivalFile])] : [newFile, ...(shown === "beide" || (!codex && shown === "alt") ? [oldFile] : []), ...(foeFile ? [foeFile] : []), ...(opponent ? [opponent] : [])];
   const missing = files.filter(f => !sets[f]);
 
   useEffect(() => {
@@ -226,7 +216,12 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
       const pack = (file: string) => useVariant
         ? { ...sets[file], clips: withVariants(sets[file].clips, sets[codexFile(file)].clips) } : sets[file];
       const plan = comboPlan(combo, entryOf, pack(baseFile), target ? pack(kitPilot) : undefined, figure, useVariant);
-      return { scene: { figures: plan.figures, length: plan.length, loops: false, split: false, center: target ? TARGET_Z / 2 : .3, width: target ? 2.7 : 2.1, spacing: plan.spacing } as PilotScene, plan, duration: plan.length };
+      return { scene: { figures: plan.figures, length: plan.length, loops: false, split: false, center: target ? TARGET_Z / 2 : .3, width: target ? 2.7 : 2.1, spacing: plan.spacing,
+        effects: tier === MILI_TIER ? { mili: combo.steps.flatMap((id, i) => { const own = miliScene(id); return own ? [{ id, scene: own, start: plan.starts[i], from: plan.entries[i] }] : []; }), foe: target ? 1 : undefined } : undefined } as PilotScene, plan, duration: plan.length };
+    }
+    if (isBurn(pair)) {
+      const next = burnScene(pair, { id: figure, color: PLAYER_COLORS[0], clips: sets[baseFile].clips }, { id: rival, color: PLAYER_COLORS[1], clips: sets[rivalFile].clips });
+      return { scene: next, duration: next.length };
     }
     if (isGrip(pair)) {
       const next = gripScene(pair, id => pilotEntries.find(e => e.id === id) ?? {}, { id: figure, color: PLAYER_COLORS[0], clips: sets[baseFile].clips }, { id: rival, color: PLAYER_COLORS[1], clips: sets[rivalFile].clips });
@@ -243,13 +238,17 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
     const old = codex ? newClip(sets[oldFile], entry.id, figure)
       : entry.old ? sets[oldFile]?.clips.find(c => c.name === entry.old) : undefined;
     if (!clip || (shown !== "neu" && !old)) return undefined;
+    if (fire) {
+      const next = miliStage(entry.id, clip.name, { id: figure, color: PLAYER_COLORS[0], clips: fresh.clips }, opponent ? { id: rival, color: PLAYER_COLORS[1], clips: sets[opponent].clips } : undefined);
+      return next && { scene: next, duration: next.length, oldDuration: undefined, clip };
+    }
     const figures: PilotFigure[] = [], d = clip.duration, o = old?.duration ?? d;
     if (special) {
       // After its clip the figure stands in its guard again; the air clips give way to it as soon as they land.
       const idle = fresh.clips.find(c => c.name === "fightIdle")!, back = special.lands === undefined ? d : special.lands + .06, length = special.length, path = special.way && framesOf(special.way, length), pane = shown === "beide" ? 1 : 0;
       const act = bakeSequence(clip.name, [{ clip, start: 0, from: 0, blend: 0 }, { clip: withFist(figure, idle), start: back, from: 0, loop: true, blend: .22 }], length);
       if (shown !== "neu") figures.push({ id: figure, color: PLAYER_COLORS[0], clip: old!, rate: phaseSync && shown === "beide" ? o / d : 1, pane: 0, path, hidden: special.hidden });
-      if (shown !== "alt") figures.push({ id: figure, color: PLAYER_COLORS[0], clip: act, pane, path, hidden: special.hidden }, ...(target ? specialFoe(special, sets[foeFile!].clips, figure, pane) : []));
+      if (shown !== "alt") figures.push({ id: figure, color: PLAYER_COLORS[0], clip: act, pane, path, hidden: special.hidden }, ...(target ? specialFoe(special, sets[foeFile!].clips, figure === "rig_jonas" ? "rig_malik" : "rig_jonas", PLAYER_COLORS[1], pane) : []));
       return { scene: { figures, length, loops: false, split: shown === "beide", center: (special.from + special.to) / 2, width: special.to - special.from, top: special.top,
         effects: shown === "alt" ? undefined : { special: { id: entry.id as SpecialId, scene: special, of: shown === "beide" ? 1 : 0, guard: sets[foeFile!].clips.find(c => c.name === "fightIdle") } } } as PilotScene, duration: length, oldDuration: o, clip };
     }
@@ -258,7 +257,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
     if (shown !== "alt") figures.push({ id: figure, color: PLAYER_COLORS[0], clip, loop: entry.loop, pane: shown === "beide" ? 1 : 0, path: entry.path });
     const length = shown === "alt" ? o + HOLD : (phaseSync || shown === "neu" ? d : Math.max(d, o)) + HOLD;
     return { scene: { figures, length, loops: entry.loop, split: shown === "beide", center: .3 + (entry.path?.at(-1)![0] ?? 0) / 2, width: 2.1 + (entry.path?.at(-1)![0] ?? 0), top: high, effects: blow === undefined ? undefined : { slam: blow } } as PilotScene, duration: entry.loop ? d : length, oldDuration: o, clip };
-  }, [sets, newFile, oldFile, baseFile, kitPilot, tier, codex, useVariant, combo, pair, entry, shown, phaseSync, figure, rival, rivalFile, target]);
+  }, [sets, newFile, oldFile, baseFile, kitPilot, opponent, fire, tier, codex, useVariant, combo, pair, entry, shown, phaseSync, figure, rival, rivalFile, target]);
 
   useEffect(() => {
     if (mode === "ready" && scene && stage.current) { stage.current.show(scene.scene); setPaused(false); }
@@ -287,6 +286,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
   // Marker ticks on the timeline: of the new clip (also in the comparison), of every combo step otherwise.
   const ticks = useMemo(() => {
     if (combo && scene && "plan" in scene && scene.plan) return scene.plan.contacts.map((c, i) => ({ t: c.t, kind: "contact", label: `Kontakt ${i + 1}` }));
+    if (isBurn(pair)) return [{ t: pair.puff[0] / 1000, kind: "puff", label: "Pups" }, { t: pair.kiss / 1000, kind: "anticipation", label: "Luftkuss" }, { t: pair.ignite / 1000, kind: "contact", label: "Explosion" }, { t: pair.bones / 1000, kind: "stable", label: "Nur noch Knochen" }, { t: pair.collapse / 1000, kind: "footDown", label: "Fällt zusammen" }];
     if (isGrip(pair)) return [{ t: pair.from / 1000, kind: "contact", label: "Griff" }, { t: pair.release / 1000, kind: "footDown", label: "Losgelassen" }];
     if (pair) return [...pilotEntries.find(e => e.id === pair.attacker)!.markers.contact as Marker[]].map((m, i) => ({ t: m.ms / 1000, kind: "contact", label: `Kontakt ${i + 1}` })).concat({ t: pair.headCaught / 1000, kind: "footDown", label: "Gefangen" });
     if (!entry || (!codex && shown === "alt")) return [];
@@ -422,7 +422,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
               <button className="figure-style" aria-pressed={phaseSync} onClick={() => setPhaseSync(true)}>Gleiche Phase<small>{codex ? "auf Codex-Dauer" : "auf neue Dauer gestreckt"}</small></button>
             </div>
           </>}
-          {pair && <>
+          {(pair || fire?.foe) && <>
             <h3 id="pilot-rival">Gegner</h3>
             <div className="figure-styles figure-styles--mode" role="group" aria-labelledby="pilot-rival">
               {VICTIMS.map(id => <button key={id} className="figure-style" aria-pressed={rival === id} onClick={() => pick(id, "rival")}>{nameOf(id)}</button>)}
@@ -437,8 +437,8 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
             <button className="figure-style" aria-pressed={markersOn} onClick={() => setMarkersOn(m => !m)}>Marken</button>
             <button className="figure-style" aria-pressed={grid} onClick={() => setGrid(g => !g)}>Bodenraster</button>
             <button className="figure-style" aria-pressed={solid} onClick={() => setSolid(v => !v)}>Feste Körper</button>
-            <button className="figure-style" disabled={!combo && !special?.foe} aria-pressed={Boolean(combo || special?.foe) && target} onClick={() => setTarget(v => !v)}>Ziel</button>
-            {(tier === 4 || tier === 6) && <button className="figure-style" disabled={!pair && !entry?.ground && !special} aria-pressed={effects && Boolean(pair || entry?.ground || special)} onClick={() => setEffects(e => !e)}>Effekte</button>}
+            <button className="figure-style" disabled={!combo && !special?.foe && !fire?.foe} aria-pressed={Boolean(combo || special?.foe || fire?.foe) && target} onClick={() => setTarget(v => !v)}>Ziel</button>
+            {(tier === 4 || tier === 6 || tier === MILI_TIER) && <button className="figure-style" disabled={tier !== MILI_TIER && !pair && !entry?.ground && !special} aria-pressed={effects && Boolean(tier === MILI_TIER || pair || entry?.ground || special)} onClick={() => setEffects(e => !e)}>Effekte</button>}
           </div>
           <p className="figure-style__note">Marken auf der Zeitleiste: Gold Kontakt, Violett Ausholen endet, Grau Erholung beginnt, Weiß Fuß- und Trefferereignisse.</p>
         </section>
@@ -489,6 +489,13 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
             {!codex && <div><dt>Bisher</dt><dd>{entry.old ? <code>{entry.old}</code> : "kein Vorgänger"}</dd></div>}
             <div><dt>Skelett</dt><dd>{familyOf(figure)}</dd></div>
             <div><dt>Quelle</dt><dd>{entry.source}{entry.note ? `. ${entry.note}` : ""}</dd></div>
+          </dl> : isBurn(pair) ? <dl className="figure-facts">
+            <div><dt>Kennung</dt><dd><code>{pair.attacker}</code> und <code>{pair.victim}</code></dd></div>
+            <div><dt>Dauer</dt><dd>{Math.round(length * 1000)} ms</dd></div>
+            <div><dt>Abstand</dt><dd>{pair.distance.toFixed(2).replace(".", ",")} m</dd></div>
+            <div><dt>Gaswolke</dt><dd>von {pair.puff[0]} bis {pair.puff[1]} ms</dd></div>
+            <div><dt>Luftkuss</dt><dd>fliegt ab {pair.kiss} ms, Explosion bei {pair.ignite} ms</dd></div>
+            <div><dt>Skelett</dt><dd>frei bei {pair.bones} ms, fällt zusammen bei {pair.collapse} ms</dd></div>
           </dl> : isGrip(pair) ? <dl className="figure-facts">
             <div><dt>Kennung</dt><dd><code>{pair.attacker}</code> und <code>{pair.victim}</code></dd></div>
             <div><dt>Abstand</dt><dd>{pair.distance.toFixed(2).replace(".", ",")} m im Griff</dd></div>

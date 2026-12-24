@@ -17,7 +17,7 @@ export interface SpecialScene {
   /** The attacker lands at this time and goes back to its guard. */
   lands?: number;
   /** Where the opponent stands, its way from there (towards the attacker is negative) and the clips it plays, from the pilot pack of `tier`. */
-  foe?: { at: number; way: (t: number) => [number, number]; tier: 2 | 5; clips: { id: string; start: number; from?: number; hold?: boolean; loop?: boolean; blend: number }[] };
+  foe?: { at: number; way: (t: number) => [number, number]; tier: 2 | 5 | 7; clips: { id: string; start: number; from?: number; hold?: boolean; loop?: boolean; blend: number }[] };
   /** What the camera keeps in view: height (or its course as [time, height]) and depth. */
   top?: number | [number, number][]; from: number; to: number;
 }

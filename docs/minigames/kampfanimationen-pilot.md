@@ -8,7 +8,7 @@
 
 **[Stufe 4](#stufe-4-zweite-fassungen-spezialattacke-und-fatality)** (6 Clips): zweite Fassungen von drei Clips aus Stufe 1, die Stufe 5 ins Spiel übernimmt, dazu Spezialattacke und Fatality der Goldenen Garde in Golden Kombat.
 
-**[Stufe 5](#stufe-5-haltung-schläge-und-würfe-des-spiels)** (12 Clips): die Fassung, die das Spiel lädt, mit neuer Kampfhaltung, sauberen Schlägen und Würfen mit gemeinsamem Griff. **[The Hot Mili](#the-hot-mili-eigene-haltung-und-schläge)** hat alle Kampfclips in eigener Haltung, zwölf davon als eigene Bewegungen. Beides läuft im Web und in Unity.
+**[Stufe 5](#stufe-5-haltung-schläge-und-würfe-des-spiels)** (12 Clips): die Fassung, die das Spiel lädt, mit neuer Kampfhaltung, sauberen Schlägen und Würfen mit gemeinsamem Griff. **[The Hot Mili](#the-hot-mili-eigene-haltung-und-schläge)** hat alle Kampfclips in eigener Haltung, 13 davon als eigene Bewegungen. Beides läuft im Web und in Unity. Ihre [Feuereffekte, die Giftwolke und ihre Fatality](#feuer-giftwolke-und-fatality) gibt es nur in der Vorschau.
 
 **[Stufe 6](#stufe-6-spezialangriffe-von-golden-kombat)** (8 Clips, nur in der Vorschau): eigene Bewegungen für die Spezialangriffe und die Schritte per Doppeltipp, die in Golden Kombat noch einen fremden Clip ausleihen. Sie kommen erst nach der Abnahme ins Spiel.
 
@@ -21,11 +21,11 @@ Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. 
 Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Pilotdateien laden erst dort.
 
 - **Stufe:** Oben in der Karte *Animationen* wählt *Stufe 1* bis *Stufe 6*. Jede Stufe lädt ihr eigenes Paket erst bei der ersten Wahl und merkt sich ihre Auswahl. Stufe 3 hat keine Codex-Varianten; der Vergleich *Bisher* zeigt dort den Clip, den das Spiel vorher auslieh. Die Stufen 4 und 5 vergleichen mit der Fassung aus der Stufe, die sie ersetzen, Stufe 6 mit dem Clip, den Golden Kombat heute ausleiht. Mit The Hot Mili (nur Admins) zeigt die Karte statt der Stufen ihre eigenen Clips.
-- **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt), davor die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren); diese laden erst beim Antippen. Zur Fatality und zu den Würfen wählt *Gegner* die zweite Figur.
+- **Figuren:** alle 13 Skelettfiguren mit Kampfpaket, getrennt nach Kit-Skelett (Quaternius, 65 Knochen) und Max-Skelett (Wikinger Max, TheGoldenSchmidt), davor die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren); diese laden erst beim Antippen. Zur Fatality, zu den Würfen und zu Milis Attacken mit Gegner wählt *Gegner* die zweite Figur.
 - **Vergleich:** *Neu*, *Bisher* oder *Beide*. Bei *Beide* stehen die Fassungen untereinander, im Querformat nebeneinander, mit derselben Figur, Kamera und demselben Tempo. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die bisherige Fassung auf die neue Dauer. Clips ohne Vorgänger sind als „Neu, ohne Vorgänger“ markiert.
 - **Wiedergabe:** Abspielen/Pause, Schleife, Neustart, Zeitleiste in ganzen Bildern, ein Bild vor oder zurück, 1×, 80 % und ¼×.
 - **Kamera:** standardmäßig die Spielperspektive von der Seite, außerdem Gegenseite, schräg und vorne.
-- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos und Spezialangriffen, das bei jedem Kontakt reagiert. Kamerawackeln und Trefferstopp gibt es bewusst nicht. Effekte zeigen Stufe 4 (Krater, Feuerschweif, Kopf, Tropfen) und [Stufe 6](#effekte-der-stufe-6), abschaltbar mit *Effekte*. *[Feste Körper](#feste-körper)* ist an; ausgeschaltet zeigt die Bühne die Clips unverändert.
+- **Hilfen:** Marken auf der Zeitleiste und als Phasenanzeige (Ausholen, Beschleunigen, Kontakt, Durchziehen, Halten, Erholung), Bodenraster sowie ein neutrales Ziel in den Kombos und Spezialangriffen, das bei jedem Kontakt reagiert. Kamerawackeln und Trefferstopp gibt es bewusst nicht. Effekte zeigen Stufe 4 (Krater, Feuerschweif, Kopf, Tropfen), [Stufe 6](#effekte-der-stufe-6) und [The Hot Mili](#feuer-giftwolke-und-fatality), abschaltbar mit *Effekte*. *[Feste Körper](#feste-körper)* ist an; ausgeschaltet zeigt die Bühne die Clips unverändert.
 - **Bewertung:** Für jeden Clip und jede Kombo oder Folge eine Note von 1 bis 5 und eine Anmerkung, getrennt je Stufe. Beides wird nur auf dem Gerät gespeichert. *Bewertungen kopieren* legt eine Markdown-Tabelle der gewählten Stufe in die Zwischenablage.
 
 Lokal: `npm ci`, `npm run build`, dann den Server mit einem eigenen `GSG_ADMIN_INVITE` starten (siehe [Deployment](../../DEPLOYMENT.md#einrichtung-durch-den-betreiber)) und mit dem Betreiberkonto anmelden.
@@ -338,7 +338,7 @@ Die Clips enthalten nur den Körper. Münze, Kette, Statue, Säule und Rauch rec
 
 ## The Hot Mili: eigene Haltung und Schläge
 
-Ihr Thema ist Feuer. Sie steht aufrecht und leicht auf den Füßen, die Hände offen, und kämpft aus der Drehung. `lab/mili.fight.glb` enthält alle 50 Kampfclips des Spiels auf ihrem Skelett (31 Knochen, andere Ruhelage) und 27 Waffen-, Gegenstands- und Bewegungsclips. **Dauer, Kontakt und Kettenpunkte sind bei allen gleich**: Sie sieht anders aus, trifft aber wie jede andere Figur.
+Ihr Thema ist Feuer. Sie steht aufrecht und leicht auf den Füßen, die Hände offen, und kämpft aus der Drehung. `lab/mili.fight.glb` enthält alle Kampfclips des Spiels auf ihrem Skelett (31 Knochen, andere Ruhelage), Waffen-, Gegenstands- und Bewegungsclips sowie zwei Clips, die nur sie hat (`gasCloud`, `kissStrike`). **Bei den Clips des Spiels sind Dauer, Kontakt und Kettenpunkte wie bei allen**: Sie sieht anders aus, trifft aber wie jede andere Figur.
 
 | Clip | Kennung | Idee |
 | --- | --- | --- |
@@ -349,13 +349,34 @@ Ihr Thema ist Feuer. Sie steht aufrecht und leicht auf den Füßen, die Hände o
 | Glutstoß | `cross` | Handballen aus der Hüfte |
 | Backpfeife | `hook` | flache Hand im weiten Bogen |
 | Stichflamme | `uppercut` | steigt mit gestrecktem Arm senkrecht auf |
-| Absatzstoß | `kickFront` | gerader Tritt mit der Ferse |
+| Fersenstoß | `kickFront` | gerader Tritt mit der Ferse |
 | Flammenrad | `roundhouseKick` | ganze Drehung auf dem Ballen in den Fersentritt |
 | Hitzewelle | `shoulder` | stößt mit beiden Handflächen statt mit der Schulter |
 | Supernova | `superPunch` | schleudert die gesammelte Glut mit beiden Händen |
 | Feuerring | `sunPulse` | Pirouette wickelt den Ring über dem Kopf auf, beide Hände treiben ihn auseinander |
+| Meteorschlag | `meteorHammer` | schöpft Glut vom Boden, überschlägt sich als Feuerball und schlägt mit beiden Handflächen ein |
+| Giftwolke | `gasCloud` | pupst in die hohle Hand, trägt es mit zugehaltener Nase nach vorn und wirft die Wolke auf den Gegner |
 
-Die übrigen 38 Kampfclips überträgt `restance` (`mili-fight-poses.mjs`) aus der gemeinsamen Haltung in ihre; außer beim Schlagen bleiben die Hände offen. Folgen: Funkenschlag → Glutstoß → Backpfeife, Glutstoß → Stichflamme, Backpfeife → Flammenrad. Effekte wie Funken oder Flammen gehören nicht zu den Clips.
+Die übrigen Kampfclips überträgt `restance` (`mili-fight-poses.mjs`) aus der gemeinsamen Haltung in ihre; außer beim Schlagen bleiben die Hände offen. Folgen: Funkenschlag → Glutstoß → Backpfeife, Glutstoß → Stichflamme, Backpfeife → Flammenrad.
+
+### Feuer, Giftwolke und Fatality
+
+**Nur in der Vorschau, Abnahme offen.** Die Effekte gehören nicht zu den Clips. Im Spiel steckt davon bisher nichts: Giftwolke und Fatality brauchen eigene Züge in den Kampfregeln, die Effekte eine Fassung in Unity. Der Meteorschlag ersetzt im Paket die Bewegung zu `meteorHammer`; den Zug hat im Spiel bisher nur die Goldene Garde.
+
+| Attacke | Effekt |
+| --- | --- |
+| Glutstand, Glut sammeln, Streichholz | Flämmchen in den Händen; Feuerkugel, die Funken ansaugt; Zündholzflamme, die sie ausbläst |
+| Funkenschlag, Glutstoß, Backpfeife | Feuerpeitsche, Feuerstoß aus der Hand, Feuerfächer |
+| Stichflamme, Fersenstoß, Flammenrad | Feuersäule aus dem Boden, Feuer unter der Sohle, Flammenspur mit Ring am Standfuß |
+| Hitzewelle, Supernova, Feuerring | brechende Feuerwelle, Explosion, aufgewickelter Ring, der über den Boden ausläuft |
+| Meteorschlag | Glut vom Boden, Feuerball mit Schweif, glühender Krater, Feuersäule und Feuerring, kleine Meteore |
+| Giftwolke | grünes Gas in der Hand, Wolke um den Kopf des Gegners |
+
+- **Giftwolke:** Der Gegner hustet, taumelt, kippt steif nach hinten um (`gassed`), steht wieder auf und bleibt 1,5 s benebelt, mit Sternen um den Kopf.
+- **Fatality „Brennender Luftkuss“** (`kissStrike` und `kissVictim`, Abstand 2,05 m): Große Gaswolke, brennender Luftkuss, Explosion. Der Verlierer verkohlt und verbrennt von oben nach unten bis aufs Skelett. Es betrachtet seine Hände, zuckt mit den Schultern und fällt zu einem Haufen zusammen. Die Kamera geht mit.
+- **Gegner:** Ihre Clips für beide Skelettfamilien stehen in `lab/mili-foe.*.glb`; Mili trifft in Meteorschlag, Supernova, Feuerring, Hitzewelle und Giftwolke einen Gegner.
+- **Zeiten und Orte** kommen aus den Marken des Katalogs (`src/three/miliScene.ts`). **Zeichnung:** Flammen, Gas und Rauch sind Partikel mit eigenem Shader (`fireEffects.ts`), je Attacke zusammengesetzt in `miliEffects.ts`, die Fatality in `fireKiss.ts`. `burnAway.ts` brennt jede Figur samt Kleidung weg, ohne ihre Materialien zu ändern; `skeletonBody.ts` baut die Knochen aus den Gelenken der Figur. Alles hängt nur vom Zeitpunkt ab, die Zeitleiste läuft also auch rückwärts.
+- **Reduzierte Bewegung:** halb so viele Flammen, feste Kamera, ohne Blitze, Funken, Druckwellen und Meteore.
 
 ## Feste Körper
 
@@ -547,7 +568,8 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 | [combat-pilot5.max.glb](../../public/models/lab/combat-pilot5.max.glb) | dasselbe, Max-Skelett | 334.660 B |
 | [combat-pilot6.kit.glb](../../public/models/lab/combat-pilot6.kit.glb) | 8 Clips der Stufe 6 und `fightIdle`, Kit-Skelett | 301.440 B |
 | [combat-pilot6.max.glb](../../public/models/lab/combat-pilot6.max.glb) | dasselbe, Max-Skelett | 185.676 B |
-| [mili.fight.glb](../../public/models/lab/mili.fight.glb) | 80 Clips auf dem Skelett von The Hot Mili, für Galerie, Web und Unity | 1.966.336 B |
+| [mili.fight.glb](../../public/models/lab/mili.fight.glb) | 82 Clips auf dem Skelett von The Hot Mili, für Galerie, Web und Unity | 2.062.576 B |
+| [mili-foe.kit.glb](../../public/models/lab/mili-foe.kit.glb), [mili-foe.max.glb](../../public/models/lab/mili-foe.max.glb) | 8 Clips ihrer Gegner für die Vorschau (`gassed`, `kissVictim`, sechs Reaktionen) | 347.136 / 214.148 B |
 | `lil_schmidt`, `mc_goldie`, `bolt`, `glubschi` `.fight.glb` in [public/models/lab](../../public/models/lab) | Zusatzpakete der breiten Figuren, nur Arm- und Beinspuren, fürs Web | 475.044 / 481.536 / 526.632 / 660.840 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
@@ -592,7 +614,7 @@ node scripts/assets/render-combat-sheets.mjs --stage=4 --figures=rig_jonas,lab_s
 npx tsx scripts/combat-pilot4-test.ts                 # PILOT_DEBUG=1: Silhouetten, Treffer der Fatality
 node scripts/assets/build-combat-pilot.mjs --stage=5
 npx tsx scripts/assets/build-fight-anims.mjs          # Spielpakete, nach jeder Änderung an Posen
-npx tsx scripts/assets/build-mili-fight.mjs           # The Hot Mili, ebenso
+npx tsx scripts/assets/build-mili-fight.mjs           # The Hot Mili und ihre Gegner, ebenso; --foe: nur die Gegner
 npx tsx scripts/assets/build-broad-fight.mjs          # breite Figuren, nach build-fight-anims.mjs
 npx tsx scripts/combat-pilot5-test.ts                 # PILOT_DEBUG=1: tiefste Stelle im Rumpf, vorher und jetzt
 node scripts/assets/build-combat-pilot.mjs --stage=6
@@ -621,7 +643,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Stufe 2, Pause:** In *Tief, dann hoch* hält der Angreifer zwischen den Tritten 250 ms die Kampfhaltung; das ist eine Einstellung der Folge, nicht des Clips.
 - **Stufe 3, Schritt in der Vorschau:** Die Vorschau bewegt die Wurzel nicht; der Standfuß von Laufschlag und Hammerfaust gleitet dort sichtbar zurück. Im Spiel steht er.
 - **Stufe 5, Würfe im Spiel:** Der Griff sitzt auf Figuren üblicher Breite. Auf Krösus greift der Schulterwurf 14 cm neben die Armachse, weil seine Arme dicker sind.
-- **The Hot Mili:** Die Finger bewegen sich nicht einzeln. Ihr Kleid folgt den Beinen ohne eigene Nachbewegung.
+- **The Hot Mili:** Wie flüssig Feuer und Gas auf echten Handys laufen, ist nicht belegt. Die Finger bewegen sich nicht einzeln. Ihr Kleid folgt den Beinen ohne eigene Nachbewegung.
 - **Stufe 3, Schwerthiebe in der Luft:** `swordAir` und `swordAirDown` fehlen noch; sie brauchen eine Schwert-Requisite in der Vorschau.
 - **Stufe 6, Hand am Boden:** Kit-Figuren haben kürzere Arme als Max. In der Schattenfontäne bleibt ihre Hand etwa 3 cm über dem Boden, Max’ Hand berührt ihn.
 - **Stufe 4, Umhänge:** Der Umhang der Schmiede-Figuren reagiert auf Körper und Boden, nicht auf den Gegner.

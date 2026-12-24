@@ -626,9 +626,11 @@ test("Kampf-Pilot Stufe 5 und The Hot Mili: Spielfassung mit Würfen zu zweit, e
   await button("The Hot Mili").tap();
   await expect(pilot).toHaveAttribute("data-tier", "7");
   await expect(page.locator(".combat-pilot__tiers button")).toHaveText([/^The Hot Mili/]);
-  await expect(clips).toHaveCount(15);
+  // Fourteen clips, her fatality for two, three combos.
+  await expect(clips).toHaveCount(18);
   await button(/^Flammenrad/).tap();
   await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:roundhouseKick", { timeout: 30000 });
+  await expect(stage).toHaveAttribute("data-effect", /roundhouseKick/);
   expect(requests).toContain("lab/mili.fight.glb");
   await button("Pause").tap();
   await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill("11");
@@ -637,6 +639,36 @@ test("Kampf-Pilot Stufe 5 und The Hot Mili: Spielfassung mit Würfen zu zweit, e
   await expect(stage).toHaveAttribute("data-figures", /^lab_mili:kombo:flamme \S+:ziel:flamme$/);
   await button(/^Backpfeife → Flammenrad/).tap();
   await expect(stage).toHaveAttribute("data-figures", /^lab_mili:kombo:rad \S+:ziel:rad$/);
+  await expect(stage).toHaveAttribute("data-effect", /hook roundhouseKick/);
+
+  // The poison cloud has an opponent who answers it; without a target and without effects the clip stays.
+  await button(/^Giftwolke/).tap();
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:gasCloud rig_malik:ziel");
+  await expect(stage).toHaveAttribute("data-effect", /gasCloud/);
+  expect(requests).toContain("lab/mili-foe.kit.glb");
+  await button("Pause").tap();
+  for (const [frame, name] of [["42", "wolke"], ["96", "umgekippt"], ["156", "benebelt"]]) {
+    await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill(frame);
+    await page.screenshot({ path: info.outputPath(`mili-gift-${name}.png`) });
+  }
+  await button("Ziel").tap();
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:gasCloud");
+  await button("Effekte").tap();
+  await expect(stage).not.toHaveAttribute("data-effect");
+  await button("Effekte").tap(); await button("Ziel").tap();
+
+  // Her fatality, on either skeleton; scrubbing back brings the burnt one back.
+  await button(/^Brennender Luftkuss kissStrike \+ kissVictim/).tap();
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:kissStrike rig_malik:neu:kissVictim");
+  await expect(stage).toHaveAttribute("data-effect", /fireKiss/);
+  await button("Pause").tap();
+  for (const [frame, name] of [["68", "kuss"], ["105", "brennt"], ["135", "skelett"], ["200", "haufen"], ["10", "zurueck"]]) {
+    await page.getByRole("slider", { name: "Zeitpunkt in Bildern" }).fill(frame);
+    await page.screenshot({ path: info.outputPath(`mili-fatality-${name}.png`) });
+  }
+  await page.getByRole("group", { name: "Gegner" }).getByRole("button", { name: "Krösus" }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:neu:kissStrike lab_kroesus:neu:kissVictim", { timeout: 30000 });
+  expect(requests).toContain("lab/mili-foe.max.glb");
   await button("Wikinger Max").tap();
   await expect(pilot).toHaveAttribute("data-tier", "5");
   await expect(clips).toHaveCount(17);

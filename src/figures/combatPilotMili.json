@@ -257,7 +257,7 @@
     },
     {
       "id": "kickFront",
-      "name": "Absatzstoß",
+      "name": "Fersenstoß",
       "category": "Schläge",
       "status": "neu",
       "old": null,
@@ -268,7 +268,7 @@
       "end": "GUARD",
       "limb": "legR",
       "source": "Codex (combat-codex-poses.mjs)",
-      "note": "Frontkick: der Absatz voran, Rumpf und Arme öffnen sich wie ein Fächer.",
+      "note": "Frontkick: die Ferse voran, Rumpf und Arme öffnen sich wie ein Fächer.",
       "markers": {
         "anticipation": {
           "ms": 133,
@@ -317,7 +317,7 @@
       "end": "GUARD",
       "limb": "legR",
       "source": "Codex (combat-codex-poses.mjs)",
-      "note": "Rundtritt: ganze Drehung auf dem Ballen, aus der das Bein nach vorn peitscht, der Absatz voran.",
+      "note": "Rundtritt: ganze Drehung auf dem Ballen, aus der das Bein nach vorn peitscht, die Ferse voran.",
       "markers": {
         "anticipation": {
           "ms": 167,
@@ -489,6 +489,281 @@
           "phase": 0
         }
       }
+    },
+    {
+      "id": "meteorHammer",
+      "name": "Meteorschlag",
+      "category": "Spezial",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 1400,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "path": [
+        [
+          0,
+          0
+        ],
+        [
+          0.003,
+          0
+        ],
+        [
+          0.007,
+          0
+        ],
+        [
+          0.01,
+          0
+        ],
+        [
+          0.013,
+          0
+        ],
+        [
+          0.017,
+          0
+        ],
+        [
+          0.02,
+          0
+        ],
+        [
+          0.082,
+          0.173
+        ],
+        [
+          0.145,
+          0.324
+        ],
+        [
+          0.207,
+          0.451
+        ],
+        [
+          0.27,
+          0.555
+        ],
+        [
+          0.332,
+          0.636
+        ],
+        [
+          0.395,
+          0.694
+        ],
+        [
+          0.458,
+          0.728
+        ],
+        [
+          0.52,
+          0.74
+        ],
+        [
+          0.576,
+          0.735
+        ],
+        [
+          0.632,
+          0.721
+        ],
+        [
+          0.688,
+          0.697
+        ],
+        [
+          0.744,
+          0.663
+        ],
+        [
+          0.8,
+          0.62
+        ],
+        [
+          0.84,
+          0.551
+        ],
+        [
+          0.88,
+          0.344
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ],
+        [
+          0.92,
+          0
+        ]
+      ],
+      "ground": true,
+      "note": "Super: Glut vom Boden schöpfen, als Feuerball überschlagen und mit beiden Handflächen in den Boden schlagen.",
+      "markers": {
+        "anticipation": {
+          "ms": 167,
+          "phase": 0.119
+        },
+        "pushOff": {
+          "ms": 233,
+          "phase": 0.167
+        },
+        "peak": {
+          "ms": 467,
+          "phase": 0.333
+        },
+        "contact": [
+          {
+            "ms": 733,
+            "phase": 0.524
+          }
+        ],
+        "follow": {
+          "ms": 767,
+          "phase": 0.548
+        },
+        "recovery": {
+          "ms": 933,
+          "phase": 0.667
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 1167,
+          "phase": 0.833
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "gasCloud",
+      "name": "Giftwolke",
+      "category": "Spezial",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 1800,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "In die hohle Hand pupsen, mit zugehaltener Nase nach vorn tragen und die grüne Wolke auf den Gegner werfen.",
+      "markers": {
+        "anticipation": {
+          "ms": 367,
+          "phase": 0.204
+        },
+        "puff": {
+          "ms": 433,
+          "phase": 0.241
+        },
+        "contact": [
+          {
+            "ms": 1167,
+            "phase": 0.648
+          }
+        ],
+        "follow": {
+          "ms": 1233,
+          "phase": 0.685
+        },
+        "recovery": {
+          "ms": 1600,
+          "phase": 0.889
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 1600,
+          "phase": 0.889
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
     }
   ],
   "combos": [
@@ -532,6 +807,23 @@
         "knockdown"
       ],
       "blend": 0.07
+    }
+  ],
+  "pairs": [
+    {
+      "id": "fireKiss",
+      "name": "Brennender Luftkuss",
+      "attacker": "kissStrike",
+      "victim": "kissVictim",
+      "distance": 2.05,
+      "puff": [
+        533,
+        933
+      ],
+      "kiss": 2067,
+      "ignite": 2533,
+      "bones": 3933,
+      "collapse": 5033
     }
   ]
 }

@@ -2,6 +2,7 @@
  * The Hot Mili's fight pack (public/models/lab/mili.fight.glb, src/figures/combatPilotMili.json): every
  * fight clip of the games on her own skeleton with the same lengths and marks, so her moves look different
  * and hit alike; her own stance, blows and specials; bindings, transition poses, floor, reach at the contact.
+ * Then what only she has: fire for every clip, the opponents' pack (mili-foe.*.glb), the poison cloud and the fatality.
  * Run alone with `npx tsx scripts/mili-fight-test.ts`; party-characters-test runs it with test:rules.
  */
 import assert from "node:assert/strict";
@@ -10,7 +11,9 @@ import { pathToFileURL } from "node:url";
 import * as T from "three";
 import catalog from "../src/figures/combatPilotMili.json";
 import { MILI_PACK, combatFile } from "../src/three/animationStyles";
-import { pilotFile } from "../src/three/combatPilot";
+import { burnScene, miliStage, pilotFile } from "../src/three/combatPilot";
+import { MILI_EFFECTS } from "../src/three/miliEffects";
+import { miliScene, type BurnSpec } from "../src/three/miliScene";
 import { items, moves } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
 import { clips as SHARED } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
 import { checkBindings, checkMarks, glb, nodeNames } from "./combat-pilot5-test";
@@ -18,14 +21,14 @@ import { nodeClip, nodeFigure } from "./figure-kit";
 
 interface Mark { ms: number; phase: number }
 const ENTRIES = catalog.clips as unknown as { id: string; name: string; ms: number; loop: boolean; start: string; end: string; category: string; limb?: string; old: null; markers: Record<string, Mark | Mark[]>; chain?: { in: Mark; out: Mark } }[];
-const OWN = ["fightIdle", "charge", "cheer", "punch", "cross", "hook", "uppercut", "kickFront", "roundhouseKick", "shoulder", "superPunch", "sunPulse"];
+const OWN = ["fightIdle", "charge", "cheer", "punch", "cross", "hook", "uppercut", "kickFront", "roundhouseKick", "shoulder", "superPunch", "sunPulse", "meteorHammer", "gasCloud"];
 const FRAME = 1 / catalog.fps, FLOOR = .02;
 const first = (m?: Mark | Mark[]) => Array.isArray(m) ? m[0] : m;
 
 export async function checkMiliFight() {
   assert.equal(combatFile("lab_mili"), undefined); assert.equal(pilotFile("lab_mili", 7), MILI_PACK);
-  // The target of her combos reacts with the clips of stage 5, on its own skeleton.
-  assert.equal(pilotFile("rig_jonas", 7), "lab/combat-pilot5.kit.glb");
+  // Her opponents have a pack of their own, on either shared skeleton.
+  assert.equal(pilotFile("rig_jonas", 7), "lab/mili-foe.kit.glb"); assert.equal(pilotFile("rig_sonnenschmied", 7), "lab/mili-foe.max.glb");
   await access(new URL("../scripts/assets/build-mili-fight.mjs", import.meta.url));
   assert.deepEqual(ENTRIES.map(e => e.id), OWN);
   checkMarks(ENTRIES as never, catalog.categories);
@@ -68,6 +71,9 @@ export async function checkMiliFight() {
     const frames = await play(e.id);
     for (const [name, pose] of [[e.start, frames[0]], [e.end, frames.at(-1)!]] as const) assert.ok(gap(pose, poses[name] ??= pose) < .012, `${e.id}: ${name} ${gap(pose, poses[name]).toFixed(3)}`);
     for (const [f, p] of frames.entries()) assert.ok(Math.min(p.FootL.y, p.FootR.y) > Math.min(guard.FootL.y, guard.FootR.y) - FLOOR, `${e.id}: Bild ${f} unter dem Boden`);
+    // Once it recovers she is the right way up and does not unwind the turn she made.
+    const back = first(e.markers.recovery);
+    if (back) for (const [f, p] of frames.entries()) if (f * FRAME * 1000 >= back.ms) assert.ok(p.Head.y - p.Hips.y > .2 * height, `${e.id}: Bild ${f} kopfüber`);
     const contact = first(e.markers.contact), limb = strike[e.limb ?? ""];
     if (!contact || !limb) continue;
     // The blow is out at the contact: forward for a thrust, up for the uppercut.
@@ -91,7 +97,49 @@ export async function checkMiliFight() {
     before.copy(now);
   }
   assert.ok(Math.abs(angle) > 300, `Flammenrad: ganze Drehung (${angle.toFixed(0)}°)`);
+  await checkFire(clips);
   console.log(`The Hot Mili: ${pack.animations.length} Kampfclips auf ihrem Skelett, ${ENTRIES.length} eigene; Dauer, Kontakt und Kettenpunkte wie bei allen, Bindungen, Übergangsposen, Boden und Streckung geprüft.`);
+}
+
+/** Her fire and her opponents: the preview's scenes hold what they promise, and the clips carry them. */
+async function checkFire(her: Map<string, T.AnimationClip>) {
+  const FOE_CLIPS = ["fightIdle", "hitLight", "hit", "knockdown", "getUp", "dizzy", "gassed", "kissVictim"], pair = catalog.pairs[0] as unknown as BurnSpec, S = (ms: number) => ms / 1000;
+  assert.deepEqual([...MILI_EFFECTS].sort(), ENTRIES.map(e => e.id).sort(), "Jeder eigene Clip hat sein Feuer");
+  // The fatality runs in order: cloud, kiss, blast, bones, heap.
+  assert.equal(catalog.pairs.length, 1);
+  const order = [...pair.puff, pair.kiss, pair.ignite, pair.bones, pair.collapse, her.get(pair.attacker)!.duration * 1000];
+  assert.ok(order.every((t, i) => !i || t > order[i - 1]), `Fatality: ${order.join(" ")}`);
+  for (const [id, models] of [["rig_malik", ["anims.glb"]], ["rig_sonnenschmied", ["max_hornhelm.glb", "TheGoldenSchmidt_Sonnenschmied_Mobile.glb"]]] as const) {
+    const file = pilotFile(id, 7)!, pack = await glb(file), clips = pack.animations;
+    pack.scene.traverse(node => assert.ok(!(node as T.Mesh).isMesh, "Nur Animationen laden"));
+    assert.deepEqual(clips.map(c => c.name).sort(), [...FOE_CLIPS].sort());
+    checkBindings(file, clips, new Map(await Promise.all(models.map(async m => [m, await nodeNames(m)] as const))));
+    assert.ok(Math.abs(clips.find(c => c.name === pair.victim)!.duration - her.get(pair.attacker)!.duration) < .001, "Beide Hälften der Fatality sind gleich lang");
+    const player = { id: "lab_mili" as const, color: 0, clips: [...her.values()] }, foe = { id, color: 0, clips };
+    for (const e of ENTRIES) {
+      const plan = miliScene(e.id)!, scene = miliStage(e.id, e.id, player, foe)!, contact = first(e.markers.contact);
+      assert.ok(plan.length >= S(e.ms) - .001 && scene.length === plan.length && plan.to > plan.from, `${e.id}: Szene`);
+      assert.equal(scene.figures.length, plan.foe ? 2 : 1); assert.equal(scene.loops, e.loop);
+      if (contact) assert.ok(Math.abs(plan.cast - S(contact.ms)) < .001 && plan.hit >= plan.cast - .001, `${e.id}: Wirkung ab dem Kontakt`);
+      // Nobody answers before the blow, and every answer comes from the pack.
+      for (const c of plan.foe?.clips ?? []) assert.ok(FOE_CLIPS.includes(c.id) && (c.id === "fightIdle" || c.start >= plan.cast), `${e.id}: Antwort ${c.id}`);
+    }
+    // Poisoned: over backwards, a while on the ground, up again and dazed; the cloud needs time to get there.
+    const gas = miliScene("gasCloud")!, answers = gas.foe!.clips.map(c => c.id);
+    assert.deepEqual(answers, ["fightIdle", "gassed", "getUp", "dizzy", "fightIdle"]);
+    assert.ok(gas.puff![0] < gas.puff![1] && gas.puff![1] < gas.cast && gas.hit - gas.cast > .25 && gas.dazed![1] - gas.dazed![0] > 3);
+    assert.equal(burnScene(pair, player, foe).figures[1].z, pair.distance);
+    const fig = await nodeFigure(id), feet = id === "rig_malik" ? ["foot_l", "foot_r", "Head", "pelvis"] : ["FootL", "FootR", "Head", "Hips"], rows: Record<string, T.Vector3[][]> = {};
+    for (const name of ["fightIdle", "gassed", "getUp", pair.victim]) {
+      const clip = await nodeClip(file, name, id); fig.preview(clip);
+      rows[name] = Array.from({ length: Math.round(clip.duration / FRAME) + 1 }, (_, f) => { fig.pose(0, Math.min(f * FRAME, clip.duration - 1e-4) / clip.duration); fig.group.updateMatrixWorld(true); return feet.map(j => fig.group.getObjectByName(j)!.getWorldPosition(new T.Vector3())); });
+    }
+    const stand = rows.fightIdle[0], tall = stand[2].y, low = Math.min(stand[0].y, stand[1].y);
+    for (const name of ["gassed", pair.victim]) for (const [f, p] of rows[name].entries()) assert.ok(Math.min(...p.map(v => v.y)) > low - .05, `${id} ${name}: Bild ${f} unter dem Boden`);
+    assert.ok(rows.gassed.at(-1)![2].y < .3 * tall, `${id}: Vergiftet am Boden`);
+    assert.ok(Math.max(...rows.gassed.at(-1)!.map((v, i) => v.distanceTo(rows.getUp[0][i]))) / tall < .03, `${id}: Aufstehen aus dieser Lage`);
+    assert.ok(rows[pair.victim][Math.round(S(pair.collapse) / FRAME)][2].y > .85 * tall, `${id}: Das Skelett steht, bevor es zusammenfällt`);
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await checkMiliFight();

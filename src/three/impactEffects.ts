@@ -19,8 +19,8 @@ export function owner() {
   return { keep<X extends { dispose(): void }>(x: X) { things.push(x); return x; }, dispose() { for (const x of things) x.dispose(); } };
 }
 
-/** Where the ground breaks at `t` (s): `size` is the radius of the broken ground in metres. `hole` leaves the middle dark and open for a body. */
-export interface CraterAt { t: number; x: number; z: number; size: number; hole?: boolean }
+/** Where the ground breaks at `t` (s): `size` is the radius of the broken ground in metres. `hole` leaves the middle dark and open for a body, `lava` lets the cracks glow until they have cooled down. */
+export interface CraterAt { t: number; x: number; z: number; size: number; hole?: boolean; lava?: boolean }
 
 export function crater(at: CraterAt, seed: number, calm: boolean): Effect {
   const own = owner(), random = randomFrom(seed), object = new T.Group(); object.position.set(at.x, 0, at.z);
@@ -35,6 +35,8 @@ export function crater(at: CraterAt, seed: number, calm: boolean): Effect {
   }
   const cracks = new T.Mesh(own.keep(new T.ShapeGeometry(new T.Shape(outline))), dark); cracks.rotation.x = -Math.PI / 2; cracks.position.y = .006; cracks.receiveShadow = true;
   object.add(cracks);
+  const melt = at.lava ? own.keep(new T.MeshBasicMaterial({ color: 0xff6a10, transparent: true, depthWrite: false, toneMapped: false })) : undefined, hot = melt && new T.Mesh(cracks.geometry, melt);
+  if (hot) { hot.rotation.x = -Math.PI / 2; hot.position.y = .009; object.add(hot); }
   // Slabs of ground pushed up around the middle.
   const slabs: { mesh: T.Mesh; rise: number; delay: number }[] = [], count = at.hole ? 9 : 11;
   for (let i = 0; i < count; i++) {
@@ -63,6 +65,7 @@ export function crater(at: CraterAt, seed: number, calm: boolean): Effect {
       const t = now - at.t; object.visible = t >= 0; if (t < 0) return;
       const open = calm ? 1 : ease(t / .09);
       cracks.scale.setScalar(Math.max(.01, open));
+      if (hot && melt) { const cool = Math.max(0, 1 - t / 1.7); hot.visible = cool > 0; hot.scale.setScalar(Math.max(.01, open * (.62 + .24 * cool))); melt.color.setRGB(1, .08 + .55 * cool * cool, .01 + .16 * cool ** 3); melt.opacity = Math.min(1, cool * 1.6); }
       for (const slab of slabs) { const u = calm ? 1 : ease((t - slab.delay) / .10); slab.mesh.position.y = slab.rise * u + (calm ? 0 : .10 * at.size * Math.sin(Math.min(1, Math.max(0, t - slab.delay) / .22) * Math.PI)) - .03 * (1 - u); slab.mesh.scale.set(Math.max(.01, u), Math.max(.01, u), Math.max(.01, .72 * u)); }
       stones.forEach((b, i) => {
         const land = (b.v.y + Math.sqrt(b.v.y ** 2 + 2 * GRAVITY * .02)) / GRAVITY, k = Math.min(t, land);
