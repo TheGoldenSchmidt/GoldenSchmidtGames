@@ -9,7 +9,7 @@ import { createFireKiss } from "./fireKiss";
 import type { Effect } from "./impactEffects";
 import { createMiliEffects, type MiliStep } from "./miliEffects";
 import { framesOf, type SpecialId, type SpecialScene } from "./specialScene";
-import { miliScene, type BurnSpec } from "./miliScene";
+import { miliScene, type BurnSpec, type GripSpec } from "./miliScene";
 import { createSpecial } from "./specialEffects";
 import { gripAim, pairAim, pairFit, type PairContact } from "./pairFit";
 
@@ -40,6 +40,8 @@ export interface PilotFigure {
   path?: readonly (readonly number[])[];
   /** Not to be seen between these times (s). */
   hidden?: readonly [number, number];
+  /** From this time (s) on it faces the other way. */
+  flip?: number;
   /** Viewport: with `split`, pane 0 shows the old clip and pane 1 the new one. */
   pane?: 0 | 1;
 }
@@ -61,10 +63,9 @@ export interface PilotScene {
   /** Height the camera keeps in view (m), or its course as [time (s), height]; default is a standing figure. */
   top?: number | [number, number][];
   /** Ground breaking, drops and the like: `pair` for a fatality of figures 0 and 1, `slam` for a blow into the ground at that time (s); `grip` for a throw: hands and arms hold each other; `special` for a special attack of figure `of`, `guard` is the pose of the golden guardian; `mili` for the fire of The Hot Mili (figure 0, one attack or the steps of a combo; `foe` is whom it is meant for), `burn` for her fatality of figures 0 and 1. */
-  effects?: { pair: PairSpec } | { slam: number } | { grip: GripSpec } | { special: { id: SpecialId; scene: SpecialScene; of: number; guard?: T.AnimationClip } } | { mili: MiliStep[]; foe?: number } | { burn: BurnSpec };
+  effects?: { pair: PairSpec } | { slam: number } | { grip: GripSpec } | { special: { id: SpecialId; scene: SpecialScene; of: number; guard?: T.AnimationClip } } | { mili: MiliStep[]; foe?: number; grip?: GripSpec } | { burn: BurnSpec };
 }
-/** A throw of figures 0 and 1 (src/figures/combatPilot5.json): the victim's clip starts with the grip at `from`, the hands let go at `release` (ms). */
-export interface GripSpec { id: string; name: string; attacker: string; victim: string; distance: number; from: number; release: number }
+export type { GripSpec };
 export type PilotCamera = "side" | "mirror" | "angle" | "front";
 export interface PilotView { paused: boolean; speed: number; repeat: boolean; camera: PilotCamera; grid: boolean; effects: boolean; /** Bodies are solid: limbs stay out of the own and the other body (bodySolver.ts). */ solid: boolean }
 export type PilotLayout = "single" | "rows" | "cols";
@@ -214,8 +215,8 @@ export function miliStage(id: string, name: string, her: Player, foe: Player | u
   const plan = miliScene(id), clip = her.clips.find(c => c.name === id), idle = her.clips.find(c => c.name === "fightIdle"); if (!plan || !clip || !idle) return undefined;
   const { length } = plan, act = plan.loop ? new T.AnimationClip(name, clip.duration, clip.tracks) : bakeSequence(name, [{ clip, start: 0, from: 0, blend: 0 }, ...(plan.stays ? [] : [{ clip: idle, start: clip.duration, from: 0, loop: true, blend: .22 }])], length);
   const others = foe ? specialFoe(plan, foe.clips, foe.id, foe.color) : [];
-  return { figures: [{ id: her.id, color: her.color, clip: act, loop: Boolean(plan.loop), path: plan.way && framesOf(plan.way, length) }, ...others], length, loops: Boolean(plan.loop), split: false,
-    center: (plan.from + plan.to) / 2, width: plan.to - plan.from, top: plan.top, ...(others.length ? { pan: plan.pan } : {}), ...(others.length ? { ground: grassFor(plan.from, plan.to) } : {}), effects: { mili: [{ id, scene: plan }], ...(others.length ? { foe: 1 } : {}) } };
+  return { figures: [{ id: her.id, color: her.color, clip: act, loop: Boolean(plan.loop), path: plan.way && framesOf(plan.way, length), ...(plan.gone !== undefined && { flip: plan.gone - .5 / 30, hidden: [plan.gone - 1 / 30, plan.gone + .5 / 30] as const }) }, ...others], length, loops: Boolean(plan.loop), split: false,
+    center: (plan.from + plan.to) / 2, width: plan.to - plan.from, top: plan.top, ...(others.length ? { pan: plan.pan } : {}), ...(others.length ? { ground: grassFor(plan.from, plan.to) } : {}), effects: { mili: [{ id, scene: plan }], ...(others.length ? { foe: 1, grip: plan.grip } : {}) } };
 }
 /** Grass under everything between two places. */
 export const grassFor = (from: number, to: number) => ({ z: (from + to) / 2, radius: Math.max(GROUND, (to - from) / 2 + .9) });
@@ -282,6 +283,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
         const way = f.loop ? local : t, up = at(f.path, way, 1);
         group.position.set(0, up < 0 ? up * sink : up, (f.z ?? 0) + (f.facing ?? 1) * at(f.path, way, 0) + (i === 0 && fit ? fit(t) : 0));
       }
+      if (f.flip !== undefined) group.rotation.y = (t >= f.flip) === (f.facing === -1) ? 0 : Math.PI;
       entry.figure.pose(dt, Math.min(local, d - 1e-4) / d);
       if (spacing && i === scene!.spacing!.target) group.position.z = spacing.target(t) + (fit ? fit(t) : 0);
       if (spacing && i === scene!.spacing!.attacker) group.position.z = spacing.attacker(t);
@@ -308,17 +310,9 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     if (!next.effects) return;
     if ("slam" in next.effects) { const own = of(next.figures.length - 1); if (own && read().effects) effect = createSlam(kit.scene, own, next.effects.slam, sample, calm); return; }
     if ("special" in next.effects) { const { id, scene: plan, of: i, guard } = next.effects.special, own = of(i); if (own && read().effects) effect = createSpecial(kit.scene, id, plan, own, sample, calm, guard); return; }
-    if ("mili" in next.effects) { const own = of(0), { mili, foe } = next.effects; if (own && read().effects) effect = createMiliEffects(kit.scene, mili, own, foe === undefined ? undefined : of(foe), sample, calm); return; }
+    if ("mili" in next.effects) { const own = of(0), { mili, foe, grip } = next.effects; if (grip) hold(next, grip); if (own && read().effects) effect = createMiliEffects(kit.scene, mili, own, foe === undefined ? undefined : of(foe), sample, calm); return; }
     if ("burn" in next.effects) { const [her, it] = [of(0), of(1)]; if (her && it && read().effects) effect = createFireKiss(kit.scene, her, it, FIGURE_HEIGHT, next.effects.burn, next.length, sample, calm); return; }
-    if ("grip" in next.effects) {
-      const { from, release } = next.effects.grip, [a, b] = [0, 1].map(i => figures.get(keyOf(next.figures[i]))?.body);
-      if (a && b) {
-        // Broad bodies stand further apart: as far as their trunks need while both are on their feet.
-        const { need } = fitted(a, b, new T.Vector3(0, 0, 1), from / 1000 + FEET, []), away = Math.max(...need.slice(Math.floor(from / 1000 * 30)));
-        fit = () => -away; together(next, gripAim(a, b, from / 1000, release / 1000));
-      }
-      return;
-    }
+    if ("grip" in next.effects) { hold(next, next.effects.grip); return; }
     const spec = next.effects.pair, attacker = of(0), victim = of(1);
     if (!attacker || !victim) return;
     // Depths in the loser's path are meant for one hip height; other legs sink as far in proportion.
@@ -329,6 +323,13 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     const [a, b] = [0, 1].map(i => figures.get(keyOf(next.figures[i]))?.body);
     if (a && b) { fit = fitted(a, b, new T.Vector3(0, 0, 1), next.length, spec.contacts).at; together(next, pairAim(a, b, spec.contacts)); }
     if (read().effects) effect = createFatality(kit.scene, attacker, { group: victim, id: next.figures[1].id }, spec, sample, calm);
+  }
+  /** Figure 0 holds figure 1. */
+  function hold(next: PilotScene, { from, release }: GripSpec) {
+    const [a, b] = [0, 1].map(i => figures.get(keyOf(next.figures[i]))?.body); if (!a || !b) return;
+    // Broad bodies stand further apart: as far as their trunks need while both are on their feet.
+    const { need } = fitted(a, b, new T.Vector3(0, 0, 1), from / 1000 + FEET, []), away = Math.max(...need.slice(Math.floor(from / 1000 * 30)));
+    fit = () => -away; together(next, gripAim(a, b, from / 1000, release / 1000));
   }
   /** Solves the scene of two figures as one. */
   function together(next: PilotScene, aim?: (t: number) => void) {

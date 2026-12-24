@@ -1,5 +1,5 @@
 /**
- * The Hot Mili in a fight: her own stance, twelve clips of her own and every other fight clip of the
+ * The Hot Mili in a fight: her own stance, clips of her own and every other fight clip of the
  * games in her stance. She fights with open hands like a fire dancer: palms, backhand and heel instead
  * of fists, long lines, turns on the ball of the foot. Heat is the theme: embers are gathered, thrown
  * and blown out.
@@ -248,6 +248,45 @@ const ksFinger = kiss({ "Hips.p": [-.02, -.05, -.02], "Hips.r": [0, -44, 4], "Sp
 const ksSmoke = { ...ksFinger, "Spine.r": [5, -14, -2], "Head.r": [8, -4, 2], ...R(10, 131, 68, 28, -80), ...handR(-25, 16), ...POINT };
 export const KISSED = kiss({ "Hips.p": [-.03, -.045, -.03], "Hips.r": [0, -50, 5], "Spine.r": [-4, -12, -4], "Chest.r": [-4, 0, 0], "Head.r": [-6, -16, 7], ...R(49, 145, 62, -60, -18), ...handR(20, 18) });
 
+// ---- 16 Special: "Feuerball" (fireBall) --------------------------------------------------------------------------
+
+// Not the blast of both hands: the lead palm takes aim, the ember grows in the hand raised behind the head, and a
+// long step throws it off the fingertips; the arm swings through past the hip.
+const fbScoop = { ...GUARD, "Hips.p": [-.04, -.2, -.08], "Hips.r": [2, -40, 3], "Spine.r": [11, -18, 4], "Head.r": [-3, 58, -3], kneeOut: 14, ...lead(.185, { heel: .02 }), ...L(80, 30, 80, -14, 30), ...handL(20, 20), ...R(-24, 44, 66, 0, -70), ...handR(10, 10) };
+const fbRaise = { ...GUARD, "Hips.p": [-.05, -.13, -.11], "Hips.r": [-2, -48, 1], "Spine.r": [-8, -20, 6], "Chest.r": [-6, -8, 2], "Head.r": [2, 74, -4], kneeOut: 12, ...lead(.25, { up: .07, pitch: -10 }), ...L(98, 6, 84, -40, 0), ...handL(34, 26), ...R(128, 74, 44, -22, -30), ...handR(44, 12) };
+const fbStep = { ...GUARD, "Hips.p": [.0, -.17, .04], "Hips.r": [2, -14, 0], "Spine.r": [2, -16, 2], "Chest.r": [-4, -8, 0], "Head.r": [2, 36, -2], kneeOut: 14, ...lead(.33), ...rear(-.22, { heel: .05, yaw: -12 }), ...L(74, 44, 76, -20, 20), ...R(140, 62, 60, -24, -20), ...handR(50, 12) };
+const fbThrow = { ...GUARD, "Hips.p": [.03, -.185, .15], "Hips.r": [3, 28, 0], "Spine.r": [14, 16, -4], "Chest.r": [4, 9, -1], "Head.r": [2, -50, 2], kneeOut: 11, ...lead(.33), ...rear(-.22, { heel: .09, yaw: 32 }), "ShoulderR.r": [0, 16, -8], ...L(-34, 40, 52, -6, 0), ...handL(-20, 20), ...R(112, 6, 88, -48, 60), ...handR(10, 26) };
+const fbThrough = { ...fbThrow, "Hips.p": [.034, -.2, .17], "Hips.r": [4, 36, 0], "Spine.r": [21, 20, -6], "Head.r": [-4, -60, 3], ...L(-48, 30, 48, -8, 0), ...R(74, 10, 84, -56, 40), ...handR(-28, 24) };
+const fbEnd = { ...GUARD, "Hips.p": [.02, -.16, .09], "Hips.r": [2, 12, 0], "Spine.r": [11, 6, -3], "Head.r": [0, -16, 2], kneeOut: 12, ...lead(.28, { heel: .01 }), ...rear(-.2, { heel: .045, yaw: 6 }), ...L(24, 56, 64, 0, 30), ...R(58, 40, 74, -10, 40), ...handR(10, 22) };
+
+// ---- 17 Special: "Glutsprung" (fireLeap) -------------------------------------------------------------------------
+
+// Wraps her arms around herself and turns; the turn opens upwards, and with it she is gone (at 8 F). She comes out of
+// the same turn somewhere else and the heel of the hand arrives with it.
+const wrap = { ...L(66, 104, 66, 52, 0), ...handL(-6, 10), ...R(58, 112, 66, 52, 0), ...handR(-6, 10) }, blown = { ...L(168, 22, 72, 2, -30), ...handL(26, 28), ...R(168, 22, 72, 2, -30), ...handR(26, 28) };
+const flWrap = { ...GUARD, "Hips.p": [0, -.22, .0], "Hips.r": [4, -64, 0], "Spine.r": [16, -20, 0], "Head.r": [6, 40, 0], kneeOut: 14, ...planted(-64, [.10, .06], [-.10, -.05]), ...wrap };
+const flTurn = { ...GUARD, "Hips.p": [.0, -.16, .01], "Hips.r": [2, -168, 0], "Spine.r": [8, -20, 0], "Head.r": [2, -20, 0], kneeOut: 8, ...planted(-168, [.09, .03], [-.09, .0], { upR: .05 }), ...wrap };
+const flGone = { ...GUARD, "Hips.p": [.0, .0, .02], "Hips.r": [-2, -262, 0], "Spine.r": [-8, -10, 0], "Chest.r": [-6, 0, 0], "Head.r": [-14, -26, 0], kneeOut: 4, ...planted(-262, [.07, .02], [-.07, .0]), ...blown };
+const flBack = { ...GUARD, "Hips.p": [.0, -.08, .02], "Hips.r": [0, -318, 0], "Spine.r": [2, -18, 2], "Chest.r": [-2, -6, 0], "Head.r": [2, -4, 0], kneeOut: 10, ...planted(-318, [.10, .10], [-.10, -.06], { upL: .04 }), ...L(108, 44, 62, 4, 0), ...R(66, 98, 62, -6, 0), ...handR(50, 16) };
+
+// ---- 18 "Giftwolke" in a fight (gasThrow) ---------------------------------------------------------------------------
+
+// The long one in a hurry: no carrying around, the catch goes straight into the throw.
+const gtNose = { ...gcWind, "Hips.p": [-.02, -.17, -.08], "Hips.r": [12, -48, 3], "Head.r": [-6, 20, 4], ...R(-38, 40, 72, 16, -60), ...handR(-24, 6) };
+
+// ---- 19 Throw: "Glutwurf" (throwPush) -------------------------------------------------------------------------------
+
+// The way of the other body is the shared one: grip, tug and knee stay in place. Then both palms gather at the belly
+// that folds over the knee, and the blast carries it off; the arms fly open.
+const THROW = GAME.find(e => e.id === "throwPush"), throwKey = f => restance(THROW.keys.find(([t]) => Math.abs(t - f * F) < 1e-6)[1]);
+const CLAWS = { ...handL(24, 30), ...handR(24, 30) };
+const gwReach = { ...throwKey(2), ...CLAWS }, gwGrab = { ...throwKey(3), ...handL(6, -14), ...handR(6, -14) }, gwTug = { ...throwKey(5), "Hips.r": [0, -20, 3], "Spine.r": [0, -10, 4], "Head.r": [-2, 26, -4], ...handL(6, -14), ...handR(6, -14) };
+const gwKnee = { ...throwKey(7), "Hips.p": [-.02, -.07, .05], "Hips.r": [-12, -12, 0], "Spine.r": [14, -6, 0], "Head.r": [6, 16, -4], ...rear(-.2, { heel: .1, yaw: -20 }), ...handL(6, -14), ...handR(6, -14) };
+const gwCoil = { ...GUARD, "Hips.p": [-.02, -.23, -.02], "Hips.r": [4, -24, 0], "Spine.r": [15, -12, 0], "Head.r": [-6, 34, 0], kneeOut: 18, ...lead(.32, { up: .05, pitch: -10 }), ...rear(-.2, { heel: .05, yaw: -24 }), ...L(38, 104, 80, 14, 60), ...handL(60, 20), ...R(24, 112, 80, 4, 60), ...handR(60, 20) };
+const gwBlast = { ...hwWave, "Hips.p": [.014, -.21, .24], ...lead(.37), ...rear(-.22, { heel: .1, yaw: -12 }) };
+const gwOpen = { ...gwBlast, "Hips.p": [.014, -.205, .25], "Spine.r": [10, 0, 0], "Chest.r": [-4, 0, 0], ...L(98, 6, 50, -28, 80), ...handL(66, 34), ...R(98, 6, 50, -28, 80), ...handR(66, 34) };
+const gwAfter = { ...GUARD, "Hips.p": [0, -.12, .06], "Hips.r": [0, -16, 0], "Spine.r": [-3, -6, 0], "Chest.r": [-4, 0, 0], "Head.r": [-4, 22, 0], kneeOut: 12, ...lead(.26, { heel: .02 }), ...rear(-.2, { heel: .03, yaw: -28 }), ...L(84, 24, 30, -26, 60), ...handL(44, 32), ...R(80, 40, 34, -22, 50), ...handR(44, 32) };
+
 // ---- Entries ------------------------------------------------------------------------------------------------
 
 /** Her own clip in place of the shared one: id, length, markers, chain and limb stay the shared ones. */
@@ -274,9 +313,22 @@ export const MILI = [
   { id: "gasCloud", name: "Giftwolke", category: "Spezial", status: "neu", old: null, start: "GUARD", end: "GUARD",
     keys: [[0, GUARD], [4 * F, gcSway, "inout"], [8 * F, gcCup, "inout"], [11 * F, gcSqueeze, "inout"], [13 * F, gcPuff, "strike"], [15 * F, gcShake(1), "linear"], [17 * F, gcShake(-1), "linear"], [19 * F, gcShake(1), "linear"], [25 * F, gcCarry, "inout"], [28 * F, gcCarry, "linear"], [32 * F, gcWind, "inout"], [35 * F, gcThrow, "strike"], [37 * F, gcThrough, "out"], [42 * F, gcFan(1), "inout"], [45 * F, gcFan(-1), "inout"], [48 * F, gcFan(1), "inout"], [54 * F, GUARD, "inout"]],
     markers: { anticipation: 11 * F, puff: 13 * F, contact: [35 * F], follow: 37 * F, recovery: 48 * F }, chain: { out: 48 * F, in: 0 },
-    note: "In die hohle Hand pupsen, mit zugehaltener Nase nach vorn tragen und die grüne Wolke auf den Gegner werfen." }
+    note: "In die hohle Hand pupsen, mit zugehaltener Nase nach vorn tragen und die grüne Wolke auf den Gegner werfen." },
+  { id: "gasThrow", name: "Giftwolke, schnell", category: "Spezial", status: "neu", old: null, start: "GUARD", end: "GUARD",
+    keys: [[0, GUARD], [3 * F, gcCup, "inout"], [6 * F, gcSqueeze, "inout"], [8 * F, gcPuff, "strike"], [10 * F, gcShake(1), "linear"], [12 * F, gcShake(-1), "linear"], [14 * F, gtNose, "inout"], [16 * F, gcWind, "out"], [18 * F, gcThrow, "strike"], [20 * F, gcThrough, "out"], [24 * F, gcFan(1), "inout"], [27 * F, gcFan(-1), "inout"], [31 * F, GUARD, "inout"]],
+    markers: { anticipation: 6 * F, puff: 8 * F, contact: [18 * F], follow: 20 * F, recovery: 27 * F }, chain: { out: 27 * F, in: 0 },
+    note: "Die Giftwolke, wie sie im Kampf kommt: auffangen und sofort werfen." },
+  { id: "fireBall", name: "Feuerball", category: "Spezial", status: "neu", old: null, start: "GUARD", end: "GUARD",
+    keys: [[0, GUARD], [2 * F, fbScoop, "inout"], [4.5 * F, fbRaise, "inout"], [6 * F, fbStep, "in"], [7 * F, fbThrow, "linear"], [9 * F, fbThrough, "out"], [12 * F, fbEnd, "inout"], [18 * F, GUARD, "inout"]],
+    markers: { anticipation: 4.5 * F, contact: [7 * F], follow: 9 * F, recovery: 12 * F }, chain: { out: 12 * F, in: 0 },
+    note: "Glut aufheben, mit der offenen Hand zielen und den Feuerball aus einem langen Schritt über den Kopf werfen." },
+  { id: "fireLeap", name: "Glutsprung", category: "Spezial", status: "neu", old: null, start: "GUARD", end: "GUARD",
+    keys: [[0, GUARD], [3 * F, flWrap, "in"], [6 * F, flTurn, "linear"], [8 * F, flGone, "out"], [10 * F, flBack, "linear"], [13 * F, turned(glPalm), "strike"], [14 * F, turned(glThrough), "out"], [16 * F, turned(glThrough), "linear"], [20 * F, turned(glPull), "inout"], [25 * F, turned(GUARD), "inout"]],
+    markers: { anticipation: 3 * F, gone: 8 * F, contact: [13 * F], follow: 14 * F, recovery: 20 * F }, chain: { out: 20 * F, in: 0 },
+    note: "Teleport: eine Drehung wickelt sie in Flammen, mit der sie verschwindet; hinter dem Gegner kommt sie aus derselben Drehung mit einem Glutstoß heraus." },
+  own("throwPush", "Glutwurf", "Wurf: heranziehen, Knie in den Bauch, dann sprengt eine Flammenwelle aus beiden Handflächen den Gegner weg.", [[0, GUARD], [2, gwReach, "in"], [3, gwGrab, "out"], [5, gwTug, "inout"], [7, gwKnee, "strike"], [9, gwCoil, "inout"], [11, gwBlast, "strike"], [12, gwOpen, "out"], [16, gwAfter, "inout"], [21, GUARD, "inout"]], { category: "Würfe" })
 ];
-export const CATEGORIES = ["Haltung und Aufladen", "Schläge", "Spezial"];
+export const CATEGORIES = ["Haltung und Aufladen", "Schläge", "Spezial", "Würfe"];
 export const SEQUENCES = [
   { id: "funken", name: "Funkenschlag → Glutstoß → Backpfeife", steps: ["punch", "cross", "hook"], reactions: ["hitLight", "hitLight", "hit"], blend: .07 },
   { id: "flamme", name: "Glutstoß → Stichflamme", steps: ["cross", "uppercut"], reactions: ["hitLight", "hit"], blend: .07 },
@@ -287,9 +339,8 @@ export const SEQUENCES = [
 const KISS = { id: "kissStrike", name: "Brennender Luftkuss, Siegerin", start: "GUARD", end: "KISSED",
   keys: [[0, GUARD], [4 * F, ksTurn, "in"], [9 * F, ksBack, "out"], [14 * F, ksSqueeze, "inout"], [16 * F, ksPuff, "strike"], [18 * F, ksShake(1), "linear"], [20 * F, ksShake(-1), "linear"], [22 * F, ksShake(1), "linear"], [24 * F, ksShake(-1), "linear"], [26 * F, ksShake(1), "linear"], [28 * F, ksPuff, "linear"], [34 * F, ksUp, "inout"], [39 * F, ksRound, "in"], [44 * F, ksLips, "out"], [50 * F, ksPress, "inout"], [54 * F, ksPress, "linear"], [58 * F, ksOffer, "inout"], [61 * F, ksBlow, "in"], [66 * F, ksBlow, "linear"], [71 * F, ksAfter, "inout"], [75 * F, ksAfter, "linear"], [78 * F, ksFlinch, "strike"], [84 * F, ksFlinch, "linear"], [94 * F, ksWatch, "inout"], [116 * F, { ...ksWatch, "Head.r": [2, 30, 8] }, "inout"], [140 * F, ksWatch, "inout"], [147 * F, ksFinger, "inout"], [151 * F, ksSmoke, "inout"], [156 * F, ksSmoke, "linear"], [166 * F, KISSED, "inout"]] };
 
-/** Everything her pack holds, in the order of the shared packs, then what only she does. */
-const set = [...GAME.map(e => MILI.find(m => m.id === e.id) ?? taken(e)), MILI.find(e => e.id === "gasCloud"), KISS];
-export { set as GAME };
+// Everything her pack holds comes in the order of the shared packs, then what only she does (`set` below).
+const OWN_ONLY = MILI.filter(m => !GAME.some(e => e.id === m.id));
 
 // ---- Who it is meant for --------------------------------------------------------------------------------------------
 
@@ -331,7 +382,10 @@ export const FOE = [
     markers: { contact: [76 * F], stable: 118 * F }, chain: { out: 166 * F, in: 0 } }
 ];
 /** Clips of the shared set the opponents play on her stage. */
-export const FOE_SUPPORT = ["fightIdle", "hitLight", "hit", "knockdown", "getUp", "dizzy"];
+export const FOE_SUPPORT = ["fightIdle", "hitLight", "hit", "knockdown", "getUp", "dizzy", "thrownPush"];
+/** Against her own kind she needs the answers as well. */
+const set = [...GAME.map(e => MILI.find(m => m.id === e.id) ?? taken(e)), ...OWN_ONLY, KISS, ...FOE];
+export { set as GAME };
 /** Two figures on one clock: when she lets go, the kiss leaves the hand, the cloud goes up, only bones are left, and they fall. */
 export const PAIRS = [
   { id: "fireKiss", name: "Brennender Luftkuss", attacker: "kissStrike", victim: "kissVictim", distance: 2.05, puff: [16 * F, 28 * F], kiss: 62 * F, ignite: 76 * F, bones: 118 * F, collapse: 151 * F }

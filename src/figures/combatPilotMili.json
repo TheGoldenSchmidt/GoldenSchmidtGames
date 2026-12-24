@@ -4,7 +4,8 @@
   "categories": [
     "Haltung und Aufladen",
     "Schläge",
-    "Spezial"
+    "Spezial",
+    "Würfe"
   ],
   "clips": [
     {
@@ -758,6 +759,190 @@
         "out": {
           "ms": 1600,
           "phase": 0.889
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "gasThrow",
+      "name": "Giftwolke, schnell",
+      "category": "Spezial",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 1033,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Die Giftwolke, wie sie im Kampf kommt: auffangen und sofort werfen.",
+      "markers": {
+        "anticipation": {
+          "ms": 200,
+          "phase": 0.194
+        },
+        "puff": {
+          "ms": 267,
+          "phase": 0.258
+        },
+        "contact": [
+          {
+            "ms": 600,
+            "phase": 0.581
+          }
+        ],
+        "follow": {
+          "ms": 667,
+          "phase": 0.645
+        },
+        "recovery": {
+          "ms": 900,
+          "phase": 0.871
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 900,
+          "phase": 0.871
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "fireBall",
+      "name": "Feuerball",
+      "category": "Spezial",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 600,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Glut aufheben, mit der offenen Hand zielen und den Feuerball aus einem langen Schritt über den Kopf werfen.",
+      "markers": {
+        "anticipation": {
+          "ms": 150,
+          "phase": 0.25
+        },
+        "contact": [
+          {
+            "ms": 233,
+            "phase": 0.389
+          }
+        ],
+        "follow": {
+          "ms": 300,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 400,
+          "phase": 0.667
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 400,
+          "phase": 0.667
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "fireLeap",
+      "name": "Glutsprung",
+      "category": "Spezial",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 833,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Teleport: eine Drehung wickelt sie in Flammen, mit der sie verschwindet; hinter dem Gegner kommt sie aus derselben Drehung mit einem Glutstoß heraus.",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.12
+        },
+        "gone": {
+          "ms": 267,
+          "phase": 0.32
+        },
+        "contact": [
+          {
+            "ms": 433,
+            "phase": 0.52
+          }
+        ],
+        "follow": {
+          "ms": 467,
+          "phase": 0.56
+        },
+        "recovery": {
+          "ms": 667,
+          "phase": 0.8
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 667,
+          "phase": 0.8
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "throwPush",
+      "name": "Glutwurf",
+      "category": "Würfe",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 700,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Wurf: heranziehen, Knie in den Bauch, dann sprengt eine Flammenwelle aus beiden Handflächen den Gegner weg.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 100,
+            "phase": 0.143
+          }
+        ],
+        "knee": {
+          "ms": 233,
+          "phase": 0.333
+        },
+        "release": {
+          "ms": 367,
+          "phase": 0.524
+        },
+        "recovery": {
+          "ms": 533,
+          "phase": 0.762
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 533,
+          "phase": 0.762
         },
         "in": {
           "ms": 0,

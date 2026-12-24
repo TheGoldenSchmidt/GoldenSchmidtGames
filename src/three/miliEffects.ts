@@ -152,18 +152,84 @@ const meteor: Make = (stage, at, { cast }) => {
   return parts;
 };
 
+/** The ball on its way: a round core with tongues that stream back. `at` is its place, `dir` where it flies (m/s). */
+export function ballPuffs(at: (t: number, out: T.Vector3) => T.Vector3, dir: T.Vector3, from: number, to: number, size: number, seed: number): Puff[] {
+  const random = randomFrom(seed), list: Puff[] = [], n = Math.max(12, Math.round((to - from) * 170)), wob = (k: number) => (random() - .5) * 2 * k;
+  for (let i = 0; i < n; i++) list.push({ t: from + (to - from) * (i + random()) / n - .02, life: .15 + .05 * random(), at: V(wob(.04), wob(.04), wob(.04)), v: V(wob(.3), wob(.3), wob(.3)), size: size * (1 + .25 * random()), heat: 1.25, long: 1, grow: 1, on: at });
+  for (let i = 0; i < n * 1.6; i++) { const t = from + (to - from) * (i + random()) / (n * 1.6), a = random() * 6.283, r = size * .55; list.push({ t, life: .22 + .16 * random(), at: at(t, V()).clone().add(V(Math.cos(a) * r, Math.sin(a) * r, 0)), v: dir.clone().multiplyScalar(.28 + .2 * random()).add(V(wob(.5), .2 + wob(.4), 0)), size: size * (.6 + .5 * random()), heat: .95, long: 2, grow: .8, rise: .05 }); }
+  return list;
+}
+/** What is left of the ball where it hits. */
+export const ballBurst = (t: number, at: T.Vector3, dir: T.Vector3, size = 1): Puff[] => [...burst(t, at, { n: 48, speed: 3.6 * size, size: .18 * size, life: .34, wide: 1, along: dir, over: .04, from: .12, rise: .2, seed: 143 }), ...burst(t, at, { n: 16, speed: 1.2, size: .30 * size, life: .24, wide: 1, heat: 1.3, seed: 144 })];
+
+/** Feuerball: picked up as an ember, grown over the shoulder, thrown off the fingertips. */
+const ball: Make = (stage, at, { cast, hit, foe, live }) => {
+  const random = randomFrom(141), wob = (k: number) => (random() - .5) * 2 * k, hand = spotOf(at, "palmR", cast), lit = 1.6 * F, held: Puff[] = Array.from({ length: 74 }, (_, i) => {
+    const u = i / 74, t = lit + (cast - lit - .02) * u, size = .05 + .13 * ease(u * 1.3); return { t, life: .13, at: V(wob(.03), .03 + wob(.03), wob(.03)), v: V(wob(.2), .35, wob(.2)), size, heat: 1.2, long: 1.1, grow: 1, on: (n: number, out: T.Vector3) => at("palmR", Math.min(n, cast), out) };
+  });
+  const parts: Part[] = [puffs(stage, [...trail(at, "palmR", lit, cast + 1.5 * F, { n: 64, size: .10, life: .15, spread: .03, carry: .12, seed: 142 })], BEHIND), puffs(stage, [...held, ...burst(cast, hand, { n: 14, speed: 2.2, size: .12, life: .2, wide: .8, along: FORWARD, seed: 145 })], FLAME), embers(stage, { t: cast, at: hand, count: 20, speed: 1.4, up: .8, along: V(0, 0, 2.4), life: .4, seed: 146 })];
+  const light = follow(at, "palmR", [[lit, 0], [cast - .04, 1], [cast, live ? 0 : 1]]);
+  if (live) return [...parts, blaze(stage, EMBER, light)];
+  const goal = V(0, 1.2, foe!.at - .24), dir = goal.clone().sub(hand).divideScalar(hit - cast), way = (t: number, out: T.Vector3) => out.copy(hand).addScaledVector(dir, Math.min(hit, t) - cast), ahead = dir.clone().normalize();
+  parts.push(puffs(stage, ballPuffs(way, dir, cast, hit, .2, 147), FLAME));
+  if (stage.foe) parts.push(puffs(stage, ballBurst(hit, goal, ahead), FLAME), puffs(stage, burst(hit + .08, goal, { n: 12, speed: .9, size: .24, life: .8, wide: 1, along: HIGH, rise: .5, grow: 2, over: .15, seed: 148 }), SMOKE), embers(stage, { t: hit, at: goal, count: 60, speed: 2.6, up: 1.2, along: V(0, 0, 1), life: .7, seed: 149 }), flash(stage, hit, goal, 0xfff0c8, 1.3, .16));
+  parts.push(blaze(stage, EMBER, (t, out) => { if (t < cast) return light(t, out); way(t, out); return course([[cast, 1.1], [hit, 1.1], [hit + .03, 1.8], [hit + .5, 0]], t); }));
+  return parts;
+};
+
+/** Glutsprung, away: the turn winds a rope of fire round her, a column swallows her. */
+const vanish: Make = (stage, at, { gone }) => {
+  const random = randomFrom(161), t0 = 1.5 * F, spot = spotOf(at, "hips", gone! - 1.2 * F).setY(0), rope: Puff[] = Array.from({ length: 150 }, (_, i) => {
+    const u = i / 150, t = t0 + (gone! - t0) * u ** .75, a = -(i % 2) * Math.PI - 13 * u * (.5 + .5 * u), r = .46 - .10 * u, y = .12 + 1.55 * ((u * 1.0 + (i % 5) * .04) % 1), side = V(Math.sin(a), 0, -Math.cos(a));
+    return { t, life: .18 + .14 * random(), at: spot.clone().add(V(Math.cos(a) * r + (random() - .5) * .08, y + (random() - .5) * .14, Math.sin(a) * r + (random() - .5) * .08)), v: side.multiplyScalar(-2.2 - 2.2 * u).setY(1.2 + 1.8 * random()), size: (.08 + .07 * u) * (.7 + .7 * random()), heat: .62 + .3 * random() + .15 * u, long: 2.4, grow: 1.2, rise: .12 };
+  });
+  return [puffs(stage, rope.filter((_, i) => i % 2), BEHIND), puffs(stage, [...rope.filter((_, i) => i % 2 === 0), ...pillar(spot, gone! - 1.6 * F, 1, 162), ...ring(gone! - F, spot.clone().setY(.06), { n: 26, speed: 2.2, size: .13, life: .42, seed: 163 })], FLAME), scorch(stage, gone! - 1.5 * F, spot.x, spot.z, .42, .9),
+    puffs(stage, burst(gone! + .1, spot.clone().setY(.8), { n: 12, speed: .7, size: .28, life: .8, wide: 1, along: HIGH, rise: .5, grow: 2, over: .2, seed: 164 }), SMOKE), embers(stage, { t: gone! - F, at: spot.clone().setY(.6), count: 44, speed: 1.5, up: 2.6, life: .8, seed: 165 }),
+    blaze(stage, EMBER, (t, out) => { out.copy(spot).setY(1).setX(-.4); return course([[t0, 0], [gone! - .06, .8], [gone!, 1.8], [gone! + .4, 0]], t); })];
+};
+/** A column of fire as tall as she is. */
+function pillar(at: T.Vector3, t: number, strong: number, seed: number): Puff[] {
+  const random = randomFrom(seed);
+  return Array.from({ length: Math.round(70 * strong) }, () => ({ t: t + .11 * random(), life: .26 + .18 * random(), at: at.clone().add(V((random() - .5) * .42, .05 + .55 * random(), (random() - .5) * .42)), v: V((random() - .5) * .5, 3.6 + 3.8 * random(), (random() - .5) * .5), size: .19 + .11 * random(), rise: .2, heat: 1.1, long: 1.7, grow: 1.1 }));
+}
+/** Glutsprung, there again: out of a second column, the fire still turning, and the palm with it. */
+const arrive: Make = (stage, at, { gone, cast, live }) => {
+  const random = randomFrom(171), t0 = gone! + .3 * F, spot = spotOf(at, "hips", gone! + 2 * F).setY(0), hand = spotOf(at, "palmR", cast), ahead = live ? FORWARD : V(0, 0, -1), off: Puff[] = Array.from({ length: 60 }, (_, i) => {
+    const u = i / 60, a = -9 * u - (i % 2) * Math.PI, r = .34 + .22 * u; return { t: t0 + .13 * u, life: .26 + .1 * random(), at: spot.clone().add(V(Math.cos(a) * r, .2 + 1.4 * random(), Math.sin(a) * r)), v: V(Math.cos(a) * 1.6 - Math.sin(a) * 1.6, .5, Math.sin(a) * 1.6 + Math.cos(a) * 1.6), size: .08 + .07 * random(), heat: .65 + .35 * random(), long: 2.2, grow: 1.1 };
+  });
+  return [puffs(stage, [...pillar(spot, t0 - .02, .8, 172), ...off], BEHIND), puffs(stage, [...ring(t0, spot.clone().setY(.06), { n: 22, speed: 1.9, size: .12, life: .38, seed: 173 }), ...trail(at, "palmR", gone! + 2 * F, cast, { n: 44, size: .10, life: .2, spread: .02, carry: .1, heat: 1, seed: 174 }), ...burst(cast - .005, hand, { n: 50, speed: 5.6, size: .17, life: .34, wide: .42, along: ahead, over: .05, long: 1.8, seed: 175 })], FLAME),
+    scorch(stage, t0, spot.x, spot.z, .34, .7), embers(stage, { t: cast, at: hand, count: 46, speed: 2, up: .9, along: ahead.clone().multiplyScalar(2.6), life: .55, seed: 176 }), flash(stage, cast, hand, 0xffe6b0, .9, .14),
+    blaze(stage, EMBER, (t, out) => { if (t < cast - .06) out.copy(spot).setY(1).setX(-.4); else out.copy(hand); return course([[t0 - .02, 0], [t0, 1.6], [cast - .06, .4], [cast, 1.7], [cast + .35, 0]], t); })];
+};
+const leap: Make = (stage, at, scene) => [...vanish(stage, at, scene), ...arrive(stage, at, scene)];
+
+/** Glutwurf: glowing grips, a burst off the knee, then both palms blow the caught one away. */
+const hurl: Make = (stage, at, scene) => {
+  const { cast, hit: blast, live } = scene, knee = spotOf(at, "hips", 7 * F).lerp(spotOf(at, "footL", 7 * F), .32).add(V(0, .02, .2)), from = at("palmL", blast, V()).lerp(at("palmR", blast, scratch2), .5).clone(), heart = from.clone().add(V(0, 0, .26)), parts: Part[] = [];
+  parts.push(puffs(stage, [...trail(at, "palmL", cast, 8 * F, { n: 30, size: .075, life: .22, spread: .025, seed: 181 }), ...trail(at, "palmR", cast, 8 * F, { n: 30, size: .075, life: .22, spread: .025, seed: 182 }), ...trail(at, "footL", 5 * F, 8 * F, { n: 30, size: .10, life: .24, spread: .03, seed: 183 }), ...trail(at, ["palmL", "palmR"], 8 * F, blast, { n: 44, size: .15, life: .16, spread: .04, carry: .05, heat: 1.2, long: 1, seed: 184 })], BEHIND),
+    puffs(stage, [...burst(7 * F, knee, { n: 26, speed: 2.8, size: .15, life: .28, wide: .9, along: V(0, .5, .6), seed: 185 }), ...burst(blast, heart, { n: 96, speed: 5.4, size: .24, life: .46, wide: .6, along: FORWARD, over: .06, from: .16, rise: .22, seed: 186 }), ...burst(blast, heart, { n: 18, speed: 1.5, size: .32, life: .24, wide: 1, heat: 1.3, seed: 187 })], FLAME),
+    smoke(stage, { t: blast + .02, at: V(0, .06, from.z + .1), color: 0xb9a488, count: 12, size: .3, out: .55, up: .15, life: .6, opacity: .6, seed: 188 }), embers(stage, { t: 7 * F, at: knee, count: 18, speed: 1.8, up: 1.2, life: .4, seed: 189 }), embers(stage, { t: blast, at: heart, count: 70, speed: 2.4, up: 1.4, along: V(0, 0, 3), life: .7, seed: 190 }), flash(stage, blast, heart, 0xfff0c8, 1.7, .18), shock(stage, blast, heart.z, 1.1, HOT, .36));
+  if (stage.foe && !live) {
+    // The caught one drags the fire along through the air.
+    const body = tape(stage.sample, { hips: joint(stage.foe, HIPS, .08) }, blast, cast + .56, 30) as unknown as Read;
+    parts.push(puffs(stage, trail(body, "hips", blast + .02, cast + .5, { n: 60, size: .22, life: .34, spread: .12, carry: .1, rise: .16, seed: 191 }), BEHIND));
+  }
+  parts.push(blaze(stage, EMBER, (t, out) => { at("palmL", Math.min(t, blast), out).lerp(at("palmR", Math.min(t, blast), scratch2), .5); if (t > blast) out.copy(heart).setX(-.5); return course([[cast - .03, 0], [cast + .05, .4], [7 * F, .9], [8 * F, .5], [blast - .02, 1], [blast, 2.2], [blast + .5, 0]], t); }));
+  return parts;
+};
+
 /** Giftwolke: squeezed into the cupped hand, carried round, thrown as a cloud that keeps hanging around the head of whoever breathes it. */
-const cloud: Make = (stage, at, { cast, hit, puff, dazed, foe }) => {
-  const random = randomFrom(151), wob = (k: number) => (random() - .5) * 2 * k, seat = spotOf(at, "hips", puff![0]).add(V(0, -.05, -.17)), hand = spotOf(at, "palmR", cast), goal = V(0, 1.42, foe!.at - .05), list: Puff[] = [];
+const cloud: Make = (stage, at, { cast, hit, puff, dazed, foe, live }) => {
+  const random = randomFrom(151), wob = (k: number) => (random() - .5) * 2 * k, seat = spotOf(at, "hips", puff![0]).add(V(0, -.05, -.17)), hand = spotOf(at, "palmR", cast), goal = V(0, 1.42, (foe?.at ?? 1.8) - .05), list: Puff[] = [];
   // The wind itself, in time with her shaking.
   for (let i = 0; i < 26; i++) { const t = puff![0] + (puff![1] - puff![0]) * i / 26; list.push({ t, life: .42 + .3 * random(), at: seat.clone().add(V(wob(.03), wob(.03), 0)), v: V(wob(.5), .25 + wob(.25), -.9 - .5 * random()), size: .075 + .05 * random(), rise: .10, grow: 1.9 }); }
   const held = (t: number, out: T.Vector3) => at("palmR", t, out), grown = (t: number) => .055 + .045 * Math.min(1, (t - puff![0]) / .3);
   for (let i = 0; i < 64; i++) { const t = puff![0] + .02 + (cast - puff![0] - .14) * i / 64; list.push({ t, life: .26, at: V(wob(.035), .015 + wob(.03), wob(.035)), v: V(wob(.1), .1, wob(.1)), size: grown(t), rise: .02, grow: 1.1, on: held }); }
   list.push(...trail(at, "palmR", puff![1], cast - .06, { n: 14, size: .04, life: .5, spread: .02, carry: .04, rise: .1, seed: 153 }));
   // Thrown: small and quick out of the hand, wide and slow around the head.
-  for (let i = 0; i < 46; i++) { const life = 1.0 + .7 * random(), to = goal.clone().add(V(wob(.32), wob(.34), wob(.26))); list.push({ t: cast + .10 * random(), life, at: hand.clone().add(V(wob(.05), wob(.05), wob(.05))), v: to.sub(hand).multiplyScalar(2 / life), size: .17 + .08 * random(), grow: 1.8, rise: .06, until: hit + .55 + .7 * random() }); }
+  if (!live) for (let i = 0; i < 46; i++) { const life = 1.0 + .7 * random(), to = goal.clone().add(V(wob(.32), wob(.34), wob(.26))); list.push({ t: cast + .10 * random(), life, at: hand.clone().add(V(wob(.05), wob(.05), wob(.05))), v: to.sub(hand).multiplyScalar(2 / life), size: .17 + .08 * random(), grow: 1.8, rise: .06, until: hit + .55 + .7 * random() }); }
   const parts: Part[] = [];
-  if (stage.foe) {
+  if (stage.foe && !live) {
     // It clings to the head all the way down and up again.
     const nose = tape(stage.sample, { head: joint(stage.foe, HEAD, .10) }, hit, dazed![1], 24), p = V();
     for (let i = 0; i < 120; i++) { const t = hit + (dazed![1] - hit) * (i + random()) / 120, thin = .55 + .45 * Math.min(1, (dazed![1] - t) / 1.2); list.push({ t, life: .8, at: nose("head", t, V()).add(V(wob(.17), wob(.13), wob(.17))).clone(), v: V(wob(.16), .1, wob(.16)), size: (.10 + .05 * random()) * thin, rise: .16, grow: 1.7 }); }
@@ -175,12 +241,13 @@ const cloud: Make = (stage, at, { cast, hit, puff, dazed, foe }) => {
   parts.push(puffs(stage, list, CLOUD), flash(stage, cast, hand, 0xb6e83a, .7, .14));
   return parts;
 };
-function starShape() {
+/** A little star for whoever is dazed. */
+export function starShape() {
   const shape = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? .45 : 1; shape[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); }
   return new T.ExtrudeGeometry(shape, { depth: .3, bevelEnabled: true, bevelSize: .08, bevelThickness: .08, bevelSegments: 1 }).translate(0, 0, -.15);
 }
 
-const MAKE: Record<string, Make> = { fightIdle: stand, charge: gather, cheer: match, punch: spark, cross: thrust, hook: slap, uppercut: jet, kickFront: heel, roundhouseKick: wheel, shoulder: wave, superPunch: nova, sunPulse: halo, meteorHammer: meteor, gasCloud: cloud };
+const MAKE: Record<string, Make> = { fightIdle: stand, charge: gather, cheer: match, punch: spark, cross: thrust, hook: slap, uppercut: jet, kickFront: heel, roundhouseKick: wheel, shoulder: wave, superPunch: nova, sunPulse: halo, meteorHammer: meteor, gasCloud: cloud, gasThrow: cloud, fireBall: ball, fireLeap: leap, throwPush: hurl };
 export const MILI_EFFECTS = Object.keys(MAKE);
 
 /** One attack of hers inside a scene: its clip begins `start` seconds into the timeline at its own time `from`. */

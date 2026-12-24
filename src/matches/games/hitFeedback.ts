@@ -1,4 +1,5 @@
 import { HIT_FEEL, type HitClass } from "../../../shared/matches/combat/feedback";
+import { SHOTS } from "../../../shared/matches/goldenKombat";
 import type { MatchEvent } from "../../../shared/matches/types";
 import type { Sfx } from "../sfx";
 
@@ -47,7 +48,7 @@ export function poseStop(events: readonly MatchEvent[], id: string, now: number,
     if (!cls) continue;
     // The breaker names the escaping fighter and pushes the opponent away.
     // A projectile can land during its owner's next attack. Only the target stops then.
-    const attacker = e.hit!.by === id && !(duel && (e.hit!.move === "taler" || e.hit!.move === "klinge"));
+    const attacker = e.hit!.by === id && !(duel && e.hit!.move in SHOTS);
     if (!attacker && e.ids[0] !== id && !(duel && e.kind === "breaker")) continue;
     const until = e.at + HIT_FEEL[cls].stop;
     if (now >= e.at && (!out || until > out.until)) out = { cls, seq: e.seq, until };
