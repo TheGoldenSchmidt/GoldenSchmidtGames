@@ -167,9 +167,9 @@ foreach (uint seed in new uint[] { 1, 2, 3, 4 })
     sim.inputs[0] = new KombatInput { ha = true };
     sim.Press(0, "n", KombatSim.CmdSpecialV2);
     sim.Advance();
-    Check(a.boost && a.meter == 50 - KombatSim.BoostCost && KombatSim.DefOf(a) == KombatSim.MoveOf("gTaler"), "Block und Spezial: verstärkter Goldtaler für ein Drittel der Leiste");
-    Check(KombatSim.SuperReady(a) && !KombatSim.SuperReady(b), "Unter 30 % Energie ist der Super ohne volle Leiste bereit");
-    Check(KombatSim.BoostNotes.Count == 18 && KombatSim.MeterUses.Length == 2, "Hilfe nennt die Verstärkung jedes Spezialangriffs");
+    Check(a.boost && a.meter == 50 - KombatSim.BoostCost + KombatSim.ComebackMeter && KombatSim.DefOf(a) == KombatSim.MoveOf("gTaler"), "Block und Spezial: verstärkter Goldtaler für ein Drittel der Leiste");
+    Check(a.comeback && !b.comeback && !KombatSim.SuperReady(a), "Unter 30 % Energie steigt die Leiste, die Ulti braucht sie weiterhin voll");
+    Check(KombatSim.BoostNotes.Count == 21 && KombatSim.MeterUses.Length == 2, "Hilfe nennt die Verstärkung jedes Spezialangriffs");
 }
 MotionTests.Run();
 Console.WriteLine("Alle C#-Prüfungen bestanden.");

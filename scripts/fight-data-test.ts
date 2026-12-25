@@ -39,6 +39,7 @@ const planted: [string, (t: Loose) => void, RegExp][] = [
   ["Kettenende mit Fortsetzung", t => { t.gk.MOVES.gK3.next = { a: "gS1", from: 100 }; }, /gK3: Kettenende ohne Fortsetzung/],
   ["Kettenende fehlt in der Zugliste", t => { t.gk.MOVES.sS3.name = "Nebelstoß"; }, /Nebelstoß fehlt in der Zugliste/],
   ["Geschoss", t => { t.gk.MOVES.gTaler.shot = { at: 260, kind: "stein" }; }, /gTaler: Geschoss stein fehlt/],
+  ["Schlag von oben landet zu spät", t => { t.gk.MOVES.gMeteor.slam = [3.2, 600]; }, /gMeteor: Schlag von oben landet/],
   ["Fatality", t => { t.gk.FATALITIES.garde[0].seq = [1]; }, /garde: Fatality statue/],
   ["Fatality mit gleicher Eingabe", t => { t.gk.FATALITIES.garde[1].seq = [...t.gk.FATALITIES.garde[0].seq]; }, /garde: Fatality fehlt oder doppelte Eingabe/]
 ];
@@ -56,6 +57,7 @@ assert.deepEqual(Object.keys(gk), Object.keys(GK_MOVES));
 assert.deepEqual(sk.jab1.next, { a: "jab2", from: 125 });
 assert.deepEqual(gk.gS1.next, { a: "gS2", b: "gT2", from: 110 });
 assert.deepEqual(gk.gSturz.rise, { at: 110, vy: 10 });
+assert.deepEqual(gk.sMond.slam, { vx: 2.4, lands: 400 });
 assert.deepEqual(gk.gK3.step, { from: 40, to: 200, vx: 2 });
 
 // Contact markers: web view and Unity put the hit pose on the same mark (FightMotion.json).

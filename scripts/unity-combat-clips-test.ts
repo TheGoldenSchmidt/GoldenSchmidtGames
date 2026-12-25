@@ -116,7 +116,7 @@ export async function checkUnityCombatClips() {
   for (const [act, move] of Object.entries(duel)) {
     if (!("hits" in move)) continue;
     const steps = strikes.get(act);
-    assert.equal(steps?.length, move.hits.length, act);
+    assert.equal(steps?.length, "slam" in move ? 1 : move.hits.length, act);
     if (act === "gFS") assert.deepEqual(steps, ["hammerFist"]);
     if (act === "gDT") assert.deepEqual(steps, ["sweep"]);
     if (act === "gDive") assert.deepEqual(steps, ["goldDive"]);

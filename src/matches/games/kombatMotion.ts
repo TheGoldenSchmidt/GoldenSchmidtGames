@@ -21,7 +21,7 @@ const STRIKES: Partial<Record<Act, readonly string[]>> = {
   gS1: ["punch"], gS2: ["cross"], gK3: ["kickFront"], gT1: ["kickFront"], gT2: ["kickHigh"], gS3: ["uppercut"], gFS: ["hammerFist"], gFS2: ["cross"], gFT: ["kickFront"], gBS: ["hook"],
   gBT: ["roundhouseKick"], gDS: ["uppercut"], gDT: ["sweep"], gJS: ["airPunch"], gJT: ["jumpKick"], gSturz: ["uppercut"], gDive: ["goldDive"], gSuper: ["cross"], gMeteor: ["meteorHammer"],
   sS1: ["punch"], sS2: ["cross"], sS3: ["bodyCheck"], sK2: ["kickFront"], sS4: ["punch"], sK5: ["roundhouseKick"], sT1: ["kickFront"], sFS: ["cross"], sFT: ["kickHigh"], sBS: ["hook"], sBT: ["kickFront"], sBT2: ["roundhouseKick"],
-  sDS: ["uppercut"], sDT: ["kickLow"], sJS: ["airPunch"], sJT: ["jumpKick"], sSchritt: ["cross"], sRutsch: ["slideStart"], sSuper: ["cross"], sPort: ["portKick"],
+  sDS: ["uppercut"], sDT: ["kickLow"], sJS: ["airPunch"], sJT: ["jumpKick"], sSchritt: ["cross"], sRutsch: ["slideStart"], sSuper: ["cross"], sPort: ["portKick"], sMond: ["meteorHammer"],
   fS1: ["punch"], fS2: ["cross"], fS3: ["uppercut"], fK2: ["kickFront"], fH3: ["hook"], fR4: ["roundhouseKick"], fT1: ["kickFront"], fFS: ["shoulder"], fFS2: ["hammerFist"], fFT: ["kickHigh"], fBS: ["hook"], fBT: ["roundhouseKick"],
   fDS: ["uppercut"], fDT: ["sweep"], fJS: ["airPunch"], fJT: ["jumpKick"], fPuls: ["sunPulse"], fSprung: ["fireLeap"], fHaken: ["uppercut"], fDive: ["goldDive"], fSuper: ["cross"], fMeteor: ["meteorHammer"]
 };
@@ -34,11 +34,14 @@ export const STAND_IN: Readonly<Record<string, string>> = { fireLeap: "cross", f
 export interface Step { clip: string; start: number; contact: number; end: number; first: number; entry: number; peak: number; last: number; /** From then on it hangs in the air. */ airAt: number; /** The clip is over, its last pose holds. */ played: number; hold?: number }
 const step = (clip: string, o: Partial<Step>): Step => ({ clip, start: 0, contact: -1, end: 0, first: 0, entry: 0, peak: 0, last: 1, airAt: Infinity, played: Infinity, ...o });
 const DIVES: readonly Act[] = ["gDive", "sPort", "fDive"], STEPS: readonly Act[] = ["gDash", "sDash", "fDash"], BACK: readonly Act[] = ["gEvade", "sEvade", "fEvade"];
+/** Slams start in the air: their clip begins where its feet leave the ground (ms). */
+const LEAPS = 233;
 /** Clips that hold the whole teleport; for the others the blow starts where the fighter appears. */
 const WHOLE = "fireLeap", APPEAR = 280;
 
 function bind(act: Exclude<Act, "">): Step[] {
   const move = MOVES[act] as Move, end = move.ms, strikes = STRIKES[act], next = move.next?.from ?? 0;
+  if (move.slam) { const clip = clipOf(strikes![0]); return [step(clip.id, { contact: move.slam[1], end, first: LEAPS / clip.ms, entry: LEAPS / clip.ms, peak: clip.peak! })]; }
   if (move.hits && strikes) return move.hits.map((hit, i, hits) => {
     const id = strikes[i], clip = clipOf(id), whole = id === WHOLE, from = i ? (hits[i - 1].to + hit.from) / 2 : isWarp(act) && !whole ? APPEAR : 0, to = i + 1 < hits.length ? (hit.to + hits[i + 1].from) / 2 : end;
     let contact = (hit.from + hit.to) / 2; if (next) contact = Math.min(next, contact);
