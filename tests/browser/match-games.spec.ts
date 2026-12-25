@@ -986,7 +986,7 @@ test("Super Schulterkampf – Web: im Hochformat quer gedreht, Stick nach rechts
 });
 
 
-test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Angriff, Block halten und Kombo-Liste", async ({ page }, testInfo) => {
+test("Golden Kombat: quer gedreht, Fraktion der Figur, Stick, Angriff, Block halten und Kombo-Liste", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   // The web view with its own controls (the last argument); Unity is covered in unity-match.spec.ts.
@@ -1002,15 +1002,9 @@ test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Angriff, Block halte
     const match = async () => (await session.state()).partyGame!.mini!.match as MatchState<KombatGame>;
     const own = async () => (await match()).players.find(p => p.id === session.ids[0])!;
     const fighter = async () => (await match()).game.players[session.ids[0]];
-    // Fraktionswahl: zwei gleichrangige Tafeln, die erste Wahl gilt.
-    const garde = page.getByRole("button", { name: /^Goldene Garde/ }), schatten = page.getByRole("button", { name: /^Schattenklan/ });
-    await expect(schatten).toBeEnabled();
-    await page.screenshot({ path: testInfo.outputPath("golden-kombat-wahl.png") });
-    await garde.tap();
-    await expect(garde).toHaveAttribute("aria-pressed", "true");
-    await expect(schatten).toBeDisabled();
-    await expect.poll(async () => (await fighter()).faction).toBe("garde");
-    await session.control(session.ids[1], { x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false, ca: 0, cb: 0, cn: 1, n: 11 }, 1);
+    // Jede Figur gehört fest zu einer Fraktion: Es geht ohne Fraktionswahl in den Kampf.
+    expect((await fighter()).faction).toBe("garde");
+    await expect(page.getByRole("button", { name: /^Schattenklan/ })).toHaveCount(0);
     await expect.poll(async () => (await match()).game.phase, { timeout: 10000 }).toBe("fight");
     // Rechts im gedrehten Spiel ist auf dem Bildschirm unten.
     const stick = (await page.getByRole("group", { name: "Joystick" }).boundingBox())!;

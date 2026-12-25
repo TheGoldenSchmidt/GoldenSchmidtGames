@@ -26,6 +26,7 @@ namespace GSG.Racing
             // Held sideways the text stands on the left and the card on the right; upright everything is stacked.
             var both = RaceUi.Box(null); both.name = "strecke"; sheet.Insert(0, both);
             var words = RaceUi.Box(both); foreach (var l in sheet.Query<Label>().ToList()) if (l.parent == sheet) words.Add(l);
+            var title = words.Q<Label>(className: "gsg-panel__title"); title.text = title.text.Replace("GoldenSchmidts ", "GoldenSchmidts\n");
             both.Add(rows); rows.style.flexDirection = FlexDirection.Column; rows.style.flexWrap = Wrap.NoWrap; rows.style.justifyContent = Justify.Center; rows.style.alignItems = Align.Stretch;
             panel.RegisterCallback<GeometryChangedEvent>(e =>
             {
@@ -33,15 +34,17 @@ namespace GSG.Racing
                 both.style.flexDirection = wide ? FlexDirection.Row : FlexDirection.Column; both.style.alignItems = wide ? Align.Center : Align.Stretch;
                 words.style.width = wide ? Length.Percent(37f) : Length.Percent(100f); rows.style.width = wide ? Length.Percent(63f) : Length.Percent(100f);
                 rows.style.paddingLeft = wide ? 16f : 0f; rows.style.marginTop = wide ? 0f : 8f;
-                // Low browser windows: a smaller map, no line above the title.
+                // Phones held sideways (about 317 units high): a smaller map, a smaller title without the line above.
                 bool low = wide && e.newRect.height < 385f; map.style.height = low ? 88f : 108f; words[0].Show(!low);
+                words[1].style.fontSize = low ? 22f : StyleKeyword.Null; words[2].style.fontSize = low ? 12.5f : StyleKeyword.Null;
+                foreach (var (chip, _, _) in chips) chip.style.height = low ? 40f : 44f;
             });
             var modes = new List<(string, System.Func<bool>, System.Action)> { ("Einzeln", () => !choice.Cup && choice.Versus == 0, () => choice.SetCup(false, choice.Races, RaceMemory.Luck())), ("Grand Prix", () => choice.Cup, () => choice.SetCup(true, choice.Races, RaceMemory.Luck())) };
             if (!choice.kart) modes.Insert(1, ("Versus", () => choice.Versus > 0, () => choice.SetVersus(2)));
             Chips(words, modes.ToArray()).style.marginTop = 8f;
             var sizes = new (string, System.Func<bool>, System.Action)[RaceChoice.SizeNames.Length];
             for (int i = 0; i < sizes.Length; i++) { int size = i - 1; sizes[i] = (RaceChoice.SizeNames[i], () => choice.Size == size, () => choice.Want(size, RaceMemory.Luck())); }
-            var lengths = Chips(words, sizes); lengths.style.marginTop = 6f; lengths.style.marginBottom = 8f;
+            var lengths = Chips(words, sizes); lengths.style.marginTop = 5f; lengths.style.marginBottom = 4f;
             var row = RaceUi.Box(rows); row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center;
             Round(row, "‹", 30f, () => Leaf(-1)).name = "strecke-zurueck";
             map = TrackMap.Create(row, -1f, 112f, () => choice.Ready && !busy && !choice.Cup ? choice.Current : null, () => choice.Random ? 50f : 0f).Glass(14f, 0f);
@@ -66,7 +69,7 @@ namespace GSG.Racing
             foreach (var (text, on, pick) in all)
             {
                 var chip = RaceUi.Box(row, -1f, 44f).Edge(Palette.Ink, 12f, 2f); chip.name = "wahl-" + text.ToLowerInvariant().Replace(' ', '-');
-                chip.style.flexGrow = 1f; chip.style.flexShrink = 1f; chip.style.flexBasis = 0f; chip.style.justifyContent = Justify.Center; chip.style.marginRight = --left == 0 ? 0f : 4f;
+                chip.style.flexGrow = text.Length > 8 ? 1.4f : 1f; chip.style.flexShrink = 1f; chip.style.flexBasis = 0f; chip.style.justifyContent = Justify.Center; chip.style.marginRight = --left == 0 ? 0f : 4f;
                 var label = RaceUi.Label(chip, text, all.Length > 2 ? 13f : 14f, Palette.Ink);
                 hud.Tap(chip, () => { if (busy || on()) return; Sfx.Play("click"); pick(); Build(); });
                 chips.Add((chip, label, on));

@@ -245,9 +245,9 @@ test("Super Schulterkampf mit Unity-Darstellung: quer gedreht, Unity-HUD steuert
   } finally { session.close(); }
 });
 
-// Golden Kombat in Unity, held sideways like Super Schulterkampf: the faction card, then stick, Angriff and Block
+// Golden Kombat in Unity, held sideways like Super Schulterkampf: the faction of the figure, then stick, Angriff and Block
 // from Unity's own HUD reach the room (a landscape point (x, y) lies at (390 − y, x) on the screen).
-test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert den Raum", async ({ page }, info) => {
+test("Golden Kombat mit Unity-Darstellung: Fraktion der Figur, Unity-HUD steuert den Raum", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(240000);
   const errors: string[] = [];
@@ -271,13 +271,8 @@ test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert d
     const move = (points: [number, number][]) => cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })) });
     const screen = (x: number, y: number): [number, number] => [390 - y, x];
     const tap = async (x: number, y: number) => { await touch("touchStart", [screen(x, y)]); await page.waitForTimeout(120); await touch("touchEnd", []); };
-    // Unity displays the cards during its countdown. The room is already in "select" then,
-    // but PickFaction only accepts input after the start signal. Wait for the match clock.
-    await expect.poll(async () => (await session.state()).partyGame!.mini!.match!.time, { timeout: 15000 }).toBeGreaterThan(300);
-    await expect.poll(async () => (await game()).phase, { timeout: 30000 }).toBe("select");
-    await tap(285, 195);
-    await expect.poll(async () => (await game()).players[session.ids[0]].faction, { timeout: 8000 }).toBe("garde");
-    // The other side picks by time; then VS, round call and the fight.
+    // Every figure belongs to a faction: no choice, then VS, round call and the fight.
+    expect((await game()).players[session.ids[0]].faction).toBe("garde");
     await expect.poll(async () => (await game()).phase, { timeout: 40000 }).toBe("fight");
     await touch("touchStart", [screen(150, 300)]);
     for (const dx of [15, 30, 45, 60]) await move([screen(150 + dx, 300)]);

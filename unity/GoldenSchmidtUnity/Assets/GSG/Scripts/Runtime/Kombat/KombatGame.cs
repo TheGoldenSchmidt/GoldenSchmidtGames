@@ -36,7 +36,7 @@ namespace GSG.Kombat
         protected override string GameName => "Golden Kombat";
         protected override string Kicker => "Unity-Test · Du gegen einen Bot";
         protected override int PlayerCount => 2;
-        protected override string Intro => "Eins gegen eins in der Goldschmiede. Goldene Garde, Schattenklan oder Flammenteufel: Viele Figuren gehören fest zu einer Fraktion, die übrigen wählen Garde oder Schattenklan. Gewinne zwei Runden und beende den Kampf mit der Fatality. Der Stick steuert die Richtung. Unter Kombos findest du die Angriffe deiner Fraktion.";
+        protected override string Intro => "Eins gegen eins in der Goldschmiede. Deine Figur kämpft für die Goldene Garde, den Schattenklan oder die Flammenteufel. Gewinne zwei Runden und beende den Kampf mit der Fatality. Der Stick steuert die Richtung. Unter Kombos findest du die Angriffe deiner Fraktion.";
         protected override string ResultText => "Zwei gewonnene Runden entscheiden. Nach fünf Runden zählen Runden, dann Gesundheit, dann Schaden.";
         /// <summary>Stick and buttons show from the first round on (the faction pick has its own cards).</summary>
         protected override bool ControlsVisible => sim != null && me >= 0 && (!Online || built) && sim.phase != "select" && sim.phase != "vs" && sim.phase != "fatality" && sim.phase != "end" && !sim.gone[me];

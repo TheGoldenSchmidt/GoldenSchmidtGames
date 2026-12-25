@@ -72,7 +72,7 @@ if (web) requireFile(join(out, "WebCheck/index.html"));
 else {
   const player = join(out, "Player");
   for (const file of [...linuxPlayer ? ["GSGConsole.x86_64", "UnityPlayer.so"] : ["GSGConsole.exe", "UnityPlayer.dll"],
-    "GSGConsole_Data/globalgamemanagers", ...[0, 1, 2, 3].map(level => "GSGConsole_Data/level" + level)])
+    "GSGConsole_Data/data.unity3d"]) // Scenes and assets in one packed file (LZ4, see GSGConsoleBuild).
     requireFile(join(player, file));
   for (const [source, file] of figures) {
     const copy = join(player, "GSGConsole_Data/StreamingAssets/Console", file);

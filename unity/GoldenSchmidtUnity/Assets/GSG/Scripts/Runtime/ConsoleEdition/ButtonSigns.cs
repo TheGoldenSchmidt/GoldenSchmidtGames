@@ -5,7 +5,7 @@ namespace GSG.ConsoleEdition
 {
     /// <summary>
     /// Draws a hint with its buttons (<see cref="Sign"/>): the four face buttons in their colours, shoulder buttons,
-    /// stick and directional pad, keys of the keyboard as caps. Vectors only, sharp on every screen.
+    /// stick and directional pad, arrows for directions on any device, keys of the keyboard as caps. Vectors only, sharp on every screen.
     /// </summary>
     public static class ButtonSigns
     {
@@ -34,7 +34,7 @@ namespace GSG.ConsoleEdition
         {
             int before = words.Length - words.TrimStart().Length, after = words.Length - words.TrimEnd().Length;
             if (before == words.Length) after = 0;
-            var label = Letters(row, words.Trim(), size, color);
+            var label = Letters(row, words.Trim(), size, color); label.style.whiteSpace = WhiteSpace.Pre;
             label.style.marginLeft = before * size * .3f; label.style.marginRight = after * size * .3f;
         }
 
@@ -121,6 +121,16 @@ namespace GSG.ConsoleEdition
             p.lineWidth = Mathf.Max(1f, R * .1f); p.strokeColor = Palette.WithAlpha(Palette.Paper, .7f);
             p.BeginPath(); p.Arc(c, R * .94f, 0f, 360f); p.Stroke();
             if (face == Sign.Stick) { Disc(0f, 0f, .58f, Palette.Paper); Disc(0f, 0f, .34f, Palette.Stone2); return; }
+            if (face is Sign.Sides or Sign.UpDown)
+            {
+                p.fillColor = Palette.Paper;
+                foreach (int way in new[] { -1, 1 })
+                {
+                    Vector2 At(float along, float across) => face == Sign.Sides ? P(along * way, across) : P(across, along * way);
+                    p.BeginPath(); p.MoveTo(At(.7f, 0f)); p.LineTo(At(.2f, .38f)); p.LineTo(At(.2f, -.38f)); p.ClosePath(); p.Fill();
+                }
+                return;
+            }
             p.lineWidth = Mathf.Max(1.6f, R * .2f);
             switch (face)
             {

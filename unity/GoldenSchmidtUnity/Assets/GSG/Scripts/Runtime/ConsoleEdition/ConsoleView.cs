@@ -171,7 +171,7 @@ namespace GSG.ConsoleEdition
                     Text(board, "GSG", 75, Gold, true);
                     Text(board, "Console Edition", 40, Paper, true).style.marginBottom = 12;
                     Button(board, "Spielen", 0); Button(board, "Optionen", 1); Button(board, "Beenden", 2);
-                    var cover = Box(home, 446, 446, Color.clear, 30);
+                    var cover = Box(home, 400, 400, Color.clear, 30);
                     cover.style.backgroundImage = island;
                     Outline(cover, Palette.WithAlpha(Gold, .8f), 2);
                     Foot(f.Device(0) < 0 ? KeyMap.Join(f) + " drücken" : Nav);
@@ -209,7 +209,7 @@ namespace GSG.ConsoleEdition
                     card = Panel($"Fraktion wählen   ·   {time} s", 848, 312);
                     Seats(card, true);
                     Text(card, "Nach Ablauf der Zeit entscheidet der Zufall.", 15, Paper);
-                    Foot($"Links / rechts wählen     ·     {Each(i => KeyMap.Label(f, i, Key.Cross))} bereit     ·     {KeyMap.Label(f, 0, Key.Options)} pausieren"); break;
+                    Foot($"{Sign.Sides} wählen     ·     {Each(i => KeyMap.Label(f, i, Key.Cross))} bereit     ·     {KeyMap.Label(f, 0, Key.Options)} pausieren"); break;
                 case Page.Pause:
                     var menu = f.PauseMenu;
                     card = Panel($"Pause   ·   {f.Label(f.Owner)}", 510, 78 + 59 * menu.Length);
@@ -356,7 +356,7 @@ namespace GSG.ConsoleEdition
             if (dial)
             {
                 Text(parts, "Gleiche Nummer, gleiche Strecke. So fahrt ihr auf dem Handy und hier dasselbe Rennen.", 17, Paper);
-                Text(parts, "Links / rechts Stelle wählen   ·   hoch / runter Ziffer ändern", 16, Gold).style.marginTop = 4;
+                Hint(parts, $"{Sign.Sides} Stelle wählen   ·   {Sign.UpDown} Ziffer ändern", 16, Gold).style.marginTop = 4;
             }
             else
             {
@@ -378,7 +378,7 @@ namespace GSG.ConsoleEdition
                 foreach (var (text, on) in all) { var chip = Box(group, 84, 28, on ? Gold : Palette.WithAlpha(Ink, .6f), 10); chip.style.marginRight = 4; Text(chip, text, 14, on ? Ink : Paper); }
             }
             Group(KeyMap.Label(flow, 0, Key.R1), new[] { ("Einzeln", !choice.Cup), ("Grand Prix", choice.Cup) });
-            Group("↑ ↓", RaceChoice.SizeNames.Select((n, i) => (n, choice.Size == i - 1)).ToArray());
+            Group(Sign.UpDown, RaceChoice.SizeNames.Select((n, i) => (n, choice.Size == i - 1)).ToArray());
         }
 
         /// <summary>The drawn Grand Prix: its tracks from left to right.</summary>
@@ -393,7 +393,7 @@ namespace GSG.ConsoleEdition
                 Text(stop, RaceChoice.SizeNames[(int)plan.Size(i) + 1] + (plan.Random(i) ? $"   ·   Nr. {plan.stops[i].number}" : ""), 14, Paper).style.marginTop = 4;
             }
             Text(card, plan.kart ? "Punkte je Rennen: 10, 7, 5, 3, 2 und 1. Wer am Ende die meisten hat, gewinnt den Pokal." : "Ein Versuch je Strecke. Jede Medaille bringt 1 bis 4 Punkte.", 17, Paper).style.marginTop = 10;
-            Foot($"{KeyMap.Label(flow, 0, Key.Cross)} starten     ·     links / rechts 3 oder 5 Rennen     ·     {KeyMap.Label(flow, 0, Key.Square)} neu auslosen     ·     {Back} zurück");
+            Foot($"{KeyMap.Label(flow, 0, Key.Cross)} starten     ·     {Sign.Sides} 3 oder 5 Rennen     ·     {KeyMap.Label(flow, 0, Key.Square)} neu auslosen     ·     {Back} zurück");
         }
 
         void Track(VisualElement parent, int index, int wide)
@@ -426,7 +426,7 @@ namespace GSG.ConsoleEdition
                 var row = Row(card, 540, 38);
                 Hint(row, label, 19, Gold); Text(row, action, 18, Paper);
             }
-            Foot((flow.Two ? "Links / rechts Platz wechseln     ·     " : "") + $"{Back} zurück");
+            Foot((flow.Two ? $"{Sign.Sides} Platz wechseln     ·     " : "") + $"{Back} zurück");
         }
 
         /// <summary>Versus: whose turn it is, with everybody's best time. The next person answers with the device they will drive with.</summary>
@@ -465,7 +465,7 @@ namespace GSG.ConsoleEdition
                     : "Sobald ein zweites Gerät angeschlossen ist, kannst du hier wechseln.",
                 Setting.Picture => "Geht auch mit F11 oder Alt + Eingabe.", Setting.Calm => "Ruhigere Kamera, weniger Effekte.",
                 Setting.Items => "Alle Items und was sie bewirken.", _ => "" }, 15, Paper).style.marginTop = 4;
-            Foot($"Hoch / runter wählen     ·     links / rechts ändern     ·     {Back} zurück");
+            Foot($"{Sign.UpDown} wählen     ·     {Sign.Sides} ändern     ·     {Back} zurück");
         }
 
         /// <summary>What each item of the kart race does.</summary>
@@ -538,7 +538,7 @@ namespace GSG.ConsoleEdition
 
         VisualElement Line(VisualElement parent, int width, string name, string input)
         {
-            var line = Row(parent, width, 20);
+            var line = Row(parent, width, 21);
             Hint(line, name, 14, Paper);
             Hint(line, input, 14, Gold);
             return line;
@@ -548,33 +548,35 @@ namespace GSG.ConsoleEdition
         {
             int side = flow.HelpSide;
             string faction = flow.Choice(side);
-            var card = Panel(flow.Label(side) + "   ·   " + KombatSim.FactionNames[faction], 852, 440);
-            var cols = Row(card, 796, 366);
-            var left = Box(cols, 316, 366, Color.clear);
-            var right = Box(cols, 440, 366, Color.clear);
-            left.style.justifyContent = right.style.justifyContent = Justify.FlexStart;
+            var card = Panel(flow.Label(side) + "   ·   " + KombatSim.FactionNames[faction], 926, 440);
+            var cols = Row(card, 882, 366);
+            var left = Box(cols, 276, 366, Color.clear);
+            var middle = Box(cols, 286, 366, Color.clear);
+            var right = Box(cols, 286, 366, Color.clear);
+            left.style.justifyContent = middle.style.justifyContent = right.style.justifyContent = Justify.FlexStart;
             string Name(Key key) => KeyMap.Label(flow, side, key);
-            Line(left, 316, KeyMap.Steering(flow, side), "Bewegen und Richtung");
-            foreach (var key in PadMap.Buttons) Line(left, 316, KeyMap.Label(flow, side, key.key, true), key.action);
-            foreach (var step in KombatSim.Steps) Line(left, 316, step.input.Replace(" ", " · "), step.name);
+            Line(left, 276, KeyMap.Steering(flow, side), "Bewegen und Richtung");
+            foreach (var key in PadMap.Buttons) Line(left, 276, KeyMap.Label(flow, side, key.key, true), key.action);
+            foreach (var step in KombatSim.Steps) Line(left, 276, step.input.Replace(" ", " · "), step.name);
             Text(left, "Vor = zum Gegner", 14, Gold).style.marginTop = 6;
             Text(left, "Fatality bei „FINISH IT!“", 21, Gold, true).style.marginTop = 10;
             string[] dirs = { "", "vor", "zurück", "runter", "hoch" };
             foreach (var fat in KombatSim.Fatalities[faction])
             {
-                Line(left, 316, fat.name, fat.range).style.marginTop = 4;
-                Line(left, 316, "", string.Join(" · ", fat.seq.Select(d => dirs[d])) + " + " + Name(fat.button == "a" ? Key.Square : Key.Triangle));
+                Line(left, 276, fat.name, fat.range).style.marginTop = 4;
+                Line(left, 276, "", string.Join(" · ", fat.seq.Select(d => dirs[d])) + " + " + Name(fat.button == "a" ? Key.Square : Key.Triangle));
             }
-            Text(right, "Kombos, Spezial und Ulti", 21, Gold, true).style.marginBottom = 4;
-            foreach (var move in KombatSim.DirectionalStrings[faction].Concat(KombatSim.Specials[faction]).Concat(KombatSim.Ultis[faction]))
-                Line(right, 440, move.name, Regex.Replace(move.input, @"\bA\b", Name(Key.Square)).Replace("Spezial", Name(Key.Triangle)).Replace("Ulti", Name(Key.R2)));
+            Text(middle, "Kombos", 21, Gold, true).style.marginBottom = 4;
+            Text(right, "Spezial und Ulti", 21, Gold, true).style.marginBottom = 4;
+            foreach (var (column, moves) in new[] { (middle, KombatSim.DirectionalStrings[faction]), (right, KombatSim.Specials[faction]), (right, KombatSim.Ultis[faction]) }) foreach (var move in moves)
+                Line(column, 286, move.name, Regex.Replace(move.input, @"\bA\b", Name(Key.Square)).Replace("Spezial", Name(Key.Triangle)).Replace("Ulti", Name(Key.R2)));
             for (int i = 0; i < KombatSim.MeterUses.Length; i++)
             {
                 var use = KombatSim.MeterUses[i];
-                var line = Line(right, 440, use.name, use.input.Replace("Block", Name(Key.R1)).Replace("Spezial", Name(Key.Triangle)).Replace("Ulti", Name(Key.R2)));
+                var line = Line(right, 286, use.name, use.input.Replace("Block", Name(Key.R1)).Replace("Spezial", Name(Key.Triangle)).Replace("Ulti", Name(Key.R2)));
                 if (i == 0) line.style.marginTop = 8;
             }
-            Foot($"Links / rechts Platz wechseln     ·     {Back} zurück");
+            Foot($"{Sign.Sides} Platz wechseln     ·     {Back} zurück");
         }
     }
 }

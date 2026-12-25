@@ -11,7 +11,7 @@ namespace GSG.ConsoleEdition
     public static class Sign
     {
         public const string Cross = "\uE001", Circle = "\uE002", Square = "\uE003", Triangle = "\uE004",
-            L1 = "\uE005", R1 = "\uE006", L2 = "\uE007", R2 = "\uE008", Options = "\uE009", Stick = "\uE00A", Pad = "\uE00B";
+            L1 = "\uE005", R1 = "\uE006", L2 = "\uE007", R2 = "\uE008", Options = "\uE009", Stick = "\uE00A", Pad = "\uE00B", Sides = "\uE00C", UpDown = "\uE00D";
         const char Open = '\uE010', Close = '\uE011';
         public static string Cap(string key) => Open + key + Close;
 

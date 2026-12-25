@@ -17,7 +17,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await page.getByRole("button", { name: /^Durak / }).click();
     await expect(page.getByRole("button", {name:"Durak starten",exact:true})).toBeDisabled();
     await selectEntryCharacter(page, "Wikinger Max", "Figur von Spieler 1");
-    await selectEntryCharacter(page, "Korvo", "Figur von Spieler 2");
+    await selectEntryCharacter(page, "Krösus", "Figur von Spieler 2");
     await page.getByRole("checkbox", { name: /Schummelmodus/ }).check();
     await expect(page.getByRole("button", { name: "Durak starten", exact: true })).toBeEnabled();
     await page.getByLabel("Name von Spieler 1").fill("Anna");
@@ -25,7 +25,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await page.getByRole("button",{name:"Spieler hinzufügen"}).click();
     await expect(page.getByRole("button",{name:"Durak starten"})).toBeDisabled();
     await page.getByRole("button",{name:"Spieler entfernen"}).click();
-    await expect(page.locator("summary").filter({hasText:"Figur von Spieler 2"})).toContainText("Korvo");
+    await expect(page.locator("summary").filter({hasText:"Figur von Spieler 2"})).toContainText("Krösus");
     await page.locator("summary").filter({hasText:"Figur von Spieler 1"}).click();
     const gallery = page.getByRole("group",{name:"Figur von Spieler 1",exact:true});
     await expect(gallery.getByRole("button",{name:"Wikinger Max",exact:true})).toHaveAttribute("aria-pressed","true");

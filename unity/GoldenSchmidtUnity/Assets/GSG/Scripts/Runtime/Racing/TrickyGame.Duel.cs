@@ -185,7 +185,7 @@ namespace GSG.Racing
         VisualElement tankBar, board; Label tankText;
         readonly List<(VisualElement row, VisualElement dot, Label name, Label time, VisualElement fuel)> lines = new();
 
-        /// <summary>The tank under the clock and everybody's best time at the top left.</summary>
+        /// <summary>The tank under the clock and everybody's best time on the left.</summary>
         void BuildDuelHud(VisualElement top, float k)
         {
             var tank = RaceUi.Box(top).Glass(9f * k, 1f).Pad(8f * k, 3f * k); tank.style.flexDirection = FlexDirection.Row; tank.style.alignItems = Align.Center; tank.style.marginTop = 3f;
@@ -194,7 +194,7 @@ namespace GSG.Racing
             tankBar = RaceUi.Box(frame); tankBar.style.height = Length.Percent(100f);
             tankText = RaceUi.Label(tank, "", 12f * k, Palette.Paper, false, TextAnchor.MiddleRight); tankText.style.width = 34f * k;
             board = RaceUi.Box(face).Glass(11f * k, 1f).Pad(4f * k, 4f * k);
-            if (OnTV) board.At(22f, 20f); else board.At(74f, 8f);
+            if (OnTV) board.At(22f, 20f); else board.At(12f, 62f); // On the phone under the three round buttons.
             for (int i = 0; i < seats.Count; i++)
             {
                 var row = RaceUi.Box(board, 158f * k, 17f * k); row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center; row.Edge(Color.clear, 6f * k, 0f).Pad(4f * k, 0f);

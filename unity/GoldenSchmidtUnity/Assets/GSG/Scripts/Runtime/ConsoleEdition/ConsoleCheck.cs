@@ -484,7 +484,9 @@ namespace GSG.ConsoleEdition
         {
             var sim = flow.Match;
             var fighter = sim.players[seat];
-            var def = Kombat.KombatSim.Fatalities[fighter.Faction][which];
+            var fatalities = Kombat.KombatSim.Fatalities[fighter.Faction];
+            which = System.Math.Min(which, fatalities.Length - 1); // the Flammenteufel have one
+            var def = fatalities[which];
             Time.captureDeltaTime = .05f;
             yield return Stick(pad, Vector2.zero, 18);
             yield return Shot(prefix + "-Finish");

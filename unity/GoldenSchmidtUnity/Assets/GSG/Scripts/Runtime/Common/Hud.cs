@@ -272,6 +272,7 @@ namespace GSG
         {
             var overlay = Add(overlayLayer, new VisualElement(), "gsg-overlay");
             if (clear) overlay.AddToClassList("gsg-overlay--clear");
+            if (buttons.Count > 4) overlay.AddToClassList("gsg-overlay--many");
             overlay.pickingMode = PickingMode.Position;
             var panel = Add(overlay, new VisualElement(), "gsg-panel");
             panel.pickingMode = PickingMode.Ignore;

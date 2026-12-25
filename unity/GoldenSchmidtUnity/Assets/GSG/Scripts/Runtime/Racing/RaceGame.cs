@@ -43,7 +43,7 @@ namespace GSG.Racing
             var buttons = new List<(string, Hud.Tone, System.Action)>();
             for (int n = 2; n <= TrickyDuel.MostPlayers; n++) { int people = n; buttons.Add(($"Zu {new[] { "zweit", "dritt", "viert" }[n - 2]}", Hud.Tone.Gold, () => { Choice.SetVersus(people); Rematch(); })); }
             buttons.Add(("Zurück", Hud.Tone.Stone, () => hud.Close(ask)));
-            ask = hud.Panel(null, "Versus", $"Ihr gebt das Handy weiter. Jeder Tank reicht für etwa {TrickyDuel.FuelLaps} Runden, Neustarts kosten nur die gefahrene Zeit. Es fährt immer die schlechteste Zeit, bis sie jemanden überholt oder ihr Tank leer ist. Die laufende Runde zählt dann noch.", buttons);
+            ask = hud.Panel(null, "Versus", $"Ihr gebt das Handy weiter. Ein Tank reicht für etwa {TrickyDuel.FuelLaps} Runden. Es fährt immer die schlechteste Zeit, bis sie jemanden überholt oder ihr Tank leer ist. Die laufende Runde zählt noch.", buttons);
         }
 
         /// <summary>The same track once more from the beginning, without the title card.</summary>
