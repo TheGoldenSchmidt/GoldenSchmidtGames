@@ -133,11 +133,9 @@ function item(key: string): Item {
   return { key, name: NAMES[key] ?? gameEntry(key).name, kind: "clip", special, versions: versionsOf(key) };
 }
 
-/** Takes the full meter like the ulti, but is a single blow that lets the opponent go. */
-const METEOR = "Mit voller Leiste und ↑";
 /** Ten themes, each with its items in small groups; the factions keep specials, ulti and fatality apart. */
 const ORDER: [id: string, name: string, groups: [name: string, keys: string[]][]][] = [
-  ["garde", "Garde", [["Spezialangriffe der Goldenen Garde", ["goldCoin", "goldBind", "goldShield", "goldCrown", "goldDive", "goldStatue"]], ["Ulti", ["sunAnvil"]], [METEOR, ["meteorHammer"]], ["Fatality", ["statueFinish", "paar:nail", "nailStrike", "nailVictim"]], ["Nicht im Spiel", ["goldFist"]]]],
+  ["garde", "Garde", [["Spezialangriffe der Goldenen Garde", ["goldCoin", "goldBind", "goldShield", "goldCrown", "goldDive", "goldStatue", "meteorHammer"]], ["Ulti", ["sunAnvil"]], ["Fatality", ["statueFinish", "paar:nail", "nailStrike", "nailVictim"]], ["Nicht im Spiel", ["goldFist"]]]],
   ["schatten", "Schatten", [["Spezialangriffe des Schattenklans", ["shadowBlade", "chainHook", "shadowStep", "portKick", "shadowSlide", "shadowGeyser"]], ["Ulti", ["thousandBlades"]], ["Fatality", ["shadowMaw"]], ["Nicht im Spiel", ["thousandShadows"]]]],
   ["schlaege", "Schläge", [["Fäuste", ["punch", "cross", "hook", "uppercut", "jabRun", "hammerFist"]], ["Aufladen", ["charge", "superPunch"]], ["Mit dem Körper", ["shoulder", "bodyCheck"]], ["Mit der Sonne", ["sunPulse", "sunQuake"]]]],
   ["tritte", "Tritte", [["Tritte am Boden", ["kickFront", "kickHigh", "roundhouseKick", "kickLow", "sweep"]]]],
@@ -151,7 +149,7 @@ const ORDER: [id: string, name: string, groups: [name: string, keys: string[]][]
 export const THEMES: Theme[] = ORDER.map(([id, name, groups]) => ({ id, name, groups: groups.map(([label, keys]) => ({ name: label, items: keys.map(item) })) }));
 
 /** What the Flammenteufel fight with; where the other themes have it too, it stands here. */
-const FLAMES: typeof ORDER[number] = ["flammen", "Flammen", [["Spezialangriffe der Flammenteufel", ["fireBall", "gasThrow", "gasCloud", "fireLeap", "sunPulse"]], ["Ulti", ["hellEmbrace"]], [METEOR, ["meteorHammer"]], ["Fatality", ["paar:fireKiss"]]]];
+const FLAMES: typeof ORDER[number] = ["flammen", "Flammen", [["Spezialangriffe der Flammenteufel", ["fireBall", "gasThrow", "gasCloud", "fireLeap", "sunPulse", "meteorHammer"]], ["Ulti", ["hellEmbrace"]], ["Fatality", ["paar:fireKiss"]]]];
 /** Her throw has its opponent with it, so it takes the place of the throw for two. */
 const THROWS: typeof ORDER[number] = ["wuerfe", "Würfe", [["Zu zweit", ["paar:throwOver", "throwPush"]], ["Einzeln", ["throwOver", "thrown", "thrownPush"]]]];
 /** The Hot Mili plays every clip on her own skeleton, first her own faction's; her own clips and sequences have their own names. One version each. */

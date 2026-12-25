@@ -93,15 +93,19 @@ Drei Arten stehen überall getrennt: in der Zugliste (`specials`, `ultis`, `FATA
 
 | Art | Wann | Abwehr |
 | --- | --- | --- |
-| **Spezialangriff** | jederzeit, je Fraktion sechs: neutral, vier Richtungen, in der Luft; mit einem Drittel der Leiste verstärkt | wie andere Angriffe |
-| **Ulti** | nur mit voller Leiste (Ausnahme: einmal das Comeback), länger als jeder andere Angriff | lässt sich blocken; sitzt der erste Schlag, gibt es kein Entkommen |
+| **Spezialangriff** | jederzeit, je Fraktion sieben: neutral, vier Richtungen, in der Luft neutral und mit ↓ (Schlag von oben); mit einem Drittel der Leiste verstärkt | wie andere Angriffe |
+| **Ulti** | nur mit voller Leiste, in jede Richtung dieselbe, länger als jeder andere Angriff | lässt sich blocken; sitzt der erste Schlag, gibt es kein Entkommen |
 | **Fatality** | nur als Sieger nach der entscheidenden Runde, bei „FINISH IT!“ | keine, der Kampf ist entschieden |
 
-Meteorhammer und Meteorschlag (↑ + Ulti) kosten ebenfalls die volle Leiste, sind aber ein einzelner Schlag, der den Gegner nicht festhält. Im Code heißt der Eröffnungsschlag weiter `…Super`, der Befehl `GK_CMD.super`.
+Richtungen gehören zu Angriff und Spezial, nicht zur Ulti. **Comeback:** Fällt die Energie zum ersten Mal unter 30 %, steigt die Leiste einmal pro Kampf um ein Drittel; die Ulti braucht trotzdem die volle Leiste.
+
+Die Schläge von oben (↓ + Spezial in der Luft) landen aus jeder Höhe gleich schnell und treffen Überkopf: Meteorhammer der Garde und Meteorschlag der Flammenteufel mit einem schweren Schlag, der Sichelmond des Schattenklans früher und leichter, danach brechen zu beiden Seiten Klingen aus dem Boden, die man tief blockt.
+
+Im Code heißt der Eröffnungsschlag weiter `…Super`, der Befehl `GK_CMD.super`.
 
 ### Ultis in Golden Kombat
 
-Die Ulti (volle Leiste oder einmal das Comeback) ist ein Vorstoß mit einem Eröffnungsschlag. Er lässt sich blocken, überspringen und mit dem Ausweichschritt vermeiden. **Sitzt er, gibt es kein Entkommen:** Der Gegner ist bis zum letzten Schlag gefangen, der Ausbrecher wirkt bis zum Ende der Kombo nicht, beide sind für alles andere unverwundbar und die Rundenzeit steht. Erst der letzte Schlag kann den K.o. bringen.
+Die Ulti (volle Leiste) ist ein Vorstoß mit einem Eröffnungsschlag. Er lässt sich blocken, überspringen und mit dem Ausweichschritt vermeiden. **Sitzt er, gibt es kein Entkommen:** Der Gegner ist bis zum letzten Schlag gefangen, der Ausbrecher wirkt bis zum Ende der Kombo nicht, beide sind für alles andere unverwundbar und die Rundenzeit steht. Erst der letzte Schlag kann den K.o. bringen.
 
 | Fraktion | Ulti | Ablauf | Schaden mit Eröffnung |
 | --- | --- | --- | ---: |

@@ -464,10 +464,11 @@ namespace GSG.Kombat
             {
                 float d = reach * (.26f + .70f * i / (n - 1f)), age = late - run * (d / reach) * .92f;
                 if (age <= 0f) continue;
-                float tall = (.30f + .34f * i / (n - 1f)) * (.92f + .16f * Rnd(s.seed, i, 1)), up = (Fx.Reduced ? 1f : Mathf.Min(1.12f, 1.2f * Out(age / .09f)) - .12f * Over(age, .09f, .16f)) * (1f - back);
+                float tall = (.42f + .38f * i / (n - 1f)) * (.92f + .16f * Rnd(s.seed, i, 1)), up = (Fx.Reduced ? 1f : Mathf.Min(1.12f, 1.2f * Out(age / .09f)) - .12f * Over(age, .09f, .16f)) * (1f - back);
                 float x = s.to.x + side * d;
-                // Half in the ground; the free tip hooks outwards.
-                var blade = Matrix4x4.TRS(new Vector3(x - side * tall * .15f, tall * (up - 1f) - .02f, -.05f + .16f * (Rnd(s.seed, i, 2) - .5f)), Quaternion.Euler(0f, side > 0 ? 0f : 180f, 0f) * Quaternion.AngleAxis(172f, Vector3.forward), new Vector3(tall / .215f, tall / .215f, 2.6f));
+                // More than half in the ground, so one horn stands out of it like a claw that leans outwards.
+                float r = tall * 1.08f, lean = 228f + 12f * (Rnd(s.seed, i, 3) - .5f);
+                var blade = Matrix4x4.TRS(new Vector3(x + side * r * .42f, tall * (up - 1f) - .02f, -.05f + .16f * (Rnd(s.seed, i, 2) - .5f)), Quaternion.Euler(0f, side > 0 ? 0f : 180f, 0f) * Quaternion.AngleAxis(lean, Vector3.forward), new Vector3(r / .215f, r / .215f, 2.6f));
                 steelParts.Add(crescent, blade); edgeParts.Add(crescentEdge, blade);
                 brush.Spot(new Vector3(x, tall * .45f, .25f), 1.5f * tall, 2.1f * tall, Violet, .6f * up, EffectBrush.Form.Light);
                 Smoke(s.seed + 5 + i + (side > 0 ? 10 : 0), age, new Vector3(x, .08f, 0f), i % 2 == 0 ? ShadowInk : ShadowMid, 5, .28f, .22f, .16f, .45f, 0f, .7f);

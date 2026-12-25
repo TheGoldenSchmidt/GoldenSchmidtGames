@@ -1390,7 +1390,7 @@ function MovePanel({ v2, faction, face, onClose }: { v2: boolean; faction: Facti
       <p>{v2 && "A = Angriff. "}Dein Gegner steht {face === 1 ? "rechts" : "links"} von dir. Wechselt ihr die Seiten, drehen sich die Pfeile mit. Tasten im Takt drücken.</p>
       <h4>Kombos</h4><ul>{list.strings.map(row)}</ul>
       <h4>Spezialangriffe</h4><p>Gehen jederzeit. Die Richtung wählt den Angriff, auch in der Luft.</p><ul>{[...list.specials, ...v2 ? [boost] : []].map(row)}</ul>
-      <h4>Ulti</h4><p>Nur mit voller Leiste, in jede Richtung dieselbe. Lässt sich blocken.</p><ul>{[...list.ultis, comeback].map(row)}</ul>
+      <h4>Ulti</h4><p>Nur mit voller Leiste, in jede Richtung dieselbe. Lässt sich blocken.</p><ul>{list.ultis.map(row)}</ul>
       <h4>Fatality</h4><p>Nur nach dem Sieg, bei FINISH IT!</p>
       <ul>{FATALITIES[faction].map(fat => <li key={fat.id}><b>{fat.name}</b><kbd>{fatalityArrows(fat, face).map((a, i) => <KeyArrow key={i} arrow={a} />)} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : `mit mindestens ${METERS[Math.ceil(fat.min)] ?? Math.ceil(fat.min)} Metern Abstand`}</span></li>)}</ul>
       <h4>Allgemein</h4>
@@ -1398,6 +1398,7 @@ function MovePanel({ v2, faction, face, onClose }: { v2: boolean; faction: Facti
         {v2 && STEP_LIST.map(row)}
         <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
         <li><b>Ausbrechen</b><kbd>Block tippen</kbd><span>während einer gegnerischen Kombo, kostet die halbe Leiste</span></li>
+        {row(comeback)}
         <li><b>Wurf</b><kbd>Wurf</kbd><span>packt aus der Nähe, auch durch den Block</span></li>
         <li><b>Wurf lösen</b><kbd>Wurf</kbd><span>sofort tippen, wenn du gepackt wirst</span></li>
       </ul>

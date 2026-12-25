@@ -399,7 +399,7 @@ test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern
   for (const part of [...await themes.all(), ...await page.getByRole("tab").all(), stage, page.getByRole("slider"), clips.first()]) await expect(part).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("pilot-themen.png") });
   // Every special attack of a faction stands together in its theme.
-  await expect(clips).toHaveText([/^Goldtaler/, /^Goldbann/, /^Goldschild/, /^Kronensturz/, /^Goldsturz/, /^Goldstatue/, /^Amboss der Sonne/, /^Meteorhammer/, /^Goldene Statue/, /^Nägel mit Köpfen/, /^Sieger/, /^Verlierer/, /^Goldene Faust/]);
+  await expect(clips).toHaveText([/^Goldtaler/, /^Goldbann/, /^Goldschild/, /^Kronensturz/, /^Goldsturz/, /^Goldstatue/, /^Meteorhammer/, /^Amboss der Sonne/, /^Goldene Statue/, /^Nägel mit Köpfen/, /^Sieger/, /^Verlierer/, /^Goldene Faust/]);
   await themes.filter({ hasText: "Schatten" }).tap();
   await expect(clips).toHaveText([/^Schattenklinge/, /^Schattenkette/, /^Schattenschritt/, /^Schattensprung/, /^Sichelrutsch/, /^Schattenfontäne/, /^Nacht der tausend Klingen/, /^Schattenschlund/, /^Tausend Schatten/]);
   // Looking into a theme does not change the stage; every animation is offered exactly once.
@@ -672,7 +672,7 @@ test("Kampf-Pilot: The Hot Mili mit den Flammen ihrer Fraktion, Gegnern, die dar
   await expect(themes).toHaveText(["Flammen", "Garde", "Schatten", "Schläge", "Tritte", "Luft", "Kombos", "Würfe", "Bewegung", "Abwehr", "Treffer"]);
   for (const theme of await themes.all()) await expect(theme).toBeInViewport({ ratio: 1 });
   await themes.first().tap();
-  await expect(clips).toHaveText([/^Feuerball/, /^Giftwolke, schnell/, /^Giftwolke/, /^Glutsprung/, /^Feuerring/, /^Umarmung der Hölle/, /^Meteorschlag/, /^Brennender Luftkuss/]);
+  await expect(clips).toHaveText([/^Feuerball/, /^Giftwolke, schnell/, /^Giftwolke/, /^Glutsprung/, /^Feuerring/, /^Meteorschlag/, /^Umarmung der Hölle/, /^Brennender Luftkuss/]);
   await page.screenshot({ path: info.outputPath("mili-flammen.png") });
 
   // Her own clips come with her fire; those that hit someone have an opponent who answers.
