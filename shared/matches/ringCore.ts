@@ -13,6 +13,8 @@ export interface Fighter {
   ringOuts: number; outAt?: number;
   /** After a hard hit the fighter slides without control until this time. */
   stunUntil: number;
+  /** Bumper Mayhem: start of the current chain of spin-outs (see `BUMPER.spinMax`). */
+  spinFrom?: number;
   /** Bumper Mayhem: giant car (bigger, heavier) until this time. */
   bigUntil?: number;
 }

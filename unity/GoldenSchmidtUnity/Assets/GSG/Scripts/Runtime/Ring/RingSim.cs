@@ -16,7 +16,7 @@ namespace GSG.Ring
         public float x, y, vx, vy, heading;
         public int lives, ringOuts, lastHitBy = -1;
         public bool alive = true, isOut;
-        public float respawnAt, shieldUntil, actionAt = -99999f, actionUntil, lastHitAt = -9999f, stunUntil, bigUntil, outAt = -1f;
+        public float respawnAt, shieldUntil, actionAt = -99999f, actionUntil, lastHitAt = -9999f, stunUntil, bigUntil, outAt = -1f, spinFrom = -1f;
     }
 
     public class RingItem { public int id; public string kind; public float x, y; }
@@ -335,7 +335,7 @@ namespace GSG.Ring
         // cap 11 → 14) and the rammer rebounds instead of stopping.
         public const float MinBounce = 2.6f, BounceGain = 0.6f, Rebound = 0.35f;
         public const float Body = 0.55f, AccelK = 7f, MaxSpeed = 4.4f, TurboSpeed = 8f, TurboMs = 800f, Turn = 4.2f, Grip = 0.25f, Drag = 0.985f, Coast = 0.92f,
-            Overspeed = 0.88f, Restitution = 0.95f, Kick = 1.3f, TurboKick = 1.75f, MaxKnock = 14f, HitterKeeps = 0.25f, StunBase = 220f, StunPer = 55f, StunMax = 700f,
+            Overspeed = 0.88f, Restitution = 0.95f, Kick = 1.3f, TurboKick = 1.75f, MaxKnock = 14f, HitterKeeps = 0.25f, StunBase = 220f, StunPer = 55f, StunMax = 700f, SpinMax = 1000f, Recover = 500f,
             Slide = 0.93f, SpinRate = 6f, Hard = 2.5f, Cooldown = 4000f, Orbit = 2.8f, PostRadius = 0.6f, Spin = 0.6f;
         public const float ItemFirst = 4000f, ItemMin = 6000f, ItemMax = 9000f, Pick = 0.35f, Spread = 0.62f, MegaMs = 6000f, MegaScale = 1.45f, MegaKick = 1.5f, MegaTake = 0.45f,
             OilMs = 8000f, OilRadius = 0.85f, OilArm = 900f, OilStun = 650f, WaveRadius = 2.8f, WaveKnock = 7.5f, WaveStun = 350f;
@@ -348,6 +348,13 @@ namespace GSG.Ring
         }
 
         public static bool Turbo(Fighter f, float now) => now < f.actionUntil;
+        /// <summary>Takes the control away, within the limit for a chain of hits (bumperMayhem.ts spinOut).</summary>
+        static void SpinOut(Fighter f, float now, float ms)
+        {
+            if (f.spinFrom < 0f || now - f.stunUntil >= Recover) f.spinFrom = now;
+            f.stunUntil = Mathf.Max(f.stunUntil, Mathf.Min(now + ms, f.spinFrom + SpinMax));
+        }
+
         public static bool Big(Fighter f, float now) => now < f.bigUntil;
         public override float BodyOf(Fighter f, float now) => Body * (Big(f, now) ? MegaScale : 1f);
 
@@ -403,7 +410,7 @@ namespace GSG.Ring
                         if (o == f || d > WaveRadius || s.time < o.shieldUntil) continue;
                         float nx = d > 1e-6f ? (o.x - f.x) / d : 1f, ny = d > 1e-6f ? (o.y - f.y) / d : 0f;
                         float k = WaveKnock * (Big(o, s.time) ? MegaTake : 1f) * (1f - d / WaveRadius * 0.4f);
-                        o.vx += nx * k; o.vy += ny * k; o.stunUntil = Mathf.Max(o.stunUntil, s.time + WaveStun); o.lastHitBy = f.seat; o.lastHitAt = s.time;
+                        o.vx += nx * k; o.vy += ny * k; SpinOut(o, s.time, WaveStun); o.lastHitBy = f.seat; o.lastHitAt = s.time;
                     }
                     s.Emit("wave", f.seat);
                 }
@@ -413,7 +420,7 @@ namespace GSG.Ring
                 {
                     if (s.time < o.armedAt || s.time < f.stunUntil || s.time < f.shieldUntil || RingSim.Dist(o.x, o.y, f.x, f.y) > OilRadius + BodyOf(f, s.time) * 0.3f) continue;
                     if (o.owner == f.seat) continue;
-                    f.stunUntil = s.time + OilStun; f.vx *= 1.1f; f.vy *= 1.1f;
+                    SpinOut(f, s.time, OilStun); f.vx *= 1.1f; f.vy *= 1.1f;
                     f.lastHitBy = o.owner; f.lastHitAt = s.time;
                     s.Emit("slip", f.seat, o.owner);
                 }
@@ -437,7 +444,7 @@ namespace GSG.Ring
             float kick = Mathf.Min(MaxKnock, closing * Kick * (Turbo(hitter, now) ? TurboKick : 1f) * mass);
             float ux = nx * sign, uy = ny * sign, along = victim.vx * ux + victim.vy * uy;
             if (along < kick) { victim.vx += ux * (kick - along); victim.vy += uy * (kick - along); }
-            if (!Big(victim, now)) victim.stunUntil = now + Mathf.Min(StunMax, StunBase + closing * StunPer);
+            if (!Big(victim, now)) SpinOut(victim, now, Mathf.Min(StunMax, StunBase + closing * StunPer));
             hitter.vx = hitter.vx * HitterKeeps - ux * closing * Rebound; hitter.vy = hitter.vy * HitterKeeps - uy * closing * Rebound;
             return victim;
         }

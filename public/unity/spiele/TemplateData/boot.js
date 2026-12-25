@@ -80,6 +80,23 @@
     });
     return 0;
   };
+  // At 120 Hz the engine draws on every second animation frame. Counting its ticks per drawn frame tells a
+  // deliberately low rate from a phone that cannot keep up; the ticks themselves run unchanged.
+  var nativeFrame = window.requestAnimationFrame, refresh = 1000 / 60, ticks = 0;
+  window.requestAnimationFrame = function (run) {
+    if (typeof run === "function" && run.name === "MainLoop_runner") ticks++;
+    return nativeFrame.call(window, run);
+  };
+  // Called by the engine before each frame it draws: the real frame intervals for the dynamic resolution.
+  // Frames of a deliberately lower rate (loading, idle: several refreshes per frame) do not count.
+  var drawTimes = [], lastDraw = 0;
+  config.preMainLoop = function () {
+    var now = performance.now(), perFrame = ticks;
+    ticks = 0;
+    if (perFrame > 1 && perFrame * refresh > 20) { drawTimes = []; lastDraw = 0; return; }
+    if (lastDraw && now - lastDraw <= 250) drawTimes.push(now - lastDraw);
+    lastDraw = now;
+  };
 
   var script = document.createElement("script");
   script.src = d.loader;
@@ -127,8 +144,10 @@
     else if (payload.type === "setup" || (payload.type === "visible" && payload.on === true)) park(false);
   });
 
-  // Dynamic resolution: the frame interval of the page (requestAnimationFrame) shows whether the
-  // phone keeps up. Median over 2 s above 24 ms (below ~42 fps) → one step lower, above 40 ms
+  // Dynamic resolution: the interval between the frames the engine draws shows whether the phone keeps
+  // up. The page's own animation frames would hide it on 120 Hz screens, where every second one belongs
+  // to nobody and stays short; they only serve as fallback and measure the refresh interval.
+  // Median over 2 s above 24 ms (below ~42 fps) → one step lower, above 40 ms
   // (below 25 fps) two steps; three good windows in a row (median below 18 ms) → one step higher,
   // unless that step already failed twice. The settled step is remembered for the next start.
   // Power saving (iOS low power mode) caps the screen at 30 frames per second: no step is faster then.
@@ -136,7 +155,7 @@
   // no slower than the lowest step, the sharper picture stays (`flat` = frame interval of the lowest step).
   // Only while visible and running; hitches over 250 ms (scene loads, tab switches) are skipped.
   var samples = [], windowStart = 0, last = 0, quietUntil = 0, good = 0, failures = {}, flat = 0, tried = false;
-  function resetSamples(quiet) { samples = []; windowStart = 0; last = 0; good = 0; quietUntil = performance.now() + quiet; }
+  function resetSamples(quiet) { samples = []; drawTimes = []; lastDraw = 0; windowStart = 0; last = 0; good = 0; quietUntil = performance.now() + quiet; }
   function setLevel(instance, next) {
     level = next;
     config.devicePixelRatio = levels[level];
@@ -155,15 +174,18 @@
       if (parked || document.visibilityState !== "visible" || now < quietUntil) { last = 0; return; }
       if (last) {
         var dt = now - last;
-        if (dt > 250) { samples = []; windowStart = now; }
+        if (dt > 250) { samples = []; drawTimes = []; windowStart = now; }
         else samples.push(dt);
       } else windowStart = now;
       last = now;
-      if (now - windowStart < 2000 || samples.length < 20) return;
-      var sorted = samples.slice().sort(function (a, b) { return a - b; });
+      if (now - windowStart < 2000 || samples.length < 20 || (drawTimes.length && drawTimes.length < 20)) return;
+      var byLength = function (a, b) { return a - b; };
+      // The shortest interval seen is the screen's own: under load the page's frames get longer as well.
+      refresh = Math.max(6, Math.min(refresh, samples.slice().sort(byLength)[Math.floor(samples.length / 10)]));
+      var sorted = (drawTimes.length ? drawTimes : samples).slice().sort(byLength);
       var median = sorted[sorted.length >> 1];
       var steady = sorted.filter(function (v) { return Math.abs(v - 1000 / 30) < 3; }).length >= sorted.length * 0.8;
-      samples = []; windowStart = now;
+      samples = []; drawTimes = []; windowStart = now;
       if (flat && median < 24) { flat = 0; tried = false; failures = {}; } // power saving is off again
       var slow = flat ? flat * 1.15 : 24;
       if (median > slow && level === levels.length - 1 && steady && !tried) {

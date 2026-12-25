@@ -271,4 +271,15 @@ for (const id of ["sumo", "bumpercars"] as const) {
   assert.ok(c.vx < 0, `Rammer prallt zurück (${c.vx.toFixed(2)})`);
   assert.ok(d.vx > 6, `harter Treffer schleudert weit (${d.vx.toFixed(2)})`);
 }
-console.log("Sumo Smash und Bumper Mayhem erfolgreich: Kein Knopf im Rutschen, Eingabepuffer, Stoß in Stickrichtung, Abprallen bei jeder Berührung, Rammer prallt zurück, Startplätze, Ring-Out mit Gutschrift und Verfall, Respawnschutz, gleichzeitige Ring-Outs, letzter Überlebender, Schrumpfen, 75-s-Entscheid, Sudden Death, Stoß mit Rückstoß, Abklingzeiten, Turbo-Rammwirkung, Wurfweite, Hindernisse, Aufgeben, Bots und Determinismus.");
+// Bumper: Trefferketten nehmen die Lenkung höchstens `spinMax` am Stück; danach schleudern Treffer weiter, erst nach `recover` mit Lenkung zählt die Kette neu.
+{
+  const s = make("bumpercars", 3); s.game.obstacles = []; s.game.nextItem = Infinity; step(s, 1000);
+  const { p0: a, p1: b, p2: far } = s.game.fighters, from = s.time; far.x = 0; far.y = 5;
+  const ram = () => { Object.assign(a, { x: -.5, y: 0, vx: 6, vy: 0, stunUntil: 0 }); Object.assign(b, { x: .5, y: 0, vx: 0, vy: 0 }); BUMPER_RULES.collide(a, b, s.time); };
+  let lost = 0;
+  for (let i = 0; i < 28; i++) { ram(); assert.ok(b.vx > 6, "Treffer schleudern auch am Ende der Kette"); if (s.time < b.stunUntil) lost += 50; s.time += 50; }
+  assert.equal(b.stunUntil, from + BUMPER.spinMax); assert.equal(lost, BUMPER.spinMax, "Höchstens eine Sekunde ohne Lenkung");
+  s.time = b.stunUntil + BUMPER.recover; ram();
+  assert.ok(b.stunUntil > s.time, "Danach zählt ein Treffer wieder voll");
+}
+console.log("Sumo Smash und Bumper Mayhem erfolgreich: Trefferketten begrenzt, Kein Knopf im Rutschen, Eingabepuffer, Stoß in Stickrichtung, Abprallen bei jeder Berührung, Rammer prallt zurück, Startplätze, Ring-Out mit Gutschrift und Verfall, Respawnschutz, gleichzeitige Ring-Outs, letzter Überlebender, Schrumpfen, 75-s-Entscheid, Sudden Death, Stoß mit Rückstoß, Abklingzeiten, Turbo-Rammwirkung, Wurfweite, Hindernisse, Aufgeben, Bots und Determinismus.");

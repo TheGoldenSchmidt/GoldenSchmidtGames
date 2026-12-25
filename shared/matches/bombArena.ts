@@ -14,11 +14,15 @@ export const BA = {
   suddenMax: 30000, suddenShrink: 8000, kickStepMs: 90,
   /** Corner assist: share of the stick's side component that still counts as a wish to turn. */
   assist: .3,
+  /** A clear flick to the side between two cells (main direction at least twice the other) still turns at the next cell this many ms later. */
+  turnBuffer: PRESS_BUFFER,
   /** A bomber hit after the start corners are walled up returns to an inner cell that stays open at least this many closing steps. */
   respawnAhead: 8
 } as const;
 export type BombPower = "range" | "bomb" | "speed" | "kick";
-export interface Bomber { id: string; cx: number; cy: number; tx: number; ty: number; progress: number; dir: number; lives: number; alive: boolean; invulnUntil: number; maxBombs: number; range: number; speed: number; kick: boolean; hitGroups: number[]; knockedAt?: number }
+export interface Bomber { id: string; cx: number; cy: number; tx: number; ty: number; progress: number; dir: number; lives: number; alive: boolean; invulnUntil: number; maxBombs: number; range: number; speed: number; kick: boolean; hitGroups: number[]; knockedAt?: number;
+  /** Last clear flick to the side while between two cells, and when (see `BA.turnBuffer`). */
+  turn?: number; turnAt?: number }
 export interface Bomb { id: number; x: number; y: number; owner: string; at: number; range: number; group?: number; passFor: string[]; slide?: { dx: number; dy: number; next: number } }
 export interface Flame { x: number; y: number; until: number; group: number; owner: string; center: boolean }
 export interface BombGame {
@@ -123,6 +127,7 @@ function hit(s: MatchState<BombGame>, b: Bomber, by: string | undefined) {
     const options = SPAWNS.filter(([x, y]) => at(g, x, y) === "0" && !taken(x, y));
     const [x, y] = options.length ? [...options].sort((a, c) => danger(c[0], c[1]) - danger(a[0], a[1]))[0] : innerPlace(g, b, taken);
     Object.assign(b, { cx: x, cy: y, tx: x, ty: y, progress: 0, invulnUntil: s.time + BA.invulnMs });
+    delete b.turn;
     emit(s, "hit", "Getroffen! Sicherer Neustart", [b.id]);
     return;
   }
@@ -167,6 +172,11 @@ function moveBomber(s: MatchState<BombGame>, p: MatchPlayer, b: Bomber, dt: numb
   // Bombs and other players block the way (you can be boxed in); a fresh own bomb can be left.
   const occupied = (x: number, y: number) => Object.values(g.bombers).some(o => o.id !== b.id && o.alive && ((o.cx === x && o.cy === y) || (o.tx === x && o.ty === y)));
   const free = (x: number, y: number) => at(g, x, y) === "0" && !g.bombs.some(o => o.x === x && o.y === y && !o.passFor.includes(b.id)) && !occupied(x, y);
+  const clear = Math.max(Math.abs(input.x), Math.abs(input.y)) >= 2 * Math.min(Math.abs(input.x), Math.abs(input.y));
+  if (!p.bot && wanted >= 0 && (b.tx !== b.cx || b.ty !== b.cy)) {
+    // The newest direction counts: turning back forgets the flick, the running direction keeps it.
+    if ((wanted + b.dir) % 2 === 1) { if (clear) { b.turn = wanted; b.turnAt = s.time; } } else if (wanted !== b.dir) delete b.turn;
+  }
   let budget = dt * 1000 / moveMs;
   for (let guard = 0; guard < 3 && budget > 1e-9; guard++) {
     const moving = b.tx !== b.cx || b.ty !== b.cy;
@@ -188,6 +198,10 @@ function moveBomber(s: MatchState<BombGame>, p: MatchPlayer, b: Bomber, dt: numb
       }
       continue;
     }
+    // Turn buffer: the thumb flicked to the side just before this cell and is already back or lifted.
+    const turn = b.turn !== undefined && s.time - (b.turnAt ?? -1e9) <= BA.turnBuffer && (wanted < 0 || wanted === b.dir) ? b.turn : -1;
+    delete b.turn;
+    if (turn >= 0 && free(b.cx + DIR4[turn][0], b.cy + DIR4[turn][1])) { b.dir = turn; b.tx = b.cx + DIR4[turn][0]; b.ty = b.cy + DIR4[turn][1]; continue; }
     if (wanted < 0) break;
     b.dir = wanted;
     const nx = b.cx + DIR4[wanted][0], ny = b.cy + DIR4[wanted][1];

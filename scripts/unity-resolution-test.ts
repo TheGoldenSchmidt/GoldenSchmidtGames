@@ -5,34 +5,52 @@ import vm from "node:vm";
 /**
  * Dynamic resolution of the Unity page (TemplateData/boot.js) on a virtual clock: a simulated phone
  * with vsync, a fixed CPU time and a GPU time per megapixel share, optionally capped to 30 frames per
- * second like iOS low power mode.
+ * second like iOS low power mode, optionally with a 120 Hz screen. The engine's main loop runs as in the
+ * build: ticks on animation frames, drawing on every second one at 120 Hz.
  */
 const SOURCE = "unity/GoldenSchmidtUnity/Assets/WebGLTemplates/GSG/TemplateData/boot.js", SHIPPED = "public/unity/spiele/TemplateData/boot.js";
 const code = readFileSync(SOURCE, "utf8");
 assert.equal(readFileSync(SHIPPED, "utf8"), code, "Ausgelieferte boot.js entspricht der Vorlage");
 
-async function phone(options: { gpu: number; capped: (t: number) => boolean; stored?: string }) {
+async function phone(options: { gpu: number; capped: (t: number) => boolean; stored?: string; hz?: number; every?: number }) {
   let now = 0, frames: ((t: number) => void)[] = [];
   const store = new Map<string, string>(options.stored ? [["gsg-unity-resolution", options.stored]] : []);
   const element = (): any => ({ dataset: {}, style: {}, classList: { add() {}, remove() {}, contains: () => false }, addEventListener() {}, appendChild() {}, querySelector: () => element() });
   const window: any = { devicePixelRatio: 3, WebGL2RenderingContext: class {}, location: { search: "", origin: "" }, addEventListener() {}, setTimeout: () => 0,
+    requestAnimationFrame: (f: (t: number) => void) => frames.push(f),
     localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) } };
   window.parent = window;
   let script: any;
   const document = { getElementById: element, createElement: element, addEventListener() {}, visibilityState: "visible", body: { appendChild: (s: any) => { script = s; } } };
   const module = { devicePixelRatio: 0 };
-  window.createUnityInstance = async () => ({ Module: module });
-  vm.runInNewContext(code, { window, document, console, performance: { now: () => now }, requestAnimationFrame: (f: (t: number) => void) => frames.push(f), setTimeout: () => 0, clearTimeout() {} });
+  // Like the engine's loop: every tick counts, every `every`-th one draws (`MainLoop_runner` is the build's name for it).
+  let free = 0, draws = 0, count = 0; const tickAt = (t: number) => options.capped(t) ? 1000 / 30 : 1000 / (options.hz ?? 60), every = options.every ?? (options.hz ?? 60) / 60;
+  window.createUnityInstance = async (_canvas: unknown, config: any) => {
+    function MainLoop_runner() {
+      if (++count % every === 0) {
+        config.preMainLoop(); draws++;
+        // A frame waits (to the next refresh) until the graphics chip has finished the one before.
+        const tick = tickAt(now);
+        if (free > now) now = Math.ceil(free / tick - 1e-6) * tick;
+        free = now + options.gpu * window.gsgResolution.ratio ** 2;
+      }
+      window.requestAnimationFrame(MainLoop_runner);
+    }
+    window.gsgResolution = { ratio: config.devicePixelRatio };
+    window.requestAnimationFrame(MainLoop_runner);
+    return { Module: module };
+  };
+  vm.runInNewContext(code, { window, document, console, performance: { now: () => now }, requestAnimationFrame: (f: (t: number) => void) => window.requestAnimationFrame(f), setTimeout: () => 0, clearTimeout() {} });
   script.onload(); await new Promise(done => setImmediate(done));
   const seen: number[] = [];
   return {
-    store, seen, ratio: () => window.gsgResolution.ratio as number,
+    store, seen, fps(ms: number) { const from = draws; this.run(ms); return (draws - from) / ms * 1000; }, ratio: () => window.gsgResolution.ratio as number,
     run(ms: number) {
       const end = now + ms;
       while (now < end) {
-        const work = options.gpu * window.gsgResolution.ratio ** 2, tick = options.capped(now) ? 1000 / 30 : 1000 / 60;
-        now += Math.max(1, Math.ceil(work / tick)) * tick;
-        const due = frames; frames = []; for (const f of due) f(now);
+        const tick = tickAt(now);
+        now = (Math.floor(now / tick + 1e-6) + 1) * tick;
+        const due = frames, at = now; frames = []; for (const f of due) f(at);
         if (seen.at(-1) !== window.gsgResolution.ratio) seen.push(window.gsgResolution.ratio);
       }
     }
@@ -56,4 +74,13 @@ assert.deepEqual(kept.seen, [1, 1.5], "Gemerkte Stufe ×1 löst sich ebenso");
 // Wirklich zu langsame Grafik (30 Bilder/s erst bei ×1): genau ein Versuch, dann wieder die schnellste Stufe.
 const weak = await phone({ gpu: 25, capped: () => false }); weak.run(180000);
 assert.equal(weak.ratio(), 1); assert.equal(weak.seen.filter((v, i) => i > 0 && v > weak.seen[i - 1]).length, 1);
-console.log("Unity-Auflösung erfolgreich: scharf auf schnellen Handys, passende Stufe bei langsamer Grafik, ×1,5 im Stromsparmodus, Rückkehr zu ×2 und nur ein Versuch auf schwachen Handys.");
+// Gewollt gebremste Engine (Laden, Leerlauf: ein Bild alle vier Takte) ist keine langsame Grafik.
+const idle = await phone({ gpu: 2, every: 4, capped: () => false }); idle.run(30000);
+assert.deepEqual(idle.seen, [2]);
+// 120-Hz-Bildschirm: Die Seite bekommt weiter kurze Bildabstände, gemessen wird deshalb, was die Engine zeichnet.
+const fast120 = await phone({ gpu: 2, hz: 120, capped: () => false }); fast120.run(20000);
+assert.deepEqual(fast120.seen, [2]); assert.ok(Math.abs(fast120.fps(5000) - 60) < 1, "120 Hz: flüssig bleibt scharf");
+const slow120 = await phone({ gpu: 6.5, hz: 120, capped: () => false }); slow120.run(120000);
+assert.ok(slow120.ratio() < 2, "120 Hz: zu langsame Grafik senkt die Auflösung");
+assert.ok(slow120.fps(5000) > 42, "120 Hz: danach wieder flüssig");
+console.log("Unity-Auflösung erfolgreich: scharf auf schnellen Handys, passende Stufe bei langsamer Grafik, ×1,5 im Stromsparmodus, Rückkehr zu ×2, nur ein Versuch auf schwachen Handys, auf 120 Hz nach den gezeichneten Bildern gemessen.");
