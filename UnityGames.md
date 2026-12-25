@@ -81,7 +81,7 @@ Erste Generation (klassische Arenen, Wippenwerk, Hook Wars, Chaos Run) wird nich
 | `Assets/GSG/Scripts/Editor` | `GSGSetup` (Materialien, Figuren-Prefabs, Szenen, Projekt-/WebGL-Einstellungen), `GSGPlaytest` (Mechanik-Prüfung im Play Mode) |
 | `Assets/GSG/Shaders` | `GSG/Toon` (optional Alphamaske `_Cutoff`, Seiten `_Cull`, Vertexfarbe `_VertexColor`; für geladene Figuren), `GSG/Outline`, `GSG/Glow` (Lava/Glibber), `GSG/Sky`, `GSG/Particle`, `GSG/Effect` (durchscheinende Formen von `EffectBrush`, ohne Textur) |
 | `Assets/GSG/Resources/GSG` | Materialien, Figuren-Prefabs, Schriften, HUD-Stylesheets (`Hud.uss`, `Roll.uss`), Panel-Einstellungen, `RollDemo.json` und `RollDemoGrinder.json` (vorbereitete Brettzustände für Editor und `?demo=1`, Grinder mit `&brett=grinder` bzw. `RollGame.DemoBoard = "grinder"`) |
-| `Assets/WebGLTemplates/GSG` | Startseite ohne Inline-Skript (CSP), Ladebalken, Pixeldichte ≤ 2 |
+| `Assets/WebGLTemplates/GSG` | Startseite ohne Inline-Skript (CSP), Ladebalken, Pixeldichte ≤ 1,5 |
 
 Menü **GSG → 1 Alles einrichten** (oder `GSGSetup.All()`) baut Materialien, Figuren, alle Szenen und die WebGL-Einstellungen reproduzierbar neu. Einzelschritte: Menü GSG 2–10 (4b = eigene Figuren aus `Models/<datei>.glb`, 9 = Startszene, 10 = Szenen der Match-Spiele aus `MatchScenes`).
 
@@ -179,11 +179,38 @@ Laufzeit (`TemplateData/boot.js`, Quelle im WebGL-Template, beim Bauen mitkopier
 
 - **Vorladen:** Kann das Spiel des Raums standardmäßig ein Unity-Minispiel bringen (festes Minispiel oder Ziehung, `lobbyCanBringUnity`), lädt schon die Raum-Lobby, sonst die Brettphase die vier Build-Dateien einmal pro Seite nacheinander mit niedriger Priorität in den Browser-Cache (`src/unityPrefetch.ts`; nicht mit Datensparmodus oder offline). Das erste Unity-Minispiel startet dann ohne Download in der Intro.
 - **Warmstart:** Liegt der Build im Cache, startet die Brettphase den Match-Rahmen verdeckt (`UnityMatchHost`). Meldet er sich bereit, ohne gezeigt zu werden, schickt `unityStage` sofort `idle`: Bildrate 4, nach 1,5 s geparkt (`window.gsgParked`). Die Intro wartet dann weder auf Download noch auf den Engine-Start. Das gilt auch für den neu geladenen Rahmen nach einem Kontextverlust. Kein Warmstart neben dem Unity-Brett von Roll It Up! und auf Handys mit `navigator.deviceMemory` < 4 GB (`canWarmUnity`); dort startet die Engine wie bisher in der Intro.
-- **Dynamische Auflösung:** Stufen ×2 (höchstens doppelte CSS-Auflösung) / 1,75 / 1,5 / 1,25 / 1. Start auf der zuletzt eingestellten Stufe des Geräts (`localStorage` `gsg-unity-resolution`, gleiche Herkunft wie die App), sonst ganz oben. Gemessen werden die Bilder, die Unity wirklich zeichnet (`preMainLoop`), nicht die Bildschirmtakte der Seite: Auf 120 Hz blieben diese auch bei ruckelndem Unity kurz. Gewollt gebremste Phasen (Laden, Leerlauf) zählen nicht. Liegt der Median der Bildabstände über 2 s über 24 ms (< ~42 Bilder/s), folgt die nächste Stufe, über 40 ms (< 25 Bilder/s) die übernächste. Nach dreimal 2 s unter 18 ms geht es eine Stufe hoch, außer diese Stufe war auf der Seite schon zweimal zu langsam. Im Stromsparmodus (iOS: höchstens 30 Bilder/s) hilft keine Stufe: Läuft auch ×1 mit gleichmäßigen 30 Bildern/s, geht es einmal zurück auf höchstens ×1,5 und bleibt dort, solange die Bildrate nicht sinkt. `scripts/unity-resolution-test.ts` prüft das mit nachgebildeten Handys (60 und 120 Hz). Aktueller Stand in `window.gsgResolution`, `?debug=1` protokolliert Wechsel.
+- **Dynamische Auflösung:** Stufen ×1,5 (1,5-fache CSS-Auflösung, wie die Web-Welten) / 1,25 / 1. Mehr zeichnet ein schnelles Handy zwar flüssig, wird dabei aber heiß ([Wärme](#wärme)). Start auf der zuletzt eingestellten Stufe des Geräts (`localStorage` `gsg-unity-resolution`, gleiche Herkunft wie die App), sonst ganz oben. Gemessen werden die Bilder, die Unity wirklich zeichnet (`preMainLoop`), nicht die Bildschirmtakte der Seite: Auf 120 Hz blieben diese auch bei ruckelndem Unity kurz. Gewollt gebremste Phasen (Laden, Leerlauf) zählen nicht. Liegt der Median der Bildabstände über 2 s über 24 ms (< ~42 Bilder/s), folgt die nächste Stufe, über 40 ms (< 25 Bilder/s) die übernächste. Nach dreimal 2 s unter 18 ms geht es eine Stufe hoch, außer diese Stufe war auf der Seite schon zweimal zu langsam. Im Stromsparmodus (iOS: höchstens 30 Bilder/s) hilft keine Stufe: Läuft auch ×1 mit gleichmäßigen 30 Bildern/s, geht es einmal zurück auf ×1,5 und bleibt dort, solange die Bildrate nicht sinkt. `scripts/unity-resolution-test.ts` prüft das mit nachgebildeten Handys (60 und 120 Hz). Aktueller Stand in `window.gsgResolution`, `?debug=1` protokolliert Wechsel.
 - **Bildtakt:** Unity zielt auf 60 Bilder/s. Auf Bildschirmen, deren Rate kein Vielfaches davon ist (90, 144 Hz), taktet die Engine sonst mit `setTimeout` und ruckelt gegen den Bildschirm. `boot.js` führt diese Takte über `requestAnimationFrame` aus: jede Bildschirmaktualisierung bis etwa 100 Hz, darüber jede zweite. 60 und 120 Hz sowie die gebremsten Takte beim Laden (30) und im Leerlauf (4) bleiben unverändert. `window.gsgPaced` zeigt, dass der Ausgleich greift.
 - **WebGL-Kontextverlust** (Speicherdruck, Rückkehr aus dem Hintergrund, vor allem iOS Safari): Unity stellt ihn nicht wieder her. `boot.js` meldet `{ type: "error", kind: "context" }` an die App und zeigt „Grafik unterbrochen“ mit „Neu laden“ (Testbereich, Roll It Up!-Brett). Im Raum wechselt das laufende Minispiel sofort zur Web-Darstellung samt App-Steuerung; der Match-Rahmen lädt verdeckt aus dem Browser-Cache neu (`unityStage`, höchstens zweimal pro Seite, danach bleibt das Handy bei Web) und meldet sich zur nächsten Runde wieder bereit.
 - **Schnappschüsse sofort weiterreichen:** Die App gibt jeden neuen Raumzustand direkt nach dem React-Commit an Unity (`MatchWorld.push`) statt erst im nächsten Animationsbild. Das spart bis zu ein Bild Verzögerung und hält die gemessene Ankunftsstreuung (und damit den Wiedergabepuffer) klein.
 - **Parken:** `idle` (Match-Rahmen zwischen den Runden) bzw. `visible` aus (Roll It Up!-Brett) pausiert nach 1,5 s die Hauptschleife (`pauseMainLoop`); `setup` bzw. `visible` an setzt sie fort, bevor Unity die Nachricht liest. Versteckte Builds rechnen und zeichnen so nichts mehr.
+
+### Wärme
+
+Ein Handy wird warm, solange es viel zeichnet, auch wenn das Spiel flüssig läuft. Anteile im Build vor der sparsameren Nachbearbeitung, gemessen mit Software-GPU, quer 844×390, während der Fahrt; es sind Richtwerte, die echte Wärme zeigt nur ein Handy:
+
+| Was wegfällt | Kart Adventure | Tricky Tracks |
+| --- | --- | --- |
+| Auflösung ×1,5 statt ×2 | −44 % Bildzeit | −35 % |
+| gesamte Nachbearbeitung | −54 % | −51 % |
+| Welt und Figuren | −37 % | −28 % |
+| Schattenkarte | im Messrauschen | im Messrauschen |
+
+- **Nicht die Größe der Welt:** Tricky Tracks zeichnet im Mittel 66.000 Dreiecke in der Welt, Sumo Smash 253.000. Die Nachbearbeitung (Bloom, Farbkorrektur, FXAA) füllt in allen vier gemessenen Spielen gleich viele Pixel, bei ×2 rund 5 Millionen je Bild.
+- **Kart Adventure** ist mit rund 350.000 Dreiecken und 276 Zeichenaufrufen das schwerste gemessene Spiel. Einen großen Teil davon machen die Figuren aus: Max samt Hornhelm (`max_hornhelm.glb`) hatte dort 32.976, mit Kontur doppelt gezeichnet; jetzt sind es 11.944.
+- **Stand jetzt** gegenüber diesem Build, bei ×1,5 (Median aus drei Fahrten; einzelne Bildzeiten streuen um bis zu 8 %):
+
+  | Je Bild | Kart Adventure | mit kleinem Fahrer | Tricky Tracks | mit kleinem Fahrer |
+  | --- | --- | --- | --- | --- |
+  | Bildzeit | −5 % | −13 % | −5 % | −8 % |
+  | Rechenzeit der Engine (CPU) | −4 % | −31 % | −2 % | −15 % |
+  | Dreiecke | −19 % | −75 % | ±0 | −37 % |
+  | gefüllte Vollbildpixel | −12 % | −12 % | −10 % | −10 % |
+
+  Nicht enthalten, weil die Software-GPU kein zweifaches MSAA kann: die Ersparnis durch das abgeschaltete MSAA.
+- **Nachbearbeitung:** `GSGSetup.Frame` setzt Bloom ab einem Viertel der Auflösung mit vier Stufen (vorher halbe Auflösung, sechs Stufen). Die Streuung 0,4 statt 0,6 gleicht aus, dass jede Stufe doppelt so breit wirkt; der Schein bleibt so eng wie vorher. Kanten glättet nur FXAA; MSAA ist aus, weil es auf Handys mit zweifachem MSAA zusätzlich lief.
+- **30 Bilder/s** in Titel, Pause und Wertung der lokalen Spiele (`AppLink.Rest`, ausgelöst durch `MatchGame.phase` bzw. `state` in Lava und Parcours). Im Raum bestimmt `MatchBridge` die Rate, in der Console Edition `ConsoleStart`.
+- **Kleiner Fahrer** (`SmallDriver`, ein Mesh ohne Skelett) zum Gegenmessen: Er ersetzt in den Rennspielen die Figuren aller Fahrzeuge. Admins und Entwickler wählen ihn unter „Lokal spielen → Rennspiele“ auf der Titelkarte (`?fahrer=wahl`, auf dem Gerät gemerkt); `?fahrer=klein` erzwingt ihn für Messungen. Er ist keine Figur der App und fährt nicht in Räumen.
 
 ## Prüfungen
 
@@ -254,7 +281,8 @@ dotnet .artifacts/unity-kombat-sim-test/bin/KombatSim.Tests/debug/KombatSim.Test
 ## Offen
 
 - TheGoldenSchmidt auf echten Handys mit einer und mit sechs Figuren prüfen. Dabei Gesicht, Goldarme, Umhang und Bewegungen auch bei niedriger Renderauflösung beurteilen.
-- Auf echten Handys Bildrate, Ladezeit, Akku/Wärme und Touch-Gefühl beurteilen, auch welche Stufe der dynamischen Auflösung sich einstellt; danach Schatten oder MSAA anpassen.
+- Auf echten Handys Bildrate, Ladezeit, Akku/Wärme und Touch-Gefühl beurteilen, auch welche Stufe der dynamischen Auflösung sich einstellt.
+- [Wärme](#wärme): auf echten Handys mit Figuren und mit kleinem Fahrer gegenmessen. Weitere Möglichkeiten: übrige Rennfiguren mit 41.000 bis 45.000 Dreiecken vereinfachen, Schattenkarte 1024 statt 2048, keine Kontur für entfernte Karts.
 - Rennspiele: Fahrgefühl am TV mit Gamepad und Bildrate auf verschiedenen Handys ([Etappe R2](docs/minigames/rennspiele-plan.md#etappen)).
 - Weitere Spiele auf die Darstellung im Raum umstellen (je Spiel: Schnappschuss in `UNITY_SNAPSHOTS`, `IOnlineMatch` in der Szene, Ansichten in `MINI_LOOKS`, Fall in `tests/browser/unity-match.spec.ts`). Offen: Tower Tumble (+ Survival; Box2D-Verhalten muss vorher in `physics2d.ts`).
 - Parcours-Probelevel: getimtes Festhalten, Lücken länger als Sprung + Hechten, Serpentinen-Glibberflut und Ventilatoren mit Anlauf nachziehen.

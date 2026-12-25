@@ -4,6 +4,7 @@ import { sightPolygon, TV } from "../../shared/matches/tankView";
 import { followCamera, headingOf, takeCameraTurn, type ChaseLocal, type MatchWorld, type MatchWorldFrame } from "../matches/client";
 import { ChaseCamera, Debris, fittedFigure, fitTiltedCamera, Impact } from "./matchScene";
 import { PLAYER_COLORS, SceneKit, type Character } from "./sceneKit";
+import { pacedFrames } from "../pacedFrames";
 
 /**
  * Tank Trouble in 2.5D: sandy maze with walls exactly as thick as the rules,
@@ -104,7 +105,8 @@ export function createTankWorld(host: HTMLElement, read: () => MatchWorldFrame, 
   const impact = new Impact(world, kit);
   const debris = new Debris(world, 120, new T.MeshStandardMaterial({ roughness: .8 }));
   const tanks = new Map<string, TankView>(), powers = new Map<number, T.Group>();
-  let edges = "", lastSeq = 0, frame = 0, aspect = 0, lastFrame = performance.now(), camFresh = true, wasAlive = false;
+  const frames = pacedFrames();
+  let edges = "", lastSeq = 0, aspect = 0, lastFrame = performance.now(), camFresh = true, wasAlive = false;
 
   const rebuildWalls = (g: TankGame, time: number, reduced: boolean) => {
     const before = edges ? new Map(wallRects(JSON.parse(edges) as Pick<TankGame, "h" | "v">).map(r => [`${r.axis}${r.index}`, r])) : undefined;
@@ -283,9 +285,9 @@ export function createTankWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     kit.render();
     host.dataset.figures = JSON.stringify(Object.fromEntries([...tanks].map(([id, t]) => [id, t.driver.group.userData.characterId])));
     host.dataset.laser = laser.visible ? "on" : "off";
-    frame = requestAnimationFrame(animate);
+    frames.request(animate);
   };
-  frame = requestAnimationFrame(animate);
-  return { dispose: () => { cancelAnimationFrame(frame); box.dispose(); kit.dispose(); } };
+  frames.request(animate);
+  return { dispose: () => { frames.cancel(); box.dispose(); kit.dispose(); } };
 }
 

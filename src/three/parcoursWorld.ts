@@ -9,6 +9,7 @@ import { ChaseCamera, Debris, frameBox, Impact } from "./matchScene";
 import { sweeperYaw } from "./parcoursPose";
 import { riggedFigure, type CharacterKit, type RiggedFigure } from "./riggedFigure";
 import { PLAYER_COLORS, SceneKit } from "./sceneKit";
+import { pacedFrames } from "../pacedFrames";
 
 /**
  * Hindernis-Parcours in 3D: a candy-coloured gameshow studio at night. The
@@ -147,7 +148,8 @@ export function createParcoursWorld(host: HTMLElement, read: () => MatchWorldFra
   const arena = c.elimination ? { x0: Math.min(...c.boxes.map(b => b.x0)), x1: Math.max(...c.boxes.map(b => b.x1)), z0: Math.min(...c.boxes.map(b => b.z0)), z1: Math.max(...c.boxes.map(b => b.z1)) } : undefined;
   let arenaYaw = 0, arenaAspect = 0, arenaShot: { position: T.Vector3; target: T.Vector3 } | undefined;
   const up = new T.Vector3(0, 1, 0);
-  let shownId = "", frame = 0, last = performance.now(), lastSeq = 0, fresh = true, respawning = false, doorState = "", tileState = "";
+  const frames = pacedFrames();
+  let shownId = "", last = performance.now(), lastSeq = 0, fresh = true, respawning = false, doorState = "", tileState = "";
 
   const viewFor = (id: string, style: number, chosen: string | undefined, own: boolean): RacerView => {
     let v = views.get(id);
@@ -325,8 +327,8 @@ export function createParcoursWorld(host: HTMLElement, read: () => MatchWorldFra
     kit.render();
     if(c.practice)host.dataset.ready="true";
     host.dataset.figures = JSON.stringify(Object.fromEntries([...views].map(([id, v]) => [id, v.fig.group.userData.characterId])));
-    frame = requestAnimationFrame(animate);
+    frames.request(animate);
   };
-  frame = requestAnimationFrame(animate);
-  return { dispose: () => { cancelAnimationFrame(frame); for (const v of views.values()) v.fig.dispose(); unit.dispose(); kit.dispose(); } };
+  frames.request(animate);
+  return { dispose: () => { frames.cancel(); for (const v of views.values()) v.fig.dispose(); unit.dispose(); kit.dispose(); } };
 }

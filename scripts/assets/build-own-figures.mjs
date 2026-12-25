@@ -19,6 +19,7 @@ import * as T from "three";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { MeshoptSimplifier } from "three/examples/jsm/libs/meshopt_simplifier.module.js";
 
 globalThis.self = globalThis; globalThis.window = globalThis;
 // Embedded textures are not decoded here (the palette is copied as a file).
@@ -38,6 +39,10 @@ export const OWN_FIGURES = [
     clips: { Idle: "idle", Run: "run", Jump: "jump", Punch: "punch" },
     materials: { Max_Fabric_and_skin: "fabric", Max_Hardware: "hardware" },
     hips: "Hips",
+    // Unity draws the figure up to six times and once more for the contour: triangles are left out there
+    // while the surface moves by less than this (metres, figure 2 m tall; from .003 on the rim of the
+    // helmet gets spots). The app keeps them all.
+    unityError: .002,
     // Pieces of the jump (frames at 24 fps) for the games, whose physics lifts the figure:
     // push-off to the top, the top pose held in the air, touch-down to standing.
     pieces: { clip: "jump", fps: 24, jumpStart: [7, 16], air: [15, 17], land: [21, 27] },
@@ -242,16 +247,39 @@ async function build(figure) {
   return { scene, clips, triangles, vertices: g.attributes.position.count };
 }
 
+/**
+ * Leaves out triangles while the surface stays within `error` metres. The kept vertices are originals,
+ * so normals, palette colour, bone numbers and weights stay as they are; unused ones are dropped.
+ */
+function lighter(geometry, error) {
+  const count = geometry.attributes.position.count, position = Float32Array.from(geometry.attributes.position.array);
+  const [index] = MeshoptSimplifier.simplify(Uint32Array.from(geometry.index.array), position, 3, 0, error, ["ErrorAbsolute"]);
+  const place = new Int32Array(count).fill(-1), kept = [];
+  for (const i of index) if (place[i] < 0) { place[i] = kept.length; kept.push(i); }
+  const out = new T.BufferGeometry();
+  for (const [name, attr] of Object.entries(geometry.attributes)) {
+    const size = attr.itemSize, array = new attr.array.constructor(kept.length * size);
+    kept.forEach((from, to) => { for (let c = 0; c < size; c++) array[to * size + c] = attr.array[from * size + c]; });
+    out.setAttribute(name, new T.BufferAttribute(array, size, attr.normalized));
+  }
+  out.setIndex(new T.BufferAttribute(Uint16Array.from(index, i => place[i]), 1));
+  return out;
+}
+
+await MeshoptSimplifier.ready;
 mkdirSync(`${OUT}/tex`, { recursive: true });
 mkdirSync(`${UNITY}/tex`, { recursive: true });
 for (const figure of OWN_FIGURES) {
   const { scene, clips, triangles, vertices } = await build(figure);
   const exportGlb = () => new GLTFExporter().parseAsync(scene, { binary: true, animations: clips, onlyVisible: false });
   const glb = await exportGlb();
-  // Unity: one primitive with one material; the toon look ignores roughness and metal. The UVs
+  // Unity: fewer triangles, one primitive with one material; the toon look ignores roughness and metal. The UVs
   // count from the bottom of the palette (as the app loads it); glTFast expects glTF's top origin.
+  let light = triangles;
   scene.traverse(o => {
     if (!o.isSkinnedMesh) return;
+    if (figure.unityError) o.geometry = lighter(o.geometry, figure.unityError);
+    light = o.geometry.index.count / 3;
     const uv = o.geometry.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
     o.geometry.clearGroups(); o.material = new T.MeshStandardMaterial({ name: "palette" });
@@ -261,5 +289,5 @@ for (const figure of OWN_FIGURES) {
     writeFileSync(`${OUT}/${figure.file}.glb`, Buffer.from(glb)); copyFileSync(figure.palette, `${OUT}/tex/${figure.file}.png`);
     writeFileSync(`${UNITY}/${figure.file}.glb`, Buffer.from(unity)); copyFileSync(figure.palette, `${UNITY}/tex/${figure.file}.png`);
   }
-  console.log(`${figure.file}.glb ${(glb.byteLength / 1024).toFixed(0)} KB (Unity ${(unity.byteLength / 1024).toFixed(0)} KB), ${triangles} Dreiecke, ${vertices} Ecken, Clips: ${clips.map(c => `${c.name} ${c.duration.toFixed(2)} s`).join(", ")}`);
+  console.log(`${figure.file}.glb ${(glb.byteLength / 1024).toFixed(0)} KB (Unity ${(unity.byteLength / 1024).toFixed(0)} KB, ${light} Dreiecke), ${triangles} Dreiecke, ${vertices} Ecken, Clips: ${clips.map(c => `${c.name} ${c.duration.toFixed(2)} s`).join(", ")}`);
 }

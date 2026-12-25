@@ -389,7 +389,7 @@ export default function App() {
       {view === "practice-world" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Proberaum wird geladen …</p>}><PracticeWorldScreen characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "fight-training" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Kampftraining wird geladen …</p>}><FightTrainingScreen playerId={profile.id} name={displayName(profile)} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "figure-gallery" && canDevelop(account?.role) && <Suspense fallback={<p className="iw-note" role="status">Figurengalerie wird geladen …</p>}><FigureGalleryScreen admin={account?.role==="admin"} onBack={()=>setView("home")}/></Suspense>}
-      {view === "unity" && (isReleasedUnityGame(unityGame) || canDevelop(account?.role)) && <Suspense fallback={<p role="status">Spiel wird geladen …</p>}><UnityGameScreen game={unityGame} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
+      {view === "unity" && (isReleasedUnityGame(unityGame) || canDevelop(account?.role)) && <Suspense fallback={<p role="status">Spiel wird geladen …</p>}><UnityGameScreen game={unityGame} characterId={profile.characterId} developer={canDevelop(account?.role)} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "local-setup" && (
         <LocalSetupScreen
           section={localSection}
