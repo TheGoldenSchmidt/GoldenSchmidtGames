@@ -257,12 +257,12 @@ const swing = (limb: Name, seed: number, o: { before?: number; after?: number; n
 const mow: Make = (stage, at, scene) => { const p = spotOf(at, "footR", scene.cast).setY(.05); return [...swing("footR", 211, { before: 5, after: 3, n: 110, size: .12, life: .4, burst: .7, along: V(0, .4, .8) })(stage, at, scene), puffs(stage, ring(scene.cast - F, V(0, .05, p.z * .3), { n: 26, speed: 1.7, size: .10, life: .36, r: .2, seed: 214 }), FLAME)]; };
 /** How long she can fall (s): the fire of the dive goes on that long. */
 export const DIVE_FIRE = .95;
-/** Sturzflug: a comet with the fist in front. */
-const comet: Make = (stage, at, { cast }) => {
-  const random = randomFrom(221), wob = (k: number) => (random() - .5) * 2 * k, point = (name: Name) => (t: number, out: T.Vector3) => at(name, t, out), fist = point("palmR"), body = point("hips"), list: Puff[] = [], back: Puff[] = [], from = Math.max(.03, cast - 3 * F);
-  for (let i = 0; i < 90; i++) { const t = from + (DIVE_FIRE - from) * i / 90; list.push({ t, life: .16 + .08 * random(), at: V(wob(.05), wob(.05), wob(.05)), v: V(wob(.4), 1.4 + random(), -1.2 - random()), size: .15 + .06 * random(), heat: 1.15, long: 1.5, grow: 1, on: fist }); }
-  for (let i = 0; i < 120; i++) { const t = from + (DIVE_FIRE - from) * i / 120; back.push({ t, life: .24 + .14 * random(), at: V(wob(.2), wob(.3), wob(.2)), v: V(wob(.4), 2.6 + 1.6 * random(), -2 - 1.2 * random()), size: .17 + .09 * random(), heat: .85, long: 2, grow: .9, on: body }); }
-  return [puffs(stage, back, BEHIND), puffs(stage, list, FLAME), blaze(stage, EMBER, follow(at, "palmR", [[from, 0], [from + .08, 1.1], [DIVE_FIRE, 1.1], [DIVE_FIRE + .15, 0]]))];
+/** Sturzflug: a comet with the fist in front, until she lands. */
+const comet: Make = (stage, at, { cast, lands }) => {
+  const random = randomFrom(221), wob = (k: number) => (random() - .5) * 2 * k, point = (name: Name) => (t: number, out: T.Vector3) => at(name, t, out), fist = point("palmR"), body = point("hips"), list: Puff[] = [], back: Puff[] = [], from = Math.max(.03, cast - 3 * F), ends = lands ?? DIVE_FIRE;
+  for (let i = 0; i < 90; i++) { const t = from + (ends - from) * i / 90; list.push({ t, life: .16 + .08 * random(), at: V(wob(.05), wob(.05), wob(.05)), v: V(wob(.4), 1.4 + random(), -1.2 - random()), size: .15 + .06 * random(), heat: 1.15, long: 1.5, grow: 1, on: fist }); }
+  for (let i = 0; i < 120; i++) { const t = from + (ends - from) * i / 120; back.push({ t, life: .24 + .14 * random(), at: V(wob(.2), wob(.3), wob(.2)), v: V(wob(.4), 2.6 + 1.6 * random(), -2 - 1.2 * random()), size: .17 + .09 * random(), heat: .85, long: 2, grow: .9, on: body }); }
+  return [puffs(stage, back, BEHIND), puffs(stage, list, FLAME), blaze(stage, EMBER, follow(at, "palmR", [[from, 0], [from + .08, 1.1], [ends, 1.1], [ends + .15, 0]]))];
 };
 const SHARED_FIRE: Record<string, Make> = { kickHigh: swing("footL", 231, { before: 5 }), sweep: mow, airPunch: swing("palmR", 234, { size: .14, along: V(0, -.5, .8) }), jumpKick: swing("footR", 237, { size: .15, life: .32, along: V(0, -.5, .8) }), hammerFist: swing("palmR", 241, { before: 5, n: 90, size: .15, life: .34, burst: 1.5, wide: .8, along: V(0, -.3, .9) }), goldDive: comet, "fireLeap:out": vanish, "fireLeap:in": arrive };
 /** Clips with fire in a match, hers and the shared ones. */
@@ -284,4 +284,5 @@ export function createMiliEffects(parent: T.Object3D, steps: readonly MiliStep[]
 }
 /** Colours of the burning kiss, for fireKiss.ts. */
 export const KISS_LOOK = { ...FLAME, ramp: KISS };
-export { burst, course, ring, ease, glow };
+export { EMBER, HOT, burst, course, ease, follow, glow, read, ring, spotOf, trail };
+export type { Read };

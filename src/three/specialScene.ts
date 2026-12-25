@@ -26,8 +26,12 @@ export interface SpecialScene {
   hidden?: [number, number];
   /** The attacker lands at this time and goes back to its guard. */
   lands?: number;
-  /** What the attacker plays where the special has no clip of its own. */
+  /** What the attacker plays where the special borrows its clips from other moves. */
   act?: SceneClip[];
+  /** What it plays with the clip of its own that waits beside them (src/figures/combatPilot8.json). */
+  own?: SceneClip[];
+  /** The fire the games light on The Hot Mili's borrowed clip (miliEffects.ts) and when it strikes. */
+  fire?: { id: string; cast: number };
   /** The attacker faces back towards its start from this time on. */
   turned?: number;
   /** Moments for the marks of the timeline; default is the attacker's clip with its own marks. */
@@ -152,11 +156,20 @@ function answers(list: Seen[]): SceneClip[] {
 
 /** Phase of the blow in the clips the game borrows (CombatClips.json), of the throw and of the slide (KombatMotion.cs). */
 const CROSS = .294, HOOK = .353, PARRY = .286, THROW = [4 / 40, 11 / 40, 30 / 40], SLIDE = 13 / 25;
+/**
+ * The clips of their own that wait for approval, with their length in frames: the scene leads them through the moments of the
+ * rules, given as [time (s), frame] (scripts/combat-pilot8-test.ts holds both against the catalogues).
+ */
+export const OWN_FRAMES = { goldCoin: 19, goldShield: 23, goldCounter: 17, goldCrown: 20, shadowBlade: 16, shadowStep: 25, shadowSlide: 20, fireHook: 20, fireStar: 12 } as const;
+const led = (id: keyof typeof OWN_FRAMES, moments: [number, number][], blend = 0): SceneClip => ({ id, start: moments[0][0], blend, keys: moments.map(([t, frame]) => [t, frame / OWN_FRAMES[id]]) });
+/** Off the ground with the blow: the clip of its own holds its last pose until the landing. */
+const landing = (lands: number): SceneClip[] => [borrowed("land", lands, [[lands, .15], [lands + ms(GK.landMs), .69]], .03), idle(lands + ms(GK.landMs), .15)];
 const ms = (x: number) => x / 1000, borrowed = (id: string, start: number, keys: [number, number][], blend = .05): SceneClip => ({ id, start, blend, keys });
 /** Goldtaler and Schattenklinge: thrown out of the hand, they reach the opponent and are gone. */
-function thrown(act: "gTaler" | "sKlinge", name: string): SpecialScene {
+function thrown(act: "gTaler" | "sKlinge", name: string, own: "goldCoin" | "shadowBlade", leaves: number): SpecialScene {
   const at = 2.7, move = MOVES[act], cast = ms(move.shot.at), end = ms(move.ms), length = 1.25, run = play(act, at, length);
-  return { cast, hit: run.hit, end, length, from: -.55, to: at + .6, act: [idle(0, 0), borrowed("throw", 0, [[0, THROW[0]], [cast, THROW[1]], [end, THROW[2]]]), idle(end, .12)],
+  return { cast, hit: run.hit, end, length, from: -.85, to: at + .6, act: [idle(0, 0), borrowed("throw", 0, [[0, THROW[0]], [cast, THROW[1]], [end, THROW[2]]]), idle(end, .12)],
+    own: [led(own, [[0, 0], [cast, leaves], [end, OWN_FRAMES[own]]]), idle(end, .12)],
     marks: [{ t: cast, kind: "anticipation", label: `${name} verlässt die Hand` }, { t: run.hit, kind: "contact", label: "Treffer" }, { t: end, kind: "recovery", label: "Zug endet" }],
     foe: { at, way: run.foeWay, clips: answers(run.foe) } };
 }
@@ -165,21 +178,35 @@ function goldShield(): SpecialScene {
   const at = 1.35, length = 2.6, run = play("gSchild", at, length, "sFS", .2), hit = run.when(run.me, x => x.act === "gKonter")!, end = hit + ms(MOVES.gKonter.ms), down = run.when(run.foe, x => x.stun === "down")!;
   const from = ms(GK.parry[0]);
   return { cast: from, hit, end, length: 1.95, from: -.6, to: at + 2.3, top: [[hit, 2.2], [hit + .2, 3.1]], act: [idle(0, 0), borrowed("parry", 0, [[0, 0], [from, PARRY]]), borrowed("hook", hit, [[hit, HOOK], [end, 1]], .03), idle(end, .12)],
+    own: [led("goldShield", [[0, 0], [from, 2], [ms(MOVES.gSchild.ms), 23]]), led("goldCounter", [[hit, 2], [end, 17]], .03), idle(end, .12)],
     marks: [{ t: from, kind: "anticipation", label: "Schild steht" }, { t: hit, kind: "contact", label: "Abgefangen, Konter" }, { t: down, kind: "footDown", label: "Gegner fällt" }, { t: end, kind: "recovery", label: "Konter endet" }],
     foe: { at, way: run.foeWay, clips: answers(run.foe) } };
 }
-/** Kronensturz: up with the fist, the opponent flies higher and longer. */
-function goldCrown(): SpecialScene {
-  const at = .95, [from, to] = [MOVES.gSturz.hits[0].from, MOVES.gSturz.hits[0].to].map(ms), length = 1.75, run = play("gSturz", at, length), lift = ms(MOVES.gSturz.rise[0]), lands = run.when(run.me, x => x.act === "land")!, blow = (from + to) / 2;
-  return { cast: lift, hit: run.hit, end: to, length, way: run.way, lands, from: -.55, to: at + 2.2, top: [[lift, 2.3], [lift + .3, 4.6]],
-    act: [idle(0, 0), borrowed("uppercut", 0, [[0, 0], [blow, 8 / 20], [to, 10 / 20]]), { id: "ninjaAir", start: to, loop: true, blend: .12 }, borrowed("land", lands, [[lands, .15], [lands + ms(GK.landMs), .69]], .03), idle(lands + ms(GK.landMs), .15)],
-    marks: [{ t: lift, kind: "anticipation", label: "Absprung" }, { t: run.hit, kind: "contact", label: "Treffer" }, { t: to, kind: "recovery", label: "Krone zerbricht" }, { t: lands, kind: "footDown", label: "Landung" }],
+/** Kronensturz and Flammenhaken: up with the blow, the opponent flies higher and longer. */
+function riser(act: "gSturz" | "fHaken", own: "goldCrown" | "fireHook", over: string): SpecialScene {
+  const at = .95, [from, to] = [MOVES[act].hits[0].from, MOVES[act].hits[0].to].map(ms), length = 1.75, run = play(act, at, length), lift = ms(MOVES[act].rise[0]), lands = run.when(run.me, x => x.act === "land")!, blow = (from + to) / 2;
+  return { cast: lift, hit: run.hit, end: to, length, way: run.way, lands, from: -.55, to: at + 2.2, top: [[lift - .06, 2.5], [lift + .24, 4.7]],
+    act: [idle(0, 0), borrowed("uppercut", 0, [[0, 0], [blow, 8 / 20], [to, 10 / 20]]), { id: "ninjaAir", start: to, loop: true, blend: .12 }, ...landing(lands)],
+    // A frame of stretching after the rules' first contact; the rest runs at the clip's own speed.
+    own: [led(own, [[0, 0], [lift, 3], [run.hit + .035, 5], [run.hit + .035 + 15 / 30, 20]]), ...landing(lands)],
+    marks: [{ t: lift, kind: "anticipation", label: "Absprung" }, { t: run.hit, kind: "contact", label: "Treffer" }, { t: to, kind: "recovery", label: over }, { t: lands, kind: "footDown", label: "Landung" }],
+    foe: { at, way: run.foeWay, clips: answers(run.foe) } };
+}
+/** Flammenhaken: the same way up; today the fist takes the fire along. */
+const fireHook = (): SpecialScene => { const { from, to } = MOVES.fHaken.hits[0]; return { ...riser("fHaken", "fireHook", "Flammenrad verlischt"), fire: { id: "uppercut", cast: (from + to) / 2000 } }; };
+/** Sternschnuppe: from the top of a jump down on the opponent, who falls back. */
+function fireStar(): SpecialScene {
+  const high = 2.25, length = 1.45, falls = MOVES.fDive.dive, fell = (Math.sqrt(falls[1] ** 2 + 2 * GK.gravity * high) + falls[1]) / GK.gravity, at = falls[0] * fell + .5, run = play("fDive", at, length, undefined, 0, high), lands = run.when(run.me, x => x.y <= 0)!;
+  return { cast: 0, hit: run.hit, end: lands, lands, length, way: run.way, from: -.4, to: at + run.foeWay(length)[0] + .85, top: [[0, 4.5], [lands, 3.3], [lands + .3, 2.6]], fire: { id: "goldDive", cast: ms(MOVES.fDive.hits[0].from) },
+    act: [{ id: "goldDive", start: 0, blend: 0 }, idle(lands + .06, .22)], own: [led("fireStar", [[0, 0], [run.hit + .02, 4], [lands, 7]]), ...landing(lands)],
+    marks: [{ t: run.hit, kind: "contact", label: "Treffer" }, { t: lands, kind: "footDown", label: "Aufschlag" }],
     foe: { at, way: run.foeWay, clips: answers(run.foe) } };
 }
 /** Sichelrutsch: low along the floor through the opponent's legs. */
 function shadowSlide(): SpecialScene {
   const at = 2, [go, stop] = MOVES.sRutsch.step.map(ms), [from, to] = [MOVES.sRutsch.hits[0].from, MOVES.sRutsch.hits[0].to].map(ms), end = ms(MOVES.sRutsch.ms), length = 1.6, run = play("sRutsch", at, length);
   return { cast: go, hit: run.hit, end: stop, length, way: run.way, from: -.55, to: run.foeWay(length)[0] + at + .9, act: [idle(0, 0), borrowed("slideStart", 0, [[0, 0], [(from + to) / 2, SLIDE], [end, 1]]), idle(end, .14)],
+    own: [led("shadowSlide", [[0, 0], [run.hit, 4], [end, 20]]), idle(end, .14)],
     marks: [{ t: go, kind: "anticipation", label: "Rutscht los" }, { t: run.hit, kind: "contact", label: "Treffer" }, { t: end, kind: "recovery", label: "Zug endet" }],
     foe: { at, way: run.foeWay, clips: answers(run.foe) } };
 }
@@ -188,6 +215,7 @@ function shadowStep(): SpecialScene {
   const at = 1.6, [from, to] = [MOVES.sSchritt.hits[0].from, MOVES.sSchritt.hits[0].to].map(ms), end = ms(MOVES.sSchritt.ms), length = 1.55, run = play("sSchritt", at, length), blow = (from + to) / 2, start = .28;
   return { cast: AWAY, hit: run.hit, end, length, way: t => [run.way(t)[0], -sunk(t)], hidden: [AWAY, BACK], turned: run.when(run.me, x => x.face < 0), from: -.9, to: at + 1.75,
     act: [idle(0, 0), borrowed("cross", start, [[start, 0], [blow, CROSS], [end, 1]]), idle(end, .12)],
+    own: [led("shadowStep", [[0, 0], [AWAY, 6], [run.hit, 12], [end, 25]]), idle(end, .12)],
     marks: [{ t: AWAY, kind: "anticipation", label: "Im Schatten" }, { t: BACK, kind: "footDown", label: "Hinter dem Gegner" }, { t: run.hit, kind: "contact", label: "Treffer" }, { t: end, kind: "recovery", label: "Zug endet" }],
     foe: { at, way: run.foeWay, turned: run.turned, clips: answers(run.foe) } };
 }
@@ -272,9 +300,9 @@ function shadowMaw(): SpecialScene {
     foe: { ...plan.foe, clips: [{ id: "dizzy", start: 0, loop: true, blend: 0 }] } };
 }
 
-/** By clip of the stages 6 and 7 (src/figures/combatPilot6.json, combatPilot7.json), then what borrows its clips from other moves: six specials, the former supers, the ultis and two fatalities. */
+/** By clip of the stages 6 and 7 (src/figures/combatPilot6.json, combatPilot7.json), then what borrows its clips from other moves: eight specials whose own clips wait beside them (combatPilot8.json, combatPilot8Mili.json), the former supers, the ultis and two fatalities. */
 export const SPECIAL_SCENES = { goldBind: goldBind(), goldStatue: goldStatue(), goldDive: goldDive(), chainHook: chainHook(), shadowGeyser: shadowGeyser(), portKick: portKick(), dashStep: stepping(MOVES.gDash.step), backStep: stepping(MOVES.gEvade.step), shadowMoon: shadowMoon(),
-  goldCoin: thrown("gTaler", "Goldtaler"), goldShield: goldShield(), goldCrown: goldCrown(), shadowBlade: thrown("sKlinge", "Schattenklinge"), shadowSlide: shadowSlide(), shadowStep: shadowStep(),
+  goldCoin: thrown("gTaler", "Goldtaler", "goldCoin", 8), goldShield: goldShield(), goldCrown: riser("gSturz", "goldCrown", "Krone zerbricht"), shadowBlade: thrown("sKlinge", "Schattenklinge", "shadowBlade", 5), shadowSlide: shadowSlide(), shadowStep: shadowStep(), fireHook: fireHook(), fireStar: fireStar(),
   goldFist: goldFist(), thousandShadows: thousandShadows(),
   sunAnvil: ulti("gSuper", "gUlti", i => i ? `Hammerschlag ${i}` : "Auf den Amboss", [[0, 2.3], [400, 2.6], [860, 2.4], [2200, 2.4], [2750, 3.3], [3200, 3.3], [3500, 3.1]]),
   thousandBlades: ulti("sSuper", "sUlti", i => i < 5 ? `Schatten ${i + 1}` : "Klingen aus dem Boden", [[0, 2.3], [2000, 2.3], [2400, 4.9], [3040, 4.9], [3500, 3.1]]), hellEmbrace: ulti("fSuper", "fUlti", i => ["Klauen packen zu", "Zerquetscht", "Zu Boden geschlagen"][i], [[0, 2.3], [500, 2.75], [1600, 2.75], [1950, 3.3], [2240, 2.6], [3180, 2.6], [3320, 3.5], [3600, 4.2]]),

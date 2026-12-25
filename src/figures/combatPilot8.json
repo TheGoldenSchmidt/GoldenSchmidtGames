@@ -1,0 +1,330 @@
+{
+  "note": "Erzeugt von scripts/assets/build-combat-pilot.mjs --stage=8 aus combat-pilot8-poses.mjs; nicht von Hand ändern.",
+  "fps": 30,
+  "categories": [
+    "Goldene Garde",
+    "Schattenklan"
+  ],
+  "clips": [
+    {
+      "id": "goldCoin",
+      "name": "Goldtaler",
+      "category": "Goldene Garde",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 633,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot8-poses.mjs)",
+      "note": "Wie ein Diskus: weit ausgedreht, die Hüfte öffnet zuerst, der Arm schwingt flach um den Körper.",
+      "markers": {
+        "anticipation": {
+          "ms": 167,
+          "phase": 0.263
+        },
+        "contact": [
+          {
+            "ms": 267,
+            "phase": 0.421
+          }
+        ],
+        "follow": {
+          "ms": 333,
+          "phase": 0.526
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.684
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 433,
+          "phase": 0.684
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "goldShield",
+      "name": "Goldschild",
+      "category": "Goldene Garde",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 767,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot8-poses.mjs)",
+      "note": "Beide Handflächen drücken die Sonne aus der Brust; der ganze Körper steht breit dahinter.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 67,
+            "phase": 0.087
+          }
+        ],
+        "stable": {
+          "ms": 167,
+          "phase": 0.217
+        },
+        "recovery": {
+          "ms": 533,
+          "phase": 0.696
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 533,
+          "phase": 0.696
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "goldCounter",
+      "name": "Goldschild, Konter",
+      "category": "Goldene Garde",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 567,
+      "loop": false,
+      "start": "SCHILD",
+      "end": "GUARD",
+      "limb": "armL",
+      "source": "Eigene Posen (combat-pilot8-poses.mjs)",
+      "note": "Der gefangene Schlag geht durch die vordere Handfläche zurück. Das Spiel steigt beim Kontakt ein.",
+      "markers": {
+        "contact": [
+          {
+            "ms": 67,
+            "phase": 0.118
+          }
+        ],
+        "follow": {
+          "ms": 133,
+          "phase": 0.235
+        },
+        "recovery": {
+          "ms": 267,
+          "phase": 0.471
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 267,
+          "phase": 0.471
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "goldCrown",
+      "name": "Kronensturz",
+      "category": "Goldene Garde",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "CROWNFALL",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot8-poses.mjs)",
+      "note": "Aus der tiefsten Hocke hoch, einmal um den gestreckten Arm gedreht. Das Spiel hält das letzte Bild bis zur Landung.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.1
+        },
+        "pushOff": {
+          "ms": 100,
+          "phase": 0.15
+        },
+        "contact": [
+          {
+            "ms": 167,
+            "phase": 0.25
+          }
+        ],
+        "follow": {
+          "ms": 367,
+          "phase": 0.55
+        },
+        "recovery": {
+          "ms": 567,
+          "phase": 0.85
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 667,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "shadowBlade",
+      "name": "Schattenklinge",
+      "category": "Schattenklan",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 533,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot8-poses.mjs)",
+      "note": "Mit dem Handrücken voran von der anderen Hüfte gezogen; der Arm bleibt offen wie ein Flügel.",
+      "markers": {
+        "anticipation": {
+          "ms": 100,
+          "phase": 0.188
+        },
+        "contact": [
+          {
+            "ms": 167,
+            "phase": 0.313
+          }
+        ],
+        "follow": {
+          "ms": 267,
+          "phase": 0.5
+        },
+        "recovery": {
+          "ms": 333,
+          "phase": 0.625
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 333,
+          "phase": 0.625
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "shadowStep",
+      "name": "Schattenschritt",
+      "category": "Schattenklan",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 833,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "armR",
+      "source": "Eigene Posen (combat-pilot8-poses.mjs)",
+      "note": "Wirbelt sich in den eigenen Schatten, schießt dahinter aus der Hocke hoch und sticht mit der flachen Hand. Den Weg durch den Boden macht das Spiel.",
+      "markers": {
+        "vanish": {
+          "ms": 200,
+          "phase": 0.24
+        },
+        "anticipation": {
+          "ms": 300,
+          "phase": 0.36
+        },
+        "contact": [
+          {
+            "ms": 400,
+            "phase": 0.48
+          }
+        ],
+        "follow": {
+          "ms": 467,
+          "phase": 0.56
+        },
+        "recovery": {
+          "ms": 600,
+          "phase": 0.72
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 600,
+          "phase": 0.72
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "shadowSlide",
+      "name": "Sichelrutsch",
+      "category": "Schattenklan",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "GUARD",
+      "limb": "legL",
+      "source": "Eigene Posen (combat-pilot8-poses.mjs)",
+      "ground": true,
+      "note": "Flach auf einer Hand, das gestreckte vordere Bein voran; der Fuß öffnet sich und hakt wie eine Sichel ein.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.1
+        },
+        "contact": [
+          {
+            "ms": 133,
+            "phase": 0.2
+          }
+        ],
+        "follow": {
+          "ms": 300,
+          "phase": 0.45
+        },
+        "recovery": {
+          "ms": 433,
+          "phase": 0.65
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 533,
+          "phase": 0.8
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ],
+  "combos": [],
+  "support": [
+    "fightIdle",
+    "land"
+  ]
+}
