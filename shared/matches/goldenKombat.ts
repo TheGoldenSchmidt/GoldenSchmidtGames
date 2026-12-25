@@ -7,7 +7,7 @@ import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type
 
 /**
  * Golden Kombat – a one-on-one fighting game seen from the side. The faction decides normals,
- * strings, specials, the super and the fatality. Figures of `FIGURE_FACTION` belong to one for good;
+ * strings, specials, the ulti and the fatality. Figures of `FIGURE_FACTION` belong to one for good;
  * everybody else picks one of `FREE_FACTIONS` at the start. Best of three rounds (at most five with draws);
  * whoever takes the deciding round may finish the dizzy opponent with a fatality.
  *
