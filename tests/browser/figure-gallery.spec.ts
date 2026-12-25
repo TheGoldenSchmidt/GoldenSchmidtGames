@@ -499,11 +499,11 @@ test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit E
   await expect(stage).toHaveAttribute("data-effect", "Effekt shadowGeyser");
   await group("Daneben zeigen").getByRole("button", { name: "Nichts", exact: true }).tap();
 
-  // The Sichelmond waits for approval: it opens as the new version, with its effect and an opponent; the game's stand-in is the old one.
+  // The Sichelmond has two blows and its effect on every skeleton, the one of The Hot Mili included; the clip it borrowed before is the old one.
   await choose("Schatten", "Sichelmond");
-  for (const [name, id] of [["Wikinger Max", "rig_max"], ["MC Goldie", "rig_mc_goldie"]]) {
+  for (const [name, id] of [["The Hot Mili", "lab_mili"], ["Wikinger Max", "rig_max"], ["MC Goldie", "rig_mc_goldie"]]) {
     await figure(name);
-    await expect(stage).toHaveAttribute("data-figures", `${id}:neu:shadowMoon rig_malik:ziel`);
+    await expect(stage).toHaveAttribute("data-figures", `${id}:spiel:shadowMoon rig_malik:ziel`, { timeout: 30000 });
     await expect(stage).toHaveAttribute("data-effect", "Effekt shadowMoon");
     await expect(contacts).toHaveCount(2);
     await button("Pause").tap();
@@ -512,10 +512,10 @@ test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit E
     await at(20);
     await page.screenshot({ path: info.outputPath(`pilot-sichelmond-${id}.png`) });
   }
-  expect(packs).toEqual(expect.arrayContaining(["combat-pilot7.max.glb", "combat-pilot7.kit.glb"]));
+  expect(packs.filter(p => p.startsWith("combat-pilot7"))).toEqual([]);
   await tab("Fassung");
-  await expect(group("Fassung").getByRole("button")).toHaveText([/^Neu/, /^Vorher/]);
-  await expect(page.getByText("Die neue Fassung wartet auf Abnahme. Im Spiel läuft noch die bisherige.")).toBeVisible();
+  await expect(group("Fassung").getByRole("button")).toHaveText([/^Im Spiel/, /^Vorher/]);
+  await expect(page.getByText("wartet auf Abnahme")).toHaveCount(0);
   await group("Fassung").getByRole("button", { name: /^Vorher/ }).tap();
   await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:vorher:meteorHammer");
   expect(errors).toEqual([]);

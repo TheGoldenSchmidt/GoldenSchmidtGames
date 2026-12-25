@@ -409,6 +409,13 @@
       "ms": 333,
       "linkIn": 0,
       "linkOut": 0.8
+    },
+    {
+      "id": "shadowMoon",
+      "ms": 1033,
+      "peak": 0.387097,
+      "linkIn": 0,
+      "linkOut": 0.774194
     }
   ]
 }

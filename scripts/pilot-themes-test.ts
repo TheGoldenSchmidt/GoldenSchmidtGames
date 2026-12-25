@@ -24,7 +24,7 @@ import { codexFile, pilotFile } from "../src/three/combatPilot";
 import type { FigureId } from "../src/three/riggedFigure";
 import { MILI_SCENES } from "../src/three/miliScene";
 import { SPECIAL_SCENES } from "../src/three/specialScene";
-import { GAME as MADE } from "./assets/combat-pilot6-poses.mjs";
+import { GAME as MADE } from "./assets/combat-pilot7-poses.mjs";
 import { glb } from "./combat-pilot5-test";
 
 interface Catalog { clips: { id: string; ms: number }[]; combos?: { id: string }[]; pairs?: { id: string; attacker: string; victim: string }[] }
@@ -87,7 +87,7 @@ export async function checkPilotThemes() {
   // The games' clips as their generator lists them: same names, same data as shown under "Im Spiel".
   const waiting = items.filter(i => i.kind === "clip" && isWaiting(i.key)).map(i => i.key);
   assert.deepEqual(sorted(items.filter(i => i.kind === "clip").map(i => i.key)), sorted([...(MADE as { id: string }[]).map(e => e.id), ...waiting]));
-  assert.deepEqual(waiting, ["shadowMoon"], "Wartet auf Abnahme");
+  assert.deepEqual(waiting, [], "Wartet auf Abnahme");
 
   // Versions: first the one of the games (or the new one that waits, with its stand-in as the old one), never the same twice, the old one last; sequences and pairs only use known clips.
   for (const i of items) {

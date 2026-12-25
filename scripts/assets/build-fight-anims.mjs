@@ -1,7 +1,9 @@
 /** Unity combat packs. Use the same keys, markers and ground correction as the pilot.
  * Keep weapon and locomotion extras from the CC0 library. Never thin authored attacks.
  * Arms and legs that stand in the own body are moved out on the bodies that play the pack (solid-clips.ts).
- * Run from the repository root with npx tsx scripts/assets/build-fight-anims.mjs.
+ * Run from the repository root with npx tsx scripts/assets/build-fight-anims.mjs [--only=id,id]. With --only the packs
+ * keep every other clip as it lies there and get just these anew: approved clips stay as they were approved, even if
+ * the bodies they are cleared for (solidClips below) have changed since. CombatClips.json is always written in full.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
@@ -11,7 +13,7 @@ import { bakeCombat } from "./bake-combat.mjs";
 import { pathOf } from "./combat-pilot-timeline.mjs";
 import { PAIRS as SCENES } from "./combat-pilot4-poses.mjs";
 import { PAIRS } from "./combat-pilot5-poses.mjs";
-import { GAME } from "./combat-pilot6-poses.mjs";
+import { GAME } from "./combat-pilot7-poses.mjs";
 import { FIGHT_CLIPS, keepFrames, libraryClips, thinKeys } from "./fight-cc0.mjs";
 import { solidClips } from "./solid-clips.ts";
 import { chainOf, quaterniusClips } from "./max-animation-styles.mjs";
@@ -27,9 +29,12 @@ const OUT = "unity/GoldenSchmidtUnity/Assets/GSG/Models";
 /** anims.glb clips the fight plays; Max gets them transferred (his model has none of them). */
 const BASE_FOR_MAX = ["punch", "hit", "hitLight", "dash", "slideStart", "roll", "crouch", "climb", "cheer", "dance"];
 
+const only = process.argv.find(a => a.startsWith("--only="))?.slice(7).split(",").filter(Boolean);
 const load = path => { const b = readFileSync(path); return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ""); };
 
-async function write(file, scene, clips) {
+async function write(file, scene, made) {
+  const lies = only && (await load(`${OUT}/${file}`)).animations;
+  const clips = lies ? [...lies.map(c => made.find(m => m.name === c.name) ?? c), ...made.filter(m => !lies.some(c => c.name === m.name))] : made;
   const glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations: clips, onlyVisible: false });
   writeFileSync(`${OUT}/${file}`, Buffer.from(glb));
   console.log(`${file} ${(glb.byteLength / 1024).toFixed(0)} KB:`, clips.map(c => `${c.name} ${c.duration.toFixed(2)}s`).join(", "));
@@ -42,7 +47,7 @@ const fight = libraryClips(libraries);
 const bones = new T.Group();
 libraries[0].scene.traverse(o => { if (o.isBone && !o.parent?.isBone) bones.add(o.clone(true)); });
 
-// The approved clips of all stages: the older ones in the guard of stage 5, the reworked ones in their place, then stage 6.
+// The approved clips of all stages: the older ones in the guard of stage 5, the reworked ones in their place, then stages 6 and 7.
 const entries = GAME;
 const max = await load("public/models/max_hornhelm.glb"), kit = await load("public/models/anims.glb");
 const sources = [...kit.animations.filter(c => c.name === "idle" || BASE_FOR_MAX.includes(c.name)), ...fight];
@@ -53,7 +58,8 @@ for (const clip of transferred) if (!keepFrames(clip.name)) clip.tracks = clip.t
 // Preserve clip order for existing sub-assets and append new states once.
 const combine = (base, poses) => {
   const clips = new Map([...base, ...poses].map(c => [c.name, c]));
-  return [...clips.values()];
+  for (const id of only ?? []) if (!clips.has(id)) throw Error(`Kein Clip: ${id}`);
+  return [...clips.values()].filter(c => !only || only.includes(c.name));
 };
 const humans = await bakeCombat(kit.scene, true, entries, libraries[0].animations.find(c => c.name === "Punch_Cross"));
 const own = await bakeCombat(max.scene, false, entries);
