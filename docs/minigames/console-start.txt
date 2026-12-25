@@ -17,11 +17,11 @@ Beide Plätze wählen mit links/rechts eine Fraktion und bestätigen mit Kreuz. 
 
 Steuerkreuz / linker Stick   Bewegen, ducken und Angriffsrichtung
 Quadrat                     Angriff
-Dreieck                     Spezial
+Dreieck                     Spezial, in der Luft mit Stick runter: Schlag von oben
 Kreuz                       Springen
 Kreis                       Wurf
 R1                          Block halten oder in einer gegnerischen Kombo ausbrechen
-R2                          Ulti bei voller Leiste, Goldene Garde mit Stick hoch: Meteorhammer
+R2                          Ulti bei voller Leiste
 Zweimal kurz zum Gegner     Vorstoß; zweimal weg von ihm: Ausweichschritt
 Options                     Pause, Steuerung & Kombos, Neustart, Spielauswahl
 

@@ -82,7 +82,7 @@ Standardmäßig liegen Joystick oder Richtungstasten links (B1, B2) und der Daum
 | J | Befehl 1: Sprung/Doppelsprung | Befehl 6: Sprung neutral/vor/zurück |
 | D | Befehl 2: Block/Parade/Rolle/Luftausweichen je Richtung | `ha` + Befehl 4 (wie heute): Block halten hoch/tief; in Trefferstarre Ausbrecher |
 | X | Befehl 3: Aufheben/Werfen | Befehl 3 wie bisher, Griff gelingt nur in Reichweite |
-| Ulti | – | Befehl 2 (wie heute): nur bei voller Leiste oder für das Comeback aktiv |
+| Ulti | – | Befehl 2 (wie heute): nur bei voller Leiste aktiv |
 
 Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen im Raum sein. Deshalb bekommen neue Bedeutungen **neue** Werte, und die alten Golden-Kombat-Felder (`cb` = Tritt, Befehl 1 = Spezial) bleiben gültig, solange ältere Stände oder das Legacy-Layout möglich sind (F6 für Unity-Werte > 11).
 
@@ -530,7 +530,7 @@ Alle sechs Punkte sind entschieden; jeweils wurde die Empfehlung übernommen.
 | B11 | Spezialangriffe Golden Kombat in alle Richtungen (K11) | eigene Belegung nach Vorbild gängiger Kampfspiele / nur drei Richtungen | **entschieden:** neutral Geschoss, → Kombo-Eröffner (Goldbann bzw. Schattenkette), ← und ↓ wie bisher, ↑ Goldstatue bzw. Schattenfontäne, in der Luft Goldsturz bzw. Schattensprung; schräg zählt die nähere Hauptrichtung. Vorerst Ersatzclips, eigene Animationen offen |
 | B12 | Vorstoß und Ausweichen Golden Kombat (K11) | Doppeltipp zur Seite / eigene Taste / Block + Richtung wie in Super Schulterkampf | **entschieden:** Doppeltipp in Bewegungsrichtung, für Joystick und Richtungstasten. Super Schulterkampf behält Rolle und Luftausweichen auf Block + Richtung |
 | B13 | Verstärkte Spezialangriffe Golden Kombat (K11) | Block + Spezial für ein Drittel der Leiste / eigene Taste / nur bei voller Leiste | **entschieden:** Block halten und Spezial, alle zwölf Angriffe, ein Drittel der Leiste. Block kurz davor loszulassen genügt, damit ein Daumen reicht. Schaden und Preis im Spieltest prüfen |
-| B14 | Comeback Golden Kombat (K11) | einmal pro Kampf / einmal pro Runde / schwächer als die Ulti | **entschieden:** unter 30 % Energie einmal pro Kampf, gleiche Stärke wie die bezahlte Ulti. Ob das Kämpfe zu oft dreht, im Spieltest prüfen |
+| B14 | Comeback Golden Kombat (K11) | Ulti ohne volle Leiste / Schub in der Leiste | **entschieden:** Schub um ein Drittel der Leiste, einmal pro Kampf unter 30 % Energie. Eine Ulti ohne volle Leiste war zu stark |
 | B15 | Fassung der 17 Clips mit Codex-Variante (U2d) | Pilot / Codex-Variante, je Clip wählbar | Im Spiel ist die Codex-Variante ausgewählt, soweit [Stufe 5](kampfanimationen-pilot.md#stufe-5-haltung-schläge-und-würfe-des-spiels) den Clip nicht ersetzt (`GAME` in `combat-pilot5-poses.mjs`); eine Spielfreigabe ist nicht dokumentiert. Im Spieltest bestätigen, dazu im Kampf-Pilot unter **Fassung → Daneben zeigen** vergleichen; ein Wechsel einzelner Clips braucht einen neuen Unity-Build |
 
 ### 5.3 Später anhand von Spieltests
@@ -693,10 +693,10 @@ Alle Pfeile gelten aus Sicht des Kämpfers. **→** heißt zum Gegner, **←** v
 | Down | ↓Spezial | ↓S | gSturz | sSchritt | fSprung | Kronensturz bzw. Schattenschritt oder Glutsprung hinter den Gegner |
 | Back | ←Spezial | ←S | gSchild | sRutsch | fPuls | Goldschild, Sichelrutsch bzw. Sonnenpuls |
 | Up | ↑Spezial | ↑S | gStatue | sFontaene | fHaken | Goldstatue fängt Geschosse und hält fest bzw. Schattenfontäne unter dem Gegner nach Vorwarnung oder Flammenhaken nach oben |
-| Air | Luft Spezial | S | gDive | sPort | fDive | Goldsturz schräg nach unten bzw. Schattensprung über den Gegner; ersetzt den Sprungangriff |
+| Air | Luft Spezial | S →S ←S ↑S | gDive | sPort | fDive | Goldsturz schräg nach unten bzw. Schattensprung über den Gegner; ersetzt den Sprungangriff |
+| AirDown | Luft ↓Spezial | ↓S | gMeteor | sMond | fMeteor | Meteorhammer und Meteorschlag: ein schwerer Überkopfschlag 500 ms nach dem Druck; Sichelmond: nach 400 ms Überkopf, danach tiefe Klingen zu beiden Seiten |
 | Throw | Wurf | X | gThrow | sThrow | fThrow | Wurf durch Deckung, Garde nach hinten, Klan und Flammenteufel nach vorn |
-| Super | Ulti | Ulti | gSuper | sSuper | fSuper | Eröffnungsschlag, der die [Ulti](konzept.md#ultis-in-golden-kombat) der Fraktion auslöst; volle Leiste oder einmal das Comeback |
-| UpSuper | ↑Ulti | ↑Ulti | gMeteor | sSuper | fMeteor | Meteorhammer: Sprung, ein schwerer Überkopfschlag auf den Boden (28 Schaden, stehend geblockt 7) bzw. Meteorschlag (27); der Klan behält seine Ulti |
+| Super | Ulti | Ulti →Ulti ←Ulti ↓Ulti ↑Ulti | gSuper | sSuper | fSuper | Eröffnungsschlag, der die [Ulti](konzept.md#ultis-in-golden-kombat) der Fraktion auslöst; nur bei voller Leiste, in jede Richtung derselbe |
 | Dash | – | →→ | gDash | sDash | fDash | Zweimal tippen; ab 150 bzw. 120 ms in Angriff, Spezial, Wurf oder Block |
 | Evade | – | ←← | gEvade | sEvade | fEvade | Zweimal tippen; 150 bzw. 170 ms unverwundbar |
 
@@ -705,11 +705,11 @@ Alle Pfeile gelten aus Sicht des Kämpfers. **→** heißt zum Gegner, **←** v
 - **Richtungen.** Stickwerte aus dem Tastendruck speichern, Blickrichtung wie bisher bei der Auswertung anwenden. Für A gilt zuerst das Profil `duelDir` aus [input.ts](../../shared/matches/combat/input.ts). Beide Achsen bis einschließlich 0,5 bleiben neutral. Außerhalb davon trennt der vorhandene Winkeltest `platformHigh(x, -abs(y))` die vier Diagonalen ab (35–55°, Vorzeichen von x relativ zum Blick und y für oben/unten). Für S und die Abschlussfolge bleibt allein `duelDir` maßgeblich, bei Gleichstand die vertikale Achse. Bei A am Boden die bisherige Haltung von DS/DT erhalten, auch wenn ↑ statt ↓ den Haken wählt.
 - **Bewegung.** Gehen vor/zurück und Ducken mit y > 0,5 bleiben. Hoch allein löst keinen Sprung aus. J nur frei am Boden ohne Block, mit |x| > 0,3 in Stickrichtung, sonst senkrecht. Gedrückt halten löst nach der Landung keinen weiteren Sprung aus. In der Luft bleibt ein Angriff pro Sprung. J, S, X und Ulti starten dort keine weiteren Bewegungen. Landung und Aufstehen prüfen.
 - **Deckung.** D halten schützt stehend gegen hohe, mittlere und Überkopftreffer. ↓D schützt gegen mittlere und tiefe Treffer, Überkopfangriffe treffen. Hohe Schläge gehen über geduckte Figuren. D neu drücken in Treffer- oder Luftstarre während der Kampfphase löst ab 50 Punkten den Ausbrecher aus, auch in der Luft; nach einem Treffer der Ulti-Taste und in der Ulti nicht. Bei 49, in Blockstarre oder am Boden liegend kein Ausbruch. Halten allein wiederholt ihn nicht.
-- **Spezial (B11).** S wertet die vier Hauptrichtungen wie bisher mit `duelDir` aus; schräg zählt die nähere, bei genau 45° die senkrechte. Neutral wirft das Geschoss, → eröffnet eine Kombo (Goldbann: langsame Münze, 950 ms Starre ohne Rückstoß; Schattenkette: reicht 320 ms, zieht den Getroffenen auf 0,95 m heran). ↑ ruft die Goldstatue 1,1 m vor die Garde (1,2 s, fängt ein Geschoss, hält Hineinlaufende 900 ms fest) bzw. markiert 280 ms den Boden unter dem Gegner, bevor die Schattenfontäne hochschleudert; Springen, Blocken oder schnelles Vorgehen weicht aus. In der Luft ersetzt S den Sprungangriff: Goldsturz schräg nach unten, Schattensprung erscheint nach 150 ms über dem Gegner. Höchstens ein eigenes Geschoss; die Statue zählt dazu.
+- **Spezial (B11).** S wertet die vier Hauptrichtungen wie bisher mit `duelDir` aus; schräg zählt die nähere, bei genau 45° die senkrechte. Neutral wirft das Geschoss, → eröffnet eine Kombo (Goldbann: langsame Münze, 950 ms Starre ohne Rückstoß; Schattenkette: reicht 320 ms, zieht den Getroffenen auf 0,95 m heran). ↑ ruft die Goldstatue 1,1 m vor die Garde (1,2 s, fängt ein Geschoss, hält Hineinlaufende 900 ms fest) bzw. markiert 280 ms den Boden unter dem Gegner, bevor die Schattenfontäne hochschleudert; Springen, Blocken oder schnelles Vorgehen weicht aus. In der Luft ersetzt S den Sprungangriff: Goldsturz schräg nach unten, Schattensprung erscheint nach 150 ms über dem Gegner. ↓S in der Luft ist der Schlag von oben (`slam`): Er dreht sich zum Gegner, landet aus jeder Höhe gleich lange nach dem Druck und höchstens vor dem Gegner, nie hinter ihm. Höchstens ein eigenes Geschoss; die Statue zählt dazu.
 - **Verstärken (B13).** S mit gehaltenem oder höchstens `GK.boostGrace` = 200 ms vorher losgelassenem D verstärkt jeden Spezialangriff für 33 Punkte der Leiste (`GK.boostCost`); reicht sie nicht, kommt der gewöhnliche. Die Entscheidung fällt mit dem Druck, bezahlt wird beim Start. Dauer und Anlauf bleiben gleich, damit Clips und Kombos passen; die Werte stehen in `BOOST_MOVES` und `BOOST_SHOTS`. Verstärkter Goldtaler, Schattenklinge und Goldstatue räumen ein gewöhnliches Geschoss weg und bleiben, zwei verstärkte heben sich auf. Was die Leiste bezahlt, füllt sie nicht wieder auf (Treffer, Block, Konter). Nur neue Belegung.
-- **Comeback (B14).** Unter 30 Energie (`GK.comebackHp`) startet die Ulti einmal pro Kampf ohne volle Leiste, mit den gleichen Treffern. Eine volle Leiste zahlt zuerst, das Comeback bleibt dann erhalten; ein Fehlschlag verbraucht es. Das Ereignis `super` trägt den Text „Comeback“.
+- **Comeback (B14).** Fällt die Energie unter 30 (`GK.comebackHp`), steigt die Leiste einmal pro Kampf von selbst um 33 Punkte (`GK.comebackMeter`), höchstens bis voll. Die Ulti braucht danach weiterhin die volle Leiste. Das Ereignis heißt `comeback`; im Training kommt der Schub nach jedem Auffüllen der Energie erneut.
 - **Schritte (B12).** Das Gerät erkennt den [Doppeltipp](konzept.md#kampfsteuerung) und schickt den Befehl 7 mit der Richtung; die Regeln wenden ihn relativ zum Gegner an. Vorstoß → 320 ms (Klan 280), ab 150 (120) ms durch Angriff, Spezial, Wurf, Ulti, Sprung oder gehaltenen Block abbrechbar. Ausweichschritt ← 360 ms (320), davon 150 (170) ms unverwundbar, der Rest ist die Strafe für schlechtes Timing. Am Gegner hält der Vorstoß an, statt ihn zu schieben. Ein wartender Doppeltipp macht jeder späteren Taste Platz, damit Kombos und Ausbrecher nicht stocken. Im Finish ohne Wirkung, weil die Goldene Statue mit doppeltem → beginnt. Bots stoßen aus der Distanz vor, schließen mit Schlag oder Wurf an und weichen gelegentlich aus, statt zu blocken.
-- **Wurf und Ulti.** X in Griffweite hervorheben. Die Regeln entscheiden bei 110 ms über Abstand ≤ 1,3 m, Gegner am Boden, Höhenunterschied < 0,3 m, verwundbar und frei von Starre außer Blockstarre. Ein Fehlschlag bleibt möglich. Ein Treffer greift zuerst: Beide sind `GK.grabMs` = 300 ms unverwundbar, die Uhr des Werfers steht, dann landet der Wurf. Der Gegriffene (Starre `held`) löst mit X; beide gleiten in Blockstarre auseinander (`escape`, Klasse `break`). Greifen beide im selben Teilschritt, steckt der Gegriffene im eigenen Wurfanlauf oder wartet bei ihm schon X, lösen sie sich sofort. Bots lösen nach 150 ms Reaktionszeit etwa zwei von fünf Griffen und werfen aus der Nähe auch ohne gegnerische Deckung; der Trainingspartner „Greift an“ wirft jede dritte Eröffnung und löst nie. Ulti nur bei 100 Punkten (Ausnahme Comeback), verbraucht alle. Bei 99, leerer Leiste und gleichzeitig verfügbarer Wurfoption getrennt prüfen.
+- **Wurf und Ulti.** X in Griffweite hervorheben. Die Regeln entscheiden bei 110 ms über Abstand ≤ 1,3 m, Gegner am Boden, Höhenunterschied < 0,3 m, verwundbar und frei von Starre außer Blockstarre. Ein Fehlschlag bleibt möglich. Ein Treffer greift zuerst: Beide sind `GK.grabMs` = 300 ms unverwundbar, die Uhr des Werfers steht, dann landet der Wurf. Der Gegriffene (Starre `held`) löst mit X; beide gleiten in Blockstarre auseinander (`escape`, Klasse `break`). Greifen beide im selben Teilschritt, steckt der Gegriffene im eigenen Wurfanlauf oder wartet bei ihm schon X, lösen sie sich sofort. Bots lösen nach 150 ms Reaktionszeit etwa zwei von fünf Griffen und werfen aus der Nähe auch ohne gegnerische Deckung; der Trainingspartner „Greift an“ wirft jede dritte Eröffnung und löst nie. Ulti nur bei 100 Punkten, verbraucht alle. Bei 99, leerer Leiste und gleichzeitig verfügbarer Wurfoption getrennt prüfen.
 
 ### Verstärkte Spezialangriffe
 
@@ -723,18 +723,21 @@ Schaden des ersten Treffers ohne Skalierung, beim Goldschild der Konter. Die let
 | Kronensturz | gSturz | 12 → 17 | mehr Schaden, länger unverwundbar |
 | Goldstatue | gStatue | 4 → 8 | steht länger, übersteht Geschosse |
 | Goldsturz | gDive | 9 → 13 | mehr Schaden, schleudert hoch |
+| Meteorhammer | gMeteor | 13 → 18 | größer, mehr Schaden, kurz unverwundbar |
 | Schattenklinge | sKlinge | 6 → 9 | mehr Schaden, räumt Geschosse weg |
 | Schattenkette | sKette | 6 → 9 | mehr Reichweite, hält länger fest |
 | Sichelrutsch | sRutsch | 8 → 12 | mehr Schaden, schleudert hoch |
 | Schattenschritt | sSchritt | 9 → 13 | länger unverwundbar, schleudert hoch |
 | Schattenfontäne | sFontaene | 9 → 13 | breiter, bricht früher aus |
 | Schattensprung | sPort | 10 → 14 | mehr Schaden, schleudert hoch |
+| Sichelmond | sMond | 7 → 9 | Klingen reichen weiter, schleudern hoch |
 | Feuerball | fBall | 8 → 12 | mehr Schaden, räumt Geschosse weg |
 | Giftwolke | fGift | 4 → 6 | größer und schneller, benebelt länger |
 | Sonnenpuls | fPuls | 9 → 13 | größer, kurz unverwundbar |
 | Glutsprung | fSprung | 9 → 13 | länger unverwundbar, schleudert hoch |
 | Flammenhaken | fHaken | 11 → 16 | mehr Schaden, länger unverwundbar |
 | Sternschnuppe | fDive | 9 → 13 | mehr Schaden, schleudert hoch |
+| Meteorschlag | fMeteor | 12 → 17 | größer, mehr Schaden, kurz unverwundbar |
 
 ### Kombos und Eingabepuffer
 

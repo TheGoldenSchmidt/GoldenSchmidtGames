@@ -43,6 +43,8 @@ export interface CombatMove {
   rise?: { at: number; vy: number };
   /** Air special: dives from the start with `vx` along the facing and `vy` m/s. */
   dive?: { vx: number; vy: number };
+  /** Air special: strikes the ground `lands` ms after the start from any height, up to `vx` m/s towards the opponent, and goes on with its recovery. */
+  slam?: { vx: number; lands: number };
   /** Air special: appears above the opponent at this ms and drops. */
   port?: number;
   /** Dash: from this ms on any press or the held block ends the move early. */

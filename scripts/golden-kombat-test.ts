@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { advanceMatch, botMatchInput, createMatch, matchStandings, publicMatch, removeMatchPlayer, setMatchControl } from "../shared/matches/framework";
-import { FATALITIES, fatalityArrows, fatalityOf, figureFaction, GK, GK_CMD, goldenKombat, MOVES, type Faction, type KombatGame, type Kombatant } from "../shared/matches/goldenKombat";
+import { ACT, FATALITIES, fatalityArrows, fatalityOf, figureFaction, GK, GK_CMD, goldenKombat, MOVES, type Faction, type KombatGame, type Kombatant } from "../shared/matches/goldenKombat";
 import type { CharacterId } from "../shared/characters";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 import { isPlayableMini, miniPool, NEW_MATCH_IDS, PLAYABLE_MINI_IDS } from "../shared/minigameCatalog";
@@ -236,30 +236,41 @@ function place(s: KS, x0: number, x1: number) {
   send(u, "p0", {}, { cmd: GK_CMD.super }); run(u, 4600, hold(u));
   assert.equal(me(u).meter, 0);
   assert.equal(me(u, "p1").hp, GK.hp - 8 - 4 - 5 - 5 - 12, "die ganze Ulti");
-  // Meteorhammer (hoch + Super): springt heran, ein schwerer Überkopfschlag; stehend geblockt oder übersprungen.
-  const meteor = (distance: number, other: Partial<MatchInput> = {}, jumpAt = -1) => {
-    const m = fight("garde", "schatten");
-    place(m, 0, distance); put(m, "p0", { meter: GK.meterMax });
-    send(m, "p0", { y: -1, hb: true }, { cmd: GK_CMD.super });
-    const start = m.time; let top = 0, jumped = false;
-    run(m, 1600, () => {
-      if (!jumped && jumpAt >= 0 && m.time - start >= jumpAt) { jumped = true; send(m, "p1", {}, { cmd: GK_CMD.jump }); } else send(m, "p1", other);
-      send(m, "p0"); top = Math.max(top, me(m).y);
-      if (m.time - start === 700) assert.equal(me(m).act, "gMeteor");
+  // Die Ulti hat nur eine Variante, gleich welche Richtung gedrückt ist.
+  for (const [faction, act] of [["garde", "gSuper"], ["schatten", "sSuper"], ["flammen", "fSuper"]] as const) for (const [x, y] of [[0, 0], [0, -1], [0, 1], [1, 0], [-1, 0]]) {
+    const one = fight(faction, "garde");
+    place(one, -1.5, 1.5); put(one, "p0", { meter: GK.meterMax });
+    send(one, "p0", { x, y, hb: true }, { cmd: GK_CMD.super }); tick(one);
+    assert.equal(me(one).act, act, `${faction} ${x}/${y}`);
+  }
+  // Meteorhammer (in der Luft ↓ + Spezial): landet aus jeder Höhe nach einer halben Sekunde, ohne die Leiste zu brauchen.
+  const slam = (faction: Faction, distance: number, other: Partial<MatchInput> = {}, { at = 200, jumpAt = -1 } = {}) => {
+    const m = fight(faction, "garde");
+    place(m, 0, distance); send(m, "p0", {}, { cmd: GK_CMD.jump });
+    const act = ACT[faction].AirDown, start = m.time; let from = -1, landed = -1, jumped = false;
+    run(m, at + 1500, () => {
+      const t = m.time - start;
+      if (from < 0 && t >= at) { from = 0; send(m, "p0", { y: 1, hb: true }, { cmd: GK_CMD.specialV2 }); } else send(m, "p0");
+      if (!jumped && jumpAt >= 0 && t >= at + jumpAt) { jumped = true; send(m, "p1", {}, { cmd: GK_CMD.jump }); } else send(m, "p1", other);
+      const b = me(m); if (b.act === act) { if (!from) from = b.actAt; if (landed < 0 && b.ground) landed = m.time - from; }
     });
-    assert.ok(top > .8 && top < 1.2, `Sprunghöhe ${top}`); assert.equal(me(m).act, ""); assert.ok(me(m).ground); assert.ok(me(m).meter < 5);
+    assert.ok(from > 0, `${act} startet`); assert.ok(Math.abs(landed - MOVES[act as "gMeteor"].slam[1]) <= 50, `${act} aus ${at} ms: landet nach ${landed} ms`);
+    assert.equal(me(m).act, ""); assert.ok(me(m).ground);
     return m;
   };
-  assert.equal(me(meteor(2.4), "p1").hp, GK.hp - 28, "voller Treffer");
-  assert.equal(me(meteor(2.4, { ha: true }), "p1").hp, GK.hp - 7, "stehend geblockt");
-  assert.equal(me(meteor(2.4, { ha: true, y: 1 }), "p1").hp, GK.hp - 28, "geduckte Deckung hilft nicht");
-  assert.equal(me(meteor(2.4, {}, 550), "p1").hp, GK.hp, "übersprungen");
-  assert.equal(me(meteor(6), "p1").hp, GK.hp, "zu weit weg");
-  // Der Klan hat nur einen Super.
-  const twice = fight("schatten", "garde");
-  place(twice, -1.5, 1.5); put(twice, "p0", { meter: GK.meterMax });
-  send(twice, "p0", { y: -1, hb: true }, { cmd: GK_CMD.super }); tick(twice);
-  assert.equal(me(twice).act, "sSuper");
+  for (const at of [0, 100, 350, 500]) slam("garde", 6, {}, { at });
+  assert.equal(me(slam("garde", 2.2), "p1").hp, GK.hp - 13, "voller Treffer");
+  assert.equal(me(slam("garde", 2.2, { ha: true }), "p1").hp, GK.hp - 3, "stehend geblockt");
+  assert.equal(me(slam("garde", 2.2, { ha: true, y: 1 }), "p1").hp, GK.hp - 13, "geduckte Deckung hilft nicht");
+  assert.equal(me(slam("garde", 2.2, {}, { jumpAt: 300 }), "p1").hp, GK.hp, "übersprungen");
+  assert.equal(me(slam("garde", 6), "p1").hp, GK.hp, "zu weit weg");
+  assert.ok(me(slam("garde", 2.2)).meter > 0, "füllt die Leiste wie jeder Spezialangriff");
+  assert.equal(me(slam("flammen", 2.2), "p1").hp, GK.hp - 12, "Meteorschlag");
+  // Sichelmond: erst hoch, dann tief. Eine Deckung allein hält nur einen der beiden Schläge.
+  assert.equal(me(slam("schatten", 1.4), "p1").hp, GK.hp - 12, "beide Schläge");
+  assert.equal(me(slam("schatten", 1.4, { ha: true }), "p1").hp, GK.hp - 1 - 5, "stehend: die Klingen treffen");
+  assert.equal(me(slam("schatten", 1.4, { ha: true, y: 1 }), "p1").hp, GK.hp - 7 - 5, "geduckt: schon der Schlag von oben trifft");
+  assert.equal(me(slam("schatten", 2.6), "p1").hp, GK.hp - 5, "weiter weg reichen nur die Klingen");
   // Ausbrecher.
   const b = fight("schatten", "garde");
   place(b, -.6, .6); put(b, "p1", { meter: 60 });
@@ -458,7 +469,7 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
   assert.ok(fatalities >= 2, `Bots zeigen Fatalities (${fatalities})`);
   assert.ok(meteors >= 1, "Bots schlagen auch mit dem Meteorhammer zu");
   assert.ok(dashes >= 4 && evades >= 4, `Bots stoßen vor und weichen aus (${dashes}, ${evades})`);
-  assert.ok(boosts >= 4 && comebacks >= 4, `Bots verstärken Spezialangriffe und nutzen das Comeback (${boosts}, ${comebacks})`);
+  assert.ok(boosts >= 4 && comebacks >= 4, `Bots verstärken Spezialangriffe und bekommen den Schub des Comebacks (${boosts}, ${comebacks})`);
   assert.equal(winners.size, 2, "beide Fraktionen gewinnen");
   // Flammenteufel gegen beide anderen Fraktionen: Die Bots nutzen alle eigenen Züge, und das Kräfteverhältnis stimmt.
   const used = new Set<string>(), won = { flammen: 0, garde: 0, schatten: 0 };

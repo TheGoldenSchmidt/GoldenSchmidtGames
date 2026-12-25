@@ -140,8 +140,8 @@ namespace GSG.Kombat
 
         static string SpecialOfAct(string act) => act switch
         {
-            "gTaler" => "goldCoin", "gSchild" => "goldShield", "gKonter" => "goldCounter", "gSturz" => "goldRise", "gDive" => "goldDive",
-            "sKlinge" => "shadowBlade", "sKette" => "chainHook", "sRutsch" => "shadowSlide", "sSchritt" => "shadowStep", "sPort" => "portKick",
+            "gTaler" => "goldCoin", "gSchild" => "goldShield", "gKonter" => "goldCounter", "gSturz" => "goldRise", "gDive" => "goldDive", "gMeteor" => "goldMeteor",
+            "sKlinge" => "shadowBlade", "sKette" => "chainHook", "sRutsch" => "shadowSlide", "sSchritt" => "shadowStep", "sPort" => "portKick", "sMond" => "shadowMoon",
             "fBall" => "fireBall", "fGift" => "gasThrow", "fSprung" => "fireLeap", "fPuls" => "firePulse", "fHaken" => "fireWheel", "fDive" => "fireDive", "fMeteor" => "fireMeteor", "fThrow" => "fireThrow",
             _ => KombatSim.IsStep(act) ? "step" : null
         };
@@ -156,7 +156,7 @@ namespace GSG.Kombat
         /// <summary>A shot of the rules, which ends and hits on its own; the others are moves of the body.</summary>
         static bool IsShot(string id) => id is "goldCoin" or "goldBind" or "goldStatue" or "shadowBlade" or "chainHook" or "shadowGeyser" or "fireBall" or "gasThrow";
         /// <summary>A blow of the body that gets light of its own where it hits.</summary>
-        static bool Bursts(string act) => act is "gSturz" or "gDive" or "gKonter" or "sRutsch" or "sSchritt" or "sPort" or "fSprung" or "fHaken" or "fDive" or "fSuper";
+        static bool Bursts(string act) => act is "gSturz" or "gDive" or "gKonter" or "sRutsch" or "sSchritt" or "sPort" or "sMond" or "fSprung" or "fHaken" or "fDive" or "fSuper";
 
         /// <summary>The attack that began at this time. A corrected snapshot may move the start by a step of the rules.</summary>
         Special Running(string id, int by, double at, double slack)

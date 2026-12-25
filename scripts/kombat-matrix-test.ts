@@ -123,12 +123,12 @@ for (const [act, { next }] of Object.entries(moves)) {
 }
 same(edges, expectedEdges, "Alle Kettenübergänge");
 
-const air = (slot: string) => slot === "JS" || slot === "JT" || slot === "Air";
+const air = (slot: string) => slot === "JS" || slot === "JT" || slot === "Air" || slot === "AirDown";
 const key = (slot: string, button: string) => (air(slot) ? "Luft/" : "Boden/") + button;
 const legacy: Record<Slot, string> = {
   S1: "F", T1: "T", FS: "→F", FT: "→T", BS: "←F", BT: "←T", DS: "↓F", DT: "↓T",
   JS: "Luft F", JT: "Luft T", Shot: "Spezial", Fwd: "→Spezial", Down: "↓Spezial", Back: "←Spezial", Up: "↑Spezial",
-  Air: "Luft Spezial", Throw: "Wurf", Super: "Ulti", UpSuper: "↑Ulti", Dash: "–", Evade: "–"
+  Air: "Luft Spezial", AirDown: "Luft ↓Spezial", Throw: "Wurf", Super: "Ulti", Dash: "–", Evade: "–"
 };
 const visited = new Set<string>();
 for (const faction of FACTIONS) {
@@ -151,7 +151,7 @@ for (const faction of FACTIONS) {
   }
   same([...start.keys()], [
     ...arrows.flatMap(d => [`Boden/${d}A`, `Luft/${d}A`]),
-    ...cardinal.map(d => `Boden/${d}S`), "Luft/S", "Boden/X", "Boden/Ulti", "Boden/↑Ulti", "Boden/→→", "Boden/←←"
+    ...cardinal.flatMap(d => [`Boden/${d}S`, `Luft/${d}S`, `Boden/${d}Ulti`]), "Boden/X", "Boden/→→", "Boden/←←"
   ], `${faction} Startbelegung`);
 
   const help = MOVE_LIST[faction];
@@ -205,10 +205,10 @@ for (const f of FACTIONS) for (const def of FATALITIES[f]) {
   assert.equal(distance, limit.replace(".", ",") + " m");
 }
 same(STEP_LIST.map(e => e.input), slots.filter(row => row[0] === "Dash" || row[0] === "Evade").map(row => row[2]), "Doppeltipp in der Hilfe");
-// Boosted specials: damage and help text of the table are those of the rules, for all eighteen.
+// Boosted specials: damage and help text of the table are those of the rules, for all twenty-one.
 {
   const rows = table("Verstärkt"), specials = FACTIONS.flatMap(f => MOVE_LIST[f].specials.filter(e => e.boost));
-  assert.equal(specials.length, 18);
+  assert.equal(specials.length, 21);
   same(rows.map(row => row[0]), specials.map(e => e.name), "Verstärkte Spezialangriffe");
   const damage = (act: string, boost: boolean) => {
     if (act === "gSchild") return boost ? GK.boostCounterDmg : GK.counterDmg;

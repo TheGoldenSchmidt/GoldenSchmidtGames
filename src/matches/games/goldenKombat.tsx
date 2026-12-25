@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  DIR_NAMES, FACTION_INFO, FATALITIES, FREE_FACTIONS, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, METER_LIST, STEP_LIST, comebackReady, shotDef, superReady, isUlti, fatalitiesOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
+  DIR_NAMES, FACTION_INFO, FATALITIES, FREE_FACTIONS, GK, GK_CMD, MOVES, MOVE_LIST, V2_MOVE_LIST, METER_LIST, STEP_LIST, shotDef, superReady, isUlti, fatalitiesOf, fatalityArrows, fatalityOf, factionOf, kombatDebug, opponentOf,
   type Act, type Faction, type FatalityId, type KombatGame, type KombatState, type Kombatant, type Move, type MoveListEntry, type ShotKind
 } from "../../../shared/matches/goldenKombat";
 import { usesKombatV2 } from "../fightControls";
@@ -151,7 +151,7 @@ const ACT_POSE: Partial<Record<Exclude<Act, "">, ActPose>> = {
   sDS: { strike: S.upper, wind: S.upperWind }, sDT: { strike: S.poke, wind: P.crouch }, sJS: { strike: S.airPunch }, sJT: { strike: S.airKick },
   sThrow: { strike: S.grab, after: S.push, at: [50, GK.throwAt] }, sKlinge: { strike: S.blade, wind: S.bladeWind },
   sSchritt: { strike: S.palm, at: [380, 460] }, sRutsch: { strike: S.slide, wind: P.crouch },
-  sKette: { strike: S.blade, wind: S.bladeWind }, sFontaene: { strike: S.cast, wind: P.crouch }, sPort: { strike: S.airKick }, sSuper: { strike: S.jab }, sUlti: { seq: [S.jab, S.kick, S.cross, S.high, S.hook, S.cast, S.upper] },
+  sKette: { strike: S.blade, wind: S.bladeWind }, sFontaene: { strike: S.cast, wind: P.crouch }, sPort: { strike: S.airKick }, sMond: { strike: S.meteor, wind: S.hammerWind }, sSuper: { strike: S.jab }, sUlti: { seq: [S.jab, S.kick, S.cross, S.high, S.hook, S.cast, S.upper] },
   fS1: { strike: S.jab }, fS2: { strike: S.cross }, fS3: { strike: S.upper, wind: S.upperWind }, fK2: { strike: S.kick, wind: S.chamber },
   fH3: { strike: S.hook, wind: S.hookWind }, fR4: { strike: S.high, wind: S.chamber }, fT1: { strike: S.kick, wind: S.chamber },
   fFS: { strike: S.palm }, fFS2: { strike: S.over, wind: S.overWind }, fFT: { strike: S.kickHigh, wind: S.chamber }, fBS: { strike: S.hook },
@@ -685,7 +685,10 @@ function drawHud(ctx: CanvasRenderingContext2D, f: MatchFrame, g: KombatGame, li
     ctx.fillRect(left ? mx0 + mw * (1 - mk) : mx0, ry - 3, mw * mk, 6);
     ctx.fillStyle = "#120c1f"; for (const q of [GK.boostCost, 2 * GK.boostCost]) ctx.fillRect((left ? mx0 + mw * (1 - q / GK.meterMax) : mx0 + mw * q / GK.meterMax) - 1, ry - 3, 2, 6);
     ctx.fillStyle = PAPER; ctx.fillRect(mx0 + mw / 2 - .75, ry - 4, 1.5, 8);
-    if (full || comebackReady(me)) { ctx.font = `600 10px ${UI}`; ctx.textAlign = left ? "right" : "left"; ctx.fillStyle = full ? GOLD_HI : "#ffb08a"; ctx.fillText(full ? "Ulti bereit" : "Comeback bereit", left ? mx0 - 6 : mx0 + mw + 6, ry); }
+    if (full) { ctx.font = `600 10px ${UI}`; ctx.textAlign = left ? "right" : "left"; ctx.fillStyle = GOLD_HI; ctx.fillText("Ulti bereit", left ? mx0 - 6 : mx0 + mw + 6, ry); }
+    // The comeback: the third it adds lights up on the bar.
+    const pushed = f.cur.events.find(e => e.kind === "comeback" && e.ids[0] === me.id && now - e.at >= 0 && now - e.at < 900);
+    if (pushed) { const k = 1 - (now - pushed.at) / 900, from = Math.max(0, mk - GK.comebackMeter / GK.meterMax); ctx.globalAlpha = k; ctx.fillStyle = EMBER; ctx.fillRect(left ? mx0 + mw * (1 - mk) : mx0 + mw * from, ry - 5, mw * (mk - from), 10); ctx.globalAlpha = 1; }
   }
   // Timer medallion.
   let clock = "";
@@ -789,6 +792,28 @@ function crater(ctx: CanvasRenderingContext2D, v: View, x: number, r: number, ag
     ctx.fillStyle = "#8a5a4a"; ctx.fillRect(v.X(x + vx * tau) - size, v.Y(cy) - size, size * 2, size * 2);
   }
   ctx.restore();
+}
+
+/** Sichelmond: the crescent turns with the fighter into the ground, then blades of shadow break out of it to both sides. */
+function moonBlades(ctx: CanvasRenderingContext2D, v: View, me: Kombatant, x: number, y: number, t: number) {
+  const s = v.s, [, lands] = MOVES.sMond.slam, { from, to } = MOVES.sMond.hits[1], big = me.boost ? 1.25 : 1, fall = clamp01(t / lands);
+  const crescent = (cx: number, cy: number, r: number, turn: number, alpha: number) => {
+    ctx.save(); ctx.translate(v.X(cx), v.Y(cy)); ctx.scale(me.face, 1); ctx.rotate(turn); ctx.globalAlpha *= alpha;
+    ctx.beginPath(); ctx.arc(0, 0, r * s, -1.9, 1.25); ctx.quadraticCurveTo(r * .62 * s, r * .1 * s, r * s * Math.cos(-1.9), r * s * Math.sin(-1.9)); ctx.closePath();
+    ctx.fillStyle = "#241640"; ctx.fill(); ctx.strokeStyle = AME_HI; ctx.lineWidth = Math.max(2, s * .035); ctx.lineJoin = "round"; ctx.stroke(); ctx.restore();
+  };
+  if (t < lands + 260) {
+    const turn = v.reduced ? .9 : -2.4 + 3.3 * ease(fall), stuck = clamp01((t - lands) / 260);
+    crescent(x + me.face * (.1 + .3 * fall), y + 1, 1.15 * big, turn, Math.min(1, t / 90) * (1 - stuck));
+  }
+  const run = (t - from + 90) / (to - from), fade = 1 - clamp01((t - to) / 170);
+  if (run <= 0 || fade <= 0) return;
+  for (const side of [1, -1]) for (let i = 0; i < 4; i++) {
+    const up = clamp01((run - i * .16) / .3); if (!up) continue;
+    const cx = x + side * (.55 + i * .42) * big, high = (.5 + .16 * i) * big * ease(up), w = .15 * big, lean = side * .22 * big;
+    ctx.beginPath(); ctx.moveTo(v.X(cx - w), v.Y(0)); ctx.quadraticCurveTo(v.X(cx - w * .2), v.Y(high * .6), v.X(cx + lean), v.Y(high)); ctx.quadraticCurveTo(v.X(cx + w * 1.4), v.Y(high * .35), v.X(cx + w), v.Y(0)); ctx.closePath();
+    ctx.globalAlpha = fade; ctx.fillStyle = "#241640"; ctx.fill(); ctx.strokeStyle = AME_HI; ctx.lineWidth = Math.max(1.5, s * .025); ctx.stroke(); ctx.globalAlpha = 1;
+  }
 }
 
 /** Drops from the neck, a trail behind the head and the spots they leave; the end picture only keeps the spots. */
@@ -991,6 +1016,8 @@ function drawShield(ctx: CanvasRenderingContext2D, v: View, me: Kombatant, x: nu
 // ---- frame ---------------------------------------------------------------------------------------
 
 interface HeldPose { seq: number; x: number; y: number; pose: Pose; overShoulder: boolean }
+/** The meteors strike the ground this many ms after their start. */
+const SLAMS = MOVES.gMeteor.slam[1];
 /** See-through while nothing can hit it; gone between leaving and arriving. */
 function alphaOf(act: Act, t: number) {
   if (act === "sSchritt") return t < 260 ? 1 - clamp01(t / 220) : clamp01((t - 260) / 120);
@@ -1104,7 +1131,8 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
 
   /** Things that belong to a fighter and lie over it; `sk` where its head, hands and shoulders are. */
   const attachments = (me: Kombatant, x: number, y: number, sk: Pick<Sk, "head" | "fh">, t: number) => {
-    if ((me.act === "gMeteor" || (me.act === "fMeteor" && !world)) && t >= 700) crater(ctx, v, x + me.face * .6, .5, t - 700, true, 1 - ease((t - 1150) / 250));
+    if ((me.act === "gMeteor" || (me.act === "fMeteor" && !world)) && t >= SLAMS) crater(ctx, v, x + me.face * .6, .5, t - SLAMS, true, 1 - ease((t - SLAMS - 430) / 240));
+    if (me.act === "sMond") moonBlades(ctx, v, me, x, y, t);
     // Goldschild: a disc of light in the parry window.
     const parry = me.boost ? GK.boostParry : GK.parry;
     if (!world && me.act === "gSchild" && t >= parry[0] && t < parry[1]) {
@@ -1133,7 +1161,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   const aura = (me: Kombatant, x: number, y: number, shoulder: V) => {
     const def = me.act ? MOVES[me.act] as Move : undefined;
     if (staged(me) || !def?.special && me.act !== "breaker" && me.act !== "fatality") return;
-    const cx = v.X(x + me.face * shoulder[0]), cy = v.Y(y + shoulder[1] - .2), r = (isUlti(me.act) || me.act.endsWith("Super") || me.act.endsWith("Meteor") || me.boost ? 1.3 : .9) * s;
+    const cx = v.X(x + me.face * shoulder[0]), cy = v.Y(y + shoulder[1] - .2), r = (isUlti(me.act) || me.act.endsWith("Super") || me.boost ? 1.3 : .9) * s;
     const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r), { lo } = toneOf(me);
     glow.addColorStop(0, lo + (me.boost ? "cc" : "66")); glow.addColorStop(1, `${lo}00`);
     ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
@@ -1153,8 +1181,8 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   for (const { me, i } of order) {
     const { x, y } = at[i], faction = me.faction, look = lookOf(g, me), t = now - me.actAt;
     const base = basePose(me, now, g.phaseAt), still = nailing ? me === winner ? nailPose(nailing.age) : nailedPose(nailing.age, base) : me.stun === "" || me.act === "getup" ? actPose(me, t, base) : base;
-    // The meteor supers turn over once on the way up.
-    const p = (me.act === "gMeteor" || me.act === "fMeteor") && !f.reduced && t > 230 && t < 620 ? { ...still, spin: -360 * ease((t - 230) / 390) } : still;
+    // The slams turn over once on the way down.
+    const lands = me.act ? (MOVES[me.act] as Move).slam?.[1] : undefined, p = lands && !f.reduced && t < lands * .8 ? { ...still, spin: -360 * ease(t / (lands * .8)) } : still;
     const drawn = at[i];
     const sk = skeleton(drawn.pose ? mix(drawn.pose, p, drawn.blend) : p);
     aura(me, x, y, sk.sh);
@@ -1250,7 +1278,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
       break;
     }
     case "fight": {
-      const back = [...s0.events].reverse().find(e => e.kind === "super" && e.text && now - e.at < 1100);
+      const back = [...s0.events].reverse().find(e => e.kind === "comeback" && now - e.at < 1100);
       if (back && ulti) pill(ctx, "Comeback!", w / 2, cy + big, 14);
       else if (back) callout(ctx, v, "Comeback!", w / 2, cy, big * .8, now - back.at, [PAPER, EMBER]);
       break;
@@ -1361,8 +1389,8 @@ function MovePanel({ v2, faction, face, onClose }: { v2: boolean; faction: Facti
     <div className="gk-moves__scroll">
       <p>{v2 && "A = Angriff. "}Dein Gegner steht {face === 1 ? "rechts" : "links"} von dir. Wechselt ihr die Seiten, drehen sich die Pfeile mit. Tasten im Takt drücken.</p>
       <h4>Kombos</h4><ul>{list.strings.map(row)}</ul>
-      <h4>Spezialangriffe</h4><p>Gehen jederzeit. Die Richtung wählt den Angriff.</p><ul>{[...list.specials, ...v2 ? [boost] : []].map(row)}</ul>
-      <h4>Ulti</h4><p>Nur mit voller Leiste. Lässt sich blocken.</p><ul>{[...list.ultis, comeback].map(row)}</ul>
+      <h4>Spezialangriffe</h4><p>Gehen jederzeit. Die Richtung wählt den Angriff, auch in der Luft.</p><ul>{[...list.specials, ...v2 ? [boost] : []].map(row)}</ul>
+      <h4>Ulti</h4><p>Nur mit voller Leiste, in jede Richtung dieselbe. Lässt sich blocken.</p><ul>{list.ultis.map(row)}</ul>
       <h4>Fatality</h4><p>Nur nach dem Sieg, bei FINISH IT!</p>
       <ul>{FATALITIES[faction].map(fat => <li key={fat.id}><b>{fat.name}</b><kbd>{fatalityArrows(fat, face).map((a, i) => <KeyArrow key={i} arrow={a} />)} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : `mit mindestens ${METERS[Math.ceil(fat.min)] ?? Math.ceil(fat.min)} Metern Abstand`}</span></li>)}</ul>
       <h4>Allgemein</h4>
@@ -1370,6 +1398,7 @@ function MovePanel({ v2, faction, face, onClose }: { v2: boolean; faction: Facti
         {v2 && STEP_LIST.map(row)}
         <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
         <li><b>Ausbrechen</b><kbd>Block tippen</kbd><span>während einer gegnerischen Kombo, kostet die halbe Leiste</span></li>
+        {row(comeback)}
         <li><b>Wurf</b><kbd>Wurf</kbd><span>packt aus der Nähe, auch durch den Block</span></li>
         <li><b>Wurf lösen</b><kbd>Wurf</kbd><span>sofort tippen, wenn du gepackt wirst</span></li>
       </ul>
@@ -1476,7 +1505,7 @@ export const goldenKombatClient: MatchClient = {
       case "block": case "clash": case "grab": return "bounce";
       case "throw": case "ko": case "time": case "fatality": return "boom";
       case "shot": return event.ids.includes(viewer) ? "shot" : undefined;
-      case "parry": case "super": case "breaker": case "boost": return "power";
+      case "parry": case "super": case "breaker": case "boost": case "comeback": return "power";
       case "dazed": return event.ids.includes(viewer) ? "fail" : "tick";
       case "round": case "pick": return "tick";
       case "fight": case "finish": return "go";
