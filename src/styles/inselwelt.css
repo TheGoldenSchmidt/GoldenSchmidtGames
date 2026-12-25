@@ -117,7 +117,7 @@
 :is(.iw-menu, .iw-dialog) .button:active:not(:disabled) { transform: none; padding-top: calc(var(--slab-face-top) + var(--slab-sink)); padding-bottom: calc(var(--slab-face-bottom) - var(--slab-sink)); }
 :is(.iw-menu, .iw-dialog) .button:disabled { background: none; color: var(--slab-ink); opacity: .7; }
 
-.iw-slab--violet, :is(.iw-menu, .iw-dialog) .button--secondary {
+:is(.iw-menu, .iw-dialog) .button--secondary {
   --slab-image: url("../assets/home/slab-violet.webp");
   --slab-image-pressed: url("../assets/home/slab-violet-pressed.webp");
   --slab-ink: var(--iw-ink-violet);
@@ -165,12 +165,6 @@ button.iw-chip:focus-visible { outline: 3px solid var(--iw-paper); outline-offse
 
 /* World: the rendered sky with the leafy corners (IslandWorld). The start screen pins it to its box,
    menus pin it to the viewport while their content scrolls. */
-.iw-world { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
-.iw-world picture { display: contents; }
-.iw-world__sky { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
-.iw-world__corner { position: absolute; bottom: 0; width: clamp(120px, min(36vw, 26dvh), 300px); height: auto; }
-.iw-world__corner--left { left: 0; }
-.iw-world__corner--right { right: 0; }
 
 /* Holzschild: a rendered wooden plank (sprites.ts, PLANK_SPRITE) behind titles and section labels. */
 .iw-plank {

@@ -84,3 +84,6 @@ const slow120 = await phone({ gpu: 6.5, hz: 120, capped: () => false }); slow120
 assert.ok(slow120.ratio() < 2, "120 Hz: zu langsame Grafik senkt die Auflösung");
 assert.ok(slow120.fps(5000) > 42, "120 Hz: danach wieder flüssig");
 console.log("Unity-Auflösung erfolgreich: scharf auf schnellen Handys, passende Stufe bei langsamer Grafik, ×1,5 im Stromsparmodus, Rückkehr zu ×2, nur ein Versuch auf schwachen Handys, auf 120 Hz nach den gezeichneten Bildern gemessen.");
+
+// Läuft hier mit: Werte der C#-Ports gegen shared/.
+await import("./unity-port-constants-test");

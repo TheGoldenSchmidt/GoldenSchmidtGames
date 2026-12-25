@@ -37,9 +37,6 @@ export function canWarmUnity() {
   return memory === undefined || memory >= 4;
 }
 
-/** Test hook: the current prefetch state. */
-export const unityPrefetchState = () => state;
-
 async function load() {
   try {
     const page = await fetch(UNITY_BUILD_PAGE, { cache: "no-cache" });

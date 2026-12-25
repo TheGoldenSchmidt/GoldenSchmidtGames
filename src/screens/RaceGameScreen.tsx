@@ -61,7 +61,9 @@ export function RaceGameScreen({ profile, initialRoom, connected = true, onExit,
   const apply = useCallback((next: RoomState) => { if (next.code === initialRoom.code) setView({ room: next, at: performance.now() }); }, [initialRoom.code]);
   const send = useCallback((event: string, payload?: object) => new Promise<boolean>(resolve => {
     const done = (timeout: Error | null, response?: Ack<unknown>) => {
-      if (!timeout && response && !response.ok) setError(response.error ?? "Aktion nicht möglich.");
+      // Nach dem Rennende zählt keine Zielzeit mehr; die Wertung zeigt es schon.
+      const late = event === "race:goal" && latest.current.room.raceGame?.phase !== "racing";
+      if (!timeout && response && !response.ok && !late) setError(response.error ?? "Aktion nicht möglich.");
       resolve(!timeout && !(response && !response.ok && "retryable" in response && response.retryable));
     };
     socket.timeout(5000).emit(event, ...(payload ? [payload] : []), done);
