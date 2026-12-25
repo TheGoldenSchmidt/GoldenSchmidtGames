@@ -7,11 +7,12 @@ import { usesKombatV2 } from "../fightControls";
 import { isArrow, KeyArrow } from "../KeyArrow";
 import { trainingDirName } from "../fightTraining";
 import { CATCH_UP_MS, drawHitSparks, hitClassOf, hitSound, poseStop } from "./hitFeedback";
+import { hauled, shotSpecial, specialOf, type LiveId } from "./kombatSpecials";
 import { ULTIS, ultiPlace, ultiRun, valueAt, type UltiPlan, type UltiRun } from "./kombatUlti";
 import { drawCombatDebug } from "./combatDebug";
 import { STATUE as STATUE_SCENE } from "../../three/finishScene";
 import { clearSideTap, newSideTap, trackSideTap } from "../../../shared/matches/combat/input";
-import type { MatchState } from "../../../shared/matches/types";
+import type { MatchEvent, MatchState } from "../../../shared/matches/types";
 import { FightControlSettings, FightControlsFrame } from "../fightPad";
 import { lerp, playerColor, type MatchClient, type MatchControlsProps, type MatchFrame } from "../client";
 
@@ -1019,10 +1020,11 @@ interface HeldPose { seq: number; x: number; y: number; pose: Pose; overShoulder
 /** The meteors strike the ground this many ms after their start. */
 const SLAMS = MOVES.gMeteor.slam[1];
 /** See-through while nothing can hit it; gone between leaving and arriving. */
-function alphaOf(act: Act, t: number) {
-  if (act === "sSchritt") return t < 260 ? 1 - clamp01(t / 220) : clamp01((t - 260) / 120);
-  if (act === "fSprung") return t < GK.warpAt ? 1 - clamp01((t - 130) / 120) : clamp01((t - GK.warpAt) / 70);
-  if (act === "sPort") return t < 150 ? 1 - clamp01(t / 130) : clamp01((t - 150) / 100);
+function alphaOf({ act, fired }: Kombatant, t: number) {
+  // Gone until the snapshot knows the new place; the old one would flash up again otherwise.
+  if (act === "sSchritt") return t < 260 ? 1 - clamp01(t / 220) : fired ? clamp01((t - 260) / 120) : 0;
+  if (act === "fSprung") return t < GK.warpAt ? 1 - clamp01((t - 130) / 120) : fired ? clamp01((t - GK.warpAt) / 70) : 0;
+  if (act === "sPort") return t < 150 ? 1 - clamp01(t / 130) : fired ? clamp01((t - 150) / 100) : 0;
   if ((act === "gEvade" || act === "sEvade" || act === "fEvade") && t < MOVES[act].inv[1]) return .55;
   return 1;
 }
@@ -1039,6 +1041,8 @@ export interface KombatPicture {
   fighters: { me: Kombatant; x: number; y: number; /** Contact event whose pose is held. */ stop?: number; alpha: number }[];
   scene?: { id: FatalityId; age: number; winner: string; loser: string; x: number; face: 1 | -1 };
   ulti?: UltiNow;
+  /** Filled by the world: the special attacks it shows itself, `${fighter}:${effect}` (kombatSpecials.ts). */
+  shown: Set<string>;
 }
 
 export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (picture: KombatPicture) => Map<string, V> | void) {
@@ -1048,7 +1052,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   if (list.length === 0) return;
   // Camera: both fighters in view, rising with high jumps; the HUD plates stay clear.
   const pos = (me: Kombatant) => {
-    const b = prev.players?.[me.id], jump = !b || Math.abs(b.x - me.x) > 1.5;
+    const b = prev.players?.[me.id], jump = !b || Math.abs(b.x - me.x) > 1.5 || s0.events.some(e => e.kind === "teleport" && e.ids[0] === me.id && s0.time - e.at < 50);
     return { x: jump ? me.x : lerp(b.x, me.x, f.alpha), y: jump ? me.y : lerp(b.y, me.y, f.alpha) };
   };
   const ulti = ultiNow(f, g);
@@ -1077,6 +1081,8 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     const arc = hold.overShoulder && !f.reduced ? 1.3 * 4 * blend * (1 - blend) : 0;
     return { x: lerp(hold.x, current.x, blend), y: lerp(hold.y, current.y, blend) + arc, pose: hold.pose, blend, stop: now < stop.until ? stop.seq : undefined };
   });
+  // Schattenkette: the rules put the hooked fighter in front of the thrower at once, the chain hauls them there.
+  if (world) list.forEach((me, i) => { at[i].x = hauled(me, list.find(o => o !== me), s0.events, now, at[i].x); });
   // Camera: zooms out as the fighters part (like the genre), centred left of the middle so both stand
   // between the stick and the attack buttons; rises with high jumps; the HUD plates stay clear.
   const hudBottom = top + 60, floorY = h - Math.max(22, Math.round(h * .07));
@@ -1129,10 +1135,11 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     if (player && !role) { ctx.strokeStyle = playerColor(player.style); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0) + 2, .52 * s, .13 * s, 0, 0, Math.PI * 2); ctx.stroke(); }
   });
 
+  const shown = new Set<string>(), shows = (id: string, effect: LiveId | undefined) => shown.has(`${id}:${effect}`);
   /** Things that belong to a fighter and lie over it; `sk` where its head, hands and shoulders are. */
   const attachments = (me: Kombatant, x: number, y: number, sk: Pick<Sk, "head" | "fh">, t: number) => {
-    if ((me.act === "gMeteor" || (me.act === "fMeteor" && !world)) && t >= SLAMS) crater(ctx, v, x + me.face * .6, .5, t - SLAMS, true, 1 - ease((t - SLAMS - 430) / 240));
-    if (me.act === "sMond") moonBlades(ctx, v, me, x, y, t);
+    if ((me.act === "gMeteor" && !shows(me.id, "goldHammer") || (me.act === "fMeteor" && !world)) && t >= SLAMS) crater(ctx, v, x + me.face * .6, .5, t - SLAMS, true, 1 - ease((t - SLAMS - 430) / 240));
+    if (me.act === "sMond" && !shows(me.id, "shadowMoon")) moonBlades(ctx, v, me, x, y, t);
     // Goldschild: a disc of light in the parry window.
     const parry = me.boost ? GK.boostParry : GK.parry;
     if (!world && me.act === "gSchild" && t >= parry[0] && t < parry[1]) {
@@ -1150,7 +1157,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
       factionMark(ctx, "garde", hx, hy, .07 * s, dazed ? GAS_HI : GOLD_HI);
     }
     // Own fighter: a gold marker above the head.
-    if (me.id === f.viewer && me.stun !== "ko" && me.stun !== "down") {
+    if (me.id === f.viewer && me.stun !== "ko" && me.stun !== "down" && alphaOf(me, t) > .15) {
       const mx = v.X(x + me.face * sk.head[0]), my = v.Y(y + sk.head[1] + .36);
       ctx.fillStyle = GOLD_HI; ctx.strokeStyle = INK; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(mx - 7, my - 8); ctx.lineTo(mx + 7, my - 8); ctx.lineTo(mx, my); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -1170,8 +1177,8 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   if (world) {
     // The figures in one 3D pass between the arena and the effects.
     list.forEach((me, i) => { if (!scene) aura(me, at[i].x, at[i].y, [0, 1.35]); });
-    const heads = world({ frame: f, game: g, prev, s, ax: ax + shakeX, camX, floor: v.Y(0),
-      fighters: list.map((me, i) => ({ me, x: at[i].x, y: at[i].y, stop: at[i].stop, alpha: scene ? 1 : alphaOf(me.act, now - me.actAt) })),
+    const heads = world({ frame: f, game: g, prev, shown, s, ax: ax + shakeX, camX, floor: v.Y(0),
+      fighters: list.map((me, i) => ({ me, x: at[i].x, y: at[i].y, stop: at[i].stop, alpha: scene ? 1 : alphaOf(me, now - me.actAt) })),
       ...(scene?.def && winner && loser && { scene: { id: scene.def.id, age: scene.age, winner: winner.id, loser: loser.id, x: scene.at.x, face: scene.face } }), ...(ulti && !scene && { ulti }) });
     if (!scene) list.forEach((me, i) => { if (staged(me)) return; const low = me.crouch || me.stun === "down" || me.stun === "ko"; const head = heads?.get(me.id); attachments(me, at[i].x, at[i].y, { head: head ? [(head[0] - at[i].x) * me.face, head[1] - at[i].y] : [.08, low ? 1.15 : 1.62], fh: [.5, 1.3] }, now - me.actAt); });
   }
@@ -1186,7 +1193,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     const drawn = at[i];
     const sk = skeleton(drawn.pose ? mix(drawn.pose, p, drawn.blend) : p);
     aura(me, x, y, sk.sh);
-    const role = staged(me), gone = role && ulti!.plan[role].gone, alpha = gone && ulti!.t >= gone[0] && ulti!.t < gone[1] ? 0 : alphaOf(me.act, t);
+    const role = staged(me), gone = role && ulti!.plan[role].gone, alpha = gone && ulti!.t >= gone[0] && ulti!.t < gone[1] ? 0 : alphaOf(me, t);
     if (scene && me === loser) {
       if (nailing) {
         const { age, face } = nailing, off = age >= NAIL.off, deep = nailDepth(age);
@@ -1227,12 +1234,14 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
 
   // Projectiles.
   for (const shot of g.shots) {
-    if (world && LIVE_SHOTS.includes(shot.kind)) continue;
+    if (world && LIVE_SHOTS.includes(shot.kind) || shows(shot.owner, shotSpecial(shot.kind))) continue;
     const b = prev.shots?.find(o => o.id === shot.id), x = b ? lerp(b.x, shot.x, f.alpha) : shot.x;
     const owner = g.players[shot.owner], from = owner ? lerp(prev.players[owner.id]?.x ?? owner.x, owner.x, f.alpha) + owner.face * .5 : x;
     drawShot(ctx, v, shot.kind, !!shot.boost, x, shot.y, Math.sign(shot.vx) || owner?.face || 1, f.reduced ? 0 : now, now - shot.born, from);
   }
-  drawHitSparks(ctx, world ? s0.events.filter(e => !isUlti(e.hit?.move as Act)) : s0.events, now, v.X, v.Y, s, f.reduced, false);
+  // What the world shows itself bursts there; a caught blow keeps its spark, and so does everything with reduced motion.
+  const bursts = (e: MatchEvent) => { const move = e.hit?.move as Act, cls = hitClassOf(e); return isUlti(move) || !f.reduced && (cls === "parry" ? shows(e.ids[0], "goldShield") : cls !== "block" && cls !== "break") && (cls === "parry" || shows(e.hit?.by ?? "", specialOf(move) ?? shotSpecial(e.hit?.move as ShotKind))); };
+  drawHitSparks(ctx, world ? s0.events.filter(e => !bursts(e)) : s0.events, now, v.X, v.Y, s, f.reduced, false);
   // Clashes and saved contacts from before the optional hit metadata.
   for (const e of s0.events) {
     if (hitClassOf(e)) continue;
@@ -1250,7 +1259,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
       ctx.strokeStyle = toneOf(o).hi; ctx.globalAlpha = 1 - age / 240; ctx.lineWidth = 5 * (1 - age / 240) + 1;
       ctx.beginPath(); ctx.arc(v.X(o.x), v.Y(o.y + 1), (.3 + age / 240 * 1.1) * s, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
     }
-    else if (e.kind === "teleport" && o && !(world && o.faction === "flammen")) {
+    else if (e.kind === "teleport" && o && !(world && o.faction === "flammen") && !(shows(o.id, "shadowStep") && shows(o.id, "portKick"))) {
       ctx.fillStyle = o.faction === "flammen" ? `rgba(255,122,60,${.7 * (1 - age / 240)})` : `rgba(58,42,92,${.7 * (1 - age / 240)})`;
       for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(v.X(o.x + (k - 2) * .2), v.Y(o.y + .4 + (k % 2) * .5), (.25 + age / 600) * s, 0, Math.PI * 2); ctx.fill(); }
     }

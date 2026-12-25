@@ -1,7 +1,8 @@
 import * as T from "three";
 import { createBrush, type Brush } from "./effectBrush";
+import { find } from "./fatality";
 import { comet, ease, randomFrom } from "./impactEffects";
-import { GOLD, GOLD_LIGHT, GOLD_WARM, SHADOW, SHADOW_MID, UP, VIOLET, VIOLET_LIGHT, bits, blade, clamp, darkSteel, flash, foot, glow, gold, hand, lerp, shock, smoke, smooth, wayOf, type Own, type Part, type Stage } from "./specialParts";
+import { GOLD, GOLD_LIGHT, GOLD_WARM, SHADOW, SHADOW_MID, UP, VIOLET, VIOLET_LIGHT, bits, blade, clamp, darkSteel, flash, foot, glow, gold, hand, lerp, moved, shock, smoke, smooth, wayOf, type Own, type Part, type Stage } from "./specialParts";
 
 /**
  * Effects of the six special attacks both factions had from the start, as the games draw them in Unity
@@ -41,14 +42,14 @@ export function gather(seed: number, end: number, reach: number, outer: number, 
 /** Where a thrown thing is: in the hand, out of it onto the straight way of the shot, at the body it hits. */
 function flight(stage: Stage, lift: T.Vector3, hold: (t: number, out: T.Vector3) => T.Vector3) {
   const { scene } = stage, { cast, hit } = scene, from = hold(cast, new T.Vector3()).clone().add(lift), start = W(.7, 1.3), to = W(scene.foe!.at - .24, 1.3, .12), straight = new T.Vector3();
-  return { from, to, at: (t: number, out: T.Vector3) => t < cast ? hold(t, out).add(lift) : out.copy(from).lerp(straight.copy(start).lerp(to, clamp((t - cast) / (hit - cast), 0, 1)), Math.min(1, (t - cast) / .06)) };
+  return { from, to, at: (t: number, out: T.Vector3) => t < cast ? hold(t, out).add(lift) : out.copy(stage.fight?.on && t < cast + .06 ? hold(cast, from).add(lift) : from).lerp(straight.copy(start).lerp(to, clamp((t - cast) / (hit - cast), 0, 1)), Math.min(1, (t - cast) / .06)) };
 }
 export const trail = (stage: Stage, way: (t: number, out: T.Vector3) => void, from: number, to: number, size: number, colors: [number, number], reach: number): Part => {
   if (stage.calm) return () => {};
   const tail = comet(way, from, to, size, colors, reach); stage.object.add(tail.object); stage.own.keep(tail); return t => tail.update(t);
 };
 /** Little coins that tumble, fall and shrink. */
-export const coins = (stage: Stage, metal: T.Material, c: { t: number; at: T.Vector3 | (() => T.Vector3); count: number; speed: number; up: number; life: number; size: number; along?: T.Vector3; seed: number }) =>
+export const coins = (stage: Stage, metal: T.Material, c: { t: number; late?: (i: number) => number; at: T.Vector3 | ((i: number) => T.Vector3); count: number; speed: number; up: number; life: number; size: number; along?: T.Vector3; seed: number }) =>
   bits(stage, { ...c, heavy: 1.1, look: metal, shape: stage.own.keep(new T.CylinderGeometry(1, 1, .22, 12)) });
 /** A cut of light seen from the side: a lens along a bow, bright inside. */
 export function cut(brush: Brush, at: T.Vector3, degrees: number, half: number, bend: number, wide: number, outer: number, inner: number, cover: number) {
@@ -81,7 +82,7 @@ export function goldCoin(stage: Stage): Part[] {
   })];
   parts.push(flash(stage, cast, shot.from, GOLD, 1.0), flash(stage, hit, shot.to, GOLD, 1.6, .2));
   // Small change falls off it on its way.
-  for (let t = cast + .05, i = 1; t < hit; t += .04, i++) parts.push(coins(stage, metal, { t, at: shot.at(t, new T.Vector3()).clone(), count: 2, speed: .5, up: .9, life: .5, size: .040, along: W(1, 0), seed: 90 + i }));
+  const late = (i: number) => .04 * (i >> 1); parts.push(coins(stage, metal, { t: cast + .05, late, at: i => shot.at(cast + .05 + late(i), new T.Vector3()).clone(), count: 2 * Math.ceil((hit - cast - .05) / .04), speed: .5, up: .9, life: .5, size: .040, along: W(1, 0), seed: 91 }));
   parts.push(coins(stage, metal, { t: hit, at: shot.to, count: 28, speed: 2.1, up: 1.3, life: .7, size: .052, along: W(-.7, .3), seed: 101 }), bits(stage, { t: hit, at: shot.to, count: 34, speed: 2.8, up: .6, life: .42, size: .028, look: glow(own, GOLD_LIGHT), long: 5, seed: 102 }));
   return parts;
 }
@@ -129,8 +130,8 @@ export function goldShield(stage: Stage): Part[] {
 
 /** Kronensturz: light breaks out of the floor, gold winds up around the body and a crown rises on the fist; at the top it shatters and falls. */
 export function goldCrown(stage: Stage): Part[] {
-  const { own, object, scene, calm } = stage, lift = scene.cast, top = scene.end - .01, fist = wayOf(stage, hand(stage.figure, "R"), 0, top), body = (t: number, out: T.Vector3) => { const [x, y] = scene.way!(t); return W(x, y + .9, 0, out); };
-  const metal = gold(own), over = (t: number, out: T.Vector3) => { fist(t, out).y += .13; return out; }, at = over(top, new T.Vector3()).clone(), ground = W(scene.way!(lift)[0], .10), rays = dice(12, 40, 3), wind = gather(13, lift + .04, .42, GOLD, GOLD_LIGHT, calm);
+  const { own, object, scene, calm } = stage, lift = scene.cast, top = scene.end - .01, fist = wayOf(stage, hand(stage.figure, "R"), 0, top), hips = stage.fight && wayOf(stage, find(stage.figure, "Hips", "pelvis"), 0, top), body = (t: number, out: T.Vector3) => { if (hips) return hips(t, out); const [x, y] = scene.way!(t); return W(x, y + .9, 0, out); };
+  const metal = gold(own), over = (t: number, out: T.Vector3) => { fist(t, out).y += .13; return out; }, at = over(top, new T.Vector3()).clone(), high = at.clone(), ground = W(scene.way!(lift)[0], .10), rays = dice(12, 40, 3), wind = gather(13, lift + .04, .42, GOLD, GOLD_LIGHT, calm);
   // The solid part of the crown: two rims and a pearl on every point.
   const crown = new T.Group(); object.add(crown); const SPIKES = 7, LOW = -.30, BAND = .30, HIGH = 1.25, pearl = own.keep(new T.OctahedronGeometry(.13, 0));
   for (const [y, r] of [[LOW, 1], [BAND, 1.06]]) { const hoop = new T.Mesh(own.keep(new T.TorusGeometry(r, .035, 6, 40)), metal); hoop.rotation.x = Math.PI / 2; hoop.position.y = y; crown.add(hoop); }
@@ -162,11 +163,13 @@ export function goldCrown(stage: Stage): Part[] {
     }, i ? GOLD_LIGHT : GOLD_WARM, .95 * rest, .55);
     if (t > lift + .02 && t < top) light(brush, over(t, p), size(t), turned(t), 1);
     // At the top of the way it breaks.
+    if (stage.fight?.on && t < top) over(t, at);
     const off = (t - top) / .14; if (off >= 0 && off < 1 && !calm) light(brush, at, .24 * (1 + 1.1 * ease(off)), turned(t), 1 - off);
   })];
   const spark = glow(own, GOLD_LIGHT);
   parts.push(shock(stage, lift, ground.z, 1.1, GOLD, .36), smoke(stage, { t: lift, at: ground, color: DUST, count: 14, size: .32, out: .60, up: .18, life: .6, opacity: .7, seed: 111 }), bits(stage, { t: lift, at: ground, count: 22, speed: 1.2, up: 3, life: .5, size: .026, look: spark, long: 5, seed: 112 }));
-  parts.push(flash(stage, top, at, GOLD, 1.5, .2), coins(stage, metal, { t: top, at, count: 18, speed: 1.3, up: .9, life: .75, size: .048, seed: 113 }), bits(stage, { t: top, at, count: 30, speed: 1.9, up: .5, life: .5, size: .028, look: spark, long: 5, seed: 114 }));
+  const there = moved(stage, g => { g.position.copy(at).sub(high); });
+  parts.push(flash(stage, top, at, GOLD, 1.5, .2), coins(there, metal, { t: top, at: high, count: 18, speed: 1.3, up: .9, life: .75, size: .048, seed: 113 }), bits(there, { t: top, at: high, count: 30, speed: 1.9, up: .5, life: .5, size: .028, look: spark, long: 5, seed: 114 }));
   return parts;
 }
 
@@ -225,14 +228,14 @@ export function shadowSlide(stage: Stage): Part[] {
     }, [VIOLET, SHADOW, VIOLET_LIGHT][layer], on * rest * (layer ? .95 : .85), layer ? .3 : .8);
   })];
   parts.push(smoke(stage, { t: go - .03, at: W(-.2, .08), color: DUST, count: 12, size: .30, out: .42, up: .16, life: .55, opacity: .75, seed: 132 }));
-  for (let i = 0; i < 6; i++) { const d = .2 + (far(stop) - .3) * i / 5, t = go + d / speed; parts.push(smoke(stage, { t, at: W(start + d, .10, -.05), color: i % 2 ? SHADOW : SHADOW_MID, count: 4, size: .30, out: .16, up: .10, life: .45, opacity: .6, seed: 133 + i }), bits(stage, { t, at: W(start + d, .04, .1), count: 7, speed: 1, up: 1.5, life: .3, size: .022, along: W(-1.2, 0), look: glow(own, VIOLET_LIGHT), long: 5, seed: 140 + i })); }
-  parts.push(flash(stage, scene.hit, W(scene.foe!.at - .2, .30, .1, q).clone(), VIOLET, 1.1, .16));
+  for (let i = 0; i < 6; i++) { const d = .2 + (far(stop) - .3) * i / 5, t = go + d / speed; const here = moved(stage, (g, f) => { g.visible = f.far > start + d - .1; }); parts.push(smoke(here, { t, at: W(start + d, .10, -.05), color: i % 2 ? SHADOW : SHADOW_MID, count: 4, size: .30, out: .16, up: .10, life: .45, opacity: .6, seed: 133 + i }), bits(here, { t, at: W(start + d, .04, .1), count: 7, speed: 1, up: 1.5, life: .3, size: .022, along: W(-1.2, 0), look: glow(own, VIOLET_LIGHT), long: 5, seed: 140 + i })); }
+  if (scene.foe) parts.push(flash(stage, scene.hit, W(scene.foe.at - .2, .30, .1, q).clone(), VIOLET, 1.1, .16));
   return parts;
 }
 
 /** Schattenschritt: sinks into its own shadow, the shadow runs along the floor under the opponent, and the figure comes up behind. */
 export function shadowStep(stage: Stage): Part[] {
-  const { own, scene, calm } = stage, away = scene.cast, back = scene.hidden![1], z = scene.way!(back + .05)[0], hit = scene.hit, over = hit + .08, p = new T.Vector3(), q = new T.Vector3(), tongues = dice(151, 7, 1);
+  const { own, scene, calm } = stage, away = scene.cast, back = scene.hidden![1], z = scene.way!(back + .05)[0], hit = scene.hit, over = hit + .08, { fight } = stage, p = new T.Vector3(), q = new T.Vector3(), tongues = dice(151, 7, 1);
   // The dark place in the floor: a whirl with a bright rim, flames of shadow around it.
   const pool = (brush: Brush, x: number, t: number, open: number, shut: number, hot: number) => {
     if (t < 0 || shut <= 0) return;
@@ -249,19 +252,22 @@ export function shadowStep(stage: Stage): Part[] {
     }
   };
   const strike = wayOf(stage, hand(stage.figure, "R"), back, over), blow = strike(hit, new T.Vector3()).clone().add(W(0, .02, .15));
+  // In a fight it comes out where the rules put it, as far away as the opponent stands.
+  const there = moved(stage, (g, f) => { g.position.z = f.far - z; });
   const parts: Part[] = [painter(stage, (t, brush) => {
+    const to = fight?.on ? fight.far : z; if (fight?.on && t >= hit && t < over) strike(hit, blow).add(W(0, .02, .15, q));
     pool(brush, 0, t, calm ? 1 : ease(t / .12), 1 - smooth(t, .30, .48), .18);
     // The shadow runs along the floor; its lane stays a moment, so one sees where it went.
     const run = calm ? 1 : smooth(t, away - .06, back - .02), lane = smooth(t, away - .06, away) * (1 - smooth(t, .44, .72));
-    for (let layer = 0; layer < 3; layer++) brush.band(30, (row, k) => { W(z * run * k, .014 + .003 * layer, calm ? 0 : .05 * Math.sin(k * z * 5 - t * 32 + layer * .7) * Math.sin(Math.PI * k), row.p); row.wide = [.30, .20, .030][layer] * (.45 + .55 * k); row.cover = clamp(k * 1.4 + .15 + run - smooth(t, .34, .60) * 1.3, 0, 1); }, [VIOLET, SHADOW, VIOLET_LIGHT][layer], lane * (layer ? .95 : .7), layer === 1 ? .2 : .7, UP);
+    for (let layer = 0; layer < 3; layer++) brush.band(30, (row, k) => { W(to * run * k, .014 + .003 * layer, calm ? 0 : .05 * Math.sin(k * to * 5 - t * 32 + layer * .7) * Math.sin(Math.PI * k), row.p); row.wide = [.30, .20, .030][layer] * (.45 + .55 * k); row.cover = clamp(k * 1.4 + .15 + run - smooth(t, .34, .60) * 1.3, 0, 1); }, [VIOLET, SHADOW, VIOLET_LIGHT][layer], lane * (layer ? .95 : .7), layer === 1 ? .2 : .7, UP);
     // Its head: a hump with tongues that lean back.
-    if (!calm && run > 0 && run < 1) tongues.forEach(([side], i) => { const x = z * run - .10 * i, tall = (.52 - .05 * i) * (.8 + .2 * Math.sin(t * 60 + i * 2)); brush.band(7, (row, k) => { W(x - .45 * k * k, .01 + tall * k, (side - .5) * .25, row.p); row.wide = .11 * (1 - k) ** .8 + .002; row.cover = 1 - .6 * k; }, i % 2 ? VIOLET : SHADOW, .95, .35); });
-    const up = t - back + .04; pool(brush, z, up, calm ? 1 : ease(up / .07), 1 - smooth(t, .50, .72), .12);
+    if (!calm && run > 0 && run < 1) tongues.forEach(([side], i) => { const x = to * run - .10 * i, tall = (.52 - .05 * i) * (.8 + .2 * Math.sin(t * 60 + i * 2)); brush.band(7, (row, k) => { W(x - .45 * k * k, .01 + tall * k, (side - .5) * .25, row.p); row.wide = .11 * (1 - k) ** .8 + .002; row.cover = 1 - .6 * k; }, i % 2 ? VIOLET : SHADOW, .95, .35); });
+    const up = t - back + .04; pool(brush, to, up, calm ? 1 : ease(up / .07), 1 - smooth(t, .50, .72), .12);
     const u = (t - hit) / .22; if (u >= 0 && u < 1) cut(brush, blow, 62, .72 * (calm ? 1 : ease(u * 2.5)), -.22, .10 * (1 - .75 * u), VIOLET, VIOLET_LIGHT, (1 - u) ** .8);
   }), trail(stage, strike, hit - .05, over, .16, [VIOLET, VIOLET_LIGHT], .09)];
   const spark = glow(own, VIOLET_LIGHT);
   parts.push(smoke(stage, { t: .12, at: W(0, .25), color: SHADOW, count: 16, size: .46, out: .45, up: .55, life: .5, tall: .3, opacity: .8, seed: 152 }), bits(stage, { t: .15, at: W(0, .15), count: 20, speed: 1.2, up: 2, life: .4, size: .024, look: spark, long: 5, seed: 153 }));
-  parts.push(shock(stage, back - .01, z, 1, VIOLET, .30), smoke(stage, { t: back - .02, at: W(z, .45), color: SHADOW, count: 18, size: .50, out: .50, up: .60, life: .55, tall: .8, opacity: .8, seed: 154 }), bits(stage, { t: back - .01, at: W(z, .2), count: 22, speed: 1.4, up: 3, life: .45, size: .026, look: spark, long: 5, seed: 155 }));
+  parts.push(shock(there, back - .01, z, 1, VIOLET, .30), smoke(there, { t: back - .02, at: W(z, .45), color: SHADOW, count: 18, size: .50, out: .50, up: .60, life: .55, tall: .8, opacity: .8, seed: 154 }), bits(there, { t: back - .01, at: W(z, .2), count: 22, speed: 1.4, up: 3, life: .45, size: .026, look: spark, long: 5, seed: 155 }));
   parts.push(flash(stage, hit, blow, VIOLET, 1.1, .16));
   return parts;
 }

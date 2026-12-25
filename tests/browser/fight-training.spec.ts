@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { loginTestOwner } from "./account-session";
 import { unityFightKey } from "./fight-keys";
 import { recordActs } from "./fight-acts";
@@ -115,6 +115,44 @@ test("Kampftraining im Web: Trainingspartner, Trefferbild, Werte, Pause, Einzels
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
   await page.getByRole("button", { name: "Zurück" }).first().tap();
   await expect(page.getByRole("button", { name: /Kampftraining/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// The web view draws every special of both free factions with the effect of the Kampf-Pilot (kombatWorld.ts names what runs).
+for (const [faction, name, specials] of [
+  ["garde", "Goldene Garde", { "": "goldCoin", rechts: "goldBind", links: "goldShield", unten: "goldCrown", oben: "goldStatue", "Luft": "goldDive", "Luft unten": "goldHammer" }],
+  ["schatten", "Schattenklan", { "": "shadowBlade", rechts: "chainHook", links: "shadowSlide", unten: "shadowStep", oben: "shadowGeyser", "Luft": "portKick", "Luft unten": "shadowMoon" }]
+] as const) test(`Golden Kombat im Web: Effekte aller Spezialangriffe, ${name}`, async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await loginTestOwner(page.request);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/"); await page.getByRole("button", { name: /Lokal spielen/ }).tap();
+  await page.getByRole("button", { name: /^Unity-Minispiele/ }).tap(); await page.getByRole("button", { name: /Kampftraining/ }).tap();
+  await page.getByRole("radio", { name: "Golden Kombat" }).check(); await page.getByRole("radio", { name: /^Web/ }).check(); await page.getByRole("radio", { name: "Steht" }).check();
+  await page.getByRole("combobox", { name: "Deine Fraktion" }).selectOption(faction);
+  await page.getByRole("button", { name: "Training starten" }).tap();
+  const world = page.locator("[data-fighters]"); await expect(world).toBeVisible({ timeout: 40000 });
+  // Everything that ever ran: an effect lasts for about a second.
+  await page.evaluate(() => { const seen = new Set<string>(); (window as unknown as { seenSpecials: Set<string> }).seenSpecials = seen; new MutationObserver(list => { for (const { target } of list) for (const id of (target as HTMLElement).dataset.specials?.split(" ") ?? []) if (id) seen.add(id); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-specials"] }); });
+  const seen = () => page.evaluate(() => [...(window as unknown as { seenSpecials: Set<string> }).seenSpecials]);
+  const middle = async (b: Locator): Promise<[number, number]> => { const r = (await b.boundingBox())!; return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const pad = page.locator(".fight-controls").getByRole("group", { name: /Joystick|Bewegen/ }), size = (await pad.boundingBox())!.width, [x, y] = await middle(pad);
+  const special = await middle(page.getByRole("button", { name: "Spezial", exact: true })), jump = await middle(page.getByRole("button", { name: "Sprung", exact: true }));
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...points: [number, number][]) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([px, py], id) => ({ x: px, y: py, id: id + 1 })) });
+  for (const [how, effect] of Object.entries(specials)) await expect(async () => {
+    // From the start, so that the opponent stands on the right.
+    await (await openMenu(page)).getByRole("button", { name: "Zurücksetzen" }).tap(); await page.waitForTimeout(400);
+    const to = [x + (how === "rechts" ? 1 : how === "links" ? -1 : 0) * size * .4, y + (how === "oben" ? -1 : how.endsWith("unten") ? 1 : 0) * size * .4] as [number, number], steers = to[0] !== x || to[1] !== y;
+    if (how.startsWith("Luft")) { await touch("touchStart", jump); await page.waitForTimeout(80); await touch("touchEnd"); await page.waitForTimeout(150); }
+    if (steers) { await touch("touchStart", [x, y]); await touch("touchMove", to); await page.waitForTimeout(60); }
+    await touch("touchStart", ...steers ? [to, special] : [special]); await page.waitForTimeout(80); await touch("touchEnd");
+    await expect.poll(seen, { timeout: 3000, message: effect }).toContain(effect);
+  }).toPass({ timeout: 25000 });
+  // Nothing stays behind.
+  await expect(world).toHaveAttribute("data-specials", "", { timeout: 10000 });
+  await page.screenshot({ path: info.outputPath(`spezialangriffe-${faction}.png`) });
   expect(errors).toEqual([]);
 });
 
