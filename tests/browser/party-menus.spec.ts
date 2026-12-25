@@ -1,6 +1,7 @@
 import { selectLobbyGame } from "./select-lobby-game";
 import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect } from "@playwright/test";
+import { CHARACTERS } from "../../shared/characters";
 
 for (const reducedMotion of ["reduce", "no-preference"] as const) {
   test(`Partymenüs: Profil und lokales Setup (${reducedMotion})`, async ({ page }, info) => {
@@ -29,7 +30,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     const gallery = page.getByRole("group",{name:"Figur von Spieler 1",exact:true});
     await expect(gallery.getByRole("button",{name:"Prime Rick",exact:true})).toHaveAttribute("aria-pressed","true");
     await expect(page.getByRole("img",{name:"3D-Vorschau: Prime Rick"})).toHaveAttribute("data-webgl","ready");
-    await expect(gallery.getByRole("button")).toHaveCount(24);
+    await expect(gallery.getByRole("button")).toHaveCount(CHARACTERS.length);
     await gallery.getByRole("button").first().evaluate(el => el.scrollIntoView({block:"start"}));
     await page.screenshot({path:info.outputPath("lokale-portraetkarten.png")});
     await gallery.getByRole("button",{name:"Prime Rick",exact:true}).click();
