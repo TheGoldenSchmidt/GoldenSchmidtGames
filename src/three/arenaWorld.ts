@@ -3,6 +3,7 @@ import {challengeWorld} from "./challengeWorld";
 import * as T from "three";
 import { advanceArena, bridgeCenter, clamp, DASH_BLOCKS, HURDLES, TILT_HOLES, type ArenaInput, type ArenaState } from "../../shared/partyArena";
 import { character, PLAYER_COLORS, SceneKit, type Character } from "./sceneKit";
+import { pacedFrames } from "../pacedFrames";
 
 export interface ArenaFrame {arena:ArenaState;viewer:string;elapsed:number;input:ArenaInput;reduce:boolean;names:Record<string,string>;paused:boolean}
 export function createArenaWorld(host:HTMLElement,read:()=>ArenaFrame,onError:()=>void) {
@@ -45,7 +46,8 @@ export function createArenaWorld(host:HTMLElement,read:()=>ArenaFrame,onError:()
     pickups.set(pickup.id,group);
   }
   for(const crate of initial.arena.crates){const group=new T.Group();group.position.set(crate.x,0,crate.z);world.add(group);kit.box(group,0xc28c54,0,.55,0,1.2,1.1,1.2);for(const z of [-.63,.63]){kit.beam(group,0xffd18c,new T.Vector3(-.5,.12,z),new T.Vector3(.5,1.02,z),.1);kit.beam(group,0xffd18c,new T.Vector3(.5,.12,z),new T.Vector3(-.5,1.02,z),.1);}crates.set(crate.id,group);}
-  let frame=0,last=performance.now(),cameraZ=0,cameraX=0;
+  const frames=pacedFrames();
+  let last=performance.now(),cameraZ=0,cameraX=0;
   const animate=(time:number)=>{
     const dt=Math.min(.05,(time-last)/1000);last=time;const source=read();
     const view=structuredClone(source.arena),own=view.actors.find(a=>a.id===source.viewer);
@@ -66,8 +68,8 @@ export function createArenaWorld(host:HTMLElement,read:()=>ArenaFrame,onError:()
     if(id==="shock")for(let i=0;i<waves.length;i++){const phase=(view.time-700)/1000-i*3.5,radius=phase<0?-1:phase%10.5*2.7;waves[i].visible=radius>=0&&radius<6.9;waves[i].scale.setScalar(Math.max(.001,radius));}
     challenge?.(view);
     kit.render();host.dataset.actors=JSON.stringify(view.actors.map(a=>({id:a.id,characterId:a.characterId,score:a.score,falls:a.falls,eliminated:a.eliminated,finished:a.finished,x:Number(a.x.toFixed(2)),z:Number(a.z.toFixed(2)),y:Number(a.y.toFixed(2)),jumpAt:a.jumpAt,punchAt:a.punchAt,punch:view.time<a.punchUntil,anim:actors.get(a.id)?.group.userData.animation})));
-    frame=requestAnimationFrame(animate);
+    frames.request(animate);
   };
-  frame=requestAnimationFrame(animate);
-  return {dispose:()=>{cancelAnimationFrame(frame);kit.dispose();}};
+  frames.request(animate);
+  return {dispose:()=>{frames.cancel();kit.dispose();}};
 }

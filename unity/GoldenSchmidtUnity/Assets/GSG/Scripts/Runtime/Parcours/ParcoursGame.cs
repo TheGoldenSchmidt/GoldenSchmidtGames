@@ -14,7 +14,12 @@ namespace GSG.Parcours
     public class ParcoursGame : MonoBehaviour, IRaceHost
     {
         public enum State { Title, Playing, Paused, Ended }
-        public State state = State.Title;
+        State now = State.Title;
+        public State state
+        {
+            get => now;
+            set { now = value; AppLink.Rest(value is State.Title or State.Paused or State.Ended); }
+        }
 
         [System.Serializable]
         public class Station { public string name; public string hint; }

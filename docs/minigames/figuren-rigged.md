@@ -103,6 +103,7 @@ npm run build && node scripts/assets/render-rigged-portraits.mjs rig_max
 ```
 
 - Ergebnis: `public/models/max_hornhelm.glb` (≈ 1,1 MB: gemeinsame Eckpunkte, Knochenindizes als Byte, Gewichte 16 Bit, nur Rotationen plus Hüftposition) und `tex/max_hornhelm.png`. Das Skript prüft Blickrichtung +Z und bricht bei unbekannten Materialien oder bewegten Spuren außer der Hüfte ab.
+- Unity bekommt dieselbe Figur mit 11.944 Dreiecken (`unityError` in `OWN_FIGURES`): Es entfallen nur Dreiecke, ohne die sich die Oberfläche um höchstens 2 mm verschiebt (Figur 2 m groß). Knochen, Gewichte, Palette und Clips bleiben gleich. Ab 3 mm bekommt der Helmrand sichtbare Flecken.
 - Prototyp-Skelett (27 Knochen, `rig` in `OWN_FIGURES`, `upgradeRig`): Das Skript ergänzt das 21-Knochen-Skelett der Quelle um
   - `Root`: Bodenknochen unter der Hüfte, erstes Gelenk der Haut; ruht im Ursprung des Rigs, daher bleiben die Hüftpositionen der Clips gültig.
   - `UpperChest`: dritter Rückenknochen zwischen `Chest` und `Neck` (Namen wie Unitys Humanoid), trägt Hals und Schultern; die Brustgewichte gehen oberhalb von 1,22–1,38 m weich auf ihn über.

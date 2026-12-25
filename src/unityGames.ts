@@ -51,11 +51,12 @@ export const isWideUnityGame = (id: UnityGameId) => UNITY_GAME_CATALOG.some(game
 const UNITY_FIGURES: readonly string[] = ["rig_malik", "rig_max", "rig_sonnenschmied", "rig_mc_goldie", "rig_lil_schmidt", "rig_kiki_komet", "lab_mili", "lab_schmidt_forge", "lab_max_forge", "lab_kroesus", "lab_goldie_forge"];
 export const unityFigure = (characterId: string | undefined) => characterId && UNITY_FIGURES.includes(characterId) ? characterId : "rig_malik";
 
-/** Address of a game in the shared build, with the chosen figure, the motion preference and (fighting games) the fight controls handed over to Unity. */
-export function unityGameUrl(id: string, characterId: string | undefined, reducedMotion: boolean) {
+/** Address of a game in the shared build, with the chosen figure, the motion preference and (fighting games) the fight controls handed over to Unity. `developer`: the racing games also offer the small driver for heat comparisons. */
+export function unityGameUrl(id: string, characterId: string | undefined, reducedMotion: boolean, developer = false) {
   const query = new URLSearchParams({ spiel: id });
   if (characterId) query.set("figur", unityFigure(characterId));
   if (reducedMotion) query.set("ruhig", "1");
+  if (developer && (id === "kart" || id === "trickytracks")) query.set("fahrer", "wahl");
   if (id === "schulterkampf" || id === "goldenkombat") {
     if (id === "goldenkombat" && legacyKombat()) query.set("layout", "legacy");
     const controls = loadFightControls();
