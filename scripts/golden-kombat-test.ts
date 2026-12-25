@@ -9,6 +9,7 @@ import { hasLookChoice, isMiniLook, matchIdForLook } from "../shared/minigameLoo
 import { createPartyGame } from "../shared/party";
 import { GAMES } from "../shared/games";
 import { checkKombatMotion } from "./kombat-motion-test";
+import { checkKombatSpecials } from "./kombat-specials-test";
 
 type KS = MatchState<KombatGame>;
 const seqs = new WeakMap<KS, Map<string, number>>();
@@ -489,5 +490,6 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
 
 // Die Web-Ansicht zeigt jeden Zug mit einem passenden Clip.
 await checkKombatMotion();
+checkKombatSpecials();
 
 console.log("Golden Kombat erfolgreich: Katalog und eigene Kachel, Fraktionswahl, Laufen, Sprung und Überspringen, Wände und Abstand, Kombo-Ketten mit Ansage und Skalierung, Block hoch/mittel/tief/Überkopf, Aufwärtshaken und Jonglieren, Goldtaler, Zusammenstoß, Schattenschritt, Sichelrutsch, Goldschild-Konter, Wurf, Super, Ausbrecher, Runden mit K.o., Zeitende und Unentschieden, Punkteentscheid, FINISH IT! mit Fatality, falschem Abstand, falscher Folge und Ablauf, öffentliche Sicht, Aufgeben, Bots, Determinismus und JSON-Neustart.");

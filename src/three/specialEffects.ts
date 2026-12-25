@@ -4,7 +4,7 @@ import { cloudTexture, comet, crater, ease, owner, randomFrom, type Effect } fro
 import { characterKit, riggedFigure } from "./riggedFigure";
 import { goldFist, shadowMaw, statueFinish, thousandShadows } from "./finisherEffects";
 import { goldCoin, goldCrown, goldShield, shadowBlade, shadowSlide, shadowStep } from "./specialEffectsBase";
-import { GOLD, GOLD_DEEP, GOLD_LIGHT, GOLD_WARM, HIDDEN, SHADOW, SHADOW_MID, UP, VIOLET, VIOLET_LIGHT, beamTexture, bits, blade, chest, clamp, darkSteel, flash, foot, glow, gold, hand, lerp, shock, smoke, smooth, swirlTexture, tube, wayOf, type Actors, type Own, type Part, type Stage } from "./specialParts";
+import { GOLD, GOLD_DEEP, GOLD_LIGHT, GOLD_WARM, HIDDEN, SHADOW, SHADOW_MID, UP, VIOLET, VIOLET_LIGHT, beamTexture, bits, blade, chest, clamp, darkSteel, flash, foot, glow, gold, hand, lerp, moved, shock, smoke, smooth, swirlTexture, tube, wayOf, type Actors, type Own, type Part, type Stage } from "./specialParts";
 import type { SpecialId, SpecialScene } from "./specialScene";
 
 /**
@@ -18,9 +18,9 @@ import type { SpecialId, SpecialScene } from "./specialScene";
 // ---- Goldene Garde -------------------------------------------------------------------------------
 
 /** Goldbann: a coin of light flies out, opens into three bands that close around the opponent and burst when the spell ends. */
-function goldBind(stage: Stage): Part[] {
+export function goldBind(stage: Stage): Part[] {
   const { own, object, scene, calm } = stage, { cast, hit, end } = scene, from = new T.Vector3(), to = chest(scene, hit, new T.Vector3());
-  stage.sample(cast); place(hand(stage.figure, "R"), from); from.z += .12;
+  stage.sample(cast); place(hand(stage.figure, "R"), from); from.z = stage.fight ? .7 : from.z + .12;
   const open = hit + .05, at = (t: number, out: T.Vector3) => { const u = clamp((t - cast) / (open - cast), 0, 1); return out.copy(from).lerp(to, u); };
   // The coin: rim, star and two rings of light that turn against each other.
   const coin = new T.Group(), disc = new T.Group(), metal = gold(own), light = glow(own, GOLD_LIGHT, .95), rim = own.keep(new T.TorusGeometry(.150, .022, 8, 32)), plate = own.keep(new T.CylinderGeometry(.150, .150, .030, 32)), star = own.keep(new T.OctahedronGeometry(.085, 0));
@@ -40,7 +40,7 @@ function goldBind(stage: Stage): Part[] {
     coin.visible = t >= cast - .05 && t < open; if (coin.visible) { at(t, coin.position); coin.scale.setScalar(ease((t - cast + .05) / .06)); if (!calm) { disc.rotation.y = Math.PI / 2 + Math.sin(t * 34) * .9; halos[0].rotation.x = t * 16; halos[1].rotation.x = -t * 13; } else disc.rotation.y = 1.1; }
     chest(scene, t, spot);
     for (const b of bands) {
-      const u = (t - open - b.delay) / .13, off = (t - end) / .16; b.group.visible = u >= 0 && off < 1; if (!b.group.visible) continue;
+      const u = (t - open - b.delay) / .13, off = (t - end) / .16; b.group.visible = u >= 0 && off < 1 && stage.fight?.caught !== false; if (!b.group.visible) continue;
       const shut = calm ? 1 : ease(u), snap = calm ? 0 : Math.max(0, 1 - Math.abs(u - 1.15) * 2.4) * .07, burst = ease(off), r = b.r * (lerp(2.5, 1, shut) - snap) * (1 + .9 * burst);
       b.group.position.set(spot.x, lerp(1.16, b.y, shut), spot.z); b.group.scale.set(r, 1, r); b.group.rotation.set(b.lean, 0, lerp(b.lean * 5, b.lean * .6, shut));
       if (!calm) { b.band.rotation.y = b.way * (t - open) * 2.6; b.group.position.y += Math.sin(t * 7 + b.y * 5) * .008; }
@@ -70,7 +70,7 @@ function bandTexture() {
 }
 
 /** Goldstatue: a golden guardian with shield and spear rises out of the ground in a beam of light and bursts into coins. */
-function goldStatue(stage: Stage): Part[] {
+export function goldStatue(stage: Stage): Part[] {
   const { own, object, scene, calm } = stage, { cast, end } = scene, z = 1.1, metal = gold(own, .26), deep = own.keep(new T.MeshStandardMaterial({ color: 0xc87a16, roughness: .38, metalness: .4, emissive: 0x7a4200, emissiveIntensity: .25 }));
   const all = new T.Group(); all.position.set(0, 0, z); object.add(all);
   const solid = (shape: T.BufferGeometry, look: T.Material, x: number, y: number, d: number) => { const m = new T.Mesh(own.keep(shape), look); m.position.set(x, y, d); m.castShadow = true; all.add(m); return m; };
@@ -105,12 +105,13 @@ function goldStatue(stage: Stage): Part[] {
 }
 
 /** Goldsturz: falls like a comet of gold, fist first, and breaks the ground. */
-function goldDive(stage: Stage): Part[] {
+export function goldDive(stage: Stage): Part[] {
   const { own, object, scene, calm } = stage, lands = scene.lands!, fist = wayOf(stage, hand(stage.figure, "R"), 0, lands), body = wayOf(stage, find(stage.figure, "Hips", "pelvis"), 0, lands), down = fist(lands, new T.Vector3()).clone(), at = new T.Vector3(0, .04, down.z), parts: Part[] = [];
   // The fall begins with the clip: the tail reaches back to where the figure hung in the air.
   const before = (way: (t: number, out: T.Vector3) => T.Vector3) => (t: number, out: T.Vector3) => { way(Math.max(0, t), out); if (t < 0) { const [z, y] = scene.way!(0), [z1, y1] = scene.way!(.03); out.z += (z1 - z) / .03 * t; out.y += (y1 - y) / .03 * t; } };
-  if (!calm) for (const [way, size, reach] of [[body, .27, .10], [fist, .21, .08]] as const) { const tail = comet(before(way), -.2, lands, size, [GOLD, GOLD_WARM], reach); object.add(tail.object); own.keep(tail); parts.push(t => tail.update(t)); }
-  const hole = crater({ t: lands, x: 0, z: down.z, size: .42 }, 9, calm); object.add(hole.object); own.keep(hole);
+  const above = stage.fight ? (way: (t: number, out: T.Vector3) => T.Vector3) => (t: number, out: T.Vector3) => { way(t, out); } : before;
+  if (!calm) for (const [way, size, reach] of [[body, .27, .10], [fist, .21, .08]] as const) { const tail = comet(above(way), -.2, lands, size, [GOLD, GOLD_WARM], reach); object.add(tail.object); own.keep(tail); parts.push(t => tail.update(t)); }
+  const hole = crater({ t: lands, x: 0, z: down.z, size: .42, bare: Boolean(stage.fight) }, 9, calm); object.add(hole.object); own.keep(hole);
   parts.push(t => hole.update(t), flash(stage, lands, at.clone().setY(.25), GOLD, 1.7, .2), shock(stage, lands, down.z, 1.5, GOLD, .4), bits(stage, { t: lands, at, count: 44, speed: 2.2, up: 2.6, life: .55, size: .030, look: glow(own, GOLD_LIGHT), long: 5, seed: 41 }));
   if (scene.foe) parts.push(flash(stage, scene.hit, chest(scene, scene.hit, new T.Vector3()).setY(1.45), GOLD, .9, .12));
   return parts;
@@ -127,8 +128,8 @@ function sickle(own: Own) {
 }
 
 /** Schattenkette: the sickle whirls at the hand, shoots out on a chain of links, hooks the opponent and is hauled back. */
-function chainHook(stage: Stage): Part[] {
-  const { own, object, scene, figure, calm } = stage, { cast, hit, end } = scene, wrist = hand(figure, "R"), gone = end + .20, links = 56, pitch = .084;
+export function chainHook(stage: Stage): Part[] {
+  const { own, object, scene, figure, calm } = stage, { cast, hit, end } = scene, { fight } = stage, wrist = hand(figure, "R"), gone = end + .20, links = fight ? 100 : 56, pitch = .084;
   const steel = own.keep(new T.MeshStandardMaterial({ color: 0x4a3d6b, roughness: .26, metalness: .45, emissive: 0x2a1050, emissiveIntensity: .4 })), link = own.keep(new T.TorusGeometry(.036, .0135, 6, 14)); link.scale(1.62, 1, 1);
   const chain = own.keep(new T.InstancedMesh(link, steel, links)); chain.frustumCulled = false; chain.castShadow = true; object.add(chain);
   const head = sickle(own); object.add(head);
@@ -140,10 +141,10 @@ function chainHook(stage: Stage): Part[] {
   const curve = (t: number, s: number, out: T.Vector3) => { out.copy(tip).lerp(from, s); const w = swing(t) * Math.sin(Math.PI * s); out.y += w * Math.sin(s * 15 - t * 55) - (t > end ? .22 * Math.sin(Math.PI * s) * smooth(t, end, gone) : 0); out.x += w * Math.cos(s * 13 - t * 47); return out; };
   const draw: Part = t => {
     const seen = t > .03 && t < gone && Boolean(wrist) && !(calm && t < cast); chain.visible = head.visible = aura.mesh.visible = dark.mesh.visible = seen; if (!seen) return;
-    place(wrist, from);
+    place(wrist, from); if (fight?.on) object.worldToLocal(from);
     chest(scene, t, aim); aim.z -= .13; aim.y += .06;
     if (t < cast) { whirl(t, tip).add(from); along.subVectors(tip, from); if (along.lengthSq() < 1e-6) along.set(0, 0, 1); along.normalize(); }
-    else if (t < hit) { const u = (t - cast) / (hit - cast); whirl(cast, tip).add(from); tip.lerp(aim, u); along.set(0, 0, 1); }
+    else if (t < hit) { const u = fight ? Math.min(1, (t - cast) / .05) : (t - cast) / (hit - cast); whirl(cast, tip).add(from); tip.lerp(aim, u); along.set(0, 0, 1); }
     else if (t < end) { tip.copy(aim); along.set(0, 0, 1); }
     else { const u = ease((t - end) / (gone - end)); tip.copy(aim).lerp(from, u); along.set(0, -.6 * u, 1).normalize(); }
     // The blade: turning while it whirls, then hooked behind what it caught.
@@ -166,23 +167,28 @@ function chainHook(stage: Stage): Part[] {
   };
   const middle = chest(scene, hit, new T.Vector3()).setZ(scene.foe!.at - .2), parts: Part[] = [draw];
   stage.sample(cast); const start = place(wrist, new T.Vector3()).clone();
+  // In a fight the opponent stands nearer or further away.
+  const there = moved(stage, (g, f) => { g.position.z = f.mark - middle.z; g.visible = f.caught; });
   // Smoke comes off the chain where it was thrown and hauled back.
-  for (let i = 0; i < 6; i++) parts.push(smoke(stage, { t: cast + i * .012, at: start.clone().lerp(middle, i / 5), color: i % 2 ? SHADOW : SHADOW_MID, count: 4, size: .30, out: .12, up: .06, life: .45, opacity: .45, seed: 51 + i }));
+  for (let i = 0; i < 6; i++) parts.push(smoke(moved(stage, (g, f) => { g.position.z = (f.far - middle.z) * i / 5; }), { t: cast + i * .012, at: start.clone().lerp(middle, i / 5), color: i % 2 ? SHADOW : SHADOW_MID, count: 4, size: .30, out: .12, up: .06, life: .45, opacity: .45, seed: 51 + i }));
   parts.push(smoke(stage, { t: .05, at: start.clone().add(q.set(0, -.05, -.25)), color: SHADOW_MID, count: 6, size: .24, out: .22, up: .15, life: .35, opacity: .55, seed: 58 }));
-  parts.push(flash(stage, hit, middle, VIOLET, 1.1, .16), bits(stage, { t: hit, at: middle, count: 26, speed: 2.4, up: .4, life: .35, size: .026, along: new T.Vector3(0, .2, -1.2), look: glow(own, VIOLET_LIGHT), long: 5, seed: 59 }));
-  const near = chest(scene, end, new T.Vector3()); parts.push(smoke(stage, { t: end, at: near.setY(.10), color: 0xb9a98c, count: 8, size: .26, out: .35, up: .10, life: .45, opacity: .6, seed: 60 }));
+  parts.push(flash(there, hit, middle, VIOLET, 1.1, .16), bits(there, { t: hit, at: middle, count: 26, speed: 2.4, up: .4, life: .35, size: .026, along: new T.Vector3(0, .2, -1.2), look: glow(own, VIOLET_LIGHT), long: 5, seed: 59 }));
+  const near = chest(scene, end, new T.Vector3()); parts.push(smoke(moved(stage, (g, f) => { g.position.z = f.far - scene.foe!.at; g.visible = f.caught; }), { t: end, at: near.setY(.10), color: 0xb9a98c, count: 8, size: .26, out: .35, up: .10, life: .45, opacity: .6, seed: 60 }));
   return parts;
 }
 
 /** Schattenfontäne: a shadow runs along the floor, a sign opens under the opponent, then the pillar breaks out of it. */
-function shadowGeyser(stage: Stage): Part[] {
+export function shadowGeyser(here: Stage): Part[] {
+  // In a fight everything around the opponent stands where the rules mark the ground.
+  const at = here.scene.foe!.at, stage = moved(here, (g, f) => { g.position.z = f.far - at; });
   const { own, object, scene, calm } = stage, { cast, hit, end } = scene, z = scene.foe!.at, fade = .30, high = 2.75;
   stage.sample(cast); const palm = place(hand(stage.figure, "R"), new T.Vector3()).clone();
   // Crack of shadow from the hand to the opponent.
   const runLook = own.keep(new T.MeshBasicMaterial({ color: SHADOW, transparent: true, depthWrite: false, toneMapped: false })), edgeLook = glow(own, VIOLET), random = randomFrom(71), n = 14, z0 = palm.z + .05;
   const jag = Array.from({ length: n + 1 }, (_, i) => ({ z: lerp(z0, z, i / n), x: i && i < n ? (random() - .5) * .16 : 0, w: .055 + .035 * random() }));
   const strip = (wide: number) => { const at: number[] = [], index: number[] = []; jag.forEach((j, i) => { at.push(j.x - j.w * wide, 0, j.z, j.x + j.w * wide, 0, j.z); if (i < n) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }); const g = own.keep(new T.BufferGeometry()); g.setAttribute("position", new T.Float32BufferAttribute(at, 3)); g.setIndex(index); return g; };
-  const crack = new T.Mesh(strip(1), runLook), rim = new T.Mesh(strip(1.9), edgeLook); crack.position.y = .014; rim.position.y = .011; for (const c of [crack, rim]) { (c.material as T.MeshBasicMaterial).side = T.DoubleSide; object.add(c); }
+  const crack = new T.Mesh(strip(1), runLook), rim = new T.Mesh(strip(1.9), edgeLook); crack.position.y = .014; rim.position.y = .011; for (const c of [crack, rim]) { (c.material as T.MeshBasicMaterial).side = T.DoubleSide; here.object.add(c); }
+  here.fight?.before.push(() => { const k = Math.max(.02, (here.fight!.far - z0) / (z - z0)); for (const c of [crack, rim]) { c.scale.z = k; c.position.z = z0 * (1 - k); } });
   // The sign: a dark pool with a turning whirl, flames of shadow licking out of it.
   const pool = new T.Group(); pool.position.set(0, .016, z); object.add(pool);
   const whirlLook = own.keep(new T.MeshBasicMaterial({ map: own.keep(whirlTexture()), transparent: true, depthWrite: false, toneMapped: false })), whirl = new T.Mesh(own.keep(new T.CircleGeometry(.62, 40)), whirlLook); whirl.rotation.x = -Math.PI / 2; pool.add(whirl);
@@ -200,7 +206,7 @@ function shadowGeyser(stage: Stage): Part[] {
   const tongues = Array.from({ length: 7 }, (_, i) => ({ body: tube(own, pillar, i % 2 ? VIOLET : SHADOW, 26, 6), a: i / 7 * Math.PI * 2, r: .34 + .10 * random(), top: 1.0 + .22 * random(), wind: (i % 2 ? 1 : -1) * (3.2 + 1.4 * random()) }));
   const crown = Array.from({ length: 11 }, (_, i) => ({ body: tube(own, pillar, i % 2 ? SHADOW : VIOLET, 14, 6), a: i / 11 * Math.PI * 2 + .4 * random(), out: .22 + .30 * random(), up: .34 + .36 * random() }));
   const m = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), s3 = new T.Vector3(), out1 = new T.Vector3(), tilt = new T.Vector3();
-  const hole = crater({ t: hit, x: 0, z, size: .36, hole: true }, 13, calm); object.add(hole.object); own.keep(hole);
+  const hole = crater({ t: hit, x: 0, z, size: .36, hole: true, bare: Boolean(stage.fight) }, 13, calm); object.add(hole.object); own.keep(hole);
   const base = new T.Vector3(0, .12, z), parts: Part[] = [t => {
     const run = calm ? 1 : clamp((t - cast + .02) / .07, 0, 1), dry = 1 - smooth(t, hit - .02, hit + .22); crack.visible = rim.visible = t >= cast - .02 && dry > 0; const shown = Math.max(1, Math.round(run * n)) * 6; for (const c of [crack, rim]) c.geometry.setDrawRange(0, shown); runLook.opacity = .92 * dry; edgeLook.opacity = .85 * dry;
     const open = calm ? 1 : ease((t - cast - .03) / .16), shut = 1 - smooth(t, end + .10, end + fade + .15); pool.visible = t >= cast + .03 && shut > 0;
@@ -216,7 +222,7 @@ function shadowGeyser(stage: Stage): Part[] {
     for (const c of crown) c.body.set((s, out) => { const a = c.a + (calm ? 0 : (t - hit) * 4), r = (.20 + c.out * s * s) * wide; out1.set(Math.cos(a) * r, high * up * .93 + c.up * (s - .55 * s * s) * 1.6, Math.sin(a) * r); out.copy(out1); }, s => .058 * (1 - s) ** .8 * wide + .003, s => .9 * (1 - off) * (1 - s ** 2));
   }];
   parts.push(t => hole.update(t));
-  if (!calm) parts.push(smoke(stage, { t: cast - .06, at: palm.clone().setY(.10), color: SHADOW_MID, count: 8, size: .24, out: .28, up: .12, life: .45, seed: 75 }));
+  if (!calm) parts.push(smoke(here, { t: cast - .06, at: palm.clone().setY(.10), color: SHADOW_MID, count: 8, size: .24, out: .28, up: .12, life: .45, seed: 75 }));
   parts.push(flash(stage, hit, base.clone().setY(.35), VIOLET, 2.0, .2), shock(stage, hit, z, 1.35, VIOLET, .36));
   parts.push(smoke(stage, { t: hit + .02, at: base, color: SHADOW, count: 18, size: .44, out: .75, up: .35, life: .85, seed: 76 }), smoke(stage, { t: end - .02, at: new T.Vector3(0, 1.5, z), color: SHADOW_MID, count: 16, size: .60, out: .34, up: .55, life: .6, tall: 2.1, opacity: .65, seed: 77 }));
   parts.push(bits(stage, { t: hit, at: base, count: 34, speed: 1.7, up: 4.6, life: .7, size: .028, look: glow(own, VIOLET_LIGHT), long: 5, seed: 78 }));
@@ -233,21 +239,23 @@ function whirlTexture() {
 }
 
 /** Schattensprung: sinks into itself, is gone in smoke, comes down out of a second cloud with a shadow behind the heel. */
-function portKick(stage: Stage): Part[] {
-  const { own, object, scene, calm } = stage, [away, back] = scene.hidden!, lands = scene.lands!, [x, high] = scene.way!(back + .002), here = new T.Vector3(0, .85, 0), there = new T.Vector3(0, high + .85, x), parts: Part[] = [];
+export function portKick(stage: Stage): Part[] {
+  const { own, scene, calm } = stage, [away, back] = scene.hidden!, lands = scene.lands!, [x, high] = scene.way!(back + .002), here = new T.Vector3(0, .85, 0), there = new T.Vector3(0, high + .85, x), parts: Part[] = [];
+  // In a fight it begins in the air and comes out over the opponent, wherever that one stands.
+  const start = moved(stage, (g, f) => { g.position.y = f.lift; }), over = moved(stage, (g, f) => { g.position.z = f.far - x; });
   // What stays for a blink: the shadow of the figure, drawn together to a line.
-  const shade = (at: T.Vector3, t: number, life: number, opening: boolean): Part => {
+  const shade = ({ object }: Stage, at: T.Vector3, t: number, life: number, opening: boolean): Part => {
     const map = own.keep(cloudTexture()), make = (c: number, w: number) => { const look = own.keep(new T.SpriteMaterial({ map, color: c, transparent: true, depthWrite: false, toneMapped: false })), s = new T.Sprite(look); s.position.copy(at); object.add(s); return { s, look, w }; }, both = [make(VIOLET, 1.25), make(SHADOW, 1), make(SHADOW, .8)];
     return now => { const u = (now - t) / life; for (const { s, look, w } of both) { s.visible = u >= 0 && u < 1; if (!s.visible) continue; const k = opening ? ease(u * 2) : 1 - ease(u) * .9; s.scale.set(1.15 * w * (calm ? 1 : Math.max(.06, k)), 2.1 * w * (calm ? 1 : opening ? .7 + .3 * k : 1 + .5 * ease(u)), 1); look.opacity = Math.min(1, (1 - u) * 2.2); } };
   };
-  const ring = (t: number, at: T.Vector3): Part => { const look = glow(own, VIOLET), mesh = new T.Mesh(own.keep(new T.TorusGeometry(1, .022, 6, 48)), look); mesh.rotation.x = Math.PI / 2; mesh.position.copy(at); object.add(mesh); return now => { const u = (now - t) / .26; mesh.visible = !calm && u >= 0 && u < 1; if (mesh.visible) { mesh.scale.setScalar(.25 + .75 * ease(u)); look.opacity = .9 * (1 - u); } }; };
-  parts.push(shade(here, away - .05, .16, false), shade(there, back - .045, .16, true), ring(away, here), ring(back - .02, there));
-  parts.push(smoke(stage, { t: away - .04, at: here, color: SHADOW, count: 22, size: .72, out: .42, up: .25, life: .6, tall: 1.2, opacity: .8, seed: 81 }), smoke(stage, { t: away, at: here, color: VIOLET, count: 6, size: .30, out: .45, up: .45, life: .4, tall: 1.2, opacity: .5, seed: 82 }));
-  parts.push(smoke(stage, { t: back - .045, at: there, color: SHADOW, count: 20, size: .70, out: .45, up: -.10, life: .55, tall: 1.1, opacity: .8, seed: 83 }));
-  const spark = glow(own, VIOLET_LIGHT); parts.push(bits(stage, { t: away, at: here, count: 22, speed: 1.8, up: .5, life: .4, size: .024, look: spark, long: 5, seed: 84 }), bits(stage, { t: back - .02, at: there, count: 22, speed: 2, up: 0, life: .4, size: .024, look: spark, long: 5, seed: 85 }));
-  if (!calm) for (const [side, size] of [["R", .20], ["L", .11]] as const) { const fall = comet(wayOf(stage, foot(stage.figure, side), back + .01, lands), back + .01, lands, size, [0x5a21a8, VIOLET_LIGHT], .13); object.add(fall.object); own.keep(fall); parts.push(t => fall.update(t)); }
+  const ring = ({ object }: Stage, t: number, at: T.Vector3): Part => { const look = glow(own, VIOLET), mesh = new T.Mesh(own.keep(new T.TorusGeometry(1, .022, 6, 48)), look); mesh.rotation.x = Math.PI / 2; mesh.position.copy(at); object.add(mesh); return now => { const u = (now - t) / .26; mesh.visible = !calm && u >= 0 && u < 1; if (mesh.visible) { mesh.scale.setScalar(.25 + .75 * ease(u)); look.opacity = .9 * (1 - u); } }; };
+  parts.push(shade(start, here, away - .05, .16, false), shade(over, there, back - .045, .16, true), ring(start, away, here), ring(over, back - .02, there));
+  parts.push(smoke(start, { t: away - .04, at: here, color: SHADOW, count: 22, size: .72, out: .42, up: .25, life: .6, tall: 1.2, opacity: .8, seed: 81 }), smoke(start, { t: away, at: here, color: VIOLET, count: 6, size: .30, out: .45, up: .45, life: .4, tall: 1.2, opacity: .5, seed: 82 }));
+  parts.push(smoke(over, { t: back - .045, at: there, color: SHADOW, count: 20, size: .70, out: .45, up: -.10, life: .55, tall: 1.1, opacity: .8, seed: 83 }));
+  const spark = glow(own, VIOLET_LIGHT); parts.push(bits(start, { t: away, at: here, count: 22, speed: 1.8, up: .5, life: .4, size: .024, look: spark, long: 5, seed: 84 }), bits(over, { t: back - .02, at: there, count: 22, speed: 2, up: 0, life: .4, size: .024, look: spark, long: 5, seed: 85 }));
+  if (!calm) for (const [side, size] of [["R", .20], ["L", .11]] as const) { const fall = comet(wayOf(stage, foot(stage.figure, side), back + .01, lands), back + .01, lands, size, [0x5a21a8, VIOLET_LIGHT], .13); stage.object.add(fall.object); own.keep(fall); parts.push(t => fall.update(t)); }
   if (scene.foe) { const at = chest(scene, scene.hit, new T.Vector3()).setY(1.55); parts.push(flash(stage, scene.hit, at, VIOLET, 1.2, .16), bits(stage, { t: scene.hit, at, count: 24, speed: 2.3, up: .4, life: .35, size: .026, look: spark, long: 5, seed: 86 })); }
-  parts.push(smoke(stage, { t: lands, at: new T.Vector3(0, .08, x), color: SHADOW_MID, count: 12, size: .32, out: .55, up: .12, life: .5, opacity: .75, seed: 87 }), shock(stage, lands, x, .9, VIOLET, .28));
+  parts.push(smoke(over, { t: lands, at: new T.Vector3(0, .08, x), color: SHADOW_MID, count: 12, size: .32, out: .55, up: .12, life: .5, opacity: .75, seed: 87 }), shock(over, lands, x, .9, VIOLET, .28));
   return parts;
 }
 
