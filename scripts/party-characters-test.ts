@@ -56,6 +56,8 @@ assert.ok(STAND_INS.every(id=>FIGURE_SPECS[id].kind==="human"),"Ersatzfiguren ko
 // übrigen sind nicht wählbar (im Spiel ein Basismensch, nicht in Unity). Nicht im allgemeinen Register.
 const PLAYED_DRAFTS=["lab_mili","lab_schmidt_forge","lab_max_forge","lab_kroesus","lab_goldie_forge"];
 const figureJs=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8");
+// Nachgeladene Figuren ersetzen in Unity ihren Platzhalter und brauchen die Spielerfarbe danach noch einmal.
+assert.match(figureJs,/void Become\(GameObject template\)[\s\S]*?bodies = model[^\n]*\n\s*Tint\(\);[\s\S]*?Changed\?\.Invoke/,"Unity: nachgeladene Figuren tragen die Spielerfarbe");
 const labUnity=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/LabFigures.cs`,import.meta.url),"utf8");
 for(const {id} of LAB_FIGURES){
   const admin=PLAYED_DRAFTS.includes(id);
