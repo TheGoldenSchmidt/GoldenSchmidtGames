@@ -8,7 +8,7 @@ namespace GSG.Kombat
     /// <summary>
     /// Golden Kombat's own HUD on top of the shared one (held sideways): health and super bars with
     /// round marks left and right of the round clock, the thumb arc (Angriff, Sprung, Block held,
-    /// Spezial, Super, Wurf), the faction pick, the VS cards, the move list, the fatality hint and the
+    /// Spezial, Ulti, Wurf), the faction pick, the VS cards, the move list, the fatality hint and the
     /// announcer ("Runde 1", "Los!", "K.O.", "FINISH IT!", "FATALITY"). Texts as in the web view.
     /// </summary>
     public partial class KombatGame
@@ -102,14 +102,14 @@ namespace GSG.Kombat
         void BuildTouch()
         {
             // Same positions for both layouts. The two primary buttons change with the layout,
-            // Wurf on the right edge, Super on the bottom edge; joystick or direction keys on the left.
+            // Wurf on the right edge, Ulti on the bottom edge; joystick or direction keys on the left.
             hud.UseFightControls();
             hud.AddFightAction("a", Hud.Icon.Fist, V2 ? "Angriff" : "Schlag", Hud.Tone.Gold, Hud.FightSlot.Main);
             hud.AddFightAction("b", V2 ? Hud.Icon.Jump : Hud.Icon.Kick, V2 ? "Sprung" : "Tritt", V2 ? Hud.Tone.Cyan : Hud.Tone.Pink, Hud.FightSlot.Left);
             hud.AddFightAction("sp", Hud.Icon.Spark, "Spezial", Hud.Tone.Cyan, Hud.FightSlot.Diag);
             hud.AddFightAction("bl", Hud.Icon.Shield, "Block", Hud.Tone.Stone, Hud.FightSlot.Up);
             hud.AddFightAction("th", Hud.Icon.Grab, "Wurf", Hud.Tone.Stone, Hud.FightSlot.EdgeUp);
-            hud.AddFightAction("su", Hud.Icon.Flame, "Super", Hud.Tone.Stone, Hud.FightSlot.EdgeLeft);
+            hud.AddFightAction("su", Hud.Icon.Flame, "Ulti", Hud.Tone.Stone, Hud.FightSlot.EdgeLeft);
             // The super's ring fills with the meter.
             var super = hud.Root.Q("btn-su");
             if (super != null)
@@ -186,7 +186,7 @@ namespace GSG.Kombat
                 }
                 plate.trail.style.backgroundColor = Palette.WithAlpha(Palette.Paper, 0.85f);
                 plate.fill.style.backgroundColor = Palette.Gold;
-                // Super meter under it.
+                // Ulti meter under it.
                 var meter = Div(plate.root);
                 meter.style.height = 5; meter.style.width = Length.Percent(72); meter.style.marginTop = 3;
                 meter.style.backgroundColor = Palette.WithAlpha(Plum, 0.85f); Round(meter, 3); meter.style.overflow = Overflow.Hidden;
@@ -240,7 +240,7 @@ namespace GSG.Kombat
                 plate.meter.style.width = Length.Percent(meter * 100f);
                 plate.meter.style.backgroundColor = meter >= 1f ? Palette.Gold : Amethyst;
                 bool full = meter >= 1f, comeback = !full && b.faction != "" && KombatSim.ComebackReady(b);
-                string state = full ? "Super" : comeback ? "Comeback" : "";
+                string state = full ? "Ulti" : comeback ? "Comeback" : "";
                 if (plate.state.text != state) { plate.state.text = state; plate.state.style.color = full ? Palette.Gold : Ember; }
                 if (plate.rounds != b.rounds)
                 {
@@ -374,7 +374,7 @@ namespace GSG.Kombat
             hud.Tap(movesButton, () => { Sfx.Play("click"); ShowMoves(moves == null); });
         }
 
-        static readonly string[] MovePages = { "Kombos", "Spezial", "Fatality" };
+        static readonly string[] MovePages = { "Kombos", "Spezial", "Ulti", "Fatality" };
         static readonly Dictionary<string, float> WordAngles = new()
         {
             ["vor"] = 0f, ["zurück"] = 180f, ["runter"] = 90f, ["hoch"] = -90f,
@@ -413,9 +413,21 @@ namespace GSG.Kombat
         }
 
         string MovesHint(int page) => page == 1 && V2 ? "Mit „+“: Block halten, kostet ein Drittel der Leiste."
+            : page == 2 ? "Die Ulti geht nur mit voller Leiste und lässt sich blocken."
+            : page == 3 ? "Die Fatality geht nur nach dem Sieg, bei FINISH IT! Rechts stehen die Grundzüge aller Fraktionen."
             : (V2 ? "A = Angriff. " : "") + $"Dein Gegner steht {(listFace == 1 ? "rechts" : "links")} von dir. Wechselt ihr die Seiten, drehen sich die Pfeile mit. Tasten im Takt drücken.";
 
-        /// <summary>The move list on three pages, so that every row stays readable on a phone held sideways.</summary>
+        static void DrawCross(MeshGenerationContext ctx, Rect r, Color ink)
+        {
+            var p = ctx.painter2D; var c = r.center; const float a = 6.5f;
+            p.strokeColor = ink; p.lineWidth = 3.5f; p.lineCap = LineCap.Round;
+            p.BeginPath();
+            p.MoveTo(c + new Vector2(-a, -a)); p.LineTo(c + new Vector2(a, a));
+            p.MoveTo(c + new Vector2(a, -a)); p.LineTo(c + new Vector2(-a, a));
+            p.Stroke();
+        }
+
+        /// <summary>The move list on four pages, so that every row stays readable on a phone held sideways.</summary>
         void ShowMoves(bool on, int page = 0)
         {
             bool was = moves != null;
@@ -435,20 +447,26 @@ namespace GSG.Kombat
             moves.pickingMode = PickingMode.Position;
             var head = Div(moves);
             head.style.flexDirection = FlexDirection.Row; head.style.alignItems = Align.Center; head.style.justifyContent = Justify.SpaceBetween;
-            Text(head, KombatSim.FactionNames[faction], 22, Palette.Ink, true);
+            Text(head, KombatSim.FactionNames[faction], 20, Palette.Ink, true).style.whiteSpace = WhiteSpace.NoWrap;
             var pills = Div(head);
-            pills.style.flexDirection = FlexDirection.Row;
-            void Pill(string label, Color back, Color ink, System.Action tap)
+            pills.style.flexDirection = FlexDirection.Row; pills.style.flexShrink = 0;
+            // Four pages and the cross beside the faction's name, also on a phone of 16:9.
+            void Pill(string label, Color back, Color ink, System.Action tap, bool cross = false)
             {
                 var pill = new VisualElement { name = "kombat-moves-" + label };
-                pill.style.height = 44; pill.style.paddingLeft = pill.style.paddingRight = 13; pill.style.marginLeft = 6; pill.style.justifyContent = Justify.Center;
+                pill.style.height = 44; pill.style.minWidth = 44; pill.style.marginLeft = 6; pill.style.flexShrink = 0; pill.style.justifyContent = Justify.Center;
                 pill.style.backgroundColor = back; Round(pill, 22); Border(pill, 2, Palette.Ink);
-                Text(pill, label, 13, ink).style.whiteSpace = WhiteSpace.NoWrap;
+                if (cross) pill.generateVisualContent += ctx => DrawCross(ctx, pill.contentRect, ink);
+                else
+                {
+                    pill.style.paddingLeft = pill.style.paddingRight = 9;
+                    var text = Text(pill, label, 13, ink); text.style.whiteSpace = WhiteSpace.NoWrap; text.style.unityTextAlign = TextAnchor.MiddleCenter;
+                }
                 pills.Add(pill);
                 hud.Tap(pill, () => { Sfx.Play("click"); tap(); });
             }
             for (int i = 0; i < MovePages.Length; i++) { int at = i; Pill(MovePages[i], i == page ? Palette.Ink : Palette.Paper, i == page ? Palette.Paper : Palette.Ink, () => ShowMoves(true, at)); }
-            Pill("Schließen", Palette.Gold, Palette.Ink, () => ShowMoves(false));
+            Pill("Schließen", Palette.Gold, Palette.Ink, () => ShowMoves(false), true);
             movesHint = Text(moves, MovesHint(page), 11, Palette.Stone2);
             var cols = Div(moves);
             cols.style.flexDirection = FlexDirection.Row; cols.style.flexGrow = 1; cols.style.marginTop = 4;
@@ -472,14 +490,18 @@ namespace GSG.Kombat
             }
             if (page == 0) Rows(Strings[faction].Select(e => (e.input, e.name, e.note)).ToArray());
             else if (page == 1) Rows(KombatSim.Specials[faction].Select(e => (e.input, e.name, V2 && KombatSim.BoostNotes.TryGetValue(e.name, out var more) ? $"{e.note}\n<b>+</b> {more}" : e.note)).ToArray());
+            else if (page == 2)
+            {
+                foreach (var move in KombatSim.Ultis[faction]) Row(a, move.input, move.name, move.note);
+                foreach (var use in KombatSim.MeterUses.Skip(1)) Row(b, use.input, use.name, use.note);
+                Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
+            }
             else
             {
                 foreach (var fat in KombatSim.Fatalities[faction]) Row(a, string.Join(" ", fat.seq.Select(d => DirNames[d])) + " + " + FinishButton(fat.button), fat.name,
-                    (fat.range == "nah" ? "nah dran" : "mit mindestens drei Metern Abstand") + ", nach FINISH IT!");
-                if (V2) foreach (var step in KombatSim.Steps) Row(a, step.input, step.name, step.note);
-                Row(a, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
-                foreach (var use in KombatSim.MeterUses.Skip(V2 ? 0 : 1)) Row(b, use.input, use.name, use.note);
-                Row(b, "Block tippen", "Ausbrechen", "in einer gegnerischen Kombo, kostet die halbe Leiste");
+                    fat.range == "nah" ? "nah dran" : $"mit mindestens {(fat.min > 2 ? "drei" : "zwei")} Metern Abstand");
+                if (V2) foreach (var step in KombatSim.Steps) Row(b, step.input, step.name, step.note);
+                Row(b, "Block halten", "Block", "tief nur geduckt, Überkopf nur stehend");
                 Row(b, "Wurf", "Wurf", "packt aus der Nähe, auch durch den Block");
                 Row(b, "Wurf", "Wurf lösen", "sofort tippen, wenn du gepackt wirst");
             }
@@ -536,8 +558,10 @@ namespace GSG.Kombat
                     move.enableRichText = true; move.style.whiteSpace = WhiteSpace.NoWrap; move.style.marginRight = 6;
                     Keys(l, e.input, 11, ink);
                 }
+                var ulti = Text(card, $"Ulti „{KombatSim.Ultis[faction][0].name}“", 11, look.soft);
+                ulti.style.marginTop = 6; ulti.style.unityTextAlign = TextAnchor.MiddleCenter;
                 var fat = Text(card, "Fatality " + string.Join(" oder ", KombatSim.Fatalities[faction].Select(f => $"„{f.name}“")), 11, look.soft);
-                fat.style.marginTop = 6; fat.style.unityTextAlign = TextAnchor.MiddleCenter;
+                fat.style.marginTop = 1; fat.style.unityTextAlign = TextAnchor.MiddleCenter;
                 pickTags[i] = Text(card, "Gewählt", 13, ink, true);
                 pickTags[i].style.display = DisplayStyle.None;
                 pickTags[i].style.marginTop = 4;

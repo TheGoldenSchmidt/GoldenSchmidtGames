@@ -21,7 +21,7 @@ Dreieck                     Spezial
 Kreuz                       Springen
 Kreis                       Wurf
 R1                          Block halten oder in einer gegnerischen Kombo ausbrechen
-R2                          Super bei voller Leiste, Goldene Garde mit Stick hoch: Meteorhammer
+R2                          Ulti bei voller Leiste, Goldene Garde mit Stick hoch: Meteorhammer
 Zweimal kurz zum Gegner     Vorstoß; zweimal weg von ihm: Ausweichschritt
 Options                     Pause, Steuerung & Kombos, Neustart, Spielauswahl
 
@@ -67,7 +67,7 @@ Angriff                     F              J
 Spezial                     G              K
 Wurf                        H              L
 Block halten, ausbrechen    R              U
-Super                       T              I
+Ulti                        T              I
 
 Rennspiele
 Gas, Bremse, Lenken         W S A D        Pfeiltasten

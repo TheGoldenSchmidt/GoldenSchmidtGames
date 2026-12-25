@@ -15,8 +15,8 @@ export const FIGHT_MOVE_NAMES: Partial<Record<FightAct, string>> = {
   shoot: "Schuss", reload: "Nachladen", spell: "Zauber", drink: "Trank"
 };
 
-/** Order of the specials in `MOVE_LIST`. */
-const SPECIALS: readonly Slot[] = ["Shot", "Fwd", "Back", "Down", "Up", "Air", "Super", "UpSuper"];
+/** Order of the specials and of what a full meter starts in `MOVE_LIST`. */
+const SPECIALS: readonly Slot[] = ["Shot", "Fwd", "Back", "Down", "Up", "Air"], ULTIS: readonly Slot[] = ["Super", "UpSuper"];
 const PLAIN: Partial<Record<Slot, string>> = {
   S1: "Schlag", T1: "Tritt", FS: "Vorwärtsschlag", FT: "Vorwärtstritt", BS: "Rückwärtsschlag", BT: "Rückwärtstritt", JS: "Luftschlag", JT: "Lufttritt", Throw: "Wurf"
 };
@@ -26,9 +26,10 @@ function kombatNames() {
     fS2: "Zweiter Schlag", fK2: "Zweiter Tritt", fH3: "Dritter Schlag", gFS: "Überkopfschlag", breaker: "Ausbruch"
   };
   for (const f of FACTIONS) {
-    const { strings, specials } = MOVE_LIST[f], slots = ACT[f];
+    const { strings, specials, ultis } = MOVE_LIST[f], slots = ACT[f];
     const put = (slot: Slot, name: string | undefined) => { if (name) names[slots[slot]] ??= name; };
     SPECIALS.forEach((slot, i) => put(slot, specials[i]?.name));
+    ULTIS.forEach((slot, i) => put(slot, ultis[i]?.name));
     // The list ends with the two moves for a crouching attack.
     put("DS", strings[3].name); put("DT", strings[4].name);
     put("Dash", STEP_LIST[0].name); put("Evade", STEP_LIST[1].name);

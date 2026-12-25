@@ -268,6 +268,8 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect(inputs).toContainText("Ausweichschritt");
   // With the movement on the right, the thumb arc lies on the left and the list's button at the right edge.
   const [ax, ay] = unityFightKey("main"), strike = screen([844 - ax, ay]), list = screen([844 - 63, 106]);
+  // The step has to be over: an attack within its 360 ms is rightly „zu früh“.
+  await expect(page.getByLabel("Trefferdaten")).toContainText("Du: frei");
   await touch("touchStart", [strike]); await page.waitForTimeout(80); await touch("touchEnd", []);
   await expect(inputs.getByRole("listitem").last()).toHaveText("ASchlag", { timeout: 10000 });
   await expect.poll(async () => {

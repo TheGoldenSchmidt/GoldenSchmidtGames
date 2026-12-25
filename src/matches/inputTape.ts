@@ -35,7 +35,7 @@ export const newInputTape = (): InputTape => ({ entries: [], nextId: 1, act: "",
 // Index of the rules' directions for a fighter who faces right.
 const ARROWS = ["", "→", "←", "↓", "↑", "↗", "↖", "↘", "↙"];
 const sideways = (arrow: string) => arrow === "→" || arrow === "←" ? arrow : "";
-const KOMBAT_KEYS: Record<string, string> = { attack: "A", a: "Schlag", b: "Tritt", jump: "Sprung", dash: "", sp2: "Spezial", sp: "Spezial", su: "Super", th: "Wurf", bl: "Block" };
+const KOMBAT_KEYS: Record<string, string> = { attack: "A", a: "Schlag", b: "Tritt", jump: "Sprung", dash: "", sp2: "Spezial", sp: "Spezial", su: "Ulti", th: "Wurf", bl: "Block" };
 const FIGHT_KEYS: Record<string, string> = { a: "A", b: "Spezial", j: "Sprung", d: "Block", t: "Aufheben" };
 
 function kombatArrows(k: string, x: number, y: number) {
