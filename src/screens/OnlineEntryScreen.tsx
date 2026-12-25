@@ -10,6 +10,7 @@ import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { AdventureChoice } from "../components/AdventureChoice";
 import { CharacterAvatar } from "../components/CharacterAvatar";
+import { loadLastGame } from "../lib/lastGame";
 import { displayName } from "../lib/profile";
 import { tokenForJoin } from "../lib/roomSession";
 import { socket, useTableTransport } from "../lib/socket";
@@ -57,12 +58,13 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", testMiniId,
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   // "Freies Minispiel" with a certain minigame: the room takes it over right after its creation.
-  const [miniId, setMiniId] = useState(mode === "test" ? testMiniId : undefined);
+  const [lastGame] = useState(() => mode === "host" ? loadLastGame() : undefined);
+  const [miniId, setMiniId] = useState(mode === "test" ? testMiniId : lastGame?.miniId);
   const botCounts = [1, 2, 3, 4, 5].filter(n => n < getGame(testGameId).maxPlayers && (!testMiniId || miniEligible(testMiniId, n + 1)));
   const [bots, setBots] = useState(botCounts.includes(3) ? 3 : botCounts[0]);
   // A new game every time; whoever wants to repeat one enters its start value again.
   const [seed, setSeed] = useState(() => String(crypto.getRandomValues(new Uint32Array(1))[0]));
-  const [gameId, setGameId] = useState<GameId>(mode === "host" ? "qwixx" : testGameId);
+  const [gameId, setGameId] = useState<GameId>(mode === "host" ? lastGame?.gameId ?? "qwixx" : testGameId);
 
   const active = useRef(true);
   const invitationCode = useRef("");

@@ -27,6 +27,7 @@ import {savedCharacter,type CharacterId} from "../shared/characters";
 import { isReleasedUnityGame, type UnityGameId } from "./unityGames";
 import { useBackStep } from "./lib/backNavigation";
 import { clearInviteAddress, invitedRoom } from "./lib/invite";
+import { rememberLastGame } from "./lib/lastGame";
 import { useWakeLock } from "./lib/wakeLock";
 import { LeaveGameDialog } from "./components/LeaveGameDialog";
 import { AdminFigures } from "./components/RoomGalleries";
@@ -203,6 +204,7 @@ export default function App() {
   useEffect(()=>{if(view!=="game-online")setLobbyError("");},[view]);
 
   const openOnlineGame = useCallback((nextRoom: RoomState, intro = true) => {
+    rememberLastGame(nextRoom);
     setRoom(nextRoom);
     setPlayIntro(intro);
     setView("game-online");

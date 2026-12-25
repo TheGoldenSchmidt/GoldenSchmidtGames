@@ -859,6 +859,22 @@ hub.onPeer((socket) => {
     callback({ ok: true, data: { left: true } });
   });
 
+  // Hand the host role over on purpose. At a phone table it stays with the host phone.
+  withPayload("room:host", (payload: { playerId?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
+    const membership = socketMembership.get(socket.id);
+    const room = membership ? rooms.get(membership.roomCode) : undefined;
+    if (!membership || !room) return callback({ ok: false, error: "Du bist in keinem Raum." });
+    if (room.hostId !== membership.playerId) return callback({ ok: false, error: "Nur der Host kann seine Rolle weitergeben." });
+    if (ownerPeer || room.partyTest) return callback({ ok: false, error: "Hier bleibt das Host-Handy zuständig." });
+    if (room.phase !== "lobby") return callback({ ok: false, error: "Die Host-Rolle lässt sich nur in der Lobby weitergeben." });
+    const next = room.players.find(player => player.id === payload.playerId && player.id !== room.hostId && player.connected && !player.bot);
+    if (!next) return callback({ ok: false, error: "Diese Person ist gerade nicht verbunden." });
+    formerHosts.delete(room.code); // Decided on purpose: an earlier host does not get the role back by returning.
+    room.hostId = next.id;
+    broadcast(room);
+    callback({ ok: true, data: publicRoom(room, membership.playerId) });
+  });
+
   withoutPayload("room:close", (callback: (ack: Ack<{ closed: boolean }>) => void) => {
     const membership = socketMembership.get(socket.id);
     const room = membership ? rooms.get(membership.roomCode) : undefined;

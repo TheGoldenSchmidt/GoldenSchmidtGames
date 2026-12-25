@@ -75,6 +75,9 @@ test("Fünf Geräte steuern gemeinsam, ein zweiter Tisch bleibt unabhängig",asy
     await page.getByRole("combobox",{name:"Spielerzahl",exact:true}).selectOption("5");
     await expect(page.getByRole("combobox",{name:"Spielerzahl",exact:true})).toHaveValue("5");
     for(const guest of guests)await pair(page,guest);
+    // The host phone is the table: it keeps the role and invites by QR only.
+    await expect(page.locator(".player-row").filter({hasNotText:"Freier Platz"})).toHaveCount(5);
+    for(const name of ["Host-Rolle weitergeben","Freunde einladen"])await expect(page.getByRole("button",{name,exact:true})).toHaveCount(0);
     for(const device of devices)await device.getByRole("button",{name:"Ich bin bereit",exact:true}).click();
     for(const device of devices) {
       await expect(device.locator(".party-mini-intro")).toBeVisible();

@@ -103,6 +103,25 @@ try {
   assert.equal(room.hostId, "dora");
   assert.equal(room.config.playerCount, 3);
 
+  // Host-Rolle bewusst weitergeben: nur der Host, nur in der Lobby, nur an Verbundene; die Rückkehr holt sie nicht zurück.
+  const [gina, hugo, ines] = await lobby(["gina", "hugo", "ines"], "qwixx");
+  const hand = (from: Phone, playerId: unknown) => request(from.s, "room:host", { playerId });
+  await assert.rejects(hand(hugo, "hugo"), /Nur der Host/, "Niemand nimmt sich die Rolle selbst");
+  for (const nobody of ["gina", "fremd", undefined, { id: "hugo" }]) await assert.rejects(hand(gina, nobody), /nicht verbunden/);
+  await drop(ines, gina);
+  await assert.rejects(hand(gina, "ines"), /nicht verbunden/);
+  await back(ines);
+  // Fällt der Host aus und gibt die Vertretung die Rolle weiter, gilt diese Entscheidung.
+  await drop(gina, hugo);
+  assert.equal((await look(hugo.s)).hostId, "hugo");
+  assert.equal((await hand(hugo, "ines")).hostId, "ines");
+  assert.equal((await back(gina)).hostId, "ines");
+  await assert.rejects(request(hugo.s, "room:configure", { gameId: "durak" }), "Mit der Rolle gehen auch die Rechte");
+  assert.equal((await request(ines.s, "room:configure", { gameId: "durak" })).config.gameId, "durak");
+  for (const phone of [gina, hugo, ines]) room = await ready(phone);
+  assert.equal(room.phase, "playing");
+  await assert.rejects(hand(ines, "gina"), /nur in der Lobby/);
+
   // Zu siebt an einem Sechsertisch: sechs spielen, eine Person setzt aus.
   const seven = await lobby(["s1", "s2", "s3", "s4", "s5", "s6", "s7"], "party");
   assert.equal((await look(seven[0].s)).config.playerCount, 6);
@@ -112,5 +131,5 @@ try {
   assert.equal(room.phase, "playing");
   assert.equal(room.partyGame!.players.length, 6);
   assert.deepEqual(room.sittingOut, ["s7"]);
-  console.log("Lobby: Plätze wachsen mit, Überzählige setzen aus, Getrennte kommen zurück, der Host fehlt nie.");
+  console.log("Lobby: Plätze wachsen mit, Überzählige setzen aus, Getrennte kommen zurück, der Host fehlt nie und gibt seine Rolle weiter.");
 } finally { sockets.forEach(s => s.disconnect()); await server.close(); }
