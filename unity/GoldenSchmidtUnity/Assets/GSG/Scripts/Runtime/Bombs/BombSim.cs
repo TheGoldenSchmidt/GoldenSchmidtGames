@@ -13,7 +13,8 @@ namespace GSG.Bombs
     public class Bomber
     {
         public int seat, cx, cy, tx, ty, dir = 2, lives, maxBombs = 1, range = 2, speed;
-        public float progress, invulnUntil, knockedAt = -1f;
+        public float progress, invulnUntil, knockedAt = -1f, turnAt = -1e9f;
+        public int turn = -1;
         public bool alive, kick;
         public readonly List<int> hitGroups = new();
         public (int x, int y) Cell => progress < 0.5f ? (cx, cy) : (tx, ty);
@@ -28,7 +29,7 @@ namespace GSG.Bombs
     {
         public const int Cols = 11, Rows = 15;
         public const float Fuse = 2000f, FlameMs = 500f, MoveMs = 260f, MinMoveMs = 160f, SpeedStep = 30f, InvulnMs = 1500f, RoundMax = 40000f, ShrinkAfter = 25000f,
-            ShrinkEvery = 350f, Pause = 2800f, Knockout = 2f, RoundWin = 3f, DropChance = 0.32f, CrateFill = 0.62f, SuddenMax = 30000f, SuddenShrink = 8000f, KickStepMs = 90f, Assist = 0.3f;
+            ShrinkEvery = 350f, Pause = 2800f, Knockout = 2f, RoundWin = 3f, DropChance = 0.32f, CrateFill = 0.62f, SuddenMax = 30000f, SuddenShrink = 8000f, KickStepMs = 90f, Assist = 0.3f, TurnBuffer = 160f;
         public const int Lives = 2, Range = 2, RoundsTotal = 2, RespawnAhead = 8;
         public static readonly (int dx, int dy)[] Dir4 = { (0, -1), (1, 0), (0, 1), (-1, 0) };
         static readonly (int x, int y)[] Spawns = { (1, 1), (9, 13), (9, 1), (1, 13), (1, 7), (9, 7) };
@@ -143,7 +144,7 @@ namespace GSG.Bombs
                 float Danger(int x, int y) => Mathf.Min(99f, Mathf.Min(bombs.Count > 0 ? bombs.Min(o => Mathf.Abs(o.x - x) + Mathf.Abs(o.y - y)) : 99, flames.Count > 0 ? flames.Min(f => Mathf.Abs(f.x - x) + Mathf.Abs(f.y - y)) : 99));
                 var options = Spawns.Where(s => At(s.x, s.y) == '0' && !Occupied(s.x, s.y, b)).ToList();
                 var (x, y) = options.Count > 0 ? options.OrderByDescending(s => Danger(s.x, s.y)).First() : InnerPlace(b);
-                b.cx = b.tx = x; b.cy = b.ty = y; b.progress = 0f; b.invulnUntil = time + InvulnMs;
+                b.cx = b.tx = x; b.cy = b.ty = y; b.progress = 0f; b.turn = -1; b.invulnUntil = time + InvulnMs;
                 Emit("hit", b.seat);
                 return;
             }
@@ -192,6 +193,13 @@ namespace GSG.Bombs
             // Corner assist (bombArena.ts): a blocked main direction falls back to the side direction of the stick.
             int side = !held ? -1 : horizontal ? (Mathf.Abs(input.y) >= Assist ? (input.y > 0f ? 2 : 0) : -1) : (Mathf.Abs(input.x) >= Assist ? (input.x > 0f ? 1 : 3) : -1);
             bool Free(int x, int y) => At(x, y) == '0' && !bombs.Any(o => o.x == x && o.y == y && !o.passFor.Contains(b.seat)) && !Occupied(x, y, b);
+            // Turn buffer (bombArena.ts): a clear flick to the side between two cells still turns at the next one (people only; seat 0).
+            float ax = Mathf.Abs(input.x), ay = Mathf.Abs(input.y);
+            if (b.seat == 0 && wanted >= 0 && (b.tx != b.cx || b.ty != b.cy))
+            {
+                if ((wanted + b.dir) % 2 == 1) { if (Mathf.Max(ax, ay) >= 2f * Mathf.Min(ax, ay)) { b.turn = wanted; b.turnAt = time; } }
+                else if (wanted != b.dir) b.turn = -1;
+            }
             float budget = dt * 1000f / moveMs;
             for (int guard = 0; guard < 3 && budget > 1e-6f; guard++)
             {
@@ -217,6 +225,9 @@ namespace GSG.Bombs
                     }
                     continue;
                 }
+                int turn = b.turn >= 0 && time - b.turnAt <= TurnBuffer && (wanted < 0 || wanted == b.dir) ? b.turn : -1;
+                b.turn = -1;
+                if (turn >= 0 && Free(b.cx + Dir4[turn].dx, b.cy + Dir4[turn].dy)) { b.dir = turn; b.tx = b.cx + Dir4[turn].dx; b.ty = b.cy + Dir4[turn].dy; continue; }
                 if (wanted < 0) break;
                 b.dir = wanted;
                 int nx = b.cx + Dir4[wanted].dx, ny = b.cy + Dir4[wanted].dy;

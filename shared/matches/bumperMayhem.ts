@@ -10,10 +10,12 @@ import { emit, random, type MatchState } from "./types";
  * with turbo, capped by maxKnock); stunBase + stunMs per unit of closing speed
  * (capped by stunMax): spin-out without grip, sliding with `slide` per step; the rammer
  * rebounds with `rebound` × closing speed instead of stopping;
+ * spinMax: longest time without control in a row, however many hits, posts, oil slicks or waves follow
+ * each other; a new spin-out counts afresh after `recover` ms with control. Hits still launch the car;
  * coast: rolling friction per step without throttle (cars come to rest instead
  * of drifting); overspeed: smooth slow-down per step above the speed limit.
  */
-export const BUMPER = { body: .55, accel: 7, maxSpeed: 4.4, turboSpeed: 8, turboMs: 800, turn: 4.2, grip: .25, drag: .985, coast: .92, overspeed: .88, restitution: .95, kick: 1.3, turboKick: 1.75, maxKnock: 14, hitterKeeps: .25, stunBase: 220, stunMs: 55, stunMax: 700, slide: .93, spinRate: 6, hard: 2.5, cooldown: 4000, orbit: 2.8, postRadius: .6, spin: .6, minBounce: 2.6, bounceGain: .6, rebound: .35 } as const;
+export const BUMPER = { body: .55, accel: 7, maxSpeed: 4.4, turboSpeed: 8, turboMs: 800, turn: 4.2, grip: .25, drag: .985, coast: .92, overspeed: .88, restitution: .95, kick: 1.3, turboKick: 1.75, maxKnock: 14, hitterKeeps: .25, stunBase: 220, stunMs: 55, stunMax: 700, spinMax: 1000, recover: 500, slide: .93, spinRate: 6, hard: 2.5, cooldown: 4000, orbit: 2.8, postRadius: .6, spin: .6, minBounce: 2.6, bounceGain: .6, rebound: .35 } as const;
 /**
  * Item boxes: one appears every `every` ms (from `first`), at most `max` on the
  * rink, collected by driving through. Mega: giant car (body × `megaScale`)
@@ -29,6 +31,12 @@ const KINDS: RingItemKind[] = ["mega", "oil", "wave"];
 const turbo = (f: Fighter, now: number) => now < f.actionUntil;
 const big = (f: Fighter, now: number) => now < (f.bigUntil ?? 0);
 const bodyOf = (f: Fighter, now: number) => BUMPER.body * (big(f, now) ? ITEMS.megaScale : 1);
+
+/** Takes the control away for `ms`, within the limit for a chain of hits. */
+function spinOut(f: Fighter, now: number, ms: number) {
+  if (f.spinFrom === undefined || now - f.stunUntil >= BUMPER.recover) f.spinFrom = now;
+  f.stunUntil = Math.max(f.stunUntil, Math.min(now + ms, f.spinFrom + BUMPER.spinMax));
+}
 
 /** Items and oil: spawn, pick-up and effects (deterministic, in seat order). */
 function extras(s: MatchState<RingGame>) {
@@ -54,7 +62,7 @@ function extras(s: MatchState<RingGame>) {
         const d = dist(o.x, o.y, f.x, f.y);
         if (o === f || d > ITEMS.waveRadius || s.time < o.shieldUntil) continue;
         const nx = d > 1e-6 ? (o.x - f.x) / d : 1, ny = d > 1e-6 ? (o.y - f.y) / d : 0, k = ITEMS.waveKnock * (big(o, s.time) ? ITEMS.megaTake : 1) * (1 - d / ITEMS.waveRadius * .4);
-        o.vx += nx * k; o.vy += ny * k; o.stunUntil = Math.max(o.stunUntil, s.time + ITEMS.waveStun); o.lastHitBy = f.id; o.lastHitAt = s.time;
+        o.vx += nx * k; o.vy += ny * k; spinOut(o, s.time, ITEMS.waveStun); o.lastHitBy = f.id; o.lastHitAt = s.time;
       }
       emit(s, "wave", "Schockwelle!", [f.id]);
     }
@@ -63,7 +71,7 @@ function extras(s: MatchState<RingGame>) {
   for (const f of cars) for (const o of g.slicks) {
     if (s.time < o.armedAt || s.time < f.stunUntil || s.time < f.shieldUntil || dist(o.x, o.y, f.x, f.y) > ITEMS.oilRadius + bodyOf(f, s.time) * .3) continue;
     if (o.owner === f.id) continue;
-    f.stunUntil = s.time + ITEMS.oilStun; f.vx *= 1.1; f.vy *= 1.1;
+    spinOut(f, s.time, ITEMS.oilStun); f.vx *= 1.1; f.vy *= 1.1;
     if (g.fighters[o.owner]) { f.lastHitBy = o.owner; f.lastHitAt = s.time; }
     emit(s, "slip", "Ausgerutscht!", [f.id, o.owner]);
   }
@@ -116,7 +124,7 @@ export const BUMPER_RULES: RingRules = {
     const kick = Math.min(BUMPER.maxKnock, closing * BUMPER.kick * (turbo(hitter, now) ? BUMPER.turboKick : 1) * mass);
     const ux = nx * sign, uy = ny * sign, along = victim.vx * ux + victim.vy * uy;
     if (along < kick) { victim.vx += ux * (kick - along); victim.vy += uy * (kick - along); }
-    if (!big(victim, now)) victim.stunUntil = now + Math.min(BUMPER.stunMax, BUMPER.stunBase + closing * BUMPER.stunMs);
+    if (!big(victim, now)) spinOut(victim, now, Math.min(BUMPER.stunMax, BUMPER.stunBase + closing * BUMPER.stunMs));
     hitter.vx = hitter.vx * BUMPER.hitterKeeps - ux * closing * BUMPER.rebound; hitter.vy = hitter.vy * BUMPER.hitterKeeps - uy * closing * BUMPER.rebound;
     return victim;
   },

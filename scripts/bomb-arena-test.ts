@@ -254,4 +254,19 @@ for (const count of [2, 4, 6]) {
   const a = play(), b = play();
   assert.deepEqual(a.game.points, b.game.points); assert.equal(a.time, b.time);
 }
-console.log("Bomb Arena erfolgreich: Arena, Eingabepuffer, Rasterbewegung, Blockaden, Bomben, Kreuzflammen, Kisten, Kettenreaktion, Einfachschaden, sicherer Respawn, K.o.-Punkte, Power-ups, Kick, Schrumpfen, Zeitablauf, geteilter Bonus, Sudden Death, Aufgeben, Bots und Determinismus.");
+// Abbiegen vormerken: Ein klarer Schwenk zur Seite zwischen zwei Feldern gilt am nächsten Feld noch 160 ms, auch wenn der Daumen schon zurück oder weg ist.
+{
+  const corner = (flick: Partial<MatchInput>, after: Partial<MatchInput>, wait: number, bot = false) => {
+    const s = make(2); clear(s); put(s, "p0", 1, 2); put(s, "p1", 9, 13); if (bot) s.players[0].bot = true;
+    // Vom Feld (1, 2) nach unten; auf (1, 3) öffnet sich rechts ein Gang.
+    send(s, "p0", { y: 1 }); step(s, 100); send(s, "p0", flick); step(s, 50);
+    for (let t = 0; t < wait; t += 50) { send(s, "p0", after); step(s, 50); }
+    const b = s.game.bombers.p0; return [b.cx, b.cy, b.tx, b.ty, b.turn];
+  };
+  assert.deepEqual(corner({ x: 1 }, {}, 150), [1, 3, 2, 3, undefined], "Schwenk und loslassen biegt ab");
+  assert.deepEqual(corner({ x: 1 }, { y: 1 }, 150), [1, 3, 2, 3, undefined], "Schwenk und zurück biegt ab");
+  assert.deepEqual(corner({ x: .7, y: .6 }, { y: 1 }, 150), [1, 3, 1, 4, undefined], "Schräger Daumen biegt nicht ab");
+  assert.deepEqual(corner({ x: 1 }, { y: -1 }, 100).slice(0, 4), [1, 3, 1, 2], "Umkehren geht vor");
+  assert.deepEqual(corner({ x: 1 }, { y: 1 }, 150, true).slice(0, 4), [1, 3, 1, 4], "Bots brauchen es nicht");
+}
+console.log("Bomb Arena erfolgreich: Abbiegen vormerken, Arena, Eingabepuffer, Rasterbewegung, Blockaden, Bomben, Kreuzflammen, Kisten, Kettenreaktion, Einfachschaden, sicherer Respawn, K.o.-Punkte, Power-ups, Kick, Schrumpfen, Zeitablauf, geteilter Bonus, Sudden Death, Aufgeben, Bots und Determinismus.");
