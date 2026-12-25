@@ -215,7 +215,7 @@ namespace GSG.ConsoleEdition
         public void Result() { Owner = 0; Show(Page.Result); }
 
         void Pick(int i, string faction) =>
-            Match.Press(i, "n", faction == "garde" ? KombatSim.CmdGarde : KombatSim.CmdSchatten);
+            Match.Press(i, "n", KombatSim.CommandOf(faction));
 
         void Again()
         {

@@ -177,18 +177,19 @@ namespace GSG.ConsoleEdition
             yield return Tap(a, DpadDown);
             yield return Tap(a, South);
             yield return AwaitPage(Page.Duel);
-            Require(flow.Match.players.All(p => p.faction == ""), "Fraktionen ändern");
+            // Every console figure has fixed skills: a new choice brings the same faction.
+            Require(flow.Match.players.All(p => p.faction == "garde" && p.rounds == 0), "Neues Duell mit festen Fraktionen");
             yield return Tap(a, Start);
             yield return Tap(a, DpadUp);
             yield return Tap(a, South);
             yield return Tap(a, DpadDown);
             yield return Tap(a, South);
             yield return AwaitPage(Page.Games);
-            var duels = new System.Collections.Generic.List<(string name, bool duo, bool schatten, string first, string second)> {
-                ("10", true, true, "lab_schmidt_forge", "lab_kroesus"),
-                ("11", false, true, "lab_max_forge", "lab_schmidt_forge"),
-                ("12", false, false, "lab_kroesus", ConsoleFlow.Max),
-                ("13", true, false, ConsoleFlow.Mili, "lab_max_forge")
+            var duels = new System.Collections.Generic.List<(string name, bool duo, string first, string second)> {
+                ("10", true, "lab_schmidt_forge", "lab_kroesus"),
+                ("11", false, "lab_max_forge", "lab_schmidt_forge"),
+                ("12", false, "lab_kroesus", ConsoleFlow.Max),
+                ("13", true, ConsoleFlow.Mili, "lab_max_forge")
             };
             foreach (var duel in duels)
             {
@@ -204,7 +205,6 @@ namespace GSG.ConsoleEdition
                 yield return Tap(duel.duo ? b : a, South);
                 yield return AwaitPage(Page.Duel);
                 if (duel.duo) yield return Tap(b, South);
-                if (duel.schatten) yield return Tap(a, DpadRight);
                 yield return Tap(a, South);
                 yield return Fight(0, duel.name);
                 if (duel.name == "10")

@@ -25,7 +25,7 @@ Das alles gilt für den Unity-Port, den die Console Edition und der Testbereich 
 
 ### Golden Kombat im Web
 
-Arena, Geschosse und HUD zeichnet der Canvas (`goldenKombat.tsx`), dazwischen liegt ein durchsichtiger 3D-Durchgang mit den gewählten Figuren (`kombatWorld.ts`). Scheitert er, übernehmen die gezeichneten Kämpfer.
+Räume und Training zeigen Golden Kombat in Unity, wählbar ist auch diese Ansicht; offline steht nur sie bereit. Arena, Geschosse und HUD zeichnet der Canvas (`goldenKombat.tsx`), dazwischen liegt ein durchsichtiger 3D-Durchgang mit den gewählten Figuren (`kombatWorld.ts`). Scheitert er, übernehmen die gezeichneten Kämpfer.
 
 - **Bewegungen:** `kombatMotion.ts` setzt jede Aktion auf einen Clip und legt dessen Kontaktbild in das Trefferfenster. Figuren mit Quaternius- oder Max-Skelett nutzen die Kampfpakete, The Hot Mili ihr eigenes.
 - **Deckung:** Wer blockt, hebt einen Schild seiner Fraktion (`kombatShield.ts`): Garde Kronenschild, Klan gekreuzte Sicheln, Flammenteufel eine glühende Felsplatte. Er öffnet in 0,1 s, sitzt geduckt tiefer und ruckt bei einem Treffer zurück. Der Goldschild der Garde zeigt ihn größer.

@@ -111,7 +111,7 @@ console.log("Unity-Brücke Roll It Up! erfolgreich: Brett, Zustand, Bewegung, Ga
   }
   for (const game of UNITY_GAME_CATALOG) assert.equal(isUnityGame(game.id), !("pendingBuild" in game), `${game.id}: Galerie folgt dem Build-Stand`);
   // The build knows some figures only; nobody appears there as a figure the collection no longer has.
-  assert.deepEqual(["lab_mili", "lab_kroesus", "lab_goldie_forge", "rig_kiki_komet", "", undefined].map(unityFigure), ["lab_mili", "lab_kroesus", "rig_malik", "rig_malik", "rig_malik", "rig_malik"]);
+  assert.deepEqual(["lab_mili", "lab_goldie_forge", "rig_kiki_komet", "alpha_rick_prime", "", undefined].map(unityFigure), ["lab_mili", "lab_goldie_forge", "rig_kiki_komet", "rig_malik", "rig_malik", "rig_malik"]);
   assert.equal(unityGameUrl("sumo", "rig_max", true), "/unity/spiele/index.html?spiel=sumo&figur=rig_max&ruhig=1");
   console.log(`Unity-Spielliste erfolgreich: ${ids.length} Quellszenen, ${UNITY_GAMES.length} Spiele in der Galerie`);
 }

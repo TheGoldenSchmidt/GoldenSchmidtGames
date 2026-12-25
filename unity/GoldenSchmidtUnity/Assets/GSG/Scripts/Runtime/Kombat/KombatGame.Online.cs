@@ -21,8 +21,8 @@ namespace GSG.Kombat
         {
             public string id, faction, act, stun;
             public int face, rounds, combo, juggle, landed, blocked, dir, usedA, usedB, usedN;
-            public double x, y, vx, vy, hp, meter, dealt, actAt, stunUntil, invUntil, hurtAt, blockAt;
-            public bool ground, crouch, guard, airUsed, fatality, fired, gone, boost, comeback;
+            public double x, y, vx, vy, hp, meter, dealt, actAt, stunUntil, invUntil, hurtAt, blockAt, gassed, dazedUntil, gasSafeUntil, force;
+            public bool ground, crouch, guard, airUsed, fatality, fired, gone, boost, comeback, noBreak;
             public string[] hitIds; public SnapQueued[] queue; public SnapDir[] hist;
         }
         [Serializable] class SnapShot { public int id; public string kind, owner; public double x, y, vx, born; public bool boost; }
@@ -126,7 +126,7 @@ namespace GSG.Kombat
                 // Keep the picture continuous: the difference fades out (not across new rounds or teleports).
                 v.offset = !training && built && jump.magnitude < 1.5f ? jump : Vector2.zero;
                 if (nextStep && elapsed == 0 && b.x == v.curX && b.y == v.curY) continue;
-                bool blend = nextStep && !((b.act == "sSchritt" || b.act == "sPort") && b.fired)
+                bool blend = nextStep && !((KombatSim.IsWarp(b.act) || b.act == "sPort") && b.fired)
                     && CombatKit.TrainingBlend(elapsed, KombatSim.StepMs, b.x - v.curX, b.y - v.curY);
                 v.prevX = blend ? v.curX : b.x; v.prevY = blend ? v.curY : b.y;
                 v.curX = b.x; v.curY = b.y;
@@ -164,6 +164,7 @@ namespace GSG.Kombat
                 b.x = f.x; b.y = f.y; b.vx = f.vx; b.vy = f.vy; b.face = f.face < 0 ? -1 : 1;
                 b.ground = f.ground; b.crouch = f.crouch; b.guard = f.guard; b.airUsed = f.airUsed;
                 b.hp = f.hp; b.rounds = f.rounds; b.meter = f.meter; b.dealt = f.dealt; b.fatality = f.fatality; b.comeback = f.comeback;
+                b.gassed = f.gassed; b.dazedUntil = f.dazedUntil; b.gasSafeUntil = f.gasSafeUntil; b.noBreak = f.noBreak; b.force = f.force > 0 ? f.force : 1;
                 b.act = f.act ?? ""; b.actAt = f.actAt; b.boost = f.boost; b.blockAt = f.blockAt; b.stun = f.stun ?? ""; b.stunUntil = f.stunUntil; b.invUntil = f.invUntil;
                 b.combo = f.combo; b.juggle = f.juggle; b.hurtAt = f.hurtAt;
                 b.hitIds = f.hitIds != null ? f.hitIds.ToList() : new List<string>();

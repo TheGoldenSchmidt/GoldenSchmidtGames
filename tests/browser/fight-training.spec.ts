@@ -237,20 +237,45 @@ test("Kampftraining mit Unity-Darstellung: Figuren wählen, Unity-HUD steuert, T
   await expect(page.locator(".match-game")).toHaveClass(/is-unity-hud/, { timeout: 60000 });
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
 
-  // Golden Kombat has no Unity view: the choice of Unity stays for the other game, the fight runs in the web view with the chosen controls.
+  // Golden Kombat in Unity: straight into the fight, both figures with their fixed skills.
   await page.getByRole("radio", { name: "Golden Kombat" }).check();
-  await expect(page.getByRole("radio", { name: /^Unity/ })).toBeDisabled();
-  await expect(page.getByRole("radio", { name: /^Web/ })).toBeChecked();
   await page.getByRole("button", { name: "Training starten" }).tap();
-  await expect(page.locator(".match-game--goldenkombat")).toBeVisible();
-  await expect(stage(page)).toHaveAttribute("data-renderer", "web");
-  await expect(page.locator(".match-game")).not.toHaveClass(/is-unity/);
-  await expect(page.locator(".match-world")).toHaveAttribute("data-fighters", "rig_max rig_sonnenschmied", { timeout: 60000 });
-  await expect(page.locator(".fight-controls")).toHaveAttribute("data-move-side", "right");
-  await expect(stage(page)).toHaveAttribute("data-last", "partner:Treffer", { timeout: 30000 });
-  await page.screenshot({ path: info.outputPath("golden-kombat-training-3d.png") });
+  await expect(page.locator(".match-game--goldenkombat")).toHaveClass(/is-unity-hud/, { timeout: 60000 });
+  await expect(page.getByLabel("Trefferdaten")).toContainText("Schritt");
+  await expect(stage(page)).toHaveAttribute("data-last", "partner:Treffer", { timeout: 20000 });
+  // The choice stays: Golden Kombat starts with the direction keys on the right (setup message).
+  await touch("touchStart", [right]);
+  await expect(stage(page)).toHaveAttribute("data-dir", "vor", { timeout: 10000 });
+  await touch("touchEnd", []);
+  await page.waitForTimeout(500); await page.screenshot({ path: info.outputPath("golden-kombat-unity-training.png") });
+  // Unity's own controls recognise the double tap as well, timed by the touches: it counts at the test browser's 8 frames per second.
+  await (await openMenu(page)).getByRole("button", { name: "Steht" }).tap();
+  await page.locator(".match-menu summary").tap();
+  const moves = await recordActs(page);
+  await expect.poll(async () => {
+    // By the clock: waiting for the busy browser to confirm each touch would stretch the taps to over 300 ms.
+    const sent: Promise<unknown>[] = [], rest = () => new Promise(done => setTimeout(done, 90));
+    for (let i = 0; i < 2; i++) {
+      sent.push(touch("touchStart", [left])); await rest();
+      sent.push(touch("touchEnd", [])); await rest();
+    }
+    await Promise.all(sent); await page.waitForTimeout(400);
+    return moves.acts();
+  }, { timeout: 40000, intervals: [600] }).toContain("gEvade");
+  await page.screenshot({ path: info.outputPath("golden-kombat-unity-ausweichen.png") });
+  // The input display lies over Unity as well. Unity's combo list fills the screen: the app's displays leave while it is open.
+  const inputs = page.getByRole("list", { name: "Letzte Eingaben" });
+  await expect(inputs).toContainText("Ausweichschritt");
+  // With the movement on the right, the thumb arc lies on the left and the list's button at the right edge.
+  const [ax, ay] = unityFightKey("main"), strike = screen([844 - ax, ay]), list = screen([844 - 63, 106]);
+  await touch("touchStart", [strike]); await page.waitForTimeout(80); await touch("touchEnd", []);
+  await expect(inputs.getByRole("listitem").last()).toHaveText("ASchlag", { timeout: 10000 });
+  await expect.poll(async () => {
+    await touch("touchStart", [list]); await page.waitForTimeout(150); await touch("touchEnd", []); await page.waitForTimeout(900);
+    return inputs.count();
+  }, { timeout: 20000, intervals: [200] }).toBe(0);
+  await expect(page.getByLabel("Trefferdaten")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("golden-kombat-unity-komboliste.png") });
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
-  await page.getByRole("radio", { name: "Super Schulterkampf" }).check();
-  await expect(page.getByRole("radio", { name: /^Unity/ })).toBeChecked();
   expect(errors).toEqual([]);
 });

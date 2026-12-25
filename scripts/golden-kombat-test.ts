@@ -51,8 +51,8 @@ function place(s: KS, x0: number, x1: number) {
   const party = createPartyGame([{ id: "a", name: "A" }, { id: "b", name: "B" }], undefined, true, 1, 0, "golden-kombat");
   assert.equal(party.mini?.id, "goldenkombat");
   assert.equal(party.competition?.rounds, 1);
-  assert.deepEqual(party.mini?.look, { renderer: "web", view: "side" }, "Nur die Web-Ansicht kennt alle Fraktionen und den Regelstand");
-  assert.ok(isMiniLook("goldenkombat", { renderer: "web", view: "side" }) && !isMiniLook("goldenkombat", { renderer: "unity", view: "side" }) && !hasLookChoice("goldenkombat") && hasLookChoice("schulterkampf"));
+  assert.deepEqual(party.mini?.look, { renderer: "unity", view: "side" });
+  assert.ok(isMiniLook("goldenkombat", { renderer: "web", view: "side" }) && isMiniLook("goldenkombat", { renderer: "unity", view: "side" }) && hasLookChoice("goldenkombat"));
   assert.equal(matchIdForLook("goldenkombat", { renderer: "web", view: "side" }), "goldenkombat");
   assert.throws(() => createPartyGame([{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }], undefined, true, 1, 0, "golden-kombat"), /Golden Kombat braucht 2 Spieler/);
   assert.throws(() => createMatch("goldenkombat", [{ id: "a", style: 0 }, { id: "b", style: 1 }, { id: "c", style: 2 }], 1));

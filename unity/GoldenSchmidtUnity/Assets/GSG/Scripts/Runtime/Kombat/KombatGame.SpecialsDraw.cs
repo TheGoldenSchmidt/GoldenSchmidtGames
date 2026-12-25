@@ -29,6 +29,8 @@ namespace GSG.Kombat
             "chainHook" => DrawChain(s, now),
             "shadowGeyser" => DrawGeyser(s, now),
             "portKick" => DrawPort(s, now),
+            "fireBall" => DrawFireBall(s, now), "gasThrow" => DrawGas(s, now), "fireLeap" => DrawFireLeap(s, now), "firePulse" => DrawFirePulse(s, now), "fireWheel" => DrawFireWheel(s, now),
+            "fireDive" => DrawFireDive(s, now), "fireMeteor" => DrawFireMeteor(s, now), "fireThrow" => DrawFireThrow(s, now), "limb" => DrawLimbFire(s, now),
             "step" => DrawStep(s, now),
             "boost" => DrawBoost(s, now),
             _ => DrawBurst(s, now)
@@ -42,10 +44,11 @@ namespace GSG.Kombat
         }
         bool DrawBurst(Special s, double now)
         {
-            float t = Sec(now - s.at), more = s.boost ? 1.5f : 1f; bool gold = views[s.by].faction == "garde";
-            Flash(t, s.from, gold ? GoldInk : Violet, 1.2f * more);
-            if (s.boost) Shock(t, s.from.x, 1.3f, gold ? GoldInk : Violet);
-            Splinters(s.seed, t, s.from, gold ? GoldLight : VioletLight, s.boost ? 44 : 24, 2.3f * more, .4f, .35f, .026f);
+            float t = Sec(now - s.at), more = s.boost ? 1.5f : 1f; var (outer, inner) = LightOf(views[s.by].faction);
+            if (views[s.by].faction == "flammen") { Boom(s, t, s.from, more * .8f); return t < .8f; }
+            Flash(t, s.from, outer, 1.2f * more);
+            if (s.boost) Shock(t, s.from.x, 1.3f, outer);
+            Splinters(s.seed, t, s.from, inner, s.boost ? 44 : 24, 2.3f * more, .4f, .35f, .026f);
             return t < .5f;
         }
 
@@ -55,8 +58,8 @@ namespace GSG.Kombat
         bool DrawBoost(Special s, double now)
         {
             const float fade = .22f;
-            float t = Sec(now - s.at); bool gold = views[s.by].faction == "garde", calm = Fx.Reduced;
-            var v = views[s.by]; Color outer = gold ? GoldInk : Violet, inner = gold ? GoldLight : VioletLight;
+            float t = Sec(now - s.at); bool calm = Fx.Reduced;
+            var v = views[s.by]; var (outer, inner) = LightOf(v.faction);
             if (double.IsNaN(s.end) && !sim.players[s.by].boost && t > .05f) s.end = now;
             float rest = double.IsNaN(s.end) ? 1f : 1f - Sec(now - s.end) / fade;
             Flash(t, s.from, outer, 2.1f, .2f);

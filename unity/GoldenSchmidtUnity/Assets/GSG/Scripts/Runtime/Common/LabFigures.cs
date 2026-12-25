@@ -13,10 +13,11 @@ using Object = UnityEngine.Object;
 namespace GSG
 {
     /// <summary>
-    /// Admin figures (ADMIN_CHARACTERS in shared/characters.ts, docs/approved-character-design.md): not part of the build. The first figure that
+    /// Figures outside the build: the admin figures (ADMIN_CHARACTERS in shared/characters.ts, docs/approved-character-design.md) and
+    /// MC Goldie, Lil Schmidt and Kiki Komet, whom the app assembles itself (scripts/assets/build-unity-figures.mjs writes them as files). The first figure that
     /// needs one loads the app's own file (public/models/lab/*.glb, next to the build on the same server, in GSG Console
     /// from its package) with glTFast, so every player keeps the small download and Unity always shows the app's current version.
-    /// Materials become GSG/Toon (base map, alpha mask, two sides, vertex colours, glow map). A figure on the skeleton
+    /// Materials become GSG/Toon (base map, alpha mask, two sides, vertex colours, glow map; "tint" takes the player's colour). A figure on the skeleton
     /// of an own figure of the build plays that figure's states, its fight clips included (<see cref="Spec.rig"/>);
     /// one with a skeleton of its own keeps the clips of its file (legacy Animation, played by <see cref="Figure"/>)
     /// and loads its fight clips from a second file (<see cref="Spec.fight"/>). The first option of each look of the
@@ -28,12 +29,14 @@ namespace GSG
         public class Spec
         {
             public string id, file;
-            /// <summary>Own figure of the build whose skeleton (Max_Rig) and states this one shares.</summary>
+            /// <summary>Figure of the build whose skeleton (Max_Rig, or Malik's) and states this one shares.</summary>
             public string rig;
             /// <summary>File with the fight clips of a figure with a skeleton of its own.</summary>
             public string fight;
             /// <summary>Morph weights (0…1) of a delivered face, as in the app (riggedFigure.ts RIGGED_SPECS).</summary>
             public (string shape, float weight)[] face = { };
+            /// <summary>Comic outline on body and hair, as on Malik.</summary>
+            public bool outline;
         }
 
         public static readonly Spec[] Specs =
@@ -42,10 +45,15 @@ namespace GSG
             new Spec { id = "lab_schmidt_forge", file = "lab/schmidt_forge", rig = "rig_max" },
             new Spec { id = "lab_max_forge", file = "lab/wikinger_forge", rig = "rig_max" },
             new Spec { id = "lab_kroesus", file = "lab/kroesus", rig = "rig_max" },
-            new Spec { id = "lab_goldie_forge", file = "lab/goldie_forge", rig = "rig_max" }
+            new Spec { id = "lab_goldie_forge", file = "lab/goldie_forge", rig = "rig_max" },
+            new Spec { id = "rig_mc_goldie", file = "lab/unity_mc_goldie", rig = "rig_malik", outline = true },
+            new Spec { id = "rig_lil_schmidt", file = "lab/unity_lil_schmidt", rig = "rig_malik", outline = true },
+            new Spec { id = "rig_kiki_komet", file = "lab/unity_kiki_komet", rig = "rig_malik", outline = true }
         };
 
         public static bool Known(string id) => Array.Exists(Specs, s => s.id == id);
+        /// <summary>Whether a figure from a file moves like Malik (his skeleton and states).</summary>
+        public static bool Human(string id) => Array.Exists(Specs, s => s.id == id && s.rig == "rig_malik");
 
         /// <summary>Standing height in Unity: the whole figure (hair included) as tall as the base humans.</summary>
         const float Height = 1.6f;
@@ -165,11 +173,16 @@ namespace GSG
         {
             var prefab = Resources.Load<GameObject>("GSG/Figures/" + rig);
             var source = prefab ? prefab.GetComponent<Figure>().animator : null;
-            var bones = source ? source.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Max_Rig") : null;
-            if (!bones || !nodes.TryGetValue("Max_Rig", out var skeleton)) throw new Exception($"kein Skelett von {rig}");
+            // Malik's bones start at "root"; his animator sits on the armature above them.
+            string top = rig == "rig_max" ? "Max_Rig" : "root";
+            var bones = source ? source.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == top) : null;
+            if (!bones || !nodes.TryGetValue(top, out var skeleton)) throw new Exception($"kein Skelett von {rig}");
             var chain = new Stack<Transform>();
             for (var t = bones.parent; t && t != source.transform; t = t.parent) chain.Push(t);
-            var parent = animation.transform;
+            var holder = animation.gameObject;
+            Object.DestroyImmediate(animation);
+            if (nodes.TryGetValue(source.name, out var armature)) holder = armature.gameObject;
+            var parent = holder.transform;
             foreach (var link in chain)
             {
                 var node = new GameObject(link.name).transform;
@@ -178,8 +191,6 @@ namespace GSG
                 parent = node;
             }
             skeleton.SetParent(parent, false);
-            var holder = animation.gameObject;
-            Object.DestroyImmediate(animation);
             var animator = holder.AddComponent<Animator>();
             animator.runtimeAnimatorController = source.runtimeAnimatorController;
             animator.applyRootMotion = false;
@@ -231,6 +242,7 @@ namespace GSG
                 if (mesh.HasVertexAttribute(VertexAttribute.Color)) foreach (var m in r.sharedMaterials) if (m) m.SetFloat("_VertexColor", 1f);
                 // Hair cards, lashes and brows (alpha mask) cast no shadow: on the hair itself it shows as dark bands.
                 if (r.sharedMaterials.Any(m => m && m.GetFloat("_Cutoff") > 0f)) r.shadowCastingMode = ShadowCastingMode.Off;
+                if (spec.outline && (r.name.StartsWith("Koerper_") || r.name.StartsWith("Haar_"))) r.sharedMaterials = new[] { r.sharedMaterial, Resources.Load<Material>("GSG/Materials/Outline") };
             }
 
             var rig = animation.gameObject.AddComponent<LabRig>();
@@ -307,6 +319,8 @@ namespace GSG
                 var m = new Material(look) { name = gltfMaterial.name };
                 var pbr = gltfMaterial.PbrMetallicRoughness;
                 m.SetColor("_BaseColor", (pbr != null ? pbr.BaseColor : Color.white).gamma);
+                // Parts in the player's colour (Figure sets it): the brightness of the material is the share of that colour.
+                if (gltfMaterial.name == "tint") { m.SetTexture("_OutfitMap", Texture2D.whiteTexture); m.SetFloat("_OutfitOn", 1f); }
                 var info = pbr?.BaseColorTexture;
                 var texture = info != null && info.index >= 0 ? gltf.GetTexture(info.index) : null;
                 if (texture)

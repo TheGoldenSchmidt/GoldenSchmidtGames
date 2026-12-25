@@ -142,7 +142,7 @@ namespace GSG.EditorTools
             var soft = Asset("ParticleSoft", "GSG/Particle"); soft.SetFloat("_Square", 0f); soft.SetFloat("_Softness", 0.3f); soft.SetFloat("_Boost", 1f);
             var square = Asset("ParticleSquare", "GSG/Particle"); square.SetFloat("_Square", 1f); square.SetFloat("_Softness", 0.04f); square.SetFloat("_Boost", 1f);
             var glow = Asset("ParticleGlow", "GSG/Particle"); glow.SetFloat("_Square", 0f); glow.SetFloat("_Softness", 0.45f); glow.SetFloat("_Boost", 2.6f);
-            Asset("Effect", "GSG/Effect");
+            Asset("Effect", "GSG/Effect"); Asset("Flame", "GSG/Flame"); Asset("Ember", "GSG/Ember");
             var outline = Asset("Outline", "GSG/Outline"); outline.SetColor("_OutlineColor", Palette.Ink); outline.SetFloat("_OutlineWidth", 0.012f);
             AssetDatabase.SaveAssets();
         }

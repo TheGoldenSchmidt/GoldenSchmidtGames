@@ -991,7 +991,7 @@ test("Super Schulterkampf – Web: im Hochformat quer gedreht, Stick nach rechts
 test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Angriff, Block halten und Kombo-Liste", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  // Golden Kombat has only the web view (MINI_LOOKS); the last argument asks the room for it.
+  // The web view with its own controls (the last argument); Unity is covered in unity-match.spec.ts.
   const session = await onlineSession(page, false, undefined, false, "golden-kombat", undefined, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();

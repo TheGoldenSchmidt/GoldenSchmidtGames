@@ -28,7 +28,7 @@ import { useBackStep } from "../lib/backNavigation";
  * the web overlay.
  */
 type Renderer = Extract<MiniRenderer, "unity" | "web">;
-/** Games without a Unity view (Golden Kombat, see MINI_LOOKS) always show the web view. */
+/** Games without a Unity view (MINI_LOOKS) always show the web view. */
 const hasUnity = (game: TrainingGame) => Boolean(lookChoices(game)?.unity) && webglAvailable();
 export function FightTrainingScreen({ playerId, name, characterId, onExit }: { playerId: string; name: string; characterId?: CharacterId; onExit: () => void }) {
   /** Rigged figures have the fight animations, admins also try their drafts; the partner defaults to another one than the developer's. */
