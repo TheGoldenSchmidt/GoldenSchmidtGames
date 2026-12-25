@@ -9,3 +9,10 @@ export async function selectLobbyGame(page: Page, id: GameId) {
   const gallery = page.getByRole("group", {name:"Spiel auswählen"});
   await gallery.getByRole("button").filter({has:page.getByText(getGame(id).name,{exact:true})}).click();
 }
+
+/** Picks an unfinished minigame from the closed area at the end of the game selection. */
+export async function selectWorkshopMini(page: Page, name: string) {
+  await selectedLobbyGame(page).click();
+  await page.locator(".workshop > summary").click();
+  await page.getByRole("group", {name:"Spiel auswählen"}).getByRole("button", {name, exact:true}).click();
+}

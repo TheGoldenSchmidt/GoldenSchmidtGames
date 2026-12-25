@@ -103,6 +103,8 @@
 .iw-menu .party-connection {margin:22px auto;padding:16px;}
 .iw-menu .error-message {margin:0;padding:10px;color:#7d202c;background:#ffebe2;border:1px solid #b94a50;}
 .iw-dialog {font-family:var(--iw-font-ui);color:#352b31;max-height:88dvh;overflow:auto;}
+/* Native dialogs (leave the game, QR pairing) stay centred on the screen. */
+dialog.iw-dialog {margin:auto;}
 .iw-dialog.dialog {padding:20px;border-radius:16px 16px 0 0;}
 .iw-dialog h2.iw-plank {margin:0 auto 15px;}
 .iw-dialog .dialog__handle {background:#bb9a70;}
@@ -126,7 +128,7 @@
 .iw-menu.screen-enter {animation:voyage-arrival .24s ease-out;}
 @keyframes voyage-arrival {from{opacity:.4} to{opacity:1}}
 .iw-menu.local-setup > nav.game-shelf {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-/* Section signs: "Ein Handy für alle" (pass and play) and "Allein mit Bots" (local table host). */
+/* Section signs of the game selection. */
 .game-shelf__group {grid-column:1/-1;justify-self:center;min-height:46px;margin:6px 0 0;font-size:1.1rem;}
 .game-shelf__group:not(:first-child) {margin-top:18px;}
 .game-shelf__note {grid-column:1/-1;margin:-4px auto 2px;font-size:.76rem;}

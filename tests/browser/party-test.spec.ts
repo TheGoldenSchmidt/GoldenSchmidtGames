@@ -57,14 +57,15 @@ test("Lokal spielen: Partymodi allein mit Bots, auch ohne Internet",async({page,
   test.setTimeout(150000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
   await page.emulateMedia({reducedMotion:"reduce"});
-  await page.addInitScript(profile=>localStorage.setItem("spielraum.profile.v1",JSON.stringify(profile)),{id:randomUUID(),username:"Anna"});
+  // Only in the app itself: offline, the Unity frame shows the browser's error page, which has no storage.
+  await page.addInitScript(profile=>{if(window===window.top)localStorage.setItem("spielraum.profile.v1",JSON.stringify(profile));},{id:randomUUID(),username:"Anna"});
   await page.goto("/");
   // The installed PWA serves everything from its cache once it has been loaded.
   await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),{timeout:30000}).toBe(true);
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   await context.setOffline(true);
   await page.getByRole("button",{name:/Lokal spielen/}).click();
-  await expect(page.getByRole("heading",{name:"Allein mit Bots"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Partyspiele"})).toBeVisible();
   for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt","Super Schulterkampf"]){
     await page.getByRole("button",{name:new RegExp(`^${name.replace("!","\\!")} 1–5 Bots`)}).click();
     await expect(page.getByRole("heading",{name,exact:true})).toBeVisible();
@@ -84,6 +85,8 @@ test("Lokal spielen: Partymodi allein mit Bots, auch ohne Internet",async({page,
   await page.locator(".party-mini-intro").getByRole("button",{name:"Ich bin bereit",exact:true}).click();
   const attempt=minigameMenu(page);
   await expect(attempt).toBeVisible();
+  // Without a connection Unity cannot load: the app's own view is there before the countdown ends.
+  await expect(page.getByText("Unity wird geladen …")).toHaveCount(0,{timeout:2500});
   await expect(page.locator(".match-countdown, .party-action-countdown")).toHaveCount(0,{timeout:10000});
   await attempt.click();await page.getByRole("button",{name:/^(Jetzt aufgeben|Versuch beenden)$/}).click();
   const onward=page.getByRole("button",{name:"Ab auf die Insel",exact:true});
@@ -195,7 +198,7 @@ test("Super Schulterkampf startet nach Offline-Neuladen mit Bots und animierten 
   await page.reload();
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
   await page.getByRole("button", { name: /Lokal spielen/ }).tap();
-  const tile = page.getByRole("button", { name: /^Super Schulterkampf 1–5 Bots · Offline/ });
+  const tile = page.getByRole("button", { name: /^Super Schulterkampf 1–5 Bots · Kampf/ });
   await expect(tile).toBeInViewport();
   await page.screenshot({ path: info.outputPath("lokale-spiele.png") });
   await tile.tap();

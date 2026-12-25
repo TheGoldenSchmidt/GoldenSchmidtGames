@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { availableBets, checkMinigameSetup, minigameOptions } from "../shared/minigameModes";
-import { isClassicMini, isParcoursRun, isPlayableMini, miniFamily, miniPool, PARCOURS_RUN_IDS, PLAYABLE_MINI_IDS } from "../shared/minigameCatalog";
+import { FIRST_GEN_MINI_IDS, isPlayableMini, isWorkshopMini, miniEligible, miniFamily, miniPool, PLAYABLE_MINI_IDS, READY_MINI_IDS, WORKSHOP_MINI_IDS } from "../shared/minigameCatalog";
+import { hasUnityMatch } from "../src/unityMatch";
+import { GAME_GROUPS, GAMES } from "../shared/games";
 import { ACTION_MINI_IDS } from "../shared/partyArena";
 import { applyPartyAction, applyPartyControl, createPartyGame, publicParty, tickParty, type PartyGame } from "../shared/party";
 import { PartyBotDriver } from "../shared/partyBots";
@@ -10,21 +12,22 @@ const players = [{ id: "a", name: "Anna" }, { id: "b", name: "Ben" }];
 const now = 100_000;
 const total = PLAYABLE_MINI_IDS.length;
 for (const rounds of [0, -1, total + 1, 2.5, NaN, Infinity]) assert.throws(() => minigameOptions({ rounds }));
-assert.throws(() => minigameOptions({ classic: "ja" as never }));
+assert.deepEqual(minigameOptions({ rounds: 3, classic: false } as never), { rounds: 3, miniId: "tanks" }, "Alte Felder werden ignoriert");
 assert.throws(() => minigameOptions({ miniId: "missing" as never }));
 assert.equal(minigameOptions({ rounds: 1 }).rounds, 1);
 assert.equal(minigameOptions({ rounds: 14 }).rounds, 14);
 assert.equal(minigameOptions({ rounds: total }).rounds, total);
-// Klassische Minispiele lassen sich ausschließen; Rundenzahl und Spielerzahl müssen zum Pool passen.
-assert.ok(miniPool(2, false).length >= 1 && miniPool(2, false).every(id => !isClassicMini(id)));
-// Hook Wars gehört zu den 1st Generation Minigames: nur mit Haken im Pool, aber weiter direkt wählbar.
-assert.ok(!miniPool(4, false).includes("hooks") && miniPool(4, true).includes("hooks") && isPlayableMini("hooks"));
-// Jeder Hindernis-Lauf ist ein eigenständiges Minispiel im Pool; Chaos Run ist jetzt 1st Generation.
-assert.equal(miniPool(2, true).length, total);
-assert.ok(!miniPool(4, false).includes("chaosrun") && miniPool(4, true).includes("chaosrun"));
-assert.deepEqual(miniPool(4, false).filter(isParcoursRun), [...PARCOURS_RUN_IDS], "Alle Läufe einzeln im Pool");
-assert.throws(() => checkMinigameSetup("goldenschmidt", minigameOptions({ rounds: miniPool(2, false).length + 1, classic: false }), 2));
-checkMinigameSetup("goldenschmidt", minigameOptions({ rounds: miniPool(2, false).length, classic: false }), 2);
+// Ausgelost wird nur, was fertig überarbeitet ist; alles andere bleibt unter „Noch in Bearbeitung“ einzeln spielbar.
+assert.deepEqual([...READY_MINI_IDS, ...WORKSHOP_MINI_IDS].sort(), [...PLAYABLE_MINI_IDS].sort(), "Jedes Minispiel steht in genau einem Bereich");
+assert.ok(READY_MINI_IDS.every(id => hasUnityMatch(id)), "Fertige Minispiele haben die Unity-Fassung");
+assert.ok(FIRST_GEN_MINI_IDS.every(isWorkshopMini), "Die erste Generation wird nicht mehr ausgelost");
+assert.ok(WORKSHOP_MINI_IDS.every(isPlayableMini));
+for (const n of [2, 3, 4, 5, 6]) assert.deepEqual(miniPool(n), READY_MINI_IDS, `${n} Personen: alle fertigen Minispiele`);
+assert.ok(miniPool(1).length > 0 && miniPool(1).every(id => miniEligible(id, 1)), "Wer allein übrig bleibt, bekommt trotzdem ein Minispiel");
+assert.throws(() => checkMinigameSetup("goldenschmidt", minigameOptions({ rounds: miniPool(2).length + 1 }), 2), /höchstens 10/);
+checkMinigameSetup("goldenschmidt", minigameOptions({ rounds: miniPool(2).length }), 2);
+// Spielauswahl: Jedes spielbare Spiel steht in genau einer Gruppe.
+assert.deepEqual(GAME_GROUPS.flatMap(group => group.ids).sort(), GAMES.filter(game => game.status === "ready").map(game => game.id).sort());
 
 function play(current: PartyGame, winner?: string, participate = true) {
   let g = current;
@@ -52,14 +55,14 @@ for (const miniId of PLAYABLE_MINI_IDS) {
 }
 assert.deepEqual(play(createPartyGame(players, undefined, true, 123, now, "free-minigame"), undefined, false).winners, []);
 
-for (const [rounds, classic] of [[1, true], [5, true], [14, true], [miniPool(2, true).length, true], [miniPool(2, false).length, false]] as const) {
-  let g = createPartyGame(players, undefined, true, 123, now, "goldenschmidt", { rounds, classic });
-  if (!classic) assert.ok(g.miniBag.concat(g.mini!.id).every(id => !isClassicMini(id)), "Ohne 1st Generation nur neue Spiele");
+for (const rounds of [1, 5, miniPool(2).length]) {
+  let g = createPartyGame(players, undefined, true, 123, now, "goldenschmidt", { rounds });
+  assert.ok(g.miniBag.concat(g.mini!.id).every(id => !isWorkshopMini(id)), "Nur fertige Minispiele werden ausgelost");
   // Draw order: at most two obstacle runs per bag and never one family twice in a row.
   const drawn = [g.mini!.id, ...[...g.miniBag].reverse()];
   assert.ok(drawn.filter(id => miniFamily(id) === "parcours").length <= 2, "Höchstens zwei Hindernisläufe je Beutel");
   for (let i = 1; i < drawn.length; i++) assert.notEqual(miniFamily(drawn[i]), miniFamily(drawn[i - 1]), "Keine Spielfamilie zweimal hintereinander");
-  const replay = createPartyGame(players, undefined, true, 123, now, "goldenschmidt", { rounds, classic });
+  const replay = createPartyGame(players, undefined, true, 123, now, "goldenschmidt", { rounds });
   assert.equal(g.mini!.id, replay.mini!.id); assert.deepEqual(g.miniBag, replay.miniBag);
   const selected = new Set<string>();
   for (let round = 1; round <= rounds; round++) {

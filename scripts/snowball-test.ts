@@ -21,7 +21,7 @@ const LANE = 8.3;
 
 // Pool, Startplätze, Arena.
 {
-  for (const n of [2, 3, 4, 5, 6]) assert.ok(miniPool(n, false).includes("snowball"));
+  for (const n of [2, 3, 4, 5, 6]) assert.ok(miniPool(n).includes("snowball"));
   for (const count of [2, 4, 6]) {
     const s = make(count), all = Object.values(s.game.players);
     assert.equal(new Set(all.map(p => `${p.x},${p.y}`)).size, count);

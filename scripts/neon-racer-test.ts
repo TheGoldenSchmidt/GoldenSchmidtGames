@@ -4,7 +4,7 @@ import { locate, NR, TRACK, trackPoint, type RacerGame } from "../shared/matches
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 import { createPartyGame, partyMiniResults, tickParty } from "../shared/party";
 import { PartyBotDriver } from "../shared/partyBots";
-import { miniPool } from "../shared/minigameCatalog";
+import { miniEligible } from "../shared/minigameCatalog";
 import { screenRoll, steerFromRoll } from "../src/matches/useWheelTilt";
 
 type RS = MatchState<RacerGame>;
@@ -23,9 +23,9 @@ function put(s: RS, id: string, along: number, off = 0, v = 0) {
   return c;
 }
 
-// Spielerzahl, Pool, gleiche Regeln für die Kipp-Variante.
+// Spielerzahl, gleiche Regeln für die Kipp-Variante.
 {
-  for (const n of [2, 3, 4, 5, 6]) assert.ok(miniPool(n, false).includes("racer") && miniPool(n, false).includes("racertilt"));
+  for (const n of [2, 3, 4, 5, 6]) assert.ok(miniEligible("racer", n) && miniEligible("racertilt", n));
   assert.throws(() => make(1));
   assert.equal(MATCH_MODULES.racertilt.step, MATCH_MODULES.racer.step);
   assert.notEqual(MATCH_MODULES.racertilt.meta.name, MATCH_MODULES.racer.meta.name);

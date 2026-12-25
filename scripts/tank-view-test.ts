@@ -92,7 +92,7 @@ const cell = (c: number) => (c + .5) * TT.cell;
 }
 
 // Turmsicht ist eine Ansicht von Tank Trouble, kein eigenes Minispiel: nicht wählbar, nicht im Zufallspool.
-assert.ok(!NEW_MATCH_IDS.includes("tankview") && !isPlayableMini("tankview") && !miniPool(4, true).includes("tankview"), "Turmsicht nicht als eigenes Minispiel");
+assert.ok(!NEW_MATCH_IDS.includes("tankview") && !isPlayableMini("tankview") && !miniPool(4).includes("tankview"), "Turmsicht nicht als eigenes Minispiel");
 assert.throws(() => minigameOptions({ miniId: "tankview" as never }), /Minispiel/);
 assert.deepEqual(defaultLook("tanks"), { renderer: "unity", view: "top" });
 assert.ok(isMiniLook("tanks", { renderer: "unity", view: "first" }) && isMiniLook("tanks", { renderer: "web", view: "third" }));

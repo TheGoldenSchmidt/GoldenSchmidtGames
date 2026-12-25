@@ -11,6 +11,7 @@ const paths: Record<string, ReactNode> = {
   muted: <><path d="m3 9 4 0 5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></>,
   crown: <><path d="m2 6 5.5 4L12 3l4.5 7L22 6l-3 12H5zM6 21h12"/></>,
   compass: <><circle cx="12" cy="12" r="9"/><path d="m16.5 7.5-3 6-6 3 3-6z"/></>,
+  tools: <path d="M14.5 5.5a4.2 4.2 0 0 1 5.3-1.1l-2.9 2.9.4 2.4 2.4.4 2.9-2.9a4.2 4.2 0 0 1-5.9 5L9 20a2.1 2.1 0 0 1-3-3l7.8-7.7a4.2 4.2 0 0 1 .7-3.8z"/>,
   planet: <><circle cx="12" cy="12" r="6"/><path d="M7.3 8.4C3.2 6.6.6 6.7 1.6 8.8c1.2 2.6 6.3 6.3 11.7 8.5 5.4 2.3 9.4 2.5 9.1.4-.2-1.4-2-3.1-4.7-4.7M19 3v4m-2-2h4"/></>
 };
 export function MenuIcon({name}: {name: keyof typeof paths}) {

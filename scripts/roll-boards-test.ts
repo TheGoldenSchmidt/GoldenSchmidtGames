@@ -30,8 +30,8 @@ const forks = (id: "bauschale" | "grinder") => ROLL_BOARDS[id].fields.filter(f =
 assert.ok(forks("grinder") >= 2 * forks("bauschale"), `Grinder ${forks("grinder")} Gabelungen, Bauschale ${forks("bauschale")}`);
 
 // Options: the board is stored for Roll It Up!; unknown boards are refused.
-assert.deepEqual(partyOptions({ rounds: 8, board: "grinder" }), { rounds: 8, classic: true, board: "grinder" });
-assert.deepEqual(partyOptions({ rounds: 8, board: "bauschale" }), { rounds: 8, classic: true });
+assert.deepEqual(partyOptions({ rounds: 8, board: "grinder" }), { rounds: 8, board: "grinder" });
+assert.deepEqual(partyOptions({ rounds: 8, board: "bauschale" }), { rounds: 8 });
 assert.throws(() => partyOptions({ rounds: 8, board: "mond" as never }));
 
 // Rohrpost: landing on a tube field sends the figure to its partner.

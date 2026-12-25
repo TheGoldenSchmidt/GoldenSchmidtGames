@@ -1,0 +1,16 @@
+/* Sections of the game selection (Kampfspiele, Rennspiele, …) and the closed area for unfinished minigames. */
+.host-shelf .game-shelf__group { min-height:40px; margin:2px 0; font-size:1rem; }
+.host-shelf .game-shelf__group:not(:first-child) { margin-top:12px; }
+.workshop { grid-column:1/-1; min-width:0; }
+.workshop > summary { list-style:none; cursor:pointer; }
+.workshop > summary::-webkit-details-marker { display:none; }
+.iw-menu .host-gallery .workshop > summary { display:block; padding:0; margin-top:12px; color:inherit; }
+.iw-menu .host-gallery .workshop > summary strong { font:400 clamp(1.02rem,4.4vw,1.2rem)/1.1 var(--iw-font-display); }
+.host-gallery[open] .workshop:not([open]) > summary svg { transform:none; }
+.workshop[open] > summary .menu-icon:last-child { transform:rotate(90deg); }
+.workshop__body { display:grid; gap:14px; padding:14px 0 4px; }
+.workshop__body .iw-note { margin:0; justify-self:center; }
+.workshop__body h3 { margin:0 0 8px; color:#ffe2a4; font:400 1.05rem var(--iw-font-display); text-shadow:0 1px 3px #181627; }
+.workshop__list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 8px; }
+.game-shelf .workshop__list button { min-height:46px; align-content:center; padding:8px 12px; font:600 .88rem/1.2 var(--iw-font-ui); overflow-wrap:anywhere; }
+.host-shelf .workshop__list button[aria-pressed=true] { padding-right:34px; }

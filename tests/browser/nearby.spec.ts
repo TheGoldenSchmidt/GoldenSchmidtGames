@@ -1,5 +1,5 @@
 import { getGame } from "../../shared/games";
-import { selectedLobbyGame, selectLobbyGame } from "./select-lobby-game";
+import { selectedLobbyGame, selectLobbyGame, selectWorkshopMini } from "./select-lobby-game";
 import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect, type Page } from "@playwright/test";
 import jsQR from "jsqr";
@@ -69,8 +69,8 @@ test("Fünf Geräte steuern gemeinsam, ein zweiter Tisch bleibt unabhängig",asy
     });
     for(const device of [...devices,other])await enter(device, guests.includes(device));
     for(const host of [page,other])await host.getByRole("button",{name:"Neuen Raum erstellen"}).click();
-    // A free minigame defaults to the 3D arena "dash"; the island party would draw a random minigame.
-    await selectLobbyGame(page, "free-minigame");
+    // One of the 3D arenas; the island party would draw a random minigame.
+    await selectWorkshopMini(page, "Schatzsprint");
     await expect(page.getByRole("combobox",{name:"Spielerzahl",exact:true})).toBeEnabled();
     await page.getByRole("combobox",{name:"Spielerzahl",exact:true}).selectOption("5");
     await expect(page.getByRole("combobox",{name:"Spielerzahl",exact:true})).toHaveValue("5");

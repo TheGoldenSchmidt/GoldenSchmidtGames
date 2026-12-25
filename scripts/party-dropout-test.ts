@@ -39,9 +39,9 @@ const drop = (g: PartyGame, ...ids: string[]) => { for (const id of ids) g.playe
   assert.equal(h.phase, "mini-intro"); assert.equal(h.mini!.replaced, "pong"); assert.equal(h.mini!.practice, undefined);
 }
 
-// Without the classic arenas in the pool and only one person left, a classic arena still fits.
+// None of the drawn minigames works alone: with only one person left, an arena from the workshop still fits.
 {
-  let g = createPartyGame(people(2), { rounds: 5, classic: false }, true, 4, now, "goldenschmidt", { rounds: 2, classic: false });
+  let g = createPartyGame(people(2), { rounds: 5 }, true, 4, now, "goldenschmidt", { rounds: 2 });
   for (const p of g.players) g = act(g, p.id, { type: "bet", value: 1 }, now += 100);
   assert.equal(g.phase, "mini-intro");
   g = tickParty(drop(g, "p1"), g.deadline);

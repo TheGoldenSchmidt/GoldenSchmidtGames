@@ -32,7 +32,7 @@ const far = (s: FS) => put(s, "p1", { x: 7, y: 0, ground: 0 });
 
 // Katalog: Minispiel im Pool, Fassung mit drei Leben nur über die eigene Kachel.
 {
-  for (const n of [2, 3, 4, 5, 6]) { assert.ok(miniPool(n, false).includes("schulterkampf")); assert.ok(!miniPool(n, true).includes("schulterkampfvoll")); }
+  for (const n of [2, 3, 4, 5, 6]) { assert.ok(miniPool(n).includes("schulterkampf")); assert.ok(!miniPool(n).includes("schulterkampfvoll")); }
   assert.ok(NEW_MATCH_IDS.includes("schulterkampf") && !NEW_MATCH_IDS.includes("schulterkampfvoll"));
   assert.ok(isPlayableMini("schulterkampf") && !isPlayableMini("schulterkampfvoll"));
   assert.equal(miniFamily("schulterkampfvoll"), "schulterkampf");

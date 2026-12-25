@@ -1,5 +1,6 @@
 import { GAMES, isPartyMode, RACE_KINDS } from "../shared/games";
 import { isMinigameMode } from "../shared/minigameModes";
+import type { PlayableMiniId } from "../shared/minigameCatalog";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { GameId, GuestProfile, RoomState } from "../shared/types";
 import { AccountDialog } from "./components/AccountDialog";
@@ -65,6 +66,7 @@ export default function App() {
   const [localCharacters,setLocalCharacters]=useState<CharacterId[]>([]);
   const [localGameId, setLocalGameId] = useState<GameId>("qwixx");
   const [testGameId, setTestGameId] = useState<GameId>("party");
+  const [testMiniId, setTestMiniId] = useState<PlayableMiniId>();
   const [unityGame, setUnityGame] = useState<UnityGameId>("parcours");
   /** Developer test: the next Roll It Up! test match uses the Unity board. */
   const [unityBoard, setUnityBoard] = useState(false);
@@ -397,8 +399,8 @@ export default function App() {
           online={online}
           onRace={id => { setUnityGame(id); setView("unity"); }}
           onUnity={canDevelop(account?.role) ? id => { setUnityGame(id); setView("unity"); } : undefined}
-          onUnityRollItUp={canDevelop(account?.role) ? () => { setUnityBoard(true); setTestGameId("roll-it-up"); setView("test"); } : undefined}
-          onTest={gameId => { setUnityBoard(false); setTestGameId(gameId); setView("test"); }}
+          onUnityRollItUp={canDevelop(account?.role) ? () => { setUnityBoard(true); setTestGameId("roll-it-up"); setTestMiniId(undefined); setView("test"); } : undefined}
+          onTest={(gameId, miniId) => { setUnityBoard(false); setTestGameId(gameId); setTestMiniId(miniId); setView("test"); }}
           onBack={() => setView("home")}
           onStart={(gameId, names, options) => {
             setLocalGameId(gameId);
@@ -417,7 +419,7 @@ export default function App() {
         <OnlineEntryScreen onBack={() => setView("home")} onSelect={setView} />
       )}
       {(view === "host" || view === "join" || view === "test") && (
-        <RoomEntryForm key={view} mode={view} testGameId={testGameId}
+        <RoomEntryForm key={view} mode={view} testGameId={testGameId} testMiniId={testMiniId}
           profile={profile}
           onBack={() => { socket.disconnect(); setView(view === "test" ? "local-setup" : "online-entry"); }}
           onCharacterChange={id=>updateProfile({...profile,characterId:id})}
