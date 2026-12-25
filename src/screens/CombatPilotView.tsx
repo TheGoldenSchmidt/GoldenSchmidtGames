@@ -68,8 +68,10 @@ function sourcesOf(pack: Pack, figure: FigureId, whole = false): Source[] {
   const stage = pilotFile(figure, pack.tier)!;
   return pack.from === "stage" ? [inFile(stage)] : whole ? [inFile(codexFile(stage)), inFile(stage)] : [inFile(codexFile(stage))];
 }
+/** What the games play: every opponent of a special attack answers with it. */
+const PLAYED: Pack = { from: "spiel" };
 /** What her opponents play when her fire hits them. */
-const BURNT: Pack = { from: "stage", tier: 7 };
+const BURNT: Pack = { from: "stage", tier: "mili" };
 /** A renamed copy so that two versions of one clip never share a mixer action; the Sonnenschmied closes his fist. */
 function named(clip: T.AnimationClip | undefined, figure: FigureId, name: string) {
   return clip && withFist(figure, new T.AnimationClip(name, clip.duration, clip.tracks));
@@ -140,12 +142,13 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
   const against = item.kind === "clip" ? item.versions.find(v => v.id === againstId && v !== version) : undefined;
   // In comparison the older version stands above or to the left; marks, effects and the opponent belong to the newer one.
   const [now, before] = against ? [version, against].sort((a, b) => item.versions.indexOf(a) - item.versions.indexOf(b)) : [version];
-  const entry = now.entry, stagedSpecial = special && now.id === "spiel" ? special : undefined;
+  // The version the item opens with stands on stage with effects and an opponent: what the games play, or a new clip that waits.
+  const entry = now.entry, staged = now === item.versions[0], stagedSpecial = staged ? special : undefined;
   // The Hot Mili plays her own clips with her fire; some of them have an opponent who answers.
   const fire = figure === MILI && item.kind === "clip" ? miliScene(item.key) : undefined, burns = isBurn(pair) || Boolean(fire?.foe && target);
   const rivalOf = pair || fire ? rival : other(figure);
   const needed = [...sourcesOf(now.pack, figure, Boolean(combo)), ...(before ? sourcesOf(before.pack, figure) : []),
-    ...(burns ? sourcesOf(BURNT, rival) : pair ? sourcesOf(now.pack, rival) : stagedSpecial || (combo && target) ? sourcesOf(now.pack, rivalOf, Boolean(combo)) : [])];
+    ...(burns ? sourcesOf(BURNT, rival) : pair ? sourcesOf(now.pack, rival) : stagedSpecial ? sourcesOf(PLAYED, rivalOf) : combo && target ? sourcesOf(now.pack, rivalOf, true) : [])];
   const missing = needed.filter(s => !sets[s.key]);
 
   useEffect(() => {
@@ -197,10 +200,10 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
       const length = special.length, path = special.way && framesOf(special.way, length), turn = special.turned === undefined ? undefined : [special.turned, special.turned + .01] as const, way = { path, hidden: special.hidden, turn };
       // After its clip the figure stands in its guard again; the air clips give way to it as soon as they land.
       const d = clip?.duration ?? length, back = special.lands === undefined ? d : special.lands + .06;
-      const act = special.act ? acting(`spiel:${item.key}`, special.act, own, length) : now.id !== "spiel" ? clip! : bakeSequence(clip!.name, [{ clip: clip!, start: 0, from: 0, blend: 0 }, { clip: own.find(c => c.name === "fightIdle")!, start: back, from: 0, loop: true, blend: .22 }], length);
+      const act = special.act ? acting(`spiel:${item.key}`, special.act, own, length) : !staged ? clip! : bakeSequence(clip!.name, [{ clip: clip!, start: 0, from: 0, blend: 0 }, { clip: own.find(c => c.name === "fightIdle")!, start: back, from: 0, loop: true, blend: .22 }], length);
       if (old) figures.push({ id: figure, color, clip: old, rate: phaseSync ? old.duration / d : 1, pane: 0, ...way });
-      figures.push({ id: figure, color, clip: special.act || now.id === "spiel" ? withFist(figure, act) : act, pane, ...way });
-      const foes = stagedSpecial && sets[sourcesOf(now.pack, rivalOf)[0].key].clips;
+      figures.push({ id: figure, color, clip: special.act || staged ? withFist(figure, act) : act, pane, ...way });
+      const foes = stagedSpecial && sets[sourcesOf(PLAYED, rivalOf)[0].key].clips;
       // An ulti takes two.
       const duel = foes && (target || special.ulti);
       if (duel) figures.push(...specialFoe(special, { id: rivalOf, color: PLAYER_COLORS[1], clips: foes }, pane));
@@ -348,6 +351,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
           <div className="figure-styles" role="group" aria-labelledby="pilot-version">
             {item.versions.map(v => <Choice key={v.id} on={v === version} set={() => { setVersionId(v.id); if (v.id === againstId) setAgainstId(undefined); }}>{VERSION_NAMES[v.id]}<small>{lengthOf(v)}</small></Choice>)}
           </div>
+          {item.versions[0].id !== "spiel" && <p className="figure-style__note">Die neue Fassung wartet auf Abnahme. Im Spiel läuft noch die bisherige.</p>}
           {item.versions.length < 2 ? <p className="figure-style__note">{item.name} gibt es nur in dieser Fassung.</p> : combo ? <p className="figure-style__note">Eine Folge läuft ganz in der gewählten Fassung, auch das Ziel.</p> : <>
             <h3 id="pilot-against">Daneben zeigen</h3>
             <div className="figure-styles" role="group" aria-labelledby="pilot-against">

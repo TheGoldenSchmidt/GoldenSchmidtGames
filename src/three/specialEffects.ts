@@ -3,6 +3,7 @@ import { find, place } from "./fatality";
 import { cloudTexture, comet, crater, ease, owner, randomFrom, type Effect } from "./impactEffects";
 import { characterKit, riggedFigure } from "./riggedFigure";
 import { goldFist, shadowMaw, statueFinish, thousandShadows } from "./finisherEffects";
+import { shadowMoon } from "./slamEffects";
 import { goldCoin, goldCrown, goldShield, shadowBlade, shadowSlide, shadowStep } from "./specialEffectsBase";
 import { GOLD, GOLD_DEEP, GOLD_LIGHT, GOLD_WARM, HIDDEN, SHADOW, SHADOW_MID, UP, VIOLET, VIOLET_LIGHT, beamTexture, bits, blade, chest, clamp, darkSteel, flash, foot, glow, gold, hand, lerp, moved, shock, smoke, smooth, swirlTexture, tube, wayOf, type Actors, type Own, type Part, type Stage } from "./specialParts";
 import type { SpecialId, SpecialScene } from "./specialScene";
@@ -274,7 +275,7 @@ function steps(stage: Stage): Part[] {
 }
 
 /** The ultis come from the game: ultiStage.ts. */
-const MAKE: Record<Exclude<SpecialId, "sunAnvil" | "thousandBlades" | "hellEmbrace">, (stage: Stage) => Part[]> = { goldBind, goldStatue, goldDive, chainHook, shadowGeyser, portKick, dashStep: steps, backStep: steps,
+const MAKE: Record<Exclude<SpecialId, "sunAnvil" | "thousandBlades" | "hellEmbrace">, (stage: Stage) => Part[]> = { goldBind, goldStatue, goldDive, chainHook, shadowGeyser, portKick, shadowMoon, dashStep: steps, backStep: steps,
   goldCoin, goldShield, goldCrown, shadowBlade, shadowSlide, shadowStep, goldFist, thousandShadows, statueFinish, shadowMaw };
 
 /** `sample` poses the figures at a timeline position (s) and updates their world matrices. */

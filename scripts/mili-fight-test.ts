@@ -28,9 +28,9 @@ const FRAME = 1 / catalog.fps, FLOOR = .02;
 const first = (m?: Mark | Mark[]) => Array.isArray(m) ? m[0] : m;
 
 export async function checkMiliFight() {
-  assert.equal(combatFile("lab_mili"), undefined); assert.equal(pilotFile("lab_mili", 7), MILI_PACK);
+  assert.equal(combatFile("lab_mili"), undefined); assert.equal(pilotFile("lab_mili", "mili"), MILI_PACK);
   // Her opponents have a pack of their own, on either shared skeleton.
-  assert.equal(pilotFile("rig_malik", 7), "lab/mili-foe.kit.glb"); assert.equal(pilotFile("rig_sonnenschmied", 7), "lab/mili-foe.max.glb");
+  assert.equal(pilotFile("rig_malik", "mili"), "lab/mili-foe.kit.glb"); assert.equal(pilotFile("rig_sonnenschmied", "mili"), "lab/mili-foe.max.glb");
   await access(new URL("../scripts/assets/build-mili-fight.mjs", import.meta.url));
   assert.deepEqual(ENTRIES.map(e => e.id), OWN);
   checkMarks(ENTRIES as never, catalog.categories);
@@ -116,7 +116,7 @@ async function checkFire(her: Map<string, T.AnimationClip>) {
   const order = [...pair.puff, pair.kiss, pair.ignite, pair.bones, pair.collapse, her.get(pair.attacker)!.duration * 1000];
   assert.ok(order.every((t, i) => !i || t > order[i - 1]), `Fatality: ${order.join(" ")}`);
   for (const [id, models] of [["rig_malik", ["anims.glb"]], ["rig_sonnenschmied", ["max_hornhelm.glb", "TheGoldenSchmidt_Sonnenschmied_Mobile.glb"]]] as const) {
-    const file = pilotFile(id, 7)!, pack = await glb(file), clips = pack.animations;
+    const file = pilotFile(id, "mili")!, pack = await glb(file), clips = pack.animations;
     pack.scene.traverse(node => assert.ok(!(node as T.Mesh).isMesh, "Nur Animationen laden"));
     assert.deepEqual(clips.map(c => c.name).sort(), [...FOE_CLIPS].sort());
     checkBindings(file, clips, new Map(await Promise.all(models.map(async m => [m, await nodeNames(m)] as const))));

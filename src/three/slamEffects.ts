@@ -37,7 +37,7 @@ export function goldHammer(stage: Stage): Part[] {
  * out one after the other to both sides, as far as the second blow of the rules reaches (`scene.reach`, at `blows[1]`).
  */
 export function shadowMoon(stage: Stage): Part[] {
-  const { own, object, scene, calm } = stage, { hit, end } = scene, z = .35, reach = scene.reach!, wave = scene.blows![1], hips = wayOf(stage, find(stage.figure, "Hips", "pelvis"), 0, hit), steel = darkSteel(own);
+  const { own, object, scene, calm } = stage, { hit, end } = scene, z = scene.way!(hit)[0] + .35, reach = scene.reach!, wave = scene.blows![1], hips = wayOf(stage, find(stage.figure, "Hips", "pelvis"), 0, hit), steel = darkSteel(own);
   const plane = new T.Group(); plane.rotation.y = -Math.PI / 2; object.add(plane);
   const sickle = () => { const b = blade(own, steel); b.visible = false; plane.add(b); return b; }, RADIUS = .215, R = 1.02;
   const moon = sickle(), at = new T.Vector3(), low = W(z, R * .72), p = new T.Vector3(), q = new T.Vector3();

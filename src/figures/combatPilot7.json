@@ -1,0 +1,62 @@
+{
+  "note": "Erzeugt von scripts/assets/build-combat-pilot.mjs --stage=7 aus combat-pilot7-poses.mjs; nicht von Hand ändern.",
+  "fps": 30,
+  "categories": [
+    "Schattenklan"
+  ],
+  "clips": [
+    {
+      "id": "shadowMoon",
+      "name": "Sichelmond",
+      "category": "Schattenklan",
+      "status": "neu",
+      "old": "meteorHammer",
+      "version": 2,
+      "ms": 1033,
+      "loop": false,
+      "start": "AIR",
+      "end": "GUARD",
+      "source": "Eigene Posen (combat-pilot7-poses.mjs)",
+      "oldStage": 4,
+      "note": "Der Körper spannt sich in der Luft zur Sichel, schnappt zu und reißt die Klingen nach beiden Seiten. Den Fall macht das Spiel.",
+      "markers": {
+        "anticipation": {
+          "ms": 267,
+          "phase": 0.258
+        },
+        "footDown": {
+          "ms": 400,
+          "phase": 0.387
+        },
+        "contact": [
+          {
+            "ms": 400,
+            "phase": 0.387
+          },
+          {
+            "ms": 567,
+            "phase": 0.548
+          }
+        ],
+        "recovery": {
+          "ms": 733,
+          "phase": 0.71
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 800,
+          "phase": 0.774
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ],
+  "combos": [],
+  "support": [
+    "fightIdle"
+  ]
+}
