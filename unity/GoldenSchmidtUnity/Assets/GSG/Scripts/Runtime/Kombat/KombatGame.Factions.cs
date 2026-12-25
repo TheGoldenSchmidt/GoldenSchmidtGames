@@ -17,12 +17,13 @@ namespace GSG.Kombat
             public Color glow, card, border, ink, mark, soft, cloth, edge;
         }
 
+        // Colours straight from the palette: the order in which static fields of other files are filled is open.
         static readonly Dictionary<string, FactionLook> Looks = new()
         {
             ["garde"] = new FactionLook { brief = "Garde", text = "Schwere Rüstung, harte Treffer, Goldmünzen, Goldstatue und Konter mit dem Goldschild.", line = "Harte Treffer und Konter",
                 glow = Palette.Gold, card = Palette.Gold, border = Palette.KombatBronze, ink = Palette.Ink, mark = Palette.KombatBronze, soft = Palette.KombatBronzeDeep, cloth = Palette.GoldDeep, edge = Palette.Gold },
             ["schatten"] = new FactionLook { brief = "Schatten", text = "Schnell, lange Kombos, Wurfklinge, Sichelkette, Teleport und Rutschtritt.", line = "Tempo und lange Kombos",
-                glow = Palette.Hold, card = Palette.KombatShadowMid, border = Palette.Hold, ink = Palette.Paper, mark = Amethyst, soft = Amethyst, cloth = Palette.KombatShadow, edge = Palette.Hold },
+                glow = Palette.Hold, card = Palette.KombatShadowMid, border = Palette.Hold, ink = Palette.Paper, mark = Palette.Hold, soft = Palette.Hold, cloth = Palette.KombatShadow, edge = Palette.Hold },
             ["flammen"] = new FactionLook { brief = "Flammen", text = "Feuerbälle, Giftwolke, Sprung durch die Glut und Flammenhaken.", line = "Feuer, Gift und Druck",
                 glow = Palette.KombatEmber, card = Palette.KombatFire, border = Palette.KombatEmber, ink = Palette.Paper, mark = Palette.KombatFireGlow, soft = Palette.KombatFireGlow, cloth = Palette.KombatFire, edge = Palette.KombatEmber }
         };

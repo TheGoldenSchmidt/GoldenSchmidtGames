@@ -537,7 +537,7 @@ namespace GSG.Kombat
                     Keys(l, e.input, 11, ink);
                 }
                 var fat = Text(card, "Fatality " + string.Join(" oder ", KombatSim.Fatalities[faction].Select(f => $"„{f.name}“")), 11, look.soft);
-                fat.style.marginTop = 6;
+                fat.style.marginTop = 6; fat.style.unityTextAlign = TextAnchor.MiddleCenter;
                 pickTags[i] = Text(card, "Gewählt", 13, ink, true);
                 pickTags[i].style.display = DisplayStyle.None;
                 pickTags[i].style.marginTop = 4;
