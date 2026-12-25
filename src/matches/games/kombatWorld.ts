@@ -152,11 +152,11 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
       const a = actors.get(me.id); if (!a) continue;
       const foe = foeOf(me), m = a.memory ??= newMemory(me), { model } = a, group = model.group, lost = p.scene?.loser === me.id ? over : undefined, winning = p.scene?.winner === me.id ? p.scene : undefined;
       const role = isUlti(me.act) ? "by" as const : me.stun === "ulti" ? "on" as const : undefined, staged = role && stage;
-      const bound = me.stun === "hit" && f.cur.events.some(e => e.hit?.move === "bann" && e.ids[0] === me.id && Math.abs(e.at - me.hurtAt) < 30);
+      const bound = me.stun === "hit" && f.cur.events.some(e => e.hit?.move === "bann" && e.ids[0] === me.id && e.at - me.hurtAt > -30 && e.at - me.hurtAt < 450);
       let pose = kombatPose(me, foe, g, now, m, bound);
-      // The pose of a contact holds for its stop; the rules run on.
+      // The pose of a contact holds for its stop; the rules run on. A predicted contact is already past: whatever shows then holds, without going back.
       if (stop !== undefined) {
-        if (a.stop?.seq !== stop) { const e = f.cur.events.find(o => o.seq === stop); a.stop = { seq: stop, pose: e ? stopPose(me, foe, m, e.hit?.by === me.id, hitClassOf(e) ?? "light") : pose }; if (me.id === f.viewer && e) host.dataset.lastStop = `${hitClassOf(e)}:${stop}`; }
+        if (a.stop?.seq !== stop) { const e = f.cur.events.find(o => o.seq === stop); a.stop = { seq: stop, pose: e && !((f.ahead ?? 0) > 40) ? stopPose(me, foe, m, e.hit?.by === me.id, hitClassOf(e) ?? "light") : pose }; if (me.id === f.viewer && e) host.dataset.lastStop = `${hitClassOf(e)}:${stop}`; }
         pose = a.stop.pose;
       } else a.stop = undefined;
       if (winning && over) { if (over.t < over.until) pose = { clip: over.clip, phase: Math.min(1, over.t / over.takes), blend: 100 }; }
