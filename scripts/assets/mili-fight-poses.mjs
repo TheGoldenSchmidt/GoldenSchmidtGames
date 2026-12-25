@@ -9,7 +9,7 @@
  * Pose space as there: in place, 1/30 s, +X the figure's left, +Y up, +Z forward, degrees, hips in metres.
  */
 import { GUARD as COMMON } from "./combat-pilot5-poses.mjs";
-import { GAME } from "./combat-pilot6-poses.mjs";
+import { GAME } from "./combat-pilot7-poses.mjs";
 
 const F = 1 / 30;
 const L = (swing, bend, down = 76, inward = 19, twist = 0) => ({ "UpperArmL.r": [-swing, -inward, -down], "LowerArmL.r": [twist, -bend, 0] });

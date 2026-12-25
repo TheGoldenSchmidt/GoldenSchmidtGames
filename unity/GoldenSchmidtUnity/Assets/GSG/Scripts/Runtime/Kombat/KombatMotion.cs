@@ -21,7 +21,7 @@ namespace GSG.Kombat
             ["sBS"] = new[] { "hook" }, ["sBT"] = new[] { "kickFront" }, ["sBT2"] = new[] { "roundhouseKick" },
             ["sDS"] = new[] { "uppercut" }, ["sDT"] = new[] { "kickLow" },
             ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "cross" },
-            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "cross" }, ["sUlti"] = new[] { "cross", "hook", "kickHigh", "airPunch", "roundhouseKick", "sunPulse", "hammerFist" }, ["sPort"] = new[] { "portKick" }, ["sMond"] = new[] { "meteorHammer" },
+            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "cross" }, ["sUlti"] = new[] { "cross", "hook", "kickHigh", "airPunch", "roundhouseKick", "sunPulse", "hammerFist" }, ["sPort"] = new[] { "portKick" }, ["sMond"] = new[] { "shadowMoon" },
             ["fS1"] = new[] { "punch" }, ["fS2"] = new[] { "cross" }, ["fS3"] = new[] { "uppercut" },
             ["fK2"] = new[] { "kickFront" }, ["fH3"] = new[] { "hook" }, ["fR4"] = new[] { "roundhouseKick" },
             ["fT1"] = new[] { "kickFront" }, ["fFS"] = new[] { "shoulder" }, ["fFS2"] = new[] { "hammerFist" }, ["fFT"] = new[] { "kickHigh" },
@@ -76,8 +76,8 @@ namespace GSG.Kombat
                 var hits = move.hits;
                 if (move.slam != null)
                 {
-                    // One movement for all its blows: the clip starts where its feet leave the ground and strikes with the landing.
-                    var fall = clips[Strikes[act][0]]; float off = Leaps / fall.ms;
+                    // One movement for all its blows: it starts in the air (the Meteorhammer where its feet leave the ground) and strikes with the landing.
+                    var id = Strikes[act][0]; var fall = clips[id]; float off = id == "meteorHammer" ? Leaps / fall.ms : 0f;
                     result[act] = new[] { new KombatMotion { State = fall.State, End = move.ms, Contact = move.slam[1], First = off, Entry = off, Peak = fall.peak, Last = 1, hitSuffix = ":0" } };
                     continue;
                 }

@@ -18,7 +18,7 @@
  * Stage 6 (combat-pilot6-poses.mjs, --stage=6): combat-pilot6.{kit,max}.glb and combatPilot6.json, the
  * six specials of Golden Kombat that still borrow a clip.
  * Stage 7 (combat-pilot7-poses.mjs, --stage=7): combat-pilot7.{kit,max}.glb and combatPilot7.json, the
- * Sichelmond, waiting for approval.
+ * Sichelmond.
  *
  * --codex selects only the alternative poses and writes separate lab packs and catalogues.
  * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2|3|4|5|6|7] [--probe] [--only=id,id]

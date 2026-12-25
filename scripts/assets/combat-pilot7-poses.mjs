@@ -1,13 +1,12 @@
 /**
  * Combat animation pilot, stage 7 (docs/minigames/kampfanimationen-pilot.md): the Sichelmond, the Schattenklan's special
- * from the air (down and Spezial), which so far borrows the Meteorhammer. Same pose space, timing and rules as the older
+ * from the air (down and Spezial), which borrowed the Meteorhammer before. Same pose space, timing and rules as the older
  * stages: +X the figure's left, +Y up, +Z forward, degrees, hips in metres, every clip in place, times on 1/30 s frames.
  * It starts in the air and ends in the guard; the fall itself belongs to the game (shared/matches/goldenKombat.ts, `slam`).
- *
- * Waits for approval: the games' packs do not hold it yet (GAME of stage 6).
  */
 import { AIR } from "./combat-pilot-poses.mjs";
 import { GUARD } from "./combat-pilot5-poses.mjs";
+import { GAME as BEFORE } from "./combat-pilot6-poses.mjs";
 
 const F = 1 / 30;
 const L = (swing, bend, down = 76, inward = 19, twist = 0) => ({ "UpperArmL.r": [-swing, -inward, -down], "LowerArmL.r": [twist, -bend, 0] });
@@ -46,3 +45,6 @@ export const STAGE7 = [
 export const SUPPORT = ["fightIdle"];
 export const CATEGORIES = ["Schattenklan"];
 export const SEQUENCES = [];
+
+/** Everything the fight packs of the games hold: the set up to stage 6, then the Sichelmond. */
+export const GAME = [...BEFORE, ...STAGE7];
