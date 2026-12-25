@@ -197,7 +197,7 @@ Ein Handy wird warm, solange es viel zeichnet, auch wenn das Spiel flüssig läu
 | Schattenkarte | im Messrauschen | im Messrauschen |
 
 - **Nicht die Größe der Welt:** Tricky Tracks zeichnet im Mittel 66.000 Dreiecke in der Welt, Sumo Smash 253.000. Die Nachbearbeitung (Bloom, Farbkorrektur, FXAA) füllt in allen vier gemessenen Spielen gleich viele Pixel, bei ×2 rund 5 Millionen je Bild.
-- **Kart Adventure** ist mit rund 350.000 Dreiecken und 276 Zeichenaufrufen das schwerste gemessene Spiel. Max’ Hornhelm (`max_hornhelm.glb`) allein hat 32.976, der Körper nur 12.566; mit Kontur wird er doppelt gezeichnet. Fahren zwei Max mit, sind das 132.000.
+- **Kart Adventure** ist mit rund 350.000 Dreiecken und 276 Zeichenaufrufen das schwerste gemessene Spiel. Einen großen Teil davon machen die Figuren aus: Max samt Hornhelm (`max_hornhelm.glb`) hatte im gemessenen Build 32.976, mit Kontur wird er doppelt gezeichnet. Fahren zwei Max mit, sind das 132.000.
 
 ## Prüfungen
 

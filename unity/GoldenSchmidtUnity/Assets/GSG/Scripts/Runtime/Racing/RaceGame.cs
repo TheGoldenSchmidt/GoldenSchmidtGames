@@ -20,7 +20,7 @@ namespace GSG.Racing
         protected void LoadTrack() { if (Online) JoinTrack(); else track = RaceMemory.Load(Choice).Current; }
 
         protected override bool SkipTitle { get { bool now = go; go = false; return now; } }
-        protected override void OnTitle(VisualElement title) => card = new TrackCard(hud, title, Choice);
+        protected override void OnTitle(VisualElement title) => card = new TrackCard(hud, title, Choice, base.Restart);
 
         protected override bool Ready()
         {
