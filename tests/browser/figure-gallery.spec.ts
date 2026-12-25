@@ -401,12 +401,12 @@ test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern
   // Every special attack of a faction stands together in its theme.
   await expect(clips).toHaveText([/^Goldtaler/, /^Goldbann/, /^Goldschild/, /^Kronensturz/, /^Goldsturz/, /^Goldstatue/, /^Meteorhammer/, /^Amboss der Sonne/, /^Goldene Statue/, /^Nägel mit Köpfen/, /^Sieger/, /^Verlierer/, /^Goldene Faust/]);
   await themes.filter({ hasText: "Schatten" }).tap();
-  await expect(clips).toHaveText([/^Schattenklinge/, /^Schattenkette/, /^Schattenschritt/, /^Schattensprung/, /^Sichelrutsch/, /^Schattenfontäne/, /^Nacht der tausend Klingen/, /^Schattenschlund/, /^Tausend Schatten/]);
+  await expect(clips).toHaveText([/^Schattenklinge/, /^Schattenkette/, /^Schattenschritt/, /^Schattensprung/, /^Sichelrutsch/, /^Schattenfontäne/, /^Sichelmond/, /^Nacht der tausend Klingen/, /^Schattenschlund/, /^Tausend Schatten/]);
   // Looking into a theme does not change the stage; every animation is offered exactly once.
   await expect(pilot).toHaveAttribute("data-item", "goldCoin");
   const names: string[] = [];
   for (const theme of await themes.all()) { await theme.tap(); await expect(theme).toHaveAttribute("aria-pressed", "true"); names.push(...await clips.allTextContents()); }
-  expect(names.length).toBe(86); expect(new Set(names).size).toBe(86);
+  expect(names.length).toBe(87); expect(new Set(names).size).toBe(87);
 
   // The arrows on the stage step through everything, across the themes and from any tab.
   await tab("Ansicht");
@@ -497,6 +497,27 @@ test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit E
   await group("Daneben zeigen").getByRole("button", { name: /^Vorher/ }).tap();
   await expect(stage).toHaveAttribute("data-figures", "rig_max:vorher:sunQuake rig_max:spiel:shadowGeyser rig_malik:ziel");
   await expect(stage).toHaveAttribute("data-effect", "Effekt shadowGeyser");
+  await group("Daneben zeigen").getByRole("button", { name: "Nichts", exact: true }).tap();
+
+  // The Sichelmond waits for approval: it opens as the new version, with its effect and an opponent; the game's stand-in is the old one.
+  await choose("Schatten", "Sichelmond");
+  for (const [name, id] of [["Wikinger Max", "rig_max"], ["MC Goldie", "rig_mc_goldie"]]) {
+    await figure(name);
+    await expect(stage).toHaveAttribute("data-figures", `${id}:neu:shadowMoon rig_malik:ziel`);
+    await expect(stage).toHaveAttribute("data-effect", "Effekt shadowMoon");
+    await expect(contacts).toHaveCount(2);
+    await button("Pause").tap();
+    const last = Number(await slider.getAttribute("max"));
+    for (const part of [.1, .2, .3, .45, .7, 1]) await at(Math.round(last * part));
+    await at(20);
+    await page.screenshot({ path: info.outputPath(`pilot-sichelmond-${id}.png`) });
+  }
+  expect(packs).toEqual(expect.arrayContaining(["combat-pilot7.max.glb", "combat-pilot7.kit.glb"]));
+  await tab("Fassung");
+  await expect(group("Fassung").getByRole("button")).toHaveText([/^Neu/, /^Vorher/]);
+  await expect(page.getByText("Die neue Fassung wartet auf Abnahme. Im Spiel läuft noch die bisherige.")).toBeVisible();
+  await group("Fassung").getByRole("button", { name: /^Vorher/ }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:vorher:meteorHammer");
   expect(errors).toEqual([]);
 });
 
