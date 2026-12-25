@@ -321,7 +321,7 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     if ("slam" in next.effects) { const own = of(next.figures.length - 1); if (own && read().effects) effect = createSlam(kit.scene, own, next.effects.slam, sample, calm); return; }
     if ("special" in next.effects) {
       const { id, scene: plan, of: i, foe, guard, clips = [] } = next.effects.special, own = of(i);
-      if (id === "sunAnvil" || id === "thousandBlades") {
+      if (id === "sunAnvil" || id === "thousandBlades" || id === "hellEmbrace") {
         const it = foe === undefined ? undefined : of(foe), body = (k: number, group: T.Object3D) => ({ figure: next.figures[k].id, group, height: FIGURE_HEIGHT });
         if (!own || !it || !plan.ulti || !read().effects) return;
         const made = createUltiPreview(kit.scene, plan.ulti, body(i, own), body(foe!, it), () => shade(next.figures[i], clips), calm), { dispose } = made;

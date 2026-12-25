@@ -115,7 +115,7 @@ function play(act: Act, at: number, length: number, blow?: Act, blowAt = 0) {
   const s: KombatState = { id: "goldenkombat", seed: 1, rng: 1, time: 0, done: false, events: [], eventSeq: 0, game: undefined as never,
     players: ["a", "b"].map((id, i) => ({ id, style: i, team: i, input: { ...NEUTRAL_MATCH_INPUT }, inputUntil: 1e9, inputSeq: 0, usedA: 0, usedB: 0, usedN: 0, played: true, gone: false, rtt: 0 })) };
   const g = s.game = goldenKombat.create(s), [me, foe] = [g.players.a, g.players.b], from = -at / 2, me1: Seen[] = [], foe1: Seen[] = [];
-  g.phase = "fight"; me.faction = act.startsWith("g") ? "garde" : "schatten"; foe.faction = me.faction === "garde" ? "schatten" : "garde";
+  g.phase = "fight"; me.faction = act.startsWith("g") ? "garde" : act.startsWith("f") ? "flammen" : "schatten"; foe.faction = me.faction === "garde" ? "schatten" : "garde";
   me.x = from; foe.x = from + at; me.act = act;
   const look = (k: Kombatant): Seen => ({ x: k.x - from, y: k.y, face: k.face, act: k.act, actAt: k.actAt / 1000, stun: k.stun, stunUntil: k.stunUntil / 1000, hurtAt: k.hurtAt / 1000, fired: k.fired });
   for (let i = 0; i <= Math.ceil(length * 100); i++) {
@@ -229,7 +229,7 @@ function thousandShadows(): SpecialScene {
  * The ultis the games play: the super's first blow opens, then both bodies follow the course of kombatUlti.ts, clip by clip
  * and place by place; from the last blow on the rules let the opponent fly.
  */
-function ulti(opener: "gSuper" | "sSuper", act: UltiAct, blow: (i: number) => string, tall: [number, number][]): SpecialScene {
+function ulti(opener: "gSuper" | "sSuper" | "fSuper", act: UltiAct, blow: (i: number) => string, tall: [number, number][]): SpecialScene {
   const at = 2.2, plan = ULTIS[act], long = ms(plan.length), run = play(opener, at, at + long), start = run.when(run.me, x => x.act === act)!, last = start + ms(plan.last), over = start + ms(MOVES[act].ms), length = start + long;
   const base = run.way(start)[0], staged = (role: "by" | "on", t: number) => { const [z, y] = ultiPlace(act, role, (t - start) * 1000); return [base + z, y] as [number, number]; };
   /** The clips of one of the two, each led through its phases as the game does. */
@@ -237,7 +237,7 @@ function ulti(opener: "gSuper" | "sSuper", act: UltiAct, blow: (i: number) => st
     const to = all[i + 1]?.from ?? end, n = Math.max(1, Math.ceil((to - cut.from) / 40));
     return { id: cut.clip, start: start + ms(cut.from), blend: ms(cut.blend ?? 60), keys: Array.from({ length: n + 1 }, (_, k) => { const t = Math.min(to - .01, cut.from + (to - cut.from) * k / n); return [start + ms(t), ultiPose(act, role, t, end).phase] as [number, number]; }) };
   });
-  const flown = answers(run.foe).filter(c => c.start >= last - .005), hits = MOVES[act].hits.map(h => start + ms(h.from)), far = at + run.foeWay(length)[0], middle = base + GK.ultiGap / 2;
+  const flown = answers(run.foe).filter(c => c.start >= last - .005 && c.start < length), hits = MOVES[act].hits.map(h => start + ms(h.from)), far = at + run.foeWay(length)[0], middle = base + GK.ultiGap / 2;
   return { cast: ms(MOVES[opener].step[1]), hit: start, end: over, length, from: -.6, to: far + .7, hidden: plan.by.gone?.map(t => start + ms(t)) as [number, number] | undefined,
     way: t => t < start ? run.way(t) : staged("by", t), act: [idle(0, 0), borrowed("cross", 0, [[0, 0], [start, plan.by.cuts[0].a]]), ...course("by", MOVES[act].ms), idle(over, .15)],
     // The camera comes as near as in the game, and goes along with the last blow.
@@ -274,7 +274,8 @@ export const SPECIAL_SCENES = { goldBind: goldBind(), goldStatue: goldStatue(), 
   goldCoin: thrown("gTaler", "Goldtaler"), goldShield: goldShield(), goldCrown: goldCrown(), shadowBlade: thrown("sKlinge", "Schattenklinge"), shadowSlide: shadowSlide(), shadowStep: shadowStep(),
   goldFist: goldFist(), thousandShadows: thousandShadows(),
   sunAnvil: ulti("gSuper", "gUlti", i => i ? `Hammerschlag ${i}` : "Auf den Amboss", [[0, 2.3], [400, 2.6], [860, 2.4], [2200, 2.4], [2750, 3.3], [3200, 3.3], [3500, 3.1]]),
-  thousandBlades: ulti("sSuper", "sUlti", i => i < 5 ? `Schatten ${i + 1}` : "Klingen aus dem Boden", [[0, 2.3], [2000, 2.3], [2400, 4.9], [3040, 4.9], [3500, 3.1]]), statueFinish: statueFinish(), shadowMaw: shadowMaw() } satisfies Record<string, SpecialScene>;
+  thousandBlades: ulti("sSuper", "sUlti", i => i < 5 ? `Schatten ${i + 1}` : "Klingen aus dem Boden", [[0, 2.3], [2000, 2.3], [2400, 4.9], [3040, 4.9], [3500, 3.1]]), hellEmbrace: ulti("fSuper", "fUlti", i => ["Klauen packen zu", "Zerquetscht", "Zu Boden geschlagen"][i], [[0, 2.3], [500, 2.75], [1600, 2.75], [1950, 3.3], [2240, 2.6], [3180, 2.6], [3320, 3.5], [3600, 4.2]]),
+  statueFinish: statueFinish(), shadowMaw: shadowMaw() } satisfies Record<string, SpecialScene>;
 export type SpecialId = keyof typeof SPECIAL_SCENES;
 export const specialScene = (id: string | undefined): SpecialScene | undefined => id === undefined ? undefined : (SPECIAL_SCENES as Record<string, SpecialScene>)[id];
 /** A way per frame of 1/30 s, as the stage plays it. */

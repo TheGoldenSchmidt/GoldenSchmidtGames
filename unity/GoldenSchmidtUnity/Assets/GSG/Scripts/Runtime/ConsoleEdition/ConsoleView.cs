@@ -412,10 +412,10 @@ namespace GSG.ConsoleEdition
                 {
                     bool ready = flow.Match.players[i].faction != "";
                     string faction = flow.Choice(i);
-                    var color = faction == "garde" ? Gold : Palette.Hold;
+                    var color = KombatGame.FactionColor(faction);
                     string name = KombatSim.FactionNames[faction];
                     Text(side, ready ? name : $"‹  {name}  ›", 27, color, true);
-                    Text(side, faction == "garde" ? "Harte Treffer und Konter" : "Tempo und lange Kombos", 15, Paper);
+                    Text(side, KombatGame.FactionLine(faction), 15, Paper);
                     Text(side, ready ? "Bereit" : "Wählt …", 17, ready ? Palette.TileSafe : Paper);
                 }
                 else Text(side, flow.Human(i) ? KeyMap.Name(flow, i) : "Computer", 16, Gold);

@@ -30,8 +30,7 @@ export const MINI_LOOKS: Readonly<Record<string, Partial<Record<MiniRenderer, re
   standhaft: { unity: ["third", "top"], web: ["third"] },
   schulterkampf: { unity: ["side"], web: ["side"] },
   schulterkampfvoll: { unity: ["side"], web: ["side"] },
-  // Web only until a Unity build knows the Flammenteufel and the current rules (UnityGames.md).
-  goldenkombat: { web: ["side"] }
+  goldenkombat: { unity: ["side"], web: ["side"] }
 };
 
 /** Match modules that only are a view of another minigame: never drawn or chosen on their own. */

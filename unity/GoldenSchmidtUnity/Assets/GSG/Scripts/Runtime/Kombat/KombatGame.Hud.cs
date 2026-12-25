@@ -8,7 +8,7 @@ namespace GSG.Kombat
     /// <summary>
     /// Golden Kombat's own HUD on top of the shared one (held sideways): health and super bars with
     /// round marks left and right of the round clock, the thumb arc (Angriff, Sprung, Block held,
-    /// Spezial, Super, Wurf), the faction pick, the VS cards, the move list, the fatality hint and the
+    /// Spezial, Ulti, Wurf), the faction pick, the VS cards, the move list, the fatality hint and the
     /// announcer ("Runde 1", "Los!", "K.O.", "FINISH IT!", "FATALITY"). Texts as in the web view.
     /// </summary>
     public partial class KombatGame
@@ -25,8 +25,9 @@ namespace GSG.Kombat
         readonly Plate[] plates = new Plate[2];
         VisualElement top, pick, vs, moves, finishHint, superRing, movesButton;
         Label clock, roundLabel, announce, announceSub, note, pickStatus, finishRange, finishCall;
-        readonly VisualElement[] pickCards = new VisualElement[2];
-        readonly Label[] pickTags = new Label[2];
+        readonly VisualElement[] pickCards = new VisualElement[KombatSim.Factions.Length];
+        readonly Label[] pickTags = new Label[KombatSim.Factions.Length];
+        Label pickTitle;
         VisualElement finishArrows;
         Font titleFont;
         string announceKey = "", movesFaction = "", finishFaction = "";
@@ -42,11 +43,6 @@ namespace GSG.Kombat
         Dictionary<string, (string input, string name, string note)[]> Strings => V2 ? KombatSim.DirectionalStrings : KombatSim.Strings;
         string FinishButton(string button) => V2 ? (button == "a" ? "Angriff" : "Spezial") : (button == "a" ? "Schlag" : "Tritt");
 
-        static readonly Dictionary<string, string> FactionTexts = new()
-        {
-            ["garde"] = "Schwere Rüstung, harte Treffer, Goldmünzen, Goldstatue und Konter mit dem Goldschild.",
-            ["schatten"] = "Schnell, lange Kombos, Wurfklinge, Sichelkette, Teleport und Rutschtritt."
-        };
         static readonly Dictionary<int, string> DirNames = new() { [1] = "vor", [2] = "zurück", [3] = "runter", [4] = "hoch" };
 
         // ---- building ---------------------------------------------------------------------------
@@ -106,7 +102,7 @@ namespace GSG.Kombat
         void BuildTouch()
         {
             // Same positions for both layouts. The two primary buttons change with the layout,
-            // Wurf on the right edge, Super on the bottom edge; joystick or direction keys on the left.
+            // Wurf on the right edge, Ulti on the bottom edge; joystick or direction keys on the left.
             hud.UseFightControls();
             hud.AddFightAction("a", Hud.Icon.Fist, V2 ? "Angriff" : "Schlag", Hud.Tone.Gold, Hud.FightSlot.Main);
             hud.AddFightAction("b", V2 ? Hud.Icon.Jump : Hud.Icon.Kick, V2 ? "Sprung" : "Tritt", V2 ? Hud.Tone.Cyan : Hud.Tone.Pink, Hud.FightSlot.Left);
@@ -168,7 +164,7 @@ namespace GSG.Kombat
                 plate.emblem = Div(row);
                 plate.emblem.style.width = 18; plate.emblem.style.height = 18;
                 int seat = i;
-                plate.emblem.generateVisualContent += ctx => DrawEmblem(ctx, plates[seat].faction, plates[seat].emblem.contentRect, plates[seat].faction == "schatten" ? Amethyst : Palette.Gold);
+                plate.emblem.generateVisualContent += ctx => DrawEmblem(ctx, plates[seat].faction, plates[seat].emblem.contentRect, LookOf(plates[seat].faction).glow);
                 var seatName = OnTV ? console.Flow.Label(i) + " · " + seats[i].name : i < seats.Count ? (seats[i].isPlayer ? "Du" : seats[i].name) : "";
                 plate.name = Text(row, seatName, OnTV ? 15 : 12, Palette.Paper);
                 plate.name.style.marginLeft = plate.name.style.marginRight = 5;
@@ -190,7 +186,7 @@ namespace GSG.Kombat
                 }
                 plate.trail.style.backgroundColor = Palette.WithAlpha(Palette.Paper, 0.85f);
                 plate.fill.style.backgroundColor = Palette.Gold;
-                // Super meter under it.
+                // Ulti meter under it.
                 var meter = Div(plate.root);
                 meter.style.height = 5; meter.style.width = Length.Percent(72); meter.style.marginTop = 3;
                 meter.style.backgroundColor = Palette.WithAlpha(Plum, 0.85f); Round(meter, 3); meter.style.overflow = Overflow.Hidden;
@@ -227,33 +223,12 @@ namespace GSG.Kombat
             }
         }
 
-        /// <summary>The faction marks of the web view: the Garde's crown, the Schattenklan's crescent (48 × 48 grid).</summary>
-        static void DrawEmblem(MeshGenerationContext ctx, string faction, Rect r, Color color)
-        {
-            if (faction != "garde" && faction != "schatten") return;
-            var p = ctx.painter2D;
-            float s = Mathf.Min(r.width, r.height) / 48f;
-            Vector2 P(float x, float y) => new Vector2(r.x + x * s, r.y + y * s);
-            p.fillColor = color;
-            p.BeginPath();
-            if (faction == "garde")
-            {
-                p.MoveTo(P(6, 36)); p.LineTo(P(6, 14)); p.LineTo(P(16, 24)); p.LineTo(P(24, 10)); p.LineTo(P(32, 24)); p.LineTo(P(42, 14)); p.LineTo(P(42, 36));
-            }
-            else
-            {
-                p.Arc(P(24f, 24f), 18f * s, 55.4f, 304.6f, ArcDirection.Clockwise);
-                p.Arc(P(31.76f, 24f), 15f * s, 279.4f, 80.6f, ArcDirection.CounterClockwise);
-            }
-            p.ClosePath(); p.Fill();
-        }
-
         void UpdatePlates(float dt)
         {
             for (int i = 0; i < 2 && i < sim.players.Count; i++)
             {
                 var plate = plates[i]; var b = sim.players[i];
-                if (plate.faction != b.faction) { plate.faction = b.faction; plate.emblem.MarkDirtyRepaint(); }
+                if (plate.faction != b.faction) { plate.faction = b.faction; plate.emblem.MarkDirtyRepaint(); ShowBanners(); }
                 float hp = Mathf.Clamp01((float)(b.hp / KombatSim.Hp));
                 plate.shownHp = hp;
                 // The trail waits a moment, then catches up (at once with reduced motion).
@@ -358,7 +333,7 @@ namespace GSG.Kombat
                 case "fatality":
                 {
                     var scene = sim.Finisher();
-                    double show = scene?.id == "statue" ? StatueAt - 200f : scene?.id == "nagel" ? NailSlide + NailStrike.blows[3] + 250f : 2700f;
+                    double show = scene?.id == "statue" ? StatueBurst * 1000 - 200f : scene?.id == "nagel" ? NailSlide + NailStrike.blows[3] + 250f : 2700f;
                     if (age >= show || Fx.Reduced) { text = "FATALITY"; color = Palette.Gold; sub = scene?.name ?? ""; }
                     break;
                 }
@@ -534,28 +509,27 @@ namespace GSG.Kombat
             pick.style.position = Position.Absolute; pick.style.left = pick.style.right = pick.style.top = pick.style.bottom = 0;
             pick.style.backgroundColor = Palette.WithAlpha(Plum, 0.82f);
             pick.style.alignItems = Align.Center; pick.style.justifyContent = Justify.Center;
-            var title = Text(pick, "Wähle deine Fraktion", 26, Palette.Paper, true);
-            title.style.marginBottom = 8;
+            pickTitle = Text(pick, "Wähle deine Fraktion", 26, Palette.Paper, true);
+            pickTitle.style.marginBottom = 8;
             var row = Div(pick);
             row.style.flexDirection = FlexDirection.Row; row.style.justifyContent = Justify.Center;
-            string[] factions = { "garde", "schatten" };
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < pickCards.Length; i++)
             {
-                string faction = factions[i];
-                bool garde = faction == "garde";
+                string faction = KombatSim.Factions[i];
+                var look = LookOf(faction);
                 var card = new VisualElement { name = "kombat-card-" + faction };
                 card.style.width = 270; card.style.marginLeft = card.style.marginRight = 8;
                 card.style.paddingLeft = card.style.paddingRight = 12; card.style.paddingTop = 8; card.style.paddingBottom = 10;
-                card.style.backgroundColor = garde ? Palette.Gold : Palette.KombatShadowMid;
-                Round(card, 16); Border(card, 3, garde ? Palette.KombatBronze : Amethyst); card.style.borderBottomWidth = 6;
+                card.style.backgroundColor = look.card;
+                Round(card, 16); Border(card, 3, look.border); card.style.borderBottomWidth = 6;
                 card.style.alignItems = Align.Center;
-                var ink = garde ? Palette.Ink : Palette.Paper;
+                var ink = look.ink;
                 var emblem = Div(card);
                 emblem.style.width = 40; emblem.style.height = 40;
-                emblem.generateVisualContent += ctx => DrawEmblem(ctx, faction, emblem.contentRect, garde ? Palette.KombatBronze : Amethyst);
+                emblem.generateVisualContent += ctx => DrawEmblem(ctx, faction, emblem.contentRect, look.mark);
                 var name = Text(card, KombatSim.FactionNames[faction], 22, ink, true);
                 name.style.unityTextAlign = TextAnchor.MiddleCenter;
-                var text = Text(card, FactionTexts[faction], 12, ink);
+                var text = Text(card, look.text, 12, ink);
                 text.style.unityTextAlign = TextAnchor.MiddleCenter; text.style.marginTop = 2;
                 var list = Div(card);
                 list.style.marginTop = 6; list.style.alignSelf = Align.Stretch;
@@ -567,8 +541,8 @@ namespace GSG.Kombat
                     move.enableRichText = true; move.style.whiteSpace = WhiteSpace.NoWrap; move.style.marginRight = 6;
                     Keys(l, e.input, 11, ink);
                 }
-                var fat = Text(card, "Fatality " + string.Join(" oder ", KombatSim.Fatalities[faction].Select(f => $"„{f.name}“")), 11, garde ? Palette.KombatBronzeDeep : Amethyst);
-                fat.style.marginTop = 6;
+                var fat = Text(card, "Fatality " + string.Join(" oder ", KombatSim.Fatalities[faction].Select(f => $"„{f.name}“")), 11, look.soft);
+                fat.style.marginTop = 6; fat.style.unityTextAlign = TextAnchor.MiddleCenter;
                 pickTags[i] = Text(card, "Gewählt", 13, ink, true);
                 pickTags[i].style.display = DisplayStyle.None;
                 pickTags[i].style.marginTop = 4;
@@ -599,20 +573,20 @@ namespace GSG.Kombat
             for (int i = 0; i < 2; i++)
             {
                 var b = sim.players[i];
-                bool garde = b.Faction == "garde";
+                var look = LookOf(b.Faction);
                 var half = Div(vs);
                 half.style.flexGrow = 1; half.style.flexBasis = 0;
-                half.style.backgroundColor = garde ? Palette.Gold : Palette.KombatShadowMid;
+                half.style.backgroundColor = look.card;
                 half.style.alignItems = Align.Center; half.style.justifyContent = Justify.Center;
                 Border(half, 0, Palette.Ink);
                 if (i == 0) { half.style.borderRightWidth = 4; half.style.borderRightColor = Palette.Ink; }
                 var emblem = Div(half);
                 emblem.style.width = 64; emblem.style.height = 64;
                 string faction = b.Faction;
-                emblem.generateVisualContent += ctx => DrawEmblem(ctx, faction, emblem.contentRect, garde ? Palette.KombatBronze : Amethyst);
-                Text(half, KombatSim.FactionNames[b.Faction], 30, garde ? Palette.Ink : Palette.Paper, true);
+                emblem.generateVisualContent += ctx => DrawEmblem(ctx, faction, emblem.contentRect, look.mark);
+                Text(half, KombatSim.FactionNames[b.Faction], 30, look.ink, true);
                 Text(half, OnTV ? console.Flow.Label(i) + " · " + seats[i].name :
-                    i < seats.Count ? (seats[i].isPlayer ? "Du" : seats[i].name) : "", OnTV ? 21 : 15, garde ? Palette.Ink : Palette.Paper);
+                    i < seats.Count ? (seats[i].isPlayer ? "Du" : seats[i].name) : "", OnTV ? 21 : 15, look.ink);
                 if (!Fx.Reduced)
                 {
                     float from = i == 0 ? -1f : 1f;
@@ -749,10 +723,14 @@ namespace GSG.Kombat
             pick.style.display = picking && !hud.HasOverlay ? DisplayStyle.Flex : DisplayStyle.None;
             if (picking)
             {
-                string mine = own.faction;
-                for (int i = 0; i < 2; i++)
+                // A figure with fixed skills shows its faction only; the others choose between the free ones.
+                string mine = own.faction, tied = FixedFaction(seats[me].figureId);
+                pickTitle.text = tied != "" ? "Deine Fraktion" : "Wähle deine Fraktion";
+                for (int i = 0; i < pickCards.Length; i++)
                 {
-                    string faction = i == 0 ? "garde" : "schatten";
+                    string faction = KombatSim.Factions[i];
+                    pickCards[i].style.display = (tied != "" ? tied == faction : KombatSim.FreeFactions.Contains(faction)) ? DisplayStyle.Flex : DisplayStyle.None;
+                    pickTags[i].text = tied != "" ? "Gehört fest zu deiner Figur" : "Gewählt";
                     pickTags[i].style.display = mine == faction ? DisplayStyle.Flex : DisplayStyle.None;
                     pickCards[i].style.opacity = mine != "" && mine != faction ? 0.4f : 1f;
                 }

@@ -15,7 +15,7 @@ export interface ClothColors { hoodie: number; trim: number; pants: number; stri
 
 /** Distance between skin and cloth where the cloth lies on the body. */
 const EASE = .012;
-const HOODIE = {
+export const HOODIE = {
   hem: .885, collar: 1.51, centre: -.024,
   /** Height → half width and half depth of the body of the hoodie; it stays clear of the trousers below. */
   body: [[.885, .23, .172], [.94, .243, .182], [1.3, .245, .183], [1.42, .238, .174], [1.5, .13, .112], [1.56, .095, .095]],

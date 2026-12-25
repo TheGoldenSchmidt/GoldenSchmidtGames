@@ -34,8 +34,8 @@ export const STEPS = { dashStep: ["gDash", "sDash"], backStep: ["gEvade", "sEvad
 /** Scene without a clip of its own → the special it shows with borrowed clips. */
 export const BORROWED = { goldCoin: "gTaler", goldShield: "gSchild", goldCrown: "gSturz", shadowBlade: "sKlinge", shadowSlide: "sRutsch", shadowStep: "sSchritt" } as const;
 /** The supers, by the rules like those, and the fatalities the games stage without rules: by their moments. */
-/** The former supers and the ultis that took their place in the games: the pilot keeps both apart. */
-export const SUPERS = { goldFist: "gSuper", thousandShadows: "sSuper" } as const, ULTI_SCENES = { sunAnvil: "gUlti", thousandBlades: "sUlti" } as const, FINISHERS = ["statueFinish", "shadowMaw"] as const;
+/** The former supers and the ultis that took their place in the games: the pilot keeps both apart; the Flammenteufel only ever had theirs. */
+export const SUPERS = { goldFist: "gSuper", thousandShadows: "sSuper" } as const, ULTI_SCENES = { sunAnvil: "gUlti", thousandBlades: "sUlti", hellEmbrace: "fUlti" } as const, FINISHERS = ["statueFinish", "shadowMaw"] as const;
 /** The rules measure a figure of this height (m). */
 const GAME_HEIGHT = 1.7;
 /** As in stage 5: an arm lies against the trunk or head up to this deep (m) in the poses as authored; the floor as in stage 3. */
@@ -79,7 +79,7 @@ function checkBorrowed() {
     });
     assert.ok(marks!.every((m, i) => m.t >= 0 && m.t <= length && (!i || m.t >= marks![i - 1].t)), `${id}: Marken der Reihe nach`);
     // The first blow of the super opens, every blow of the ulti stands where the rules count it.
-    const { from, to } = MOVES[act === "gUlti" ? "gSuper" : "sSuper"].hits[0];
+    const { from, to } = MOVES[({ gUlti: "gSuper", sUlti: "sSuper", fUlti: "fSuper" } as const)[act]].hits[0];
     assert.ok(start * 1000 >= from && start * 1000 <= to && scene.hit === start && scene.ulti!.act === act, `${id}: Eröffnung nach den Regeln`);
     assert.deepEqual(blows!.map(t => Math.round((t - start) * 1000)), MOVES[act].hits.map(h => h.from), `${id}: Schläge nach den Regeln`);
     // Until the last blow both stand where the game stages them, then the opponent flies by the rules.
@@ -93,9 +93,10 @@ function checkBorrowed() {
     assert.ok(scene.act![0].start === 0 && scene.foe!.clips.every(c => c.id === "dizzy") && scene.cast < scene.hit && scene.hit < scene.end, `${id}: Ablauf`);
     assert.ok(to > scene.length && (id === "statueFinish" ? from === scene.end : from < scene.end && scene.foe!.way(from)[1] === -MAW.deep), `${id}: Verlierer ist am Ende fort`);
   }
-  // The moments the game stages them with (KombatGame.Arena.cs).
-  const staged = readFileSync(new URL("../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatGame.Arena.cs", import.meta.url), "utf8"), game = (name: string) => Number(staged.match(new RegExp(`${name} = (\\d+)f`))![1]) / 1000;
-  assert.deepEqual([STATUE.burst, ...MAW.sink], ["StatueAt", "SinkFrom", "SinkTo"].map(game), "Fatalities: Zeiten wie in Unity");
+  // The moments the game stages them with (KombatGame.Finish.cs).
+  const staged = readFileSync(new URL("../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatGame.Finish.cs", import.meta.url), "utf8"), game = (name: string) => Number(staged.match(new RegExp(`${name} = ([\\d.]+)f`))![1]);
+  assert.deepEqual([...STATUE.rise, STATUE.still, STATUE.crack, STATUE.burst], ["StatueRise", "StatueFull", "StatueStill", "StatueFull", "StatueBurst"].map(game), "Goldene Statue: Zeiten wie in Unity");
+  assert.deepEqual([MAW.reach[0], ...MAW.sink, MAW.deep, ...MAW.shut], ["MawReach", "MawSink", "MawGone", "MawDeep", "MawShut", "MawClosed"].map(game), "Schattenschlund: Zeiten wie in Unity");
   for (const [id, scene, move, shot] of [["goldCoin", goldCoin, MOVES.gTaler, SHOTS.taler], ["shadowBlade", shadowBlade, MOVES.sKlinge, SHOTS.klinge]] as const) {
     assert.ok(near(scene.cast * 1000, move.shot.at, .5), `${id}: verlässt die Hand mit der Regel`);
     // Flown from the hand to the near side of the opponent's body.

@@ -123,6 +123,14 @@ namespace GSG
             return found;
         }
 
+        /// <summary>Whether this figure has a clip or state of its own by this name (others would show a stand-in).</summary>
+        public bool Has(string state)
+        {
+            if (animator) return animator.runtimeAnimatorController && animator.HasState(0, Animator.StringToHash(state));
+            if (legacy) foreach (AnimationState s in legacy) if (string.Equals(s.name, state, System.StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         /// <summary>Plays a state's clip of an admin figure (legacy): loops wrap, one-shots hold their last frame.</summary>
         void PlayLegacy(string state, float fade, float speed, bool once, float offset = 0f)
         {

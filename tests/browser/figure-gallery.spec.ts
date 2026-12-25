@@ -672,7 +672,7 @@ test("Kampf-Pilot: The Hot Mili mit den Flammen ihrer Fraktion, Gegnern, die dar
   await expect(themes).toHaveText(["Flammen", "Garde", "Schatten", "Schläge", "Tritte", "Luft", "Kombos", "Würfe", "Bewegung", "Abwehr", "Treffer"]);
   for (const theme of await themes.all()) await expect(theme).toBeInViewport({ ratio: 1 });
   await themes.first().tap();
-  await expect(clips).toHaveText([/^Feuerball/, /^Giftwolke, schnell/, /^Giftwolke/, /^Glutsprung/, /^Feuerring/, /^Meteorschlag/, /^Brennender Luftkuss/]);
+  await expect(clips).toHaveText([/^Feuerball/, /^Giftwolke, schnell/, /^Giftwolke/, /^Glutsprung/, /^Feuerring/, /^Umarmung der Hölle/, /^Meteorschlag/, /^Brennender Luftkuss/]);
   await page.screenshot({ path: info.outputPath("mili-flammen.png") });
 
   // Her own clips come with her fire; those that hit someone have an opponent who answers.
@@ -682,6 +682,12 @@ test("Kampf-Pilot: The Hot Mili mit den Flammen ihrer Fraktion, Gegnern, die dar
     await expect(stage).toHaveAttribute("data-effect", new RegExp(id));
   }
   expect(packs.filter(f => f.startsWith("mili-foe"))).toEqual(["mili-foe.kit.glb"]);
+  // Her ulti takes two and brings lava, claws and slabs, over the whole timeline.
+  await choose("Flammen", "Umarmung der Hölle");
+  await expect(stage).toHaveAttribute("data-effect", "Effekt hellEmbrace");
+  await expect(stage).toHaveAttribute("data-figures", "lab_mili:spiel:hellEmbrace rig_malik:ziel");
+  await button("Pause").tap();
+  for (const [frame, name] of [[30, "klauen"], [49, "gequetscht"], [68, "boden"], [105, "hinaus"]] as const) { await at(frame); await page.screenshot({ path: info.outputPath(`mili-ulti-${name}.png`) }); }
   await choose("Tritte", "Flammenrad");
   await expect(stage).toHaveAttribute("data-figures", "lab_mili:spiel:roundhouseKick");
   await expect(stage).toHaveAttribute("data-effect", /roundhouseKick/);

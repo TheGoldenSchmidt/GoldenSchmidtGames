@@ -19,7 +19,9 @@ namespace GSG.Kombat
         class View
         {
             public Seat seat;
-            public Transform root, body, ring, marker, guard, stars;
+            public Transform root, body, ring, marker, stars;
+            /// <summary>What it blocks with; belongs to the faction <see cref="shieldOf"/>.</summary>
+            public Shield shield; public string shieldOf = "";
             public Figure figure;
             public CombatPose blend;
             public float stopUntil = -1;
@@ -39,6 +41,8 @@ namespace GSG.Kombat
             public int superStep = -1;
             public Vector2 offset;
             public float yaw, sink, room;
+            /// <summary>Where an ulti had this fighter last, to lead it back into the fight.</summary>
+            public Vector3 staged; public bool wasStaged;
             public bool wasGround = true, frozen, hidden, statueBurst;
         }
 
@@ -143,7 +147,7 @@ namespace GSG.Kombat
             {
                 v.superStep = i;
                 if (steps.Length > 1 && !Fx.Reduced)
-                    Fx.Glow(v.root.position, v.faction == "garde" ? Palette.Gold : Palette.Hold, 10);
+                    Fx.Glow(v.root.position, LookOf(v.faction).glow, 10);
                 if (!trainingPaused) v.blend.Begin(t, motion.BlendAt(t));
             }
             if (landed || trainingPaused) v.blend.Cancel();
@@ -186,13 +190,10 @@ namespace GSG.Kombat
                     arrow.transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
                     v.marker = arrow.transform;
                 }
-                // Guard: a ring of light in front of the body.
-                v.guard = Part(v.root, "Block", Torus(0.55f, 0.035f, 32, 5), Toon(Palette.Hold, 0f, 0f, Palette.Hold * 1.4f), Vector3.zero, Vector3.one, false).transform;
-                v.guard.gameObject.SetActive(false);
                 v.stars = new GameObject("Sterne").transform;
                 v.stars.SetParent(v.root, false);
                 v.stars.localPosition = new Vector3(0f, Half + 0.35f, 0f);
-                for (int k = 0; k < 3; k++) Part(v.stars, "Stern", Ico(), Toon(Palette.Gold, 0f, 0f, Palette.Gold * 1.5f), Vector3.zero, Vector3.one * 0.1f, false);
+                for (int k = 0; k < 3; k++) Part(v.stars, "Stern", DizzyStar, Toon(Palette.Gold, 0f, .3f, Palette.Hex("#a85a06") * .5f), Vector3.zero, Vector3.one, false);
                 v.stars.gameObject.SetActive(false);
                 views.Add(v);
             }
@@ -282,6 +283,8 @@ namespace GSG.Kombat
             if (OnTV) return;
             foreach (var g in v.armour) Destroy(g);
             v.armour.Clear();
+            // Figures with fixed skills and the Flammenteufel wear their own clothes: no armour, no faction cloth.
+            if (faction == "flammen" || FixedFaction(v.seat.figureId) != "") { v.figure.SetVisible(!v.hidden); return; }
             var outfit = faction == "garde" ? Palette.KombatCrimson : faction == "schatten" ? Palette.KombatShadow : v.seat.Color;
             foreach (var r in v.figure.GetComponentsInChildren<Renderer>())
                 foreach (var m in r.materials)
@@ -329,8 +332,6 @@ namespace GSG.Kombat
                 On(armL, "Schulter", sphere, metal, new Vector3(0f, 0.025f, 0f), new Vector3(0.09f, 0.065f, 0.09f), Vector3.zero);
                 On(armR, "Schulter", sphere, metal, new Vector3(0f, 0.025f, 0f), new Vector3(0.09f, 0.065f, 0.09f), Vector3.zero);
             }
-            // The guard ring takes the faction's colour.
-            v.guard.GetComponent<Renderer>().sharedMaterial = Toon(garde ? Palette.Gold : Palette.Hold, 0f, 0f, (garde ? Palette.Gold : Palette.Hold) * 1.4f);
             v.figure.SetVisible(!v.hidden);
         }
 
@@ -342,14 +343,20 @@ namespace GSG.Kombat
             for (int i = 0; i < views.Count; i++) { Rebind(views[i]); Dress(views[i], sim.players[i].faction); }
             TrackSpecials(now);
             var scene = Nailing();
+            var kissing = Kissing();
+            var run = UltiAt(now); ultiNow = now;
+            WarmUltis();
             for (int i = 0; i < views.Count; i++)
             {
                 var v = views[i]; var b = sim.players[i];
                 v.curX = b.x; v.curY = b.y;
                 if (sim.gone[i]) { v.root.gameObject.SetActive(false); v.ring.gameObject.SetActive(false); continue; }
                 if (scene != null) { v.blend.Restore(); DrawNail(scene, v, now, dt); continue; }
+                if (kissing != null) { DrawKiss(kissing, v, now, dt); continue; }
+                if (Staged(run, i)) { DrawStaged(run, v, i, now, dt); v.prevX = v.curX; v.prevY = v.curY; continue; }
+                Unstage(v, b);
                 // Out of a teleport nobody slides from the old place to the new one.
-                if (b.fired && (b.act == "sSchritt" || KombatSim.MoveOf(b.act) is { port: >= 0 }) && System.Math.Abs(v.curX - v.prevX) + System.Math.Abs(v.curY - v.prevY) > .9) { v.prevX = v.curX; v.prevY = v.curY; }
+                if (b.fired && (KombatSim.IsWarp(b.act) || KombatSim.MoveOf(b.act) is { port: >= 0 }) && System.Math.Abs(v.curX - v.prevX) + System.Math.Abs(v.curY - v.prevY) > .9) { v.prevX = v.curX; v.prevY = v.curY; }
                 // Between two rules steps; online plus the fading correction of the last snapshot.
                 double x = CombatKit.TrainingPosition(v.prevX, v.curX, alpha, trainingPaused);
                 double y = CombatKit.TrainingPosition(v.prevY, v.curY, alpha, trainingPaused);
@@ -363,7 +370,7 @@ namespace GSG.Kombat
                 // The Garde changes sides in one rules step: the thrown fighter leaves the shoulder and joins its flight.
                 bool leaves = b.stun == "air" && Thrown(i, b) != null;
                 float blend = Mathf.Clamp01(since / (leaves ? .2f : .08f));
-                if (b.act == "gMeteor") pos.x -= b.face * MeteorRoom(v, b, foe, now - b.actAt);
+                if (b.act is "gMeteor" or "fMeteor") pos.x -= b.face * MeteorRoom(v, b, foe, now - b.actAt);
                 v.root.position = Vector3.Lerp(v.contactPosition, pos, leaves ? Smooth(blend) : blend);
                 if (training) hitView?.Follow(ids[i], v.root.position.x - (float)b.x, v.root.position.y - Half - (float)b.y);
                 v.root.position += Vector3.down * Sunk(b, now - b.actAt);
@@ -377,7 +384,7 @@ namespace GSG.Kombat
                 Animate(v, b, now, dt);
                 if (trainingPaused) v.figure.Pause();
             }
-            DrawFatality(dt);
+            DrawFatality();
             DrawMeteors(now);
             DrawCamera(dt);
             specialsDue = true;
@@ -427,7 +434,8 @@ namespace GSG.Kombat
                 v.blend.Fist(!winnerPose && b.stun != "ko" && b.act != "fatality" && b.act != "gSchild");
                 // A throw ends flat on the back: the fall continues where the back hits the ground.
                 bool flat = v.thrown != null && b.hurtAt == v.airSince;
-                if (b.stun == "down") v.figure.Sample("k_knockdown", CombatClip.Between(flat ? CombatClips.All["knockdown"].ground : 0f, 1f, 1 - (b.stunUntil - now) / KombatSim.DownMs));
+                if (b.gassed > 0 && (b.stun == "down" || b.stun == "air")) Tip(v, b, now);
+                else if (b.stun == "down") v.figure.Sample("k_knockdown", CombatClip.Between(flat ? CombatClips.All["knockdown"].ground : 0f, 1f, 1 - (b.stunUntil - now) / KombatSim.DownMs));
                 else if (b.stun == "ko" && flat) v.figure.Sample("k_knockdown", CombatClip.Between(CombatClips.All["knockdown"].ground, 1f, (now - v.stunAt) / 470));
                 else if (b.stun == "ko") v.figure.Sample("k_death", (float)((now - v.stunAt) / CombatClips.All["death"].ms));
                 else if (b.stun == "air")
@@ -449,9 +457,10 @@ namespace GSG.Kombat
                     if (Bound(index)) v.figure.Sample("k_hitLight", .14f);
                     else v.figure.Sample(state, (float)((now - since) / System.Math.Max(1, b.stunUntil - since)));
                 }
-                else if (b.stun == "dizzy" || (b.stun == "fatal" && b.Faction != "garde")) v.blend.Loop(trainingPaused ? now : -1, "k_dizzy");
+                else if (b.stun == "dizzy" || (b.stun == "fatal" && b.Faction != "garde") || (Dazed(b, now) && b.stun == "" && b.act == "" && !b.guard)) v.blend.Loop(trainingPaused ? now : -1, "k_dizzy");
                 else if (winnerPose) v.figure.Sample("k_victory", (float)((now - v.victoryAt) / CombatClips.All["cheer"].ms));
                 else if (IsThrow(b.act)) Throw(v, b, foe, now, t);
+                else if (KombatMotion.Own.TryGetValue(b.act, out var own) && v.figure.Has(own.state)) v.figure.Sample(own.state, KombatMotion.OwnPhase(own, t, KombatSim.MoveOf(b.act).ms));
                 else if (Motions.TryGetValue(b.act, out var steps)) Strike(v, b, steps, t);
                 else if (b.guard) v.blend.Loop(trainingPaused ? now : -1, b.crouch ? "k_blockLow" : "k_blockHigh", .045f);
                 else if (!ground) v.blend.Air(now - v.takeOff, false, trainingPaused ? now : -1);
@@ -466,23 +475,17 @@ namespace GSG.Kombat
             v.root.rotation = Quaternion.Euler(0f, v.yaw, 0f);
             v.figure.Tick(new Vector3((float)b.vx, 0f, 0f), dt);
 
-            if (b.act == "gMeteor") Meteor(index, b, now, t);
+            if (b.act is "gMeteor" or "fMeteor") Meteor(index, b, now, t);
 
             // Teleport: gone between leaving and arriving.
-            bool vanished = (b.act == "sSchritt" && t >= 200 && (t < 300 || !b.fired)) || (b.act == "sPort" && t >= 100 && t < 170);
+            bool vanished = (b.act == "sSchritt" && t >= 200 && (t < 300 || !b.fired)) || (b.act == "sPort" && t >= 100 && t < 170) || (b.act == "fSprung" && t >= 235 && (t < 275 || !b.fired));
             SetHidden(v, vanished || v.sink > 2.1f || (v.frozen && v.statueBurst));
 
             // Guard, dizzy stars, the sparkle of the supers.
-            bool guard = b.guard || b.stun == "block";
-            v.guard.gameObject.SetActive(guard && !v.hidden);
-            if (guard)
-            {
-                v.guard.position = v.root.position + new Vector3(b.face * 0.45f, b.crouch ? -0.35f : 0.1f, -0.1f);
-                v.guard.rotation = Facing(b.face);
-                v.guard.localScale = Vector3.one * (b.crouch ? 0.75f : 1f) * (Fx.Reduced ? 1f : 1f + Mathf.Sin(Time.time * 18f) * 0.03f);
-            }
-            v.stars.gameObject.SetActive(b.stun == "dizzy" && !v.hidden);
-            if (b.stun == "dizzy")
+            Guard(v, b, now, dt);
+            bool stars = (b.stun == "dizzy" || Dazed(b, now)) && !v.hidden;
+            v.stars.gameObject.SetActive(stars);
+            if (stars)
             {
                 // The stars circle just over the head, whatever pose the dizzy clip holds.
                 if (v.head) v.stars.position = v.head.position + Vector3.up * 0.3f;
@@ -490,12 +493,14 @@ namespace GSG.Kombat
                 for (int s = 0; s < v.stars.childCount; s++)
                 {
                     float a = a0 + s * Mathf.PI * 2f / 3f;
-                    v.stars.GetChild(s).localPosition = new Vector3(Mathf.Cos(a) * 0.3f, Mathf.Sin(a * 2f) * 0.04f, Mathf.Sin(a) * 0.3f);
+                    var star = v.stars.GetChild(s); star.localPosition = new Vector3(Mathf.Cos(a) * 0.3f, Mathf.Sin(a * 2f) * 0.04f, Mathf.Sin(a) * 0.3f);
+                    // Their face stays towards the camera while they rock.
+                    star.rotation = Quaternion.Euler(0f, 0f, Mathf.Sin(a * 2f) * 24f);
                 }
             }
             var def = KombatSim.MoveOf(b.act);
             if ((def != null && def.special && !OwnLook(b.act) || b.act == "breaker") && !Fx.Reduced && Random.value < dt * 14f)
-                Fx.Glow(v.root.position + Vector3.up * 0.2f, b.Faction == "schatten" ? Palette.Hold : Palette.Gold, 1);
+                Fx.Glow(v.root.position + Vector3.up * 0.2f, LookOf(b.Faction).glow, 1);
             if (v.marker) v.marker.gameObject.SetActive(!v.hidden && !lie && b.stun != "fatal");
         }
 
@@ -503,6 +508,20 @@ namespace GSG.Kombat
         static Quaternion Facing(int face) => Quaternion.LookRotation(new Vector3(face, 0f, -0.75f).normalized) * Quaternion.Euler(90f, 0f, 0f);
 
         static float Smooth(float k) { k = Mathf.Clamp01(k); return k * k * (3f - 2f * k); }
+
+        static Mesh dizzyStar;
+        static Mesh DizzyStar => dizzyStar ? dizzyStar : dizzyStar = Plates.Plate(Enumerable.Range(0, 10).Select(i => { float a = Mathf.PI * (.5f + i / 5f), r = i % 2 == 0 ? .105f : .046f; return new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r); }).ToArray(), .035f, .01f);
+
+        /// <summary>Still foggy from the gas, once the knock itself is over.</summary>
+        static bool Dazed(Kombatant b, double now) => b.dazedUntil > now && now - b.hurtAt > 260 && b.stun == "";
+
+        /// <summary>Poisoned: stiff as a board over backwards, then up again. Figures without the clip fall like after any knock.</summary>
+        void Tip(View v, Kombatant b, double now)
+        {
+            const float tips = 34f / 55, tipped = 46f / 55; bool down = b.stun == "down"; double u = down ? 1 - (b.stunUntil - now) / KombatSim.DownMs : (now - b.hurtAt) / 420;
+            if (v.figure.Has("k_gassed")) { v.figure.Sample("k_gassed", down ? CombatClip.Between(tipped, 1f, u) : CombatClip.Between(tips, tipped, u)); return; }
+            float ground = CombatClips.All["knockdown"].ground; v.figure.Sample("k_knockdown", down ? CombatClip.Between(ground, 1f, u) : CombatClip.Between(0f, ground, u));
+        }
 
         void SetHidden(View v, bool hidden)
         {
@@ -551,15 +570,28 @@ namespace GSG.Kombat
             float centerX = (minX + maxX) / 2f + (close || OnTV ? 0f : width * 0.04f);
             float edge = 10.5f - height * aspect / 2f;
             centerX = edge > 0f ? Mathf.Clamp(centerX, -edge, edge) : 0f;
+            if (ulti == null) return new Vector3(centerX, centerY, 0f);
+            // An ulti keeps the camera where it began and draws it in on the beats of its timeline.
+            double t = ultiNow - ulti.start, last = ulti.plan.last; float zoom = Fx.Reduced ? 1f : (float)KombatUlti.At(ulti.plan.zoom, t);
+            float stay = Mathf.Clamp01((float)t / 260f) * (1f - Smooth((float)(t - last - 60) / 460f)), middle = ulti.baseX + ulti.face * (float)KombatSim.UltiGap * .62f;
+            height = Mathf.Lerp(height, Mathf.Max(8.5f / aspect, 3.9f), stay) / zoom;
+            // Whoever leaps with hammer or sickle stays in the picture; the camera is there a moment before.
+            for (double ahead = 0; ahead <= 240; ahead += 120)
+            {
+                float up = (float)ulti.plan.Place(true, t + ahead).y;
+                if (stay > 0f && up > .5f && !ulti.plan.Pose(true, t + ahead).hidden) height = Mathf.Max(height, (up + 3.1f) / (1f - .04f - CamFloor));
+            }
+            centerX = Mathf.Lerp(centerX, middle, stay); centerY = Mathf.Lerp(centerY, height * (.5f - CamFloor), Mathf.Max(stay, zoom > 1f ? 1f : 0f));
             return new Vector3(centerX, centerY, 0f);
         }
 
         void DrawCamera(float dt)
         {
             var target = CameraTarget(out var height);
-            float k = 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime);
+            // The beats of an ulti need a camera that keeps up.
+            float quick = ulti != null ? 14f : 4f, k = 1f - Mathf.Exp(-quick * Time.unscaledDeltaTime);
             camPos = Vector3.Lerp(camPos, target, k);
-            camHeight = Mathf.Lerp(camHeight, height, 1f - Mathf.Exp(-3f * Time.unscaledDeltaTime));
+            camHeight = Mathf.Lerp(camHeight, height, 1f - Mathf.Exp(-(ulti != null ? 14f : 3f) * Time.unscaledDeltaTime));
             shake = Mathf.Max(0f, shake - Time.unscaledDeltaTime * 2.4f);
             PlaceCamera();
             focus.position = camPos;

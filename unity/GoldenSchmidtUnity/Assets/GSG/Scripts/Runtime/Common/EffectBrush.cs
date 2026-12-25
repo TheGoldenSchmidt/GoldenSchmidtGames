@@ -75,6 +75,30 @@ namespace GSG
             Quad(i, i + 1, i + 2, i + 3);
         }
 
+        /// <summary>A spot lying on the ground.</summary>
+        public void Flat(Vector3 p, float wide, float deep, Color c, float a, Form f, float seed = 0f)
+        {
+            if (a <= .003f || at.Count > Most) return;
+            Vector3 x = Vector3.right * (wide / 2f), y = Vector3.forward * (deep / 2f);
+            int i = Point(p - x - y, c, a, -1, -1, f, seed);
+            Point(p + x - y, c, a, 1, -1, f, seed); Point(p - x + y, c, a, -1, 1, f, seed); Point(p + x + y, c, a, 1, 1, f, seed);
+            Quad(i, i + 1, i + 2, i + 3);
+        }
+
+        /// <summary>A cut through the air: a long thin lens across `along`, facing the camera.</summary>
+        public void Lens(Vector3 p, Vector3 along, float half, float width, Color c, float a)
+        {
+            if (a <= .003f || at.Count > Most) return;
+            var side = Vector3.Cross(eye - p, along).normalized * width; const int rows = 13;
+            int first = at.Count;
+            for (int i = 0; i < rows; i++)
+            {
+                float u = i / (rows - 1f) * 2f - 1f, k = 1f - u * u;
+                Point(p + along * (half * u) - side * k, c, a, 0, 0, Form.Full, 0); Point(p + along * (half * u) + side * k, c, a, 0, 0, Form.Full, 0);
+                if (i > 0) Quad(first + 2 * i - 2, first + 2 * i - 1, first + 2 * i, first + 2 * i + 1);
+            }
+        }
+
         /// <summary>A splinter along a direction, pointed at both ends.</summary>
         public void Splinter(Vector3 p, Vector3 along, float half, float width, Color c, float a)
         {
@@ -160,6 +184,21 @@ namespace GSG
 
         public void Begin() { at.Clear(); normal.Clear(); uv.Clear(); faces.Clear(); }
 
+        /// <summary>A round body along a course of points.</summary>
+        public void Tube(Vector3[] way, float[] wide, int rows, int sides = 7)
+        {
+            int first = at.Count; var side = Vector3.zero;
+            for (int i = 0; i < rows; i++)
+            {
+                var along = (way[Mathf.Min(rows - 1, i + 1)] - way[Mathf.Max(0, i - 1)]).normalized;
+                side = (i == 0 ? Vector3.Cross(along, Mathf.Abs(along.y) < .9f ? Vector3.up : Vector3.right) : Vector3.ProjectOnPlane(side, along)).normalized;
+                var other = Vector3.Cross(along, side);
+                for (int k = 0; k < sides; k++) { float a = k * Mathf.PI * 2f / sides; var n = side * Mathf.Cos(a) + other * Mathf.Sin(a); at.Add(way[i] + n * wide[i]); normal.Add(n); uv.Add(new Vector2(.5f, .5f)); }
+            }
+            for (int i = 0; i < rows - 1; i++)
+                for (int k = 0; k < sides; k++) { int a = first + i * sides + k, b = first + i * sides + (k + 1) % sides; faces.Add(a); faces.Add(b); faces.Add(a + sides); faces.Add(b); faces.Add(b + sides); faces.Add(a + sides); }
+        }
+
         public void Add(Part part, in Matrix4x4 m)
         {
             int first = at.Count;
@@ -169,7 +208,9 @@ namespace GSG
                 normal.Add(m.MultiplyVector(part.n[i]));
                 uv.Add(new Vector2(.5f, .5f));
             }
-            foreach (int i in part.t) faces.Add(first + i);
+            // A mirrored part would show its inside.
+            if (m.determinant >= 0f) foreach (int i in part.t) faces.Add(first + i);
+            else for (int i = 0; i < part.t.Length; i += 3) { faces.Add(first + part.t[i]); faces.Add(first + part.t[i + 2]); faces.Add(first + part.t[i + 1]); }
         }
 
         public void End()

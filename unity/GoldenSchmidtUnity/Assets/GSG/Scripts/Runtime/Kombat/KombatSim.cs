@@ -164,6 +164,8 @@ namespace GSG.Kombat
         public Kombatant OpponentOf(string id) => players.Find(o => o.id != id);
         public bool Fighting => phase == "fight" || phase == "finish";
         static bool Free(Kombatant me) => me.act == "" && me.stun == "";
+        /// <summary>The command that picks a faction.</summary>
+        public static int CommandOf(string faction) => faction == "garde" ? CmdGarde : faction == "schatten" ? CmdSchatten : CmdFlammen;
         public static bool IsThrow(string act) => act == "gThrow" || act == "sThrow" || act == "fThrow";
 
         double Random() { rng = unchecked(rng * 1664525u + 1013904223u); return rng / 4294967296.0; }

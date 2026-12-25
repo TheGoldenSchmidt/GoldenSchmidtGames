@@ -32,6 +32,8 @@ const FRAME_MS = 1000 / catalog1.fps, GAME_MODELS = "../../unity/GoldenSchmidtUn
 const unique = <X>(all: X[]) => [...new Set(all)], sorted = (all: Iterable<string>) => [...all].sort();
 /** Scenes without a clip of their own: six specials, the supers and two fatalities borrow theirs. */
 const BORROWED = Object.keys(SPECIAL_SCENES).filter(id => !STAGES[5].clips.some(c => c.id === id));
+/** Scenes of the Flammenteufel, whose theme only The Hot Mili has. */
+const FLAMES = ["hellEmbrace"];
 
 /** How far two clips are apart: mean angle (rad) of the bones both turn, over the whole length. */
 function apart(a: T.AnimationClip, b: T.AnimationClip) {
@@ -54,7 +56,7 @@ export async function checkPilotThemes() {
 
   // Everything once, nothing left over.
   assert.equal(new Set(keys).size, keys.length, `Doppelt einsortiert: ${keys.filter((k, i) => keys.indexOf(k) !== i)}`);
-  const wanted = [...clips, ...combos.map(id => `kombo:${id}`), ...pairs.map(p => `paar:${p.id}`), ...BORROWED];
+  const wanted = [...clips, ...combos.map(id => `kombo:${id}`), ...pairs.map(p => `paar:${p.id}`), ...BORROWED.filter(id => !FLAMES.includes(id))];
   assert.deepEqual(wanted.filter(k => !keys.includes(k)), [], "Ohne Platz in THEMES");
   assert.deepEqual(keys.filter(k => !wanted.includes(k)), [], "In THEMES, aber in keinem Katalog");
   assert.equal(THEMES.length, 10); assert.equal(new Set(THEMES.map(t => t.id)).size, 10);
@@ -70,14 +72,15 @@ export async function checkPilotThemes() {
     for (const i of shown) assert.ok(i.special && SPECIAL_SCENES[i.special].foe || i.key === "goldStatue", `${i.key}: Szene mit Gegner`);
   }
   // The three kinds stay apart: each group holds what the games' lists name, the ulti first among those of the full meter.
-  for (const faction of ["garde", "schatten"] as const) {
-    const groups = THEMES.find(t => t.id === faction)!.groups, group = (name: string) => groups.find(g => g.name === name)?.items.map(i => i.name) ?? [], [ulti, ...more] = MOVE_LIST[faction].ultis.map(m => m.name);
+  for (const [faction, themes] of [["garde", THEMES], ["schatten", THEMES], ["flammen", MILI_THEMES]] as const) {
+    const groups = themes.find(t => t.id === faction)!.groups, group = (name: string) => groups.find(g => g.name === name)?.items.map(i => i.name) ?? [], [ulti, ...more] = MOVE_LIST[faction].ultis.map(m => m.name);
     assert.deepEqual(group("Ulti"), [ulti], `${faction}: Ulti`); assert.deepEqual(group("Mit voller Leiste und ↑").map(n => n.split(" ")[0]), more, `${faction}: Schlag mit ↑`);
     for (const { name } of FATALITIES[faction]) assert.ok(group("Fatality").some(n => n.startsWith(name)), `${faction}: ${name} fehlt`);
     const listed = [...MOVE_LIST[faction].specials, ...MOVE_LIST[faction].ultis, ...FATALITIES[faction]].map(m => m.name);
     for (const name of group("Nicht im Spiel")) assert.ok(!listed.includes(name), `${faction}: ${name} ist im Spiel`);
   }
-  assert.deepEqual(sorted(items.filter(i => i.special).map(i => i.special!)), sorted(Object.keys(SPECIAL_SCENES)));
+  assert.deepEqual(sorted([...items.filter(i => i.special).map(i => i.special!), ...FLAMES]), sorted(Object.keys(SPECIAL_SCENES)));
+  assert.deepEqual(itemsOf(MILI_THEMES.slice(0, 1)).filter(i => i.kind === "scene").map(i => i.special), FLAMES);
 
   // The games' clips as their generator lists them: same names, same data as shown under "Im Spiel".
   assert.deepEqual(sorted(items.filter(i => i.kind === "clip").map(i => i.key)), sorted((MADE as { id: string }[]).map(e => e.id)));
