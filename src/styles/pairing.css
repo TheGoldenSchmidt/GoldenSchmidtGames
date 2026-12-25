@@ -17,5 +17,3 @@
 .hosting-choice input{margin-top:.3rem;accent-color:#10485b;width:1.2rem;height:1.2rem;flex-shrink:0}
 .hosting-choice strong,.hosting-choice small{display:block}
 .hosting-choice small{font-size:.86rem;line-height:1.4;margin-top:.2rem}
-.nearby-join{margin:1rem 0}
-.nearby-join>summary{padding:.7rem 0;font-weight:bold;cursor:pointer}
