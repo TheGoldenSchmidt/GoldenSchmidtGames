@@ -51,11 +51,12 @@ export const isWideUnityGame = (id: UnityGameId) => UNITY_GAME_CATALOG.some(game
 /** The figure handed to Unity, which shows every one of the games (GameCast.cs); without a valid choice one by slot. */
 export const unityFigure = (chosen: string | undefined, slot = 0) => characterId(chosen, slot);
 
-/** Address of a game in the shared build, with the chosen figure, the motion preference and (fighting games) the fight controls handed over to Unity. */
-export function unityGameUrl(id: string, chosen: string | undefined, reducedMotion: boolean) {
+/** Address of a game in the shared build, with the chosen figure, the motion preference and (fighting games) the fight controls handed over to Unity. `developer`: the racing games also offer the small driver for heat comparisons. */
+export function unityGameUrl(id: string, chosen: string | undefined, reducedMotion: boolean, developer = false) {
   const query = new URLSearchParams({ spiel: id });
   if (chosen) query.set("figur", unityFigure(chosen));
   if (reducedMotion) query.set("ruhig", "1");
+  if (developer && (id === "kart" || id === "trickytracks")) query.set("fahrer", "wahl");
   if (id === "schulterkampf" || id === "goldenkombat") {
     if (id === "goldenkombat" && legacyKombat()) query.set("layout", "legacy");
     const controls = loadFightControls();

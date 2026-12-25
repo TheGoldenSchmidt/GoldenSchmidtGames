@@ -12,6 +12,8 @@ namespace GSG.Racing
         public readonly Transform[] wheels = new Transform[4], hubs = new Transform[4];
         public readonly System.Collections.Generic.List<Transform> pipes = new();
         public Figure driver;
+        /// <summary>What sits in the car: the figure or the <see cref="SmallDriver"/>.</summary>
+        public GameObject rider;
         TrailRenderer[] marks;
         readonly System.Collections.Generic.List<Transform> flames = new();
         Material flame;
@@ -125,7 +127,9 @@ namespace GSG.Racing
         /// <summary>The driver sits: base humans with their driving animation, all others through <see cref="DriverPose"/>.</summary>
         public void Board(Seat who, float scale, float height, float back, bool own = true)
         {
+            if (SmallDriver.On) { rider = SmallDriver.Create(this, who.Color); return; }
             driver = Figure.Spawn(who.figureId, who.slot, seat);
+            rider = driver.gameObject;
             driver.transform.localScale = Vector3.one * scale;
             driver.transform.localPosition = new Vector3(0f, height, back);
             if (System.Array.IndexOf(Figure.BaseIds, who.figureId) < 0) DriverPose.Seat(driver, body, hips, hand, foot);

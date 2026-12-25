@@ -19,7 +19,8 @@ namespace GSG.Racing
         /// <summary>A random track is being built and driven.</summary>
         public bool Busy => busy;
 
-        public TrackCard(Hud hud, VisualElement panel, RaceChoice choice)
+        /// <param name="reload">Loads the scene again; the choice of the track stays.</param>
+        public TrackCard(Hud hud, VisualElement panel, RaceChoice choice, System.Action reload)
         {
             this.hud = hud; this.choice = choice;
             var sheet = panel.Q(className: "gsg-panel"); var rows = panel.Q("rows"); sheet.style.maxWidth = 720f;
@@ -45,6 +46,13 @@ namespace GSG.Racing
             var sizes = new (string, System.Func<bool>, System.Action)[RaceChoice.SizeNames.Length];
             for (int i = 0; i < sizes.Length; i++) { int size = i - 1; sizes[i] = (RaceChoice.SizeNames[i], () => choice.Size == size, () => choice.Want(size, RaceMemory.Luck())); }
             var lengths = Chips(words, sizes); lengths.style.marginTop = 5f; lengths.style.marginBottom = 4f;
+            if (SmallDriver.Offered)
+            {
+                // Developers know the rules: the row takes the place of the introduction.
+                words.Q(className: "gsg-panel__text")?.Show(false);
+                void Pick(bool small) { SmallDriver.Choose(small); busy = true; reload(); }
+                Chips(words, ("Eigene Figur", () => !SmallDriver.On, () => Pick(false)), ("Kleiner Fahrer", () => SmallDriver.On, () => Pick(true)));
+            }
             var row = RaceUi.Box(rows); row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center;
             Round(row, "‹", 30f, () => Leaf(-1)).name = "strecke-zurueck";
             map = TrackMap.Create(row, -1f, 112f, () => choice.Ready && !busy && !choice.Cup ? choice.Current : null, () => choice.Random ? 50f : 0f).Glass(14f, 0f);

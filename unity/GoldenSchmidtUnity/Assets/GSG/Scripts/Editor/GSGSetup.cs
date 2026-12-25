@@ -608,7 +608,8 @@ namespace GSG.EditorTools
                 urp.shadowCascadeCount = 1;
                 urp.mainLightShadowmapResolution = 2048;
                 urp.renderScale = 1f;
-                urp.msaaSampleCount = 2;
+                // FXAA (Frame) smooths the edges on every phone; multisampling on top only cost memory bandwidth.
+                urp.msaaSampleCount = 1;
                 EditorUtility.SetDirty(urp);
                 SetPrivate(urp, "m_MainLightShadowsSupported", true);
                 SetPrivate(urp, "m_SoftShadowsSupported", true);
@@ -686,7 +687,10 @@ namespace GSG.EditorTools
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             AssetDatabase.CreateAsset(profile, profilePath);
             var tone = profile.Add<Tonemapping>(true); tone.mode.Override(TonemappingMode.Neutral);
-            var b = profile.Add<Bloom>(true); b.intensity.Override(bloom); b.threshold.Override(1.05f); b.scatter.Override(0.6f);
+            var b = profile.Add<Bloom>(true); b.intensity.Override(bloom); b.threshold.Override(1.05f);
+            // The glow is soft anyway: starting at a quarter of the resolution saves the large blur steps. Every step
+            // is twice as wide as from half the resolution; the lower scatter keeps the glow as tight as it was there.
+            b.downscale.Override(BloomDownscaleMode.Quarter); b.scatter.Override(0.4f); b.maxIterations.Override(4);
             var v = profile.Add<Vignette>(true); v.intensity.Override(0.22f); v.color.Override(temple ? new Color(0.2f, 0.03f, 0.02f) : Palette.Night);
             var ca = profile.Add<ColorAdjustments>(true); ca.saturation.Override(saturation); ca.contrast.Override(6f); if (exposure != 0f) ca.postExposure.Override(exposure);
             foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);

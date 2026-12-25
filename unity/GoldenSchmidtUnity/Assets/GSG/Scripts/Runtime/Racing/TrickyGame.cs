@@ -298,7 +298,7 @@ namespace GSG.Racing
             float close = Mathf.Clamp01(chase.Inside * 2f - 1f);
             car.steering.localPosition = Vector3.Lerp(new Vector3(0f, 1.03f, -0.2f), new Vector3(0f, 0.97f, 0.24f), close); car.steering.localScale = Vector3.one * Mathf.Lerp(0.8f, 1f, close);
             car.steering.localRotation = Quaternion.Euler(24f, 0f, -80f * turned); turned = Mathf.Lerp(turned, c.drifting ? c.steer * 0.6f - c.driftDir * 0.5f : c.steer, 1f - Mathf.Exp(-12f * dt));
-            if (car.driver && car.driver.gameObject.activeSelf != head) { car.driver.gameObject.SetActive(head); if (head) car.driver.Loop("drive", 0f); }
+            if (car.rider && car.rider.activeSelf != head) { car.rider.SetActive(head); if (head && car.driver) car.driver.Loop("drive", 0f); }
         }
 
         // ---- best run and ghost ------------------------------------------------------------------

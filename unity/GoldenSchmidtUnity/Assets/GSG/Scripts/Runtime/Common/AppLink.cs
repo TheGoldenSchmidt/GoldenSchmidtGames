@@ -37,6 +37,15 @@ namespace GSG
         public static string Figure => GameCast.Has(Param("figur", "")) ? Param("figur", "") : GameCast.Max;
         public static bool ReducedMotion => Param("ruhig") == "1";
 
+        /// <summary>
+        /// Title, pause and result show an almost still picture: half the frames, so the phone cools down.
+        /// Only on one phone alone: a room sets its own rate (<see cref="MatchBridge"/>), so does the console.
+        /// </summary>
+        public static void Rest(bool on)
+        {
+            if (!MatchBridge.Online && !ConsoleEdition.ConsoleStart.Current) Application.targetFrameRate = on ? 30 : 60;
+        }
+
         public static void Apply()
         {
             Fx.Reduced = ReducedMotion;

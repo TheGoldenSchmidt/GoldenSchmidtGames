@@ -51,8 +51,12 @@ namespace GSG
     public abstract class MatchGame : MonoBehaviour
     {
         public enum Phase { Title, Countdown, Play, Paused, Ended }
-        public Phase phase = Phase.Title;
-        Phase before;
+        Phase now = Phase.Title, before;
+        public Phase phase
+        {
+            get => now;
+            set { now = value; AppLink.Rest(value is Phase.Title or Phase.Paused or Phase.Ended); }
+        }
         protected Hud hud;
         protected CameraRig rig;
         protected Transform focus;

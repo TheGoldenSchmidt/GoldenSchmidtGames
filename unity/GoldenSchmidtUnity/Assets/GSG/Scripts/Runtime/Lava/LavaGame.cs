@@ -24,7 +24,12 @@ namespace GSG.Lava
         const int Rounds = 3, Bots = 3;
 
         public enum State { Title, Countdown, Play, Between, Paused, Ended }
-        public State state = State.Title;
+        State now = State.Title;
+        public State state
+        {
+            get => now;
+            set { now = value; if (!online && !hostMode) AppLink.Rest(value is State.Title or State.Paused or State.Ended); }
+        }
 
         LavaTile[] tiles;
         readonly Dictionary<Collider, LavaTile> byCollider = new();

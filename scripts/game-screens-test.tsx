@@ -373,6 +373,9 @@ assert.equal(boardWalking(segment,1200,false,true),false);
       assert.deepEqual(["steuerung", "tasten", "bewegung", "deckkraft"].map(k => params.get(k)), ["dpad", "s", "right", "90"]);
     }
     assert.ok(!unityGameUrl("sumo", undefined, true).includes("bewegung="));
+    // The small driver for heat comparisons is offered to developers in the racing games only.
+    const driver = (id: string, developer?: boolean) => new URL(unityGameUrl(id, undefined, false, developer), "https://example.org").searchParams.get("fahrer");
+    assert.deepEqual([driver("kart", true), driver("trickytracks", true), driver("kart"), driver("sumo", true)], ["wahl", "wahl", null, null]);
     // The countdown names the buttons of the layout this phone actually shows.
     const { goldenKombatClient } = await import("../src/matches/games/goldenKombat");
     const duel = { id: "goldenkombat", game: { controlsVersion: 2 } } as Parameters<NonNullable<typeof goldenKombatClient.controls>>[0];
