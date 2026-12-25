@@ -33,7 +33,7 @@ Lesereihenfolge für jede Sitzung: `AGENTS.md` → `UnityGames.md` (bei Unity-Ar
 | D10 | Fraktionen, Fatalities, Waffen, Wertung, Pool-Regeln bleiben zunächst | Default |
 | D11 | Autorität im TS-Raumkern; Unity zeigt und sagt voraus; C#-Port kompatibel | bestehend |
 | D12 | Keine neuen Pakete/Dienste/Bezahl-Assets, keine PC-Bedienung | Projektregel |
-| D13 | Vier Haupttasten; Wurf/Super nicht als feste Haupttasten | entschieden (A2 V2) |
+| D13 | Vier Haupttasten; Wurf/Ulti nicht als feste Haupttasten | entschieden (A2 V2) |
 | D14 | Gleiche Eingabeabsicht in beiden Spielen, Werte je Modus verschieden | Default |
 | **D15** | Transport bleibt `MatchInput`; die Zielsteuerung wird auf `ca/cb/ha/hb/cn/n` abgebildet; Protokollerweiterung nur per ADR + Freigabe | gilt; Protokolländerung nur mit F4 |
 | **D16** | Gleichzeitige Treffer werden unabhängig von der Spielerreihenfolge aufgelöst | entschieden (A3 V1: echter Trade) |
@@ -51,7 +51,7 @@ Lesereihenfolge für jede Sitzung: `AGENTS.md` → `UnityGames.md` (bei Unity-Ar
 | Ziel | taktisches 1 gegen 1, Runden | 2–6 Kämpfer, Ring-outs |
 | Treffer | HP, Hit-/Blockstun, Skalierung, Jonglieren | Prozent, wachsender Rückstoß, Taumeln |
 | Abwehr | Block halten hoch/tief, Wurf schlägt Block, Ausbrecher | Schild-Block, Parade, Rolle, Luftausweichen |
-| Ressourcen | Super-Leiste, Ausbrecher | Laden, Schild, Gegenstände, Leben |
+| Ressourcen | Ulti-Leiste, Ausbrecher | Laden, Schild, Gegenstände, Leben |
 | Kontext X | Wurf (in Reichweite) | Aufheben/Werfen |
 | Eigenes | Fraktionen, FINISH IT/Fatality | Waffen, Kanten, Plattformen |
 
@@ -72,7 +72,7 @@ Darstellung: Web (Canvas/three.js) │ Unity (C#-Port, Vorhersage, Views, Fx, Sf
 
 ### 2.3 Zielsteuerung (Querformat)
 
-Standardmäßig liegen Joystick oder Richtungstasten links (B1, B2) und der Daumenbogen rechts. Beide Seiten lassen sich tauschen. A ist die große goldene Taste in der Ecke, S, J und D liegen im Bogen darum. X und in Golden Kombat zusätzlich Super haben feste Plätze am Rand. Maße und Einstellungen stehen unter [Kampfsteuerung](konzept.md#kampfsteuerung).
+Standardmäßig liegen Joystick oder Richtungstasten links (B1, B2) und der Daumenbogen rechts. Beide Seiten lassen sich tauschen. A ist die große goldene Taste in der Ecke, S, J und D liegen im Bogen darum. X und in Golden Kombat zusätzlich Ulti haben feste Plätze am Rand. Maße und Einstellungen stehen unter [Kampfsteuerung](konzept.md#kampfsteuerung).
 
 | Taste | Super Schulterkampf (Transport wie heute) | Golden Kombat (A2 V2, K10) |
 |---|---|---|
@@ -82,7 +82,7 @@ Standardmäßig liegen Joystick oder Richtungstasten links (B1, B2) und der Daum
 | J | Befehl 1: Sprung/Doppelsprung | Befehl 6: Sprung neutral/vor/zurück |
 | D | Befehl 2: Block/Parade/Rolle/Luftausweichen je Richtung | `ha` + Befehl 4 (wie heute): Block halten hoch/tief; in Trefferstarre Ausbrecher |
 | X | Befehl 3: Aufheben/Werfen | Befehl 3 wie bisher, Griff gelingt nur in Reichweite |
-| Super | – | Befehl 2 (wie heute): nur bei voller Leiste aktiv |
+| Ulti | – | Befehl 2 (wie heute): nur bei voller Leiste oder für das Comeback aktiv |
 
 Der Raum prüft keine App-Version; ältere App-Stände können bis zum Neuladen im Raum sein. Deshalb bekommen neue Bedeutungen **neue** Werte, und die alten Golden-Kombat-Felder (`cb` = Tritt, Befehl 1 = Spezial) bleiben gültig, solange ältere Stände oder das Legacy-Layout möglich sind (F6 für Unity-Werte > 11).
 
@@ -396,7 +396,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 - **Prüfungen:** `test:rules`, Build + Playwright, U4; manuell Duell am Handy.
 - **Stand** – Unity und die 2D-Ansicht (B7) nutzen die [Trefferklassen](kampfanimationen.md) aus K06. Die Ansagen stehen unter den Lebensleisten. „Los!“ erscheint in den letzten 400 ms des Rundenvorlaufs. Der Sieger sieht die Abschlussfolge mit Reichweite, der Gegner kurz „FINISH IT!“.
 - **Prüfsummen** – Das optionale Feld `hit` ergänzt die vorhandenen Ereignisse. Ohne dieses Feld ergeben alle 59 Duellszenarien die bisherigen Prüfsummen. Mit dem Feld ändern sich 45 davon. Schadenswerte, Fenster und Komboregeln bleiben gleich.
-- **Vertical Slice Golden Kombat** – Paket A: Eingabetoleranz und Wurf lösen mit Griff ([Anhang B](#kombos-und-eingabepuffer)), U4b. Paket B: Spezialangriffe in allen Richtungen und in der Luft (B11, Belegung in [Anhang B](#anhang-b--golden-kombat)), U4c. Vorstoß und Ausweichschritt per Doppeltipp (B12), U4d. Eigene Clips und Effekte der sechs Spezialangriffe und beider Schritte, U4e. Paket C: verstärkte Spezialangriffe (B13) und Comeback-Super (B14), U4f. Eigene Effekte auch für die sechs ersten Spezialangriffe, U4g. Eingabeanzeige im Training (letzte Eingaben mit erkanntem Zug) und Pfeile der Komboliste, die in Web und Unity immer zum Gegner zeigen, U4h.
+- **Vertical Slice Golden Kombat** – Paket A: Eingabetoleranz und Wurf lösen mit Griff ([Anhang B](#kombos-und-eingabepuffer)), U4b. Paket B: Spezialangriffe in allen Richtungen und in der Luft (B11, Belegung in [Anhang B](#anhang-b--golden-kombat)), U4c. Vorstoß und Ausweichschritt per Doppeltipp (B12), U4d. Eigene Clips und Effekte der sechs Spezialangriffe und beider Schritte, U4e. Paket C: verstärkte Spezialangriffe (B13) und Comeback (B14), U4f. Eigene Effekte auch für die sechs ersten Spezialangriffe, U4g. Eingabeanzeige im Training (letzte Eingaben mit erkanntem Zug) und Pfeile der Komboliste, die in Web und Unity immer zum Gegner zeigen, U4h.
 - **DoD:** gemergt mit U4; Doku; `VERIFIED`.
 
 ### K12 — Figuren, Animationen, Charakterprofile
@@ -524,13 +524,13 @@ Alle sechs Punkte sind entschieden; jeweils wurde die Empfehlung übernommen.
 | B5 | Laderichtung Spezial (K07) | beim Loslassen (heute) / beim Drücken | heute beibehalten, Richtung anzeigen |
 | B6 | Golden-Kombat-Matrix (K09) | Anhang B | als Grundlage für K10 übernommen, Spieltest offen |
 | B7 | Golden-Kombat-Web (K11) | 2D behalten / 3D über `fightWorld.ts` | Entschieden für 2D mit verbesserten Trefferposen und Ansagen. Unity bleibt die 3D-Standardansicht. |
-| B8 | Lage der Plätze X/Super (K05/K10) | Daumenbogen-Varianten | nach Handytest |
+| B8 | Lage der Plätze X/Ulti (K05/K10) | Daumenbogen-Varianten | nach Handytest |
 | B9 | Angriffsbelegung Super Schulterkampf (K05) | A: Faust zuerst, Richtung wählt den Abschluss / B: Tritt nur im Stand / C: eigene Tritttaste | **entschieden: A.** Seitlich und im Laufen Schlag mit Schritt statt Frontkick; im Kettenfenster ↑ Kinnhaken, ↓ tiefer Kick, seitlich nach der Geraden Frontkick; hoher Kick nur im Schrägbereich 35°–55°. Kombos bleiben im Schulterkampf einfach; die Tiefe gehört zu Golden Kombat, das ebenfalls ohne Tritttaste auskommt (Anhang B). Stand: [Kampfanimationen](kampfanimationen.md#steuerung-ohne-gegenstand) |
 | B10 | Kampf-Pilot Stufe 1 und 2 übernehmen (K07/K12) | übernehmen / einzeln nachbessern | **entschieden:** als abgenommen übernehmen, Nacharbeit einzelner Clips danach möglich; eigener Unity-Build nach U2c |
 | B11 | Spezialangriffe Golden Kombat in alle Richtungen (K11) | eigene Belegung nach Vorbild gängiger Kampfspiele / nur drei Richtungen | **entschieden:** neutral Geschoss, → Kombo-Eröffner (Goldbann bzw. Schattenkette), ← und ↓ wie bisher, ↑ Goldstatue bzw. Schattenfontäne, in der Luft Goldsturz bzw. Schattensprung; schräg zählt die nähere Hauptrichtung. Vorerst Ersatzclips, eigene Animationen offen |
 | B12 | Vorstoß und Ausweichen Golden Kombat (K11) | Doppeltipp zur Seite / eigene Taste / Block + Richtung wie in Super Schulterkampf | **entschieden:** Doppeltipp in Bewegungsrichtung, für Joystick und Richtungstasten. Super Schulterkampf behält Rolle und Luftausweichen auf Block + Richtung |
 | B13 | Verstärkte Spezialangriffe Golden Kombat (K11) | Block + Spezial für ein Drittel der Leiste / eigene Taste / nur bei voller Leiste | **entschieden:** Block halten und Spezial, alle zwölf Angriffe, ein Drittel der Leiste. Block kurz davor loszulassen genügt, damit ein Daumen reicht. Schaden und Preis im Spieltest prüfen |
-| B14 | Comeback-Super Golden Kombat (K11) | einmal pro Kampf / einmal pro Runde / schwächer als der Super | **entschieden:** unter 30 % Energie einmal pro Kampf, gleiche Stärke wie der bezahlte Super. Ob das Kämpfe zu oft dreht, im Spieltest prüfen |
+| B14 | Comeback Golden Kombat (K11) | einmal pro Kampf / einmal pro Runde / schwächer als die Ulti | **entschieden:** unter 30 % Energie einmal pro Kampf, gleiche Stärke wie die bezahlte Ulti. Ob das Kämpfe zu oft dreht, im Spieltest prüfen |
 | B15 | Fassung der 17 Clips mit Codex-Variante (U2d) | Pilot / Codex-Variante, je Clip wählbar | Im Spiel ist die Codex-Variante ausgewählt, soweit [Stufe 5](kampfanimationen-pilot.md#stufe-5-haltung-schläge-und-würfe-des-spiels) den Clip nicht ersetzt (`GAME` in `combat-pilot5-poses.mjs`); eine Spielfreigabe ist nicht dokumentiert. Im Spieltest bestätigen, dazu im Kampf-Pilot unter **Fassung → Daneben zeigen** vergleichen; ein Wechsel einzelner Clips braucht einen neuen Unity-Build |
 
 ### 5.3 Später anhand von Spieltests
@@ -668,11 +668,11 @@ eingetragener Freigabe; bei offenen Entscheidungen stoppen und berichten.
 
 ## Anhang B – Golden Kombat
 
-**K09/K10 · Belegung B6.** Die vier Haupttasten aus A2 decken zusammen mit Wurf und Super alle Aktionen und Kettenübergänge ab. Die [Spielregeln](konzept.md#kampfsteuerung) behalten die bisherigen Zeiten. Die klassische Belegung mit separater Tritttaste bleibt bis zum Spieltest C4 wählbar.
+**K09/K10 · Belegung B6.** Die vier Haupttasten aus A2 decken zusammen mit Wurf und Ulti alle Aktionen und Kettenübergänge ab. Die [Spielregeln](konzept.md#kampfsteuerung) behalten die bisherigen Zeiten. Die klassische Belegung mit separater Tritttaste bleibt bis zum Spieltest C4 wählbar.
 
 ### Belegung im Duell
 
-**A** Angriff, **S** Spezial, **J** Sprung, **D** Deckung. Die Faust in der Ecke wird zu A, die bisherige Tritttaste zu J. S liegt diagonal, D darüber. **X** wirft am seitlichen Rand, **Super** bleibt am unteren Rand. Beide Plätze bleiben auch bei voller Leiste und in Griffweite getrennt. Seitenwahl spiegelt nur die Positionen. „Kombos“ und die Trainingshilfe zeigen die aktive Belegung, die Finisher-Hilfe zusätzlich Abstand und Eingabefortschritt.
+**A** Angriff, **S** Spezial, **J** Sprung, **D** Deckung. Die Faust in der Ecke wird zu A, die bisherige Tritttaste zu J. S liegt diagonal, D darüber. **X** wirft am seitlichen Rand, **Ulti** bleibt am unteren Rand. Beide Plätze bleiben auch bei voller Leiste und in Griffweite getrennt. Seitenwahl spiegelt nur die Positionen. „Kombos“ und die Trainingshilfe zeigen die aktive Belegung, die Finisher-Hilfe zusätzlich Abstand und Eingabefortschritt.
 
 Alle Pfeile gelten aus Sicht des Kämpfers. **→** heißt zum Gegner, **←** von ihm weg. Auf der anderen Seite kehren sich die horizontalen Pfeile um. Ein Pfeil direkt vor einer Taste bedeutet gleichzeitig. In der Starttabelle sind mehrere Einträge pro Feld **Alternativen**, in den Kombos und Abschlussfolgen werden die Eingaben **nacheinander** ausgeführt. **F** und **T** bezeichnen nur die bisherige Faust- und Tritttaste.
 
@@ -695,21 +695,21 @@ Alle Pfeile gelten aus Sicht des Kämpfers. **→** heißt zum Gegner, **←** v
 | Up | ↑Spezial | ↑S | gStatue | sFontaene | fHaken | Goldstatue fängt Geschosse und hält fest bzw. Schattenfontäne unter dem Gegner nach Vorwarnung oder Flammenhaken nach oben |
 | Air | Luft Spezial | S | gDive | sPort | fDive | Goldsturz schräg nach unten bzw. Schattensprung über den Gegner; ersetzt den Sprungangriff |
 | Throw | Wurf | X | gThrow | sThrow | fThrow | Wurf durch Deckung, Garde nach hinten, Klan und Flammenteufel nach vorn |
-| Super | Super | Super | gSuper | sSuper | fSuper | Eröffnungsschlag, der die [Ulti](konzept.md#ultis-in-golden-kombat) der Fraktion auslöst; volle Leiste oder einmal das Comeback |
-| UpSuper | ↑Super | ↑Super | gMeteor | sSuper | fMeteor | Meteorhammer: Sprung, ein schwerer Überkopfschlag auf den Boden (28 Schaden, stehend geblockt 7) bzw. Meteorschlag (27); der Klan behält seine Ulti |
+| Super | Ulti | Ulti | gSuper | sSuper | fSuper | Eröffnungsschlag, der die [Ulti](konzept.md#ultis-in-golden-kombat) der Fraktion auslöst; volle Leiste oder einmal das Comeback |
+| UpSuper | ↑Ulti | ↑Ulti | gMeteor | sSuper | fMeteor | Meteorhammer: Sprung, ein schwerer Überkopfschlag auf den Boden (28 Schaden, stehend geblockt 7) bzw. Meteorschlag (27); der Klan behält seine Ulti |
 | Dash | – | →→ | gDash | sDash | fDash | Zweimal tippen; ab 150 bzw. 120 ms in Angriff, Spezial, Wurf oder Block |
 | Evade | – | ←← | gEvade | sEvade | fEvade | Zweimal tippen; 150 bzw. 170 ms unverwundbar |
 
-**Warum die Diagonalen?** ↘ und ↖ sichern den direkten Tritt und den zweiten Rückwärtsangriff. So bleiben Fäuste und Tritte bei beiden Fraktionen auf derselben Richtung. ↙ ist beim Zurückweichen ebenfalls ein tiefer Angriff. →S und ↑S bleiben wie heute Geschossvarianten, solange es keine neuen Figurenspezialzüge gibt. X und Super behalten ihre Wirkung.
+**Warum die Diagonalen?** ↘ und ↖ sichern den direkten Tritt und den zweiten Rückwärtsangriff. So bleiben Fäuste und Tritte bei beiden Fraktionen auf derselben Richtung. ↙ ist beim Zurückweichen ebenfalls ein tiefer Angriff. →S und ↑S bleiben wie heute Geschossvarianten, solange es keine neuen Figurenspezialzüge gibt. X und Ulti behalten ihre Wirkung.
 
 - **Richtungen.** Stickwerte aus dem Tastendruck speichern, Blickrichtung wie bisher bei der Auswertung anwenden. Für A gilt zuerst das Profil `duelDir` aus [input.ts](../../shared/matches/combat/input.ts). Beide Achsen bis einschließlich 0,5 bleiben neutral. Außerhalb davon trennt der vorhandene Winkeltest `platformHigh(x, -abs(y))` die vier Diagonalen ab (35–55°, Vorzeichen von x relativ zum Blick und y für oben/unten). Für S und die Abschlussfolge bleibt allein `duelDir` maßgeblich, bei Gleichstand die vertikale Achse. Bei A am Boden die bisherige Haltung von DS/DT erhalten, auch wenn ↑ statt ↓ den Haken wählt.
-- **Bewegung.** Gehen vor/zurück und Ducken mit y > 0,5 bleiben. Hoch allein löst keinen Sprung aus. J nur frei am Boden ohne Block, mit |x| > 0,3 in Stickrichtung, sonst senkrecht. Gedrückt halten löst nach der Landung keinen weiteren Sprung aus. In der Luft bleibt ein Angriff pro Sprung. J, S, X und Super starten dort keine weiteren Bewegungen. Landung und Aufstehen prüfen.
-- **Deckung.** D halten schützt stehend gegen hohe, mittlere und Überkopftreffer. ↓D schützt gegen mittlere und tiefe Treffer, Überkopfangriffe treffen. Hohe Schläge gehen über geduckte Figuren. D neu drücken in Treffer- oder Luftstarre während der Kampfphase löst ab 50 Punkten den Ausbrecher aus, auch in der Luft; nach dem Treffer eines Supers und in einer Ulti nicht. Bei 49, in Blockstarre oder am Boden liegend kein Ausbruch. Halten allein wiederholt ihn nicht.
+- **Bewegung.** Gehen vor/zurück und Ducken mit y > 0,5 bleiben. Hoch allein löst keinen Sprung aus. J nur frei am Boden ohne Block, mit |x| > 0,3 in Stickrichtung, sonst senkrecht. Gedrückt halten löst nach der Landung keinen weiteren Sprung aus. In der Luft bleibt ein Angriff pro Sprung. J, S, X und Ulti starten dort keine weiteren Bewegungen. Landung und Aufstehen prüfen.
+- **Deckung.** D halten schützt stehend gegen hohe, mittlere und Überkopftreffer. ↓D schützt gegen mittlere und tiefe Treffer, Überkopfangriffe treffen. Hohe Schläge gehen über geduckte Figuren. D neu drücken in Treffer- oder Luftstarre während der Kampfphase löst ab 50 Punkten den Ausbrecher aus, auch in der Luft; nach einem Treffer der Ulti-Taste und in der Ulti nicht. Bei 49, in Blockstarre oder am Boden liegend kein Ausbruch. Halten allein wiederholt ihn nicht.
 - **Spezial (B11).** S wertet die vier Hauptrichtungen wie bisher mit `duelDir` aus; schräg zählt die nähere, bei genau 45° die senkrechte. Neutral wirft das Geschoss, → eröffnet eine Kombo (Goldbann: langsame Münze, 950 ms Starre ohne Rückstoß; Schattenkette: reicht 320 ms, zieht den Getroffenen auf 0,95 m heran). ↑ ruft die Goldstatue 1,1 m vor die Garde (1,2 s, fängt ein Geschoss, hält Hineinlaufende 900 ms fest) bzw. markiert 280 ms den Boden unter dem Gegner, bevor die Schattenfontäne hochschleudert; Springen, Blocken oder schnelles Vorgehen weicht aus. In der Luft ersetzt S den Sprungangriff: Goldsturz schräg nach unten, Schattensprung erscheint nach 150 ms über dem Gegner. Höchstens ein eigenes Geschoss; die Statue zählt dazu.
 - **Verstärken (B13).** S mit gehaltenem oder höchstens `GK.boostGrace` = 200 ms vorher losgelassenem D verstärkt jeden Spezialangriff für 33 Punkte der Leiste (`GK.boostCost`); reicht sie nicht, kommt der gewöhnliche. Die Entscheidung fällt mit dem Druck, bezahlt wird beim Start. Dauer und Anlauf bleiben gleich, damit Clips und Kombos passen; die Werte stehen in `BOOST_MOVES` und `BOOST_SHOTS`. Verstärkter Goldtaler, Schattenklinge und Goldstatue räumen ein gewöhnliches Geschoss weg und bleiben, zwei verstärkte heben sich auf. Was die Leiste bezahlt, füllt sie nicht wieder auf (Treffer, Block, Konter). Nur neue Belegung.
-- **Comeback (B14).** Unter 30 Energie (`GK.comebackHp`) startet Super einmal pro Kampf ohne volle Leiste, mit den gleichen Treffern. Eine volle Leiste zahlt zuerst, das Comeback bleibt dann erhalten; ein Fehlschlag verbraucht es. Das Ereignis `super` trägt den Text „Comeback“.
-- **Schritte (B12).** Das Gerät erkennt den [Doppeltipp](konzept.md#kampfsteuerung) und schickt den Befehl 7 mit der Richtung; die Regeln wenden ihn relativ zum Gegner an. Vorstoß → 320 ms (Klan 280), ab 150 (120) ms durch Angriff, Spezial, Wurf, Super, Sprung oder gehaltenen Block abbrechbar. Ausweichschritt ← 360 ms (320), davon 150 (170) ms unverwundbar, der Rest ist die Strafe für schlechtes Timing. Am Gegner hält der Vorstoß an, statt ihn zu schieben. Ein wartender Doppeltipp macht jeder späteren Taste Platz, damit Kombos und Ausbrecher nicht stocken. Im Finish ohne Wirkung, weil die Goldene Statue mit doppeltem → beginnt. Bots stoßen aus der Distanz vor, schließen mit Schlag oder Wurf an und weichen gelegentlich aus, statt zu blocken.
-- **Wurf und Super.** X in Griffweite hervorheben. Die Regeln entscheiden bei 110 ms über Abstand ≤ 1,3 m, Gegner am Boden, Höhenunterschied < 0,3 m, verwundbar und frei von Starre außer Blockstarre. Ein Fehlschlag bleibt möglich. Ein Treffer greift zuerst: Beide sind `GK.grabMs` = 300 ms unverwundbar, die Uhr des Werfers steht, dann landet der Wurf. Der Gegriffene (Starre `held`) löst mit X; beide gleiten in Blockstarre auseinander (`escape`, Klasse `break`). Greifen beide im selben Teilschritt, steckt der Gegriffene im eigenen Wurfanlauf oder wartet bei ihm schon X, lösen sie sich sofort. Bots lösen nach 150 ms Reaktionszeit etwa zwei von fünf Griffen und werfen aus der Nähe auch ohne gegnerische Deckung; der Trainingspartner „Greift an“ wirft jede dritte Eröffnung und löst nie. Super nur bei 100 Punkten, verbraucht alle. Bei 99, leerer Leiste und gleichzeitig verfügbarer Wurfoption getrennt prüfen.
+- **Comeback (B14).** Unter 30 Energie (`GK.comebackHp`) startet die Ulti einmal pro Kampf ohne volle Leiste, mit den gleichen Treffern. Eine volle Leiste zahlt zuerst, das Comeback bleibt dann erhalten; ein Fehlschlag verbraucht es. Das Ereignis `super` trägt den Text „Comeback“.
+- **Schritte (B12).** Das Gerät erkennt den [Doppeltipp](konzept.md#kampfsteuerung) und schickt den Befehl 7 mit der Richtung; die Regeln wenden ihn relativ zum Gegner an. Vorstoß → 320 ms (Klan 280), ab 150 (120) ms durch Angriff, Spezial, Wurf, Ulti, Sprung oder gehaltenen Block abbrechbar. Ausweichschritt ← 360 ms (320), davon 150 (170) ms unverwundbar, der Rest ist die Strafe für schlechtes Timing. Am Gegner hält der Vorstoß an, statt ihn zu schieben. Ein wartender Doppeltipp macht jeder späteren Taste Platz, damit Kombos und Ausbrecher nicht stocken. Im Finish ohne Wirkung, weil die Goldene Statue mit doppeltem → beginnt. Bots stoßen aus der Distanz vor, schließen mit Schlag oder Wurf an und weichen gelegentlich aus, statt zu blocken.
+- **Wurf und Ulti.** X in Griffweite hervorheben. Die Regeln entscheiden bei 110 ms über Abstand ≤ 1,3 m, Gegner am Boden, Höhenunterschied < 0,3 m, verwundbar und frei von Starre außer Blockstarre. Ein Fehlschlag bleibt möglich. Ein Treffer greift zuerst: Beide sind `GK.grabMs` = 300 ms unverwundbar, die Uhr des Werfers steht, dann landet der Wurf. Der Gegriffene (Starre `held`) löst mit X; beide gleiten in Blockstarre auseinander (`escape`, Klasse `break`). Greifen beide im selben Teilschritt, steckt der Gegriffene im eigenen Wurfanlauf oder wartet bei ihm schon X, lösen sie sich sofort. Bots lösen nach 150 ms Reaktionszeit etwa zwei von fünf Griffen und werfen aus der Nähe auch ohne gegnerische Deckung; der Trainingspartner „Greift an“ wirft jede dritte Eröffnung und löst nie. Ulti nur bei 100 Punkten (Ausnahme Comeback), verbraucht alle. Bei 99, leerer Leiste und gleichzeitig verfügbarer Wurfoption getrennt prüfen.
 
 ### Verstärkte Spezialangriffe
 
@@ -776,7 +776,7 @@ Jede Zeile unten ist ein Testfall. Das Fenster läuft in ms seit Beginn des jewe
 | fH3 | T | alle | fR4 | 145–390 |
 | fFS | F | alle | fFS2 | 220–520 |
 
-**Reihenfolge in K10.** Wie bisher bis zu drei Eingaben in Reihenfolge, höchstens 200 ms alt. Die Taste am Anfang der Warteschlange entscheidet. D dort zuerst auf Ausbruch prüfen. Andere Eingaben warten bei Starre. Im Kettenfenster hat die Fortsetzung Vorrang vor einem freien Angriff, auch nach Fehlschlag oder Block. S oder Super können einen verbundenen normalen Bodenangriff nach Treffer oder Block abbrechen, keinen Wurf, Luftangriff, Spezialzug oder Fehlschlag. Sonst bis zum Ende warten, danach als freie Eingabe auswerten, sofern noch frisch. Prüfen bei Fensterbeginn −1, Beginn, Ende −1 und Ende sowie 200/201 ms Pufferalter. J bricht keinen laufenden Zug ab.
+**Reihenfolge in K10.** Wie bisher bis zu drei Eingaben in Reihenfolge, höchstens 200 ms alt. Die Taste am Anfang der Warteschlange entscheidet. D dort zuerst auf Ausbruch prüfen. Andere Eingaben warten bei Starre. Im Kettenfenster hat die Fortsetzung Vorrang vor einem freien Angriff, auch nach Fehlschlag oder Block. S oder Ulti können einen verbundenen normalen Bodenangriff nach Treffer oder Block abbrechen, keinen Wurf, Luftangriff, Spezialzug oder Fehlschlag. Sonst bis zum Ende warten, danach als freie Eingabe auswerten, sofern noch frisch. Prüfen bei Fensterbeginn −1, Beginn, Ende −1 und Ende sowie 200/201 ms Pufferalter. J bricht keinen laufenden Zug ab.
 
 **Eingabetoleranz.** Zwei Daumen treffen selten genau gleichzeitig. Ein Tipp ohne Richtung trägt die Richtung, die höchstens 100 ms vorher losgelassen wurde (`AIM_MEMORY`, App und Unity-Vorhersage, C# `CombatKit.AimMemory`); eine leichte Berührung unter der Totzone zählt als losgelassen. In den Regeln wird ein neutraler Eröffner (Bodenschlag `S1`, Luftschlag `JS`) mit der Angriffstaste (`hb`) noch zum Angriff einer Richtung, die bis `GK.lateAim` = 50 ms nach seinem Start kommt und solange er nichts getroffen hat; der Start bleibt gleich, für tiefe Angriffe duckt sich die Figur. Belege: `gk-spaet-vorwaerts`, `gk-spaet-zu-spaet`, `gk-spaet-tief`.
 
@@ -817,7 +817,7 @@ K10 verwendet weiter `MatchInput`. Die Befehle 5, 6 und 7 stehen in `GK_CMD` fü
 | jump | – | 6 | Nur V2, ein Sprung pro Druck |
 | dash | – | 7 | Doppeltipp zur Seite, Richtung aus dem Paket; nur am Boden und im laufenden Kampf |
 | super | 2 | 2 | Verfügbarkeit und Kosten unverändert |
-| throw | 3 | 3 | Kein Wechsel zu Super bei voller Leiste |
+| throw | 3 | 3 | Kein Wechsel zur Ulti bei voller Leiste |
 | block | 4 | 4 | Tastendruck getrennt von gehaltenem Block über ha |
 
 #### Technische Entscheidung (ADR) zur Versionserkennung
@@ -839,6 +839,6 @@ K10 verwendet weiter `MatchInput`. Die Befehle 5, 6 und 7 stehen in `GK_CMD` fü
 
 **Sichtprüfung K11.** Im eingebetteten Unity-Player zeigt die [Hammerfaust](kampfanimationen.md) bei 300 ms den nach vorn geneigten Oberkörper und die ausgestreckte Faust. Der Fußfeger liegt bei 240 ms tief. Beide Würfe zeigen bei 110 ms denselben Griff. Der Ausbrecher beginnt mit nach vorn gestreckten Armen. Die Abschlussfolge sitzt unter den Lebensleisten. Mit reduzierter Bewegung waren beide Endbilder sichtbar. Der C#-Test prüft 41 Nahkampfkontakte und zwölf Übergänge. Ob das Gewicht der Treffer und die Wurfrichtungen im laufenden Duell klar erkennbar sind, gehört zum Spieltest auf zwei Handys.
 
-**Prüfbefehl** `npx tsx scripts/kombat-matrix-test.ts` liest die Tabellen aus diesem Anhang, vergleicht beide Blickrichtungen, Bot-Pläne, Tasten, Zuglisten und Finisher und spielt die Startbelegungen und alle Ketten im Training. Grenzfälle umfassen alle Anschlussfenster, das Pufferalter, Ausbruch und Super. Die Spuren aus `scripts/unity-kombat-trace.ts` vergleichen die Ausführung in TypeScript und C#.
+**Prüfbefehl** `npx tsx scripts/kombat-matrix-test.ts` liest die Tabellen aus diesem Anhang, vergleicht beide Blickrichtungen, Bot-Pläne, Tasten, Zuglisten und Finisher und spielt die Startbelegungen und alle Ketten im Training. Grenzfälle umfassen alle Anschlussfenster, das Pufferalter, Ausbruch und Ulti. Die Spuren aus `scripts/unity-kombat-trace.ts` vergleichen die Ausführung in TypeScript und C#.
 
 **Offen** – Eingabegefühl, Mischbetrieb und Wiederbeitritt mit zwei echten Handys einschließlich Funklatenz prüfen. Die fünf Sichtprüfungen gehören zu K11.

@@ -685,7 +685,7 @@ function drawHud(ctx: CanvasRenderingContext2D, f: MatchFrame, g: KombatGame, li
     ctx.fillRect(left ? mx0 + mw * (1 - mk) : mx0, ry - 3, mw * mk, 6);
     ctx.fillStyle = "#120c1f"; for (const q of [GK.boostCost, 2 * GK.boostCost]) ctx.fillRect((left ? mx0 + mw * (1 - q / GK.meterMax) : mx0 + mw * q / GK.meterMax) - 1, ry - 3, 2, 6);
     ctx.fillStyle = PAPER; ctx.fillRect(mx0 + mw / 2 - .75, ry - 4, 1.5, 8);
-    if (full || comebackReady(me)) { ctx.font = `600 10px ${UI}`; ctx.textAlign = left ? "right" : "left"; ctx.fillStyle = full ? GOLD_HI : "#ffb08a"; ctx.fillText(full ? "Super bereit" : "Comeback bereit", left ? mx0 - 6 : mx0 + mw + 6, ry); }
+    if (full || comebackReady(me)) { ctx.font = `600 10px ${UI}`; ctx.textAlign = left ? "right" : "left"; ctx.fillStyle = full ? GOLD_HI : "#ffb08a"; ctx.fillText(full ? "Ulti bereit" : "Comeback bereit", left ? mx0 - 6 : mx0 + mw + 6, ry); }
   }
   // Timer medallion.
   let clock = "";
@@ -1340,6 +1340,7 @@ function FactionPick({ v2, g, me, viewer, io, active, now }: { v2: boolean; g: K
           <strong>{info.name}</strong>
           <span id={`gk-card-${faction}`}>{info.text}</span>
           <ul aria-hidden="true">{[...list.strings.slice(0, 2), ...list.specials.slice(0, 2)].map(e => <li key={e.name}><b>{e.name}</b> {moveKeys(e.input, me.face)}</li>)}</ul>
+          <small aria-hidden="true">Ulti „{list.ultis[0].name}“</small>
           <small aria-hidden="true">Fatality {FATALITIES[faction].map(def => `„${def.name}“`).join(" oder ")}</small>
           {picked && <em>Gewählt ✓</em>}
         </button>;
@@ -1352,7 +1353,7 @@ function FactionPick({ v2, g, me, viewer, io, active, now }: { v2: boolean; g: K
 const METERS: Record<number, string> = { 2: "zwei", 3: "drei" };
 /** The move list; its arrows point as the fighter stands now and turn when the two change sides. */
 function MovePanel({ v2, faction, face, onClose }: { v2: boolean; faction: Faction; face: 1 | -1; onClose: () => void }) {
-  const list = (v2 ? V2_MOVE_LIST : MOVE_LIST)[faction];
+  const list = (v2 ? V2_MOVE_LIST : MOVE_LIST)[faction], [boost, comeback] = METER_LIST;
   const row = (e: MoveListEntry) => <li key={e.input}><b>{e.name}</b><kbd>{moveKeys(e.input, face)}</kbd><span>{e.note}</span>
     {v2 && e.boost && <span className="gk-moves__boost">Verstärkt: {e.boost}</span>}</li>;
   return <section className="gk-moves" aria-label={`Kombos der ${FACTION_INFO[faction].name}`}>
@@ -1360,12 +1361,13 @@ function MovePanel({ v2, faction, face, onClose }: { v2: boolean; faction: Facti
     <div className="gk-moves__scroll">
       <p>{v2 && "A = Angriff. "}Dein Gegner steht {face === 1 ? "rechts" : "links"} von dir. Wechselt ihr die Seiten, drehen sich die Pfeile mit. Tasten im Takt drücken.</p>
       <h4>Kombos</h4><ul>{list.strings.map(row)}</ul>
-      <h4>Spezial</h4><ul>{list.specials.map(row)}</ul>
-      <h4>Fatality</h4>
-      <ul>{FATALITIES[faction].map(fat => <li key={fat.id}><b>{fat.name}</b><kbd>{fatalityArrows(fat, face).map((a, i) => <KeyArrow key={i} arrow={a} />)} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : `mit mindestens ${METERS[Math.ceil(fat.min)] ?? Math.ceil(fat.min)} Metern Abstand`}, nach FINISH IT!</span></li>)}</ul>
+      <h4>Spezialangriffe</h4><p>Gehen jederzeit. Die Richtung wählt den Angriff.</p><ul>{[...list.specials, ...v2 ? [boost] : []].map(row)}</ul>
+      <h4>Ulti</h4><p>Nur mit voller Leiste. Lässt sich blocken.</p><ul>{[...list.ultis, comeback].map(row)}</ul>
+      <h4>Fatality</h4><p>Nur nach dem Sieg, bei FINISH IT!</p>
+      <ul>{FATALITIES[faction].map(fat => <li key={fat.id}><b>{fat.name}</b><kbd>{fatalityArrows(fat, face).map((a, i) => <KeyArrow key={i} arrow={a} />)} + {finishButton(fat.button, v2)}</kbd><span>{fat.range === "nah" ? "nah dran" : `mit mindestens ${METERS[Math.ceil(fat.min)] ?? Math.ceil(fat.min)} Metern Abstand`}</span></li>)}</ul>
       <h4>Allgemein</h4>
       <ul>
-        {(v2 ? [...METER_LIST, ...STEP_LIST] : METER_LIST.slice(1)).map(row)}
+        {v2 && STEP_LIST.map(row)}
         <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
         <li><b>Ausbrechen</b><kbd>Block tippen</kbd><span>während einer gegnerischen Kombo, kostet die halbe Leiste</span></li>
         <li><b>Wurf</b><kbd>Wurf</kbd><span>packt aus der Nähe, auch durch den Block</span></li>
@@ -1430,7 +1432,7 @@ function KombatControls({ io, view, viewer, active }: MatchControlsProps) {
         onDown={act(() => { setBlocking(true); io.set({ ha: true }); io.command(GK_CMD.block); })} onUp={() => { setBlocking(false); io.set({ ha: false }, true); }} />
       <PadButton slot="edge-up" tone={inReach || held ? "gold" : "stone"} label={held ? "Lösen" : "Wurf"} glyph={ICON.grab} disabled={!controlled} ready={held}
         onDown={act(() => io.command(GK_CMD.throw))} />
-      <PadButton slot="edge-left" tone={ready ? "gold" : "glass"} label="Super" glyph={ICON.flame} disabled={!controlled || !ready} ready={ready}
+      <PadButton slot="edge-left" tone={ready ? "gold" : "glass"} label="Ulti" glyph={ICON.flame} disabled={!controlled || !ready} ready={ready}
         charge={me.meter / GK.meterMax} onDown={act(() => io.command(GK_CMD.super))} />
     </FightControlsFrame>
   </>;
@@ -1465,7 +1467,7 @@ export const goldenKombatClient: MatchClient = {
   Controls: KombatControls,
   Settings: () => <FightControlSettings compact />,
   // The shared text describes the unified layout; the classic profile keeps its own buttons.
-  controls: view => usesKombatV2(view) ? undefined : "Stick laufen, springen, ducken · Schlag · Tritt · Block halten · Spezial mit Richtung · Super bei voller Leiste.",
+  controls: view => usesKombatV2(view) ? undefined : "Stick laufen, springen, ducken · Schlag · Tritt · Block halten · Spezial mit Richtung · Ulti bei voller Leiste.",
   status,
   sound(event, viewer) {
     if (event.kind !== "breaker" && hitClassOf(event)) return hitSound(event, viewer);

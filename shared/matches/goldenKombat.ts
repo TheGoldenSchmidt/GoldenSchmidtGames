@@ -7,7 +7,7 @@ import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type
 
 /**
  * Golden Kombat – a one-on-one fighting game seen from the side. The faction decides normals,
- * strings, specials, the super and the fatality. Figures of `FIGURE_FACTION` belong to one for good;
+ * strings, specials, the ulti and the fatality. Figures of `FIGURE_FACTION` belong to one for good;
  * everybody else picks one of `FREE_FACTIONS` at the start. Best of three rounds (at most five with draws);
  * whoever takes the deciding round may finish the dizzy opponent with a fatality.
  *
@@ -312,11 +312,14 @@ export const FATALITIES: Record<Faction, readonly FatalityDef[]> = {
   flammen: [{ id: "luftkuss", name: "Brennender Luftkuss", seq: [2, 1, 2], button: "b", range: "weit", min: 1.8, max: 99, ms: 6800 }]
 };
 
-/** Move list for the controls' help panel and the rules text. */
+/**
+ * Move list for the controls' help panel and the rules text. Three kinds of attack stand apart from the combos:
+ * `specials` work at any time (Spezial, one per direction), `ultis` take a full meter, FATALITIES end a won match.
+ */
 export interface MoveListEntry { input: string; name: string; note: string;
   /** Specials: what the boosted version (block held) adds. */
   boost?: string }
-export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: MoveListEntry[] }> = {
+export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: MoveListEntry[]; /** The ulti first, then what ↑ does instead (not every faction has it). */ ultis: MoveListEntry[] }> = {
   garde: {
     strings: [
       { input: "Schlag · Schlag · Tritt", name: "Goldkette", note: "3 Treffer, stößt weg" },
@@ -331,9 +334,11 @@ export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: Mo
       { input: "← Spezial", name: "Goldschild", note: "fängt einen Treffer und kontert", boost: "fängt länger, kontert härter" },
       { input: "↓ Spezial", name: "Kronensturz", note: "steigender Haken, kurz unverwundbar", boost: "mehr Schaden, länger unverwundbar" },
       { input: "↑ Spezial", name: "Goldstatue", note: "Wächter fängt ein Geschoss oder hält fest", boost: "steht länger, übersteht Geschosse" },
-      { input: "Spezial in der Luft", name: "Goldsturz", note: "Sturzflug schräg nach vorn, Überkopf", boost: "mehr Schaden, schleudert hoch" },
-      { input: "Super (volle Leiste)", name: "Amboss der Sonne", note: "Ulti: trifft der erste Schlag, gibt es kein Entkommen" },
-      { input: "↑ Super (volle Leiste)", name: "Meteorhammer", note: "Sprung, dann schlagen beide Fäuste auf; Überkopf" }
+      { input: "Spezial in der Luft", name: "Goldsturz", note: "Sturzflug schräg nach vorn, Überkopf", boost: "mehr Schaden, schleudert hoch" }
+    ],
+    ultis: [
+      { input: "Ulti (volle Leiste)", name: "Amboss der Sonne", note: "trifft der erste Schlag, gibt es kein Entkommen" },
+      { input: "↑ Ulti (volle Leiste)", name: "Meteorhammer", note: "stattdessen ein einzelner Schlag von oben, hält nicht fest; Überkopf" }
     ]
   },
   schatten: {
@@ -350,8 +355,10 @@ export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: Mo
       { input: "← Spezial", name: "Sichelrutsch", note: "tiefer Rutschtritt", boost: "mehr Schaden, schleudert hoch" },
       { input: "↓ Spezial", name: "Schattenschritt", note: "Teleport hinter den Gegner", boost: "länger unverwundbar, schleudert hoch" },
       { input: "↑ Spezial", name: "Schattenfontäne", note: "Säule unter dem Gegner, schleudert hoch", boost: "breiter, bricht früher aus" },
-      { input: "Spezial in der Luft", name: "Schattensprung", note: "Teleport über den Gegner, Tritt von oben", boost: "mehr Schaden, schleudert hoch" },
-      { input: "Super (volle Leiste)", name: "Nacht der tausend Klingen", note: "Ulti: trifft der erste Schlag, gibt es kein Entkommen" }
+      { input: "Spezial in der Luft", name: "Schattensprung", note: "Teleport über den Gegner, Tritt von oben", boost: "mehr Schaden, schleudert hoch" }
+    ],
+    ultis: [
+      { input: "Ulti (volle Leiste)", name: "Nacht der tausend Klingen", note: "trifft der erste Schlag, gibt es kein Entkommen" }
     ]
   },
   flammen: {
@@ -368,16 +375,18 @@ export const MOVE_LIST: Record<Faction, { strings: MoveListEntry[]; specials: Mo
       { input: "← Spezial", name: "Sonnenpuls", note: "Feuerring rundum, wirft weg", boost: "größer, kurz unverwundbar" },
       { input: "↓ Spezial", name: "Glutsprung", note: "Teleport in der Stichflamme hinter den Gegner", boost: "länger unverwundbar, schleudert hoch" },
       { input: "↑ Spezial", name: "Flammenhaken", note: "steigt auf, holt Springer herunter", boost: "mehr Schaden, länger unverwundbar" },
-      { input: "Spezial in der Luft", name: "Sternschnuppe", note: "brennender Sturzflug schräg nach vorn, Überkopf", boost: "mehr Schaden, schleudert hoch" },
-      { input: "Super (volle Leiste)", name: "Umarmung der Hölle", note: "Ulti: trifft der erste Schlag, gibt es kein Entkommen" },
-      { input: "↑ Super (volle Leiste)", name: "Meteorschlag", note: "Überschlag als Feuerball, dann schlagen beide Fäuste auf; Überkopf" }
+      { input: "Spezial in der Luft", name: "Sternschnuppe", note: "brennender Sturzflug schräg nach vorn, Überkopf", boost: "mehr Schaden, schleudert hoch" }
+    ],
+    ultis: [
+      { input: "Ulti (volle Leiste)", name: "Umarmung der Hölle", note: "trifft der erste Schlag, gibt es kein Entkommen" },
+      { input: "↑ Ulti (volle Leiste)", name: "Meteorschlag", note: "stattdessen ein einzelner Schlag als Feuerball von oben, hält nicht fest; Überkopf" }
     ]
   }
 };
 
 // Keep descriptions and faction-specific specials shared between both layouts and renderers.
 function directionalList(faction: Faction, inputs: string[]) {
-  const { strings, specials } = MOVE_LIST[faction];
+  const { strings, specials, ultis } = MOVE_LIST[faction];
   const moves = strings.map((entry, i) => ({ ...entry, input: inputs[i] }));
   if (faction === "garde") moves.push({ ...moves[1], input: "A · →A · A" });
   moves.push(
@@ -386,7 +395,7 @@ function directionalList(faction: Faction, inputs: string[]) {
     { input: "A / ↓A", name: "In der Luft", note: "Schlag / Tritt, eine Luftaktion pro Sprung" }
   );
   if (faction !== "garde") moves.push({ input: faction === "schatten" ? "→A / ↘A" : "↘A", name: "Vorwärts", note: faction === "schatten" ? "Schlag / Tritt" : "hoher Tritt" });
-  return { strings: moves, specials };
+  return { strings: moves, specials, ultis };
 }
 /** Double taps of a direction (new layout), the same for all factions. */
 export const STEP_LIST: readonly MoveListEntry[] = [
@@ -396,7 +405,7 @@ export const STEP_LIST: readonly MoveListEntry[] = [
 /** What the meter pays for (boosting: new layout only) and the comeback, the same for all factions. */
 export const METER_LIST: readonly MoveListEntry[] = [
   { input: "Block halten + Spezial", name: "Verstärken", note: "jeder Spezialangriff wird stärker, kostet ein Drittel der Leiste" },
-  { input: "Super unter 30 % Energie", name: "Comeback", note: "einmal pro Kampf ohne volle Leiste" }
+  { input: "Ulti unter 30 % Energie", name: "Comeback", note: "einmal pro Kampf ohne volle Leiste" }
 ];
 
 export const V2_MOVE_LIST: typeof MOVE_LIST = {
@@ -1403,7 +1412,7 @@ export function setKombatValues(s: KombatState, id: string, values: { hp?: numbe
   if (values.hp !== undefined) me.hp = Math.max(1, Math.min(GK.hp, Math.round(values.hp)));
   if (values.meter !== undefined) me.meter = Math.max(0, Math.min(GK.meterMax, Math.round(values.meter)));
 }
-const QUEUE_NAMES: Record<Queued["k"], string> = { attack: "Angriff", jump: "Sprung", dash: "Doppeltipp", sp2: "Spezial", a: "Schlag", b: "Tritt", sp: "Spezial", su: "Super", th: "Wurf", bl: "Block" };
+const QUEUE_NAMES: Record<Queued["k"], string> = { attack: "Angriff", jump: "Sprung", dash: "Doppeltipp", sp2: "Spezial", a: "Schlag", b: "Tritt", sp: "Spezial", su: "Ulti", th: "Wurf", bl: "Block" };
 /** Overlay data at the view's time from the rules' own functions (body box, active hit circles). */
 export function kombatDebug(s: KombatState, viewer: string): CombatDebug {
   const g = s.game, now = s.time;
@@ -1418,7 +1427,7 @@ export function kombatDebug(s: KombatState, viewer: string): CombatDebug {
 
 // ---- module ----------------------------------------------------------------------------------
 
-export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Die Figur bestimmt die Fraktion: TheGoldenSchmidt und Wikinger Max kämpfen für die Goldene Garde (schwer, harte Treffer), Krösus, Lil Schmidt und MC Goldie für den Schattenklan (schnell, lange Kombos), The Hot Mili für die Flammenteufel (Feuer, Teleport, Giftwolke). Alle anderen Figuren wählen zu Beginn Garde oder Schattenklan. Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Mit dem Stick laufen und nach unten ducken. Zweimal kurz zum Gegner tippen ist ein Vorstoß, zweimal weg ein Ausweichschritt, der kurz unverwundbar macht. Zum Springen Sprung tippen. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Angriff (A) im Takt drücken für Kombos. ↑A ist der Aufwärtshaken, ↓A trifft tief, Schräg nach vorn unten + A startet mit einem Tritt. Pfeile gelten mit Blick nach rechts. Bei der klassischen Belegung im Profil sind Schlag und Tritt getrennt, hoch springt und ↓ Schlag ist der Aufwärtshaken. Spezial löst je nach Richtung einen von fünf Spezialangriffen aus, in der Luft einen sechsten. Treffer füllen die Leiste: voll gibt es mit Super die Ulti der Fraktion. Trifft ihr erster Schlag, kann sich der Gegner bis zum letzten nicht mehr befreien, die Rundenzeit steht so lange still; geblockt oder verfehlt verpufft sie. Mit ↑ springen Goldene Garde und Flammenteufel stattdessen als Meteor (Überkopf). Block halten und Spezial drücken verstärkt den Spezialangriff für ein Drittel der Leiste. Unter 30 % Energie geht das einmal pro Kampf ohne volle Leiste. Mit halber Leiste bricht Block während einer gegnerischen Kombo aus, nicht aber nach einem Treffer mit Super. Wurf packt Blockende aus der Nähe. Nach der entscheidenden Runde heißt es FINISH IT!: Mit einer der eingeblendeten Eingaben im richtigen Abstand gelingt die Fatality, die Goldene Garde hat zwei zur Wahl.";
+export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Die Figur bestimmt die Fraktion: TheGoldenSchmidt und Wikinger Max kämpfen für die Goldene Garde (schwer, harte Treffer), Krösus, Lil Schmidt und MC Goldie für den Schattenklan (schnell, lange Kombos), The Hot Mili für die Flammenteufel (Feuer, Teleport, Giftwolke). Alle anderen Figuren wählen zu Beginn Garde oder Schattenklan. Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Mit dem Stick laufen und nach unten ducken. Zweimal kurz zum Gegner tippen ist ein Vorstoß, zweimal weg ein Ausweichschritt, der kurz unverwundbar macht. Zum Springen Sprung tippen. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Angriff (A) im Takt drücken für Kombos. ↑A ist der Aufwärtshaken, ↓A trifft tief, Schräg nach vorn unten + A startet mit einem Tritt. Pfeile gelten mit Blick nach rechts. Bei der klassischen Belegung im Profil sind Schlag und Tritt getrennt, hoch springt und ↓ Schlag ist der Aufwärtshaken. Spezialangriffe gehen jederzeit: Spezial löst je nach Richtung einen von fünf aus, in der Luft einen sechsten. Block halten und Spezial drücken verstärkt ihn für ein Drittel der Leiste. Treffer füllen die Leiste. Die Ulti geht nur mit voller Leiste und lässt sich blocken. Trifft ihr erster Schlag, kann sich der Gegner bis zum letzten nicht mehr befreien, die Rundenzeit steht so lange still; geblockt oder verfehlt verpufft sie. Mit ↑ + Ulti springen Goldene Garde und Flammenteufel stattdessen als Meteor, ein einzelner Überkopfschlag. Unter 30 % Energie geht die Ulti einmal pro Kampf auch ohne volle Leiste. Mit halber Leiste bricht Block während einer gegnerischen Kombo aus, nicht aber nach einem Treffer der Ulti-Taste. Wurf packt Blockende aus der Nähe. Die Fatality beendet nur den gewonnenen Kampf. Nach der entscheidenden Runde heißt es FINISH IT!: Mit einer der eingeblendeten Eingaben im richtigen Abstand gelingt sie, die Goldene Garde hat zwei zur Wahl.";
 
 export const goldenKombat: MatchModule<KombatGame> = {
   id: "goldenkombat",
@@ -1426,7 +1435,7 @@ export const goldenKombat: MatchModule<KombatGame> = {
     name: "Golden Kombat", seconds: 360, players: [2], hz: 20,
     instruction: "Gewinne zwei Runden mit den Zügen deiner Fraktion. Kombos, Spezialangriffe und am Ende eine Fatality.",
     rules: GOLDEN_KOMBAT_RULES,
-    controls: "Stick laufen und ducken, doppelt tippen für Vorstoß und Ausweichschritt · Angriff, die Richtung wählt den Zug · Sprung · Block halten · Spezial mit Richtung · mit Block verstärkt · Wurf in Reichweite · Super bei voller Leiste.",
+    controls: "Stick laufen und ducken, doppelt tippen für Vorstoß und Ausweichschritt · Angriff, die Richtung wählt den Zug · Sprung · Block halten · Spezial mit Richtung · mit Block verstärkt · Wurf in Reichweite · Ulti bei voller Leiste.",
     look: { icon: "♛", action: "Kombos, Spezialangriffe, Fatality", hint: "Stick · Angriff · Sprung · Block · Spezial", goal: "Zwei Runden gewinnen" }
   },
   create(s) {

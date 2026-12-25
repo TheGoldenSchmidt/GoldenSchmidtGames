@@ -58,7 +58,7 @@ function training(faction: Faction) {
     const direction = dpadVector(x, y, 1);
     if (token === "→→" || token === "←←") send({ x, cn: input.cn + 1, n: GK_CMD.dash });
     else if (token.endsWith("A")) send({ ...direction, ca: input.ca + 1, hb: true });
-    else send({ ...direction, cn: input.cn + 1, n: token === "X" ? GK_CMD.throw : token.endsWith("Super") ? GK_CMD.super : token === "J" ? GK_CMD.jump : GK_CMD.specialV2 });
+    else send({ ...direction, cn: input.cn + 1, n: token === "X" ? GK_CMD.throw : token.endsWith("Ulti") ? GK_CMD.super : token === "J" ? GK_CMD.jump : GK_CMD.specialV2 });
   }
   return { state, game, fighter, send, press };
 }
@@ -128,7 +128,7 @@ const key = (slot: string, button: string) => (air(slot) ? "Luft/" : "Boden/") +
 const legacy: Record<Slot, string> = {
   S1: "F", T1: "T", FS: "→F", FT: "→T", BS: "←F", BT: "←T", DS: "↓F", DT: "↓T",
   JS: "Luft F", JT: "Luft T", Shot: "Spezial", Fwd: "→Spezial", Down: "↓Spezial", Back: "←Spezial", Up: "↑Spezial",
-  Air: "Luft Spezial", Throw: "Wurf", Super: "Super", UpSuper: "↑Super", Dash: "–", Evade: "–"
+  Air: "Luft Spezial", Throw: "Wurf", Super: "Ulti", UpSuper: "↑Ulti", Dash: "–", Evade: "–"
 };
 const visited = new Set<string>();
 for (const faction of FACTIONS) {
@@ -151,7 +151,7 @@ for (const faction of FACTIONS) {
   }
   same([...start.keys()], [
     ...arrows.flatMap(d => [`Boden/${d}A`, `Luft/${d}A`]),
-    ...cardinal.map(d => `Boden/${d}S`), "Luft/S", "Boden/X", "Boden/Super", "Boden/↑Super", "Boden/→→", "Boden/←←"
+    ...cardinal.map(d => `Boden/${d}S`), "Luft/S", "Boden/X", "Boden/Ulti", "Boden/↑Ulti", "Boden/→→", "Boden/←←"
   ], `${faction} Startbelegung`);
 
   const help = MOVE_LIST[faction];
@@ -185,7 +185,7 @@ for (const faction of FACTIONS) {
     }
     assert.equal(moves[acts.at(-1)!].name, name.replace(/ gemischt$/, ""), name);
   }
-  for (const item of [...help.strings, ...help.specials]) {
+  for (const item of [...help.strings, ...help.specials, ...help.ultis]) {
     const old = item.input.replace(" (volle Leiste)", "").replace(/^(.+) in der Luft$/, "Luft $1").replaceAll(" · ", " ")
       .replace(/([→←↓↑]) /g, "$1").replaceAll("Schlag", "F").replaceAll("Tritt", "T");
     assert.ok(original.has(old) || factionRoutes.some(row => row[0] === item.name && row[1] === old), item.name);
@@ -267,7 +267,7 @@ for (const [name, old, current] of commands) {
   for (const meter of [99, 100]) {
     const run = training("garde");
     run.fighter.meter = meter;
-    run.press("Super");
+    run.press("Ulti");
     assert.equal(run.fighter.act, meter === 100 ? "gSuper" : "");
     assert.equal(run.fighter.meter, meter === 100 ? 0 : meter);
   }

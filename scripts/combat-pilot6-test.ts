@@ -34,7 +34,7 @@ export const STEPS = { dashStep: ["gDash", "sDash"], backStep: ["gEvade", "sEvad
 /** Scene without a clip of its own → the special it shows with borrowed clips. */
 export const BORROWED = { goldCoin: "gTaler", goldShield: "gSchild", goldCrown: "gSturz", shadowBlade: "sKlinge", shadowSlide: "sRutsch", shadowStep: "sSchritt" } as const;
 /** The supers, by the rules like those, and the fatalities the games stage without rules: by their moments. */
-/** The former supers and the ultis that took their place in the games: both stay in the pilot until one is chosen; the Flammenteufel only ever had theirs. */
+/** The former supers and the ultis that took their place in the games: the pilot keeps both apart; the Flammenteufel only ever had theirs. */
 export const SUPERS = { goldFist: "gSuper", thousandShadows: "sSuper" } as const, ULTI_SCENES = { sunAnvil: "gUlti", thousandBlades: "sUlti", hellEmbrace: "fUlti" } as const, FINISHERS = ["statueFinish", "shadowMaw"] as const;
 /** The rules measure a figure of this height (m). */
 const GAME_HEIGHT = 1.7;
