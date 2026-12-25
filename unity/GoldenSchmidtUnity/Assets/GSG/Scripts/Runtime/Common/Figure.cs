@@ -43,6 +43,7 @@ namespace GSG
         /// <summary>The loaded model of an admin figure has replaced the stand-in: bones looked up before are gone.</summary>
         public event System.Action Changed;
         Renderer[] bodies;
+        Color outfit = Color.white;
         bool shown = true;
         string loop = "", shot = "";
         float shotUntil, squashT = 1f, leanX, leanZ;
@@ -97,6 +98,7 @@ namespace GSG
             animator = model.GetComponentInChildren<Animator>(true);
             legacy = animator ? null : model.GetComponentInChildren<Animation>(true);
             bodies = model.GetComponentsInChildren<Renderer>();
+            Tint();
             SetVisible(shown);
             var l = loop == "" ? "idle" : loop;
             loop = ""; shot = ""; shotUntil = 0f;
@@ -149,12 +151,17 @@ namespace GSG
             if (!animator && !legacy) animator = GetComponentInChildren<Animator>();
             if (!visual) visual = transform;
             bodies = GetComponentsInChildren<Renderer>();
-            foreach (var r in bodies)
-            {
-                foreach (var m in r.materials)
-                    if (m.HasProperty("_OutfitOn") && m.GetFloat("_OutfitOn") > 0.5f) m.SetColor("_OutfitColor", player);
-            }
+            outfit = player;
+            Tint();
             Loop("idle");
+        }
+
+        /// <summary>The player's colour on every part that takes it; a model loaded later needs it again.</summary>
+        void Tint()
+        {
+            foreach (var r in bodies)
+                foreach (var m in r.materials)
+                    if (m.HasProperty("_OutfitOn") && m.GetFloat("_OutfitOn") > 0.5f) m.SetColor("_OutfitColor", outfit);
         }
 
         public void Loop(string state, float fade = 0.15f, float speed = 1f)
