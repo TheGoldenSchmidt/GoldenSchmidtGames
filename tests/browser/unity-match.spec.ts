@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { matchStarted, onlineSession } from "./party-session";
 import { unityFightKey } from "./fight-keys";
-import type { MatchState } from "../../shared/matches/types";
+import { NEUTRAL_MATCH_INPUT, type MatchState } from "../../shared/matches/types";
 import type { FightGame } from "../../shared/matches/schulterkampf";
 import type { TankGame } from "../../shared/matches/tankTrouble";
+import type { ParcoursGame } from "../../shared/matches/parcours";
 
 /** Like people in the intro: wait until the Unity frame (loading since the intro) is up before "Ich bin bereit". */
 async function unityLoaded(page: import("@playwright/test").Page) {
@@ -374,22 +375,30 @@ for (const [miniId, name] of [["tuerenlotto", "Türenlotto"], ["standhaft", "Sta
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId });
-  let hopping: ReturnType<typeof setInterval> | undefined;
+  let walking: ReturnType<typeof setInterval> | undefined;
   try {
     await expect(page.getByRole("group", { name: "Variante" }).getByRole("button", { name: "Unity", exact: true })).toHaveAttribute("aria-pressed", "true");
     await unityLoaded(page);
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
     await matchStarted(page);
+    // The final is decided (and the room takes no more input) as soon as one racer is left. The second player
+    // therefore walks right at the start to the corner no bar reaches (its trapdoor opens only after 12 seconds),
+    // ducked to pass under the high bar resting in between.
+    let seq = 0;
+    const walk = async () => {
+      const { x, z } = ((await session.state()).partyGame!.mini!.match as MatchState<ParcoursGame>).game.racers[session.ids[1]];
+      const towards = (distance: number) => Math.max(-1, Math.min(1, distance / 2));
+      await session.control(session.ids[1], { ...NEUTRAL_MATCH_INPUT, x: towards(-5.3 - x), y: -towards(10.3 - z), hb: true }, ++seq);
+    };
+    // The room rejects input before the start signal: just try again.
+    walking = miniId === "standhaft" ? setInterval(() => void walk().catch(() => undefined), 200) : undefined;
     await expect(page.locator(".match-world")).toHaveAttribute("data-ready", "true", { timeout: 150000 });
     await expect(page.locator(".match-game")).toHaveClass(/is-unity-hud/, { timeout: 30000 });
     // The software-rendered test browser may stall while Unity loads the scene; the app's socket then reconnects.
     await expect(page.locator(".party-connection")).toHaveCount(0, { timeout: 30000 });
     // Unity counts 3-2-1 itself (the app's countdown is hidden): wait for the room's start signal.
     await expect.poll(async () => (await session.state()).partyGame!.mini!.match!.time, { timeout: 15000 }).toBeGreaterThan(300);
-    // In the final the second player keeps jumping over the bar, so the final is not decided while this device acts.
-    let seq = 0;
-    hopping = miniId === "standhaft" ? setInterval(() => { seq++; void session.control(session.ids[1], { x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false, ca: seq, cb: 0, cn: 0, n: 0 }, seq).catch(() => undefined); }, 350) : undefined;
     const own = async () => (await session.state()).partyGame!.mini!.match!.players.find(p => p.id === session.ids[0])!;
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", points: [number, number][]) =>
@@ -398,28 +407,30 @@ for (const [miniId, name] of [["tuerenlotto", "Türenlotto"], ["standhaft", "Sta
     const tapUntil = (point: [number, number], count: () => Promise<number>) => expect(async () => {
       const start = await count();
       await touch("touchStart", [point]); await page.waitForTimeout(80); await touch("touchEnd", []);
-      await expect.poll(count, { timeout: 1500 }).toBeGreaterThan(start);
+      await expect.poll(count, { timeout: 1500, intervals: [100] }).toBeGreaterThan(start);
     }).toPass({ timeout: 30000 });
-    // Buttons: dive and jump above, "Festhalten" and "Ducken" below.
+    // Buttons: dive and jump above, "Festhalten" and "Ducken" below. The order keeps the own racer on the final's
+    // platform: first what works on the spot while the bars rest, then the dive from the start place towards the
+    // middle, the stick last (held, it runs the racer into the bars, and a dive from there leads over the edge).
+    await expect(async () => {
+      await touch("touchStart", [[328, 790]]);
+      try { await expect.poll(async () => (await own()).input.hb, { timeout: 1500, intervals: [100] }).toBe(true); }
+      finally { await touch("touchEnd", []); }
+    }).toPass({ timeout: 30000 });
+    await expect.poll(async () => (await own()).input.hb, { timeout: 5000, intervals: [100] }).toBe(false);
     await tapUntil([328, 692], async () => (await own()).usedA);
+    await tapUntil([230, 692], async () => (await own()).usedB);
     // Stick up: along the course (−y in the room's field) in a run; in the final the camera starts behind the
     // racer facing the middle, so there only the length counts.
     await expect(async () => {
       await touch("touchStart", [[80, 740]]);
       for (const dy of [15, 30, 45, 60]) await touch("touchMove", [[80, 740 - dy]]);
       try {
-        await expect.poll(async () => { const input = (await own()).input; return miniId === "standhaft" ? -Math.hypot(input.x, input.y) : input.y; }, { timeout: 1500 }).toBeLessThan(-.4);
+        await expect.poll(async () => { const input = (await own()).input; return miniId === "standhaft" ? -Math.hypot(input.x, input.y) : input.y; }, { timeout: 1500, intervals: [100] }).toBeLessThan(-.4);
       } finally { await page.screenshot({ path: info.outputPath(`unity-${miniId}.png`) }); await touch("touchEnd", []); }
     }).toPass({ timeout: 30000 });
-    await tapUntil([230, 692], async () => (await own()).usedB);
-    await expect(async () => {
-      await touch("touchStart", [[328, 790]]);
-      try { await expect.poll(async () => (await own()).input.hb, { timeout: 1500 }).toBe(true); }
-      finally { await touch("touchEnd", []); }
-    }).toPass({ timeout: 30000 });
-    await expect.poll(async () => (await own()).input.hb, { timeout: 5000 }).toBe(false);
     expect(errors).toEqual([]);
-  } finally { clearInterval(hopping); session.close(); }
+  } finally { clearInterval(walking); session.close(); }
 });
 
 // The room starts only once Unity has loaded on every phone: the intro says for whom it waits.
