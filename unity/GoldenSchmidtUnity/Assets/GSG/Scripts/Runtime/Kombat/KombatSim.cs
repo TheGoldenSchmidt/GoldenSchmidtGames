@@ -37,6 +37,8 @@ namespace GSG.Kombat
         public double[] step, inv, rise;
         /// <summary>Air specials: dive speed along the facing and vertically; teleport above the opponent at <see cref="port"/> ms (-1: none).</summary>
         public double[] dive; public double port = -1;
+        /// <summary>Air special that strikes the ground: highest speed towards the opponent (m/s) and when it lands, from any height (ms).</summary>
+        public double[] slam;
         /// <summary>Dash: from this ms on any press or the held block ends the move early (-1: never).</summary>
         public double cancel = -1;
         public bool low, air, special;
@@ -62,7 +64,7 @@ namespace GSG.Kombat
         public double x, y, vx, vy; public int face;
         public bool ground, crouch, guard, airUsed;
         public double hp, meter, dealt; public int rounds; public bool fatality;
-        /// <summary>The super without a full meter was used in this fight.</summary>
+        /// <summary>The comeback has pushed the meter in this fight.</summary>
         public bool comeback;
         /// <summary>Combo scaling of the running ulti, fixed at its first blow.</summary>
         public double force = 1;
@@ -100,7 +102,7 @@ namespace GSG.Kombat
         public static bool IsStep(string act) => IsDash(act) || act == "gEvade" || act == "sEvade" || act == "fEvade";
         static bool IsDash(string act) => act == "gDash" || act == "sDash" || act == "fDash";
         public static bool IsUlti(string act) => act == "gUlti" || act == "sUlti" || act == "fUlti";
-        static bool IsSuper(string act) => IsUlti(act) || act == "gSuper" || act == "sSuper" || act == "fSuper" || act == "gMeteor" || act == "fMeteor";
+        static bool IsSuper(string act) => IsUlti(act) || act == "gSuper" || act == "sSuper" || act == "fSuper";
         /// <summary>Rising blows that end with the landing.</summary>
         public static bool IsRiser(string act) => act == "gSturz" || act == "fHaken";
         /// <summary>Teleports on the ground, behind the opponent.</summary>
@@ -117,9 +119,7 @@ namespace GSG.Kombat
         public static KombatMove DefOf(Kombatant me) => MoveOf(me.act, me.boost);
         /// <summary>Data of a projectile, in its boosted version if thrown so.</summary>
         public static KombatShotDef ShotOf(string kind, bool boost) => (boost ? BoostShots : Shots)[kind];
-        /// <summary>Low on energy, once per fight: the super works without a full meter.</summary>
-        public static bool ComebackReady(Kombatant me) => !me.comeback && me.hp > 0 && me.hp < ComebackHp;
-        public static bool SuperReady(Kombatant me) => me.meter >= MeterMax || ComebackReady(me);
+        public static bool SuperReady(Kombatant me) => me.meter >= MeterMax;
 
         // ---- state ---------------------------------------------------------------------------
 
@@ -450,7 +450,7 @@ namespace GSG.Kombat
             if (!me.ground)
             {
                 // Spezial in the air: one air action per jump, like a jump attack.
-                if ((q.k == "sp" || q.k == "sp2") && !me.airUsed) { me.airUsed = true; StartSpecial(me, SlotAct(me, "Air"), q.boost, now); }
+                if ((q.k == "sp" || q.k == "sp2") && !me.airUsed) { me.airUsed = true; StartSpecial(me, SlotAct(me, dir == 3 ? "AirDown" : "Air"), q.boost, now); }
                 return;
             }
             me.crouch = false;
@@ -458,11 +458,9 @@ namespace GSG.Kombat
             if (q.k == "su")
             {
                 if (!SuperReady(me)) return;
-                // A full meter pays first; the comeback stays for later.
-                bool comeback = me.meter < MeterMax;
-                if (comeback) me.comeback = true; else me.meter = 0;
-                StartAct(me, SlotAct(me, dir == 4 ? "UpSuper" : "Super"), now);
-                Emit("super", comeback ? "Comeback" : "", me.id);
+                me.meter = 0;
+                StartAct(me, SlotAct(me, "Super"), now);
+                Emit("super", "", me.id);
                 return;
             }
             // Spezial: the direction picks one of five; a projectile only while none of one's own flies.
@@ -620,6 +618,15 @@ namespace GSG.Kombat
                 me.fired = true;
                 me.vx = me.face * def.dive[0]; me.vy = def.dive[1];
             }
+            else if (def.slam != null)
+            {
+                me.fired = true;
+                // Down in front of the opponent, not past them.
+                double time = def.slam[1] / 1000, dx = opp.x - me.x;
+                if (Math.Abs(dx) > .05) me.face = Sign(dx);
+                me.vx = me.face * Math.Min(def.slam[0], Math.Max(0, Math.Abs(dx) - .8) / time);
+                me.vy = Gravity * time / 2 - me.y / time; me.ground = false;
+            }
             else if (def.port >= 0 && t >= def.port)
             {
                 me.fired = true;
@@ -639,6 +646,14 @@ namespace GSG.Kombat
                 me.x = x; me.y = 0; me.ground = true; me.vx = 0; me.face = Sign(opp.x - me.x);
                 Emit("teleport", "", me.id);
             }
+        }
+
+        /// <summary>Falling below <see cref="ComebackHp"/> pushes the meter, once per fight.</summary>
+        void Comeback(Kombatant me)
+        {
+            if (me.comeback || me.hp <= 0 || me.hp >= ComebackHp) return;
+            me.comeback = true; me.meter = Math.Min(MeterMax, me.meter + ComebackMeter);
+            Emit("comeback", "Comeback", me.id);
         }
 
         void Damage(Kombatant by, Kombatant o, double amount, double now, string act = null, bool paid = false)
@@ -1009,6 +1024,7 @@ namespace GSG.Kombat
                 // Hits of this sub-step: first all contacts, then all at once.
                 if (Fighting) { contacts.Clear(); CollectMelee(ids[0], ids[1], now); MoveShots(now, h); ResolveContacts(now); }
                 else shots = new List<KombatShot>();
+                if (phase == "fight") foreach (var me in ids) Comeback(me);
             }
         }
 
@@ -1135,7 +1151,8 @@ namespace GSG.Kombat
                 || shots.Any(shot => shot.owner == opp.id && Math.Abs(shot.x - me.x) < 4 && Sign(me.x - shot.x) == Sign(shot.vx));
             if (threat && dx < 3.2 + (shots.Count > 0 ? 2 : 0) && roll < .62)
             {
-                bool low = oppDef?.hits != null && oppDef.hits.Any(box => box.level == "low");
+                // The next blow decides: the Sichelmond comes high first, then low.
+                bool low = oppDef?.hits?.FirstOrDefault(box => oppT < box.to)?.level == "low";
                 return new KombatIntent { ha = true, y = low ? 1 : 0 };
             }
             // Now and then an evade step instead of the block.
@@ -1160,10 +1177,8 @@ namespace GSG.Kombat
             if (me.stun != "") return default;
             // Presses on the bot's own beat (every 150 ms), walking in between.
             bool beat = ((long)Math.Floor(time / 50) + Hash(id)) % 3 == 0, shooting = shots.Any(shot => shot.owner == id);
-            // Jump-in: the air special when above or close to the opponent.
-            if (!me.ground && !me.airUsed && dx < 2.4 && roll > .55) return new KombatIntent { command = CmdSpecial };
-            // Now and then the Garde and the Flammenteufel jump with their meteor, more often from a little further off.
-            if (SuperReady(me) && me.Faction != "schatten" && dx < 3.2 && beat && opp.ground && roll > (dx < 2.2 ? .82 : .55)) return new KombatIntent { command = CmdSuper, y = -1 };
+            // Jump-in: an air special when above or close to the opponent, now and then the slam.
+            if (!me.ground && !me.airUsed && dx < 2.4 && roll > .55) return new KombatIntent { command = CmdSpecial, y = roll > .78 ? 1 : 0 };
             if (SuperReady(me) && dx < 2.2 && beat) return new KombatIntent { command = CmdSuper };
             if (dx > 4.2)
             {

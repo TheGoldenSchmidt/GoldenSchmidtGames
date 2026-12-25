@@ -29,7 +29,9 @@ export async function checkKombatMotion() {
     if (act === "fatality" || isUlti(act as never)) continue;
     const steps = MOTIONS[act as keyof typeof MOTIONS]!;
     assert.ok(steps?.length, `${act}: ohne Bewegung`);
-    if (move.hits) assert.equal(steps.length, move.hits.length, `${act}: ein Clip je Treffer`);
+    // A slam is one movement, whatever breaks out of the ground after it: struck when it lands, already off the ground at its start.
+    if (move.slam) { assert.equal(steps.length, 1, `${act}: ein Clip`); assert.equal(steps[0].contact, move.slam[1], `${act}: schlägt mit der Landung ein`); assert.ok(steps[0].first > 0 && steps[0].first < steps[0].peak, `${act}: beginnt in der Luft`); }
+    else if (move.hits) assert.equal(steps.length, move.hits.length, `${act}: ein Clip je Treffer`);
     assert.equal(steps.at(-1)!.end, move.ms, `${act}: bis zum Ende`);
     for (const [i, s] of steps.entries()) {
       if (i) assert.equal(s.start, steps[i - 1].end, `${act}: Lücke vor Treffer ${i}`);

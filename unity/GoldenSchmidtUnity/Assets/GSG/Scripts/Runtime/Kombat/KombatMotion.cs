@@ -21,7 +21,7 @@ namespace GSG.Kombat
             ["sBS"] = new[] { "hook" }, ["sBT"] = new[] { "kickFront" }, ["sBT2"] = new[] { "roundhouseKick" },
             ["sDS"] = new[] { "uppercut" }, ["sDT"] = new[] { "kickLow" },
             ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "cross" },
-            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "cross" }, ["sUlti"] = new[] { "cross", "hook", "kickHigh", "airPunch", "roundhouseKick", "sunPulse", "hammerFist" }, ["sPort"] = new[] { "portKick" },
+            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "cross" }, ["sUlti"] = new[] { "cross", "hook", "kickHigh", "airPunch", "roundhouseKick", "sunPulse", "hammerFist" }, ["sPort"] = new[] { "portKick" }, ["sMond"] = new[] { "meteorHammer" },
             ["fS1"] = new[] { "punch" }, ["fS2"] = new[] { "cross" }, ["fS3"] = new[] { "uppercut" },
             ["fK2"] = new[] { "kickFront" }, ["fH3"] = new[] { "hook" }, ["fR4"] = new[] { "roundhouseKick" },
             ["fT1"] = new[] { "kickFront" }, ["fFS"] = new[] { "shoulder" }, ["fFS2"] = new[] { "hammerFist" }, ["fFT"] = new[] { "kickHigh" },
@@ -30,6 +30,9 @@ namespace GSG.Kombat
             ["fHaken"] = new[] { "uppercut" }, ["fDive"] = new[] { "goldDive" },
             ["fSuper"] = new[] { "cross" }, ["fUlti"] = new[] { "sunPulse", "cross", "hammerFist", "uppercut" }, ["fMeteor"] = new[] { "meteorHammer" }
         };
+
+        /// <summary>The feet of the Meteorhammer leave the ground at this time of its clip (ms).</summary>
+        public const float Leaps = 233;
 
         // Projectile specials with their own casting clip; the others throw (k_throw).
         static readonly Dictionary<string, string> Casts = new()
@@ -71,6 +74,13 @@ namespace GSG.Kombat
             {
                 if (act == "fatality") continue; // Driven by the faction finisher.
                 var hits = move.hits;
+                if (move.slam != null)
+                {
+                    // One movement for all its blows: the clip starts where its feet leave the ground and strikes with the landing.
+                    var fall = clips[Strikes[act][0]]; float off = Leaps / fall.ms;
+                    result[act] = new[] { new KombatMotion { State = fall.State, End = move.ms, Contact = move.slam[1], First = off, Entry = off, Peak = fall.peak, Last = 1, hitSuffix = ":0" } };
+                    continue;
+                }
                 var seq = result[act] = new KombatMotion[hits?.Length ?? 1];
                 for (int i = 0; i < seq.Length; i++)
                 {

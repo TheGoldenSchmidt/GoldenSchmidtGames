@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * Shared touch controls for all match games. Every control works with
@@ -141,12 +141,25 @@ function localPoint(element: HTMLElement, turn: number, clientX: number, clientY
 }
 
 /**
+ * Keeps a finger on the joystick or the direction keys away from the browser's own gestures. `touch-action` only stops
+ * scrolling: after a quick flick Chromium still lets the swipe run on and swallows the click of the next tap, so the
+ * menu would not open. React registers touch listeners as passive, hence by hand.
+ */
+function useOwnTouch(zone: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const element = zone.current, own = (event: TouchEvent) => { if (event.cancelable) event.preventDefault(); };
+    element?.addEventListener("touchstart", own, { passive: false });
+    return () => element?.removeEventListener("touchstart", own);
+  }, [zone]);
+}
+
+/**
  * Floating joystick of the fighting games: it appears where the thumb lands on the chosen side and
  * follows a thumb that slides further than its rim; at rest it sits near the edge. The inner
  * ring marks the neutral area of the attacks; `toVector` turns the thumb's travel into the input.
  */
 export function FloatStick({ onMove, disabled, toVector, neutral, label = "Joystick" }: { onMove: (x: number, y: number) => void; disabled?: boolean; toVector: (dx: number, dy: number, radius: number) => { x: number; y: number }; neutral: number; label?: string }) {
-  const zone = useRef<HTMLDivElement>(null), base = useRef<HTMLDivElement>(null);
+  const zone = useRef<HTMLDivElement>(null), base = useRef<HTMLDivElement>(null); useOwnTouch(zone);
   const pointer = useRef<number | undefined>(undefined), turn = useRef(0), origin = useRef({ x: 0, y: 0 });
   const [state, setState] = useState<{ at?: { x: number; y: number }; knob: { x: number; y: number } }>({ knob: { x: 0, y: 0 } });
   const radius = () => (base.current?.offsetWidth ?? 88) / 2;
@@ -185,7 +198,7 @@ const DIR_PARTS = [["up", 0, -1], ["right", 1, 0], ["down", 0, 1], ["left", -1, 
  * centre picks one of eight directions; diagonals by pressing between two arms, sliding changes them.
  */
 export function DirectionPad({ onMove, disabled, toVector, label = "Richtungstasten" }: { onMove: (x: number, y: number) => void; disabled?: boolean; toVector: (dx: number, dy: number, half: number) => { x: number; y: number }; label?: string }) {
-  const fingers = useRef(new Map<number, { x: number; y: number }>()), turn = useRef(0);
+  const zone = useRef<HTMLDivElement>(null), fingers = useRef(new Map<number, { x: number; y: number }>()), turn = useRef(0); useOwnTouch(zone);
   const [dir, setDir] = useState({ x: 0, y: 0 });
   // Each arm counts once. Opposite arms cancel their axis until one finger lifts.
   const combine = () => {
@@ -205,7 +218,7 @@ export function DirectionPad({ onMove, disabled, toVector, label = "Richtungstas
   const release = (event: React.PointerEvent) => {
     if (fingers.current.delete(event.pointerId)) combine();
   };
-  return <div className={`fight-dpad ${disabled ? "is-disabled" : ""}`} role="group" aria-label={label}
+  return <div ref={zone} className={`fight-dpad ${disabled ? "is-disabled" : ""}`} role="group" aria-label={label}
     onPointerDown={event => {
       if (disabled) return;
       fingers.current.set(event.pointerId, { x: 0, y: 0 });

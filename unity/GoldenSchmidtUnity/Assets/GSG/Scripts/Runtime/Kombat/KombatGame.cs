@@ -266,7 +266,14 @@ namespace GSG.Kombat
                     if (a < 0) break;
                     Fx.Glow(Center(a), FactionGlow(a), 24);
                     Sfx.Play("sting", 0.7f, 1.3f);
-                    if (text != "") Callout(text + "!", "", Ember, 1.1f);
+                    break;
+                case "comeback":
+                    // Low on energy: the meter rises by a third, which its bar shows.
+                    if (a < 0) break;
+                    Fx.Glow(Center(a), Ember, 20);
+                    Sfx.Play("sting", mine ? 0.7f : 0.45f, 1.6f);
+                    Callout(text + "!", "", Ember, 0.9f, small: true);
+                    plates[a].pushed = Time.unscaledTime;
                     break;
                 case "ulti":
                     // The first blow landed: from here the scene runs to its end.

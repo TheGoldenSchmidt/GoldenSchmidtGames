@@ -43,7 +43,8 @@ static class MotionTests
         foreach (var (act, seq) in all)
         {
             var def = KombatSim.Moves[act];
-            Check(seq.Length == (def.hits?.Length ?? 1) && seq.Last().End == def.ms, act);
+            // A slam is one movement for all its blows.
+            Check(seq.Length == (def.slam != null ? 1 : def.hits?.Length ?? 1) && seq.Last().End == def.ms, act);
             for (int i = 0; i < seq.Length; i++)
             {
                 var m = seq[i];
@@ -78,9 +79,13 @@ static class MotionTests
                 chains++;
             }
         }
-        // One slam: up with the jump of the rules, down on the ground when its window opens.
-        var slam = all["gMeteor"].Single(); var blow = KombatSim.Moves["gMeteor"].hits[0];
-        Check(slam.State == "k_meteorHammer" && slam.Peak == clips["meteorHammer"].peak && slam.Contact >= blow.from && slam.Contact < blow.to, "Meteorhammer");
+        // The slams start in the air and strike when the rules let them land.
+        foreach (var act in new[] { "gMeteor", "sMond", "fMeteor" })
+        {
+            var slam = all[act].Single(); var blow = KombatSim.Moves[act].hits[0];
+            Check(slam.State == "k_meteorHammer" && slam.Peak == clips["meteorHammer"].peak && slam.Contact >= blow.from && slam.Contact < blow.to
+                && slam.First > .1f && slam.First < slam.Peak && slam.Phase(0, false, false) == slam.First && Math.Abs(slam.Phase(slam.Contact, false, false) - slam.Peak) < 1e-5f, act + " schlägt mit der Landung ein");
+        }
         // Both clips of the scene run on one clock and end before the result is shown.
         var (strike, victim) = (clips["nailStrike"], clips["nailVictim"]);
         Check(strike.ms == victim.ms && strike.blows.Length == 4 && strike.blows.SequenceEqual(strike.blows.OrderBy(t => t)) && strike.blows[3] < strike.caught && strike.caught < strike.ms

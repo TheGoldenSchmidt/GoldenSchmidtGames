@@ -515,7 +515,7 @@ namespace GSG.ConsoleEdition
                 }
                 if ((poses || nails) && sim.phase == "finish" && sim.phaseAt >= 0)
                     yield return Finish(attacker, pad, prefix, nails ? 1 : 0);
-                if (hammer && sim.time - sim.players[attacker].actAt >= 900)
+                if (hammer && sim.time - sim.players[attacker].actAt >= 600)
                 {
                     Capture(prefix + "-Meteorhammer");
                     meteor = true;
@@ -524,8 +524,11 @@ namespace GSG.ConsoleEdition
                 {
                     var dx = sim.players[1-attacker].x - sim.players[attacker].x;
                     if (System.Math.Abs(dx) > .9) state.leftStick = new Vector2(Mathf.Sign((float)dx), 0);
-                    if (i % 2 == 0 && !meteor && sim.players[attacker].meter >= Kombat.KombatSim.MeterMax)
-                        state = new GamepadState { leftStick = Vector2.up, rightTrigger = 1f };
+                    // Meteorhammer: jump, then down and Spezial in the air.
+                    bool jumps = hit && !meteor && sim.players[attacker].Faction == "garde" && System.Math.Abs(dx) < 2.6;
+                    if (jumps && !sim.players[attacker].ground)
+                        state = i % 2 == 0 ? new GamepadState { leftStick = Vector2.down }.WithButton(North) : new GamepadState { leftStick = Vector2.down };
+                    else if (jumps && i % 16 == 0) state = new GamepadState().WithButton(South);
                     else if (i % 2 == 0) state = state.WithButton(i % 12 == 0 ? North : West);
                 }
                 InputSystem.QueueStateEvent(pad, state);

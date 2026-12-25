@@ -44,6 +44,7 @@ namespace GSG.Kombat
         public const double BoostCost = 33;
         public const double BoostGrace = 200;
         public const double ComebackHp = 30;
+        public const double ComebackMeter = 33;
         public const double DownMs = 650;
         public const double GetupMs = 320;
         public const double LandMs = 80;
@@ -90,21 +91,21 @@ namespace GSG.Kombat
         };
         public static readonly Dictionary<string, (string input, string name, string note)[]> Specials = new Dictionary<string, (string input, string name, string note)[]>
         {
-            ["garde"] = new[] { ("Spezial", "Goldtaler", "Münzwurf"), ("vor Spezial", "Goldbann", "langsame Münze, hält fest für eine Kombo"), ("zurück Spezial", "Goldschild", "fängt einen Treffer und kontert"), ("runter Spezial", "Kronensturz", "steigender Haken, kurz unverwundbar"), ("hoch Spezial", "Goldstatue", "Wächter fängt ein Geschoss oder hält fest"), ("Spezial in der Luft", "Goldsturz", "Sturzflug schräg nach vorn, Überkopf") },
-            ["schatten"] = new[] { ("Spezial", "Schattenklinge", "schnelle Wurfklinge"), ("vor Spezial", "Schattenkette", "Sichelkette zieht heran, Kombo folgt"), ("zurück Spezial", "Sichelrutsch", "tiefer Rutschtritt"), ("runter Spezial", "Schattenschritt", "Teleport hinter den Gegner"), ("hoch Spezial", "Schattenfontäne", "Säule unter dem Gegner, schleudert hoch"), ("Spezial in der Luft", "Schattensprung", "Teleport über den Gegner, Tritt von oben") },
-            ["flammen"] = new[] { ("Spezial", "Feuerball", "fliegt durch die ganze Arena"), ("vor Spezial", "Giftwolke", "langsam und kurz; wirft um und benebelt"), ("zurück Spezial", "Sonnenpuls", "Feuerring rundum, wirft weg"), ("runter Spezial", "Glutsprung", "Teleport in der Stichflamme hinter den Gegner"), ("hoch Spezial", "Flammenhaken", "steigt auf, holt Springer herunter"), ("Spezial in der Luft", "Sternschnuppe", "brennender Sturzflug schräg nach vorn, Überkopf") }
+            ["garde"] = new[] { ("Spezial", "Goldtaler", "Münzwurf"), ("vor Spezial", "Goldbann", "langsame Münze, hält fest für eine Kombo"), ("zurück Spezial", "Goldschild", "fängt einen Treffer und kontert"), ("runter Spezial", "Kronensturz", "steigender Haken, kurz unverwundbar"), ("hoch Spezial", "Goldstatue", "Wächter fängt ein Geschoss oder hält fest"), ("Spezial in der Luft", "Goldsturz", "Sturzflug schräg nach vorn, Überkopf"), ("runter Spezial in der Luft", "Meteorhammer", "langsam, schwerer Schlag von oben, Überkopf") },
+            ["schatten"] = new[] { ("Spezial", "Schattenklinge", "schnelle Wurfklinge"), ("vor Spezial", "Schattenkette", "Sichelkette zieht heran, Kombo folgt"), ("zurück Spezial", "Sichelrutsch", "tiefer Rutschtritt"), ("runter Spezial", "Schattenschritt", "Teleport hinter den Gegner"), ("hoch Spezial", "Schattenfontäne", "Säule unter dem Gegner, schleudert hoch"), ("Spezial in der Luft", "Schattensprung", "Teleport über den Gegner, Tritt von oben"), ("runter Spezial in der Luft", "Sichelmond", "erst Überkopf, dann tiefe Klingen zu beiden Seiten") },
+            ["flammen"] = new[] { ("Spezial", "Feuerball", "fliegt durch die ganze Arena"), ("vor Spezial", "Giftwolke", "langsam und kurz; wirft um und benebelt"), ("zurück Spezial", "Sonnenpuls", "Feuerring rundum, wirft weg"), ("runter Spezial", "Glutsprung", "Teleport in der Stichflamme hinter den Gegner"), ("hoch Spezial", "Flammenhaken", "steigt auf, holt Springer herunter"), ("Spezial in der Luft", "Sternschnuppe", "brennender Sturzflug schräg nach vorn, Überkopf"), ("runter Spezial in der Luft", "Meteorschlag", "langsam, schwerer Schlag als Feuerball, Überkopf") }
         };
-        /// <summary>What takes a full meter: the ulti, then the blow with ↑ (not every faction has it).</summary>
+        /// <summary>What takes a full meter: one ulti per faction, whatever the direction.</summary>
         public static readonly Dictionary<string, (string input, string name, string note)[]> Ultis = new Dictionary<string, (string input, string name, string note)[]>
         {
-            ["garde"] = new[] { ("Ulti (volle Leiste)", "Amboss der Sonne", "trifft der erste Schlag, gibt es kein Entkommen"), ("hoch Ulti (volle Leiste)", "Meteorhammer", "stattdessen ein einzelner Schlag von oben, hält nicht fest; Überkopf") },
+            ["garde"] = new[] { ("Ulti (volle Leiste)", "Amboss der Sonne", "trifft der erste Schlag, gibt es kein Entkommen") },
             ["schatten"] = new[] { ("Ulti (volle Leiste)", "Nacht der tausend Klingen", "trifft der erste Schlag, gibt es kein Entkommen") },
-            ["flammen"] = new[] { ("Ulti (volle Leiste)", "Umarmung der Hölle", "trifft der erste Schlag, gibt es kein Entkommen"), ("hoch Ulti (volle Leiste)", "Meteorschlag", "stattdessen ein einzelner Schlag als Feuerball von oben, hält nicht fest; Überkopf") }
+            ["flammen"] = new[] { ("Ulti (volle Leiste)", "Umarmung der Hölle", "trifft der erste Schlag, gibt es kein Entkommen") }
         };
         /// <summary>Double taps of a direction (STEP_LIST), the same for all factions.</summary>
         public static readonly (string input, string name, string note)[] Steps = { ("vor vor", "Vorstoß", "zweimal tippen, danach sofort Angriff, Wurf oder Block"), ("zurück zurück", "Ausweichschritt", "zweimal tippen, kurz unverwundbar") };
-        /// <summary>What the meter pays for and the comeback (METER_LIST), the same for all factions.</summary>
-        public static readonly (string input, string name, string note)[] MeterUses = { ("Block halten + Spezial", "Verstärken", "jeder Spezialangriff wird stärker, kostet ein Drittel der Leiste"), ("Ulti unter 30 % Energie", "Comeback", "einmal pro Kampf ohne volle Leiste") };
+        /// <summary>What the meter pays for and what the comeback adds to it (METER_LIST), the same for all factions.</summary>
+        public static readonly (string input, string name, string note)[] MeterUses = { ("Block halten + Spezial", "Verstärken", "jeder Spezialangriff wird stärker, kostet ein Drittel der Leiste"), ("unter 30 % Energie", "Comeback", "einmal pro Kampf steigt die Leiste von selbst um ein Drittel") };
         /// <summary>What the block adds to each special, by its name (`boost` in the move list).</summary>
         public static readonly Dictionary<string, string> BoostNotes = new Dictionary<string, string>
         {
@@ -114,18 +115,21 @@ namespace GSG.Kombat
             ["Kronensturz"] = "mehr Schaden, länger unverwundbar",
             ["Goldstatue"] = "steht länger, übersteht Geschosse",
             ["Goldsturz"] = "mehr Schaden, schleudert hoch",
+            ["Meteorhammer"] = "größer, mehr Schaden, kurz unverwundbar",
             ["Schattenklinge"] = "mehr Schaden, räumt Geschosse weg",
             ["Schattenkette"] = "mehr Reichweite, hält länger fest",
             ["Sichelrutsch"] = "mehr Schaden, schleudert hoch",
             ["Schattenschritt"] = "länger unverwundbar, schleudert hoch",
             ["Schattenfontäne"] = "breiter, bricht früher aus",
             ["Schattensprung"] = "mehr Schaden, schleudert hoch",
+            ["Sichelmond"] = "Klingen reichen weiter, schleudern hoch",
             ["Feuerball"] = "mehr Schaden, räumt Geschosse weg",
             ["Giftwolke"] = "größer und schneller, benebelt länger",
             ["Sonnenpuls"] = "größer, kurz unverwundbar",
             ["Glutsprung"] = "länger unverwundbar, schleudert hoch",
             ["Flammenhaken"] = "mehr Schaden, länger unverwundbar",
-            ["Sternschnuppe"] = "mehr Schaden, schleudert hoch"
+            ["Sternschnuppe"] = "mehr Schaden, schleudert hoch",
+            ["Meteorschlag"] = "größer, mehr Schaden, kurz unverwundbar"
         };
         public static readonly string[] AttackSlots = { "S1", "FS", "BS", "DT", "DS", "FT", "BT", "T1", "DT" };
         public static readonly string[] AirSlots = { "JS", "JS", "JS", "JT", "JS", "JS", "JS", "JT", "JT" };
@@ -185,7 +189,7 @@ namespace GSG.Kombat
             ["gKonter"] = new KombatMove { ms = 560, special = true, inv = new double[] { 0, 560 } },
             ["gSuper"] = new KombatMove { ms = 900, special = true, inv = new double[] { 0, 220 }, step = new double[] { 0, 260, 9 }, hits = new[] { new KombatHit { from = 150, to = 300, x = 0.85, y = 1.2, r = 0.6, dmg = 8, level = "mid", stun = 700, block = 420, push = 0, chip = 0.25, seize = true } } },
             ["gUlti"] = new KombatMove { ms = 3900, special = true, ulti = true, inv = new double[] { 0, 3900 }, hits = new[] { new KombatHit { from = 860, to = 920, x = 1.15, y = 1.2, r = 0.4, dmg = 4, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 1500, to = 1560, x = 1.15, y = 1.2, r = 0.4, dmg = 5, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 2060, to = 2120, x = 1.15, y = 1.2, r = 0.4, dmg = 5, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 3200, to = 3260, x = 1.15, y = 1.2, r = 0.4, dmg = 12, level = "mid", stun = 0, block = 0, push = 0, launch = new double[] { 7, 9 } } } },
-            ["gMeteor"] = new KombatMove { ms = 1400, special = true, inv = new double[] { 0, 420 }, step = new double[] { 170, 260, 3.2 }, rise = new double[] { 230, 8.5 }, hits = new[] { new KombatHit { from = 720, to = 800, x = 0.55, y = 0.35, r = 1.05, dmg = 28, level = "over", stun = 0, block = 420, push = 8, launch = new double[] { 5, 10 }, chip = 0.25 } } },
+            ["gMeteor"] = new KombatMove { ms = 1170, special = true, slam = new double[] { 3.2, 500 }, hits = new[] { new KombatHit { from = 490, to = 570, x = 0.55, y = 0.35, r = 0.9, dmg = 13, level = "over", stun = 0, block = 320, push = 6, launch = new double[] { 4, 8.5 }, chip = 0.2 } } },
             ["sS1"] = new KombatMove { ms = 260, hits = new[] { new KombatHit { from = 70, to = 130, x = 0.7, y = 1.5, r = 0.34, dmg = 3, level = "high", stun = 280, block = 180, push = 2 } }, nextA = "sS2", nextB = "sK2", nextFrom = 100 },
             ["sS2"] = new KombatMove { ms = 280, hits = new[] { new KombatHit { from = 80, to = 140, x = 0.72, y = 1.45, r = 0.36, dmg = 4, level = "high", stun = 300, block = 190, push = 2.2 } }, nextA = "sS3", nextFrom = 110 },
             ["sS3"] = new KombatMove { ms = 520, step = new double[] { 40, 200, 3 }, hits = new[] { new KombatHit { from = 150, to = 220, x = 0.9, y = 1.25, r = 0.45, dmg = 8, level = "mid", stun = 520, block = 250, push = 7 } }, name = "Rauchstoß" },
@@ -209,6 +213,7 @@ namespace GSG.Kombat
             ["sFontaene"] = new KombatMove { ms = 820, special = true, shotKind = "fontaene", shotAt = 260 },
             ["sPort"] = new KombatMove { ms = 1000, air = true, special = true, inv = new double[] { 0, 160 }, port = 150, hits = new[] { new KombatHit { from = 170, to = 1000, x = 0.3, y = 0.15, r = 0.6, dmg = 10, level = "over", stun = 480, block = 260, push = 3, chip = 0.2 } } },
             ["sRutsch"] = new KombatMove { ms = 680, low = true, special = true, step = new double[] { 80, 430, 8 }, hits = new[] { new KombatHit { from = 100, to = 420, x = 0.7, y = 0.3, r = 0.45, dmg = 8, level = "low", stun = 0, block = 280, push = 0, launch = new double[] { 2, 5 }, chip = 0.2 } } },
+            ["sMond"] = new KombatMove { ms = 1040, special = true, slam = new double[] { 2.4, 400 }, hits = new[] { new KombatHit { from = 390, to = 460, x = 0.4, y = 0.6, r = 0.7, dmg = 7, level = "over", stun = 440, block = 250, push = 1, chip = 0.2 }, new KombatHit { from = 560, to = 700, x = 1.25, y = 0.22, r = 0.6, dmg = 5, level = "low", stun = 0, block = 240, push = 0, launch = new double[] { 1.6, 6.5 }, chip = 0.2 }, new KombatHit { from = 560, to = 700, x = -1.25, y = 0.22, r = 0.6, dmg = 5, level = "low", stun = 0, block = 240, push = 0, launch = new double[] { 1.6, 6.5 }, chip = 0.2 } } },
             ["sSuper"] = new KombatMove { ms = 880, special = true, inv = new double[] { 0, 240 }, step = new double[] { 0, 240, 10 }, hits = new[] { new KombatHit { from = 150, to = 280, x = 0.85, y = 1.2, r = 0.6, dmg = 6, level = "mid", stun = 700, block = 420, push = 0, chip = 0.25, seize = true } } },
             ["sUlti"] = new KombatMove { ms = 3700, special = true, ulti = true, inv = new double[] { 0, 3700 }, hits = new[] { new KombatHit { from = 620, to = 680, x = 1.15, y = 1.2, r = 0.4, dmg = 2, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 860, to = 920, x = 1.15, y = 1.2, r = 0.4, dmg = 2, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 1060, to = 1120, x = 1.15, y = 1.2, r = 0.4, dmg = 2, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 1220, to = 1280, x = 1.15, y = 1.2, r = 0.4, dmg = 2, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 1360, to = 1420, x = 1.15, y = 1.2, r = 0.4, dmg = 2, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 2060, to = 2120, x = 1.15, y = 1.2, r = 0.4, dmg = 4, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 3040, to = 3100, x = 1.15, y = 1.2, r = 0.4, dmg = 8, level = "mid", stun = 0, block = 0, push = 0, launch = new double[] { 6, 9 } } } },
             ["fS1"] = new KombatMove { ms = 280, hits = new[] { new KombatHit { from = 80, to = 140, x = 0.71, y = 1.48, r = 0.35, dmg = 4, level = "high", stun = 290, block = 190, push = 2.1 } }, nextA = "fS2", nextB = "fK2", nextFrom = 105 },
@@ -236,7 +241,7 @@ namespace GSG.Kombat
             ["fDive"] = new KombatMove { ms = 900, air = true, special = true, dive = new double[] { 6.6, -8.6 }, hits = new[] { new KombatHit { from = 60, to = 900, x = 0.55, y = 0.45, r = 0.5, dmg = 9, level = "over", stun = 460, block = 260, push = 3, chip = 0.2 } } },
             ["fSuper"] = new KombatMove { ms = 890, special = true, inv = new double[] { 0, 230 }, step = new double[] { 0, 250, 9.5 }, hits = new[] { new KombatHit { from = 150, to = 280, x = 0.85, y = 1.2, r = 0.6, dmg = 7, level = "mid", stun = 700, block = 420, push = 0, chip = 0.25, seize = true } } },
             ["fUlti"] = new KombatMove { ms = 4000, special = true, ulti = true, inv = new double[] { 0, 4000 }, hits = new[] { new KombatHit { from = 1040, to = 1100, x = 1.15, y = 1.2, r = 0.4, dmg = 6, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 1480, to = 1540, x = 1.15, y = 1.2, r = 0.4, dmg = 5, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 2120, to = 2180, x = 1.15, y = 1.2, r = 0.4, dmg = 6, level = "mid", stun = 0, block = 0, push = 0 }, new KombatHit { from = 3320, to = 3380, x = 1.15, y = 1.2, r = 0.4, dmg = 12, level = "mid", stun = 0, block = 0, push = 0, launch = new double[] { 4.5, 12.5 } } } },
-            ["fMeteor"] = new KombatMove { ms = 1400, special = true, inv = new double[] { 0, 400 }, step = new double[] { 170, 260, 3.4 }, rise = new double[] { 230, 8.5 }, hits = new[] { new KombatHit { from = 720, to = 800, x = 0.55, y = 0.35, r = 1.1, dmg = 27, level = "over", stun = 0, block = 420, push = 8, launch = new double[] { 5, 10 }, chip = 0.25 } } },
+            ["fMeteor"] = new KombatMove { ms = 1170, special = true, slam = new double[] { 3.4, 500 }, hits = new[] { new KombatHit { from = 490, to = 570, x = 0.55, y = 0.35, r = 0.95, dmg = 12, level = "over", stun = 0, block = 320, push = 6, launch = new double[] { 4, 8.5 }, chip = 0.2 } } },
             ["gDash"] = new KombatMove { ms = 320, step = new double[] { 0, 140, 7 }, cancel = 150 },
             ["sDash"] = new KombatMove { ms = 280, step = new double[] { 0, 120, 8 }, cancel = 120 },
             ["fDash"] = new KombatMove { ms = 300, step = new double[] { 0, 130, 7.5 }, cancel = 135 },
@@ -254,13 +259,16 @@ namespace GSG.Kombat
             ["gSturz"] = new KombatMove { ms = 860, special = true, inv = new double[] { 0, 300 }, step = new double[] { 0, 220, 2 }, rise = new double[] { 110, 10 }, hits = new[] { new KombatHit { from = 110, to = 380, x = 0.6, y = 1.8, r = 0.65, dmg = 17, level = "mid", stun = 0, block = 300, push = 0, launch = new double[] { 2, 15.5 }, chip = 0.2 } } },
             ["gSchild"] = new KombatMove { ms = 760, special = true },
             ["gDive"] = new KombatMove { ms = 900, air = true, special = true, dive = new double[] { 6, -9 }, hits = new[] { new KombatHit { from = 60, to = 900, x = 0.55, y = 0.45, r = 0.55, dmg = 13, level = "over", stun = 0, block = 300, push = 3, launch = new double[] { 3, 9 }, chip = 0.2 } } },
+            ["gMeteor"] = new KombatMove { ms = 1170, special = true, inv = new double[] { 0, 260 }, slam = new double[] { 3.2, 500 }, hits = new[] { new KombatHit { from = 490, to = 570, x = 0.55, y = 0.35, r = 1.1, dmg = 18, level = "over", stun = 0, block = 360, push = 7, launch = new double[] { 4.5, 10.5 }, chip = 0.2 } } },
             ["sSchritt"] = new KombatMove { ms = 820, special = true, inv = new double[] { 0, 440 }, hits = new[] { new KombatHit { from = 380, to = 460, x = 0.85, y = 1.25, r = 0.52, dmg = 13, level = "mid", stun = 0, block = 300, push = 6, launch = new double[] { 3.5, 9.5 }, chip = 0.2 } } },
             ["sPort"] = new KombatMove { ms = 1000, air = true, special = true, inv = new double[] { 0, 160 }, port = 150, hits = new[] { new KombatHit { from = 170, to = 1000, x = 0.3, y = 0.15, r = 0.65, dmg = 14, level = "over", stun = 0, block = 300, push = 3, launch = new double[] { 2, 9 }, chip = 0.2 } } },
+            ["sMond"] = new KombatMove { ms = 1040, special = true, inv = new double[] { 0, 220 }, slam = new double[] { 2.4, 400 }, hits = new[] { new KombatHit { from = 390, to = 460, x = 0.4, y = 0.6, r = 0.75, dmg = 9, level = "over", stun = 460, block = 280, push = 1, chip = 0.2 }, new KombatHit { from = 560, to = 700, x = 1.45, y = 0.25, r = 0.8, dmg = 8, level = "low", stun = 0, block = 270, push = 0, launch = new double[] { 1.8, 9.5 }, chip = 0.2 }, new KombatHit { from = 560, to = 700, x = -1.45, y = 0.25, r = 0.8, dmg = 8, level = "low", stun = 0, block = 270, push = 0, launch = new double[] { 1.8, 9.5 }, chip = 0.2 } } },
             ["sRutsch"] = new KombatMove { ms = 680, low = true, special = true, step = new double[] { 80, 430, 8 }, hits = new[] { new KombatHit { from = 100, to = 420, x = 0.7, y = 0.3, r = 0.5, dmg = 12, level = "low", stun = 0, block = 300, push = 0, launch = new double[] { 2, 10 }, chip = 0.2 } } },
             ["fPuls"] = new KombatMove { ms = 780, special = true, inv = new double[] { 0, 300 }, hits = new[] { new KombatHit { from = 300, to = 420, x = 0, y = 1, r = 1.65, dmg = 13, level = "mid", stun = 0, block = 300, push = 0, launch = new double[] { 6.5, 7 }, chip = 0.2 } } },
             ["fSprung"] = new KombatMove { ms = 840, special = true, inv = new double[] { 0, 430 }, hits = new[] { new KombatHit { from = 390, to = 470, x = 0.8, y = 1.3, r = 0.52, dmg = 13, level = "mid", stun = 0, block = 300, push = 6, launch = new double[] { 3.5, 9.5 }, chip = 0.2 } } },
             ["fHaken"] = new KombatMove { ms = 840, special = true, inv = new double[] { 0, 290 }, step = new double[] { 0, 200, 2 }, rise = new double[] { 110, 10 }, hits = new[] { new KombatHit { from = 110, to = 370, x = 0.58, y = 1.8, r = 0.63, dmg = 16, level = "mid", stun = 0, block = 300, push = 0, launch = new double[] { 2, 15 }, chip = 0.2 } } },
-            ["fDive"] = new KombatMove { ms = 900, air = true, special = true, dive = new double[] { 6.6, -8.6 }, hits = new[] { new KombatHit { from = 60, to = 900, x = 0.55, y = 0.45, r = 0.55, dmg = 13, level = "over", stun = 0, block = 300, push = 3, launch = new double[] { 3, 9 }, chip = 0.2 } } }
+            ["fDive"] = new KombatMove { ms = 900, air = true, special = true, dive = new double[] { 6.6, -8.6 }, hits = new[] { new KombatHit { from = 60, to = 900, x = 0.55, y = 0.45, r = 0.55, dmg = 13, level = "over", stun = 0, block = 300, push = 3, launch = new double[] { 3, 9 }, chip = 0.2 } } },
+            ["fMeteor"] = new KombatMove { ms = 1170, special = true, inv = new double[] { 0, 260 }, slam = new double[] { 3.4, 500 }, hits = new[] { new KombatHit { from = 490, to = 570, x = 0.55, y = 0.35, r = 1.15, dmg = 17, level = "over", stun = 0, block = 360, push = 7, launch = new double[] { 4.5, 10.5 }, chip = 0.2 } } }
         };
 
         public static readonly Dictionary<string, KombatShotDef> Shots = new Dictionary<string, KombatShotDef>
@@ -290,9 +298,9 @@ namespace GSG.Kombat
         /// <summary>Move of each input slot per faction (ACT).</summary>
         public static readonly Dictionary<string, Dictionary<string, string>> ActBySlot = new Dictionary<string, Dictionary<string, string>>
         {
-            ["garde"] = new Dictionary<string, string> { ["S1"] = "gS1", ["T1"] = "gT1", ["FS"] = "gFS", ["FT"] = "gFT", ["BS"] = "gBS", ["BT"] = "gBT", ["DS"] = "gDS", ["DT"] = "gDT", ["JS"] = "gJS", ["JT"] = "gJT", ["Throw"] = "gThrow", ["Shot"] = "gTaler", ["Fwd"] = "gBann", ["Down"] = "gSturz", ["Back"] = "gSchild", ["Up"] = "gStatue", ["Air"] = "gDive", ["Super"] = "gSuper", ["UpSuper"] = "gMeteor", ["Dash"] = "gDash", ["Evade"] = "gEvade" },
-            ["schatten"] = new Dictionary<string, string> { ["S1"] = "sS1", ["T1"] = "sT1", ["FS"] = "sFS", ["FT"] = "sFT", ["BS"] = "sBS", ["BT"] = "sBT", ["DS"] = "sDS", ["DT"] = "sDT", ["JS"] = "sJS", ["JT"] = "sJT", ["Throw"] = "sThrow", ["Shot"] = "sKlinge", ["Fwd"] = "sKette", ["Down"] = "sSchritt", ["Back"] = "sRutsch", ["Up"] = "sFontaene", ["Air"] = "sPort", ["Super"] = "sSuper", ["UpSuper"] = "sSuper", ["Dash"] = "sDash", ["Evade"] = "sEvade" },
-            ["flammen"] = new Dictionary<string, string> { ["S1"] = "fS1", ["T1"] = "fT1", ["FS"] = "fFS", ["FT"] = "fFT", ["BS"] = "fBS", ["BT"] = "fBT", ["DS"] = "fDS", ["DT"] = "fDT", ["JS"] = "fJS", ["JT"] = "fJT", ["Throw"] = "fThrow", ["Shot"] = "fBall", ["Fwd"] = "fGift", ["Down"] = "fSprung", ["Back"] = "fPuls", ["Up"] = "fHaken", ["Air"] = "fDive", ["Super"] = "fSuper", ["UpSuper"] = "fMeteor", ["Dash"] = "fDash", ["Evade"] = "fEvade" }
+            ["garde"] = new Dictionary<string, string> { ["S1"] = "gS1", ["T1"] = "gT1", ["FS"] = "gFS", ["FT"] = "gFT", ["BS"] = "gBS", ["BT"] = "gBT", ["DS"] = "gDS", ["DT"] = "gDT", ["JS"] = "gJS", ["JT"] = "gJT", ["Throw"] = "gThrow", ["Shot"] = "gTaler", ["Fwd"] = "gBann", ["Down"] = "gSturz", ["Back"] = "gSchild", ["Up"] = "gStatue", ["Air"] = "gDive", ["AirDown"] = "gMeteor", ["Super"] = "gSuper", ["Dash"] = "gDash", ["Evade"] = "gEvade" },
+            ["schatten"] = new Dictionary<string, string> { ["S1"] = "sS1", ["T1"] = "sT1", ["FS"] = "sFS", ["FT"] = "sFT", ["BS"] = "sBS", ["BT"] = "sBT", ["DS"] = "sDS", ["DT"] = "sDT", ["JS"] = "sJS", ["JT"] = "sJT", ["Throw"] = "sThrow", ["Shot"] = "sKlinge", ["Fwd"] = "sKette", ["Down"] = "sSchritt", ["Back"] = "sRutsch", ["Up"] = "sFontaene", ["Air"] = "sPort", ["AirDown"] = "sMond", ["Super"] = "sSuper", ["Dash"] = "sDash", ["Evade"] = "sEvade" },
+            ["flammen"] = new Dictionary<string, string> { ["S1"] = "fS1", ["T1"] = "fT1", ["FS"] = "fFS", ["FT"] = "fFT", ["BS"] = "fBS", ["BT"] = "fBT", ["DS"] = "fDS", ["DT"] = "fDT", ["JS"] = "fJS", ["JT"] = "fJT", ["Throw"] = "fThrow", ["Shot"] = "fBall", ["Fwd"] = "fGift", ["Down"] = "fSprung", ["Back"] = "fPuls", ["Up"] = "fHaken", ["Air"] = "fDive", ["AirDown"] = "fMeteor", ["Super"] = "fSuper", ["Dash"] = "fDash", ["Evade"] = "fEvade" }
         };
 
         /// <summary>The strings a bot plays per faction: the buttons after the opener (BOT_STRINGS).</summary>

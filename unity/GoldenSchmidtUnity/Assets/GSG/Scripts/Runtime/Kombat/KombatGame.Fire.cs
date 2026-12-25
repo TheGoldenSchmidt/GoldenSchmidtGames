@@ -167,17 +167,17 @@ namespace GSG.Kombat
             Flash(land, s.to + Vector3.up * .3f, FireLight, 2.2f * more); Shock(land, s.to.x, 1.7f * more, FireInk); return land < 1f;
         }
 
-        /// <summary>Meteorschlag: she scoops embers off the ground, turns over as a ball of fire and strikes a glowing crater; small meteors follow.</summary>
+        /// <summary>Meteorschlag: she turns over in the air as a ball of fire and strikes a glowing crater; small meteors follow.</summary>
         bool DrawFireMeteor(Special s, double now)
         {
-            float t = Sec(now - s.at); var v = views[s.by]; var b = sim.players[s.by]; bool on = b.act == "fMeteor"; const float hit = .733f; var j = JointsOf(v); if (on) { s.body.Add(now, j.hips ? j.hips.position : v.root.position); s.limb.Add(now, (j.Palm(0) + j.Palm(1)) / 2f); s.end = now; if (t < hit) s.to = new Vector3(v.root.position.x + b.face * .4f, .05f, 0f); }
+            float t = Sec(now - s.at); var v = views[s.by]; var b = sim.players[s.by]; bool on = b.act == "fMeteor"; float hit = Sec(KombatSim.Moves["fMeteor"].slam[1]), size = s.boost ? 1.25f : 1f; var j = JointsOf(v); if (on) { s.body.Add(now, j.hips ? j.hips.position : v.root.position); s.limb.Add(now, (j.Palm(0) + j.Palm(1)) / 2f); s.end = now; if (t < hit) s.to = new Vector3(v.root.position.x + b.face * .4f, .05f, 0f); }
             double end = double.IsNaN(s.end) ? s.at : s.end; if (!on && Sec(end - s.at) < hit - .03f) return Sec(now - end) < .4f;
-            if (Cue(s, 0, t - .22f)) Sfx.Play("whoosh", 1f, .5f); Shed(s.limb, now, s.at + 60, s.at + hit * 1000, .30f, 6f, 1.4f); Shed(s.body, now, s.at + 230, s.at + hit * 1000, .52f, 7f, 1.3f);
-            if (t > .23f && t < hit) brush.Spot(s.body.At(now), 2.6f, 2.6f, FireInk, .55f * Smooth((t - .23f) / .1f), EffectBrush.Form.Light);
+            if (Cue(s, 0, t)) Sfx.Play("whoosh", 1f, .5f); Shed(s.limb, now, s.at, s.at + hit * 1000, .30f * size, 6f, 1.4f); Shed(s.body, now, s.at, s.at + hit * 1000, .52f * size, 7f, 1.3f);
+            if (t < hit) brush.Spot(s.body.At(now), 2.6f * size, 2.6f * size, FireInk, .55f * Smooth(t / .1f), EffectBrush.Form.Light);
             float age = t - hit; if (age < 0f) return true;
             s.fire ??= All(Puffs.Burst(0f, new Vector3(0f, .2f, 0f), 70, 5.6f, .30f, .5f, .9f, s.seed, Vector3.up, .05f, .4f), Puffs.Ring(0f, Vector3.zero, 70, 5f, .25f, .6f, s.seed + 1, .3f, .6f), Puffs.Column(0f, Vector3.zero, 60, 7f, .3f, s.seed + 2, .25f)); flames.Draw(s.fire, age, PuffLook.Flame, Matrix4x4.Translate(s.to));
             s.burst ??= Puffs.Burst(.15f, new Vector3(0f, .4f, 0f), 22, 1.6f, .42f, 1f, 1f, s.seed + 3, default, .3f, .9f, .95f, 2f); flames.Draw(s.burst, age, PuffLook.Smoke.Pushed(-.4f), Matrix4x4.Translate(s.to));
-            Flash(age, s.to + Vector3.up * .5f, FireLight, 3.8f, .22f); Shock(age, s.to.x, 3f, FireInk, .45f); Splinters(s.seed + 4, age, s.to + Vector3.up * .2f, FireLight, 90, 4.4f, 3.4f, 1f, .03f);
+            Flash(age, s.to + Vector3.up * .5f, FireLight, 3.8f * size, .22f); Shock(age, s.to.x, 3f * size, FireInk, .45f); Splinters(s.seed + 4, age, s.to + Vector3.up * .2f, FireLight, 90, 4.4f, 3.4f, 1f, .03f);
             // Small meteors rain down around the crater.
             if (!Fx.Reduced) for (int i = 0; i < 5; i++)
             {

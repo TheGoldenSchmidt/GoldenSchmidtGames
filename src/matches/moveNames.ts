@@ -16,7 +16,7 @@ export const FIGHT_MOVE_NAMES: Partial<Record<FightAct, string>> = {
 };
 
 /** Order of the specials and of what a full meter starts in `MOVE_LIST`. */
-const SPECIALS: readonly Slot[] = ["Shot", "Fwd", "Back", "Down", "Up", "Air"], ULTIS: readonly Slot[] = ["Super", "UpSuper"];
+const SPECIALS: readonly Slot[] = ["Shot", "Fwd", "Back", "Down", "Up", "Air", "AirDown"], ULTIS: readonly Slot[] = ["Super"];
 const PLAIN: Partial<Record<Slot, string>> = {
   S1: "Schlag", T1: "Tritt", FS: "Vorwärtsschlag", FT: "Vorwärtstritt", BS: "Rückwärtsschlag", BT: "Rückwärtstritt", JS: "Luftschlag", JT: "Lufttritt", Throw: "Wurf"
 };

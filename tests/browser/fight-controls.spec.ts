@@ -197,8 +197,8 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, GrÃ¶Ã
     await page.waitForTimeout(hold); sent.push(touch("touchEnd", []));
     touches.push(...sent);
   };
-  /** Until the page has handled the last flick. Chromium drops the click of a tap right after a quick swipe, so the menu waits a moment. */
-  const settled = async () => { await Promise.all(touches.splice(0)); await page.waitForTimeout(1200); };
+  /** Until the page has handled the last flick. The very next tap has to count: a swipe the browser takes for its own would swallow its click. */
+  const settled = async () => { await Promise.all(touches.splice(0)); };
   const forward: [number, number] = [gx + gkPad.width * .38, gy], back: [number, number] = [gx - gkPad.width * .38, gy];
   await flick(forward, forward, 400); await page.waitForTimeout(80); await flick(forward, forward);
   await page.waitForTimeout(400); expect(await moves.acts()).toEqual([]);

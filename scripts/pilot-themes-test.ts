@@ -67,14 +67,15 @@ export async function checkPilotThemes() {
   // Every special attack of both factions stands in the theme of its faction, with a scene.
   for (const [theme, faction] of [["garde", "garde"], ["schatten", "schatten"]] as const) {
     const shown = THEMES.find(t => t.id === theme)!.groups[0].items, listed = MOVE_LIST[faction].specials.filter(m => m.boost).map(m => m.name);
-    assert.equal(shown.length, listed.length, `${theme}: alle Spezialangriffe`);
-    for (const name of listed) assert.ok(shown.some(i => i.name.startsWith(name)), `${theme}: ${name} fehlt`);
-    for (const i of shown) assert.ok(i.special && SPECIAL_SCENES[i.special].foe || i.key === "goldStatue", `${i.key}: Szene mit Gegner`);
+    assert.deepEqual(listed.filter(name => !shown.some(i => i.name.startsWith(name))), theme === "schatten" ? ["Sichelmond"] : [], `${theme}: ohne Platz im Kampf-Pilot`);
+    assert.ok(shown.every(i => listed.some(name => i.name.startsWith(name))), `${theme}: kein Spezialangriff`);
+    // The Meteorhammer has a clip that shows it without an opponent, the statue needs none.
+    for (const i of shown) assert.ok(i.special && SPECIAL_SCENES[i.special].foe || ["goldStatue", "meteorHammer"].includes(i.key), `${i.key}: Szene mit Gegner`);
   }
-  // The three kinds stay apart: each group holds what the games' lists name, the ulti first among those of the full meter.
+  // The three kinds stay apart: each group holds what the games' lists name.
   for (const [faction, themes] of [["garde", THEMES], ["schatten", THEMES], ["flammen", MILI_THEMES]] as const) {
-    const groups = themes.find(t => t.id === faction)!.groups, group = (name: string) => groups.find(g => g.name === name)?.items.map(i => i.name) ?? [], [ulti, ...more] = MOVE_LIST[faction].ultis.map(m => m.name);
-    assert.deepEqual(group("Ulti"), [ulti], `${faction}: Ulti`); assert.deepEqual(group("Mit voller Leiste und ↑").map(n => n.split(" ")[0]), more, `${faction}: Schlag mit ↑`);
+    const groups = themes.find(t => t.id === faction)!.groups, group = (name: string) => groups.find(g => g.name === name)?.items.map(i => i.name) ?? [];
+    assert.deepEqual(group("Ulti"), MOVE_LIST[faction].ultis.map(m => m.name), `${faction}: Ulti`);
     for (const { name } of FATALITIES[faction]) assert.ok(group("Fatality").some(n => n.startsWith(name)), `${faction}: ${name} fehlt`);
     const listed = [...MOVE_LIST[faction].specials, ...MOVE_LIST[faction].ultis, ...FATALITIES[faction]].map(m => m.name);
     for (const name of group("Nicht im Spiel")) assert.ok(!listed.includes(name), `${faction}: ${name} ist im Spiel`);

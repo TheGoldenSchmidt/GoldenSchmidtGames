@@ -141,7 +141,7 @@ function kombatData() {
     return `new KombatHit { ${f.join(", ")} }`;
   };
   const moveRows = (table: Record<string, gk.Move>) => Object.entries(table).map(([act, d]): [string, string] => {
-    only(act, d, ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "port", "cancel", "ulti"]);
+    only(act, d, ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "slam", "port", "cancel", "ulti"]);
     const f = [`ms = ${num(d.ms, `${act}.ms`)}`];
     if (d.low) f.push("low = true");
     if (d.air) f.push("air = true");
@@ -152,6 +152,7 @@ function kombatData() {
     if (d.rise) f.push(`rise = new double[] { ${nums(d.rise, `${act}.rise`)} }`);
     if (d.cancel !== undefined) f.push(`cancel = ${num(d.cancel, `${act}.cancel`)}`);
     if (d.dive) f.push(`dive = new double[] { ${nums(d.dive, `${act}.dive`)} }`);
+    if (d.slam) f.push(`slam = new double[] { ${nums(d.slam, `${act}.slam`)} }`);
     if (d.port !== undefined) f.push(`port = ${num(d.port, `${act}.port`)}`);
     if (d.shot) { only(`${act}.shot`, d.shot, ["at", "kind"]); f.push(`shotKind = ${str(d.shot.kind)}`, `shotAt = ${num(d.shot.at, `${act}.shot.at`)}`); }
     if (d.hits) f.push(`hits = new[] { ${d.hits.map((h, i) => hit(h, `${act}.hits[${i}]`)).join(", ")} }`);
@@ -202,11 +203,11 @@ function kombatData() {
     help("Strings", gk.MOVE_LIST, "strings"),
     help("DirectionalStrings", gk.V2_MOVE_LIST, "strings"),
     help("Specials", gk.MOVE_LIST, "specials"),
-    "/// <summary>What takes a full meter: the ulti, then the blow with ↑ (not every faction has it).</summary>",
+    "/// <summary>What takes a full meter: one ulti per faction, whatever the direction.</summary>",
     help("Ultis", gk.MOVE_LIST, "ultis"),
     "/// <summary>Double taps of a direction (STEP_LIST), the same for all factions.</summary>",
     `public static readonly (string input, string name, string note)[] Steps = { ${gk.STEP_LIST.map(e => `(${[label(e.input).trim(), e.name, e.note].map(str).join(", ")})`).join(", ")} };`,
-    "/// <summary>What the meter pays for and the comeback (METER_LIST), the same for all factions.</summary>",
+    "/// <summary>What the meter pays for and what the comeback adds to it (METER_LIST), the same for all factions.</summary>",
     `public static readonly (string input, string name, string note)[] MeterUses = { ${gk.METER_LIST.map(e => `(${[e.input, e.name, e.note].map(str).join(", ")})`).join(", ")} };`,
     "/// <summary>What the block adds to each special, by its name (`boost` in the move list).</summary>",
     `public static readonly Dictionary<string, string> BoostNotes = ${dictionary("string", gk.FACTIONS.flatMap(f => gk.MOVE_LIST[f].specials.filter(e => e.boost).map((e): [string, string] => [e.name, str(e.boost!)])))};`,
