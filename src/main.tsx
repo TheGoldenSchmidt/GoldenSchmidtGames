@@ -14,6 +14,7 @@ import "./styles/kribbelnCup.css";
 import "./styles/qwixxCup.css";
 import "./styles/studio.css";
 import "./styles/menus.css";
+import "./styles/room.css";
 import "./styles/rollItUp.css";
 import "./styles/matches.css";
 import "./styles/goldenKombat.css";

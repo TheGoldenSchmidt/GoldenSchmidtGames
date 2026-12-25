@@ -48,6 +48,11 @@ const moveSequences = new Map<string, Map<string, { sequence: number; id: string
 const emptySince = new Map<string, number>();
 const checkpointAt = new Map<string, number>();
 const closingRooms = new Set<string>();
+/** Wer die Host-Rolle durch einen Verbindungsabriss verlor und sie bei baldiger Rückkehr wieder bekommt. */
+const formerHosts = new Map<string, { id: string; until: number }>();
+const HOST_RETURN_MS = 120000;
+/** Handys an einem Handy-Tisch, unabhängig vom gewählten Spiel: Wer keinen Platz im Spiel hat, setzt aus. */
+const TABLE_SEATS = 6;
 const retentionMs = 7 * 24 * 60 * 60 * 1000;
 let stopping = false;
 let recoverTimer: ReturnType<typeof setTimeout> | undefined;
@@ -71,6 +76,7 @@ async function restore(records: SavedRoom[]) {
   emptySince.clear();
   checkpointAt.clear();
   closingRooms.clear();
+  formerHosts.clear();
   const newlyOffline = new Map<string, SavedRoom | null>();
   for (const record of records) {
     const room = record.room;
@@ -147,6 +153,10 @@ function publicRoom(room: RoomState, viewerId?: string): RoomState {
   if (room.quizGame) result.quizGame = publicQuiz(room.quizGame, viewerId ?? "");
   delete result.quizSeen;
   if (room.raceGame) result.raceGame = publicRace(room.raceGame, Date.now());
+  if (viewerId && sitsOut(room, viewerId)) {
+    clearGames(result);
+    result.gameOver = roomOver(room);
+  }
   if (viewerId) {
     result.moveSequence = moveSequences.get(room.code)?.get(viewerId)?.sequence ?? 0;
     result.sessionToken = roomTokens.get(room.code)?.get(viewerId);
@@ -185,7 +195,7 @@ function broadcast(room: RoomState) {
 
 function forgetRoom(code: string) {
   rooms.delete(code); roomTokens.delete(code); moveSequences.delete(code); botDrivers.delete(code); tickFailures.delete(code);
-  checkpointAt.delete(code); emptySince.delete(code); closingRooms.delete(code);
+  checkpointAt.delete(code); emptySince.delete(code); closingRooms.delete(code); formerHosts.delete(code);
 }
 
 // Only seeded test rooms are closed after the game; regular rooms return to their lobby.
@@ -217,19 +227,74 @@ function connectedPlayers(room: RoomState) {
   return room.players.filter((player) => player.connected);
 }
 
-function allPlayersReady(room: RoomState) {
-  const players = connectedPlayers(room);
-  return players.length === room.config.playerCount && players.every((player) => player.ready);
+/** In der laufenden Partie nicht dabei: ohne Platz oder beim Start getrennt. Der Platz im Raum bleibt für die nächste Lobby. */
+const sitsOut = (room: RoomState, playerId: string) => room.sittingOut?.includes(playerId) ?? false;
+
+/** Wer beim Start mitspielt: genau so viele Bereite, wie Plätze da sind, der Host immer. Alle übrigen setzen aus. */
+function readySeats(room: RoomState) {
+  const ready = connectedPlayers(room).filter(player => player.ready);
+  return ready.length === room.config.playerCount && ready.some(player => player.id === room.hostId) ? ready : undefined;
 }
 
-function startRoom(room: RoomState) {
-  const players = connectedPlayers(room);
+/** Sind alle Plätze neben dem des Hosts schon vergeben? Nur möglich, wenn mehr Personen da sind als Plätze. */
+function seatsTaken(room: RoomState) {
+  return connectedPlayers(room).filter(player => player.ready && player.id !== room.hostId).length >= room.config.playerCount - 1;
+}
+
+/** Einstellungen, mit denen eine Partie nicht starten könnte, lehnt der Raum schon in der Lobby ab. */
+function checkSetup(config: RoomState["config"], playerCount: number) {
+  if (isMinigameMode(config.gameId)) checkMinigameSetup(config.gameId, minigameOptions(config.minigames), playerCount);
+  else if (isPartyMode(config.gameId) && !miniPool(playerCount, config.party?.classic ?? true).length) throw new Error("Ohne klassische Minispiele gibt es für diese Spielerzahl noch kein passendes Spiel.");
+}
+
+/** Alle Verbundenen bekommen einen Platz, soweit das gewählte Spiel es zulässt. */
+function growSeats(room: RoomState) {
+  const here = Math.min(connectedPlayers(room).length, getGame(room.config.gameId).maxPlayers);
+  if (room.partyTest || here <= room.config.playerCount) return;
+  try { checkSetup(room.config, here); } catch { return; }
+  room.config.playerCount = here;
+}
+
+function clearGames(room: RoomState) {
+  delete room.game; delete room.durakGame; delete room.kribbelnGame; delete room.reihenGame; delete room.wegeGame; delete room.quizGame; delete room.raceGame; delete room.partyGame;
+}
+
+/** Die Partie ist entschieden oder abgebrochen; der Raum kann zurück in die Lobby. */
+function roomOver(room: RoomState) {
+  return [room.game, room.durakGame, room.reihenGame, room.wegeGame, room.quizGame, room.raceGame].some(game => game?.phase === "finished")
+    || Boolean(room.kribbelnGame?.finished) || ["finished", "aborted"].includes(room.partyGame?.phase ?? "");
+}
+
+/** Nächster Host: verbunden, kein Bot und in einer laufenden Partie dabei. */
+function nextHost(room: RoomState) {
+  return room.players.find(player => player.connected && !player.bot && !sitsOut(room, player.id));
+}
+
+/** Ohne verbundenen Host kann niemand einstellen, auflösen oder abbrechen. Beim Handy-Hosting bleibt das Host-Gerät zuständig. */
+function handOverHost(room: RoomState) {
+  if (ownerPeer || room.players.some(player => player.id === room.hostId && player.connected)) return;
+  const next = nextHost(room);
+  if (!next) return;
+  if (!((formerHosts.get(room.code)?.until ?? 0) > Date.now())) formerHosts.set(room.code, { id: room.hostId, until: Date.now() + HOST_RETURN_MS });
+  room.hostId = next.id;
+}
+
+/** Nach der Rückkehr: Der alte Host bekommt seine Rolle wieder, sonst übernimmt bei Bedarf die erste Person. */
+function settleHost(room: RoomState, playerId: string) {
+  const former = formerHosts.get(room.code);
+  if (former?.id === playerId && !sitsOut(room, playerId)) {
+    formerHosts.delete(room.code);
+    if (former.until > Date.now()) room.hostId = playerId;
+  }
+  handOverHost(room);
+}
+
+function startRoom(room: RoomState, players = connectedPlayers(room)) {
   room.statisticsId = randomUUID();
   room.phase = "playing";
-  room.players.forEach((player) => {
-    player.score = 0;
-    if (!player.connected) roomTokens.get(room.code)?.delete(player.id);
-  });
+  room.players.forEach((player) => { player.score = 0; });
+  const sittingOut = room.players.filter(player => !players.includes(player)).map(player => player.id);
+  if (sittingOut.length) room.sittingOut = sittingOut; else delete room.sittingOut;
   if (room.config.gameId === "qwixx") room.game = createQwixxGame(players);
   else if (room.config.gameId === "durak") room.durakGame = createDurakGame(players, Math.random, room.config.durakCheatMode ?? false);
   else if (room.config.gameId === "kribbeln") room.kribbelnGame = createKribbelnGame(players);
@@ -263,17 +328,14 @@ function leaveRoom(socketId: string) {
 
   player.connected = false;
   const party = room.partyGame;
-  if (party && !party.players.find(member => member.id === player.id)?.passive) {
+  if (party?.players.some(member => member.id === player.id && !member.passive)) {
     const now = Date.now();
     party.disconnected[player.id] = now;
     if (!party.pausedAt) party.pausedAt = now;
     neutralizePartyInputs(party);
   }
   player.ready = false;
-  const connectedPlayers = room.players.filter((entry) => entry.connected&&!entry.bot);
-  if (!ownerPeer && room.hostId === player.id && connectedPlayers.length > 0) {
-    room.hostId = connectedPlayers[0].id;
-  }
+  handOverHost(room);
   broadcast(room);
 
   if (!room.players.some(entry => entry.connected && !entry.bot)) emptySince.set(room.code, Date.now());
@@ -627,7 +689,7 @@ hub.onPeer((socket) => {
       if (player && !validSession(code, playerId, token)) {
         return callback({ ok: false, error: "Für den Wiederbeitritt brauchst du die ursprüngliche Sitzung." });
       }
-      if (ownerPeer && !player && room.players.length >= getGame(room.config.gameId).maxPlayers) return callback({ok:false,error:"Alle Plätze sind belegt."});
+      if (ownerPeer && !player && connectedPlayers(room).length >= TABLE_SEATS) return callback({ok:false,error:"Alle Plätze sind belegt."});
       if (!player && (room.phase !== "lobby" || payload.resumeOnly)) return callback({ ok: false, error: "Die Partie läuft bereits." });
 
       const selectedCharacter = player && (room.phase === "playing" || payload.characterId === undefined)
@@ -655,6 +717,8 @@ hub.onPeer((socket) => {
       }
 
       enterRoom(socket.id, room, playerId);
+      settleHost(room, playerId);
+      if (room.phase === "lobby") growSeats(room);
       const game = room.partyGame;
       if (game) {
         delete game.disconnected[playerId];
@@ -706,10 +770,8 @@ hub.onPeer((socket) => {
       if(!Number.isInteger(requestedCount))return callback({ok:false,error:"Ungültige Spielerzahl."});
       const playerCount = Math.max(game.minPlayers, Math.min(game.maxPlayers, requestedCount));
       // Reject settings that could not start, so a room never fails at its start signal.
-      try {
-        if (minis && isMinigameMode(game.id)) checkMinigameSetup(game.id, minis, playerCount);
-        else if (isPartyMode(game.id) && !miniPool(playerCount, options.classic ?? true).length) throw new Error("Ohne klassische Minispiele gibt es für diese Spielerzahl noch kein passendes Spiel.");
-      } catch (error) { return callback({ok:false,error:error instanceof Error ? error.message : "Ungültige Minispiel-Einstellungen."}); }
+      try { checkSetup({ gameId: game.id, playerCount, party: options, minigames: minis }, playerCount); }
+      catch (error) { return callback({ok:false,error:error instanceof Error ? error.message : "Ungültige Minispiel-Einstellungen."}); }
       room.config = {
         gameId: game.id,
         playerCount,
@@ -722,6 +784,7 @@ hub.onPeer((socket) => {
         party: options,
         minigames: minis
       };
+      growSeats(room);
       room.players.forEach((player) => {
         player.ready = Boolean(player.bot);
       });
@@ -737,9 +800,13 @@ hub.onPeer((socket) => {
     if (!room || !player) return callback({ ok: false, error: "Du bist in keinem Raum." });
     if (room.phase !== "lobby") return callback({ ok: false, error: "Die Partie läuft bereits." });
     if(!isCharacterId(player.characterId))return callback({ok:false,error:"Wähle zuerst eine Spielfigur."});
+    if (!player.ready && player.id !== room.hostId && seatsTaken(room)) {
+      return callback({ ok: false, error: "Alle Plätze sind vergeben. Du setzt diese Partie aus und bist danach wieder dabei." });
+    }
     player.ready = !player.ready;
-    if (allPlayersReady(room)) {
-      startRoom(room);
+    const seats = readySeats(room);
+    if (seats) {
+      startRoom(room, seats);
       return callback({ ok: true, data: publicRoom(room, membership?.playerId) });
     }
     broadcast(room);
@@ -751,11 +818,11 @@ hub.onPeer((socket) => {
     const room = membership ? rooms.get(membership.roomCode) : undefined;
     if (!membership || !room) return callback({ ok: false, error: "Du bist in keinem Raum." });
     if (room.phase === "lobby") return callback({ ok: true, data: publicRoom(room, membership.playerId) });
-    const over = room.game?.phase === "finished" || room.durakGame?.phase === "finished" || room.kribbelnGame?.finished || room.reihenGame?.phase === "finished" || room.wegeGame?.phase === "finished" || room.quizGame?.phase === "finished" || room.raceGame?.phase === "finished"
-      || ["finished", "aborted"].includes(room.partyGame?.phase ?? "");
-    if (!over || room.partyTest) return callback({ ok: false, error: "Die Partie läuft noch." });
+    if (!roomOver(room) || room.partyTest) return callback({ ok: false, error: "Die Partie läuft noch." });
     room.phase = "lobby";
-    delete room.game; delete room.durakGame; delete room.kribbelnGame; delete room.reihenGame; delete room.wegeGame; delete room.quizGame; delete room.raceGame; delete room.partyGame;
+    clearGames(room);
+    delete room.sittingOut;
+    growSeats(room);
     botDrivers.delete(room.code);
     moveSequences.set(room.code, new Map());
     room.players.forEach(player => { player.ready = Boolean(player.bot); player.score = 0; });
@@ -1026,7 +1093,7 @@ hub.onPeer((socket) => {
         if (MATCH_MODULES[match.id as MatchId].meta.hz === 20 || pulse % 2 === 0) transactions.publish(() => {
           for (const id of hub.members(room.code) ?? []) {
             const viewer = socketMembership.get(id)?.playerId;
-            if (viewer) hub.peer(id)?.emit("party:match", { code: room.code, phaseId: after.phaseId, match: publicMatch(match, viewer), serverTime: now });
+            if (viewer && !sitsOut(room, viewer)) hub.peer(id)?.emit("party:match", { code: room.code, phaseId: after.phaseId, match: publicMatch(match, viewer), serverTime: now });
           }
         });
       } else if (realtime && after.phaseId === before.phaseId && after.mini?.arena) {
@@ -1034,14 +1101,12 @@ hub.onPeer((socket) => {
         if (pulse % 2 === 0) transactions.publish(() => {
           for (const id of hub.members(room.code) ?? []) {
             const viewer = socketMembership.get(id)?.playerId;
-            if (viewer) hub.peer(id)?.emit("party:arena", { code: room.code, phaseId: after.phaseId,
+            if (viewer && !sitsOut(room, viewer)) hub.peer(id)?.emit("party:arena", { code: room.code, phaseId: after.phaseId,
               arena: publicArena(after.mini!.arena!, viewer), serverTime: now });
           }
         });
       } else if (JSON.stringify(after) !== JSON.stringify(before)) {
-        if (!ownerPeer && after.resumeOffered && !room.players.some(player => player.id === room.hostId && player.connected)) {
-          room.hostId = room.players.find(player => player.connected && !player.bot)?.id ?? room.hostId;
-        }
+        if (after.resumeOffered) handOverHost(room);
         broadcast(room);
         closePartyRoom(room);
       } else if (!after.pausedAt && (after.deadline || after.movement) && now - (checkpointAt.get(room.code) ?? 0) >= 1000) {

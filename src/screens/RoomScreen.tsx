@@ -69,6 +69,9 @@ export function RoomScreen({
   const readyCount = room.players.filter((player) => player.connected && player.ready).length;
   const currentPlayerReady = room.players.find((player) => player.id === profile.id)?.ready ?? false;
   const game = getGame(room.config.gameId);
+  // More people than seats: the host and whoever is ready first play, everyone else sits this game out.
+  const seats = room.config.playerCount, surplus = connectedCount > seats;
+  const noSeat = surplus && !isHost && !currentPlayerReady && room.players.filter(player => player.connected && player.ready && player.id !== room.hostId).length >= seats - 1;
   const options = useMemo(
     () => Array.from({ length: game.maxPlayers - game.minPlayers + 1 }, (_, index) => game.minPlayers + index),
     [game]
@@ -148,7 +151,7 @@ export function RoomScreen({
         <section className="iw-card">
           <h2 className="iw-plank iw-card__title">Mitspieler</h2>
         <div className="section-heading section-heading--row">
-          <p className="iw-card__lead">{connectedCount} von {room.config.playerCount} Plätzen besetzt</p>
+          <p className="iw-card__lead">{surplus ? `${connectedCount} Personen für ${seats} Plätze` : `${connectedCount} von ${seats} Plätzen besetzt`}</p>
           <span className="live-badge"><i /> Live</span>
         </div>
 
@@ -178,7 +181,7 @@ export function RoomScreen({
           <label>
             <span>Spielerzahl</span>
             <select value={room.config.playerCount} disabled={!isHost||Boolean(room.partyTest)} onChange={(event) => configure(room.config.gameId, Number(event.target.value))}>
-              {options.map((option) => <option key={option} value={option}>{option}</option>)}
+              {options.map((option) => <option key={option} value={option} disabled={option < Math.min(connectedCount, game.maxPlayers)}>{option}</option>)}
             </select>
           </label>
           {room.config.gameId === "reihen-spiel" && <label>
@@ -228,16 +231,18 @@ export function RoomScreen({
         <button
           className={`button button--wide ${currentPlayerReady ? "button--secondary" : "button--primary"}`}
           onClick={toggleReady}
-          disabled={connectedCount !== room.config.playerCount}
+          disabled={connectedCount < seats || noSeat}
         >
-          {connectedCount !== room.config.playerCount
-            ? `Warte auf ${room.config.playerCount - connectedCount} Spieler`
+          {connectedCount < seats
+            ? `Warte auf ${seats - connectedCount} Spieler`
+            : noSeat ? "Du setzt diese Partie aus"
             : currentPlayerReady
               ? `Bereit (${readyCount}/${room.config.playerCount})`
               : "Ich bin bereit"}
         </button>
         <p className="lobby-status iw-note">
-          {connectedCount === room.config.playerCount
+          {surplus ? `${game.name} hat hier ${seats} Plätze: einen für den Host, die übrigen für alle, die zuerst bereit sind. Wer keinen Platz bekommt, setzt diese Partie aus.`
+            : connectedCount === seats
             ? `Das Spiel startet automatisch, sobald alle ${room.config.playerCount} Spieler bereit sind.`
             : "Sobald alle Plätze besetzt sind, können sich alle Spieler bereit melden."}
         </p>

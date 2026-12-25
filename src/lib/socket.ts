@@ -5,8 +5,13 @@ import { nearby, type Listener, type TableRoute } from "../nearby/nearbySocket";
 
 const central = io({
   autoConnect: false,
-  transports: ["websocket", "polling"]
+  transports: ["websocket", "polling"],
+  // Nach einem kurzen Abriss zählt jede Sekunde: Die Partie der anderen pausiert so lange.
+  reconnectionDelay: 300,
+  reconnectionDelayMax: 600
 });
+/** Die Verbindung, mit der dieses Handy gerade in seinem Raum angemeldet ist. */
+export const joinedSocket: { current?: string } = {};
 
 let current: typeof central | typeof nearby = central;
 const subscriptions = new Map<string, Set<Listener>>();
@@ -23,6 +28,8 @@ export function useTableTransport(route?: TableRoute) {
 export const socket = {
   get connected() { return current.connected; },
   get id() { return current.id; },
+  /** Verbunden und im Raum angemeldet; dazwischen lehnt der Raum Spielaktionen ab. */
+  get live() { return current.connected && joinedSocket.current === current.id; },
   get tableRoute() { return current === nearby ? nearby.route : undefined; },
   connect() { current.connect(); },
   disconnect() { current.disconnect(); },

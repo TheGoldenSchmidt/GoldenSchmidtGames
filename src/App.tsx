@@ -7,7 +7,7 @@ import { displayName, loadGuestProfile, loadProfile, saveProfile } from "./lib/p
 import { accountProfile, accountRequest } from "./lib/account";
 import { canDevelop, type Account } from "../shared/accounts";
 import { GuestPair, HostInvite } from "./nearby/Pairing";
-import { socket, useTableTransport } from "./lib/socket";
+import { joinedSocket, socket, useTableTransport } from "./lib/socket";
 import { clearActiveSession, loadActiveSession, loadLastHost, storeActiveSession, type ActiveSession } from "./lib/roomSession";
 import { HomeScreen } from "./screens/HomeScreen";
 import { IslandWorld } from "./components/IslandWorld";
@@ -18,6 +18,7 @@ import { DurakGameScreen } from "./screens/DurakGameScreen";
 import { KribbelnGameScreen } from "./screens/KribbelnGameScreen";
 import { PartyGameScreen, PARTY_ONLINE_SAVE, readPartySave, type PartySavedSession } from "./screens/PartyGameScreen";
 import { RoomScreen } from "./screens/RoomScreen";
+import { SittingOutScreen } from "./screens/SittingOutScreen";
 import { RichsUniverseScreen } from "./richs-universe/RichsUniverseScreen";
 import { playMenuClick, setSoundEnabled } from "./matches/sfx";
 import { GameIntro } from "./components/GameIntro";
@@ -53,7 +54,6 @@ export default function App() {
   const [session, setSession] = useState(() => loadActiveSession(profile.id));
   const [reconnecting, setReconnecting] = useState(Boolean(session));
   const [needsPairing, setNeedsPairing] = useState(session?.nearby?.role === "guest");
-  const joinedSocket = useRef<string | undefined>(undefined);
   const lobbyRequest = useRef(0);
   const [view, setView] = useState<View>("home");
   const viewRef = useRef(view);
@@ -153,9 +153,13 @@ export default function App() {
   useEffect(()=>{
     // Another player returned to the lobby: follow them.
     if(view!=="game-online")return;
-    const follow=(next:RoomState)=>{if(next.code===room?.code&&next.phase==="lobby"){setRoom(next);setView("room");}};
+    const follow=(next:RoomState)=>{
+      if(next.code!==room?.code)return;
+      if(next.phase==="lobby"){setRoom(next);setView("room");}
+      else if(next.sittingOut?.includes(profile.id))setRoom(next); // The waiting screen has no game screen of its own to listen.
+    };
     socket.on("room:updated",follow);return()=>{socket.off("room:updated",follow);};
-  },[view,room?.code]);
+  },[view,room?.code,profile.id]);
   useEffect(()=>{
     if(view!=="home" || session)return;let cancelled=false;setCanResumeParty(false);
     const check=()=>{
@@ -344,13 +348,17 @@ export default function App() {
     if (view === "game-online") leaveOnline(); else setView("home");
   }
 
-  if (session && reconnecting) return <main className="page iw-menu"><IslandWorld /><section className="page__content party-connection iw-card">
+  const sittingOut = Boolean(room?.sittingOut?.includes(profile.id));
+  // These games stay in place while the connection returns: rebuilding them would reload the 3D view and cost seconds.
+  const staysOpen = view === "game-online" && room && !sittingOut && (isPartyMode(room.config.gameId) || Boolean(RACE_KINDS[room.config.gameId]));
+  const connection = session && reconnecting && <section className="page__content party-connection iw-card">
     <h2 className="iw-plank iw-card__title" role="status">Verbindung wird wiederhergestellt …</h2>
     {session.nearby?.role === "guest" && (needsPairing
       ? <GuestPair expectedTable={session.nearby.table} onOffer={()=>{}}/>
       : <p>Die Partie wartet auf das Host-Handy. Dort die App wieder öffnen.</p>)}
     <button className="button button--secondary" onClick={()=>leaveOnline()}>Zum Startmenü</button>
-  </section></main>;
+  </section>;
+  if (connection && !staysOpen) return <main className="page iw-menu"><IslandWorld />{connection}</main>;
 
   return (
     <AdminFigures.Provider value={account?.role === "admin"}>
@@ -440,8 +448,9 @@ export default function App() {
             : localGameId === "kribbeln" && <KribbelnGameScreen profile={profile} localNames={localNames} localCharacters={localCharacters} onExit={() => setView("home")} />}
         </GameIntro>
       )}
-      {view === "game-online" && room && (
-        <GameIntro gameId={room.config.gameId} players={room.players.filter(player => player.connected)} enabled={playIntro&&!isMinigameMode(room.config.gameId)&&room.config.gameId!=="reihen-spiel"&&room.config.gameId!=="fuenf-wege"&&room.config.gameId!=="quiz"&&!RACE_KINDS[room.config.gameId]}>
+      {view === "game-online" && room && sittingOut && <SittingOutScreen room={room} onBack={()=>leaveOnline()} onLobby={()=>backToLobby()} />}
+      {view === "game-online" && room && !sittingOut && (
+        <GameIntro gameId={room.config.gameId} players={room.players.filter(player => player.connected && !room.sittingOut?.includes(player.id))} enabled={playIntro&&!isMinigameMode(room.config.gameId)&&room.config.gameId!=="reihen-spiel"&&room.config.gameId!=="fuenf-wege"&&room.config.gameId!=="quiz"&&!RACE_KINDS[room.config.gameId]}>
           {room.config.gameId === "qwixx"
             ? <QwixxGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
             : room.config.gameId === "durak" ? <DurakGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
@@ -449,11 +458,12 @@ export default function App() {
             : room.config.gameId === "reihen-spiel" ? <Suspense fallback={<p className="iw-note" role="status">Das Reihen Spiel wird geladen …</p>}><ReihenSpielGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} /></Suspense>
             : room.config.gameId === "fuenf-wege" ? <Suspense fallback={<p className="iw-note" role="status">Die Fünf Wege wird geladen …</p>}><FuenfWegeGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} /></Suspense>
             : room.config.gameId === "quiz" ? <Suspense fallback={<p className="iw-note" role="status">Das Quiz wird geladen …</p>}><QuizGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} /></Suspense>
-            : RACE_KINDS[room.config.gameId] ? <Suspense fallback={<p className="iw-note" role="status">Das Rennen wird geladen …</p>}><RaceGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} /></Suspense>
+            : RACE_KINDS[room.config.gameId] ? <Suspense fallback={<p className="iw-note" role="status">Das Rennen wird geladen …</p>}><RaceGameScreen profile={profile} initialRoom={room} connected={!reconnecting} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} /></Suspense>
             : isPartyMode(room.config.gameId) && <PartyGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={room.partyTest ? undefined : ()=>backToLobby()} unityBoard={unityBoard && Boolean(room.partyTest) && room.config.gameId === "roll-it-up" && canDevelop(account?.role)}/>}
         </GameIntro>
       )}
       {view==="game-online" && room && !room.partyTest && session?.nearby?.role==="host" && <HostInvite code={room.code}/>}
+      {connection && session?.nearby && <div className="iw-menu connection-cover">{connection}</div>}
       {view==="game-online" && lobbyError && <p className="error-message lobby-return-error" role="alert">{lobbyError}</p>}
       {showProfile && (
         <AccountDialog account={account} profile={profile} onAccount={acceptAccount} onGuestSave={updateProfile} onClose={() => setShowProfile(false)} />
