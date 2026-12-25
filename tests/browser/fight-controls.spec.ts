@@ -189,11 +189,16 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
   expect(await moveKeys(help, "Ausweichschritt")).toBe("←←");
   await help.getByRole("button", { name: "Schließen" }).tap();
   const moves = await recordActs(page);
+  const touches: Promise<unknown>[] = [];
+  // Like a finger, which does not wait for the picture: awaiting every touch would stretch 60 ms to 280 ms at ten frames a second.
   const flick = async (from: [number, number], to: [number, number], hold = 60) => {
-    await touch("touchStart", [from]);
-    if (from[0] !== to[0]) await touch("touchMove", [to]);
-    await page.waitForTimeout(hold); await touch("touchEnd", []);
+    const sent = [touch("touchStart", [from])];
+    if (from[0] !== to[0]) sent.push(touch("touchMove", [to]));
+    await page.waitForTimeout(hold); sent.push(touch("touchEnd", []));
+    touches.push(...sent);
   };
+  /** Until the page has handled the last flick. Chromium drops the click of a tap right after a quick swipe, so the menu waits a moment. */
+  const settled = async () => { await Promise.all(touches.splice(0)); await page.waitForTimeout(1200); };
   const forward: [number, number] = [gx + gkPad.width * .38, gy], back: [number, number] = [gx - gkPad.width * .38, gy];
   await flick(forward, forward, 400); await page.waitForTimeout(80); await flick(forward, forward);
   await page.waitForTimeout(400); expect(await moves.acts()).toEqual([]);
@@ -202,6 +207,7 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
   await page.waitForTimeout(500); await moves.clear();
   await flick(forward, forward); await page.waitForTimeout(80); await flick(forward, forward);
   await expect.poll(moves.acts).toEqual(["gDash"]);
+  await settled();
   // The same with the joystick: two flicks from anywhere in its zone.
   await (await openMenu(page)).getByRole("button", { name: "Joystick", exact: true }).tap();
   await closeMenu(page); await moves.clear();
@@ -210,6 +216,7 @@ test("Kampfsteuerung: Joystick und Richtungstasten, kompakter Daumenbogen, Grö�
   await page.waitForTimeout(500); await moves.clear();
   await flick([220, 260], [265, 260]); await page.waitForTimeout(80); await flick([222, 262], [267, 262]);
   await expect.poll(moves.acts).toEqual(["gDash"]);
+  await settled();
   await (await openMenu(page)).getByRole("button", { name: "Richtungstasten", exact: true }).tap();
   await closeMenu(page);
 
