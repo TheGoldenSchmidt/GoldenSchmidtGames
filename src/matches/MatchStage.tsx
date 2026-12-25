@@ -13,6 +13,7 @@ import { playSfx, setSoundEnabled, soundEnabled, unlockSound, vibrate } from "./
 import { measureEnabled, MeasurePanel } from "./MeasurePanel";
 import { hasUnityMatch, isUnityHost, unityStage } from "../unityMatch";
 import { webglAvailable } from "../lib/webgl";
+import { pacedFrames } from "../pacedFrames";
 
 /**
  * `menu`: actions for the HUD menu (give up, leave or end a practice round); `doneActions`:
@@ -213,7 +214,8 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     const ctx = element.getContext("2d");
     if (!ctx) return;
     const names = Object.fromEntries(game.players.map(p => [p.id, p.name]));
-    let frame = 0, width = 0, height = 0;
+    const frames = pacedFrames();
+    let width = 0, height = 0;
     const resize = () => {
       // Layout size (not the bounding box), so a rotated stage keeps its own width and height.
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -230,10 +232,10 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
       ctx.save(); ctx.translate(0, inset);
       client.render(ctx, { ...frameRef.current(t), names, w: width, h: Math.max(1, height - inset), top: client.fullBleed ? topRef.current : 0 });
       ctx.restore();
-      frame = requestAnimationFrame(draw);
+      frames.request(draw);
     };
-    frame = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+    frames.request(draw);
+    return () => { frames.cancel(); observer.disconnect(); };
   }, [matchId, id, startAt, world === "off"]);
 
   const standings = matchStandings(match), score = standings.find(s => s.id === id)?.score ?? 0;
