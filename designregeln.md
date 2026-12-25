@@ -53,7 +53,7 @@ Großschreibung per CSS nur auf kurzen Tafel-/Schildtiteln (etwa 18 Zeichen). Kl
 
 Spielauswahl online und lokal in denselben Gruppen (`GAME_GROUPS`): Kampfspiele, Rennspiele, Partyspiele, Karten/Würfel/Taktik, Minispiele; am Ende zugeklappt „Noch in Bearbeitung“ als Stein-Tafel.
 
-Online zuerst Erstellen/Beitreten; Raumcode/QR sind Beitrittsarten. Galerie in Erstellen, Beitreten und Lobby aufklappbar; lokale Plätze mit Namen/eigener Galerie. Nur Partienoptionen in Einstellungen; Fragezeichen an Spielkarten öffnen Regeln. Verlassen/Beenden unter Bereitschaft absetzen.
+Online zuerst Erstellen/Beitreten; Raumcode/QR sind Beitrittsarten. In Internet-Räumen teilt „Freunde einladen“ unter dem Raumcode einen Link; er öffnet das Beitrittsformular mit ausgefülltem Code, fragt Gäste ohne Namen danach und führt nie ungefragt aus dem eigenen Raum. Startwert und Testwerkzeuge von Partien mit Bots sehen nur Entwicklung und Admins. Galerie in Erstellen, Beitreten und Lobby aufklappbar; lokale Plätze mit Namen/eigener Galerie. Nur Partienoptionen in Einstellungen; Fragezeichen an Spielkarten öffnen Regeln. Verlassen/Beenden unter Bereitschaft absetzen.
 
 Lokal: oben der Hinweis „Du gegen Bots auf diesem Handy, auch ohne Internet.“; Rennspiele nennen Ladegröße bzw. fehlendes Internet, Karten/Würfel/Taktik das gemeinsame Handy. Zuletzt für Entwicklung und Admins eine Stein-Tafel „Unity-Minispiele“ mit Untermenü (Unity-Spiele, Ladehinweis einmal oben; für Entwicklung zusätzlich Roll It Up! (Unity), Kampftraining und Proberaum). Bot-Karten nennen 1–5 Bots, Einrichtung trägt Spielnamen.
 

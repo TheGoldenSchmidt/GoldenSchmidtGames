@@ -9,6 +9,7 @@ import type { RoomState } from "../../shared/types";
 import { getGame } from "../../shared/games";
 import type { MinigameOptions } from "../../shared/minigameModes";
 import type { ArenaId } from "../../shared/partyArena";
+import { openAsDeveloper } from "./account-session";
 
 export const request=<T=RoomState>(socket:Socket,event:string,payload?:unknown)=>new Promise<T>((resolve,reject)=>{
   const done=(err:Error|null,response:{ok:boolean;data?:T;error?:string})=>err?reject(err):!response.ok?reject(new Error(response.error)):resolve(response.data!);
@@ -51,16 +52,15 @@ export async function practiceSession(page:Page,miniId:ArenaId) {
   catch(error){session.close();throw error;}
 }
 /**
- * "Lokal spielen": an Inselparty test room with one bot. The test tools open the intro of `miniId`
+ * "Lokal spielen": an Inselparty against one bot. The test tools (development only) open the intro of `miniId`
  * for the page's player (the host), optionally switched to the web view.
  */
 export async function botRoomMini(page:Page,miniId:PlayableMiniId,web=false) {
-  await page.addInitScript(profile=>localStorage.setItem("spielraum.profile.v1",JSON.stringify(profile)),{id:randomUUID(),username:"Anna"});
-  await page.goto("/");await page.getByRole("button",{name:/Lokal spielen/}).click();
+  await openAsDeveloper(page);await page.getByRole("button",{name:/Lokal spielen/}).click();
   await page.getByRole("button",{name:/^Inselparty 1–5 Bots/}).click();
   await page.getByLabel("Deine Spielfigur").selectOption({label:"Prime Rick"});
   await page.getByLabel("Bot-Mitspieler").selectOption("1");
-  await page.getByRole("button",{name:"Testpartie mit Bots erstellen"}).click();
+  await page.getByRole("button",{name:"Partie mit Bots erstellen"}).click();
   await page.getByRole("button",{name:"Ich bin bereit",exact:true}).click();
   const intro=page.getByRole("button",{name:"Intro überspringen"});if(await intro.count())await intro.click();
   await expect(page.locator(".party-mini-intro")).toBeVisible();

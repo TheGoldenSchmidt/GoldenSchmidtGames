@@ -1,12 +1,12 @@
-# Figurenadapter und Bot-Test
+# Figurenadapter und Partien mit Bots
 
 Entscheidungen: [Freigabe](approved-character-design.md); Skelettfiguren: [Pipeline](minigames/figuren-rigged.md).
 
-## Bot-Test
+## Partien mit Bots
 
 **Lokal spielen** startet Kampf-, Party- und Minispiele mit 1–5 Bots auf diesem Handy, nach vollständigem Laden offline. Figur/Rundenzahl wählen, **Ich bin bereit**; Bots nutzen dieselben Aktionen/Eingaben wie Menschen. Auf dem Brett sparen sie auf Trophäen, nutzen Kompass und Münzangel und wählen Wege zum Trophäenstand bzw. zur nächsten fehlenden Station. Andere Personen können nicht beitreten; Wiederaufnahme über **Handy-Tisch fortsetzen**.
 
-Brett-Testwerkzeuge: Minispielwahl, Wiederholung desselben Arenaaufbaus, Bot-Züge überspringen, Neustart mit gleichem Startwert (sonst je Partie zufällig). Eigenständige gewertete Minispielmodi bieten keine Werkzeuge zum Überspringen. Normale Mehrspielerräume erhalten keine Testwerkzeuge. Startwert bestimmt Zufallsfolgen, nicht die Wirkung unterschiedlicher Eingaben.
+Entwickler und Admins (`canDevelop`) legen beim Erstellen den Startwert fest (sonst je Partie zufällig) und haben auf dem Brett Testwerkzeuge: Minispielwahl, Wiederholung desselben Arenaaufbaus, Bot-Züge überspringen, Duellfeld, Neustart mit gleichem Startwert. Alle anderen sehen davon nichts; das regelt die Ansicht, denn die Partie läuft nur auf dem eigenen Handy. Eigenständige gewertete Minispielmodi bieten keine Werkzeuge zum Überspringen. Normale Mehrspielerräume erhalten keine Testwerkzeuge. Startwert bestimmt Zufallsfolgen, nicht die Wirkung unterschiedlicher Eingaben.
 
 Auswahl im Gastprofil speichern, in Lobby änderbar; Wechsel setzt Bereitschaft zurück. Bots erhalten zufällige freigegebene Figuren unabhängig vom Spielseed. Wahl über Start, Minispielwechsel, Übung/Wiederbeitritt erhalten; Physik gleich.
 

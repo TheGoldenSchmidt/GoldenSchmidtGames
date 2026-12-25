@@ -22,7 +22,7 @@ Bestätigungen bleiben beim Wiederbeitritt erhalten.
 
 Vor jedem Minispiel, auch Auftakt und Duell, kann nur der Host im Intro eine
 Übungsrunde für alle starten. Sie spielt dasselbe Minispiel in der gewählten
-Variante und Ansicht mit denselben Teilnehmenden (Bots nur in Testpartien mit
+Variante und Ansicht mit denselben Teilnehmenden (Bots nur in Partien mit
 Bots), aber mit eigenem Aufbau, und zählt nicht: keine Münzen, Punkte, Siege
 oder Duellpötte. Danach bestätigen alle erneut ihre Bereitschaft.
 
@@ -91,7 +91,7 @@ eigene Münzen oder ohne möglichen Gegner wirkt das Feld nicht. Pausiert die
 herausfordernde Person, entfällt das Duell.
 Nach dem Ergebnis geht der Zug mit der Zusammenfassung weiter. Bots fordern
 die reichste Person mit bis zu 5 Münzen heraus. Roll It Up! behält an diesen
-Stellen schlichte Felder. In Testpartien mit Bots setzt das Testwerkzeug
+Stellen schlichte Felder. In Partien mit Bots setzt das Testwerkzeug (nur Entwicklung und Admins)
 „Duellfeld testen“ die eigene Figur direkt auf Feld 8.
 
 ## Trophäenstand, letzte Runden und Bonus-Trophäen
@@ -191,7 +191,7 @@ das Match. Details: [Konzept](minigames/konzept.md).
 
 ## Grundregeln der Brettspiele
 
-**Inselparty:** 2–6 Personen, 5–15 Runden (Standard 8, auch für Testpartien mit Bots), Startkapital 10 Münzen. Trophäe kostet 15; Sieg nach Trophäen, Münzen, Minispielsiegen. Hafenüberquerung gibt 3 Münzen, normale Felder wirken beim Landen. Inventar: drei Items, ein Einsatz vor dem Würfeln. Auftakt/Rundenminispiele wie oben.
+**Inselparty:** 2–6 Personen, 5–15 Runden (Standard 8, auch für Partien mit Bots), Startkapital 10 Münzen. Trophäe kostet 15; Sieg nach Trophäen, Münzen, Minispielsiegen. Hafenüberquerung gibt 3 Münzen, normale Felder wirken beim Landen. Inventar: drei Items, ein Einsatz vor dem Würfeln. Auftakt/Rundenminispiele wie oben.
 
 **Roll It Up!:** 2–6 Personen, kein Rundenlimit, Brett nach Wahl des Hosts. **Bauschale:** ein Rundweg mit zwei Hügelpfaden und sechs Kaufstellen im Abstand von fünf Feldern. **Grinder:** äußerer Ring im Uhrzeigersinn, innerer Ring gegen den Uhrzeigersinn, je vier Speichen nach innen und außen, zwei Wege zur Lounge in der Mitte; drei Kaufstellen außen, drei innen. Wer auf einer Rohrpost (⇄) landet, saust zum Partnerfeld auf der anderen Seite. Kaufstellen auf beiden Brettern: Grinder 8 Münzen, Pape/Filter je 3, drei Weedbuds je 5. Jede Figur kauft jede Station einmal für ihr Set; Zug-Items bleiben getrennt mit drei Inventarplätzen. Mit vollem Set führen Hügelwege ab Feld 31/33 zum Jayspot auf Feld 34. Erste Ankunft gewinnt sofort, auch mit restlichen Würfelschritten. Auftakt bestimmt Reihenfolge, gemeinsame Minispiele liefern Münzen.
 

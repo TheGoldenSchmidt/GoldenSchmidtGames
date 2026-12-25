@@ -46,7 +46,7 @@ function pathPreview(game:PartyGame,steps:number,destination:number) {
 }
 
 /** `unityBoard`: Roll It Up! board phases drawn by the Unity build (developer test); rules and minigames unchanged. */
-export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=false}:{profile:GuestProfile;initialRoom:RoomState;onExit:()=>void;onLobby?:()=>void;unityBoard?:boolean}) {
+export function PartyGameScreen({profile,initialRoom,onExit,onLobby,developer=false,unityBoard=false}:{profile:GuestProfile;initialRoom:RoomState;onExit:()=>void;onLobby?:()=>void;/** Test tools of games against bots, for development and admins. */developer?:boolean;unityBoard?:boolean}) {
   const [room,setRoom]=useState(initialRoom);
   const [miniReward,setMiniReward]=useState<MiniReward>();
   const [now,setNow]=useState(Date.now()),[error,setError]=useState(""),[pending,setPending]=useState(false);
@@ -176,7 +176,7 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   </fieldset>;
   return <main data-board-phase={boardPhase?g.phase:undefined} className={`party-screen ${tray?"roll-it-up":""} ${competition?"minigame-mode":""} ${competition&&g.phase!=="mini-play"?"gs-studio":""} ${boardPhase?"party-screen--board":"party-screen--stage"} ${g.phase==="mini-play"?"party-screen--playing":""}`}>
     {!(tray&&boardPhase)&&<header className="party-header"><div><strong>{getGame(room.config.gameId).name}<span aria-hidden="true">✦</span></strong><small>Raum {room.code}</small></div><div className={`party-round ${finalStretch?"is-final":""}`}><span>{g.opening?"Auftakt":<>Runde <b>{g.round}</b>{!tray&&` / ${competition?.rounds??g.options.rounds}`}</>}</span>{finalStretch&&<small className="party-round-final">Schlussrunde</small>}</div><div className="party-header-actions"><button className="party-game-menu" onClick={()=>setPanel("menu")} aria-label="Spielmenü öffnen" aria-haspopup="dialog">☰</button>{!boardPhase&&!(over&&onLobby)&&<button className="text-button" onClick={onExit}>Verlassen</button>}</div></header>}
-    {room.partyTest&&!competition&&host&&socket.live&&!["finished","aborted"].includes(g.phase)&&<PartyTestTools room={room} onUpdate={setRoom}/>}
+    {developer&&room.partyTest&&!competition&&host&&socket.live&&!["finished","aborted"].includes(g.phase)&&<PartyTestTools room={room} onUpdate={setRoom}/>}
     {!competition&&!boardPhase&&g.phase!=="mini-play"&&g.phase!=="finished"&&roster}
     {!socket.live?<section className="party-connection" role="status"><h2>Deine Verbindung ist unterbrochen</h2><p>Die Partie wartet auf dich. Sobald dein Handy wieder verbunden ist, geht es hier weiter.</p><button className="button button--ghost" onClick={onExit}>Zum Startmenü</button></section>
       :g.pausedAt>0&&<section className="party-connection" role="status"><h2>Wir warten auf die Verbindung</h2><p>Die Partie pausiert, bis die Geräte wieder verbunden sind. Nach 60 Sekunden kann der Host ohne fehlende Spieler fortsetzen.</p>{host&&g.resumeOffered&&<button className="button button--primary" disabled={busy} onClick={()=>send({type:"resume"})}>Ohne getrennte Spieler fortsetzen</button>}{host&&<button className="button button--ghost" disabled={busy} onClick={()=>send({type:"abort"})}>Partie abbrechen</button>}</section>}

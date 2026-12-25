@@ -1,6 +1,6 @@
 import {test,expect,type Locator,type Page} from '@playwright/test';
 import { CHARACTERS } from '../../shared/characters';
-import {randomUUID} from 'node:crypto';
+import {openAsDeveloper} from './account-session';
 import {onlineSession} from './party-session';
 
 async function expectInsideViewport(page:Page,locator:Locator) {
@@ -41,14 +41,13 @@ for(const motion of ['no-preference','reduce'] as const) {
 
   test(`HUD: Steuerknöpfe passen im laufenden Querformat (${motion})`,async({page},info)=>{
     await page.emulateMedia({reducedMotion:motion});
-    await page.addInitScript(profile=>localStorage.setItem('spielraum.profile.v1',JSON.stringify(profile)),{id:randomUUID(),username:'Anna'});
-    await page.goto('/');await page.getByRole("button", {name: /Lokal spielen/}).click();
+    await openAsDeveloper(page);await page.getByRole("button", {name: /Lokal spielen/}).click();
     await page.getByRole("button", {name: /^Inselparty 1–5 Bots/}).click();
-    await expect(page.getByRole("button", {name: "Testpartie mit Bots erstellen"})).toBeDisabled();
+    await expect(page.getByRole("button", {name: "Partie mit Bots erstellen"})).toBeDisabled();
     await expect(page.getByLabel("Deine Spielfigur").locator("option")).toHaveCount(CHARACTERS.length + 1);
     await page.getByLabel("Deine Spielfigur").selectOption({label: "Prime Rick"});
     await page.getByLabel('Bot-Mitspieler').selectOption('2');
-    await page.getByRole('button',{name:'Testpartie mit Bots erstellen'}).click();
+    await page.getByRole('button',{name:'Partie mit Bots erstellen'}).click();
     await page.getByRole('button',{name:'Ich bin bereit',exact:true}).click();
     const intro=page.getByRole('button',{name:'Intro überspringen'});
     if(await intro.count())await intro.click();
