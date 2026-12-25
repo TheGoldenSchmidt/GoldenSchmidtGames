@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { checkRaceReport, createRaceGame, drawRaceStops, endRace, goalRace, nextRace, noteRaceReport, publicRace, RACE_DEFAULTS, RACE_ROW, RACE_TIMES, raceOptions, raceStandings, readyRace, tickRace, versusLap, RACE_FUEL_LAPS, type RaceGame, type RaceOptions } from "../shared/race";
 import { RACE_COINS, RACE_ITEMS } from "../src/raceItems";
 import { RACE_NUMBERS, RACE_SIZES, RACE_TRACKS, raceStopSize } from "../shared/raceTracks";
+import { raceReport, raceSetup, raceTime } from "../src/raceStage";
 
 function dice(seed: number) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; }; }
 const all = new Set(["a", "b"]), players = [{ id: "a", name: "Anna", characterId: "rig_max" }, { id: "b", name: "Ben" }];
@@ -159,4 +160,21 @@ assert.equal(createRaceGame(players, "kart", { ...RACE_DEFAULTS, versus: true },
 const icons = readFileSync("unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Racing/KartIcons.cs", "utf8");
 const texts = (field: string) => [...icons.split(`${field} = `)[1].split(";")[0].matchAll(/"([^"]*)"/g)].map(match => match[1]);
 assert.deepEqual([texts("Names").slice(1), texts("Effects").slice(1), texts("Coins")], [RACE_ITEMS.map(([name]) => name), RACE_ITEMS.map(([, effect]) => effect), [RACE_COINS]]);
+
+// Aufbau für den Unity-Build: Plätze in Raumreihenfolge, Bots nur beim zuständigen Handy, letzte Orte erst nach dem Start.
+const fresh = start(), setup = raceSetup(fresh, "b", true);
+assert.deepEqual(setup.players.map(player => [player.id, player.slot, player.bot]), fresh.seats.map((seat, slot) => [seat.id, slot, !!seat.bot]));
+assert.deepEqual([setup.type, setup.game, setup.viewer, setup.pilot, setup.reduced, setup.resume], ["setup", "kart", "b", false, true, ""]);
+assert.equal(raceSetup(fresh, fresh.pilot, false).pilot, true);
+assert.deepEqual([setup.track, setup.number, setup.times], [fresh.stops[0].track, fresh.stops[0].number, fresh.seats.map(() => 0)]);
+noteRaceReport(fresh, "b", report(row(1, 5)), at + 5000);
+assert.equal(raceSetup({ ...fresh, startIn: 1500 }, "b", false).resume, "", "Vor dem Start gibt es keinen letzten Ort");
+assert.deepEqual(JSON.parse(raceSetup({ ...fresh, startIn: -5000 }, "b", false).resume), { rows: row(1, 5) });
+const finishedOne = goalRace(start(), "b", 0, 1, 80.5, at + 81_000);
+assert.deepEqual(raceSetup(finishedOne, "a", false).times.slice(0, 2), [0, 80.5], "Zielzeiten bleiben nach dem Neuladen erhalten");
+
+// Fahrmeldungen aus Unity: gerundet, mit Rennen, und so vom Raum angenommen.
+assert.deepEqual(raceReport({ type: "race", clock: 1.23456, rows: [1.00049, 2], events: [0.1234] }, 2), { race: 2, clock: 1.235, rows: [1, 2], events: [.123] });
+assert.deepEqual(raceReport({ type: "race" }, 0), { race: 0, clock: 0, rows: [], events: [] });
+assert.deepEqual([80.35, 5.007, 59.999, 0].map(raceTime), ["1:20,35", "0:05,01", "1:00,00", "0:00,00"]);
 console.log("Rennregeln geprüft");

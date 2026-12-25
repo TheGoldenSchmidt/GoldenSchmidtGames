@@ -93,7 +93,7 @@ test.describe("Unity-Build auf einem Handy mit doppelter Pixeldichte", () => {
     await page.goto("/unity/spiele/index.html?spiel=sumo");
     await page.waitForFunction(() => (window as unknown as { gsgUnity?: unknown }).gsgUnity, null, { timeout: 150000 });
     const resolution = () => page.evaluate(() => (window as unknown as { gsgResolution: { ratio: number; levels: number[] } }).gsgResolution);
-    expect((await resolution()).levels).toEqual([2, 1.75, 1.5, 1.25, 1]);
+    expect((await resolution()).levels).toEqual([1.5, 1.25, 1]);
     expect((await resolution()).ratio).toBe(1.25);
     await page.evaluate(() => (document.getElementById("unity-canvas") as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
     await expect(page.getByText("Grafik unterbrochen")).toBeVisible();

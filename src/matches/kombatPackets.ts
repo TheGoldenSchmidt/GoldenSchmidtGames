@@ -12,7 +12,9 @@ export function kombatPackets() {
   }
   function tap(input: MatchInput, command?: number, now = performance.now()) {
     track(input, now);
-    pending.push({ ...aimAtTap(aim, input.x, input.y, now), command });
+    const direction = aimAtTap(aim, input.x, input.y, now);
+    pending.push({ ...direction, command });
+    return direction;
   }
   function take(input: MatchInput, usedA: number, usedN: number) {
     // Don't delay A behind an unrelated, unconfirmed command. Only cn requires serialisation.

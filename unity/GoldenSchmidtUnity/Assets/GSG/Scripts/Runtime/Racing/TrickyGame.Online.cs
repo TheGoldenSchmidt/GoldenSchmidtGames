@@ -4,7 +4,7 @@ using UnityEngine;
 namespace GSG.Racing
 {
     /// <summary>
-    /// Tricky Tracks with the room: everybody starts at the same time and drives the track once, the others are
+    /// GoldenSchmidts Tricky Tracks with the room: everybody starts at the same time and drives the track once, the others are
     /// see-through and cannot be touched. The time of the own run decides.
     /// </summary>
     public partial class TrickyGame

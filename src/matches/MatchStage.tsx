@@ -4,6 +4,7 @@ import { MATCH_MODULES, matchStandings, type MatchId } from "../../shared/matche
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../../shared/matches/types";
 import { MATCH_CLIENTS } from "./registry";
 import { kombatPackets } from "./kombatPackets";
+import { kombatPredict } from "./kombatPredict";
 import { onFightControls, usesKombatV2 } from "./fightControls";
 import { playerColor, type MatchIO, type MatchWorld } from "./client";
 import { browserTimers, createPacer, keepReliable, releaseCommands, type Pacer } from "./controlSend";
@@ -12,6 +13,7 @@ import { playSfx, prepareSfx, setSoundEnabled, soundEnabled, unlockSound, vibrat
 import { measureEnabled, MeasurePanel } from "./MeasurePanel";
 import { hasUnityMatch, isUnityHost, unityStage } from "../unityMatch";
 import { webglAvailable } from "../lib/webgl";
+import { pacedFrames } from "../pacedFrames";
 
 /**
  * `menu`: actions for the HUD menu (give up, leave or end a practice round); `doneActions`:
@@ -47,6 +49,8 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   const input = useRef<MatchInput>({ ...NEUTRAL_MATCH_INPUT, ca: own?.usedA ?? 0, cb: own?.usedB ?? 0, cn: own?.usedN ?? 0 });
   // Commands that wait until the room has confirmed the earlier ones (a packet carries only one command value).
   const [duel] = useState(() => usesKombatV2(match) ? kombatPackets() : null);
+  // The web view runs Golden Kombat ahead of the room; the local training has no delay to bridge.
+  const [ahead] = useState(() => duel && own && !(match.game as { training?: unknown }).training ? kombatPredict(id) : null);
   const usedA = useRef(0);
   usedA.current = own?.usedA ?? 0;
   const held = useRef<number[]>([]), confirmed = useRef(own?.usedN ?? 0);
@@ -81,14 +85,15 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     const send = pacer.current!.send;
     // Unity brings its own sounds; the bank of the web view is only fetched where it is heard.
     const wake = () => unityUiRef.current ? unlockSound() : prepareSfx();
+    const tap = (command?: number) => { const now = performance.now(), aim = duel!.tap(input.current, command, now); ahead?.tap(input.current, aim, command, now); };
     return {
       get input() { return input.current; },
       local: local.current,
-      set(values, now = false) { Object.assign(input.current, values); duel?.track(input.current); if (now) send(false); },
+      set(values, now = false) { Object.assign(input.current, values); duel?.track(input.current); ahead?.stick(input.current, performance.now()); if (now) send(false); },
       press(kind) {
         wake();
         if (!activeRef.current) return;
-        if (duel && kind === "a") duel.tap(input.current);
+        if (duel && kind === "a") tap();
         else if (kind === "a") input.current.ca++;
         else input.current.cb++;
         send(true);
@@ -96,7 +101,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
       command(value) {
         wake();
         if (!activeRef.current) return;
-        if (duel) { duel.tap(input.current, value); send(true); return; }
+        if (duel) { tap(value); send(true); return; }
         held.current.push(value);
         if (releaseCommands(input.current, held.current, confirmed.current)) send(true);
       }
@@ -110,9 +115,9 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   }, [io]);
   // The room confirmed commands: a held one of another value may follow now.
   useEffect(() => { if (duel?.waiting() || releaseCommands(input.current, held.current, confirmed.current)) pacer.current!.send(true); }, [own?.usedN, duel]);
-  useEffect(() => { if (!active) { duel?.clear(); input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } }, [active]);
+  useEffect(() => { if (!active) { duel?.clear(); ahead?.clear(input.current, performance.now()); input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; } }, [active]);
   // Held directions and buttons end when the page goes to the background, loses focus or the menu opens.
-  const neutral = () => { duel?.clear(); input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; };
+  const neutral = () => { duel?.clear(); ahead?.clear(input.current, performance.now()); input.current = { ...input.current, x: 0, y: 0, ax: 0, ay: 0, ha: false, hb: false }; };
   useEffect(() => {
     const hidden = () => { if (document.hidden) neutral(); };
     document.addEventListener("visibilitychange", hidden); window.addEventListener("blur", neutral);
@@ -158,7 +163,11 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     const snap = snapshots.current, interval = 1000 / meta.hz;
     const alpha = reduced ? 1 : Math.max(0, Math.min(1, (performance.now() - snap.at) / interval));
     const simTime = snap.cur.time + Math.min(250, performance.now() - snap.at);
-    return { prev: snap.prev, cur: snap.cur, alpha, viewer: id, reduced, local: local.current, input: input.current, t, simTime, debug };
+    const frame = { prev: snap.prev, cur: snap.cur, alpha, viewer: id, reduced, local: local.current, input: input.current, t, simTime, debug };
+    // Unity predicts on its own from the room's snapshots.
+    if (!ahead || unity) return frame;
+    const view = ahead.view(snap.cur, snap.at, performance.now(), activeRef.current);
+    return { ...frame, ...view, ...(reduced && { alpha: 1 }) };
   };
   const frameRef = useRef(frameData); frameRef.current = frameData;
 
@@ -207,7 +216,8 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
     const ctx = element.getContext("2d");
     if (!ctx) return;
     const names = Object.fromEntries(game.players.map(p => [p.id, p.name]));
-    let frame = 0, width = 0, height = 0;
+    const frames = pacedFrames();
+    let width = 0, height = 0;
     const resize = () => {
       // Layout size (not the bounding box), so a rotated stage keeps its own width and height.
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -224,10 +234,10 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
       ctx.save(); ctx.translate(0, inset);
       client.render(ctx, { ...frameRef.current(t), names, w: width, h: Math.max(1, height - inset), top: client.fullBleed ? topRef.current : 0 });
       ctx.restore();
-      frame = requestAnimationFrame(draw);
+      frames.request(draw);
     };
-    frame = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+    frames.request(draw);
+    return () => { frames.cancel(); observer.disconnect(); };
   }, [matchId, id, startAt, world === "off"]);
 
   const standings = matchStandings(match), score = standings.find(s => s.id === id)?.score ?? 0;

@@ -273,7 +273,7 @@ namespace GSG.ConsoleEdition
             }
         }
 
-        /// <summary>Kart Adventure on a split screen, both with figures from files.</summary>
+        /// <summary>GoldenSchmidts Kart Adventure on a split screen, both with figures from files.</summary>
         IEnumerator Kart()
         {
             yield return Tap(a, DpadRight);
@@ -305,7 +305,7 @@ namespace GSG.ConsoleEdition
             yield return AwaitPage(Page.Games);
         }
 
-        /// <summary>One player on the whole keyboard: Kart Adventure and Tricky Tracks.</summary>
+        /// <summary>One player on the whole keyboard: GoldenSchmidts Kart Adventure and GoldenSchmidts Tricky Tracks.</summary>
         IEnumerator TypedRaces()
         {
             foreach (string game in new[] { "kart", "trickytracks" })
@@ -337,7 +337,7 @@ namespace GSG.ConsoleEdition
             yield return Versus();
         }
 
-        /// <summary>Tricky Tracks for two at one keyboard: the hand-over, a drive, the pause and the item page from the options.</summary>
+        /// <summary>GoldenSchmidts Tricky Tracks for two at one keyboard: the hand-over, a drive, the pause and the item page from the options.</summary>
         IEnumerator Versus()
         {
             yield return Type(Keys.Space, Keys.Space);

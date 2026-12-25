@@ -11,8 +11,8 @@ namespace GSG.Racing
     public static class TrackCheck
     {
         /// <summary>
-        /// What „kurz“, „mittel“ and „lang“ mean: seconds of the test driver on Tricky Tracks, seconds of the
-        /// fastest bot over all laps in Kart Adventure. Slower drivers need up to a third more.
+        /// What „kurz“, „mittel“ and „lang“ mean: seconds of the test driver on GoldenSchmidts Tricky Tracks, seconds of the
+        /// fastest bot over all laps in GoldenSchmidts Kart Adventure. Slower drivers need up to a third more.
         /// </summary>
         public static readonly (float from, float to)[] TrickyTime = { (15f, 28.5f), (28.5f, 45f), (45f, 85f) }, KartTime = { (50f, 95f), (95f, 138f), (138f, 215f) };
 
@@ -45,7 +45,7 @@ namespace GSG.Racing
         }
 
         /// <summary>
-        /// Tricky Tracks: the driver gets round without a fall, fast and with great care, and from every
+        /// GoldenSchmidts Tricky Tracks: the driver gets round without a fall, fast and with great care, and from every
         /// checkpoint the next one can be reached from the rolling start. <paramref name="pace"/> is his lap.
         /// <paramref name="slack"/> widens the limits of the length: another processor rounds a little differently.
         /// </summary>
@@ -80,7 +80,7 @@ namespace GSG.Racing
         }
 
         /// <summary>
-        /// Kart Adventure: a full field finishes one lap in good time, nobody keeps falling, and even a kart
+        /// GoldenSchmidts Kart Adventure: a full field finishes one lap in good time, nobody keeps falling, and even a kart
         /// whose player never steers gets round, because barriers, rescue, cannon and glider carry it on.
         /// </summary>
         public static string Kart(RaceTrack t, float shortest = 22f, float longest = 72f, float slack = 0f)

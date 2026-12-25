@@ -1,4 +1,4 @@
-import { blinkOpen, blinkWarn, boxAt, course, COURSE_IDS, courseLength, gooAt, progressOf, routeAt, routeStretch, sweeperAngle, windAt, type Box, type Course, type CourseId } from "./parcoursCourses";
+import { blinkOpen, blinkWarn, boxAt, course, courseLength, gooAt, progressOf, routeAt, routeStretch, sweeperAngle, windAt, type Box, type Course, type CourseId } from "./parcoursCourses";
 import { turnBox, turnFace, turnPoint, turnSweeper, turnWind, type Quarter } from "./parcoursFrame";
 import { emit, hash, inputOfPlayer, presence, rank, shuffled, randomInt, type MatchModule, type MatchPlayer, type MatchState } from "./types";
 
@@ -618,8 +618,6 @@ function sweeperDanger(c: Course, r: Racer, t: number) {
   return { jump, duck };
 }
 
-export const PARCOURS_IDS = COURSE_IDS;
-
 /**
  * Racer a device shows: its own while it is still racing; afterwards (or as a
  * spectator) the racer in player slot `slot` if still racing, else the leader.
@@ -632,4 +630,3 @@ export function shownRacer(g: ParcoursGame, players: readonly { id: string }[], 
   if (chosen && racing.includes(chosen)) return chosen;
   return [...racing].sort((a, b) => b.best - a.best)[0] ?? own ?? Object.values(g.racers)[0];
 }
-export { FINAL_IDS } from "./parcoursCourses";

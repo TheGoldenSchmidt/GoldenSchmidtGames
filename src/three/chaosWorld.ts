@@ -4,6 +4,7 @@ import type { MatchWorld, MatchWorldFrame } from "../matches/client";
 import { Debris, Impact } from "./matchScene";
 import { riggedFigure, type CharacterKit, type RiggedFigure } from "./riggedFigure";
 import { PLAYER_COLORS, SceneKit } from "./sceneKit";
+import { pacedFrames } from "../pacedFrames";
 
 /**
  * Chaos Run in 2.5D: a gameshow obstacle course seen from behind and above the
@@ -65,7 +66,8 @@ export function createChaosWorld(host: HTMLElement, read: () => MatchWorldFrame,
 
   const impact = new Impact(world, kit), dust = new Debris(world, 60, new T.MeshStandardMaterial({ color: 0xfff9ed, roughness: 1 }));
   const views = new Map<string, View>();
-  let lastSeq = 0, frame = 0, last = performance.now(), camX: number | undefined;
+  const frames = pacedFrames();
+  let lastSeq = 0, last = performance.now(), camX: number | undefined;
 
   const viewFor = (id: string, style: number, viewer: string, chosen: string | undefined): View => {
     let v = views.get(id);
@@ -161,9 +163,9 @@ export function createChaosWorld(host: HTMLElement, read: () => MatchWorldFrame,
     impact.update(time, reduced);
     kit.render();
     host.dataset.figures = JSON.stringify(Object.fromEntries([...views].map(([id, v]) => [id, v.fig.group.userData.characterId])));
-    frame = requestAnimationFrame(animate);
+    frames.request(animate);
   };
-  frame = requestAnimationFrame(animate);
-  return { dispose: () => { cancelAnimationFrame(frame); for (const v of views.values()) v.fig.dispose(); kit.dispose(); } };
+  frames.request(animate);
+  return { dispose: () => { frames.cancel(); for (const v of views.values()) v.fig.dispose(); kit.dispose(); } };
 }
 

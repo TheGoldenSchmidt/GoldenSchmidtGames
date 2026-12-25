@@ -1045,6 +1045,44 @@ test("Golden Kombat: quer gedreht, Fraktion wählen, Stick, Angriff, Block halte
   } finally { session.close(); }
 });
 
+test("Golden Kombat im Web: der eigene Schlag beginnt vor der Antwort des Raums", async ({ page }) => {
+  // A quarter of a second each way: the room answers a tap after more than 500 ms.
+  const WAY = 250;
+  await page.routeWebSocket(/socket\.io/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(m => { setTimeout(() => server.send(m), WAY); });
+    server.onMessage(m => { setTimeout(() => ws.send(m), WAY); });
+  });
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  // Fixed factions: straight into the fight.
+  const session = await onlineSession(page, false, ["rig_sonnenschmied", "rig_mc_goldie"], false, "golden-kombat", undefined, undefined, true);
+  try {
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    await session.action({ type: "ready" }, session.ids[1]);
+    await matchStarted(page);
+    const world = page.locator(".match-world");
+    await expect(world).toHaveAttribute("data-fight-clip", "fightIdle", { timeout: 20000 });
+    const match = async () => (await session.state()).partyGame!.mini!.match as MatchState<KombatGame>;
+    await expect.poll(async () => (await match()).game.phase, { timeout: 15000 }).toBe("fight");
+    const attack = page.getByRole("button", { name: "Angriff", exact: true });
+    await expect(attack).toBeEnabled();
+    await expect(world).toHaveAttribute("data-fight-clip", "fightIdle");
+    // Measured on the page, from the touch to the first frame with another clip.
+    const answer = world.evaluate(el => new Promise<number>(resolve => {
+      let from = 0;
+      addEventListener("pointerdown", () => { from = performance.now(); }, { once: true, capture: true });
+      const look = () => { if (from && (el as HTMLElement).dataset.fightClip !== "fightIdle") resolve(performance.now() - from); else requestAnimationFrame(look); };
+      look();
+    }));
+    await attack.tap();
+    expect(await answer).toBeLessThan(2 * WAY - 50);
+    await expect.poll(async () => (await match()).players.find(p => p.id === session.ids[0])!.usedA).toBe(1);
+    // Then both agree again.
+    await expect(world).toHaveAttribute("data-fight-clip", "fightIdle");
+    expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
 for (const motion of ["no-preference", "reduce"] as const) test(`Schneeballschlacht 3D (${motion}): Zielen zeigt die Wurflinie, Loslassen wirft, Antippen formt und wirft`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: motion });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));

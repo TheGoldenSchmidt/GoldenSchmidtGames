@@ -942,6 +942,3 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
 
 /** A clip that ends where it starts runs in circles. */
 const loops = (clip: T.AnimationClip) => clip.tracks.every(t => { const n = t.getValueSize(), v = t.values; for (let i = 0; i < n; i++) if (Math.abs(v[i] - v[v.length - n + i]) > 1e-3) return false; return true; });
-
-/** Names for tests and data attributes. */
-export const riggedName = (id: RiggedCharacterId) => RIGGED_CHARACTERS.find(c => c.id === id)?.name ?? id;

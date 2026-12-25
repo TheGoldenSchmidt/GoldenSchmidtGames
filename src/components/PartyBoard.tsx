@@ -8,7 +8,6 @@ import { PartyMapFallback } from "./PartyMapFallback";
 import { PartyPanel } from "./PartyPanel";
 import { FIELD_VISUALS, fieldHelp } from "../lib/partyFieldVisuals";
 
-export const FIGURES=["●","▲","■","◆","✚","★"];
 interface Props {
   game:PartyGame;now?:number;rolling?:boolean;onTravelChange?:(moving:boolean)=>void;
   roster?:ReactNode;tools?:ReactNode;interactionBlocked?:boolean;

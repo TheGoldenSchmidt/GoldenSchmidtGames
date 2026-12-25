@@ -22,6 +22,8 @@ const listen = (page: Page) => page.addInitScript(() => {
   const heard: Record<string, number> = {}, turns: number[] = []; Object.assign(window, { heard, turns });
   window.addEventListener("message", event => { const { type, turn } = event.data?.payload ?? {}; if (type) heard[type] = (heard[type] ?? 0) + 1; if (type === "race-turn") turns.push(turn); });
 });
+/** Meldet eine Zielzeit wie der Unity-Build. */
+const goal = (device: Page, seat: number, time: number) => unity(device).evaluate(payload => window.parent.postMessage({ source: "gsg-unity", payload }, location.origin), { type: "race-goal", seat, time });
 /** Die Ladetafel ist weg und das Unity-Fenster da: Das Rennen läuft. */
 async function driving(page: Page) {
   await expect(page.locator("iframe.unity-game__frame")).toBeVisible({ timeout: 30_000 });
@@ -139,5 +141,22 @@ test("GoldenSchmidts Tricky Tracks im Versus: Es fährt immer eine Person, wer k
     await expect(devices[first].getByRole("heading", { name: "Du gewinnst!" })).toBeVisible();
     await guest.screenshot({ path: info.outputPath("ergebnis.png") });
     expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
+
+test("Zielzeit nach dem Rennende: keine Fehlermeldung über der Wertung", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 740, height: 360 }, isMobile: true, hasTouch: true }), guest = await context.newPage();
+  try {
+    await table(page, guest, "tricky-tracks", { Rennen: "1", "Länge": "kurz", Strecken: "fest" }, info.outputPath("lobby.png"));
+    await expect(guest.locator("iframe.unity-game__frame")).toBeAttached({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Rennen beenden", exact: true }).click();
+    for (const device of [page, guest]) await expect(device.getByRole("heading", { name: "Vor dem ersten Ziel beendet" })).toBeVisible();
+    await expect.poll(() => guest.frames().some(frame => frame.url().includes("/unity/spiele/"))).toBe(true);
+    await goal(guest, 1, 14);
+    // Die Antwort des Raums ist längst da, wenn die Meldung erscheinen würde.
+    await guest.waitForTimeout(2_000);
+    await expect(guest.locator(".race-error")).toHaveCount(0);
   } finally { await context.close(); }
 });

@@ -17,7 +17,7 @@ namespace GSG.Racing
     public struct KartNews { public KartEvent kind; public int kart, value, other; }
 
     /// <summary>
-    /// One kart. Opposite of the Tricky Tracks car: light, upright and direct. The hop sets the drift direction,
+    /// One kart. Opposite of the GoldenSchmidts Tricky Tracks car: light, upright and direct. The hop sets the drift direction,
     /// the drift holds a line by itself and the longer it lasts the stronger the turbo; speed is hardly lost.
     /// </summary>
     public sealed class Kart

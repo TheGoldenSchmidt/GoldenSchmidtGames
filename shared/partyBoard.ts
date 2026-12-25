@@ -2,7 +2,6 @@
 /** `tunnel` (Roll It Up!, Grinder): landing there sends the figure through the pneumatic tube to its partner field. */
 export type Field = "start" | "coin" | "bad" | "event" | "gift" | "shop" | "duel" | "safe" | "tunnel";
 export const FIELD_LABELS: Record<Field, string> = { start: "Hafen", coin: "+3 Münzen", bad: "−3 Münzen", event: "Ereignis", gift: "Geschenk", shop: "Shop", duel: "Duell", safe: "Aussicht", tunnel: "Rohrpost" };
-export const FIELD_ICONS: Record<Field, string> = { start: "⚑", coin: "+", bad: "−", event: "?", gift: "◇", shop: "▣", duel: "⚔", safe: "·", tunnel: "⇄" };
 export interface BoardField { id: number; x: number; y: number; type: Field; next: number[] }
 export const BOARD = Array.from({ length: 34 }, (_, id) => {
   const has = (numbers: number[]) => numbers.includes(id);

@@ -1,5 +1,5 @@
 // Starts the Unity build without inline scripts (the app's Content-Security-Policy allows only
-// same-origin script files). Phones render at most at twice the CSS resolution; the render
+// same-origin script files). Phones render at most at 1.5 times the CSS resolution; the render
 // resolution then follows the measured frame rate (dynamic resolution), and a build hidden by the
 // app is parked (its main loop paused) until it is needed again. A lost WebGL context is reported
 // to the app (which falls back to its web view) and offers a reload instead of a black frame.
@@ -39,10 +39,12 @@
     return;
   }
 
-  // Render resolution steps (device pixels per CSS pixel), highest first; never above 2 or the screen.
-  var cap = Math.min(window.devicePixelRatio || 1, 2);
+  // Render resolution steps (device pixels per CSS pixel), highest first; never above 1.5 (as in the web
+  // worlds, sceneKit.ts) or the screen. Bloom, edge smoothing and light cost per pixel: at 2 a fast phone
+  // still holds 60 frames per second, but draws 1.8 times the pixels all the time and gets hot.
+  var cap = Math.min(window.devicePixelRatio || 1, 1.5);
   var levels = [cap];
-  [1.75, 1.5, 1.25, 1].forEach(function (v) { if (v < cap - 0.05) levels.push(v); });
+  [1.25, 1].forEach(function (v) { if (v < cap - 0.05) levels.push(v); });
   // The last settled step of this device (shared with the app's origin): the next start begins
   // there instead of stuttering through every higher step again. Probing upwards stays possible.
   var STORE = "gsg-unity-resolution";
@@ -151,7 +153,7 @@
   // (below 25 fps) two steps; three good windows in a row (median below 18 ms) → one step higher,
   // unless that step already failed twice. The settled step is remembered for the next start.
   // Power saving (iOS low power mode) caps the screen at 30 frames per second: no step is faster then.
-  // If the lowest one still runs at a steady 30, one try goes back up to at most 1.5; as long as that is
+  // If the lowest one still runs at a steady 30, one try goes back up to the highest; as long as that is
   // no slower than the lowest step, the sharper picture stays (`flat` = frame interval of the lowest step).
   // Only while visible and running; hitches over 250 ms (scene loads, tab switches) are skipped.
   var samples = [], windowStart = 0, last = 0, quietUntil = 0, good = 0, failures = {}, flat = 0, tried = false;
@@ -191,8 +193,7 @@
       if (median > slow && level === levels.length - 1 && steady && !tried) {
         tried = true;
         flat = median;
-        for (var up = 0; levels[up] > 1.5; up++) { /* first step of at most 1.5 */ }
-        setLevel(instance, up);
+        setLevel(instance, 0);
       } else if (median > slow && level < levels.length - 1) {
         flat = 0;
         failures[level] = (failures[level] || 0) + 1;

@@ -433,7 +433,7 @@ Jedes Paket: ein Branch `claude/<thema>` bzw. `codex/<thema>` vom aktuellen `ori
 
 - **Ziel/Motivation:** Online-Qualität belegen: Latenz, Verlust, Wiederbeitritt, Darstellungswechsel, Versionsmischung, Datenmenge.
 - **Abhängigkeiten:** K01; K07/K10 für den Endstand.
-- **Schritte:** Harness-Matrix (0/50/100/150/250 ms, Jitter 0–50 ms, Verlust 0/1/3 % auf dem unzuverlässigen Kanal); Wiederbeitritt (`room-session.spec.ts`), Handy-Hosting (`nearby.spec.ts`), Unity→Web während der Partie, gemischte Darstellungen; älterer Client im Raum; Sichtgröße und Ereignisverlust bei 6 Spielern; optional Web-Vorhersage mit demselben TS-Modul (eigenes Teilpaket nach Messung); Protokoll-/`roomCore`-Änderungen (Ereignisse sofort senden, Kompression, Befehlsliste, Versionsprüfung) nur per ADR mit F4.
+- **Schritte:** Harness-Matrix (0/50/100/150/250 ms, Jitter 0–50 ms, Verlust 0/1/3 % auf dem unzuverlässigen Kanal); Wiederbeitritt (`room-session.spec.ts`), Handy-Hosting (`nearby.spec.ts`), Unity→Web während der Partie, gemischte Darstellungen; älterer Client im Raum; Sichtgröße und Ereignisverlust bei 6 Spielern; Web-Vorhersage mit demselben TS-Modul (für Golden Kombat umgesetzt, [Golden Kombat im Web](kampfanimationen.md#golden-kombat-im-web); Schulterkampf offen); Protokoll-/`roomCore`-Änderungen (Ereignisse sofort senden, Kompression, Befehlsliste, Versionsprüfung) nur per ADR mit F4.
 - **Dateien:** Harness, Playwright-Specs, ggf. `src/matches/*`; geschützte Dateien nur mit F4.
 - **Wiederverwendung:** Unity-Vorhersage als Vorbild, `usedA/B/N`-Bestätigung.
 - **Technische Anforderungen:** gleiches Ergebnis auf allen Geräten; Sicherheitsprüfungen nicht lockern.

@@ -47,15 +47,14 @@ export const VERSION_NAMES: Record<VersionId, string> = { spiel: "Im Spiel", neu
 /** Where the clips of a version lie: the games' packs, a stage of the pilot, its Codex alternatives, or the games' first combat pack. */
 export type Pack = { from: "spiel" } | { from: "stage"; tier: PilotTier } | { from: "codex"; tier: PilotTier } | { from: "alt" };
 /**
- * From the oldest to the newest; the games play the last one that has a clip (scripts/assets/combat-pilot6-poses.mjs, GAME).
+ * From the oldest to the newest; the games play the last one that has a clip (scripts/assets/combat-pilot7-poses.mjs, GAME).
  * A stage that waits for approval gets `version: "neu"` and `waiting: true`: it opens first, beside what the games play.
  */
 const SOURCES: { version: VersionId; pack: Pack & { tier: PilotStage }; clips: Entry[]; combos: Combo[]; waiting?: boolean }[] = [
   ...([1, 2, 3] as const).map(tier => ({ version: "erste" as const, pack: { from: "stage" as const, tier }, clips: STAGES[tier - 1].clips, combos: STAGES[tier - 1].combos })),
   ...([[1, codex1], [2, codex2]] as const).map(([tier, c]) => ({ version: "codex" as const, pack: { from: "codex" as const, tier }, clips: c.clips as unknown as Entry[], combos: STAGES[tier - 1].combos })),
   { version: "zweite", pack: { from: "stage", tier: 4 }, clips: STAGES[3].clips, combos: STAGES[3].combos },
-  ...([5, 6] as const).map(tier => ({ version: "neu" as const, pack: { from: "stage" as const, tier }, clips: STAGES[tier - 1].clips, combos: STAGES[tier - 1].combos })),
-  { version: "neu", pack: { from: "stage", tier: 7 }, clips: STAGES[6].clips, combos: STAGES[6].combos, waiting: true }
+  ...([5, 6, 7] as const).map(tier => ({ version: "neu" as const, pack: { from: "stage" as const, tier }, clips: STAGES[tier - 1].clips, combos: STAGES[tier - 1].combos }))
 ];
 
 /** Where the grade of a version is kept on this device; the first pilots had a store per stage. */

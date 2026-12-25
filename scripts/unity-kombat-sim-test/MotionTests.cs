@@ -83,8 +83,10 @@ static class MotionTests
         foreach (var act in new[] { "gMeteor", "sMond", "fMeteor" })
         {
             var slam = all[act].Single(); var blow = KombatSim.Moves[act].hits[0];
-            Check(slam.State == "k_meteorHammer" && slam.Peak == clips["meteorHammer"].peak && slam.Contact >= blow.from && slam.Contact < blow.to
-                && slam.First > .1f && slam.First < slam.Peak && slam.Phase(0, false, false) == slam.First && Math.Abs(slam.Phase(slam.Contact, false, false) - slam.Peak) < 1e-5f, act + " schlägt mit der Landung ein");
+            // The Meteorhammer jumps itself, so it starts where its feet leave the ground; the Sichelmond is made for the air.
+            var own = clips[act == "sMond" ? "shadowMoon" : "meteorHammer"];
+            Check(slam.State == own.State && slam.Peak == own.peak && slam.Contact >= blow.from && slam.Contact < blow.to
+                && (act == "sMond" ? slam.First == 0 : slam.First > .1f) && slam.First < slam.Peak && slam.Phase(0, false, false) == slam.First && Math.Abs(slam.Phase(slam.Contact, false, false) - slam.Peak) < 1e-5f, act + " schlägt mit der Landung ein");
         }
         // Both clips of the scene run on one clock and end before the result is shown.
         var (strike, victim) = (clips["nailStrike"], clips["nailVictim"]);

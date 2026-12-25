@@ -10,7 +10,7 @@ namespace GSG
     [Serializable] public class OnlineSetup { public string type, game, view, viewer, role, resume, pad, size, moveSide; public int opacity; public bool reduced, sound, duelV2; public int startIn; public OnlinePlayer[] players;
         /// <summary>Races: the track (index of the fixed ones, otherwise the random one with its number), the luck of this race, who drives the bots, and the times of those who are in the finish (0 = driving).</summary>
         public int track, number, seed; public bool pilot; public float[] times;
-        /// <summary>Tricky Tracks: people take turns, „race-turn" says who drives.</summary>
+        /// <summary>GoldenSchmidts Tricky Tracks: people take turns, „race-turn" says who drives.</summary>
         public bool versus; }
     [Serializable] class OnlineEnvelope { public string type; }
     [Serializable] class OnlineSnapTime { public double time; public bool done; }

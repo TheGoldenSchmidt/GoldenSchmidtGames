@@ -324,7 +324,7 @@ static bool Beginner(RaceTrack t, uint seed, out int falls)
     return run.finished;
 }
 
-// ---- Tricky Tracks ----------------------------------------------------------------------------
+// ---- GoldenSchmidts Tricky Tracks ----------------------------------------------------------------------------
 var lap = TrickyDriver.Lap(canyon);
 Check("Tricky: Testfahrer im Ziel ohne Sturz", lap.finished && lap.falls == 0, $"{lap.result:0.000} s, {lap.topSpeed * 3.6f:0} km/h, {lap.events.Count(e => e == TrickyEvent.Drift)} Drifts, {lap.events.Count(e => e == TrickyEvent.Takeoff)} Sprünge");
 Check("Tricky: gleiche Fahrt, gleiche Zeit", TrickyDriver.Lap(RaceTracks.GoldenCanyon()).result == lap.result);
@@ -364,7 +364,7 @@ Check("Tricky: Rückkehr rollend am Kontrollpunkt", fall.car.Speed > 25f && Math
 fall.Restart();
 Check("Tricky: Neustart setzt alles zurück", fall.Time == 0f && fall.next == 0 && fall.splits.Count == 0 && fall.car.Speed == 0f);
 
-// ---- Kart Adventure ---------------------------------------------------------------------------
+// ---- GoldenSchmidts Kart Adventure ---------------------------------------------------------------------------
 KartSim Race(uint seed, int count = 6, int humans = 0) => new(island, count, humans, seed) { running = true };
 KartSim Whole(uint seed)
 {

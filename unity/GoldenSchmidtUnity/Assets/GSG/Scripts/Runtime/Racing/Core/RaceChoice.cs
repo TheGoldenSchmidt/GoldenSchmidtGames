@@ -19,7 +19,7 @@ namespace GSG.Racing
         /// <summary>A Grand Prix instead of a single race, with this many races.</summary>
         public bool Cup { get; private set; }
         public int Races { get; private set; } = RaceCup.Sizes[0];
-        /// <summary>Tricky Tracks: this many people take turns on one device (<see cref="TrickyDuel"/>), 0 = no Versus.</summary>
+        /// <summary>GoldenSchmidts Tricky Tracks: this many people take turns on one device (<see cref="TrickyDuel"/>), 0 = no Versus.</summary>
         public int Versus { get; private set; }
         public void SetVersus(int people) { if (people > 0) SetCup(false, Races, (int)draw); Versus = people; }
         /// <summary>The drawn Grand Prix; it runs from <see cref="Begin"/> on.</summary>
