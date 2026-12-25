@@ -478,7 +478,7 @@ test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit E
 
   // The Sichelmond has two blows and its effect on every skeleton, the one of The Hot Mili included; the clip it borrowed before is the old one.
   await choose("Schatten", "Sichelmond");
-  for (const [name, id] of [["The Hot Mili", "lab_mili"], ["Wikinger Max", "rig_max"], ["MC Goldie", "rig_mc_goldie"]]) {
+  for (const [name, id] of [["The Hot Mili", "lab_mili"], ["Wikinger Max", "rig_max"], ["MC Goldie", "lab_goldie_forge"]]) {
     await figure(name);
     await expect(stage).toHaveAttribute("data-figures", `${id}:spiel:shadowMoon rig_malik:ziel`, { timeout: 30000 });
     await expect(stage).toHaveAttribute("data-effect", "Effekt shadowMoon");

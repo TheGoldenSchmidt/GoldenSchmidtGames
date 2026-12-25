@@ -22,8 +22,6 @@ const listen = (page: Page) => page.addInitScript(() => {
   const heard: Record<string, number> = {}, turns: number[] = []; Object.assign(window, { heard, turns });
   window.addEventListener("message", event => { const { type, turn } = event.data?.payload ?? {}; if (type) heard[type] = (heard[type] ?? 0) + 1; if (type === "race-turn") turns.push(turn); });
 });
-/** Meldet eine Zielzeit wie der Unity-Build. */
-const goal = (device: Page, seat: number, time: number) => unity(device).evaluate(payload => window.parent.postMessage({ source: "gsg-unity", payload }, location.origin), { type: "race-goal", seat, time });
 /** Die Ladetafel ist weg und das Unity-Fenster da: Das Rennen läuft. */
 async function driving(page: Page) {
   await expect(page.locator("iframe.unity-game__frame")).toBeVisible({ timeout: 30_000 });

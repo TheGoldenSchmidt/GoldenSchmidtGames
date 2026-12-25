@@ -1055,7 +1055,7 @@ test("Golden Kombat im Web: der eigene Schlag beginnt vor der Antwort des Raums"
   });
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   // Fixed factions: straight into the fight.
-  const session = await onlineSession(page, false, ["rig_sonnenschmied", "rig_mc_goldie"], false, "golden-kombat", undefined, undefined, true);
+  const session = await onlineSession(page, false, ["rig_sonnenschmied", "lab_goldie_forge"], false, "golden-kombat", undefined, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
