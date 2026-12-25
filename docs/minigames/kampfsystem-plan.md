@@ -581,8 +581,8 @@ Ausführliche Browser-CI nur auf ausdrücklichen Wunsch; sonst betroffene Fälle
 | Sicht je Gerät und Takt | Schulterkampf 6 Spieler ≤ 5 KiB, Golden Kombat ≤ 2 KiB | 4,2 / 1,5 KiB |
 | Unity-Build | + ≤ 0,5 MiB je Bündel ohne Freigabe | ≈ 15,2 MiB |
 | Parität | 100 % diskret, Toleranzen unverändert | bestanden (Bot-Spuren) |
-| Fairness | Ergebnis unabhängig von der Spielerreihenfolge in allen Szenarien | BF1 offen |
-| Befehle | kein verfälschter Wert; Verlust nur verzögert | BF2 offen |
+| Fairness | Ergebnis unabhängig von der Spielerreihenfolge in allen Szenarien | BF1 behoben ([K02](#k02--fairness-und-eingabetransport)) |
+| Befehle | kein verfälschter Wert; Verlust nur verzögert | BF2 behoben ([K02](#k02--fairness-und-eingabetransport)) |
 | Eingabequalität | ≥ 95 % gewollte Richtungsaktionen in der Übungsfolge, Stick und D-Pad getrennt | – |
 
 Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Methode. Fehlender Zugang wird als offen ausgewiesen, nie als bestanden.
@@ -606,7 +606,7 @@ Jede Messung nennt Gerät, Build, Darstellung, Spielerzahl, Stichprobe und Metho
 | 13 | Effekte stören Reduced Motion oder Leistung | niedrig | mittel | Frame-Spitzen | Pooling, Reduced-Motion-Tests | K06 |
 | 14 | Mehr CI-Minuten | niedrig | niedrig | Laufzeit | Pfadfilter | A4 |
 | 15 | Host-Vorteil im Handy-Hosting | hoch (strukturell) | niedrig–mittel | Duell-Ergebnisse | dokumentieren, ggf. C10 | K14 |
-| 16 | Die Kampf-Animationspakete liegen im PWA-Vorabspeicher (17,8 MiB gesamt, davon 2,6 MiB Kampfpakete); jede Clip-Änderung lädt beim App-Update 1,2–1,5 MB je Paket neu | hoch | niedrig | lange App-Updates | Clip-Änderungen je Bündel sammeln, Paketgröße je PR messen | K06, K11, K12 |
+| 16 | Die Kampf-Animationspakete liegen im PWA-Vorabspeicher (23,4 MiB gesamt, davon 7,5 MiB Kampfpakete); jede Clip-Änderung lädt beim App-Update 1,2–3,0 MB je Paket neu; über 3 MiB passt eine Datei nicht mehr in den Offline-Cache | hoch | niedrig | lange App-Updates | Clip-Änderungen je Bündel sammeln, Paketgröße je PR messen | K06, K11, K12 |
 
 ## 8. Empfohlene Reihenfolge
 
