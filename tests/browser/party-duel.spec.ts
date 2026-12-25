@@ -10,7 +10,7 @@ for (const motion of ["reduce", "no-preference"] as const) test(`Duellfeld (${mo
   await page.addInitScript(profile => localStorage.setItem("spielraum.profile.v1", JSON.stringify(profile)), { id: randomUUID(), username: "Anna" });
   await page.goto("/"); await page.getByRole("button", { name: /Lokal spielen/ }).click();
   await page.getByRole("button", { name: /^Inselparty 1–5 Bots/ }).click();
-  await page.getByLabel("Deine Spielfigur").selectOption({ label: "Prime Rick" });
+  await page.getByLabel("Deine Spielfigur").selectOption({ label: "Wikinger Max" });
   await page.getByLabel("Bot-Mitspieler").selectOption("2");
   await page.getByRole("button", { name: "Testpartie mit Bots erstellen" }).click();
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).click();

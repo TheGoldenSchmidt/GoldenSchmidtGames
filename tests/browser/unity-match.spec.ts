@@ -297,14 +297,14 @@ test("Golden Kombat mit Unity-Darstellung: Fraktion wählen, Unity-HUD steuert d
   } finally { session.close(); }
 });
 
-// Figures with fixed skills skip the choice of a faction; the ones the app assembles itself come from files (LabFigures.cs).
+// Figures with fixed skills skip the choice of a faction; the ones outside the build come from files (LabFigures.cs).
 test("Golden Kombat mit Unity-Darstellung: feste Fraktionen ohne Auswahl, MC Goldie als eigene Figur", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(240000);
   const errors: string[] = [], files: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("response", r => { const file = r.url().match(/models\/lab\/(\w+)\.glb/)?.[1]; if (file && r.ok()) files.push(file); });
-  const session = await onlineSession(page, false, ["rig_max", "rig_mc_goldie"], false, "golden-kombat");
+  const session = await onlineSession(page, false, ["rig_max", "lab_goldie_forge"], false, "golden-kombat");
   try {
     await unityLoaded(page);
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
@@ -316,7 +316,7 @@ test("Golden Kombat mit Unity-Darstellung: feste Fraktionen ohne Auswahl, MC Gol
     expect(session.ids.map(id => players[id].faction)).toEqual(["garde", "schatten"]);
     await expect(page.locator(".match-world")).toHaveAttribute("data-ready", "true", { timeout: 150000 });
     await expect(page.locator(".match-game")).toHaveClass(/is-unity-hud/, { timeout: 30000 });
-    expect(files).toContain("unity_mc_goldie");
+    expect(files).toContain("goldie_forge");
     await page.waitForTimeout(1500);
     await page.screenshot({ path: info.outputPath("golden-kombat-unity-figuren.png") });
     expect(errors).toEqual([]);

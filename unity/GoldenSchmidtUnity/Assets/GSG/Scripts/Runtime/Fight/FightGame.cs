@@ -36,7 +36,7 @@ namespace GSG.Fight
         }
 
         protected override string GameName => "Super Schulterkampf";
-        protected override string Intro => "Angriff schlägt bis zu dreimal, seitlich mit einem Schritt. Oben + Angriff für den Kinnhaken, schräg oben und unten trittst du. Nach zwei Schlägen beendet seitlich die Folge mit dem Frontkick. Block schützt oben, unten + Block schützt tief, oben + Block pariert. Spezial im Stand für Superschlag, ab halber Ladung für Sonnenpuls, bei voller Ladung für Sonnenbeben.";
+        protected override string Intro => "Deine Figur bestimmt deine Angriffe. Angriff schlägt mehrmals hintereinander, seitlich mit einem Schritt; oben, schräg oben und unten geben eigene Treffer. Nach zwei Schlägen beendet auch seitlich die Folge. Spezial wirkt getippt, ab 0,4 s und voll geladen verschieden, mit einer Richtung beim Loslassen seitlich, nach oben oder nach unten.";
         protected override string ResultText => "Wer alle Leben verliert, scheidet aus. Nach der Zeit zählen Leben, dann weniger Schaden.";
         protected override bool ControlsVisible => sim != null && me >= 0 && sim.players[me].outAt < 0 && (!Online || built);
         Brawler Own => me >= 0 && sim != null ? sim.players[me] : null;
@@ -58,7 +58,7 @@ namespace GSG.Fight
 
         void NewSim(int lives, double minutes)
         {
-            sim = new FightSim(ids, lives, minutes, (uint)System.Environment.TickCount);
+            sim = new FightSim(ids, lives, minutes, (uint)System.Environment.TickCount, seats.Select(s => Kombat.KombatGame.FixedFaction(s.figureId)).ToList());
             combo = new FightCombo(ids.Length, me < 0 ? null : ids[me]);
             acc = 0f;
         }
@@ -153,18 +153,26 @@ namespace GSG.Fight
             var point = hit.Has ? W(hit.x, hit.y) : at;
             int by = hit.Has && hit.by != "" ? Seat(hit.by) : -1;
             bool near = mine || (by >= 0 && by == me);
+            // Blows of the Schattenklan and the Flammenteufel strike sparks in their own light.
+            Color? light = by >= 0 && sim.players[by].faction != "garde" ? Light(sim.players[by].faction) : null;
             switch (cls)
             {
-                case "light": Fx.Sparks(point, Palette.Paper, feel.sparks); Sfx.Play("hit", near ? 0.8f : 0.45f, Random.Range(1.3f, 1.45f)); break;
-                case "medium": Fx.Sparks(point, Palette.Accent, feel.sparks); Sfx.Play("hit", near ? 0.95f : 0.55f, Random.Range(1.05f, 1.2f)); break;
+                case "light": Fx.Sparks(point, light ?? Palette.Paper, feel.sparks); Sfx.Play("slap", near ? 0.8f : 0.5f, 1.05f); break;
+                case "medium": Fx.Sparks(point, light ?? Palette.Accent, feel.sparks); Sfx.Play("punch", near ? 1f : 0.65f); break;
                 case "heavy":
-                    Fx.Sparks(point, Palette.Door, feel.sparks);
+                    Fx.Sparks(point, light ?? Palette.Door, feel.sparks);
                     Fx.Shards(point, Palette.Player(views[target].seat.slot), 10);
-                    Sfx.Play("thud", 1f, 0.9f); Sfx.Play("hit", near ? 1f : 0.7f, 0.8f);
+                    Sfx.Play("smash", near ? 1f : 0.75f);
                     break;
-                case "block": Fx.Sparks(point, Palette.Seesaw, feel.sparks); Sfx.Play("click", 0.8f, 0.7f); break;
-                case "parry": Fx.Sparks(point, Palette.Seesaw, feel.sparks); Fx.Glow(point, Palette.Paper, 6); Sfx.Play("click", 0.9f, 1.3f); Sfx.Play("chime", near ? 0.5f : 0.25f, 1.8f); break;
-                case "break": Fx.Shards(point, Palette.Seesaw, feel.sparks); Sfx.Play("break", 0.9f); break;
+                case "block": Fx.Sparks(point, Palette.Seesaw, feel.sparks); Sfx.Play("guard", near ? 0.9f : 0.6f); break;
+                case "parry": Fx.Sparks(point, Palette.Seesaw, feel.sparks); Fx.Glow(point, Palette.Paper, 6); Sfx.Play("parry", near ? 1f : 0.6f); break;
+                case "break": Fx.Shards(point, Palette.Seesaw, feel.sparks); Sfx.Play("shatter"); break;
+            }
+            // Blades and fire are heard on top of the blow.
+            if (hit.Has && cls is "light" or "medium" or "heavy")
+            {
+                if (hit.move.StartsWith("sword")) Sfx.Play("cut", near ? 0.8f : 0.45f);
+                else if (cls != "light" && by >= 0 && sim.players[by].faction != "garde") Sfx.Play(sim.players[by].faction == "flammen" ? "fire" : "blade", near ? 0.45f : 0.25f, 1.15f);
             }
             ContactPose(target, by, cls, hit.move);
             if (feel.shake > 0) Shake((float)feel.shake * (near ? 1.4f : 1f));
@@ -203,11 +211,11 @@ namespace GSG.Fight
                     if (mine) hud.Toast(text, Palette.Goo, 0.9f);
                     break;
                 case "empty": if (mine) { hud.Toast(text, Palette.Paper, 0.8f); Sfx.Play("blip", 0.5f, 0.6f); } break;
-                case "reload": Sfx.Play("click", mine ? 0.9f : 0.4f, 1.4f); break;
-                case "shot": Sfx.Play("blip", mine ? 0.7f : 0.35f, 1.8f); break;
-                case "spell": Sfx.Play("whoosh", mine ? 0.8f : 0.4f, 1.6f); break;
-                case "throw": Sfx.Play("whoosh", mine ? 0.7f : 0.35f, 1.2f); break;
-                case "ledge": Sfx.Play("click", mine ? 0.6f : 0.25f, 0.9f); break;
+                case "reload": Sfx.Play("reload", mine ? 1f : 0.5f); break;
+                case "shot": Sfx.Play("shot", mine ? 1f : 0.55f); break;
+                case "spell": Sfx.Play("spell", mine ? 1f : 0.55f); break;
+                case "throw": Sfx.Play("heave", mine ? 0.9f : 0.5f, 1.1f); break;
+                case "ledge": Sfx.Play("grab", mine ? 0.9f : 0.4f); break;
                 case "win":
                     hud.Toast("Spiel!", Palette.Accent, 1.4f);
                     Sfx.Play("fanfare", 0.8f);
@@ -224,8 +232,7 @@ namespace GSG.Fight
             var exit = ClampToView(v.root.position);
             Fx.Splash(exit, Palette.Player(v.seat.slot), 40);
             Fx.Sparks(exit, Palette.Accent, 30);
-            Sfx.Play("rumble", 0.7f, 1.3f);
-            Sfx.Play("whoosh", 0.9f, 0.8f);
+            Sfx.Play("ko");
             Shake(0.6f);
             string who = a == me ? "Du" : v.seat.name;
             if (lost) hud.Toast(a == me ? "Du bist raus!" : $"{who} ist raus!", Palette.Warn, 1.4f);

@@ -682,14 +682,14 @@ function drawHud(ctx: CanvasRenderingContext2D, f: MatchFrame, g: KombatGame, li
     }
     const mw = Math.min(barW - 44, 150), mx0 = left ? x0 + barW - mw : x0, mk = me.meter / GK.meterMax, full = mk >= 1;
     ctx.fillStyle = "#120c1f"; ctx.fillRect(mx0, ry - 3, mw, 6);
-    ctx.fillStyle = full ? (f.reduced || Math.floor(f.t / 220) % 2 ? GOLD_HI : PAPER) : AME_LO;
+    ctx.fillStyle = full ? (f.reduced || Math.floor(f.t / 220) % 2 ? GOLD_HI : PAPER) : me.hp > 0 && me.hp < GK.comebackHp ? EMBER : AME_LO;
     ctx.fillRect(left ? mx0 + mw * (1 - mk) : mx0, ry - 3, mw * mk, 6);
     ctx.fillStyle = "#120c1f"; for (const q of [GK.boostCost, 2 * GK.boostCost]) ctx.fillRect((left ? mx0 + mw * (1 - q / GK.meterMax) : mx0 + mw * q / GK.meterMax) - 1, ry - 3, 2, 6);
     ctx.fillStyle = PAPER; ctx.fillRect(mx0 + mw / 2 - .75, ry - 4, 1.5, 8);
     if (full) { ctx.font = `600 10px ${UI}`; ctx.textAlign = left ? "right" : "left"; ctx.fillStyle = GOLD_HI; ctx.fillText("Ulti bereit", left ? mx0 - 6 : mx0 + mw + 6, ry); }
-    // The comeback: the third it adds lights up on the bar.
-    const pushed = f.cur.events.find(e => e.kind === "comeback" && e.ids[0] === me.id && now - e.at >= 0 && now - e.at < 900);
-    if (pushed) { const k = 1 - (now - pushed.at) / 900, from = Math.max(0, mk - GK.comebackMeter / GK.meterMax); ctx.globalAlpha = k; ctx.fillStyle = EMBER; ctx.fillRect(left ? mx0 + mw * (1 - mk) : mx0 + mw * from, ry - 5, mw * (mk - from), 10); ctx.globalAlpha = 1; }
+    // A dodge has filled a little: its part lights up on the bar.
+    const dodged = f.cur.events.find(e => e.kind === "dodge" && e.ids[0] === me.id && now - e.at >= 0 && now - e.at < 600);
+    if (dodged) { const from = Math.max(0, mk - GK.gain.dodge / GK.meterMax); ctx.globalAlpha = 1 - (now - dodged.at) / 600; ctx.fillStyle = PAPER; ctx.fillRect(left ? mx0 + mw * (1 - mk) : mx0 + mw * from, ry - 5, mw * (mk - from), 10); ctx.globalAlpha = 1; }
   }
   // Timer medallion.
   let clock = "";
@@ -1287,9 +1287,9 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
       break;
     }
     case "fight": {
-      const back = [...s0.events].reverse().find(e => e.kind === "comeback" && now - e.at < 1100);
-      if (back && ulti) pill(ctx, "Comeback!", w / 2, cy + big, 14);
-      else if (back) callout(ctx, v, "Comeback!", w / 2, cy, big * .8, now - back.at, [PAPER, EMBER]);
+      const said = [...s0.events].reverse().find(e => (e.kind === "comeback" || e.kind === "ultistop") && now - e.at < 1100);
+      if (said && ulti) pill(ctx, `${said.text}!`, w / 2, cy + big, 14);
+      else if (said) callout(ctx, v, `${said.text}!`, w / 2, cy, big * .8, now - said.at, [PAPER, said.kind === "comeback" ? EMBER : GOLD_HI]);
       break;
     }
     case "ko": {
@@ -1390,7 +1390,7 @@ function FactionPick({ v2, g, me, viewer, io, active, now }: { v2: boolean; g: K
 const METERS: Record<number, string> = { 2: "zwei", 3: "drei" };
 /** The move list; its arrows point as the fighter stands now and turn when the two change sides. */
 function MovePanel({ v2, faction, face, onClose }: { v2: boolean; faction: Faction; face: 1 | -1; onClose: () => void }) {
-  const list = (v2 ? V2_MOVE_LIST : MOVE_LIST)[faction], [boost, comeback] = METER_LIST;
+  const list = (v2 ? V2_MOVE_LIST : MOVE_LIST)[faction], [boost, comeback, fill] = METER_LIST;
   const row = (e: MoveListEntry) => <li key={e.input}><b>{e.name}</b><kbd>{moveKeys(e.input, face)}</kbd><span>{e.note}</span>
     {v2 && e.boost && <span className="gk-moves__boost">Verstärkt: {e.boost}</span>}</li>;
   return <section className="gk-moves" aria-label={`Kombos der ${FACTION_INFO[faction].name}`}>
@@ -1407,6 +1407,7 @@ function MovePanel({ v2, faction, face, onClose }: { v2: boolean; faction: Facti
         {v2 && STEP_LIST.map(row)}
         <li><b>Block</b><kbd>Block halten</kbd><span>tiefe Angriffe nur geduckt, Überkopf nur stehend</span></li>
         <li><b>Ausbrechen</b><kbd>Block tippen</kbd><span>während einer gegnerischen Kombo, kostet die halbe Leiste</span></li>
+        {row(fill)}
         {row(comeback)}
         <li><b>Wurf</b><kbd>Wurf</kbd><span>packt aus der Nähe, auch durch den Block</span></li>
         <li><b>Wurf lösen</b><kbd>Wurf</kbd><span>sofort tippen, wenn du gepackt wirst</span></li>
@@ -1510,14 +1511,20 @@ export const goldenKombatClient: MatchClient = {
   sound(event, viewer) {
     if (event.kind !== "breaker" && hitClassOf(event)) return hitSound(event, viewer);
     switch (event.kind) {
-      case "hit": case "bighit": return event.ids[0] === viewer ? "fail" : "hit";
-      case "block": case "clash": case "grab": return "bounce";
-      case "throw": case "ko": case "time": case "fatality": return "boom";
+      case "hit": return "punch";
+      case "bighit": return "smash";
+      case "block": case "grab": return "guard";
+      case "clash": return "parry";
+      case "throw": case "ko": case "fatality": return "smash";
+      case "time": return "gong";
       case "shot": return event.ids.includes(viewer) ? "shot" : undefined;
-      case "parry": case "super": case "breaker": case "boost": case "comeback": return "power";
+      case "parry": return "parry";
+      case "super": case "breaker": case "boost": case "comeback": return "power";
+      case "dodge": return event.ids.includes(viewer) ? "swing" : undefined;
+      case "ultistop": return "shatter";
       case "dazed": return event.ids.includes(viewer) ? "fail" : "tick";
       case "round": case "pick": return "tick";
-      case "fight": case "finish": return "go";
+      case "fight": case "finish": return "gong";
       case "finished": return "hit";
       case "combo": return event.ids.includes(viewer) ? "score" : undefined;
       case "win": return event.ids.includes(viewer) ? "win" : "score";

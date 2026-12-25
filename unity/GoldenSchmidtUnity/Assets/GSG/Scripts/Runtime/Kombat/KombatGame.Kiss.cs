@@ -76,8 +76,8 @@ namespace GSG.Kombat
                 Fire(gas, new PuffLook(Ramp.Gas, 0f, .72f)); Fire(soot, PuffLook.Smoke.Pushed(-.6f)); Fire(fire, PuffLook.Flame); Fire(kissed, PuffLook.Kiss.Pushed(-.12f));
                 Flash(KissLit, touch, FireLight, 1.8f); Flash(KissLit + .07f, body, hot, 4.2f, .26f); Shock(KissLit + .06f, 2f, ember, .42f);
                 Sparks(KissLit + .05f, body, 130, 3.2f, 2.6f, 1.1f, .017f); Sparks(KissBones, body, 40, 1f, 1.8f, .9f); Sparks(KissFalls + .3f, V(0f, .1f, KissApart), 36, 1.1f, 1.9f, .7f);
-                Cue(KissFrom, () => { Sfx.Play("splash", .9f, .45f); g.Shake(.25f); }); Cue(KissFrom + .2f, () => Sfx.Play("whoosh", .7f, .5f)); Cue(KissSent - .4f, () => Sfx.Play("crack", .5f, 1.6f)); Cue(KissSent, () => Sfx.Play("chime", .8f, 1.3f));
-                Cue(KissLit, () => { Sfx.Play("rumble", 1f, .5f); Sfx.Play("break", .8f, .5f); Sfx.Play("whoosh", 1f, .45f); g.Shake(1.2f); }); Cue(KissLit + .7f, () => Sfx.Play("rumble", .6f, .8f)); Cue(KissBones, () => Sfx.Play("crack", .8f, 1.2f)); Cue(KissBones + .56f, () => Sfx.Play("tick", .8f, .7f));
+                Cue(KissFrom, () => { Sfx.Play("gore", .9f, .8f); g.Shake(.25f); }); Cue(KissFrom + .2f, () => Sfx.Play("whoosh", .7f, .5f)); Cue(KissSent - .4f, () => Sfx.Play("crack", .5f, 1.6f)); Cue(KissSent, () => Sfx.Play("spell", .9f, 1.1f));
+                Cue(KissLit, () => { Sfx.Play("ko", 1f, .8f); Sfx.Play("burst", 1f, .8f); Sfx.Play("fire", 1f, .6f); g.Shake(1.2f); }); Cue(KissLit + .7f, () => Sfx.Play("rumble", .6f, .8f)); Cue(KissBones, () => Sfx.Play("crack", .8f, 1.2f)); Cue(KissBones + .56f, () => Sfx.Play("tick", .8f, .7f));
                 Cue(KissFalls + .2f, () => { Sfx.Play("crack", 1f, 1.1f); Sfx.Play("thud", .7f, 1.3f); g.Shake(.35f); }); Cue(KissFalls + .5f, () => Sfx.Play("thud", .6f, 1.5f));
             }
 

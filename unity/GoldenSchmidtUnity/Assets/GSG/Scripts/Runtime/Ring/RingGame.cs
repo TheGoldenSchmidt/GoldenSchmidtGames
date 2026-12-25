@@ -296,13 +296,13 @@ namespace GSG.Ring
             switch (e.kind)
             {
                 case "action":
-                    if (bumper) { Sfx.Play("whoosh", mine ? 0.9f : 0.4f, 1.3f); Fx.Sparks(A.root.position + A.root.forward * -0.6f + Vector3.up * 0.3f, Palette.Warn, 10); }
+                    if (bumper) { Sfx.Play("boost", mine ? 0.8f : 0.4f, 1.15f); Fx.Sparks(A.root.position + A.root.forward * -0.6f + Vector3.up * 0.3f, Palette.Warn, 10); }
                     else { Sfx.Play("whoosh", mine ? 0.9f : 0.4f); A.figure.Shot("dash", 0.32f, 0.05f, 1.4f); Fx.Dust(A.root.position, Palette.Paper, 5); }
                     break;
                 case "strike":
                     A.punch = 1f; B.punch = 0.7f;
                     var at = (A.root.position + B.root.position) / 2f + Vector3.up * 0.8f;
-                    Sfx.Play("hit", mine ? 1f : 0.6f);
+                    Sfx.Play(bumper ? "bump" : "slap", mine ? 1f : 0.6f);
                     Fx.Sparks(at, Palette.Accent, mine ? 16 : 10);
                     Fx.Shake(mine ? 0.5f : 0.2f);
                     if (mine) Fx.HitStop(0.06f);
@@ -315,7 +315,7 @@ namespace GSG.Ring
                     // Every contact answers: a springy wobble, a few sparks and a thud by impact.
                     float k = Mathf.Clamp01(e.v / 4f);
                     foreach (var v in new[] { A, B }) v.punch = Mathf.Max(v.punch, 0.35f + k * 0.65f);
-                    Sfx.Play("thud", (mine ? 0.7f : 0.35f) * (0.5f + k), 1.35f - k * 0.4f);
+                    Sfx.Play(bumper ? "bump" : "thud", (mine ? 0.8f : 0.4f) * (0.5f + k), 1.3f - k * 0.4f);
                     if (bumper) Fx.Sparks((A.root.position + B.root.position) / 2f + Vector3.up * 0.4f, Palette.Seesaw, 3 + (int)(k * 8));
                     else { A.figure.Squash(); B.figure.Squash(); }
                     if (mine && k > 0.5f) Fx.Shake(0.15f * k);

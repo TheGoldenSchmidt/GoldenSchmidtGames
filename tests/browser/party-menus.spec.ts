@@ -15,7 +15,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await expect(page.getByRole("navigation", {name: "Spiel auswählen"})).toBeVisible();
     await page.getByRole("button", { name: /^Durak / }).click();
     await expect(page.getByRole("button", {name:"Durak starten",exact:true})).toBeDisabled();
-    await selectEntryCharacter(page, "Prime Rick", "Figur von Spieler 1");
+    await selectEntryCharacter(page, "Wikinger Max", "Figur von Spieler 1");
     await selectEntryCharacter(page, "Korvo", "Figur von Spieler 2");
     await page.getByRole("checkbox", { name: /Schummelmodus/ }).check();
     await expect(page.getByRole("button", { name: "Durak starten", exact: true })).toBeEnabled();
@@ -27,12 +27,12 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     await expect(page.locator("summary").filter({hasText:"Figur von Spieler 2"})).toContainText("Korvo");
     await page.locator("summary").filter({hasText:"Figur von Spieler 1"}).click();
     const gallery = page.getByRole("group",{name:"Figur von Spieler 1",exact:true});
-    await expect(gallery.getByRole("button",{name:"Prime Rick",exact:true})).toHaveAttribute("aria-pressed","true");
-    await expect(page.getByRole("img",{name:"3D-Vorschau: Prime Rick"})).toHaveAttribute("data-webgl","ready");
+    await expect(gallery.getByRole("button",{name:"Wikinger Max",exact:true})).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByRole("img",{name:"3D-Vorschau: Wikinger Max"})).toHaveAttribute("data-webgl","ready");
     await expect(gallery.getByRole("button")).toHaveCount(24);
     await gallery.getByRole("button").first().evaluate(el => el.scrollIntoView({block:"start"}));
     await page.screenshot({path:info.outputPath("lokale-portraetkarten.png")});
-    await gallery.getByRole("button",{name:"Prime Rick",exact:true}).click();
+    await gallery.getByRole("button",{name:"Wikinger Max",exact:true}).click();
     await page.evaluate(()=>window.scrollTo(0,0));
     const portrait = await page.locator(".local-player-setup summary .character-avatar").first().boundingBox();
     expect(portrait!.width / portrait!.height).toBeGreaterThan(.8);
@@ -54,7 +54,7 @@ test("Partymenüs: Online-Auswahl, Lobby und Figurenwechsel", async ({ page }, i
   await page.getByRole("button", { name: /Online spielen/ }).click();
   await page.getByRole("button", { name: /^Raum erstellen/ }).click();
   await expect(page.getByRole("button", { name: "Neuen Raum erstellen", exact: true })).toBeDisabled();
-  await selectEntryCharacter(page, "Morty Smith");
+  await selectEntryCharacter(page, "TheGoldenSchmidt");
   await expect(page.locator("summary .character-avatar img")).toBeVisible();
   await page.screenshot({ path: info.outputPath("online-auswahl.png"), fullPage: true });
   await page.getByRole("button", { name: "Neuen Raum erstellen", exact: true }).click();
@@ -63,8 +63,8 @@ test("Partymenüs: Online-Auswahl, Lobby und Figurenwechsel", async ({ page }, i
   await expect(page.getByRole("combobox",{name:"Runden",exact:true})).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Tempo", exact: true })).toHaveCount(0);
   await expect(page.getByText("Minispiele ausprobieren",{exact:true})).toHaveCount(0);
-  await selectEntryCharacter(page, "Prime Rick");
-  await expect(page.locator(".player-row").first()).toContainText("Prime Rick");
+  await selectEntryCharacter(page, "Wikinger Max");
+  await expect(page.locator(".player-row").first()).toContainText("Wikinger Max");
   await expect(page.locator(".room details[open]")).toHaveCount(0);
   await page.locator(".room summary").filter({hasText:"Spiel auswählen"}).click();
   await page.screenshot({ path: info.outputPath("spielgalerie.png") });
@@ -85,7 +85,7 @@ test("Partymenüs: Handy-Einladung mit lesbarem QR und Textcode", async ({ page 
   await page.goto("/");
   await page.getByRole("button", { name: /Online spielen/ }).click();
   await page.getByRole("button", { name: /^Raum erstellen/ }).click();
-  await selectEntryCharacter(page, "Morty Smith");
+  await selectEntryCharacter(page, "TheGoldenSchmidt");
   await page.getByRole("radio", { name: /Dieses Handy/ }).check();
   await page.getByRole("button", { name: "Neuen Raum erstellen", exact: true }).click();
   await page.getByRole("button", { name: "Gerät verbinden", exact: true }).click();

@@ -3,7 +3,7 @@ import * as T from "three";
 import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ADMIN_CHARACTERS, isAdminCharacter, isRiggedCharacter, RIGGED_CHARACTERS, savedCharacter, type RiggedCharacterId } from "../../shared/characters";
+import { CHARACTERS, characterId, isLabCharacter, isRiggedCharacter, RIGGED_CHARACTERS, type LabCharacterId, type RiggedCharacterId } from "../../shared/characters";
 import { Body as SolidBody, solveTrack, type SolvedTrack } from "./bodySolver";
 import { clothChains } from "./clothChains";
 import { clothing, clothSurface, type Garment } from "./garments";
@@ -79,27 +79,21 @@ export const RIGGED_SPECS: Record<RiggedCharacterId, Spec> = {
   rig_sonnenschmied: { kind: "own", textured: true, file: "TheGoldenSchmidt_Sonnenschmied_Mobile", source: "scripts/assets/build-sonnenschmied.mjs", by: "Codex", rig: "Max-Rig mit zwei Tuch- und zwei Augenknochen", parts: "Körper und Kopf nach Quaternius (CC0)" }
 };
 /**
- * Design variants for comparison, shown in the developer gallery. Those in `ADMIN_CHARACTERS`
- * (shared/characters.ts) admins may choose in games, which load their files then; of the others
- * the games never load a file and show a stand-in instead.
- * Files in models/lab/, not precached.
+ * Figures with files in models/lab/, loaded on demand (not precached): those of the games (`CHARACTERS`), then design
+ * variants for comparison in the developer gallery, for which the games never load a file.
  */
 export const LAB_FIGURES = [
-  ...ADMIN_CHARACTERS.filter(c => c.id !== "lab_mili"),
-  { id: "lab_lil_forge", name: "Lil Schmidt (Claude)" },
+  ...CHARACTERS.filter((c): c is Extract<typeof CHARACTERS[number], { id: LabCharacterId }> => isLabCharacter(c.id)),
   { id: "lab_max_claude", name: "Wikinger Max (Claude)" },
-  { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" },
-  ...ADMIN_CHARACTERS.filter(c => c.id === "lab_mili")
+  { id: "lab_max_q", name: "Wikinger Max (Q-Kopf)" }
 ] as const;
 export type LabFigureId = typeof LAB_FIGURES[number]["id"];
 export type FigureId = RiggedCharacterId | LabFigureId;
-/** The figures of the games in the order of the gallery: the designed ones first, the base human last. */
+/** The figures of the base stock in the order of the gallery: the designed ones first, the base human last. */
 export const OWN_FIGURES: readonly RiggedCharacterId[] = [...RIGGED_CHARACTERS.map(c => c.id).filter(id => id !== "rig_malik"), "rig_malik"];
 export const isLabFigure = (value: unknown): value is LabFigureId => LAB_FIGURES.some(f => f.id === value);
 /** Figures with maps of their own on Max' skeleton: modelled in Python with Blender (scripts/assets/forge), MC Goldie in Node (build-goldie.mjs). */
 export const FORGE_FIGURES: readonly LabFigureId[] = ["lab_schmidt_forge", "lab_max_forge", "lab_lil_forge", "lab_kroesus", "lab_goldie_forge"];
-/** Design variants only admins see in the gallery (developers do not). Whom admins may choose in games: `ADMIN_CHARACTERS`. */
-export const ADMIN_ONLY: readonly LabFigureId[] = ["lab_mili"];
 const FORGE_HEAD = "Kopf nach Universal Base Characters von Quaternius (CC0), umgeformt; Körper, Kleidung und Texturen eigene Formen";
 export const FIGURE_SPECS: Record<FigureId, Spec> = {
   ...RIGGED_SPECS,
@@ -151,12 +145,11 @@ export function ownLoopClip(id: FigureId, state: LoopState) {
 }
 export const ownShotClip = (id: FigureId, state: OneShot) =>
   ownShown(id).shots.includes(state) ? state : OWN_SHOTS[state];
-/** Players without a rigged choice get one of these by colour slot: all from the shared kit, so no scene has to load another file. */
+/** Shown while an own model is not there (offline before its first download): by colour slot, all from the shared kit, so no scene has to load another file. */
 export const STAND_INS: readonly RiggedCharacterId[] = ["rig_malik", "rig_kiki_komet", "rig_lil_schmidt", "rig_mc_goldie"];
-/** The rigged character a player shows: the chosen one, or a stand-in by slot. */
-export const riggedIdFor = (chosen: unknown, slot: number): RiggedCharacterId => { const id = savedCharacter(chosen); return isRiggedCharacter(id) ? id : STAND_INS[((slot % STAND_INS.length) + STAND_INS.length) % STAND_INS.length]; };
-/** The figure a game with skeletons shows: as `riggedIdFor`, plus the drafts admins may choose. */
-export const playedIdFor = (chosen: unknown, slot: number): FigureId => isAdminCharacter(chosen) ? chosen : riggedIdFor(chosen, slot);
+const standIn = (slot: number) => STAND_INS[((slot % STAND_INS.length) + STAND_INS.length) % STAND_INS.length];
+/** The figure a game shows: the chosen one, without a valid choice one by slot (`characterId`). */
+export const playedIdFor = (chosen: unknown, slot: number): FigureId => isRiggedCharacter(chosen) || isLabFigure(chosen) ? chosen : characterId(chosen, Math.abs(slot));
 const HAIRS = ["buns", "buzzed", "beard"] as const;
 
 /** A loaded own model; `textured` keeps the materials of its file. */
@@ -261,17 +254,19 @@ export function texturedModel(scene: T.Object3D, clips: T.AnimationClip[]): OwnM
   return { scene, clips: withStand(clips), materials: {}, textured: true };
 }
 
+const STAND_IN_FILE = "max_hornhelm";
 let pending: Promise<CharacterKit> | undefined, ready: CharacterKit | undefined;
 /**
  * Loads bodies, hairstyles, clips and textures once (precached by the service worker),
- * plus the own models of the given characters (each only when one of them is chosen).
- * Design variants (`LAB_FIGURES`) load only with `lab` (the developer gallery), except those admins may choose.
+ * plus the own models of the given characters (each only when one of them is chosen). One that cannot be loaded
+ * (offline before its first download) looks like Wikinger Max, whom every phone has and whose skeleton it shares.
+ * Design variants that are no characters of the games load only with `lab` (the developer gallery).
  */
 export async function loadCharacterKit(ids: readonly unknown[] = [], { lab = false } = {}): Promise<CharacterKit> {
-  const wanted = ids.filter((id): id is FigureId => isRiggedCharacter(id) || isAdminCharacter(id) || (lab && isLabFigure(id)));
+  const wanted = ids.filter((id): id is FigureId => isRiggedCharacter(id) || isLabCharacter(id) || (lab && isLabFigure(id)));
   const owns = new Map(wanted.map(id => FIGURE_SPECS[id]).flatMap(spec => spec.kind === "own" ? [[spec.file, Boolean(spec.textured)] as const] : []));
   const files = [...owns.keys()];
-  const [kit, ...models] = await Promise.all([loadShared(), ...files.map(file => loadOwn(file, owns.get(file)))]);
+  const [kit, ...models] = await Promise.all([loadShared(), ...files.map(file => loadOwn(file, owns.get(file)).catch(error => { if (lab || file === STAND_IN_FILE) throw error; console.warn(`Figur nicht geladen: ${file}`); return loadOwn(STAND_IN_FILE); }))]);
   files.forEach((file, i) => { kit.own[file] = models[i]; });
   return kit;
 }
@@ -827,15 +822,14 @@ function clipsFor(kit: CharacterKit, pelvis: number) {
 
 /**
  * A player's character, `height` world units tall, facing +Z. `chosen` is the
- * selected character (rigged ids, or a design variant whose file was loaded: the gallery, an admin's choice;
- * others fall back to a stand-in by slot);
+ * selected character (`playedIdFor`; one whose file was not loaded falls back to a stand-in by slot);
  * `color` is the player colour for clothing and accents. `style` replaces an own model's clips
  * (with `withStand` added); its size still follows the model's own standing pose.
  */
 export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number, style?: ClipSet): RiggedFigure & { preview(clip: T.AnimationClip): void } {
-  let id: FigureId = isLabFigure(chosen) ? chosen : riggedIdFor(chosen, slot), spec = FIGURE_SPECS[id];
+  let id: FigureId = playedIdFor(chosen, slot), spec = FIGURE_SPECS[id];
   // An own model that was not loaded (scenes preload the chosen characters) shows a stand-in instead.
-  if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = riggedIdFor(undefined, slot); spec = FIGURE_SPECS[id]; }
+  if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = standIn(slot); spec = FIGURE_SPECS[id]; }
   const group = new T.Group(), materials: T.Material[] = [], textures: T.Texture[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
   const { model, pelvis } = own ? buildOwn(own, spec as Own, color, materials) : buildHuman(kit, spec as Human, color, materials);
   mergeStatic(model);

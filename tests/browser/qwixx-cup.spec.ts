@@ -9,7 +9,7 @@ async function localQwixx(page: Page, reduced = false) {
   await page.addInitScript(() => { Math.random = () => 0; });
   await page.goto("/"); await page.getByRole("button", { name: /Lokal spielen/ }).click();
   await page.getByRole("button", {name:/^Qwixx /}).click();
-  for (let player = 1; player <= 2; player++) await selectEntryCharacter(page, "Prime Rick", `Figur von Spieler ${player}`);
+  for (let player = 1; player <= 2; player++) await selectEntryCharacter(page, "Wikinger Max", `Figur von Spieler ${player}`);
   await page.getByRole("button", { name: "Qwixx starten", exact: true }).click();
   if (!reduced) await page.getByRole("button", { name: "Intro überspringen" }).click();
   await expect(page.locator(".qwixx-cup-table")).toBeVisible();
@@ -176,12 +176,12 @@ test("Qwixx online: beide sehen denselben Flug und nur die aktive Person würfel
     await peer.addInitScript(profile => localStorage.setItem("spielraum.profile.v1", JSON.stringify(profile)), { id: randomUUID(), username: "Ben" });
     await page.goto("/"); await page.getByRole("button", { name: /Online spielen/ }).click();
     await page.getByRole("button", { name: /^Raum erstellen/ }).click();
-    await selectEntryCharacter(page, "Prime Rick");
+    await selectEntryCharacter(page, "Wikinger Max");
     await page.getByRole("button", { name: "Neuen Raum erstellen", exact: true }).click();
     const code = await page.locator(".room-code strong").innerText();
     await peer.goto(new URL("/", page.url()).href); await peer.getByRole("button", { name: /Online spielen/ }).click();
     await peer.getByRole("button", { name: /^Raum beitreten/ }).click();
-    await selectEntryCharacter(peer, "Morty Smith"); await peer.getByRole("textbox", { name: "Raumcode" }).fill(code);
+    await selectEntryCharacter(peer, "TheGoldenSchmidt"); await peer.getByRole("textbox", { name: "Raumcode" }).fill(code);
     await peer.getByRole("button", { name: "Raum beitreten", exact: true }).click();
     await peer.getByRole("button", { name: "Ich bin bereit", exact: true }).click(); await page.getByRole("button", { name: "Ich bin bereit", exact: true }).click();
     await expect(page.locator(".qwixx-cup-table")).toBeVisible(); await expect(peer.locator(".qwixx-cup-table")).toBeVisible();

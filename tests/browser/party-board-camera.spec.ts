@@ -2,7 +2,7 @@ import { settledBoardCamera } from "./board-view";
 import { test, expect, type Locator } from "@playwright/test";
 import { onlineSession } from "./party-session";
 
-const characters = ["alpha_rick_prime", "alpha_summer_smith", "alpha_scary_terry", "alpha_mr_nimbus", "alpha_doctor_timothy", "alpha_pupa"] as const;
+const characters = ["rig_max", "lab_goldie_forge", "lab_kroesus", "lab_lil_forge", "lab_schmidt_forge", "lab_mili"] as const;
 const camera = (world: Locator) => world.getAttribute("data-camera").then(value => JSON.parse(value ?? "[]") as number[]);
 const distance = (a: number[], b: number[]) => Math.hypot(...a.map((value, i) => value - b[i]));
 

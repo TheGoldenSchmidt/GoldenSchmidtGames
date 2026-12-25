@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
-import { checkRaceReport, createRaceGame, drawRaceStops, endRace, goalRace, nextRace, noteRaceReport, publicRace, RACE_DEFAULTS, RACE_ROW, RACE_TIMES, raceOptions, raceStandings, readyRace, tickRace, type RaceGame, type RaceOptions } from "../shared/race";
+import { readFileSync } from "node:fs";
+import { checkRaceReport, createRaceGame, drawRaceStops, endRace, goalRace, nextRace, noteRaceReport, publicRace, RACE_DEFAULTS, RACE_ROW, RACE_TIMES, raceOptions, raceStandings, readyRace, tickRace, versusLap, RACE_FUEL_LAPS, type RaceGame, type RaceOptions } from "../shared/race";
+import { RACE_COINS, RACE_ITEMS } from "../src/raceItems";
 import { RACE_NUMBERS, RACE_SIZES, RACE_TRACKS, raceStopSize } from "../shared/raceTracks";
 
 function dice(seed: number) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; }; }
-const all = new Set(["a", "b"]), players = [{ id: "a", name: "Anna", characterId: "rig_malik" }, { id: "b", name: "Ben" }];
+const all = new Set(["a", "b"]), players = [{ id: "a", name: "Anna", characterId: "rig_max" }, { id: "b", name: "Ben" }];
 const row = (seat: number, way: number) => { const values = Array<number>(RACE_ROW).fill(0); values[0] = seat; values[13] = way; return values; };
 
 // Auslosung: richtige Anzahl und Länge, keine Strecke doppelt; „fest“ füllt fehlende mit Zufallsstrecken auf.
 for (const kind of ["kart", "tricky"] as const) for (const races of [1, 3, 5] as const) for (const pool of ["gemischt", "fest", "zufall"] as const) for (const size of ["alle", ...RACE_SIZES] as const) {
   for (let seed = 1; seed <= 20; seed++) {
-    const stops = drawRaceStops(kind, { races, pool, size, bots: true }, dice(seed));
+    const stops = drawRaceStops(kind, { races, pool, size, bots: true, versus: false }, dice(seed));
     assert.equal(stops.length, races);
     assert.equal(new Set(stops.map(stop => `${stop.track}/${stop.number}`)).size, races, "Keine Strecke kommt zweimal");
     const fixed = stops.filter(stop => stop.track < RACE_TRACKS[kind].length).length, there = RACE_TRACKS[kind].filter(track => size === "alle" || track.size === size).length;
@@ -21,7 +23,7 @@ for (const kind of ["kart", "tricky"] as const) for (const races of [1, 3, 5] as
   }
 }
 assert.deepEqual([RACE_NUMBERS.kurz[1], RACE_NUMBERS.mittel[1]], [RACE_NUMBERS.mittel[0], RACE_NUMBERS.lang[0]], "Die Nummern lassen keine Lücke");
-for (const bad of [{ races: 2 }, { pool: "x" }, { size: "riesig" }, { bots: 1 }]) assert.throws(() => raceOptions(bad), /Ungültige/);
+for (const bad of [{ races: 2 }, { pool: "x" }, { size: "riesig" }, { bots: 1 }, { versus: "ja" }]) assert.throws(() => raceOptions(bad), /Ungültige/);
 
 function start(options: Partial<RaceOptions> = {}, kind: "kart" | "tricky" = "kart") {
   let game = createRaceGame(players, kind, { ...RACE_DEFAULTS, ...options }, dice(5), 1000);
@@ -35,9 +37,9 @@ function start(options: Partial<RaceOptions> = {}, kind: "kart" | "tricky" = "ka
 // Bots füllen auf sechs, ihre Figuren doppeln die der Menschen erst zuletzt.
 let game = start();
 assert.equal(game.seats.length, 6);
-assert.ok(!game.seats.slice(2, 6).some(seat => seat.characterId === "rig_malik"));
+assert.ok(!game.seats.slice(2, 6).some(seat => seat.characterId === "rig_max"));
 assert.equal(start({ bots: false }).seats.length, 2);
-assert.equal(start({}, "tricky").seats.length, 2, "Tricky Tracks fährt ohne Bots");
+assert.equal(start({}, "tricky").seats.length, 2, "GoldenSchmidts Tricky Tracks fährt ohne Bots");
 
 // Langsame Handys: nach Ablauf der Wartezeit starten die fertigen, ohne ein einziges nicht.
 const loading = createRaceGame(players, "kart", RACE_DEFAULTS, dice(1), 0);
@@ -106,4 +108,55 @@ assert.equal(tickRace(pilots, new Set(["b"]), at + 5100).pilot, "b");
 assert.deepEqual(endRace(start(), at).winners, []);
 const ended = endRace(tickRace(goalRace(start({ bots: false }), "b", 0, 1, 80, at + 80_000), all, at + 80_000 + RACE_TIMES.closing), at + 130_000);
 assert.deepEqual([ended.phase, ended.winners, raceStandings(ended).map(entry => entry.place)], ["finished", ["b"], [1, 2]]);
+
+// Versus: Wer die schlechteste Zeit und noch Sprit hat, fährt. Dieselben Fälle prüft der .NET-Test für `TrickyDuel`.
+interface VersusCase { name: string; players: number; first: number; laps: Array<[number, number]>; turns: number[]; rank: number[] }
+const crew = [...players, { id: "c", name: "Cem" }, { id: "d", name: "Dana" }], everyone = new Set(crew.map(person => person.id));
+function duel(count: number, race = 0, lap = 50) {
+  let game = createRaceGame(crew.slice(0, count), "tricky", { ...RACE_DEFAULTS, versus: true }, dice(3), 0);
+  if (race) game = { ...game, race, versus: { ...game.versus!, rank: game.versus!.rank.map(seat => (seat + race) % count) } };
+  for (const person of crew.slice(0, count)) game = readyRace(game, person.id, race, lap);
+  return tickRace(game, everyone, 1000);
+}
+for (const { name, players: count, first, laps, turns, rank } of (JSON.parse(readFileSync("scripts/race-versus-cases.json", "utf8")) as { cases: VersusCase[] }).cases) {
+  let game = duel(count, first), now = game.startAt;
+  assert.deepEqual([game.versus!.turn, game.versus!.tank], [first, 50 * RACE_FUEL_LAPS], name);
+  laps.forEach(([time, fuel], i) => {
+    now = game.versus!.turnAt + 70_000;
+    game = versusLap(game, crew[game.versus!.turn].id, first, game.versus!.turn, time, fuel, now, everyone);
+    assert.equal(game.versus!.turn, turns[i], `${name}: nach Runde ${i + 1}`);
+  });
+  assert.deepEqual(game.versus!.rank, rank, name);
+  if (turns.at(-1) !== -1) continue;
+  assert.equal(tickRace(game, everyone, now + 100), game, "Das Ergebnis bleibt kurz stehen");
+  assert.deepEqual(tickRace(game, everyone, now + RACE_TIMES.cheering).results[0].order, rank, `${name}: Wertung nach Bestzeit`);
+}
+// Nur wer dran ist, meldet und beendet Runden; der Tank füllt sich nicht wieder.
+let versus = duel(2);
+const go = versus.startAt, fuelRow = (seat: number, fuel: number) => { const values = row(seat, 10); values[16] = fuel; return values; };
+assert.equal(checkRaceReport(versus, "b", report(row(1, 10))), undefined, "Ben schaut zu");
+assert.ok(checkRaceReport(versus, "a", report(row(0, 10))));
+noteRaceReport(versus, "a", report(fuelRow(0, 120)), go + 80_000); noteRaceReport(versus, "a", report(fuelRow(0, 180)), go + 81_000);
+assert.equal(versus.versus!.fuel[0], 120);
+assert.throws(() => versusLap(versus, "b", 0, 1, 40, 100, go + 90_000, everyone), /jemand anderes/);
+assert.throws(() => versusLap(versus, "a", 0, 0, 40, 100, go + 20_000, everyone), /Ungültige Zielzeit/);
+assert.throws(() => versusLap(versus, "a", 0, 0, 0, 90, go + 20_000, everyone), /Tankanzeige/, "Aufgeben geht erst mit leerem Tank");
+versus = versusLap(versus, "a", 0, 0, 40.0004, 190, go + 90_000, everyone);
+assert.deepEqual([versus.times, versus.versus!.fuel, versus.versus!.turn, versus.versus!.turnAt], [[40, null], [120, 200], 1, go + 90_000 + RACE_TIMES.handover]);
+assert.deepEqual([publicRace(versus, go + 91_000).versus!.turnIn, publicRace(versus, go + 91_000).versus!.turnAt], [RACE_TIMES.handover - 1000, 0]);
+// Ein stummes Handy hält niemanden auf; ist sonst nur noch die beste Zeit da, ist es entschieden.
+const quiet = go + 90_000 + RACE_TIMES.handover + RACE_TIMES.absent;
+assert.equal(tickRace(versus, everyone, quiet), versus);
+assert.equal(tickRace(versus, everyone, quiet + 1).versus!.turn, -1);
+const three = versusLap(duel(3), "a", 0, 0, 40, 100, go + 60_000, everyone), silent = tickRace(three, everyone, go + 60_000 + RACE_TIMES.handover + RACE_TIMES.absent + 1);
+assert.deepEqual([three.versus!.turn, silent.versus!.turn, silent.versus!.fuel[1]], [1, 2, 200], "Der Tank bleibt für die Rückkehr voll");
+// Im Grand Prix beginnt jedes Mal jemand anderes; Kart kennt kein Versus.
+const second = nextRace(tickRace(tickRace(versus, everyone, quiet + 1), everyone, quiet + 1 + RACE_TIMES.cheering), 0, quiet + 9000);
+assert.deepEqual([second.versus!.turn, second.times, second.versus!.tank], [1, [null, null], 0]);
+assert.equal(createRaceGame(players, "kart", { ...RACE_DEFAULTS, versus: true }, dice(1), 0).versus, undefined);
+
+// Die Item-Übersicht der Lobby nennt dieselben Texte wie das Spiel.
+const icons = readFileSync("unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Racing/KartIcons.cs", "utf8");
+const texts = (field: string) => [...icons.split(`${field} = `)[1].split(";")[0].matchAll(/"([^"]*)"/g)].map(match => match[1]);
+assert.deepEqual([texts("Names").slice(1), texts("Effects").slice(1), texts("Coins")], [RACE_ITEMS.map(([name]) => name), RACE_ITEMS.map(([, effect]) => effect), [RACE_COINS]]);
 console.log("Rennregeln geprüft");

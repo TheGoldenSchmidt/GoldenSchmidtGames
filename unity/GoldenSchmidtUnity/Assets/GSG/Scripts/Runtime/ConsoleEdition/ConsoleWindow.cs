@@ -4,18 +4,20 @@ using UnityEngine;
 namespace GSG.ConsoleEdition
 {
     /// <summary>
-    /// Full screen on every start, whatever size Unity remembers from an earlier window. F11 or Alt+Enter switches to a window
+    /// Full screen on every start, whatever size Unity remembers from an earlier window. F11, Alt+Enter or the options page switches to a window
     /// that can be resized and maximised; the choice is kept.
     /// </summary>
     sealed class ConsoleWindow
     {
         const string Choice = "GSG.Console.Fenster";
         bool full = Screen.fullScreen;
+        public bool Full { get; private set; }
 
         public ConsoleWindow()
         {
             bool given = Array.Exists(Environment.GetCommandLineArgs(), a => a.StartsWith("-screen-"));
-            if (!given && !full && PlayerPrefs.GetInt(Choice, 0) == 0) Fill();
+            Full = full;
+            if (!given && !full && PlayerPrefs.GetInt(Choice, 0) == 0) { Fill(); Full = true; }
             Cursor.visible = !full;
         }
 
@@ -33,15 +35,17 @@ namespace GSG.ConsoleEdition
 
         public void Toggle() { if (Screen.fullScreen) Shrink(); else Fill(); }
 
-        public void Update()
+        /// <summary>True when the picture has changed between window and full screen.</summary>
+        public bool Update()
         {
-            if (Screen.fullScreen == full) return;
-            full = Screen.fullScreen;
+            if (Screen.fullScreen == full) return false;
+            Full = full = Screen.fullScreen;
             // Unity's own Alt+Enter keeps the size of the screen: its title bar would lie outside.
             if (!full && Screen.width >= Screen.mainWindowDisplayInfo.width) Shrink();
             Cursor.visible = !full;
             PlayerPrefs.SetInt(Choice, full ? 0 : 1);
             PlayerPrefs.Save();
+            return true;
         }
     }
 }

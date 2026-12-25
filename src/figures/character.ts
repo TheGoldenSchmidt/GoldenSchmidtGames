@@ -1,6 +1,6 @@
 import {RIG_JOINTS} from "./rigJoints";
 import * as T from "three";
-import { characterId, isAdminCharacter, isRiggedCharacter, type ClassicCharacterId } from "../../shared/characters";
+import { isLabCharacter, isRiggedCharacter, type ClassicCharacterId } from "../../shared/characters";
 import { characterKit, riggedFigure } from "../three/riggedFigure";
 import { createAnimationPlayer } from "./AnimationPlayer";
 import {buildOptimizedFigure} from "./optimizedFigure";
@@ -28,8 +28,8 @@ function riggedCharacter(parent:T.Object3D, selected:string, color:number) {
 
 /** Figurenanimationen bleiben innerhalb der Spielposition; Physik und Namensschild gehören zum äußeren Objekt. */
 export function figureCharacter(parent:T.Object3D, selected:string, color=0x57e4cb) {
-  if(isRiggedCharacter(selected)||isAdminCharacter(selected))return riggedCharacter(parent,selected,color);
-  const data=getFigure(characterId(selected) as ClassicCharacterId), built=buildOptimizedFigure(data);
+  if(isRiggedCharacter(selected)||isLabCharacter(selected))return riggedCharacter(parent,selected,color);
+  const data=getFigure(selected as ClassicCharacterId), built=buildOptimizedFigure(data);
   const group=new T.Group();group.userData.characterId=selected;parent.add(group);group.add(built.root);
   const options={reducedMotion:false,idleWeight:1,extraParts:Object.values(RIG_JOINTS).flat()},player=createAnimationPlayer(built.parts,data.animations??{},options);
   const part=(...ids:string[])=>ids.map(id=>built.parts.get(id)).find(Boolean);

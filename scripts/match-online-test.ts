@@ -21,8 +21,8 @@ async function connect() {
 const wait = (ms: number) => new Promise(r => setTimeout(r, Math.max(0, ms)));
 try {
   const host = await connect(), guest = await connect(), ids = [randomUUID(), randomUUID()], clients = [host, guest];
-  let room = await request(host, "room:create", { playerId: ids[0], name: "Anna", characterId: "alpha_rick_prime" });
-  await request(guest, "room:join", { code: room.code, playerId: ids[1], name: "Ben", characterId: "alpha_morty_smith" });
+  let room = await request(host, "room:create", { playerId: ids[0], name: "Anna", characterId: "rig_max" });
+  await request(guest, "room:join", { code: room.code, playerId: ids[1], name: "Ben", characterId: "rig_sonnenschmied" });
   // Klassik-Option: Inselparty und Wettbewerb ohne Klassiker sind gültig, zu viele Runden nicht.
   await request(host, "room:configure", { gameId: "party", playerCount: 2, party: { rounds: 5, tempo: "fast", classic: false } });
   assert.equal((await request(host, "qwixx:state")).config.party!.classic, false);

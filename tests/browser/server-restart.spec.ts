@@ -15,7 +15,7 @@ for (const [game, marker] of [
       const url = await service.start();
       const guest = await context.newPage();
       await page.emulateMedia({ reducedMotion: "reduce" });
-      for (const [device, character] of [[page, "Prime Rick"], [guest, "Morty Smith"]] as const) {
+      for (const [device, character] of [[page, "Wikinger Max"], [guest, "TheGoldenSchmidt"]] as const) {
         await device.goto(url);
         await device.getByRole("button", { name: /Online spielen/ }).click();
     await device.getByRole("button", { name: device === page ? /^Raum erstellen/ : /^Raum beitreten/ }).click();

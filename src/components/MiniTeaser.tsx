@@ -19,6 +19,8 @@ export const MINI_TEASERS: Readonly<Partial<Record<MatchId, { bots: number; ms: 
 };
 /** Fixed layout of the sequence, never the room's seed: it shows the level, not the coming draw. */
 const TEASER_SEED = 0x5eed7ea5;
+/** The two figures every phone already has: the sequence starts without a download. */
+const cast = (style: number) => style % 2 ? "rig_sonnenschmied" : "rig_max";
 /** Watches like a spectator: overview or the leading figure, no own marker. */
 const SPECTATOR = "intro-teaser";
 
@@ -37,6 +39,7 @@ export function MiniTeaser({ id, name }: { id: MatchId; name: string }) {
     const config = MINI_TEASERS[id]!, element = host.current;
     const match = createMatch(id, Array.from({ length: config.bots }, (_, i) => ({ id: `bot-${i + 1}`, style: i, bot: true })), TEASER_SEED);
     let prev = publicMatch(match, SPECTATOR), cur = prev, at = performance.now(), since = at, timer = 0, cancelled = false, world: MatchWorld | undefined;
+    const characters = Object.fromEntries(match.players.map(p => [p.id, cast(p.style)]));
     const local: Record<string, number> = {}, seq: Record<string, number> = {};
     const stop = () => { window.clearInterval(timer); if (!cancelled) setPlaying(false); };
     // Bots send normal inputs like in a room; one step every 50 ms. It ends after `ms` in real time,
@@ -49,9 +52,9 @@ export function MiniTeaser({ id, name }: { id: MatchId; name: string }) {
     };
     const read = () => {
       const now = performance.now();
-      return { prev, cur, alpha: reduced ? 1 : Math.min(1, (now - at) / MATCH_STEP), viewer: SPECTATOR, reduced, names: {}, characters: {}, local, input: NEUTRAL_MATCH_INPUT, t: now, simTime: cur.time + Math.min(250, now - at) };
+      return { prev, cur, alpha: reduced ? 1 : Math.min(1, (now - at) / MATCH_STEP), viewer: SPECTATOR, reduced, names: {}, characters, local, input: NEUTRAL_MATCH_INPUT, t: now, simTime: cur.time + Math.min(250, now - at) };
     };
-    void Promise.all([MATCH_CLIENTS[id].world!(), preloadFigures(match.players.map(() => undefined))]).then(([factory]) => {
+    void Promise.all([MATCH_CLIENTS[id].world!(), preloadFigures(Object.values(characters))]).then(([factory]) => {
       if (cancelled) return;
       world = factory(element, read, stop);
       setShown(true);

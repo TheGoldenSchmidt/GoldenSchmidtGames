@@ -207,6 +207,9 @@ namespace GSG.Racing
         /// <summary>Online: the phone hung for a moment, the clock did not.</summary>
         public void Skip(int missed) { if (!finished) steps += missed; }
 
+        /// <summary>Versus: the lap is given up, the car rolls out.</summary>
+        public void Retire() { if (finished) return; result = steps * Dt; finished = true; }
+
         /// <summary>Back to the last checkpoint with a rolling start.</summary>
         public void Respawn()
         {

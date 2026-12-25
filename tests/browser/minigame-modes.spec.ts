@@ -25,7 +25,7 @@ test("Beide Minispielmodi sind in der Lobby konfigurierbar", async ({ page }, te
   await page.goto("/");
   await page.getByRole("button", { name: /Online spielen/ }).click();
   await page.getByRole("button", { name: /^Raum erstellen/ }).click();
-  await selectEntryCharacter(page, "Morty Smith");
+  await selectEntryCharacter(page, "TheGoldenSchmidt");
   await page.getByRole("button", { name: "Neuen Raum erstellen" }).click();
   await selectLobbyGame(page, "roll-it-up");
   await expect(page.getByRole("checkbox", {name:"Klassische Minispiele",exact:true})).toBeVisible();

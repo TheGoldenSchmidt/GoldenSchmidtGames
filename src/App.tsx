@@ -26,7 +26,6 @@ import { isReleasedUnityGame, type UnityGameId } from "./unityGames";
 import { useBackStep } from "./lib/backNavigation";
 import { useWakeLock } from "./lib/wakeLock";
 import { LeaveGameDialog } from "./components/LeaveGameDialog";
-import { AdminFigures } from "./components/RoomGalleries";
 
 const PracticeWorldScreen=lazy(()=>import("./screens/PracticeWorldScreen").then(m=>({default:m.PracticeWorldScreen})));
 const FightTrainingScreen=lazy(()=>import("./screens/FightTrainingScreen").then(m=>({default:m.FightTrainingScreen})));
@@ -353,7 +352,6 @@ export default function App() {
   </section></main>;
 
   return (
-    <AdminFigures.Provider value={account?.role === "admin"}>
     <div className="app-shell" onClickCapture={event => {
       const control = event.target instanceof Element ? event.target.closest("button, summary") : null;
       if (!control?.closest(".expedition-home, .iw-menu, .iw-dialog") || control.matches(".menu-sound, :disabled")) return;
@@ -378,7 +376,7 @@ export default function App() {
       )}
       {view === "practice-world" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Proberaum wird geladen …</p>}><PracticeWorldScreen characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "fight-training" && canDevelop(account?.role) && <Suspense fallback={<p role="status">Kampftraining wird geladen …</p>}><FightTrainingScreen playerId={profile.id} name={displayName(profile)} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
-      {view === "figure-gallery" && canDevelop(account?.role) && <Suspense fallback={<p className="iw-note" role="status">Figurengalerie wird geladen …</p>}><FigureGalleryScreen admin={account?.role==="admin"} onBack={()=>setView("home")}/></Suspense>}
+      {view === "figure-gallery" && canDevelop(account?.role) && <Suspense fallback={<p className="iw-note" role="status">Figurengalerie wird geladen …</p>}><FigureGalleryScreen onBack={()=>setView("home")}/></Suspense>}
       {view === "unity" && (isReleasedUnityGame(unityGame) || canDevelop(account?.role)) && <Suspense fallback={<p role="status">Spiel wird geladen …</p>}><UnityGameScreen game={unityGame} characterId={profile.characterId} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "local-setup" && (
         <LocalSetupScreen
@@ -461,6 +459,5 @@ export default function App() {
       {accountError && <p className="error-message account-sync-error" role="alert">{accountError}</p>}
       {leaveAsk && inGame && <LeaveGameDialog online={view === "game-online"} onStay={() => setLeaveAsk(false)} onLeave={leaveGame} />}
     </div>
-    </AdminFigures.Provider>
   );
 }

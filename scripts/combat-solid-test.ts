@@ -34,7 +34,7 @@ const PAIRS = ["lab_schmidt_forge:lab_kroesus", "rig_malik:rig_max", "rig_max:ri
 /** Thrower and thrown: the figures of the games' throws, broad on broad, small on tall. */
 const GRIPS = ["lab_schmidt_forge+lab_kroesus", "rig_sonnenschmied+rig_max", "rig_kiki_komet+rig_malik"];
 /** The figures the baked game packs are made for (build-fight-anims.mjs, build-mili-fight.mjs, build-broad-fight.mjs). */
-const PACKS = ["rig_malik@", "rig_max@", "lab_schmidt_forge@", "lab_max_forge@", "lab_kroesus@", "lab_goldie_forge@", "lab_mili@", ...Object.keys(BROAD_PACKS).map(id => `${id}@`)];
+const PACKS = ["rig_malik@", "rig_max@", "lab_schmidt_forge@", "lab_max_forge@", "lab_kroesus@", "lab_goldie_forge@", "lab_lil_forge@", "lab_mili@", ...Object.keys(BROAD_PACKS).map(id => `${id}@`)];
 /** Skin may touch skin: this deep (m) counts as touching, `DEEPEST` never happens, `SHARE` of the frames may lie between. */
 const TOUCH = .012, DEEPEST = .035, SHARE = .03;
 /** A hand moves by the solver at most this much further per half frame (m) than the clip moves it. */

@@ -104,7 +104,7 @@ namespace GSG
             switch (act)
             {
                 case "kickHigh" when shortReach: pivot = thighL; tip = toesL; break;
-                case "gBT" when shortReach: pivot = thighR; tip = toesR; break;
+                case "gBT" or "fHigh" when shortReach: pivot = thighR; tip = toesR; break;
                 case "gFS" when shortReach: pivot = armR; tip = figure.Hand; break;
                 case "airDown": pivot = hips; turn = -21 * face; break;
                 // The raised right fist must reach the circle on both sides of the stage.

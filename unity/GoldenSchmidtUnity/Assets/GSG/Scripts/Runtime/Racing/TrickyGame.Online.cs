@@ -18,12 +18,13 @@ namespace GSG.Racing
         void JoinRivals()
         {
             names = new RaceNames(face);
+            if (duel != null) MatchBridge.Post(JsonUtility.ToJson(new RaceLap { time = duel.lap }));
             for (int i = 1; i < seats.Count; i++)
             {
-                var r = new Rival { car = RaceGarage.Arrow(world, seats[i].Color, Palette.Paper, true), time = KnownTime(i) };
+                var r = new Rival { car = duel != null ? BuildCar(seats[i], seats[i].Color, Palette.Paper) : RaceGarage.Arrow(world, seats[i].Color, Palette.Paper, true), time = KnownTime(i) };
                 r.car.name = "Auto " + seats[i].name; r.car.gameObject.SetActive(false); rivals.Add(r); names.Add(seats[i], r.car.transform);
             }
-            if (KnownTime(0) > 0f) { run.finished = true; run.result = KnownTime(0); hud.SetControlsVisible(false); }
+            if (duel == null && KnownTime(0) > 0f) { run.finished = true; run.result = KnownTime(0); hud.SetControlsVisible(false); }
             JoinRoom();
         }
 
@@ -50,7 +51,7 @@ namespace GSG.Racing
         {
             var c = run.car;
             int state = (c.body.grounded ? Down : 0) | (c.drifting ? Slides : 0) | (c.turbo > 0f ? Turbo : 0) | (run.finished ? Done : 0);
-            RaceGuest.Write(rows, roomSeats[0], c.body.pos, c.body.vel * tempo, c.fwd, c.up, Way, state, c.steer, 0f, run.finished ? run.result : 0f);
+            RaceGuest.Write(rows, roomSeats[0], c.body.pos, c.body.vel * tempo, c.fwd, c.up, Way, state, c.steer, duel != null ? duel.fuel[duel.turn] : 0f, run.finished || duel != null ? run.Time : 0f);
         }
 
         protected override void Hear(float[] rows, float[] events, float late)
@@ -74,13 +75,13 @@ namespace GSG.Racing
                 var g = r.guest;
                 if (g.known) g.Step(dt, ref r.pos, ref r.fwd, ref r.up);
                 // Never inside the own car: too close and it disappears.
-                bool on = g.known && !g.Away && (r.pos.U() - car.transform.position).sqrMagnitude > 3.2f * 3.2f;
+                bool on = g.known && !g.Away && (duel != null ? r == Shown : (r.pos.U() - car.transform.position).sqrMagnitude > 3.2f * 3.2f);
                 if (r.car.gameObject.activeSelf != on) r.car.gameObject.SetActive(on);
                 if (!on) continue;
                 r.car.transform.SetPositionAndRotation(r.pos.U(), Quaternion.LookRotation(r.fwd.U(), r.up.U()));
                 r.car.Animate(g.vel.Length(), g.steer, 0f, 0f, dt);
             }
-            names?.Tick(chase.view, 1.7f, phase == Phase.Play);
+            names?.Tick(chase.view, 1.7f, phase == Phase.Play && duel == null);
         }
 
         int Place()

@@ -128,7 +128,7 @@ namespace GSG.Racing
             driver = Figure.Spawn(who.figureId, who.slot, seat);
             driver.transform.localScale = Vector3.one * scale;
             driver.transform.localPosition = new Vector3(0f, height, back);
-            if (System.Array.IndexOf(Figure.BaseIds, who.figureId) < 0 && !LabFigures.Human(who.figureId)) DriverPose.Seat(driver, body, hips, hand, foot);
+            if (System.Array.IndexOf(Figure.BaseIds, who.figureId) < 0) DriverPose.Seat(driver, body, hips, hand, foot);
             driver.Loop("drive", 0f);
             // The hull already throws the shadow; the face of the others is never seen up close.
             foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; if (!own && r.name.StartsWith("Eyebrows")) r.enabled = false; }

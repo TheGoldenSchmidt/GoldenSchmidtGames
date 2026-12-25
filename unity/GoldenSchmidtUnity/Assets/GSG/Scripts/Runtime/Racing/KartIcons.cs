@@ -7,6 +7,12 @@ namespace GSG.Racing
     public static class KartIcons
     {
         public static readonly string[] Names = { "", "Blasebalg", "Drei Blasebälge", "Goldklumpen", "Drei Goldklumpen", "Spürhammer", "Ölkanne", "Amboss", "Goldrüstung", "Schmelzblitz", "Glückswürfel" };
+        /// <summary>What each item does, for the overview in the menus.</summary>
+        public static readonly string[] Effects = { "",
+            "Ein kurzer Turbo.", "Drei Turbos nacheinander.", "Rollt geradeaus und prallt von Banden ab.", "Drei Würfe nacheinander.",
+            "Verfolgt das Kart vor dir.", "Pfütze hinter dir: Wer hineinfährt, dreht sich.", "Fällt auf Platz 1. Führst du selbst, trifft er Platz 2.",
+            "Sechs Sekunden schnell und unverwundbar.", "Alle anderen schrumpfen und werden langsamer.", "Bei einer Eins Pech, sonst Glück: Turbo, Gold, Platztausch …" };
+        public const string Coins = "Goldmünzen machen dich schneller, bis zu zehn zählen. Ein Treffer kostet drei.";
         public static readonly string[] Luck = { "", "Pech: Dreher!", "Goldregen!", "Riesenturbo!", "Drei Goldklumpen!", "Platztausch!", "Jackpot!" };
 
         public static void Draw(MeshGenerationContext ctx, KartItem item, Rect r, int left = 1)

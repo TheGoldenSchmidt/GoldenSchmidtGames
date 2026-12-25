@@ -61,6 +61,7 @@ namespace GSG.Racing
         protected abstract void Hear(float[] rows, float[] events, float late);
         protected abstract void Report(List<float> rows, List<float> events);
         protected virtual void Lead(bool on) { }
+        protected virtual void Turn(RaceTurn now) { }
 
         public void OnRace(string type, string json)
         {
@@ -70,6 +71,7 @@ namespace GSG.Racing
                 Hear(news.rows, news.events, RaceClock - news.clock);
                 return;
             }
+            if (type == "race-turn") { Turn(JsonUtility.FromJson<RaceTurn>(json)); return; }
             var order = JsonUtility.FromJson<RaceOrder>(json);
             if (pilot != order.pilot) { pilot = order.pilot; Lead(pilot); }
             if (type != "race-go" || startsAt < double.MaxValue) return;

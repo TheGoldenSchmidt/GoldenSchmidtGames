@@ -31,8 +31,8 @@ const next = <T>(s: Socket, event: string, ms: number, match: (payload: T) => bo
 });
 try {
   const host = await connect(), guest = await connect(), ids = [randomUUID(), randomUUID()], clients = [host, guest];
-  let room = await request(host, "room:create", { playerId: ids[0], name: "Anna", characterId: "alpha_rick_prime" });
-  await request(guest, "room:join", { code: room.code, playerId: ids[1], name: "Ben", characterId: "alpha_morty_smith" });
+  let room = await request(host, "room:create", { playerId: ids[0], name: "Anna", characterId: "rig_max" });
+  await request(guest, "room:join", { code: room.code, playerId: ids[1], name: "Ben", characterId: "rig_sonnenschmied" });
   await request(host, "room:configure", { gameId: "free-minigame", playerCount: 2, minigames: { miniId: "lava" } });
   await request(host, "room:ready"); room = await request(guest, "room:ready");
   const tokens = [(await request(host, "qwixx:state")).partyToken!, room.partyToken!];

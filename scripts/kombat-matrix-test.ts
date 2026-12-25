@@ -221,7 +221,7 @@ same(STEP_LIST.map(e => e.input), slots.filter(row => row[0] === "Dash" || row[0
     assert.ok(damage(act, true) > damage(act, false), `${name}: verstärkt trifft härter`);
     assert.equal(more, specials.find(e => e.name === name)!.boost, name);
   }
-  assert.equal(METER_LIST.length, 2);
+  assert.equal(METER_LIST.length, 3);
 }
 const commands = table("Schlüssel"), wire = new Map<string, string>();
 same(commands.map(row => row[0]), Object.keys(GK_CMD).filter(name => name !== "specialV2"), "Befehle");

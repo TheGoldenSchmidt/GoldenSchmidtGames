@@ -1,11 +1,11 @@
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ADMIN_CHARACTERS, RIGGED_CHARACTERS, type CharacterId } from "../../shared/characters";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CHARACTERS, characterId as playable, type CharacterId } from "../../shared/characters";
 import { lookChoices, type MiniRenderer } from "../../shared/minigameLooks";
 import type { PartyGame } from "../../shared/party";
 import { MATCH_STEP } from "../../shared/matches/framework";
 import type { MatchInput, MatchState } from "../../shared/matches/types";
 import { TRAINING_MODES, TRAINING_NAMES, type TrainingMode } from "../../shared/matches/combat/training";
-import { FACTION_INFO, figureFaction, FREE_FACTIONS, type Faction } from "../../shared/matches/goldenKombat";
+import { FACTION_INFO, figureFaction } from "../../shared/matches/goldenKombat";
 import { MatchStage } from "../matches/MatchStage";
 import { createTraining, fillMeter, PARTNER, setTrainingMode, setTrainingValue, TRAINING_GAMES, trainingControl, trainingDebug, trainingDirName, trainingFactions, trainingStep, trainingValue, trainingView, VALUE_PRESETS, type TrainingGame } from "../matches/fightTraining";
 import { combatDebugLines, unityHitView } from "../matches/games/combatDebug";
@@ -14,7 +14,6 @@ import { InputTapeView } from "../matches/InputTapeView";
 import { UnityMatchHost } from "../components/UnityMatchHost";
 import { unityStage } from "../unityMatch";
 import { webglAvailable } from "../lib/webgl";
-import { AdminFigures } from "../components/RoomGalleries";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { IslandWorld } from "../components/IslandWorld";
 import { useBackStep } from "../lib/backNavigation";
@@ -31,21 +30,19 @@ type Renderer = Extract<MiniRenderer, "unity" | "web">;
 /** Games without a Unity view (MINI_LOOKS) always show the web view. */
 const hasUnity = (game: TrainingGame) => Boolean(lookChoices(game)?.unity) && webglAvailable();
 export function FightTrainingScreen({ playerId, name, characterId, onExit }: { playerId: string; name: string; characterId?: CharacterId; onExit: () => void }) {
-  /** Rigged figures have the fight animations, admins also try their drafts; the partner defaults to another one than the developer's. */
-  const admin = useContext(AdminFigures), choices: readonly { id: CharacterId; name: string }[] = admin ? [...RIGGED_CHARACTERS, ...ADMIN_CHARACTERS] : RIGGED_CHARACTERS;
   const [game, setGame] = useState<TrainingGame>("schulterkampfvoll");
   const [mode, setMode] = useState<TrainingMode>("stehen");
-  const [factions, setFactions] = useState<[Faction, Faction]>(["garde", "schatten"]);
   const [renderer, setRenderer] = useState<Renderer>(() => webglAvailable() ? "unity" : "web");
   const [figures, setFigures] = useState<[CharacterId, CharacterId]>(() => {
-    const mine = choices.find(f => f.id === characterId)?.id ?? choices[0].id;
-    return [mine, choices.find(f => f.id !== mine && f.id !== "rig_sonnenschmied")?.id ?? choices[1].id];
+    // The partner defaults to another one than the developer's.
+    const mine = playable(characterId);
+    return [mine, mine === "rig_max" ? "lab_lil_forge" : "rig_max"];
   });
   const [running, setRunning] = useState(false);
   // Back gesture: from the fight to the set-up, from there out.
   useBackStep(() => setRunning(false), running);
   const unity = hasUnity(game), shown: Renderer = unity ? renderer : "web";
-  if (running) return <TrainingFight setup={{ game, mode, me: playerId, characters: figures, factions }} name={name} renderer={shown} onRenderer={setRenderer} onMode={setMode} onEnd={() => setRunning(false)} />;
+  if (running) return <TrainingFight setup={{ game, mode, me: playerId, characters: figures }} name={name} renderer={shown} onRenderer={setRenderer} onMode={setMode} onEnd={() => setRunning(false)} />;
   return <main className="page iw-menu screen-enter fight-training">
     <IslandWorld />
     <ScreenHeader title="Kampftraining" onBack={onExit} />
@@ -62,16 +59,12 @@ export function FightTrainingScreen({ playerId, name, characterId, onExit }: { p
       </fieldset>
       {([0, 1] as const).map(i => <label className="field" key={`figure-${i}`}><span>{i === 0 ? "Deine Figur" : "Figur des Partners"}</span>
         <select value={figures[i]} onChange={event => { const next = [...figures] as [CharacterId, CharacterId]; next[i] = event.target.value as CharacterId; setFigures(next); }}>
-          {choices.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+          {CHARACTERS.map(f => <option key={f.id} value={f.id}>{f.name}{game === "goldenkombat" && ` · ${FACTION_INFO[figureFaction(f.id)!].name}`}</option>)}
         </select></label>)}
       <fieldset className="hosting-choice fight-training__modes">
         <legend>Trainingspartner</legend>
         {TRAINING_MODES.map(entry => <label key={entry}><input type="radio" name="training-mode" checked={mode === entry} onChange={() => setMode(entry)} /><span><strong>{TRAINING_NAMES[entry]}</strong></span></label>)}
       </fieldset>
-      {game === "goldenkombat" && ([0, 1] as const).map(i => { const own = figureFaction(figures[i]); return <label className="field" key={i}><span>{i === 0 ? "Deine Fraktion" : "Fraktion des Partners"}</span>
-        <select value={own ?? factions[i]} disabled={Boolean(own)} onChange={event => { const next = [...factions] as [Faction, Faction]; next[i] = event.target.value as Faction; setFactions(next); }}>
-          {(own ? [own] : FREE_FACTIONS).map(f => <option key={f} value={f}>{FACTION_INFO[f].name}</option>)}
-        </select></label>; })}
       <button className="button button--primary button--wide">Training starten</button>
     </form></div>
   </main>;

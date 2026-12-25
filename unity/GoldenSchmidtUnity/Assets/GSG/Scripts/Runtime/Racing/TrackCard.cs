@@ -36,7 +36,9 @@ namespace GSG.Racing
                 // Low browser windows: a smaller map, no line above the title.
                 bool low = wide && e.newRect.height < 385f; map.style.height = low ? 88f : 108f; words[0].Show(!low);
             });
-            Chips(words, ("Einzelrennen", () => !choice.Cup, () => choice.SetCup(false, choice.Races, RaceMemory.Luck())), ("Grand Prix", () => choice.Cup, () => choice.SetCup(true, choice.Races, RaceMemory.Luck()))).style.marginTop = 8f;
+            var modes = new List<(string, System.Func<bool>, System.Action)> { ("Einzeln", () => !choice.Cup && choice.Versus == 0, () => choice.SetCup(false, choice.Races, RaceMemory.Luck())), ("Grand Prix", () => choice.Cup, () => choice.SetCup(true, choice.Races, RaceMemory.Luck())) };
+            if (!choice.kart) modes.Insert(1, ("Versus", () => choice.Versus > 0, () => choice.SetVersus(2)));
+            Chips(words, modes.ToArray()).style.marginTop = 8f;
             var sizes = new (string, System.Func<bool>, System.Action)[RaceChoice.SizeNames.Length];
             for (int i = 0; i < sizes.Length; i++) { int size = i - 1; sizes[i] = (RaceChoice.SizeNames[i], () => choice.Size == size, () => choice.Want(size, RaceMemory.Luck())); }
             var lengths = Chips(words, sizes); lengths.style.marginTop = 6f; lengths.style.marginBottom = 8f;

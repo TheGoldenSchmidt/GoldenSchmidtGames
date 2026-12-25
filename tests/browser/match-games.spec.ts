@@ -32,7 +32,7 @@ test("Lobby: neue Spiele, 1st-Generation-Checkbox und 320 Pixel ohne Überlauf",
   await page.goto("/");
   await page.getByRole("button", { name: /Online spielen/ }).click();
   await page.getByRole("button", { name: /^Raum erstellen/ }).click();
-  await selectEntryCharacter(page, "Morty Smith");
+  await selectEntryCharacter(page, "TheGoldenSchmidt");
   await page.getByRole("button", { name: "Neuen Raum erstellen" }).click();
   await selectLobbyGame(page, "goldenschmidt");
   const classic = page.getByRole("checkbox", { name: /Klassische Minispiele/ });
@@ -361,17 +361,15 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Bomb Arena 2.5D
 
 for (const [miniId, name] of [["bombs", "Bomb Arena"], ["tanks", "Tank Trouble"], ["lava", "Floor is Lava"], ["sumo", "Sumo Smash"], ["bumpercars", "Bumper Mayhem"], ["chaosrun", "Chaos Run"]] as const) test(`${name} 2.5D mit sechs Figuren: alle stehen im Feld, Zeichenaufwand bleibt begrenzt`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  const six = ["alpha_rick_prime", "alpha_morty_smith", "alpha_summer_smith", "alpha_eric_cartman", "alpha_korvo", "alpha_mr_poopybutthole"] as const;
+  const six = ["rig_max", "rig_sonnenschmied", "lab_goldie_forge", "lab_max_forge", "lab_kroesus", "lab_schmidt_forge"] as const;
   const session = await onlineSession(page, false, [...six], false, "free-minigame", { miniId }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     for (const other of session.ids.slice(1)) await session.action({ type: "ready" }, other);
     await matchStarted(page);
     const world = page.locator(".match-world");
-    // Sumo Smash, Bumper Mayhem and Chaos Run use the rigged characters: classic figures get the four stand-ins by slot (`STAND_INS`), each in its player's colour.
-    const rigged = miniId === "sumo" || miniId === "bumpercars" || miniId === "chaosrun";
     await expect.poll(async () => { const looks = Object.values(JSON.parse(await world.getAttribute("data-figures") ?? "{}")) as string[]; return looks.sort(); }, { timeout: 20000 })
-      .toEqual(rigged ? ["rig_kiki_komet", "rig_kiki_komet", "rig_lil_schmidt", "rig_malik", "rig_malik", "rig_mc_goldie"] : [...six].sort());
+      .toEqual([...six].sort());
     // Measure while all figures are still on the field (in Floor is Lava idle players soon sink).
     await expect.poll(async () => Number(await world.getAttribute("data-draw-calls")), { timeout: 5000 }).toBeGreaterThan(40);
     const calls = Number(await world.getAttribute("data-draw-calls")), triangles = Number(await world.getAttribute("data-triangles"));
@@ -517,17 +515,17 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Sumo Smash 2.5D
   } finally { session.close(); }
 });
 
-for (const [miniId, name] of [["sumo", "Sumo Smash"], ["bombs", "Bomb Arena"]] as const) test(`${name}: gewählte animierte Figuren (Rapper, Mensch) stehen im Spiel`, async ({ page }, testInfo) => {
+for (const [miniId, name] of [["sumo", "Sumo Smash"], ["bombs", "Bomb Arena"]] as const) test(`${name}: gewählte Figuren mit nachgeladenem Modell stehen im Spiel`, async ({ page }, testInfo) => {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, ["rig_mc_goldie", "rig_malik"], false, "free-minigame", { miniId }, undefined, true);
+  const session = await onlineSession(page, false, ["lab_lil_forge", "lab_mili"], false, "free-minigame", { miniId }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
     await matchStarted(page);
     const world = page.locator(".match-world");
     await expect(world).toHaveAttribute("data-webgl", "ready", { timeout: 20000 });
-    await expect.poll(async () => JSON.parse(await world.getAttribute("data-figures") ?? "{}"), { timeout: 20000 }).toEqual({ [session.ids[0]]: "rig_mc_goldie", [session.ids[1]]: "rig_malik" });
+    await expect.poll(async () => JSON.parse(await world.getAttribute("data-figures") ?? "{}"), { timeout: 20000 }).toEqual({ [session.ids[0]]: "lab_lil_forge", [session.ids[1]]: "lab_mili" });
     await expect.poll(async () => Number(await world.getAttribute("data-frames")), { timeout: 5000 }).toBeGreaterThan(20);
     await page.screenshot({ path: testInfo.outputPath(`${miniId}-rigged-choice.png`) });
     expect(errors).toEqual([]);
@@ -722,7 +720,7 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Hindernis-Parco
 
 for (const [miniId, name] of [["tuerenlotto", "Türenlotto"], ["kreiselkurs", "Kreiselkurs"], ["wippenwerk", "Wippenwerk"], ["glibberflut", "Glibberflut"], ["geisterpfad", "Geisterpfad"], ["fallklappen", "Fallklappen"], ["windkanal", "Windkanal"], ["kletterwand", "Kletterwand"], ["standhaft", "Standhaft"]] as const) test(`${name} mit sechs Figuren: Strecke und Figuren stehen, Zeichenaufwand begrenzt`, async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  const six = ["alpha_rick_prime", "alpha_morty_smith", "alpha_summer_smith", "alpha_eric_cartman", "alpha_korvo", "alpha_mr_poopybutthole"] as const;
+  const six = ["rig_max", "rig_sonnenschmied", "lab_goldie_forge", "lab_max_forge", "lab_kroesus", "lab_schmidt_forge"] as const;
   const session = await onlineSession(page, false, [...six], false, "free-minigame", { miniId }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
@@ -782,7 +780,7 @@ test("Testmodus (?messung): Messfeld mit FPS, Netz und Kamera-Reglern, Werte ble
 
 test("Hindernis-Parcours: wer raus ist, schaut zu und wechselt die gezeigte Person", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const session = await onlineSession(page, false, ["alpha_rick_prime", "alpha_morty_smith", "alpha_summer_smith"], false, "free-minigame", { miniId: "kreiselkurs" }, ["Anna", "Ben", "Clara"], true);
+  const session = await onlineSession(page, false, ["rig_max", "rig_sonnenschmied", "lab_goldie_forge"], false, "free-minigame", { miniId: "kreiselkurs" }, ["Anna", "Ben", "Clara"], true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     for (const other of session.ids.slice(1)) await session.action({ type: "ready" }, other);

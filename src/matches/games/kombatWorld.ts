@@ -1,5 +1,5 @@
 import * as T from "three";
-import { FATALITIES, GK, isThrow, isUlti, type FatalityId, type Kombatant } from "../../../shared/matches/goldenKombat";
+import { FATALITIES, FIGURE_FACTION, GK, isThrow, isUlti, type FatalityId, type Kombatant } from "../../../shared/matches/goldenKombat";
 import { FIGURE_SPECS, loadCharacterKit, playedIdFor, riggedFigure, type CharacterKit, type FigureId } from "../../three/riggedFigure";
 import { loadClips } from "../../three/animationStyles";
 import { fightPack, loadFightClips } from "../../three/fightPacks";
@@ -18,7 +18,7 @@ import { ACT_OF, bareHit, LIVE_SPECIALS, sameHit, sunk, trackSpecials, type Live
 
 /**
  * Golden Kombat's fighters in 3D for the web view: one transparent pass between the arena and the canvas effects
- * (as fightWorld.ts), posed from the rules' state by kombatMotion.ts. The Hot Mili brings her fire along
+ * (as fightWorld.ts), posed from the rules' state by kombatMotion.ts. The Flammenteufel bring their fire along
  * (miliFight.ts); a block raises the faction's shield (kombatShield.ts); the special attacks of the Garde and the
  * Schattenklan carry the effects of the pilot (kombatSpecials.ts, liveSpecial.ts); the ultis are moved by kombatUlti.ts and
  * dressed by ultiEffects.ts; the fatalities come from kombatFinish.ts. On any error the canvas figures take over.
@@ -49,6 +49,8 @@ interface Actor {
   warm?: boolean; measured?: boolean; shield?: KombatShield;
 }
 const LET_GO = .24;
+/** Figures of the Flammenteufel fight with fire. */
+const burns = (id: FigureId) => (FIGURE_FACTION as Partial<Record<FigureId, string>>)[id] === "flammen";
 
 export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
   const first = read(), calm = first.reduced;
@@ -150,7 +152,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
       for (const u of ultis.values()) u.rest();
       finish.update(pair.age, pair.face);
       const by = actors.get(pair.winner)!, on = actors.get(pair.loser)!;
-      // The winner comes from wherever the fight ended; far away The Hot Mili goes through the fire (see KISS_STEP in goldenKombat.tsx).
+      // The winner comes from wherever the fight ended; far away a Flammenteufel goes through the fire (see KISS_STEP in goldenKombat.tsx).
       const from = (winner.x - base) * pair.face; by.model.group.position.z += from; by.model.group.visible = winner.alpha > .5;
       for (const a of [by, on]) { a.blend.apply(dt); a.model.settle(dt); a.model.group.updateMatrixWorld(true); }
       for (const l of finish.lights) lights.add(l, scene, pair.face > 0 ? -1 : 1);
@@ -255,11 +257,11 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
   renderer.domElement.addEventListener("webglcontextlost", fail);
 
   const load = async () => {
-    const kiss = roster.some(p => p.figure === "lab_mili");
+    const kiss = roster.some(p => burns(p.figure));
     const [loaded, packs, foes, stance] = await Promise.all([loadCharacterKit(roster.map(p => p.figure)),
       Promise.all(roster.map(p => loadFightClips(p.figure))),
-      // How her opponents fall in the cloud and burn; without them they fall as always.
-      Promise.all(roster.map(p => kiss && p.figure !== "lab_mili" ? loadClips(FIGURE_SPECS[p.figure].kind === "own" ? "lab/mili-foe.max.glb" : "lab/mili-foe.kit.glb").catch(() => undefined) : undefined)),
+      // How a stand-in falls in the cloud and burns (the packs of the figures hold that); without it falls as always.
+      Promise.all(roster.map(p => kiss && fightPack(p.figure) !== "max" && fightPack(p.figure) !== "mili" ? loadClips("lab/mili-foe.kit.glb").catch(() => undefined) : undefined)),
       // The golden guardian is a base human: he needs their guard, whoever fights.
       roster.some(p => fightPack(p.figure) === "kit") ? undefined : loadFightClips("rig_malik").catch(() => undefined)]);
     if (disposed) return; const kit = ready = loaded; guard = (stance ?? packs[roster.findIndex(p => fightPack(p.figure) === "kit")])?.clips.find(c => c.name === "fightIdle");
@@ -270,7 +272,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
       for (const c of packs[i].clips) clips.set(c.name, c);
       const { group } = model, bone = (...names: string[]) => names.map(n => group.getObjectByName(n)).find(Boolean);
       const actor: Actor = { id: p.id, figure: p.figure, model, clips, blend: blender(group, clips.values()), head: bone("Head"), hips: bone("Hips", "pelvis"), yaw: i ? -SIDE : SIDE, off: { x: 0, y: 0, left: 0 }, last: { x: 0, y: 0 }, held: false, grips: 0, gripping: false };
-      if (p.figure === "lab_mili") actor.fire = createMiliFire(scene, group, (clip, t) => { const c = clips.get(clip) ?? clips.get("fightIdle")!; show(actor, clip, t / c.duration); }, calm);
+      if (burns(p.figure)) actor.fire = createMiliFire(scene, group, (clip, t) => { const c = clips.get(clip) ?? clips.get("fightIdle")!; show(actor, clip, t / c.duration); }, calm);
       actors.set(p.id, actor); scene.add(group);
     });
     if (kiss) shots.prepare(roster.map(p => p.id));

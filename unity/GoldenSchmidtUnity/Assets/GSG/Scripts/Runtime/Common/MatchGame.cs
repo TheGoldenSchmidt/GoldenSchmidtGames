@@ -15,17 +15,16 @@ namespace GSG
         public bool isPlayer;
         public Color Color => Palette.Player(slot);
 
-        /// <summary>The player with the figure chosen in the app plus bots with the other figures of the build.</summary>
+        /// <summary>The player with the figure chosen in the app plus bots with the other figures.</summary>
         public static List<Seat> Roster(int count)
         {
-            var ids = new List<string>(Figure.CastIds);
-            string own = Figure.Known(AppLink.Figure) ? AppLink.Figure : Figure.BaseIds[0];
-            ids.Remove(own);
+            string own = AppLink.Figure;
+            var bots = GameCast.For(count - 1, own);
             var seats = new List<Seat>();
             for (int i = 0; i < count; i++)
             {
-                string id = i == 0 ? own : ids[(i - 1) % ids.Count];
-                seats.Add(new Seat { slot = i, index = i, isPlayer = i == 0, figureId = id, name = i == 0 ? "Du" : char.ToUpperInvariant(id[4]) + id.Substring(5) });
+                string id = i == 0 ? own : bots[i - 1];
+                seats.Add(new Seat { slot = i, index = i, isPlayer = i == 0, figureId = id, name = i == 0 ? "Du" : GameCast.NameOf(id) });
             }
             return seats;
         }
@@ -136,7 +135,7 @@ namespace GSG
             foreach (var n in new[] { "3", "2", "1" })
             {
                 hud.Toast(n, Palette.Paper, 0.45f);
-                Sfx.Play("tick");
+                Sfx.Play("count");
                 yield return new WaitForSeconds(0.8f);
             }
             hud.Toast("Los!", Palette.Accent, 0.5f);
@@ -165,10 +164,10 @@ namespace GSG
                 if (Time.realtimeSinceStartup > at) continue;
                 yield return new WaitForSecondsRealtime(at - Time.realtimeSinceStartup);
                 hud.Toast(n.ToString(), Palette.Paper, 0.45f);
-                Sfx.Play("tick");
+                Sfx.Play("count");
             }
             if (Time.realtimeSinceStartup < start) yield return new WaitForSecondsRealtime(start - Time.realtimeSinceStartup);
-            if (seconds > -1f) { hud.Toast("Los!", Palette.Accent, 0.5f); Sfx.Play("sting"); }
+            if (seconds > -1f) { hud.Toast("Los!", Palette.Accent, 0.5f); Sfx.Play("go"); }
             phase = Phase.Play;
             playStart = Time.time;
             OnPlay();

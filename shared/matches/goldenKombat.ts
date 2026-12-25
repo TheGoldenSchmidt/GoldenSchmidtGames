@@ -7,8 +7,8 @@ import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type
 
 /**
  * Golden Kombat – a one-on-one fighting game seen from the side. The faction decides normals,
- * strings, specials, the ulti and the fatality. Figures of `FIGURE_FACTION` belong to one for good;
- * everybody else picks one of `FREE_FACTIONS` at the start. Best of three rounds (at most five with draws);
+ * strings, specials, the ulti and the fatality. Every playable figure belongs to one for good
+ * (`FIGURE_FACTION`); a fighter without one picks from `FREE_FACTIONS` at the start. Best of three rounds (at most five with draws);
  * whoever takes the deciding round may finish the dizzy opponent with a fatality.
  *
  * World units are metres: x to the right, y up, the floor at y = 0, walls at the arena ends.
@@ -19,13 +19,13 @@ import { emit, hash, inputOfPlayer, presence, random, rank, type BotIntent, type
  */
 export type Faction = "garde" | "schatten" | "flammen";
 export const FACTIONS: readonly Faction[] = ["garde", "schatten", "flammen"];
-/** What figures without a faction of their own may pick. The Flammenteufel fight with clips only their own figure has. */
+/** What a fighter without a faction of its own may pick (none of the figures of the games). The Flammenteufel fight with clips the stand-ins do not have. */
 export const FREE_FACTIONS: readonly Faction[] = ["garde", "schatten"];
-/** Figures with fixed skills. */
-export const FIGURE_FACTION: Readonly<Partial<Record<CharacterId, Faction>>> = {
+/** Every figure of the games fights with the skills of its faction. */
+export const FIGURE_FACTION: Readonly<Record<CharacterId, Faction>> = {
   rig_sonnenschmied: "garde", lab_schmidt_forge: "garde", rig_max: "garde", lab_max_forge: "garde",
-  lab_kroesus: "schatten", rig_lil_schmidt: "schatten", rig_mc_goldie: "schatten", lab_goldie_forge: "schatten",
-  lab_mili: "flammen"
+  lab_goldie_forge: "schatten", lab_lil_forge: "schatten",
+  lab_kroesus: "flammen", lab_mili: "flammen"
 };
 export const figureFaction = (id: CharacterId | undefined): Faction | undefined => id && FIGURE_FACTION[id];
 export const FACTION_INFO: Record<Faction, { name: string; text: string }> = {
@@ -58,8 +58,17 @@ export const GK = {
   boostCost: 33,
   /** Block let go this many ms ago still boosts, so one thumb can change from Block to Spezial. */
   boostGrace: 200,
-  /** Falling below this energy pushes the meter once per fight, by a third; the ulti still needs it full. */
-  comebackHp: 30, comebackMeter: 33,
+  /**
+   * Only one's own good actions fill the meter: per point of damage dealt, per blocked blow, per Goldschild catch,
+   * per dodged blow (evade step, teleport, duck, jump) or freed throw. Taking hits, whiffing or being blocked gives nothing.
+   */
+  gain: { damage: 1, block: 4, parry: 8, dodge: 8 },
+  /** One dodge counts at most this often (ms); it counts once the blow or projectile has passed without touching. */
+  dodgeEvery: 700, dodgeShot: 200,
+  /** Below this energy one's own good actions fill the meter this much faster. */
+  comebackHp: 30, comebackGain: 1.5,
+  /** A blocked first blow ends the ulti: the attacker staggers this long, longer than the blocker is held. */
+  ultiRecoil: 700,
   downMs: 650, getupMs: 320, landMs: 80,
   throwRange: 1.3, throwAt: 110,
   /** A throw holds both fighters this long after the grip; the held fighter's throw button frees them. */
@@ -410,10 +419,11 @@ export const STEP_LIST: readonly MoveListEntry[] = [
   { input: "→→", name: "Vorstoß", note: "zweimal tippen, danach sofort Angriff, Wurf oder Block" },
   { input: "←←", name: "Ausweichschritt", note: "zweimal tippen, kurz unverwundbar" }
 ];
-/** What the meter pays for (boosting: new layout only) and what the comeback adds to it, the same for all factions. */
+/** What the meter pays for (boosting: new layout only), what the comeback changes and what fills it, the same for all factions. */
 export const METER_LIST: readonly MoveListEntry[] = [
   { input: "Block halten + Spezial", name: "Verstärken", note: "jeder Spezialangriff wird stärker, kostet ein Drittel der Leiste" },
-  { input: "unter 30 % Energie", name: "Comeback", note: "einmal pro Kampf steigt die Leiste von selbst um ein Drittel" }
+  { input: "unter 30 % Energie", name: "Comeback", note: "deine guten Aktionen füllen die Leiste anderthalbmal so schnell" },
+  { input: "treffen · blocken · ausweichen", name: "Leiste füllen", note: "nur eigene gute Aktionen zählen, auch ein gelöster Wurf" }
 ];
 
 export const V2_MOVE_LIST: typeof MOVE_LIST = {
@@ -434,7 +444,7 @@ export interface Kombatant {
   x: number; y: number; vx: number; vy: number; face: 1 | -1;
   ground: boolean; crouch: boolean; guard: boolean; airUsed: boolean;
   hp: number; rounds: number; meter: number; dealt: number; fatality: boolean;
-  /** The comeback has pushed the meter in this fight (absent on older hosts). */
+  /** The comeback was announced in this fight (absent on older hosts). */
   comeback?: boolean;
   /** Combo scaling of the running ulti, fixed at its first blow. */
   force?: number;
@@ -443,6 +453,8 @@ export interface Kombatant {
   act: Act; actAt: number;
   /** The running special is boosted; last time the block was held. */
   boost?: boolean; blockAt?: number;
+  /** A dodge that counts at this moment unless the blow still lands, and when the last one began. */
+  dodgeAt?: number; dodgedAt?: number;
   stun: Stun; stunUntil: number; invUntil: number;
   /** Giftwolke: daze (ms) waiting until the fighter is up again, end of the running daze, end of the protection against the next one. */
   gassed?: number; dazedUntil?: number; gasSafeUntil?: number;
@@ -488,6 +500,7 @@ const isDash = (act: Act) => act === "gDash" || act === "sDash" || act === "fDas
 export const isUlti = (act: Act) => act === "gUlti" || act === "sUlti" || act === "fUlti";
 const isSuper = (act: Act) => isUlti(act) || act === "gSuper" || act === "sSuper" || act === "fSuper";
 const ULTI: Record<Faction, Exclude<Act, "">> = { garde: "gUlti", schatten: "sUlti", flammen: "fUlti" };
+const isEvade = (act: Act) => act === "gEvade" || act === "sEvade" || act === "fEvade";
 /** Rising blows that end with the landing. */
 export const isRiser = (act: Act) => act === "gSturz" || act === "fHaken";
 /** Teleports on the ground, behind the opponent. */
@@ -545,6 +558,17 @@ const hurtHeight = (me: Kombatant) => ducking(me) ? GK.crouch : GK.height;
 /** A fighter's body box: what hit circles must touch (lower while ducking). */
 export const bodyBox = (o: Kombatant): Box => ({ x0: o.x - GK.halfW, x1: o.x + GK.halfW, y0: o.y, y1: o.y + hurtHeight(o) });
 const touches = (o: Kombatant, cx: number, cy: number, r: number) => circleTouchesBox({ x: cx, y: cy, r }, bodyBox(o));
+/** Fills the meter for a good action of one's own, faster in the comeback. */
+function charge(me: Kombatant, amount: number) { me.meter = Math.min(GK.meterMax, me.meter + amount * (me.hp < GK.comebackHp ? GK.comebackGain : 1)); }
+/** Out of the way by one's own doing: in the air, ducked, or in the untouchable part of an evade step or teleport nobody paid for. */
+const evading = (me: Kombatant, now: number) => me.stun === "" && !me.boost && !isSuper(me.act)
+  && (!me.ground || ducking(me) || ((isEvade(me.act) || isWarp(me.act)) && invulnerable(me, now)));
+/** A blow that would have touched the fighter standing there is on its way past; it counts as dodged at `until`. */
+function evade(me: Kombatant, c: Circle, now: number, until: number) {
+  if (me.dodgeAt !== undefined || now - (me.dodgedAt ?? -1e9) < GK.dodgeEvery || !evading(me, now)) return;
+  if (!circleTouchesBox(c, { x0: me.x - GK.halfW, x1: me.x + GK.halfW, y0: 0, y1: GK.height })) return;
+  me.dodgedAt = now; me.dodgeAt = until;
+}
 /** The hit circles of a fighter's move active at `now`; a link hit only after a landed one. */
 export function activeHits(me: Kombatant, now: number): { i: number; box: Hit; c: Circle }[] {
   const def = defOf(me), t = now - me.actAt, out: { i: number; box: Hit; c: Circle }[] = [];
@@ -915,8 +939,7 @@ function damage(s: KombatState, by: Kombatant, o: Kombatant, amount: number, now
   o.hp = Math.max(0, o.hp - amount); o.hurtAt = now;
   by.dealt += dealt;
   // What the meter paid for does not refill it: the super (`act`: the move that hit) and boosted specials (`paid`).
-  if (!isSuper(act) && !paid) by.meter = Math.min(GK.meterMax, by.meter + amount * .9);
-  o.meter = Math.min(GK.meterMax, o.meter + amount * .6);
+  if (!isSuper(act) && !paid) charge(by, amount * GK.gain.damage);
 }
 
 // Capture points before any fighter is moved by a simultaneous contact.
@@ -959,14 +982,14 @@ function resolveThrows(s: KombatState, order: MatchPlayer[], now: number) {
   for (const { me, opp } of grabs) {
     const mutual = grabs.some(other => other.me === opp);
     if (mutual && me.id > opp.id) continue;
-    if (mutual || (isThrow(opp.act) && !opp.fired) || opp.queue.some(q => q.k === "th")) escapeThrow(s, me, opp, now);
+    if (mutual || (isThrow(opp.act) && !opp.fired) || opp.queue.some(q => q.k === "th")) escapeThrow(s, me, opp, now, mutual);
     else grip(s, me, opp, now);
   }
 }
 
 /** The grip: the grabbed fighter is held, nothing else touches either of them until the throw lands or is escaped. */
 function grip(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
-  endAct(opp); opp.queue = []; opp.guard = false; opp.crouch = false; opp.vx = 0; me.vx = 0;
+  endAct(opp); opp.queue = []; opp.guard = false; opp.crouch = false; opp.vx = 0; me.vx = 0; opp.dodgeAt = undefined;
   opp.stun = "held"; opp.stunUntil = now + GK.grabMs;
   me.invUntil = opp.invUntil = now + GK.grabMs;
   emit(s, "grab", "", [opp.id, me.id]);
@@ -1025,8 +1048,8 @@ function landThrow(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
   checkKo(s, now);
 }
 
-/** An escaped throw: both let go and slide apart; `me` threw, `opp` was grabbed. */
-function escapeThrow(s: KombatState, me: Kombatant, opp: Kombatant, now: number) {
+/** An escaped throw: both let go and slide apart; `me` threw, `opp` was grabbed (`mutual`: each the other). */
+function escapeThrow(s: KombatState, me: Kombatant, opp: Kombatant, now: number, mutual = false) {
   const g = s.game, hit = impact(me, opp, me.act, "break", me.x, me.y + 1.15), face = me.face;
   if (g.training) g.training.last = { at: now, by: me.id, o: opp.id, act: me.act, body: bodyBox(opp), outcome: "Gelöst", dmg: 0 };
   for (const f of [me, opp]) {
@@ -1034,6 +1057,7 @@ function escapeThrow(s: KombatState, me: Kombatant, opp: Kombatant, now: number)
     f.stun = "block"; f.stunUntil = now + GK.escapeMs; f.invUntil = now;
   }
   me.vx = -face * 6; opp.vx = face * 6;
+  if (!mutual) charge(opp, GK.gain.dodge);
   emit(s, "escape", "Wurf gelöst", [opp.id, me.id], hit);
 }
 
@@ -1048,10 +1072,12 @@ function collectMelee(s: KombatState, a: Kombatant, b: Kombatant, now: number, o
   const g = s.game;
   for (const me of [a, b]) {
     const o = me === a ? b : a, def = defOf(me);
-    if (!def?.hits || def.ulti || me.stun !== "" || invulnerable(o, now) || (g.phase === "finish" && o.stun !== "dizzy")) continue;
+    if (!def?.hits || def.ulti || me.stun !== "" || (g.phase === "finish" && o.stun !== "dizzy")) continue;
     if (o.stun === "ko" || o.stun === "fatal") continue;
+    const safe = invulnerable(o, now);
     for (const { i, box, c } of activeHits(me, now)) {
-      if (me.hitIds.includes(`${o.id}:${i}`) || !touches(o, c.x, c.y, c.r)) continue;
+      if (me.hitIds.includes(`${o.id}:${i}`)) continue;
+      if (safe || !touches(o, c.x, c.y, c.r)) { evade(o, c, now, me.actAt + box.to); continue; }
       me.hitIds.push(`${o.id}:${i}`);
       out.push({ by: me, o, h: box, dirX: me.face, projectile: false, boost: me.boost, act: me.act, name: def.name, at: c });
     }
@@ -1076,7 +1102,9 @@ function moveShots(s: KombatState, now: number, h: number, out: Touch[]) {
       if (!wins) continue;
     }
     const owner = g.players[shot.owner], o = opponentOf(g, shot.owner);
-    if (o && owner && fighting(g) && !invulnerable(o, now) && o.stun !== "ko" && o.stun !== "fatal" && !(g.phase === "finish" && o.stun !== "dizzy") && touches(o, shot.x, shot.y, def.r)) {
+    if (!o || !owner || !fighting(g) || o.stun === "ko" || o.stun === "fatal" || (g.phase === "finish" && o.stun !== "dizzy")) continue;
+    if (invulnerable(o, now) || !touches(o, shot.x, shot.y, def.r)) evade(o, { x: shot.x, y: shot.y, r: def.r }, now, now + GK.dodgeShot);
+    else {
       gone.add(shot);
       // A standing shot pushes away from where it stands.
       const dirX = shot.vx > 0 ? 1 : shot.vx < 0 ? -1 : o.x >= shot.x ? 1 : -1;
@@ -1098,6 +1126,8 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
   const outcome = list.map(c => {
     if (c === "clash") return "";
     const o = c.o, h = c.h;
+    // Touched after all: nothing was dodged.
+    o.dodgeAt = undefined;
     if (shielded(o, now)) return "parry";
     if (o.stun === "dizzy") return "finish";
     const stands = !ducking(o);
@@ -1138,7 +1168,7 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
       const boost = o.boost;
       startAct(o, "gKonter", now);
       o.boost = boost;
-      if (!boost) o.meter = Math.min(GK.meterMax, o.meter + 5);
+      if (!boost) charge(o, GK.gain.parry);
       emit(s, "parry", "", [o.id], impacts[i]);
       if (!c.projectile) {
         endAct(by); by.queue = [];
@@ -1160,8 +1190,14 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
     if (outcome[i] === "block") {
       o.stun = "block"; o.stunUntil = now + h.block; o.vx = dirX * h.push * .7;
       if (h.chip) { const chip = Math.max(1, Math.round(h.dmg * h.chip)); o.hp = Math.max(1, o.hp - chip); o.hurtAt = now; }
-      o.meter = Math.min(GK.meterMax, o.meter + 3); if (!c.boost) by.meter = Math.min(GK.meterMax, by.meter + 2);
+      charge(o, GK.gain.block);
       emit(s, "block", "", [o.id], impacts[i]);
+      // A blocked first blow is the end of the ulti: the attacker bounces off and stands open.
+      if (h.seize && by.stun === "") {
+        endAct(by); by.queue = [];
+        by.stun = "hit"; by.stunUntil = now + GK.ultiRecoil; by.noBreak = true; by.vx = -dirX * 6;
+        emit(s, "ultistop", "Ulti geblockt", [by.id, o.id]);
+      }
       continue;
     }
     const dmg = Math.max(1, Math.round(h.dmg * scaleOf(o.combo)));
@@ -1189,11 +1225,19 @@ function resolveContacts(s: KombatState, list: Touch[], now: number) {
   checkKo(s, now);
 }
 
-/** Falling below `GK.comebackHp` pushes the meter, once per fight. */
+/** Says once per fight that `GK.comebackGain` counts from here. */
 function comeback(s: KombatState, me: Kombatant) {
   if (me.comeback || me.hp <= 0 || me.hp >= GK.comebackHp) return;
-  me.comeback = true; me.meter = Math.min(GK.meterMax, me.meter + GK.comebackMeter);
+  me.comeback = true;
   emit(s, "comeback", "Comeback", [me.id]);
+}
+
+/** The dodged blow is past. */
+function dodge(s: KombatState, me: Kombatant, now: number) {
+  if (me.dodgeAt === undefined || now < me.dodgeAt) return;
+  me.dodgeAt = undefined;
+  charge(me, GK.gain.dodge);
+  emit(s, "dodge", "Ausgewichen", [me.id]);
 }
 
 function checkKo(s: KombatState, now: number) {
@@ -1251,7 +1295,8 @@ function step(s: KombatState, dt: number) {
     // Hits of this sub-step: first all contacts, then all at once.
     if (fighting(g)) { const contacts: Touch[] = []; collectMelee(s, a, b, now, contacts); moveShots(s, now, h, contacts); resolveContacts(s, contacts, now); }
     else g.shots = [];
-    if (g.phase === "fight") for (const id of ids) comeback(s, g.players[id]);
+    if (g.phase === "fight") for (const id of ids) { dodge(s, g.players[id], now); comeback(s, g.players[id]); }
+    else for (const id of ids) g.players[id].dodgeAt = undefined;
   }
 }
 
@@ -1444,7 +1489,7 @@ export function kombatDebug(s: KombatState, viewer: string): CombatDebug {
 
 // ---- module ----------------------------------------------------------------------------------
 
-export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Die Figur bestimmt die Fraktion: TheGoldenSchmidt und Wikinger Max kämpfen für die Goldene Garde (schwer, harte Treffer), Krösus, Lil Schmidt und MC Goldie für den Schattenklan (schnell, lange Kombos), The Hot Mili für die Flammenteufel (Feuer, Teleport, Giftwolke). Alle anderen Figuren wählen zu Beginn Garde oder Schattenklan. Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Mit dem Stick laufen und nach unten ducken. Zweimal kurz zum Gegner tippen ist ein Vorstoß, zweimal weg ein Ausweichschritt, der kurz unverwundbar macht. Zum Springen Sprung tippen. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Angriff (A) im Takt drücken für Kombos. ↑A ist der Aufwärtshaken, ↓A trifft tief, Schräg nach vorn unten + A startet mit einem Tritt. Pfeile gelten mit Blick nach rechts. Bei der klassischen Belegung im Profil sind Schlag und Tritt getrennt, hoch springt und ↓ Schlag ist der Aufwärtshaken. Spezialangriffe gehen jederzeit: Spezial löst je nach Richtung einen von fünf aus, in der Luft einen sechsten und mit ↓ in der Luft einen siebten. Block halten und Spezial drücken verstärkt ihn für ein Drittel der Leiste. Treffer füllen die Leiste. Die Ulti geht nur mit voller Leiste und lässt sich blocken. Trifft ihr erster Schlag, kann sich der Gegner bis zum letzten nicht mehr befreien, die Rundenzeit steht so lange still; geblockt oder verfehlt verpufft sie. Eine Richtung ändert die Ulti nicht. Fällt die Energie unter 30 %, steigt die Leiste einmal pro Kampf von selbst um ein Drittel. Mit halber Leiste bricht Block während einer gegnerischen Kombo aus, nicht aber nach einem Treffer der Ulti-Taste. Wurf packt Blockende aus der Nähe. Die Fatality beendet nur den gewonnenen Kampf. Nach der entscheidenden Runde heißt es FINISH IT!: Mit einer der eingeblendeten Eingaben im richtigen Abstand gelingt sie, die Goldene Garde hat zwei zur Wahl.";
+export const GOLDEN_KOMBAT_RULES = "1 gegen 1 von der Seite, Handy quer halten. Die Figur bestimmt die Fraktion: TheGoldenSchmidt und Wikinger Max kämpfen für die Goldene Garde (schwer, harte Treffer), MC Goldie und Lil Schmidt für den Schattenklan (schnell, lange Kombos), Krösus und The Hot Mili für die Flammenteufel (Feuer, Teleport, Giftwolke). Wer zuerst zwei Runden gewinnt, gewinnt den Kampf; eine Runde dauert 60 Sekunden, danach entscheidet die verbleibende Energie. Mit dem Stick laufen und nach unten ducken. Zweimal kurz zum Gegner tippen ist ein Vorstoß, zweimal weg ein Ausweichschritt, der kurz unverwundbar macht. Zum Springen Sprung tippen. Block halten wehrt Angriffe ab: Tiefe nur geduckt, Überkopf-Angriffe nur stehend. Angriff (A) im Takt drücken für Kombos. ↑A ist der Aufwärtshaken, ↓A trifft tief, Schräg nach vorn unten + A startet mit einem Tritt. Pfeile gelten mit Blick nach rechts. Bei der klassischen Belegung im Profil sind Schlag und Tritt getrennt, hoch springt und ↓ Schlag ist der Aufwärtshaken. Spezialangriffe gehen jederzeit: Spezial löst je nach Richtung einen von fünf aus, in der Luft einen sechsten und mit ↓ in der Luft einen siebten. Block halten und Spezial drücken verstärkt ihn für ein Drittel der Leiste. Die Leiste füllt sich nur, wenn du triffst, blockst oder ausweichst. Die Ulti geht nur mit voller Leiste und lässt sich blocken. Trifft ihr erster Schlag, kann sich der Gegner bis zum letzten nicht mehr befreien, die Rundenzeit steht so lange still; verfehlt sie, verpufft sie; geblockt bricht sie sofort ab, und du stehst kurz offen da. Eine Richtung ändert die Ulti nicht. Unter 30 % Energie füllt sich die Leiste anderthalbmal so schnell. Mit halber Leiste bricht Block während einer gegnerischen Kombo aus, nicht aber nach einem Treffer der Ulti-Taste. Wurf packt Blockende aus der Nähe. Die Fatality beendet nur den gewonnenen Kampf. Nach der entscheidenden Runde heißt es FINISH IT!: Mit einer der eingeblendeten Eingaben im richtigen Abstand gelingt sie, die Goldene Garde hat zwei zur Wahl.";
 
 export const goldenKombat: MatchModule<KombatGame> = {
   id: "goldenkombat",

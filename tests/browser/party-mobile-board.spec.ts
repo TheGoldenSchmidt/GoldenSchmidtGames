@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { activePartyPlayer } from "../../shared/party";
 import { onlineSession } from "./party-session";
 
-const characters=["alpha_rick_prime","alpha_summer_smith","alpha_scary_terry","alpha_mr_nimbus","alpha_doctor_timothy","alpha_pupa"] as const;
+const characters=["rig_max","lab_goldie_forge","lab_kroesus","lab_lil_forge","lab_schmidt_forge","lab_mili"] as const;
 for(const mode of ["party","roll-it-up"] as const)for(const motion of ["no-preference","reduce"] as const) {
   test(`${mode}: bildschirmfüllender Brett-HUD und laufende Figuren (${motion})`,async({page},info)=>{
     await page.emulateMedia({reducedMotion:motion});

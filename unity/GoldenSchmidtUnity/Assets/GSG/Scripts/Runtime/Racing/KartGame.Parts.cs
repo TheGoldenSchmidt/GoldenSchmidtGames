@@ -29,7 +29,7 @@ namespace GSG.Racing
             bag.Build(world, "Bauteile");
         }
 
-        // ---- turbo plate: a golden frame with rungs, softer and longer than the boost of Tricky Tracks ------
+        // ---- turbo plate: a golden frame with rungs, softer and longer than the boost of GoldenSchmidts Tricky Tracks ------
 
         void Plates()
         {

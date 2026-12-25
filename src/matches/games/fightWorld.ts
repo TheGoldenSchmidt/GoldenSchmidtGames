@@ -5,6 +5,7 @@ import { loadFightClips } from "../../three/fightPacks";
 import { PLAYER_COLORS } from "../../three/sceneKit";
 import type { MatchFrame, MatchWorldFactory } from "../client";
 import { fightPose } from "./fightMotion";
+import { vanished } from "./schulterkampf";
 import { CATCH_UP_MS, poseStop } from "./hitFeedback";
 
 type Render = (ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale: number, centerX: number, floor: number) => void) => void;
@@ -47,8 +48,9 @@ export function fightWorld(render: Render): MatchWorldFactory {
           camera.updateProjectionMatrix();
           for (const [id, actor] of actors) {
             const b = game.players[id], before = prev.players[id], { model } = actor;
-            model.group.visible = !!b && b.outAt < 0 && b.respawnAt < 0;
-            if (!model.group.visible) continue;
+            const inPlay = !!b && b.outAt < 0 && b.respawnAt < 0;
+            model.group.visible = inPlay && !vanished(b, f.simTime);
+            if (!inPlay) continue;
             const blend = before && Math.hypot(before.x - b.x, before.y - b.y) <= 3 ? 1 - f.alpha : 0;
             const x = b.x + ((before?.x ?? b.x) - b.x) * blend, y = b.y + ((before?.y ?? b.y) - b.y) * blend;
             // Pose stop: attacker and target hold pose and place at the contact, then catch up (the rules run on).

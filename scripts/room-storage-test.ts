@@ -36,8 +36,8 @@ async function request(s: Socket, event: string, ...args: object[]) {
 
 try {
   let a = await connect(), b = await connect();
-  const host = await request(a, "room:create", { playerId: "host", characterId: "alpha_rick_prime" });
-  const guest = await request(b, "room:join", { code: host.code, playerId: "guest", characterId: "alpha_korvo" });
+  const host = await request(a, "room:create", { playerId: "host", characterId: "rig_max" });
+  const guest = await request(b, "room:join", { code: host.code, playerId: "guest", characterId: "lab_kroesus" });
   await request(a, "room:configure", { gameId: "kribbeln" });
   await request(a, "room:ready"); await request(b, "room:ready");
   const move = { id: randomUUID(), code: host.code, moveSequence: 1 };

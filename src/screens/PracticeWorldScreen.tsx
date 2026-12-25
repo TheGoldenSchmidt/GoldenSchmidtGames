@@ -1,6 +1,5 @@
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ADMIN_CHARACTERS, RIGGED_CHARACTERS, isAdminCharacter, isRiggedCharacter, type CharacterId } from "../../shared/characters";
-import { AdminFigures } from "../components/RoomGalleries";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CHARACTERS, characterId as playable, type CharacterId } from "../../shared/characters";
 import { createProberaum, PRACTICE_STATIONS, stepProberaum, visitStation } from "../../shared/proberaum";
 import { NEUTRAL_MATCH_INPUT } from "../../shared/matches/types";
 import { parcoursClient } from "../matches/games/parcours";
@@ -10,9 +9,7 @@ import { preloadFigures } from "../figures/catalog";
 import { PartyPanel } from "../components/PartyPanel";
 
 export function PracticeWorldScreen({characterId,onExit}:{characterId?:CharacterId;onExit:()=>void}) {
-  // Skeleton figures only (the course needs their actions); admins also get the admin drafts.
-  const admin=useContext(AdminFigures),choices=admin?[...RIGGED_CHARACTERS,...ADMIN_CHARACTERS]:RIGGED_CHARACTERS;
-  const [character,setCharacter]=useState<CharacterId>(isRiggedCharacter(characterId)||(admin&&isAdminCharacter(characterId))?characterId:"rig_malik"),[panel,setPanel]=useState<"stations"|"tools">(),[preview,setPreview]=useState("");
+  const [character,setCharacter]=useState<CharacterId>(()=>playable(characterId)),[panel,setPanel]=useState<"stations"|"tools">(),[preview,setPreview]=useState("");
   const [generation,setGeneration]=useState(0),[mode,setMode]=useState<"loading"|"ready"|"flat">("loading"),[paused,setPaused]=useState(false);
   const [reduced,setReduced]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const current=useRef(useMemo(()=>createProberaum(),[])),prev=useRef(current.current),[snapshot,setSnapshot]=useState(current.current);
@@ -32,13 +29,13 @@ export function PracticeWorldScreen({characterId,onExit}:{characterId?:Character
     const hide=()=>{neutral();acc=0;last=performance.now();};document.addEventListener("visibilitychange",hide);
     return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",hide);};
   },[]);
-  const frame=():MatchWorldFrame=>({prev:prev.current,cur:current.current,alpha:blocked.current||reduced?1:Math.min(1,(performance.now()-at.current)/50),viewer:"practice",reduced,names:{practice:"Du",partner:"Übungsfigur"},characters:{practice:character,partner:"rig_kiki_komet"},local:local.current,input:input.current,t:performance.now(),simTime:current.current.time+(blocked.current?0:Math.min(50,performance.now()-at.current))});
+  const frame=():MatchWorldFrame=>({prev:prev.current,cur:current.current,alpha:blocked.current||reduced?1:Math.min(1,(performance.now()-at.current)/50),viewer:"practice",reduced,names:{practice:"Du",partner:"Übungsfigur"},characters:{practice:character,partner:"rig_max"},local:local.current,input:input.current,t:performance.now(),simTime:current.current.time+(blocked.current?0:Math.min(50,performance.now()-at.current))});
   const read=useRef(frame);read.current=frame;
   useEffect(()=>{
     if(mode==="flat")return;
     let cancelled=false,world:MatchWorld|undefined;
     const fail=()=>{if(!cancelled)setMode("flat");};
-    void Promise.all([parcoursClient.world!(),preloadFigures([character,"rig_kiki_komet"])]).then(([factory])=>{
+    void Promise.all([parcoursClient.world!(),preloadFigures([character,"rig_max"])]).then(([factory])=>{
       if(cancelled||!host.current)return;
       try{world=factory(host.current,()=>read.current(),fail);setMode("ready");}catch{fail();}
     }).catch(fail);
@@ -70,7 +67,7 @@ export function PracticeWorldScreen({characterId,onExit}:{characterId?:Character
           delete local.current.practiceShotSeq;
           setPreview("");
           setCharacter(e.target.value as CharacterId);
-        }}>{choices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        }}>{CHARACTERS.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <h3>Animationen ansehen</h3><p>Vorschau ohne Bewegung. Zum Testen der Physik die Aktionstasten benutzen.</p>
         {mode==="flat"?<p>Die Animationsvorschau benötigt 3D.</p>:<div className="practice-animation-list">{PRACTICE_LOOPS.map((a,i)=><button key={a.clip} onClick={()=>{local.current.practiceLoop=i;setPreview(a.name);setPanel(undefined);}}>{a.name}</button>)}{PRACTICE_SHOTS.map((a,i)=><button key={a.clip} onClick={()=>{local.current.practiceLoop=0;local.current.practiceShot=i;local.current.practiceShotSeq=(local.current.practiceShotSeq??0)+1;setPreview(a.name);setPanel(undefined);}}>{a.name}</button>)}</div>}
         <details><summary>Messwerte</summary><p>{Math.hypot(racer.vx,racer.vz).toFixed(1)} m/s · Höhe {racer.y.toFixed(2)} m · {racer.falls} Stürze</p><p>Stick: laufen · freie Fläche ziehen: Kamera drehen. Ducken gedrückt halten; Festhalten an Kanten genau beim Vorbeifallen drücken.</p></details>

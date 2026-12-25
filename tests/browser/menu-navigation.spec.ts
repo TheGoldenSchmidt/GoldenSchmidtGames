@@ -16,11 +16,11 @@ test("Online-Wege trennen Erstellen, Raumcode und QR und behalten die Figur", as
   await expect(create.locator(".adventure-choice__face")).toHaveCSS("background-image", citrine);
   await create.click();
   await expect(page.getByRole("textbox", {name: "Raumcode"})).toHaveCount(0);
-  await selectEntryCharacter(page, "Morty Smith");
+  await selectEntryCharacter(page, "TheGoldenSchmidt");
   await page.getByRole("button", {name: "Zurück"}).click();
   await page.getByRole("button", {name: /^Raum beitreten/}).click();
   await expect(page.getByRole("button", {name: "Neuen Raum erstellen"})).toHaveCount(0);
-  await expect(page.locator("summary").filter({hasText:"Deine Spielfigur"})).toContainText("Morty Smith");
+  await expect(page.locator("summary").filter({hasText:"Deine Spielfigur"})).toContainText("TheGoldenSchmidt");
   const code = page.getByRole("textbox", {name: "Raumcode"});
   await code.fill("abc12");
   await expect(code).toHaveValue("ABC12");
@@ -78,7 +78,7 @@ test("Illustrierte Online-Spielwahl übernimmt das gewählte Spiel in die Lobby"
   await page.screenshot({path:info.outputPath("spielwahl.png")});
   await page.getByRole("button", {name:/^Inselparty/}).click();
   await expect(page.locator("summary").filter({hasText:"Spiel auswählen"})).toContainText("Inselparty");
-  await selectEntryCharacter(page, "Morty Smith");
+  await selectEntryCharacter(page, "TheGoldenSchmidt");
   await page.screenshot({path:info.outputPath("raum-erstellen.png")});
   await page.getByRole("button", {name:"Neuen Raum erstellen"}).click();
   await expect(selectedLobbyGame(page)).toHaveText("Inselparty");

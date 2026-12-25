@@ -34,7 +34,7 @@ namespace GSG
             return fallback;
         }
 
-        public static string Figure => Param("figur", "rig_malik");
+        public static string Figure => GameCast.Has(Param("figur", "")) ? Param("figur", "") : GameCast.Max;
         public static bool ReducedMotion => Param("ruhig") == "1";
 
         public static void Apply()

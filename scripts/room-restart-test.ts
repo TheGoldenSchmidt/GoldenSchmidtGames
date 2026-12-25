@@ -24,8 +24,8 @@ async function reply<T = RoomState>(s: Socket, event: string, ...args: object[])
 }
 async function startRoom(url: string, gameId: "qwixx" | "durak" | "kribbeln" | "party" | "goldenschmidt" | "free-minigame") {
   const [a, b] = await Promise.all([connect(url), connect(url)]);
-  const host = await reply(a, "room:create", { playerId: "ada", characterId: "alpha_rick_prime" });
-  const guest = await reply(b, "room:join", { code: host.code, playerId: "ben", characterId: "alpha_korvo" });
+  const host = await reply(a, "room:create", { playerId: "ada", characterId: "rig_max" });
+  const guest = await reply(b, "room:join", { code: host.code, playerId: "ben", characterId: "lab_kroesus" });
   await reply(a, "room:configure", { gameId, playerCount: 2 });
   await reply(a, "room:ready"); const start = await reply(b, "room:ready");
   return { a, b, start, code: host.code, host: host.sessionToken!, guest: guest.sessionToken! };

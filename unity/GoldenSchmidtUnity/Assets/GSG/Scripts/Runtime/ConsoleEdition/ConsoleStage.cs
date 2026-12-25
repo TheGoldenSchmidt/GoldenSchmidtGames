@@ -7,7 +7,7 @@ namespace GSG.ConsoleEdition
     // The two fighters of the choice page: the real models in fight stance, each drawn by its own camera into a picture for the menu.
     sealed class ConsoleStage : IDisposable
     {
-        const int Width = 536, Height = 656; // twice the menu's frame, 1:1 on a 1080p screen
+        const int Width = 456, Height = 640; // twice the menu's frame, 1:1 on a 1080p screen
         readonly GameObject root = new("Figurenwahl");
         readonly Transform[] spots = new Transform[2];
         readonly Figure[] figures = new Figure[2];

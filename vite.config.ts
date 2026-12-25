@@ -8,7 +8,7 @@ export default defineConfig({
     VitePWA({
       registerType: "prompt",
       injectRegister: false,
-      includeAssets: ["gsg-icon-32.png", "gsg-steinwappen-192.png", "gsg-steinwappen-512.png", "gsg-apple-touch-icon.png", "characters/*.png", "models/*.glb", "models/tex/*"],
+      includeAssets: ["gsg-icon-32.png", "gsg-steinwappen-192.png", "gsg-steinwappen-512.png", "gsg-apple-touch-icon.png", "characters/*.png", "characters/lab/lab_{schmidt_forge,max_forge,goldie_forge,lil_forge,kroesus,mili}.png", "models/*.glb", "models/tex/*"],
       manifest: {
         id: "/",
         name: "GoldenSchmidtGames",
@@ -46,10 +46,16 @@ export default defineConfig({
       },
       workbox: {
         // Fonts and the rendered start screen layers are part of the offline app shell.
-        globPatterns: ["**/*.{js,css,html,woff2,webp,wav}", "assets/*.glb"],
+        globPatterns: ["**/*.{js,css,html,woff2,webp,wav,bin}", "assets/*.glb"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Unity test builds (≈14 MB each) load only on demand and never become part of the app shell.
         globIgnores: ["unity/**"],
+        // Six of the eight figures (≈ 3 MB each) stay out of the app shell: loaded when somebody plays them, then kept for offline games.
+        runtimeCaching: [{
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/models/lab/"),
+          handler: "NetworkFirst",
+          options: { cacheName: "gsg-figuren", networkTimeoutSeconds: 8, cacheableResponse: { statuses: [200] } }
+        }],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/unity\//],
         skipWaiting: false,

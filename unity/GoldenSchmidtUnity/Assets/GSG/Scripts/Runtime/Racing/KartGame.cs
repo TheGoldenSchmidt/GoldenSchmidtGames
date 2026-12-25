@@ -11,9 +11,9 @@ namespace GSG.Racing
     /// </summary>
     public partial class KartGame : RaceGame
     {
-        protected override string GameName => "Kart Adventure";
+        protected override string GameName => "GoldenSchmidts Kart Adventure";
         protected override RaceChoice Choice => RaceChoice.Kart;
-        protected override (string, System.Action)? PauseExtra => null; // „Neu starten“ already leads back to the choice of tracks.
+        protected override (string, System.Action)? PauseExtra => ("Items ansehen", () => KartCodex.Open(hud)); // „Neu starten“ already leads back to the choice of tracks.
         protected override string Kicker => "Du gegen 5 Bots";
         protected override int PlayerCount => 6;
         protected override string Intro => "Halte „Drift“ in der Kurve, bis der Auspuff glüht.";
@@ -36,11 +36,12 @@ namespace GSG.Racing
             Sfx.Ensure(); Fx.Ensure();
             humans = console.Flow.Two ? 2 : 1;
             seats = new List<Seat>();
+            var bots = GameCast.For(PlayerCount - 2, console.Flow.FigureId(0), console.Flow.FigureId(1));
             for (int i = 0; i < PlayerCount; i++)
             {
                 // Alone, the figure of the free seat drives along as the first bot.
-                bool star = i < 2; string id = star ? console.Flow.FigureId(i) : Figure.CastIds[(i - 2) % Figure.CastIds.Length];
-                seats.Add(new Seat { slot = i, index = i, isPlayer = i < humans, figureId = id, name = star ? console.Flow.Name(i) : char.ToUpperInvariant(id[4]) + id.Substring(5) });
+                string id = i < 2 ? console.Flow.FigureId(i) : bots[i - 2];
+                seats.Add(new Seat { slot = i, index = i, isPlayer = i < humans, figureId = id, name = GameCast.NameOf(id) });
             }
             Setup();
             console.Flow.AttachRace();
@@ -239,55 +240,55 @@ namespace GSG.Racing
             var kart = own ? huds[n.kart] : null;
             switch (n.kind)
             {
-                case KartEvent.Hop: Sound("jump", 0.45f, 1.25f); break;
-                case KartEvent.DriftStart: Sound("dive", 0.35f, 1.5f); break;
+                case KartEvent.Hop: Sound("jump", 0.8f, 1.1f); break;
+                case KartEvent.DriftStart: Sound("chirp", 0.7f); break;
                 case KartEvent.DriftLevel: Sound("blip", 0.7f, 0.8f + 0.25f * n.value); view.Sparks(16, Palette.DriftSparks[n.value - 1]); break;
-                case KartEvent.DriftBoost: Sound("whoosh", 0.8f, 1.2f + 0.15f * n.value); view.flame = Palette.DriftSparks[n.value - 1]; view.Sparks(12, view.flame);
+                case KartEvent.DriftBoost: Sound("boost", 0.6f + 0.1f * n.value, 1.25f - 0.08f * n.value); view.flame = Palette.DriftSparks[n.value - 1]; view.Sparks(12, view.flame);
                     if (own) cams[n.kart].Kick(0.5f + 0.2f * n.value); kart?.Say(n.value == 3 ? "Mega-Turbo!" : n.value == 2 ? "Super-Turbo!" : "Drift-Turbo!", Palette.DriftSparks[n.value - 1], 0.6f); break;
-                case KartEvent.Pad: case KartEvent.Boost: case KartEvent.Slipstream: Sound("whoosh", 0.8f, 1.4f); if (own) cams[n.kart].Kick(0.7f); if (n.kind == KartEvent.Slipstream) kart?.Say("Windschatten!", Palette.Tile, 0.8f); break;
-                case KartEvent.StartBoost: Sound("whoosh", 1f, 1.1f); if (own) cams[n.kart].Kick(1f); kart?.Say("Blitzstart!", Palette.Accent, 1f); break;
-                case KartEvent.StartStall: Sound("lose", 0.5f, 1.4f); kart?.Say("Abgewürgt", Palette.Warn, 1f); Fx.Dust(at + Vector3.up * 0.4f, Palette.Stone2, 14); break;
-                case KartEvent.Coin: Sound("chime", 0.45f, 1.7f); Fx.Sparks(at + Vector3.up * 0.6f, Palette.Accent, 5); break;
-                case KartEvent.CoinsLost: for (int i = 0; i < n.value; i++) Fx.Shards(at + Vector3.up * 0.6f, Palette.Gold, 2); break;
-                case KartEvent.Box: Sound("break", 0.5f, 1.5f); Fx.Shards(at + Vector3.up * 0.7f, Palette.Rune, 12); Fx.Shards(at + Vector3.up * 0.7f, Palette.Door, 8); break;
-                case KartEvent.ItemReady: if (own) Sound("sting", 0.6f, 1.5f); break;
+                case KartEvent.Pad: case KartEvent.Boost: case KartEvent.Slipstream: Sound("boost", 0.8f, 1.1f); if (own) cams[n.kart].Kick(0.7f); if (n.kind == KartEvent.Slipstream) kart?.Say("Windschatten!", Palette.Tile, 0.8f); break;
+                case KartEvent.StartBoost: Sound("boost", 1f, 0.95f); if (own) cams[n.kart].Kick(1f); kart?.Say("Blitzstart!", Palette.Accent, 1f); break;
+                case KartEvent.StartStall: Sound("susp", 0.8f, 0.8f); Sound("lose", 0.4f, 1.4f); kart?.Say("Abgewürgt", Palette.Warn, 1f); Fx.Dust(at + Vector3.up * 0.4f, Palette.Stone2, 14); break;
+                case KartEvent.Coin: Sound("coin", 0.8f); Fx.Sparks(at + Vector3.up * 0.6f, Palette.Accent, 5); break;
+                case KartEvent.CoinsLost: Sound("coin", 0.8f, 0.8f); for (int i = 0; i < n.value; i++) Fx.Shards(at + Vector3.up * 0.6f, Palette.Gold, 2); break;
+                case KartEvent.Box: Sound("box", 0.9f); Fx.Shards(at + Vector3.up * 0.7f, Palette.Rune, 12); Fx.Shards(at + Vector3.up * 0.7f, Palette.Door, 8); break;
+                case KartEvent.ItemReady: if (own) Sound("chime", 0.7f, 1.2f); break;
                 case KartEvent.Use: Used(n, view, Sound); break;
-                case KartEvent.Hit: Sound(n.value == (int)KartItem.Anvil ? "rumble" : "hit", 1f); if (n.value == (int)KartItem.Anvil) { Fx.Dust(at, Palette.Stone2, 18); if (near > 0.2f) Fx.Shake(0.7f); } break;
+                case KartEvent.Hit: Sound(n.value == (int)KartItem.Anvil ? "anvil" : "bump", 1f); if (n.value == (int)KartItem.Anvil) { Fx.Dust(at, Palette.Stone2, 18); if (near > 0.2f) Fx.Shake(0.7f); } break;
                 case KartEvent.Spin:
-                    Sound("dive", 0.8f, 0.8f); Fx.Sparks(at + Vector3.up * 0.4f, Palette.Accent, 10); view.car.Bump(1.5f);
+                    Sound("spin", 1f); Fx.Sparks(at + Vector3.up * 0.4f, Palette.Accent, 10); view.car.Bump(1.5f);
                     if (own) { Fx.Shake(0.5f); kart.Say("Erwischt!", Palette.Warn, 0.8f); }
                     if (n.other >= 0 && n.other < humans && n.other != n.kart) huds[n.other].Say($"{seats[n.kart].name} getroffen!", Palette.TileSafe, 1f);
                     break;
-                case KartEvent.Squash: Sound("thud", 1f, 0.7f); Fx.Dust(at, Palette.Paper, 16); if (own) { Fx.Shake(0.8f); kart.Say("Platt!", Palette.Warn, 0.8f); } break;
-                case KartEvent.Block: Sound("hit", 0.6f, 1.6f); Fx.Sparks(at + Vector3.up * 0.8f, Palette.Gold, 14); break;
-                case KartEvent.Bump: Sound("shove", 0.6f, 1.2f); view.car.Bump(0.5f); if (n.other >= 0) Fx.Sparks((at + views[n.other].car.transform.position) / 2f + Vector3.up * 0.4f, Palette.Paper, 4); break;
-                case KartEvent.Wall: Sound("hit", 0.6f, 1.2f); Fx.Sparks(at + Vector3.up * 0.3f, Palette.Warn, 8); if (own) Fx.Shake(0.2f); break;
-                case KartEvent.Land: Sound("thud", 0.6f); view.car.Bump(1.6f); Fx.Dust(at, Palette.IsleSand, 10); if (own) Fx.Shake(0.15f); break;
-                case KartEvent.Trick: Sound("jump", 0.8f, 1.6f); view.Trick(); Fx.Sparks(at + Vector3.up * 0.4f, Palette.Accent, 10); break;
+                case KartEvent.Squash: Sound("squash", 1f); Fx.Dust(at, Palette.Paper, 16); if (own) { Fx.Shake(0.8f); kart.Say("Platt!", Palette.Warn, 0.8f); } break;
+                case KartEvent.Block: Sound("parry", 0.9f); Fx.Sparks(at + Vector3.up * 0.8f, Palette.Gold, 14); break;
+                case KartEvent.Bump: Sound("bump", 0.7f, 1.1f); view.car.Bump(0.5f); if (n.other >= 0) Fx.Sparks((at + views[n.other].car.transform.position) / 2f + Vector3.up * 0.4f, Palette.Paper, 4); break;
+                case KartEvent.Wall: Sound("bump", 0.9f, 0.85f); Fx.Sparks(at + Vector3.up * 0.3f, Palette.Warn, 8); if (own) Fx.Shake(0.2f); break;
+                case KartEvent.Land: Sound("susp", 0.8f); view.car.Bump(1.6f); Fx.Dust(at, Palette.IsleSand, 10); if (own) Fx.Shake(0.15f); break;
+                case KartEvent.Trick: Sound("spring", 0.7f, 1.25f); view.Trick(); Fx.Sparks(at + Vector3.up * 0.4f, Palette.Accent, 10); break;
                 case KartEvent.Fall: Sound("lose", 0.5f, 1.3f); if (at.y < 1f) { Sound("splash", 0.9f); Fx.Splash(at, Palette.Tile, 24); } break;
                 case KartEvent.Respawn: Sound("blip", 0.6f); view.Remember(); if (own) cams[n.kart].Snap(); break;
-                case KartEvent.Shrunk: Sound("sizzle", 0.8f, 1.3f); Fx.Glow(at + Vector3.up * 0.5f, Palette.Door, 12); if (own) { kart.Say("Geschrumpft!", Palette.Door, 1f); Fx.Shake(0.4f); } break;
+                case KartEvent.Shrunk: Sound("zap", 0.8f, 1.2f); Fx.Glow(at + Vector3.up * 0.5f, Palette.Door, 12); if (own) { kart.Say("Geschrumpft!", Palette.Door, 1f); Fx.Shake(0.4f); } break;
                 case KartEvent.Dice: kart?.Rolled(n.value); Sound(n.value == 1 ? "lose" : n.value == 6 ? "fanfare" : "chime", 0.8f); if (n.value != 1) Fx.Confetti(at + Vector3.up * 1.2f, 20); break;
                 case KartEvent.Swap:
-                    Sound("whoosh", 1f, 0.8f); views[n.other].Remember(); view.Remember();
+                    Sound("vanish", 1f, 0.8f); views[n.other].Remember(); view.Remember();
                     foreach (int i in new[] { n.kart, n.other }) { Fx.Glow(views[i].car.transform.position, Palette.Hold, 16); if (i < humans) cams[i].Snap(); }
                     break;
                 case KartEvent.Lap: if (own) { Sfx.Play("sting", 0.8f); kart.Say(n.value == sim.laps ? "Letzte Runde!" : $"Runde {n.value}", Palette.Accent, 1.4f); } break;
                 case KartEvent.GoldRush: Sfx.Instance.Tempo(1.12f); foreach (var h in huds) h.Rush(); break;
                 case KartEvent.LuckField:
                     var face = (LuckFace)n.value; var tint = LuckTint(face);
-                    Sound(face == LuckFace.Blank ? "lose" : face == LuckFace.Coins ? "chime" : "sting", 0.7f, face == LuckFace.Blank ? 1.6f : 1.3f); Fx.Sparks(at + Vector3.up * 0.5f, tint, 12);
+                    Sound(face == LuckFace.Blank ? "lose" : face == LuckFace.Coins ? "coin" : "chime", 0.7f, face == LuckFace.Blank ? 1.6f : 1.3f); Fx.Sparks(at + Vector3.up * 0.5f, tint, 12);
                     if (face == LuckFace.Coins) Fx.Shards(at + Vector3.up * 0.6f, Palette.Gold, 8);
                     kart?.Say(face switch { LuckFace.Turbo => "Turbo!", LuckFace.Coins => "Münzen!", LuckFace.Item => "Item!", _ => "Niete!" }, face == LuckFace.Blank ? Palette.Warn : tint, 0.8f); break;
-                case KartEvent.Bounce: Sound("jump", 0.9f, 0.7f); Sound("thud", 0.7f, 1.4f); Fx.Dust(at, Palette.Paper, 10); Drummed(at); if (own) cams[n.kart].Kick(0.4f); break;
-                case KartEvent.CannonIn: Sound("crack", 0.8f, 0.8f); kart?.Say("Festhalten!", Palette.Accent, 0.5f); break;
+                case KartEvent.Bounce: Sound("spring", 1f, 0.9f); Fx.Dust(at, Palette.Paper, 10); Drummed(at); if (own) cams[n.kart].Kick(0.4f); break;
+                case KartEvent.CannonIn: Sound("reload", 1f, 0.7f); kart?.Say("Festhalten!", Palette.Accent, 0.5f); break;
                 case KartEvent.CannonOut:
-                    Sound("rumble", 1f, 1.4f); Sound("whoosh", 1f, 0.9f); Fx.Dust(at, Palette.Paper, 26); Fx.Glow(at, Palette.LavaGlow, 14);
+                    Sound("burst", 1f); Sound("boost", 0.8f, 0.9f); Fx.Dust(at, Palette.Paper, 26); Fx.Glow(at, Palette.LavaGlow, 14);
                     if (own) { cams[n.kart].Kick(1f); Fx.Shake(0.6f); } break;
                 case KartEvent.Glide: Sound("whoosh", 0.8f, 1.7f); kart?.Say("Segeln!", Palette.Tile, 0.7f); break;
-                case KartEvent.GlideEnd: Sound("land", 0.8f); Fx.Dust(at, Palette.Paper, 8); break;
-                case KartEvent.MagnetHit: Sound("sizzle", 0.7f, 1.8f); Sound("whoosh", 0.6f, 1.5f); Fx.Glow(at + Vector3.up * 0.4f, Palette.PartMagnet, 14); if (own) { cams[n.kart].Kick(0.5f); kart.Say("Magnet-Turbo!", Palette.Hold, 0.7f); } break;
-                case KartEvent.BarrelHit: Sound("break", 0.9f, 0.8f); Fx.Shards(at + Vector3.up * 0.8f, Palette.IslePlank, 16); break;
+                case KartEvent.GlideEnd: Sound("susp", 0.7f, 1.1f); Fx.Dust(at, Palette.Paper, 8); break;
+                case KartEvent.MagnetHit: Sound("zap", 0.5f, 1.6f); Sound("boost", 0.7f, 1.1f); Fx.Glow(at + Vector3.up * 0.4f, Palette.PartMagnet, 14); if (own) { cams[n.kart].Kick(0.5f); kart.Say("Magnet-Turbo!", Palette.Hold, 0.7f); } break;
+                case KartEvent.BarrelHit: Sound("break", 0.9f, 0.9f); Fx.Shards(at + Vector3.up * 0.8f, Palette.IslePlank, 16); break;
                 case KartEvent.Finish:
                     if (!own) break;
                     kart.Say(n.value == 1 ? "Sieg!" : $"Platz {n.value}", n.value <= 3 ? Palette.Accent : Palette.Paper, 2.4f);
@@ -302,13 +303,13 @@ namespace GSG.Racing
             var at = view.car.transform.position;
             switch ((KartItem)n.value)
             {
-                case KartItem.Nugget: case KartItem.TripleNugget: sound("shove", 0.9f, 1.3f); break;
-                case KartItem.Tracker: sound("whoosh", 0.8f, 0.9f); break;
-                case KartItem.Oil: sound("splash", 0.7f, 1.2f); break;
+                case KartItem.Nugget: case KartItem.TripleNugget: sound("heave", 0.9f, 1.1f); break;
+                case KartItem.Tracker: sound("boost", 0.6f, 1.4f); break;
+                case KartItem.Oil: sound("splash", 0.9f, 0.8f); break;
                 case KartItem.Anvil: sound("warn", 0.8f, 1f); foreach (var h in huds) h.Say("Amboss!", Palette.Warn, 0.8f); break;
-                case KartItem.Armor: sound("fanfare", 0.5f, 1.3f); Fx.Glow(at + Vector3.up * 0.6f, Palette.Gold, 20); break;
-                case KartItem.Shrink: sound("sizzle", 1f, 0.8f); Fx.Shake(0.3f); break;
-                case KartItem.Dice: sound("crack", 0.8f, 1.4f); break;
+                case KartItem.Armor: sound("armor", 0.9f, 1f); Fx.Glow(at + Vector3.up * 0.6f, Palette.Gold, 20); break;
+                case KartItem.Shrink: sound("zap", 1f, 1f); Fx.Shake(0.3f); break;
+                case KartItem.Dice: sound("dice", 1f, 1f); break;
             }
         }
 

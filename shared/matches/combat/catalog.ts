@@ -10,16 +10,16 @@ import type { CombatHit, CombatMove, MoveId } from "./moves";
 
 /** The tables as the modules define them. Tests pass broken copies to prove that the checks find faults. */
 export interface FightTables {
-  sk: Pick<typeof skRules, "SK" | "MOVES" | "SHOTS" | "ITEM_KINDS" | "ITEM_NAMES" | "ITEM_AMMO" | "ITEM_WEIGHT">;
+  sk: Pick<typeof skRules, "SK" | "MOVES" | "ACTS" | "SHOTS" | "ITEM_KINDS" | "ITEM_NAMES" | "ITEM_AMMO" | "ITEM_WEIGHT">;
   gk: Pick<typeof gkRules, "GK" | "MOVES" | "SHOTS" | "FACTIONS" | "ACT" | "FATALITIES" | "MOVE_LIST">;
 }
 export const FIGHT_TABLES: FightTables = {
-  sk: { SK: skRules.SK, MOVES: skRules.MOVES, SHOTS: skRules.SHOTS, ITEM_KINDS: skRules.ITEM_KINDS, ITEM_NAMES: skRules.ITEM_NAMES, ITEM_AMMO: skRules.ITEM_AMMO, ITEM_WEIGHT: skRules.ITEM_WEIGHT },
+  sk: { SK: skRules.SK, MOVES: skRules.MOVES, ACTS: skRules.ACTS, SHOTS: skRules.SHOTS, ITEM_KINDS: skRules.ITEM_KINDS, ITEM_NAMES: skRules.ITEM_NAMES, ITEM_AMMO: skRules.ITEM_AMMO, ITEM_WEIGHT: skRules.ITEM_WEIGHT },
   gk: { GK: gkRules.GK, MOVES: gkRules.MOVES, SHOTS: gkRules.SHOTS, FACTIONS: gkRules.FACTIONS, ACT: gkRules.ACT, FATALITIES: gkRules.FATALITIES, MOVE_LIST: gkRules.MOVE_LIST }
 };
 
 /** Fields the common schema takes over; a new field in a module table is reported until it is added there. */
-const SK_FIELDS = ["ms", "hits", "air", "charged", "chain", "chainFrom", "finish", "step", "inv", "weight"];
+const SK_FIELDS = ["ms", "hits", "air", "charged", "chain", "chainFrom", "finish", "step", "inv", "weight", "guard", "dash", "rise", "fall", "shot"];
 const SK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "base", "grow", "angle", "radial"];
 const GK_FIELDS = ["ms", "hits", "next", "name", "step", "inv", "low", "air", "special", "shot", "rise", "dive", "slam", "port", "cancel", "ulti"];
 const GK_HIT_FIELDS = ["from", "to", "x", "y", "r", "dmg", "level", "stun", "block", "push", "launch", "chip", "link", "daze", "seize"];
@@ -34,7 +34,12 @@ export function schulterkampfMoves(moves: FightTables["sk"]["MOVES"] = skRules.M
     ...(d.inv ? { inv: d.inv } : {}),
     ...(d.air ? { air: true } : {}),
     ...(d.charged ? { charged: true } : {}),
-    ...(d.weight ? { weight: d.weight } : {})
+    ...(d.weight ? { weight: d.weight } : {}),
+    ...(d.guard ? { guard: d.guard } : {}),
+    ...(d.dash ? { dash: d.dash } : {}),
+    ...(d.rise ? { rise: { at: 0, vy: d.rise.vy } } : {}),
+    ...(d.fall ? { fall: { vy: d.fall.vy, land: d.fall.land } } : {}),
+    ...(d.shot ? { shot: { at: skRules.SHOTS[d.shot].at, kind: d.shot } } : {})
   }]));
 }
 
@@ -98,6 +103,8 @@ function moveProblems(game: string, moves: Record<MoveId, CombatMove>, out: stri
     // It lands inside its first window and goes on from there, so it is not an air move (landing would end it).
     if (m.slam) check(!m.air && m.slam.vx > 0 && m.hits.length && m.slam.lands >= m.hits[0].from && m.slam.lands < m.hits[0].to, `${m.id}: Schlag von oben landet im ersten Trefferfenster`);
     if (m.shot) check(m.shot.at >= 0 && m.shot.at < m.ms, `${m.id}: Geschoss`);
+    if (m.dash) span(`${m.id} Vorstoß`, m.dash.from, m.dash.to, m.ms);
+    if (m.fall) check(m.fall.vy < 0 && m.fall.land in moves && moves[m.fall.land].hits.length, `${m.id}: Sturz nach unten mit Aufprall`);
   }
 }
 
@@ -121,6 +128,16 @@ export function fightDataProblems(tables: FightTables = FIGHT_TABLES): string[] 
   const weight = (where: string, w: string | undefined) => { if (!w || !HIT_CLASSES.slice(0, 3).includes(w as never)) out.push(`Schulterkampf ${where}: Trefferklasse (light, medium, heavy) fehlt`); };
   for (const [act, d] of Object.entries(sk.MOVES)) if (d.hits?.length || d.weight) weight(act, d.weight);
   for (const [kind, d] of Object.entries(sk.SHOTS)) weight(`Geschoss ${kind}`, (d as { weight?: string }).weight);
+  // Every faction answers the same inputs with moves of its own.
+  const inputs = Object.keys(sk.ACTS.garde).join(), used = new Set<string>();
+  for (const [faction, acts] of Object.entries(sk.ACTS)) {
+    if (Object.keys(acts).join() !== inputs) out.push(`Schulterkampf ${faction}: belegt andere Eingaben als die Garde`);
+    for (const [slot, act] of Object.entries(acts)) {
+      if (!(act in sk.MOVES)) out.push(`Schulterkampf ${faction} ${slot} → ${act}: Zug fehlt`);
+      if (used.has(act)) out.push(`Schulterkampf ${faction} ${slot} → ${act}: Zug doppelt vergeben`);
+      used.add(act);
+    }
+  }
   const kinds = [...sk.ITEM_KINDS].sort().join();
   for (const [name, table] of [["Namen", sk.ITEM_NAMES], ["Munition", sk.ITEM_AMMO], ["Häufigkeit", sk.ITEM_WEIGHT]] as const)
     if (Object.keys(table).sort().join() !== kinds) out.push(`Schulterkampf Gegenstände: ${name} passen nicht zu ITEM_KINDS`);

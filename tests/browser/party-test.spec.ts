@@ -15,21 +15,21 @@ test("Solo-Test: eigene JSON-Figur wählen, drehen und mit echten Bots spielen",
     await page.getByRole("button", {name: /^Inselparty 1–5 Bots/}).click();
     await expect(page.getByRole("button", {name: "Testpartie mit Bots erstellen"})).toBeDisabled();
     await expect(page.getByLabel("Deine Spielfigur").locator("option")).toHaveCount(CHARACTERS.length + 1);
-    await page.getByLabel("Deine Spielfigur").selectOption({label: "Prime Rick"});
+    await page.getByLabel("Deine Spielfigur").selectOption({label: "Wikinger Max"});
     await page.getByLabel("Bot-Mitspieler").selectOption("2");
   await page.getByRole("button",{name:"Testpartie mit Bots erstellen"}).click();
   await expect(page.getByText("Deine Testpartie",{exact:true})).toBeVisible();
   await page.locator(".room summary").filter({hasText:"Deine Spielfigur"}).click();
   const preview=page.getByRole("img",{name:/3D-Vorschau/});
   await expect(preview).toHaveAttribute("data-webgl","ready");
-  for(const name of ["Morty Smith","Mr Nimbus","Pupa","Eric Cartman"]){
+  for(const name of ["TheGoldenSchmidt","Lil Schmidt","Krösus","MC Goldie"]){
     await selectEntryCharacter(page,name);
     await expect(page.locator(".room summary").filter({hasText:"Deine Spielfigur"})).toContainText(name);
     await page.locator(".room summary").filter({hasText:"Deine Spielfigur"}).click();
     await expect(preview).toHaveAttribute("aria-label",`3D-Vorschau: ${name}`);
     await expect(preview).toHaveAttribute("data-webgl","ready");
   }
-  await expect(preview).toHaveAttribute("data-character","alpha_eric_cartman");
+  await expect(preview).toHaveAttribute("data-character","lab_goldie_forge");
   for(let i=0;i<4;i++)await page.getByRole("button",{name:"Figur drehen"}).click();
   await page.screenshot({path:info.outputPath("figurenwahl.png"),fullPage:true});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -74,7 +74,7 @@ test("Lokal spielen: Partymodi allein mit Bots, auch ohne Internet",async({page,
   await page.screenshot({path:info.outputPath("lokal-spielen.png"),fullPage:true});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByRole("button",{name:/^Inselparty 1–5 Bots/}).click();
-  await page.getByLabel("Deine Spielfigur").selectOption({label:"Prime Rick"});
+  await page.getByLabel("Deine Spielfigur").selectOption({label:"Wikinger Max"});
   await page.getByLabel("Bot-Mitspieler").selectOption("1");
   await page.getByRole("button",{name:"Testpartie mit Bots erstellen"}).click();
   await expect(page.getByText("Deine Testpartie",{exact:true})).toBeVisible();
@@ -107,8 +107,8 @@ test("Golden Kombat läuft nach Offline-Neuladen mit neuer Belegung gegen einen 
   await page.reload();
   await page.getByRole("button", { name: /Lokal spielen/ }).tap();
   await page.getByRole("button", { name: /^Golden Kombat 1 Bot/ }).tap();
-  // Malik has no fixed skills: he chooses his faction.
-  await page.getByLabel("Deine Spielfigur").selectOption("rig_malik");
+  // A figure of the base stock is there without a connection. She brings her faction, nobody chooses one.
+  await page.getByLabel("Deine Spielfigur").selectOption("rig_max");
   await page.getByRole("button", { name: "Testpartie mit Bots erstellen" }).tap();
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   const intro = page.locator(".party-mini-intro");
@@ -118,7 +118,6 @@ test("Golden Kombat läuft nach Offline-Neuladen mit neuer Belegung gegen einen 
   await intro.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   const fight = page.locator(".match-game--goldenkombat");
   await expect(fight.locator(".match-standings li")).toHaveCount(2, { timeout: 15000 });
-  await fight.getByRole("button", { name: "Schattenklan", exact: true }).tap();
   const jump = fight.getByRole("button", { name: "Sprung", exact: true });
   await expect(jump).toBeEnabled({ timeout: 15000 });
   await jump.tap();
@@ -126,9 +125,9 @@ test("Golden Kombat läuft nach Offline-Neuladen mit neuer Belegung gegen einen 
   await fight.getByRole("button", { name: "Kombos", exact: true }).tap();
   const list = fight.locator(".gk-moves");
   await expect(list).toContainText(/Dein Gegner steht (rechts|links) von dir/);
-  expect(await moveKeys(list, "Schattenwirbel")).toBe("A · →A · A · A");
-  expect(await moveKeys(list, "Nachtsichel")).toBe("↖A · A");
-  expect(await moveKeys(list, "Schattenschlund")).toBe("←↓← + Spezial");
+  expect(await moveKeys(list, "Goldkette")).toBe("A · A · A");
+  expect(await moveKeys(list, "Hammerfaust")).toBe("→A · A");
+  expect(await moveKeys(list, "Goldene Statue")).toBe("→→↓ + Angriff");
   await page.screenshot({ path: info.outputPath("kombat-offline.png") });
   expect(errors).toEqual([]);
 });
@@ -154,7 +153,7 @@ test("Golden Kombat: Goldene Statue und Schattenschlund spielen in der 3D-Ansich
   await page.goto("/");
   await page.getByRole("button", { name: /Lokal spielen/ }).tap();
   await page.getByRole("button", { name: /^Golden Kombat 1 Bot/ }).tap();
-  await page.getByLabel("Deine Spielfigur").selectOption("rig_malik");
+  await page.getByLabel("Deine Spielfigur").selectOption("rig_max");
   await page.getByRole("button", { name: "Testpartie mit Bots erstellen" }).tap();
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   const intro = page.locator(".party-mini-intro");
@@ -163,7 +162,6 @@ test("Golden Kombat: Goldene Statue und Schattenschlund spielen in der 3D-Ansich
   await expect(intro.getByRole("button", { name: "Web", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20000 });
   await intro.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   const fight = page.locator(".match-game--goldenkombat"), world = fight.locator(".match-world");
-  await fight.getByRole("button", { name: "Goldene Garde", exact: true }).tap({ timeout: 20000 });
   const match = async () => (await table(page)).room.partyGame?.mini?.match;
   await expect.poll(async () => (await match())?.time ?? 0, { timeout: 20000 }).toBeGreaterThan(0);
   for (const [id, faction, gap] of [["statue", "garde", 1.4], ["schlund", "schatten", 3.6]] as const) {
@@ -176,7 +174,7 @@ test("Golden Kombat: Goldene Statue und Schattenschlund spielen in der 3D-Ansich
     await expect(world).toHaveAttribute("data-fatality", id, { timeout: 60000 });
     const age = async () => ((await match())?.time ?? 1e9) - at;
     for (const [ms, name] of [[1200, "mitte"], [2700, "ende"]] as const) { await expect.poll(age, { timeout: 60000, intervals: [100] }).toBeGreaterThan(ms); await page.screenshot({ path: info.outputPath(`${id}-${name}.png`) }); }
-    await expect(world).toHaveAttribute("data-fighters", /rig_malik/);
+    await expect(world).toHaveAttribute("data-fighters", /rig_max/);
   }
   expect(warnings).toEqual([]);
   expect(errors).toEqual([]);
@@ -232,6 +230,6 @@ test("Super Schulterkampf in der Inselparty mit Bot zeigt die Pool-Fassung und i
   await expect(fight.locator(".match-hud p[role=status]")).toContainText("2 Leben", { timeout: 15000 });
   await minigameMenu(page).tap();
   await fight.getByRole("button", { name: "Kombos", exact: true }).tap();
-  await expect(fight.getByRole("region", { name: "Kombos am Boden" })).toContainText("Kinnhaken");
+  await expect(fight.getByRole("region", { name: /^Kombos und Spezials/ })).toContainText("Kinnhaken");
   expect(errors).toEqual([]);
 });

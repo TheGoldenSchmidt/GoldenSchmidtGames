@@ -12,6 +12,7 @@
     <Compile Include="$(RuntimeSources)/Kombat/KombatSim.cs" />
     <Compile Include="$(RuntimeSources)/Kombat/KombatData.g.cs" />
     <Compile Include="$(RuntimeSources)/Common/CombatKit.cs" />
+    <Compile Include="$(RuntimeSources)/Common/GameCast.cs" />
     <Compile Include="$(RuntimeSources)/Racing/Core/*.cs" />
   </ItemGroup>
 </Project>

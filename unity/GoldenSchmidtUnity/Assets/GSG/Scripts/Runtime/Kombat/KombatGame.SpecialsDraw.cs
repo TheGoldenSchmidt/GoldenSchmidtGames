@@ -108,7 +108,7 @@ namespace GSG.Kombat
             float t = Sec(now - s.at), left = double.IsNaN(s.gone) ? -1f : Sec(now - s.gone);
             var shotAt = Path(s, t);
             Flash(t + .02f, s.from, GoldInk, .85f);
-            if (Cue(s, 0, t)) Sfx.Play("chime", .5f, 1.5f);
+            if (Cue(s, 0, t)) Sfx.Play("gold", .5f, 1.5f);
             var spot = Chest(1 - s.by);
             float after = s.struck ? Sec(now - s.hit) : left;
             if (left < 0f || (s.struck && after < open))
@@ -142,7 +142,7 @@ namespace GSG.Kombat
             }
             float b = after - open;
             if (double.IsNaN(s.end) && !Bound(1 - s.by)) s.end = now;
-            if (Cue(s, 1, b)) { Sfx.Play("chime", .8f, .9f); Sfx.Play("click", .6f, .6f); }
+            if (Cue(s, 1, b)) { Sfx.Play("gold", .8f, .9f); Sfx.Play("click", .6f, .6f); }
             Flash(b, s.to, GoldInk, 1.5f, .22f);
             float u = b / .22f;
             if (!Fx.Reduced && u < 1f) { float r = .12f + .55f * Out(u); brush.Ring(s.to + Vector3.back * .3f, Vector3.right * r, Vector3.up * r, .86f, GoldLight, .8f * Mathf.Pow(1f - u, 1.5f), .5f); }
@@ -286,13 +286,13 @@ namespace GSG.Kombat
             if (s.boost && off < 0f) brush.Spot(new Vector3(s.x, 1.15f, .6f), 1.7f, 2.9f, GoldInk, .5f * Mathf.Clamp01(t / .15f) * Mathf.Clamp01(rest / .2f), EffectBrush.Form.Light);
             // Stripes of light out of the ground.
             Rays(s.x, (t + .05f) / .5f, .60f, 2.5f, .55f);
-            if (Cue(s, 0, t)) { Sfx.Play("rumble", .55f, 1.5f); Sfx.Play("chime", .5f, .8f); Shake(.25f); }
+            if (Cue(s, 0, t)) { Sfx.Play("rumble", .55f, 1.5f); Sfx.Play("gold", .5f, .8f); Shake(.25f); }
             Shock(t, s.x, 1f, GoldWarm, .4f);
             Smoke(s.seed, t, ground, DustInk, 16, .42f, .75f, .22f, .7f);
             Splinters(s.seed + 1, t - .02f, ground, GoldLight, 26, 1.3f, 2.6f, .5f, .026f);
             if (off < 0f) return true;
             // Its time is over or it struck: it falls apart into coins.
-            if (Cue(s, 1, off)) { Sfx.Play("break", .6f, 1.3f); Sfx.Play("chime", .6f, 1.8f); }
+            if (Cue(s, 1, off)) { Sfx.Play("break", .6f, 1.3f); Sfx.Play("gold", .6f, 1.8f); }
             Flash(off, new Vector3(s.x, 1f, -.3f), GoldInk, 2.2f, .22f);
             Shock(off, s.x, 1.1f, GoldInk, .35f);
             Coins(s.seed, off, new Vector3(s.x, 1f, 0f), new Vector3(.5f, 1.7f, .5f), 80, 1.5f, 1.5f, .7f, .05f);
@@ -323,7 +323,7 @@ namespace GSG.Kombat
             float t = Sec(now - s.end);
             // `struck` here: it came down on the ground and was not hit out of the air.
             if (!s.struck) return t < .1f;
-            if (Cue(s, 0, t)) { Sfx.Play("thud", 1f, .9f); Sfx.Play("crack", .8f, 1f); Shake(.5f); }
+            if (Cue(s, 0, t)) { Sfx.Play("smash", 1f, .9f); Sfx.Play("gold", .6f, .7f); Shake(.5f); }
             var at = new Vector3(s.x, .04f, 0f);
             Crack(s, s.x, .42f, t, 1f - Over(t, 1.2f, 1.7f));
             Smoke(s.seed, t, at, DustInk, 14, .30f, .55f, .16f, .7f, 0f, .6f);
@@ -347,7 +347,7 @@ namespace GSG.Kombat
             double end = double.IsNaN(s.end) ? s.at : s.end, lands = System.Math.Min(end, s.at + hit * 1000);
             Comet(s.body, now, s.at, lands, .30f * size, .13f, GoldInk, GoldWarm);
             Comet(s.limb, now, s.at, lands, .34f * size, .16f, GoldWarm, GoldLight);
-            if (Cue(s, 0, t)) Sfx.Play("whoosh", .9f, .55f);
+            if (Cue(s, 0, t)) Sfx.Play("heave", 1f, .7f);
             if (s.live && t < hit)
             {
                 float full = Smooth(t / (hit * .8f));
@@ -391,7 +391,7 @@ namespace GSG.Kombat
             }
             double end = double.IsNaN(s.end) ? s.at : s.end; bool cut = !s.live && Sec(end - s.at) < hit - .03f;
             float gone = cut ? Sec(now - end) / .12f : (t - hit - .10f) / .22f;
-            if (Cue(s, 0, t)) Sfx.Play("whoosh", 1f, .75f);
+            if (Cue(s, 0, t)) Sfx.Play("heave", 1f, .8f);
             if (gone < 1f)
             {
                 // Belly up and behind at first, over the head, then down in front with the fists.
@@ -405,13 +405,13 @@ namespace GSG.Kombat
             float age = t - hit;
             if (age < 0f) return true;
             var ground = s.to + Vector3.up * .06f;
-            if (Cue(s, 1, age)) { Sfx.Play("crack", 1f, .7f); Sfx.Play("thud", .9f, .9f); Shake(.55f); }
+            if (Cue(s, 1, age)) { Sfx.Play("cut", 1f, .85f); Sfx.Play("break", .8f, .8f); Shake(.55f); }
             Crack(s, s.to.x, .40f * size, age, 1f - Over(age, .95f, 1.35f));
             Flash(age, ground + Vector3.up * .3f, Violet, 2.3f * size, .2f);
             Shock(age, s.to.x, 1.9f * size, Violet, .38f);
             Smoke(s.seed + 1, age, ground, ShadowInk, 14, .42f, .60f, .22f, .7f, 0f, .8f);
             Splinters(s.seed, age, ground, VioletLight, 36, 2.4f, 2.8f, .5f, .03f);
-            if (Cue(s, 2, t - from + .06f)) { Sfx.Play("whoosh", .8f, 1.5f); Sfx.Play("sizzle", .5f, 1.2f); }
+            if (Cue(s, 2, t - from + .06f)) { Sfx.Play("blade", .9f); Sfx.Play("ink", .7f); }
             float reach = (float)(wave.x + wave.r) - .12f, back = Over(t, to + .02f, to + .24f);
             for (int side = -1; side <= 1; side += 2) Blades(s, side, t, hit, to, reach, back);
             return age < 1.4f;
@@ -485,7 +485,7 @@ namespace GSG.Kombat
             float t = Sec(now - s.at), shotAt = Sec(KombatSim.Moves["sKette"].shotAt), castAt = cast ? Sec(s.cast - s.at) : shotAt;
             // Hit out of the wind-up: chain and sickle are gone with it.
             if (!cast && !s.live) return false;
-            if (Cue(s, 0, t - .03f)) Sfx.Play("whoosh", .45f, 2.1f);
+            if (Cue(s, 0, t - .03f)) Sfx.Play("blade", .6f, 1.1f);
             // When the shot is gone (hit, blocked, out of reach) the chain comes home; after a hit once the opponent is here.
             float gone = double.IsNaN(s.gone) ? -1f : Sec(now - s.gone), back = s.struck ? Sec(now - s.hit) - haul : gone;
             Vector3 tip, along = Vector3.right * s.face;
@@ -527,8 +527,8 @@ namespace GSG.Kombat
                 Smoke(s.seed + 10 + i, t - castAt - i * .02f, Vector3.Lerp(s.from, s.foeAt, i / 5f), i % 2 == 0 ? ShadowMid : ShadowInk, 4, .30f, .12f, .06f, .45f, 0f, .45f);
             if (!s.struck) return true;
             float hit = Sec(now - s.hit);
-            if (Cue(s, 1, hit)) Sfx.Play("crack", .7f, 1.5f);
-            if (Cue(s, 2, hit - .06f)) Sfx.Play("shove", .7f, .7f);
+            if (Cue(s, 1, hit)) Sfx.Play("cut", .8f);
+            if (Cue(s, 2, hit - .06f)) Sfx.Play("reload", .8f, .8f);
             var hook = s.to + new Vector3(-s.face * .16f, .32f, 0f);
             Flash(hit, hook + Vector3.back * .3f, Violet, 1.1f);
             Splinters(s.seed, hit, hook, VioletLight, 26, 2.4f, .4f, .35f, .026f, new Vector3(-1.2f * s.face, .2f, 0f));
@@ -584,7 +584,7 @@ namespace GSG.Kombat
             bool calm = Fx.Reduced;
             // Swept away before it broke out (end of the round).
             if (!double.IsNaN(s.gone) && Sec(s.gone - s.at) < hit - .06f) return false;
-            if (Cue(s, 0, t)) Sfx.Play("rumble", .6f, 1.7f);
+            if (Cue(s, 0, t)) Sfx.Play("ink", .8f, .8f);
             // The crack from the hand to the opponent.
             float dry = 1f - Over(t, hit - .02f, hit + .22f), start = s.from.x + s.face * .05f;
             int n = Mathf.Clamp(Mathf.RoundToInt(Mathf.Abs(x - start) / .14f), 4, 60), shown = calm ? n : Mathf.Clamp(Mathf.CeilToInt((t + .02f) / .07f * n), 1, n);
@@ -607,7 +607,7 @@ namespace GSG.Kombat
             var ground = new Vector3(x, .12f, 0f);
             float off = Mathf.Clamp01((t - end) / fade);
             if (t >= hit && off < 1f) Pillar(s, t - hit, off, high);
-            if (Cue(s, 1, t - hit)) { Sfx.Play("splash", .9f, .6f); Sfx.Play("whoosh", .9f, .7f); Sfx.Play("rumble", .8f, 1f); Shake(.6f); }
+            if (Cue(s, 1, t - hit)) { Sfx.Play("ink", 1f, .7f); Sfx.Play("burst", .7f, .9f); Sfx.Play("rumble", .6f, 1f); Shake(.6f); }
             Shock(t - hit, x, 1.35f, Violet, .36f);
             if (!calm) Smoke(s.seed, t + .06f, new Vector3(s.from.x, .10f, s.from.z), ShadowMid, 8, .24f, .28f, .12f, .45f);
             Smoke(s.seed + 1, t - hit - .02f, ground, ShadowInk, 18, .44f, .75f, .35f, .85f);
@@ -760,7 +760,7 @@ namespace GSG.Kombat
             float down = Sec(now - s.end);
             if (s.struck)
             {
-                if (Cue(s, 0, down)) Sfx.Play("land", .8f, .9f);
+                if (Cue(s, 0, down)) Sfx.Play("vanish", .9f, .9f);
                 Smoke(s.seed + 4, down, new Vector3(s.x, .08f, 0f), ShadowMid, 12, .32f, .55f, .12f, .5f, 0f, .75f);
                 Shock(down, s.x, .9f, Violet, .28f);
             }

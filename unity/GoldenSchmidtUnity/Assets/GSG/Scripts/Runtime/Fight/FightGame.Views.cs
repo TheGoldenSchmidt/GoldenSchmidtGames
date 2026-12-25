@@ -32,6 +32,8 @@ namespace GSG.Fight
             public float yaw, spin;
             public bool wasGround = true, shown = true;
             public int airJumps = 1;
+            /// <summary>Faction looks: out of sight in a step, hit circles already flared of the move started at <c>flaredAt</c>, the Schattenkette.</summary>
+            public bool vanished; public int flares; public double flaredAt = -1; public Transform chain;
             /// <summary>Hit stop (unscaled seconds): pose and place hold at <c>holdPos</c>, then catch up with the rules.</summary>
             public float stopUntil = -1f;
             public Vector3 holdPos;
@@ -68,8 +70,10 @@ namespace GSG.Fight
                 v.figure.Changed += () => v.blend = new CombatPose(v.figure, seat.figureId);
                 v.hand = v.figure.Hand;
                 var color = Palette.Player(seat.slot);
+                string faction = sim.players[views.Count].faction;
+                var glow = faction == "garde" ? Palette.Door : Light(faction);
                 v.shieldRing = Part(v.root, "Schild", ring, Toon(Palette.Seesaw, 0f, 0f, Palette.Seesaw * 1.3f), Vector3.zero, Vector3.one, false).transform;
-                v.chargeRing = Part(v.root, "Aufladen", ring, Toon(Palette.Door, 0f, 0f, Palette.Door * 1.6f), Vector3.zero, Vector3.one, false).transform;
+                v.chargeRing = Part(v.root, "Aufladen", ring, Toon(glow, 0f, 0f, glow * 1.6f), Vector3.zero, Vector3.one, false).transform;
                 v.shieldRing.localRotation = v.chargeRing.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 v.shieldRing.gameObject.SetActive(false); v.chargeRing.gameObject.SetActive(false);
                 // Player colour above the head; the own fighter gets the gold arrow.
@@ -131,6 +135,7 @@ namespace GSG.Fight
                 if (!inPlay)
                 {
                     if (v.shown) { v.figure.gameObject.SetActive(false); v.marker.gameObject.SetActive(false); v.shieldRing.gameObject.SetActive(false); v.chargeRing.gameObject.SetActive(false); v.shown = false; }
+                    if (v.chain) v.chain.gameObject.SetActive(false);
                     v.prevX = v.curX; v.prevY = v.curY;
                     continue;
                 }
@@ -173,25 +178,25 @@ namespace GSG.Fight
                 v.shieldRing.gameObject.SetActive(block);
                 if (block) v.shieldRing.localScale = Vector3.one * (0.35f + 0.4f * (float)(b.shield / FightSim.ShieldMax));
                 bool charging = b.act == "charge";
-                bool pulse = b.act == "sunPulse", quake = b.act == "sunQuake";
-                float wave = pulse || quake ? (float)(now - b.actAt - FightSim.Moves[b.act].hits[0].from) / 240f : -1f;
-                bool burst = wave >= 0f && wave < 1f;
+                var box = Burst(b, now, out float wave);
+                bool burst = box != null, flat = burst && FightSim.Moves[b.act].guard == "low";
                 v.chargeRing.gameObject.SetActive(charging || burst);
                 if (charging || burst)
                 {
-                    v.chargeRing.localPosition = pulse ? new Vector3(b.face * 1.5f, .25f, 0f) : quake ? Vector3.down * .45f : Vector3.zero;
-                    v.chargeRing.localRotation = quake ? Quaternion.identity : Quaternion.Euler(90f, 0f, 0f);
-                    if (burst) v.chargeRing.localScale = Vector3.one * (quake ? 2.7f : 1f) * (Fx.Reduced ? 1f : .45f + .55f * wave);
+                    v.chargeRing.localPosition = burst ? new Vector3((float)(b.face * box.x), (float)box.y - Half, 0f) : Vector3.zero;
+                    v.chargeRing.localRotation = flat ? Quaternion.identity : Quaternion.Euler(90f, 0f, 0f);
+                    if (burst) v.chargeRing.localScale = Vector3.one * (float)box.r * (Fx.Reduced ? 1f : .45f + .55f * wave);
                 }
                 if (charging)
                 {
                     float k = Mathf.Clamp01((float)((now - b.actAt) / FightSim.ChargeMax));
                     v.chargeRing.localScale = Vector3.one * (0.4f + 0.7f * k) * (1f + (Fx.Reduced ? 0f : Mathf.Sin(Time.time * 30f) * 0.04f));
-                    if (Random.value < dt * 12f) Fx.Glow(v.root.position, Palette.Door, 1);
+                    if (Random.value < dt * 12f) Fx.Glow(v.root.position, b.faction == "garde" ? Palette.Door : Light(b.faction), 1);
                 }
+                DrawFaction(v, b, now);
                 // Invulnerable (return, ledge, rolls): blinking, or a steady gold marker with reduced motion.
                 bool inv = FightSim.Invulnerable(b, now);
-                v.figure.SetVisible(!inv || trainingPaused || Fx.Reduced || Mathf.Repeat(Time.time * 10f, 1f) > 0.35f);
+                v.figure.SetVisible(!v.vanished && (!inv || trainingPaused || Fx.Reduced || Mathf.Repeat(Time.time * 10f, 1f) > 0.35f));
                 v.marker.localScale = new Vector3(0.18f, 0.24f, 0.18f) * (inv && Fx.Reduced ? 1.4f : 1f);
             }
             DrawItems(dt);
@@ -240,6 +245,12 @@ namespace GSG.Fight
                             bolt.GetComponent<Renderer>().sharedMaterial = Toon(Palette.Seesaw, 0f, 0f, Palette.Seesaw * 2f);
                             bolt.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                             break;
+                        case "glut":
+                        case "walze":
+                            float wide = 2f * (float)FightSim.Shots[shot.kind].r;
+                            Prim(PrimitiveType.Sphere, root, Palette.Hot, Vector3.zero, Vector3.one * wide, 0f).GetComponent<Renderer>().sharedMaterial = Toon(Palette.KombatFire, 0f, 0f, Palette.KombatEmber * 1.6f);
+                            Prim(PrimitiveType.Sphere, root, Palette.Accent, new Vector3(0f, 0f, -.12f * wide), Vector3.one * wide * .78f, 0f).GetComponent<Renderer>().sharedMaterial = Toon(Palette.LavaGlow, 0f, 0f, Palette.LavaGlow * 2f);
+                            break;
                         case "fireball":
                             Prim(PrimitiveType.Sphere, root, Palette.Hot, Vector3.zero, Vector3.one * 0.6f, 0f).GetComponent<Renderer>().sharedMaterial = Toon(Palette.Hot, 0f, 0f, Palette.LavaGlow * 2f);
                             break;
@@ -252,6 +263,13 @@ namespace GSG.Fight
                 t.x = shot.x; t.y = shot.y;
                 t.t.position = Vector3.Lerp(t.t.position, W(shot.x, shot.y), 1f - Mathf.Exp(-30f * dt));
                 if (shot.kind == "bullet") t.t.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2((float)shot.vy, (float)shot.vx) * Mathf.Rad2Deg);
+                else if (shot.kind is "glut" or "walze")
+                {
+                    bool big = shot.kind == "walze";
+                    if (!Fx.Reduced) t.t.localScale = Vector3.one * (1f + .08f * Mathf.Sin(Time.time * 34f + shot.id));
+                    if (Random.value < dt * (big ? 60f : 34f)) Fx.Glow(t.t.position - Vector3.right * System.Math.Sign(shot.vx) * (big ? .7f : .3f), Palette.KombatEmber, big ? 3 : 1);
+                    if (big && Random.value < dt * 20f) Fx.Dust(t.t.position, Palette.KombatFireGlow, 1);
+                }
                 else if (shot.kind == "fireball") { if (Random.value < dt * 30f) Fx.Glow(t.t.position, Palette.LavaGlow, 1); }
                 else if (shot.landed < 0 && !Fx.Reduced) t.t.Rotate(0f, 0f, -(float)System.Math.Sign(shot.vx) * 540f * dt);
                 if (shot.kind == "bomb" && shot.landed >= 0)
@@ -268,9 +286,15 @@ namespace GSG.Fight
                 if (t.kind == "bomb")
                 {
                     Fx.Splash(at, Palette.Warn, 30); Fx.Sparks(at, Palette.Accent, 30); Fx.Dust(at, Palette.Ink, 16);
-                    Sfx.Play("break", 1f, 0.6f); Sfx.Play("rumble", 0.6f, 1.6f); Shake(0.45f);
+                    Sfx.Play("burst"); Sfx.Play("rumble", 0.5f, 1.2f); Shake(0.45f);
                 }
-                else if (t.kind == "fireball") { Fx.Sparks(at, Palette.LavaGlow, 14); Sfx.Play("sizzle", 0.4f, 1.4f); }
+                else if (t.kind is "glut" or "walze")
+                {
+                    bool big = t.kind == "walze";
+                    Fx.Sparks(at, Palette.KombatEmber, big ? 30 : 14); Fx.Glow(at, Palette.LavaGlow, big ? 20 : 8);
+                    Sfx.Play("burst", big ? .8f : .5f, big ? .9f : 1.3f); if (big) Shake(.2f);
+                }
+                else if (t.kind == "fireball") { Fx.Sparks(at, Palette.LavaGlow, 14); Sfx.Play("burst", 0.5f, 1.3f); }
                 else if (t.kind == "bullet") Fx.Sparks(at, Palette.Seesaw, 5);
                 Destroy(t.t.gameObject);
                 shotViews.Remove(id);
@@ -392,7 +416,7 @@ namespace GSG.Fight
             int hits = visible ? combo.Visible(sim.time) : 0;
             readout.style.display = charging || hits > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             gauge.style.display = charging ? DisplayStyle.Flex : DisplayStyle.None;
-            string button = own?.act == "sunQuake" ? "Beben" : "Spezial";
+            string button = own != null && own.act == FightSim.Acts[own.faction]["full"] ? Short[own.act] : "Spezial";
             if (charging)
             {
                 var input = StickInput();
@@ -400,17 +424,8 @@ namespace GSG.Fight
                 double power = System.Math.Clamp((sim.time - own.actAt) / FightSim.ChargeMax, 0, 1);
                 string act = FightSim.ChargedMove(own, dir, power);
                 bool left = dir == 1 ? input.x < 0 : own.face < 0;
-                moveLabel.text = act switch
-                {
-                    "superPunch" => "Superschlag",
-                    "sunPulse" => "Sonnenpuls",
-                    "sunQuake" => "Sonnenbeben",
-                    "rakete" => "Oben · Rakete",
-                    "stampfer" => "Unten · Stampfer",
-                    "rempler" => left ? "Links · Rempler" : "Rechts · Rempler",
-                    _ => dir == 2 ? "Rakete verbraucht" : "Rempler verbraucht"
-                };
-                button = act switch { "superPunch" => "Schlag", "sunPulse" => "Puls", "sunQuake" => "Beben", _ => button };
+                moveLabel.text = SpecialName(act, left);
+                if (act != "" && Short.TryGetValue(act, out var brief)) button = brief;
                 fill.style.width = Length.Percent((float)power * 100);
                 fill.style.backgroundColor = power >= .5 ? Palette.Accent : Palette.Seesaw;
             }

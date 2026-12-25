@@ -147,7 +147,7 @@ namespace GSG.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        /// <summary>Evening over the golden canyon (Tricky Tracks) and a clear sea morning (Kart Adventure).</summary>
+        /// <summary>Evening over the golden canyon (GoldenSchmidts Tricky Tracks) and a clear sea morning (GoldenSchmidts Kart Adventure).</summary>
         static void RaceSkies()
         {
             var dusk = Asset("DuskSky", "GSG/Sky");
@@ -436,14 +436,18 @@ namespace GSG.EditorTools
             var catalog = JsonUtility.FromJson<Fight.FightMotion.Catalog>(Resources.Load<TextAsset>("GSG/FightMotion").text);
             var motions = catalog.Bind(CombatClips.All);
             var baseClips = file == "fight_anims" ? Clips() : clips;
-            foreach (var m in catalog.items.GroupBy(m => m.clip).Select(group => group.First()))
-                Bind(m.State, m.clip, m.frames * 1000f / 30f, m.clip == "climb" ? baseClips : clips);
+            // Fire moves of the Flammenteufel and what they do to the other one: only in the fight pack of the own figures.
+            var fire = new[] { "gasThrow", "fireBall", "fireLeap", "kissStrike", "gassed", "kissVictim" };
+            bool burns = file != "fight_anims";
+            foreach (var m in catalog.items.Where(m => burns || !fire.Contains(m.clip)).GroupBy(m => m.clip).Select(group => group.First()))
+                Bind(m.State, m.clip, m.frames * 1000f / 30f, m.clip is "climb" or "slideStart" ? baseClips : clips);
             Bind("k_slide", "slideStart", 25 * 1000f / 30f, baseClips);
             Bind("k_ninjaStart", "ninjaStart", 29 * 1000f / 30f);
             foreach (var id in new[] { "pistolIdle", "swordIdle", "spellIdle", "hitHead", "ninjaAir" })
                 Bind("k_" + id, id);
+            if (burns) foreach (var id in fire) Bind("k_" + id, id);
             var duel = Kombat.KombatMotion.Bind(CombatClips.All);
-            foreach (var name in motions.Values.Select(m => m.State).Concat(duel.Values.SelectMany(seq => seq.Select(m => m.State))))
+            foreach (var name in motions.Values.Where(m => burns || !fire.Contains(m.clip)).Select(m => m.State).Concat(duel.Values.SelectMany(seq => seq.Select(m => m.State))))
                 if (!states.TryGetValue(name, out var state) || !state.motion)
                     throw new System.InvalidOperationException($"{controller.name}: Kampfzustand fehlt: {name}");
             EditorUtility.SetDirty(controller);

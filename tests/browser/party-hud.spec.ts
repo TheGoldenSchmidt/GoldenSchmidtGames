@@ -46,7 +46,7 @@ for(const motion of ['no-preference','reduce'] as const) {
     await page.getByRole("button", {name: /^Inselparty 1–5 Bots/}).click();
     await expect(page.getByRole("button", {name: "Testpartie mit Bots erstellen"})).toBeDisabled();
     await expect(page.getByLabel("Deine Spielfigur").locator("option")).toHaveCount(CHARACTERS.length + 1);
-    await page.getByLabel("Deine Spielfigur").selectOption({label: "Prime Rick"});
+    await page.getByLabel("Deine Spielfigur").selectOption({label: "Wikinger Max"});
     await page.getByLabel('Bot-Mitspieler').selectOption('2');
     await page.getByRole('button',{name:'Testpartie mit Bots erstellen'}).click();
     await page.getByRole('button',{name:'Ich bin bereit',exact:true}).click();

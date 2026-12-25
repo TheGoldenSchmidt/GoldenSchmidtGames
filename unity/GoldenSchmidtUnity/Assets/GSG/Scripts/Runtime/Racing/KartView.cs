@@ -76,7 +76,7 @@ namespace GSG.Racing
             if (sail > 0.02f) { float open = Fx.Reduced ? 1f : Ease.OutBack(sail); parasol.transform.localScale = new Vector3(open, 0.4f + 0.6f * sail, open); }
             if (dt <= 0f) return;
             crown.transform.localRotation = Quaternion.Euler(0f, Time.time * 90f, 0f);
-            car.Animate(k.speed, k.Drifting ? k.steer * 0.5f - k.drift * 0.35f : k.steer, -k.steer * 4f - k.drift * 5f, k.boost > 0f ? -5f : 0f, dt);
+            car.Animate(k.speed, Mathf.Lerp(k.steer, k.steer * 0.5f - k.swing * 0.35f, k.sway), -k.steer * 4f - k.swing * k.sway * 4f, k.boost > 0f ? -5f : 0f, dt);
             bool down = k.body.grounded && k.hop <= 0f; if (k.cannon > KartSim.CannonWait && Random.value < 0.5f) Fx.Dust(pos, Palette.Paper, 1);
             car.Marks(down && (k.Drifting || k.spin > 0f) && k.body.spot.onRoad);
             bool turbo = k.boost > 0.02f && k.boostSpeed > 28f;

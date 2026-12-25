@@ -151,7 +151,7 @@ const botSection=localSetup.indexOf("Allein mit Bots"),tableSection=localSetup.i
 for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt","Super Schulterkampf","Golden Kombat"]){const card=`<strong>${name}</strong>`;assert.ok(localSetup.indexOf(card)>botSection&&localSetup.indexOf(card)<tableSection,name);assert.equal(localSetup.split(card).length,2,`${name} genau einmal`);}
 assert.equal((localSetup.match(/1–5 Bots/g)??[]).length,5);assert.equal((localSetup.match(/1 Bot(?!s)/g)??[]).length,1,"Golden Kombat ist ein Duell gegen einen Bot");assert.doesNotMatch(localSetup,/Minispiele testen/);
 // Freigegebene Unity-Rennspiele stehen ohne Entwicklerkonto im Menü, die übrigen Unity-Testspiele nicht.
-for(const name of ["Kart Adventure","Tricky Tracks"])assert.equal(localSetup.split(`<strong>${name}</strong>`).length,2,`${name} für alle sichtbar`);
+for(const name of ["GoldenSchmidts Kart Adventure","GoldenSchmidts Tricky Tracks"])assert.equal(localSetup.split(`<strong>${name}</strong>`).length,2,`${name} für alle sichtbar`);
 assert.doesNotMatch(localSetup,/Unity-Minispiele|Parcours-Probelevel/);
 assert.doesNotMatch(localSetup,/Das Reihen Spiel/,"Das Reihen Spiel für ein Handy liegt in Rich’s Universe");
 // Das Reihen Spiel online: Annas Sicht in jeder Phase, Bens Aufstellung bleibt verdeckt.
@@ -409,9 +409,11 @@ assert.equal(boardWalking(segment,1200,false,true),false);
   const breaker = { ...ev(5, 1000, "break", "a"), kind: "breaker" };
   assert.equal(poseStop([breaker], "b", 1010, true)?.cls, "break", "Befreiung hält beide Duellanten");
   assert.equal(poseStop([breaker], "b", 1010), undefined);
-  assert.equal(hitSound(ev(3, 0, "light"), "b"), "fail");
-  assert.equal(hitSound(ev(3, 0, "heavy"), "z"), "boom");
-  assert.equal(hitSound(ev(3, 0, "block"), "a"), "bounce");
+  assert.equal(hitSound(ev(3, 0, "light"), "b"), "slap", "auch Getroffene hören den Schlag");
+  assert.equal(hitSound(ev(3, 0, "medium"), "a"), "punch");
+  assert.equal(hitSound(ev(3, 0, "heavy"), "z"), "smash");
+  assert.equal(hitSound(ev(3, 0, "block"), "a"), "guard");
+  assert.equal(hitSound(ev(3, 0, "parry"), "b"), "parry");
   assert.equal(hitSound(ev(3, 0, "block"), "z"), undefined, "fremder Block bleibt leise");
   assert.equal(hitSound({ seq: 4, at: 0, kind: "hit", text: "", ids: ["b"] }, "b"), undefined, "ohne Trefferdetails: Ton wie bisher");
   let strokes = 0;

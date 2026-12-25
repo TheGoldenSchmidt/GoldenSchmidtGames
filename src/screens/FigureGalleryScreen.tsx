@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { RIGGED_CHARACTERS, characterPortrait, isAdminCharacter } from "../../shared/characters";
+import { CHARACTERS, RIGGED_CHARACTERS, characterPortrait, isCharacterId } from "../../shared/characters";
 import { IslandWorld } from "../components/IslandWorld";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { RIGGED_LOOPS, RIGGED_SHOTS, animationName } from "../figures/riggedAnimations";
-import { ADMIN_ONLY, FIGURE_SPECS, LAB_FIGURES, OWN_FIGURES, ownLoopClip, ownShotClip, ownShown, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LookChoice, type LoopState, type OneShot } from "../three/riggedFigure";
+import { FIGURE_SPECS, LAB_FIGURES, OWN_FIGURES, ownLoopClip, ownShotClip, ownShown, isLabFigure, loadCharacterKit, type ClipSet, type FigureId, type LookChoice, type LoopState, type OneShot } from "../three/riggedFigure";
 import combatGroups from "../figures/combatAnimations.json";
 import { combatFile, loadClips, loadAnimationStyle, stylesOf, type AnimationStyle } from "../three/animationStyles";
 import { PLAYER_COLORS } from "../three/sceneKit";
@@ -11,10 +11,10 @@ import { ZOOM_MAX, clipDurations, createFigureGallery, figureLooks, type FigureS
 import "../styles/figureGallery.css";
 import { CombatPilotView } from "./CombatPilotView";
 
-/** The figures of the games, then design variants (`ADMIN_ONLY` for admins only, who may also choose them in games). */
+/** The figures of the games, then stand-ins, earlier versions and design variants. */
 const GROUPS: { name: string; ids: FigureId[] }[] = [
-  { name: "Eigene Figuren", ids: [...OWN_FIGURES] },
-  { name: "Entwürfe", ids: LAB_FIGURES.map(f => f.id) }
+  { name: "Figuren der Spiele", ids: CHARACTERS.map(c => c.id) },
+  { name: "Ersatzfiguren und Entwürfe", ids: [...OWN_FIGURES, ...LAB_FIGURES.map(f => f.id)].filter(id => !isCharacterId(id)) }
 ];
 const COLOR_NAMES = ["Rot", "Blau", "Grün", "Lila", "Orange", "Gelb"];
 const SPEEDS = [{ value: 1, text: "1×", label: "Normales Tempo" }, { value: .5, text: "½×", label: "Halbes Tempo" }, { value: .25, text: "¼×", label: "Viertel Tempo" }];
@@ -49,7 +49,7 @@ function construction(id: FigureId): [string, string][] {
     ["Grundlage", spec.skeleton ? `Eigenes Modell auf dem Skelett von ${spec.skeleton}, dieselben Animationen` : spec.rig ? `Eigenes Modell: ${spec.rig}` : "Eigenes Modell mit eigenem Skelett und eigenen Animationen"],
     ["Farben", spec.tint ? "Eigene Texturen aus der Datei, Akzente in Spielerfarbe" : spec.textured ? "Eigene Materialien und Texturen aus der Datei, keine Spielerfarbe" : "Feste Farbpalette, keine Spielerfarbe"],
     ["Herkunft", `Eigener Entwurf${spec.by ? ` von ${spec.by}` : ""}${spec.parts ? `; ${spec.parts}` : ""}. Quelle ${spec.source}`],
-    ...(isLabFigure(id) ? [["Verwendung", isAdminCharacter(id) ? `${ADMIN_ONLY.includes(id) ? "Nur für Admins: in dieser Galerie" : "In dieser Galerie, für Admins"} und in der Figurenwahl der Spiele, auch in Unity` : "Nur in dieser Galerie, im Spiel nicht wählbar"] as [string, string]] : [])
+    ["Verwendung", isCharacterId(id) ? "In der Figurenwahl aller Spiele, auch in Unity" : "Nur in dieser Galerie, im Spiel nicht wählbar"]
   ];
   const clothes = [spec.wear?.hoodie !== undefined && "Oversize-Hoodie", spec.wear?.pants !== undefined && "weite Hose", spec.wear ? "" : spec.outfit ? "aufgemalte Kleidung" : "Unterwäsche in Spielerfarbe"].filter(Boolean);
   const extras = [spec.chain && `${spec.chain.heavy ? "schwere" : "feine"} Goldkette mit ${spec.chain.letter}`, ...(spec.accessories ?? []).map(a => EXTRAS[a])].filter(Boolean);
@@ -62,14 +62,13 @@ function construction(id: FigureId): [string, string][] {
   ];
 }
 
-/** `admin` also shows the drafts only admins may see (`ADMIN_ONLY`). The combat animation pilot replaces the gallery while open (one 3D stage at a time). */
-export function FigureGalleryScreen({ onBack, admin = false }: { onBack: () => void; admin?: boolean }) {
+/** The combat animation pilot replaces the gallery while open (one 3D stage at a time). */
+export function FigureGalleryScreen({ onBack }: { onBack: () => void }) {
   const [pilot, setPilot] = useState<FigureId | false>(false);
-  return pilot ? <CombatPilotView admin={admin} initial={pilot} onBack={() => setPilot(false)}/> : <Gallery onBack={onBack} admin={admin} onPilot={setPilot}/>;
+  return pilot ? <CombatPilotView initial={pilot} onBack={() => setPilot(false)}/> : <Gallery onBack={onBack} onPilot={setPilot}/>;
 }
 
-function Gallery({ onBack, admin, onPilot }: { onBack: () => void; admin: boolean; onPilot: (figure: FigureId) => void }) {
-  const groups = GROUPS.map(group => ({ ...group, ids: group.ids.filter(figure => admin || !(ADMIN_ONLY as readonly FigureId[]).includes(figure)) }));
+function Gallery({ onBack, onPilot }: { onBack: () => void; onPilot: (figure: FigureId) => void }) {
   const [id, setId] = useState<FigureId>("rig_mc_goldie");
   // Design variants load on first pick (not precached); until then the previous figure stays.
   const [labReady, setLabReady] = useState<readonly FigureId[]>([]);
@@ -223,7 +222,7 @@ function Gallery({ onBack, admin, onPilot }: { onBack: () => void; admin: boolea
       </section>
 
       <div className="figure-strip" role="group" aria-label="Figur wählen">
-        {groups.map(group => <div key={group.name} className="figure-strip__group" role="group" aria-label={group.name}>
+        {GROUPS.map(group => <div key={group.name} className="figure-strip__group" role="group" aria-label={group.name}>
           {group.ids.map(figure => <button key={figure} className="figure-pick" aria-pressed={figure === id} aria-busy={figureLoad?.id === figure && !figureLoad.failed} onClick={() => pick(figure)}>
             <img src={portraitOf(figure)} alt="" width="52" height="56" draggable={false}/><span>{nameOf(figure)}</span>
           </button>)}

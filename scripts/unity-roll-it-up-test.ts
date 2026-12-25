@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { CHARACTERS, isCharacterId } from "../shared/characters";
 import { activePartyPlayer, applyPartyAction, type PartyGame } from "../shared/party";
 import { goalField, stationsOf } from "../shared/partyBoard";
 
@@ -42,7 +43,7 @@ assert.ok(plain(state), "Zustand ohne leere Werte");
 assert.equal(state.canAct, true);
 assert.equal(unityRollState(g, other, extra).canAct, false);
 assert.equal(state.players.length, 2);
-assert.equal(state.players.find(p => p.id === "a")!.characterId, "rig_malik");
+assert.ok(state.players.every(p => isCharacterId(p.characterId)), "ohne Wahl eine Figur der Spiele nach Platz");
 assert.equal(state.diceKey, "");
 assert.equal(state.moving, false);
 assert.ok(STATIONS.some(s => s.field === state.objectiveField), "Ziel ist die nächste fehlende Station");
@@ -110,8 +111,11 @@ console.log("Unity-Brücke Roll It Up! erfolgreich: Brett, Zustand, Bewegung, Ga
     assert.match(readFileSync(new URL(scenePath, root), "utf8"), /^%YAML/m);
   }
   for (const game of UNITY_GAME_CATALOG) assert.equal(isUnityGame(game.id), !("pendingBuild" in game), `${game.id}: Galerie folgt dem Build-Stand`);
-  // The build knows some figures only; nobody appears there as a figure the collection no longer has.
-  assert.deepEqual(["lab_mili", "lab_goldie_forge", "rig_kiki_komet", "alpha_rick_prime", "", undefined].map(unityFigure), ["lab_mili", "lab_goldie_forge", "rig_kiki_komet", "rig_malik", "rig_malik", "rig_malik"]);
+  // The build shows every figure of the games, under the same name; an earlier choice becomes one of them.
+  const cast = readFileSync(new URL("Assets/GSG/Scripts/Runtime/Common/GameCast.cs", root), "utf8"), fixed: Record<string, string> = Object.fromEntries([...cast.matchAll(/(Max|Sun|Mili) = "([a-z_]+)"/g)].map(m => [m[1], m[2]]));
+  assert.deepEqual([...cast.matchAll(/\(("[a-z_]+"|Max|Sun|Mili), "([^"]+)"\)/g)].map(m => [fixed[m[1]] ?? m[1].slice(1, -1), m[2]]), CHARACTERS.map(c => [c.id, c.name]), "Unity: dieselben Figuren in derselben Reihenfolge");
+  assert.deepEqual(CHARACTERS.map(c => unityFigure(c.id)), CHARACTERS.map(c => c.id));
+  for (const [slot, id] of ["rig_mc_goldie", "rig_kiki_komet", "alpha_rick_prime", "", undefined].entries()) assert.ok(isCharacterId(unityFigure(id, slot)));
   assert.equal(unityGameUrl("sumo", "rig_max", true), "/unity/spiele/index.html?spiel=sumo&figur=rig_max&ruhig=1");
   console.log(`Unity-Spielliste erfolgreich: ${ids.length} Quellszenen, ${UNITY_GAMES.length} Spiele in der Galerie`);
 }

@@ -1,6 +1,6 @@
-# GSG Console Edition 0.5
+# GSG Console Edition 0.6
 
-Drei spielbare Spiele: Golden Kombat, Kart Adventure und Tricky Tracks. Die Rennspiele beschreibt der [Rennspiel-Plan](rennspiele-plan.md); Arbeitsplan und Abnahme unten gelten für Golden Kombat, die Rennspiele stehen in einem [eigenen Abschnitt](#rennspiele).
+Drei spielbare Spiele: Golden Kombat, GoldenSchmidts Kart Adventure und GoldenSchmidts Tricky Tracks. Die Rennspiele beschreibt der [Rennspiel-Plan](rennspiele-plan.md); Arbeitsplan und Abnahme unten gelten für Golden Kombat, die Rennspiele stehen in einem [eigenen Abschnitt](#rennspiele).
 
 ## Arbeitsplan und Abnahme
 
@@ -11,7 +11,7 @@ Drei spielbare Spiele: Golden Kombat, Kart Adventure und Tricky Tracks. Die Renn
 | C2 | Solo und zwei Plätze ab dem ersten spielbaren Stand | Prototyp `0c175bb` separat gesichert. Fünf Duelle mit virtuellen Gamepads, beide Figuren je Platz und beide Abschlüsse. |
 | C3 | TV-Menüs, Kampf-HUD und Wiederaufnahme | Alle fünf Titel gemeinsam sichtbar, vier reine Ankündigungen. V2, Fraktionswahl, Pause, Revanche und Rückweg mit Gamepads bedienbar. |
 | C4 | Regression, Abnahme und Übergabe | Automatisierte Prüfungen und offene Hardwaretests siehe unten. |
-| C5 | Figurenwahl mit sechs Figuren | Sitzungslogik A12/A13 und Duelle im gebauten Player, siehe [Abnahme](#abnahme-von-golden-kombat). |
+| C5 | Figurenwahl mit allen acht Figuren | Sitzungslogik A12/A13 und Duelle im gebauten Player, siehe [Abnahme](#abnahme-von-golden-kombat). |
 | C6 | Tastatur, Vollbild und Fenster | A14, zwei Tastaturduelle im gebauten Player, echtes Fenster unter Linux. |
 
 ## Entscheidungen und Risiken
@@ -21,7 +21,10 @@ Drei spielbare Spiele: Golden Kombat, Kart Adventure und Tricky Tracks. Die Renn
 - Die Simulation übernimmt Richtung beim Druck. Eingabeereignisse müssen daher schon zwischen den 50-ms-Schritten an ihren begrenzten Puffer gehen. Ein Menüwechsel darf keinen Sprung oder Wurf auslösen.
 - **Figurenwahl:** Zu zweit wählen beide gleichzeitig, allein wählt P1 erst die eigene Figur, dann den Gegner. Erst eine bestätigte Figur ist vergeben; steht der andere Zeiger darauf, rückt er weiter. Doppelte Figuren bleiben ausgeschlossen. Die beiden Kämpfer stehen als echte Modelle in Kampfhaltung neben den Porträts (`ConsoleStage.cs`).
 - **Schmiede-Figuren** stecken nicht im Unity-Build. Das Paket enthält die Dateien der App unter `StreamingAssets/Console/models/`, `LabFigures` liest sie hinter dem Startbild ein. Das Duell beginnt erst, wenn beide Figuren vollständig sind.
-- **The Hot Mili** steht auf der Konsole allen zur Wahl, der Bot bekommt sie nie. Die Beschränkung auf Admins gilt nur in der App.
+- **The Hot Mili** können alle wählen, der Bot bekommt sie nie.
+- **Optionen** (Startbild und Pause): Gerät für P1 und P2 tauschen, auch mitten im Spiel, Geräusche, Musik, Vollbild oder Fenster, weniger Bewegung, Items des Kart-Rennens. Alles außer der Gerätewahl bleibt gespeichert.
+- **Tasten als Symbole:** Alle Hinweise zeichnen die Tasten des Controllers (`ButtonSigns.cs`), für jedes Modell mit den PlayStation-Zeichen; Tastaturtasten stehen als Kappe da.
+- **Start:** Das Startbild erscheint zuerst; Strecken, Bilder und Figuren lädt das Spiel dahinter nach.
 - Figur und Animator vor dem Start streng prüfen, da die mobile Darstellung Ersatzmodelle zulässt. Das gemeinsame Rig, die Clips, Kampfdaten, Trefferberechnung, Arena, Kamera und HUD-Bausteine bleiben im Unity-Projekt. Die Konsolenansicht erhält ein eigenes TV-Panel und nutzt die Inselweltgrafiken der App.
 - **Tastatur** (`KeyMap.cs`): Jede Hälfte ist ein eigenes Gerät mit eigenem Platz. Solange nur eine Hälfte einen Platz hat, spielen alle Tasten für ihn; erst beim Beitritt des zweiten trennen sie sich. Die Tasten sind nach Lage gebunden, ohne Y und Z, damit deutsche und englische Tastaturen gleich funktionieren. Menüs, Hilfe und Fatality-Eingabe nennen die Tasten des jeweiligen Platzes. Die [Startanleitung](console-start.txt) enthält die Belegung.
 - **Fenster** (`ConsoleWindow.cs`): Das Spiel startet im Vollbild, auch wenn Unity sich ein Fenster aus einem früheren Testlauf gemerkt hat. F11 oder Alt+Eingabe wechselt zum frei ziehbaren Fenster, diese Wahl bleibt gespeichert. Startargumente mit `-screen-` gehen vor.
@@ -63,7 +66,7 @@ Der Editor-Test öffnet die ursprüngliche Szene ohne ConsoleStart, prüft die T
 Der Player-Test entpackt das ZIP in einen frischen Pfad mit Leerzeichen. Zwei virtuelle Unity-Gamepads und danach eine virtuelle Tastatur liefern Eingaben über das Input System; am Ende jedes Teils fahren sie auch Rennen. Der Test beschleunigt die Spielzeit, speichert Kamera und UI-Toolkit-Panel als gemeinsame PNGs und prüft Bildmaße und Inhalt. Die Anzeigefläche eines ausgeblendeten Windows-Fensters bleibt schwarz, daher nutzt der Test eigene Renderziele. Der separate Lauf mit `-Measure` misst Echtzeit zwischen gerenderten Bildern ohne Screenshot-Aufwand. Beide Verfahren erfassen keine Ausgabe am HDMI-Anschluss.
 
 ```powershell
-$zip = (Get-ChildItem unity/GoldenSchmidtUnity/Builds/Console/win-*/GSGConsole-0.5-Win64.zip | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+$zip = (Get-ChildItem unity/GoldenSchmidtUnity/Builds/Console/win-*/GSGConsole-0.6-Win64.zip | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
 ./scripts/unity-console-test/Player.ps1 -Zip $zip -Height 1080
 ./scripts/unity-console-test/Player.ps1 -Zip $zip -Height 720 -Reduced
 ./scripts/unity-console-test/Player.ps1 -Zip $zip -Height 1080 -Measure
@@ -73,7 +76,7 @@ Ohne Windows-PC läuft derselbe Ablauf mit einem Linux-Player, der nur der Prüf
 
 ```bash
 xvfb-run -a node scripts/unity-console-build.mjs --linux-check
-xvfb-run -a python3 scripts/unity-console-test/player.py unity/GoldenSchmidtUnity/Builds/Console/linux-…/GSGConsole-0.5-Linux64.zip --height 720 --reduced
+xvfb-run -a python3 scripts/unity-console-test/player.py unity/GoldenSchmidtUnity/Builds/Console/linux-…/GSGConsole-0.6-Linux64.zip --height 720 --reduced
 ```
 
 ### Abnahme von Golden Kombat
@@ -92,11 +95,11 @@ Insgesamt 177 erfolgreiche Prüfungen im separaten .NET-Test, einschließlich de
 
 ### Rennspiele
 
-- **Ablauf:** Beide beginnen mit der Streckenwahl: links/rechts wählt eine feste Strecke oder die Zufallsstrecke (Quadrat würfelt, Dreieck stellt die Nummer ein), hoch/runter die Länge (alle, kurz, mittel, lang). R1 schaltet auf den Grand Prix um; dort wählt links/rechts drei oder fünf Rennen und Quadrat lost neu aus. Nach jedem Rennen stehen die Punkte im Ergebnis. Kart Adventure fragt danach nach „Allein gegen fünf Bots“ oder „Zu zweit“ (geteilter Bildschirm, vier Bots). Tricky Tracks startet direkt und fährt gegen die eigene Bestzeit. „Andere Strecke“ in Pause und Ergebnis behält Plätze und Modus. Menüs, Pause, Steuerungsseite, Ergebnis, Revanche und Rückweg nutzt der vorhandene Konsolenablauf (`ConsoleFlow`, `ConsoleView`); `ConsoleStart` reicht nur `RacePad`-Eingaben weiter.
-- **Figuren:** Vor dem Kart-Rennen dieselbe Figurenwahl wie in Golden Kombat. Allein wählt P1 nur die eigene Figur; ein Bot fährt mit einer der übrigen, nie mit The Hot Mili. Tricky Tracks fährt immer TheGoldenSchmidt.
+- **Ablauf:** Beide beginnen mit der Streckenwahl: links/rechts wählt eine feste Strecke oder die Zufallsstrecke (Quadrat würfelt, Dreieck stellt die Nummer ein), hoch/runter die Länge (alle, kurz, mittel, lang). R1 schaltet auf den Grand Prix um; dort wählt links/rechts drei oder fünf Rennen und Quadrat lost neu aus. Nach jedem Rennen stehen die Punkte im Ergebnis. GoldenSchmidts Kart Adventure fragt danach nach „Allein gegen fünf Bots“ oder „Zu zweit“ (geteilter Bildschirm, vier Bots). GoldenSchmidts Tricky Tracks fragt nach „Allein gegen die Uhr“ oder [Versus](rennspiele-plan.md#versus) zu zweit bis zu viert; im Versus geht der Controller reihum, und die Seite vor jedem Wechsel nennt, wer dran ist. „Andere Strecke“ in Pause und Ergebnis behält Plätze und Modus. Menüs, Pause, Steuerungsseite, Ergebnis, Revanche und Rückweg nutzt der vorhandene Konsolenablauf (`ConsoleFlow`, `ConsoleView`); `ConsoleStart` reicht nur `RacePad`-Eingaben weiter.
+- **Figuren:** Vor dem Kart-Rennen dieselbe Figurenwahl wie in Golden Kombat. Allein wählt P1 nur die eigene Figur; ein Bot fährt mit einer der übrigen, nie mit The Hot Mili. GoldenSchmidts Tricky Tracks fährt immer TheGoldenSchmidt.
 - **Tastatur:** Hoch ist Gas, runter die Bremse. Damit die Bremse kein Item nach hinten wirft, hat das eine eigene Taste (`KeyMap.ReadRace`).
-- **Geprüft:** Eingabe, Menüwege, Pause bei Verbindungsverlust und Neustart im .NET-Test. Im Editor bei 1920 × 1080 mit zwei virtuellen Gamepads: Menüs, Streckenwahl samt Längen und Zufallsstrecke, Grand Prix mit Zwischenstand, Einzelrennen, geteilter Bildschirm, Pause, Steuerung, Ergebnis, Revanche und „Andere Strecke“ sowie Fahrten in Tricky Tracks.
-- **Prüf-Player:** `ConsoleCheck.cs` fährt Kart Adventure zu zweit mit Gamepads sowie beide Spiele allein mit der Tastatur an, prüft Pause und Steuerungsseite. Ganze Rennen bis zum Ergebnis von Hand prüfen.
+- **Geprüft:** Eingabe, Menüwege, Pause bei Verbindungsverlust und Neustart im .NET-Test. Im Editor bei 1920 × 1080 mit zwei virtuellen Gamepads: Menüs, Streckenwahl samt Längen und Zufallsstrecke, Grand Prix mit Zwischenstand, Einzelrennen, geteilter Bildschirm, Pause, Steuerung, Ergebnis, Revanche und „Andere Strecke“ sowie Fahrten in GoldenSchmidts Tricky Tracks.
+- **Prüf-Player:** `ConsoleCheck.cs` fährt GoldenSchmidts Kart Adventure zu zweit mit Gamepads sowie beide Spiele allein mit der Tastatur an, prüft Pause und Steuerungsseite. Ganze Rennen bis zum Ergebnis von Hand prüfen.
 
 ### Offene Hardwaretests
 

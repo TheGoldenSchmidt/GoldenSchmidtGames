@@ -84,15 +84,17 @@ export function drawHitSparks(ctx: CanvasRenderingContext2D, events: readonly Ma
   }
 }
 
-/** Sound of a contact for this device: the hit fighter hears its own fail tone; the others hear the class. */
+/** Sound of a contact by its class; a block is only heard by the two involved. */
 export function hitSound(e: MatchEvent, viewer: string): Sfx | undefined {
   const cls = hitClassOf(e);
   if (!cls) return undefined;
-  const mine = e.ids[0] === viewer, involved = mine || e.hit!.by === viewer;
+  const involved = e.ids[0] === viewer || e.hit!.by === viewer;
   switch (cls) {
-    case "light": case "medium": return mine ? "fail" : "hit";
-    case "heavy": return mine ? "fail" : "boom";
-    case "block": case "parry": return involved ? "bounce" : undefined;
-    case "break": return "fail";
+    case "light": return "slap";
+    case "medium": return "punch";
+    case "heavy": return "smash";
+    case "block": return involved ? "guard" : undefined;
+    case "parry": return involved ? "parry" : undefined;
+    case "break": return "shatter";
   }
 }

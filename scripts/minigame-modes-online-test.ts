@@ -20,8 +20,8 @@ async function connect() {
 try {
   for(const mode of ["free-minigame", "goldenschmidt"] as const) {
     const host = await connect(), guest = await connect(), ids = [randomUUID(), randomUUID()];
-    let room = await request(host, "room:create", {playerId:ids[0],name:"Anna",characterId:"alpha_rick_prime"});
-    await request(guest,"room:join",{code:room.code,playerId:ids[1],name:"Ben",characterId:"alpha_morty_smith"});
+    let room = await request(host, "room:create", {playerId:ids[0],name:"Anna",characterId:"rig_max"});
+    await request(guest,"room:join",{code:room.code,playerId:ids[1],name:"Ben",characterId:"rig_sonnenschmied"});
     await assert.rejects(request(guest,"room:configure",{gameId:mode,minigames:{rounds:2}}));
     for(const minigames of [{rounds:0},{rounds:PLAYABLE_MINI_IDS.length+1},{rounds:1.5},{miniId:"missing"},{classic:"nein"}]) await assert.rejects(request(host,"room:configure",{gameId:mode,minigames}));
     await request(host,"room:configure",{gameId:mode,playerCount:2,minigames:{rounds:2,miniId:"hurdles"}});

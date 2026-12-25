@@ -27,12 +27,14 @@ export async function checkUnityCombatClips() {
   for (const [rig, file] of [["kit", "fight_anims"], ["max", "max_fight"]]) {
     const pack = await load(root + "Models/" + file + ".glb");
     assert.equal(new Set(pack.map(c => c.name)).size, pack.length);
-    const bases = rig === "kit" ? ["body_m", "body_f"] : ["max_hornhelm", "TheGoldenSchmidt_Sonnenschmied_Mobile", "lab/schmidt_forge", "lab/wikinger_forge", "lab/kroesus"];
+    const bases = rig === "kit" ? ["body_m", "body_f"] : ["max_hornhelm", "TheGoldenSchmidt_Sonnenschmied_Mobile", "lab/schmidt_forge", "lab/wikinger_forge", "lab/kroesus", "lab/goldie_forge", "lab/lil_forge"];
     const sources = rig === "kit" ? [...await load("public/models/anims.glb"), ...pack] : pack;
-    for (const id of [...items.map(m => m.clip), "pistolIdle", "swordIdle", "spellIdle", "ninjaStart", "ninjaAir", "hitHead"]) {
+    // The kit bodies carry weapons only; the fire moves belong to the figures of the Flammenteufel.
+    const own = rig === "kit" ? items.filter(m => !["fireBall", "fireLeap"].includes(m.clip)) : items;
+    for (const id of [...own.map(m => m.clip), "pistolIdle", "swordIdle", "spellIdle", "ninjaStart", "ninjaAir", "hitHead"]) {
       assert.ok(sources.some(c => c.name === id && c.duration > 0), rig + " / " + id);
     }
-    for (const m of items) {
+    for (const m of own) {
       if (!m.frames) continue;
       const duration = sources.find(c => c.name === m.clip)!.duration;
       assert.ok(Math.abs(m.frames / 30 - duration) < .001, rig + " / " + m.act + " Quelllänge");

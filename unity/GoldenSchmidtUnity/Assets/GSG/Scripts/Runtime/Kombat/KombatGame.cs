@@ -207,13 +207,16 @@ namespace GSG.Kombat
             Fx.Sparks(point, color, feel.sparks);
             switch (cls)
             {
-                case "light": Sfx.Play("hit", .75f, 1.35f); break;
-                case "medium": Sfx.Play("hit", .9f, 1.1f); break;
-                case "heavy": Sfx.Play("thud", 1f, .9f); Sfx.Play("hit", .75f, .8f); break;
-                case "block": Sfx.Play("click", .8f, .7f); break;
-                case "parry": Sfx.Play("chime", .9f, 1.2f); break;
-                case "break": Sfx.Play("break", .8f, 1.1f); break;
+                case "light": Sfx.Play("slap", .75f, 1.05f); break;
+                case "medium": Sfx.Play("punch", .95f); break;
+                case "heavy": Sfx.Play("smash"); break;
+                case "block": Sfx.Play("guard", .9f); break;
+                case "parry": Sfx.Play("parry"); break;
+                case "break": Sfx.Play("shatter", .9f); break;
             }
+            // Blows with fire or with a blade are heard as such.
+            int from = hit == null ? -1 : Seat(hit.by);
+            if (from >= 0 && cls is "medium" or "heavy" && sim.players[from].Faction != "garde") Sfx.Play(sim.players[from].Faction == "flammen" ? "fire" : "blade", .4f, 1.15f);
             if (feel.shake > 0 && !Fx.Reduced) Shake((float)feel.shake);
             // The timeline of an ulti owns both bodies from its first blow on.
             if (trainingPaused || hit == null || sim.phase is "end" or "fatality" || KombatSim.IsUlti(hit.move)) return;
@@ -244,49 +247,62 @@ namespace GSG.Kombat
                     break;
                 case "clash":
                     Fx.Sparks((Center(0) + Center(1)) / 2f, Palette.Hold, 14);
-                    Sfx.Play("break", 0.6f, 1.4f);
+                    Sfx.Play("parry", 0.9f, 0.9f);
                     break;
-                case "shot": Sfx.Play("whoosh", mine ? 0.8f : 0.45f, 1.5f); break;
+                case "shot": Sfx.Play("swing", mine ? 0.8f : 0.5f, 0.9f); break;
                 case "throw":
                     if (a < 0) break;
                     Fx.Dust(Feet(a), Palette.StoneShadow, 18);
                     Contact(a, hit, "heavy");
-                    Sfx.Play("whoosh", 0.6f, 0.8f);
+                    Sfx.Play("heave", 0.6f, 0.9f);
                     break;
                 case "down":
                     if (a < 0) break;
                     Fx.Dust(Feet(a), Palette.StoneShadow, 12);
-                    Sfx.Play("land", 0.8f, 0.8f);
+                    Sfx.Play("thud", 0.9f, 0.95f);
                     break;
                 case "teleport":
                     if (a < 0) break;
-                    Sfx.Play("whoosh", mine ? 0.8f : 0.5f, 0.7f);
+                    Sfx.Play("vanish", mine ? 1f : 0.7f);
                     break;
                 case "super":
                     if (a < 0) break;
                     Fx.Glow(Center(a), FactionGlow(a), 24);
-                    Sfx.Play("sting", 0.7f, 1.3f);
+                    Power(a, 0.9f);
                     break;
                 case "comeback":
-                    // Low on energy: the meter rises by a third, which its bar shows.
+                    // Low on energy: from here the meter fills faster, which the colour of its bar shows.
                     if (a < 0) break;
                     Fx.Glow(Center(a), Ember, 20);
-                    Sfx.Play("sting", mine ? 0.7f : 0.45f, 1.6f);
+                    Sfx.Play("burst", mine ? 0.5f : 0.35f, 1.3f);
+                    Power(a, 0.6f);
                     Callout(text + "!", "", Ember, 0.9f, small: true);
+                    break;
+                case "dodge":
+                    if (a < 0) break;
+                    Sfx.Play("dive", mine ? 1f : 0.6f, 1.15f);
                     plates[a].pushed = Time.unscaledTime;
+                    break;
+                case "ultistop":
+                    // Blocked: the attacker bounces off, the scene never starts.
+                    if (a < 0) break;
+                    Fx.Sparks(Center(a), Palette.Paper, 26);
+                    Sfx.Play("guard", 1f, 0.75f);
+                    Sfx.Play("parry", 1f, 0.8f);
+                    Callout(text + "!", "", Palette.Paper, 1f, small: true);
                     break;
                 case "ulti":
                     // The first blow landed: from here the scene runs to its end.
                     if (a < 0) break;
-                    Sfx.Play("rumble", 0.9f, 0.6f);
-                    Sfx.Play("sting", 1f, 0.55f);
+                    Sfx.Play("smash", 1f, 0.85f);
+                    Sfx.Play("rumble", 0.9f, 0.7f);
+                    Power(a, 0.8f, 0.8f);
                     if (text != "") Callout(text, "", LookOf(sim.players[a].Faction).glow, 1.5f);
                     break;
                 case "boost":
                     if (a < 0) break;
                     Stage("boost", a, sim.time);
-                    Sfx.Play("sting", mine ? 0.6f : 0.4f, 1.8f);
-                    Sfx.Play("whoosh", mine ? 0.7f : 0.45f, 0.6f);
+                    Power(a, mine ? 0.9f : 0.6f);
                     break;
                 case "breaker":
                     if (a < 0) break;
@@ -295,7 +311,7 @@ namespace GSG.Kombat
                     break;
                 case "grab":
                     if (a < 0) break;
-                    Sfx.Play("click", 0.8f, 0.6f);
+                    Sfx.Play("grab");
                     break;
                 case "escape":
                     if (a < 0) break;
@@ -307,28 +323,33 @@ namespace GSG.Kombat
                     if (mine) Sfx.Play("chime", 0.6f, 1.5f);
                     break;
                 case "pick": Sfx.Play("tick", 0.7f, mine ? 1.2f : 0.9f); break;
-                case "vs": Sfx.Play("whoosh", 0.8f, 0.6f); break;
-                case "round": Sfx.Play("tick", 0.8f, 1f); break;
-                case "fight": Sfx.Play("sting", 0.9f, 1f); break;
+                case "vs": Sfx.Play("heave", 0.8f, 0.7f); Sfx.Play("rumble", 0.5f); break;
+                case "round": Sfx.Play("count", 0.9f); break;
+                case "fight": Sfx.Play("gong", 0.9f); break;
                 case "ko":
                 case "time":
-                    Sfx.Play("rumble", 0.8f, 1.1f);
-                    Sfx.Play(kind == "ko" ? "break" : "warn", 0.8f, 0.8f);
+                    Sfx.Play(kind == "ko" ? "ko" : "gong");
                     Shake(0.6f);
                     break;
-                case "finish": Sfx.Play("warn", 0.9f, 0.7f); break;
+                case "finish": Sfx.Play("gong", 0.9f, 0.7f); break;
                 case "finished":
                     if (who.Length > 1) Contact(who[1], hit, "heavy");
                     break;
                 case "fatality":
-                    Sfx.Play("rumble", 1f, 0.7f);
-                    Sfx.Play("sting", 0.9f, 0.7f);
+                    Sfx.Play("ko", 1f, 0.75f);
+                    Power(a, 0.8f, 0.7f);
                     break;
                 case "win":
                     Sfx.Play(a == me || me < 0 ? "fanfare" : "lose", 0.8f);
                     if (a >= 0 && (OnTV || !(sim.finisher == "fatality" && a != me))) Fx.Confetti(Center(a) + Vector3.up, 40);
                     break;
             }
+        }
+
+        /// <summary>A fighter gathers strength: gold rings, shadow seethes, fire flares.</summary>
+        void Power(int seat, float volume, float pitch = 1f)
+        {
+            if (seat >= 0) Sfx.Play(sim.players[seat].Faction switch { "garde" => "gold", "flammen" => "fire", _ => "ink" }, volume, pitch);
         }
 
         Color FactionGlow(int seat) => LookOf(sim.players[seat].Faction).glow;

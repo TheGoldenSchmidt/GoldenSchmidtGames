@@ -12,6 +12,8 @@ namespace GSG.Fight
         public string act, clip, shot;
         public bool hold;
         public int first, contact, last, frames;
+        /// <summary>Phase at which the move leaves a clip of the pilot (0: plays to its end); the pose then holds in the air.</summary>
+        public float end;
 
         [Serializable]
         public sealed class Catalog
@@ -52,10 +54,10 @@ namespace GSG.Fight
             {
                 State = source.State;
                 Start = 0;
-                End = 1;
+                End = end > 0 ? end : 1;
                 Peak = source.peak;
                 Entry = source.linkIn;
-                Exit = source.linkOut > 0 ? source.linkOut : 1;
+                Exit = Math.Min(End, source.linkOut > 0 ? source.linkOut : 1);
             }
             else
             {

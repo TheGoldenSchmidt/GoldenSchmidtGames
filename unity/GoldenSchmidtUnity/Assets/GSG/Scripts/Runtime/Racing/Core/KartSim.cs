@@ -33,6 +33,8 @@ namespace GSG.Racing
         /// <summary>Drift: direction (0 = none), charge in seconds and reached level 0…3.</summary>
         public int drift, level;
         public float charge;
+        /// <summary>How far the kart has swung into the drift (0 … 1) and to which side: the line opens and closes softly, never at once.</summary>
+        public float sway; public int swing;
         public float hop, hopSpeed;
         public float boost, boostSpeed, spin, squash, armor, shrink, safe, stream, trick, ghost;
         public bool tricked;
@@ -63,7 +65,7 @@ namespace GSG.Racing
         {
             body.Place(track, s, lat, 0f);
             fwd = body.spot.fwd; up = body.spot.up;
-            speed = steer = lean = hop = hopSpeed = charge = cannon = slide = 0f; drift = level = 0; gliding = false;
+            speed = steer = lean = hop = hopSpeed = charge = cannon = slide = sway = 0f; drift = level = swing = 0; gliding = false;
         }
     }
 
@@ -174,7 +176,7 @@ namespace GSG.Racing
             if (k.squash > 0f) input.item = input.drift = false;
 
             float want = Math.Clamp(input.steer, -1f, 1f);
-            k.steer = Damp(k.steer, want, (MathF.Abs(want) < MathF.Abs(k.steer) || want * k.steer < 0f ? 12f : 8f) * Dt);
+            k.steer = Damp(k.steer, want, (k.Drifting ? 5f : MathF.Abs(want) < MathF.Abs(k.steer) || want * k.steer < 0f ? 12f : 8f) * Dt);
             if (input.item && !k.held) Use(k, input.back);
             k.held = input.item;
 
@@ -189,7 +191,7 @@ namespace GSG.Racing
             // The hop is only shown; contact with the road stays, so the drift direction is caught reliably.
             if (k.hop > 0f || k.hopSpeed > 0f)
             {
-                k.hopSpeed -= 34f * Dt; k.hop += k.hopSpeed * Dt;
+                k.hopSpeed -= 30f * Dt; k.hop += k.hopSpeed * Dt;
                 if (k.hop <= 0f) { k.hop = 0f; k.hopSpeed = 0f; Landed(k, input); }
             }
 
@@ -241,6 +243,9 @@ namespace GSG.Racing
             return slow ? Kart.SlowSpeed : top;
         }
 
+        /// <summary>Quick off the mark, then ever less: the last third up to the top speed has to be earned (or taken with a turbo).</summary>
+        static float Pull(float share) => share < 0.54f ? Kart.Pull * (1.05f - share) : share < 0.7f ? 7.65f - 28f * (share - 0.54f) : 3.17f - 9.4f * (share - 0.7f);
+
         void Roll(Kart k, RaceInput input, float top, bool slow)
         {
             var n = k.body.spot.up;
@@ -256,45 +261,43 @@ namespace GSG.Racing
             else if (input.gas || k.boost > 0f)
             {
                 if (k.speed > top) k.speed = Damp(k.speed, top, (slow ? 30f : 11f) * Dt);
-                else k.speed = Math.Min(top, k.speed + (k.boost > 0f || k.armor > 0f ? Kart.BoostPull : Kart.Pull * (1.05f - k.speed / top)) * Dt);
+                else k.speed = Math.Min(top, k.speed + (k.boost > 0f || k.armor > 0f ? Kart.BoostPull : Pull(k.speed / top)) * Dt);
             }
             else k.speed = Damp(k.speed, 0f, 7f * Dt);
 
             // Hop: pressing the drift button; landing with the wheel turned starts the drift.
             if (input.drift && k.hop <= 0f && k.hopSpeed <= 0f && !k.Drifting && !k.hopHeld && k.spin <= 0f && k.squash <= 0f)
             {
-                k.hopSpeed = 4.6f; Tell(KartEvent.Hop, k);
+                k.hopSpeed = 3f; Tell(KartEvent.Hop, k);
             }
             if (k.Drifting && (!input.drift || k.speed < 11f || k.spin > 0f)) EndDrift(k, k.speed >= 11f && k.spin <= 0f);
             else if (!k.Drifting && input.drift && k.hop <= 0f && k.hopHeld) Landed(k, input);
             k.hopHeld = input.drift;
 
-            float turn;
+            float v = MathF.Abs(k.speed), curve = k.steer / (6.5f + 0.034f * v * v) * Math.Clamp(v / 2.5f, 0f, 1f);
+            if (k.Drifting) k.swing = k.drift;
+            k.sway = Damp(k.sway, k.Drifting ? 1f : 0f, Dt / (k.Drifting ? 0.32f : 0.24f));
+            float swung = k.sway * k.sway * (3f - 2f * k.sway);
+            curve += (k.swing * DriftCurve(k.steer * k.swing) - curve) * swung;
             if (k.Drifting)
             {
                 float into = k.steer * k.drift; // −1 pushes out, +1 tightens
-                turn = k.drift * k.speed * DriftCurve(into);
                 k.charge += Dt * (into > 0.35f ? 1.15f : into < -0.35f ? 0.8f : 1f);
                 int level = 0;
                 while (level < 3 && k.charge >= Kart.DriftLevels[level]) level++;
                 if (level > k.level) { k.level = level; Tell(KartEvent.DriftLevel, k, level); }
-                k.lean = Damp(k.lean, k.drift * (0.24f + 0.1f * into), 1.8f * Dt);
             }
-            else
-            {
-                float v = MathF.Abs(k.speed), radius = 6.5f + 0.034f * v * v;
-                turn = k.steer * k.speed / radius * Math.Clamp(v / 2.5f, 0f, 1f);
-                k.lean = Damp(k.lean, k.steer * 0.1f * Math.Clamp(v / 15f, 0f, 1f), 2.6f * Dt);
-            }
-            if (k.spin <= 0f) k.fwd = RaceBody.Rotate(k.fwd, n, turn * Dt);
+            float grip = k.steer * 0.1f * Math.Clamp(v / 15f, 0f, 1f), flank = k.swing * (0.2f + 0.08f * k.steer * k.swing);
+            k.lean += (grip + (flank - grip) * swung - k.lean) * (1f - MathF.Exp(-9f * Dt));
+            if (k.spin <= 0f) k.fwd = RaceBody.Rotate(k.fwd, n, curve * k.speed * Dt);
             right = Vector3.Cross(n, k.fwd);
             k.slide = side;
-            side = Damp(side, 0f, (k.Drifting ? 34f : 60f) * Dt);
+            side = Damp(side, 0f, (60f - 26f * swung) * Dt);
             k.body.vel = k.fwd * k.speed + right * side + n * Vector3.Dot(k.body.vel, n);
         }
 
-        /// <summary>Curvature of the drift: held straight a 38 m bend, steering against it opens to 80 m, into it closes to 21 m.</summary>
-        static float DriftCurve(float into) => 0.026f + (into >= 0f ? 0.022f : 0.0135f) * into;
+        /// <summary>Curvature of the drift: held straight a 45 m bend, steering against it opens to 125 m, into it closes to 23.5 m.</summary>
+        static float DriftCurve(float into) => 0.0222f + (into >= 0f ? 0.0205f : 0.0142f) * into;
 
         void Fly(Kart k, RaceInput input)
         {
@@ -414,8 +417,8 @@ namespace GSG.Racing
                 Progress(k, moved);
             }
             if (k.respawn > 0f) return;
-            k.respawn = 0f; k.safe = 2f;
-            Boost(k, 0.5f, Kart.TopSpeed);
+            // Set down rolling; the speed has to be built up again.
+            k.respawn = 0f; k.safe = 2f; k.speed = 13f; k.body.vel = k.fwd * k.speed;
             Tell(KartEvent.Respawn, k);
         }
 

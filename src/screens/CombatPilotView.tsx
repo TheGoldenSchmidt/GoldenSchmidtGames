@@ -25,7 +25,7 @@ import "../styles/combatPilot.css";
 const FIGURES = OWN_FIGURES.filter(id => combatFile(id));
 /** The forge figures load when picked, like in the gallery. */
 const DRAFTS: readonly FigureId[] = FORGE_FIGURES;
-/** Her skeleton plays no other pack, no other skeleton plays hers. Admins only, like in the gallery. */
+/** Her skeleton plays no other pack, no other skeleton plays hers. */
 const MILI: FigureId = "lab_mili";
 const nameOf = (id: FigureId) => (RIGGED_CHARACTERS.find(c => c.id === id) ?? LAB_FIGURES.find(f => f.id === id))?.name ?? id;
 /** The one long name breaks between its words. */
@@ -103,10 +103,10 @@ function readRatings(key: string): Record<string, Rating> {
 }
 const STORES = [...new Set([...itemsOf(THEMES), ...itemsOf(MILI_THEMES)].flatMap(i => i.versions.flatMap(v => v.grade?.store ?? [])))];
 
-export function CombatPilotView({ onBack, initial, admin = false }: { onBack: () => void; initial?: FigureId; admin?: boolean }) {
+export function CombatPilotView({ onBack, initial }: { onBack: () => void; initial?: FigureId }) {
   useBackStep(onBack);
   // Opened from a draft, the pilot starts with it (loaded already).
-  const [figure, setFigure] = useState<FigureId>(() => [...FIGURES, ...DRAFTS, ...(admin ? [MILI] : [])].find(f => f === initial) ?? FIGURES[0]);
+  const [figure, setFigure] = useState<FigureId>(() => [...FIGURES, ...DRAFTS, MILI].find(f => f === initial) ?? FIGURES[0]);
   const [rival, setRival] = useState<FigureId>("rig_malik");
   // Drafts load on first pick (not precached); until then the previous figure stays.
   const [draft, setDraft] = useState<{ id: FigureId; failed: boolean }>();
@@ -375,7 +375,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
               {VICTIMS.map(id => <Choice key={id} on={rival === id} set={() => pick(id, "rival")}>{nameOf(id)}</Choice>)}
             </div>
           </>}
-          {[{ name: "Eigene Figuren", ids: FIGURES }, { name: "Entwürfe", ids: [...DRAFTS, ...(admin ? [MILI] : [])] }].map(group => <section key={group.name}>
+          {[{ name: "Eigene Figuren", ids: FIGURES }, { name: "Entwürfe", ids: [...DRAFTS, MILI] }].map(group => <section key={group.name}>
             <h3 id={`pilot-${group.name}`}>{group.name}</h3>
             <div className="combat-pilot__figures" role="group" aria-labelledby={`pilot-${group.name}`}>
               {group.ids.map(id => <button key={id} className="figure-pick" aria-pressed={id === figure} aria-busy={draft?.id === id && !draft.failed} onClick={() => pick(id, "figure")}>
