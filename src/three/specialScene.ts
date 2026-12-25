@@ -1,5 +1,6 @@
 import { GK, goldenKombat, MOVES, SHOTS, type Act, type KombatState, type Kombatant, type Move } from "../../shared/matches/goldenKombat";
 import { NEUTRAL_MATCH_INPUT } from "../../shared/matches/types";
+import { STEP_AWAY as AWAY, STEP_BACK as BACK, sunk } from "../matches/games/kombatSpecials";
 import { ULTIS, ultiPlace, ultiPose, valueAt, type UltiAct } from "../matches/games/kombatUlti";
 import { FINISHERS, loserWay, type StagedFatality } from "./finishScene";
 
@@ -33,8 +34,8 @@ export interface SpecialScene {
   marks?: { t: number; kind: "anticipation" | "contact" | "recovery" | "footDown"; label: string }[];
   /** Where the opponent stands, its way from there (towards the attacker is negative) and the clips it plays; from `turned` on it has turned round, between `hidden` it is not to be seen. */
   foe?: { at: number; way: (t: number) => [number, number]; turned?: number; hidden?: [number, number]; clips: SceneClip[] };
-  /** Contacts of a super, one per blow. */
-  blows?: number[];
+  /** Contacts of an attack that strikes more than once, one per blow; how far to both sides its last one reaches (m). */
+  blows?: number[]; reach?: number;
   /** An ulti: which one, when its first blow lands (s) and where the attacker stands then (m). */
   ulti?: { act: UltiAct; start: number; base: number };
   /** What the camera keeps in view: height (or its course as [time, height]) and depth. */
@@ -182,9 +183,6 @@ function shadowSlide(): SpecialScene {
     marks: [{ t: go, kind: "anticipation", label: "Rutscht los" }, { t: run.hit, kind: "contact", label: "Treffer" }, { t: end, kind: "recovery", label: "Zug endet" }],
     foe: { at, way: run.foeWay, clips: answers(run.foe) } };
 }
-/** Out of the floor again (s after the start) and how deep the figure is drawn in it meanwhile (KombatGame.SpecialsBase.cs). */
-const AWAY = .20, BACK = .30;
-const sunk = (t: number) => t < AWAY ? 1.9 * clamp((t - .08) / .12) ** 1.6 : t < BACK ? 1.25 : 1.25 * (1 - clamp((t - BACK) / .07)) ** 3;
 /** Schattenschritt: through the floor under the opponent, who turns too late. */
 function shadowStep(): SpecialScene {
   const at = 1.6, [from, to] = [MOVES.sSchritt.hits[0].from, MOVES.sSchritt.hits[0].to].map(ms), end = ms(MOVES.sSchritt.ms), length = 1.55, run = play("sSchritt", at, length), blow = (from + to) / 2, start = .28;

@@ -8,9 +8,10 @@ import { NEUTRAL_MATCH_INPUT, type MatchEvent, type MatchInput, type MatchState 
  * the rules on by the measured delay, with the own recent stick and the taps the room has not counted yet,
  * while the opponent keeps guard, crouch and walking direction. So the own fighter answers at once.
  *
- * Energy, meter, rounds, results and every event (sparks, hit stops, sound) come from the room alone, and so
- * do K.o., the finisher and a caught ulti. A wrong guess disappears with the next snapshot; the difference in
- * place fades out. Purely presentational: nothing here reaches the room.
+ * The picture is one moment of one run of the rules: figures, shots and contacts fit together, as the effects
+ * need it (kombatSpecials.ts). So an own hit shows its sparks at once. Energy, meter, rounds and results come from
+ * the room alone (sound and texts too, see MatchStage), and so do K.o., the finisher and a caught ulti. A wrong
+ * guess disappears with the next snapshot; the difference in place fades out. Nothing here reaches the room.
  */
 
 /** A tap to the room counts later than this device sees it; the delay stays within these bounds (ms). */
@@ -25,19 +26,23 @@ const CLOCK_EASE = 300, PLACE_EASE = 70;
 const JUMP = 1.5;
 /** A move whose start the room dates slightly differently goes on from the shown start. */
 const SAME_ACT = 120;
+/** The same contact in two runs, or in a run and in the room, lies at most this far apart. */
+const SAME_EVENT = 100;
 
 interface Tap { kind: "a" | "n"; value: number; x: number; y: number; ha: boolean; number: number; at: number; /** Held back behind a command of another value; never measured. */ waits: boolean; late: boolean }
 interface Shown { x: number; y: number }
+/** An event on screen: `at` when it began there, `real` when the latest run or the room dates it. */
+interface Mark { key: string; at: number; real: number }
 
 export interface KombatView { prev: MatchState; cur: MatchState; alpha: number; simTime: number; ahead: number }
 
 export function kombatPredict(id: string) {
-  const sticks: { at: number; x: number; y: number; ha: boolean }[] = [], shift = new Map<number, number>(), slip = new Map<string, Shown>(), acts = new Map<string, { act: string; at: number }>();
+  const sticks: { at: number; x: number; y: number; ha: boolean }[] = [], slip = new Map<string, Shown>(), acts = new Map<string, { act: string; at: number }>();
   let taps: Tap[] = [], count = { a: 0, n: 0 };
   let snap: { state: KombatState; at: number } | undefined, base: KombatState | undefined;
   /** `offset`: display time in the room's clock minus the device's; `lead`: ms from a tap until the room counts it. */
   let offset = 0, lead = 0, measured = false, last = 0, clock = -Infinity, dirty = true;
-  let prev: KombatState | undefined, cur: KombatState | undefined, target = NaN, events: MatchEvent[] = [];
+  let prev: KombatState | undefined, cur: KombatState | undefined, target = NaN, marks: Mark[] | undefined;
 
   /** The own stick and block as sent. */
   function stick(input: MatchInput, now: number) {
@@ -108,11 +113,35 @@ export function kombatPredict(id: string) {
     goldenKombat.step(s, MATCH_STEP / 1000);
     delete g.training;
     for (const { me, hp, inv } of kept) { if (fight) me.hp = hp; if (me.invUntil === Infinity) me.invUntil = inv; }
-    s.events = [];
   }
 
-  /** Runs the snapshot on to `until`; keeps the last two steps. */
-  function run(until: number) {
+  /**
+   * When the events of this run show. One already on screen keeps its moment, whatever the new run or the room dates it.
+   * One the prediction could not know (a hit of the opponent) begins when it arrives, `late` ms after it happened.
+   * A fighter's last hit moves along with its event: effects tell by the two what belongs together.
+   */
+  function settle(s: KombatState, room: readonly MatchEvent[], late: number) {
+    const old = marks ?? [], first = !marks, next: Mark[] = [], moved: { ids: string[]; real: number; by: number }[] = [];
+    const show = (e: MatchEvent, delay: number): MatchEvent => {
+      const key = [e.kind, ...e.ids, e.hit?.by, e.hit?.move].join(" ");
+      let best = -1;
+      old.forEach((m, i) => { if (m.key === key && Math.abs(m.real - e.at) <= SAME_EVENT && (best < 0 || Math.abs(m.real - e.at) < Math.abs(old[best].real - e.at))) best = i; });
+      const at = best < 0 ? e.at + delay : old.splice(best, 1)[0].at;
+      next.push({ key, at, real: e.at });
+      if (e.hit && at !== e.at) moved.push({ ids: e.ids, real: e.at, by: at - e.at });
+      return { ...e, at };
+    };
+    // The run starts without events: whatever it holds is newer than the snapshot.
+    s.events = [...room.map(e => show(e, first ? 0 : late)), ...s.events.map(e => show(e, 0))];
+    marks = next;
+    for (const me of Object.values(s.game.players)) {
+      const hit = moved.findLast(m => m.ids[0] === me.id && m.real - me.hurtAt >= -1 && m.real - me.hurtAt <= MATCH_STEP);
+      if (hit) me.hurtAt += hit.by;
+    }
+  }
+
+  /** Runs the snapshot on to `until`; keeps the last two steps. `late`: how far the picture is past the snapshot. */
+  function run(until: number, late: number) {
     const s = structuredClone(base!), own = s.players.find(p => p.id === id)!;
     let waiting = taps.filter(t => !t.waits);
     prev = undefined;
@@ -129,6 +158,7 @@ export function kombatPredict(id: string) {
       if (now) own.input = { ...own.input, x: now.x, y: now.y, ha: now.ha, hb: Math.hypot(now.x, now.y) > .08 };
       step(s);
     }
+    settle(s, snap!.state.events, late);
     cur = s; prev ??= s;
     const room = snap!.state.game.players;
     for (const state of new Set([prev, cur])) {
@@ -157,7 +187,7 @@ export function kombatPredict(id: string) {
     const fresh = snap?.state !== state;
     const drawn = new Map<string, Shown>();
     if (fresh) {
-      if (snap && state.time < snap.state.time) { acts.clear(); slip.clear(); clock = -Infinity; }
+      if (snap && state.time < snap.state.time) { acts.clear(); slip.clear(); marks = undefined; clock = -Infinity; }
       snap = { state: state as KombatState, at };
       acknowledge(state, now);
       base = runnable(snap.state); dirty = true;
@@ -172,7 +202,7 @@ export function kombatPredict(id: string) {
     if (dirty || next !== target) {
       // Where everyone stood in the last picture's prediction, at the moment of this one.
       if (cur && !jump) for (const key of Object.keys(cur.game.players)) { const p = place(key, along()); if (p) drawn.set(key, p); }
-      run(next); target = next; dirty = false;
+      run(next, Math.max(0, time + MATCH_STEP - state.time)); target = next; dirty = false;
     }
     last = now; clock = time;
     const alpha = prev === cur ? 1 : along();
@@ -182,18 +212,12 @@ export function kombatPredict(id: string) {
       slip.set(key, Math.hypot(x, y) < JUMP ? { x, y } : { x: 0, y: 0 });
     }
     const simTime = Math.max(state.time, time + MATCH_STEP);
-    // An event starts to show when it arrives, however far the picture is ahead.
-    if (fresh) {
-      for (const e of state.events) if (!shift.has(e.seq)) shift.set(e.seq, Math.max(0, simTime - state.time));
-      for (const seq of shift.keys()) if (!state.events.some(e => e.seq === seq)) shift.delete(seq);
-      events = state.events.map(e => ({ ...e, at: e.at + shift.get(e.seq)! }));
-    }
     const fade = Math.exp(-elapsed / PLACE_EASE);
     for (const s of slip.values()) { s.x *= fade; s.y *= fade; }
     const moved = (s: KombatState): MatchState => {
       const players = { ...s.game.players };
       for (const [key, d] of slip) if (players[key] && (Math.abs(d.x) > .002 || Math.abs(d.y) > .002)) players[key] = { ...players[key], x: players[key].x + d.x, y: Math.max(0, players[key].y + d.y) };
-      return { ...s, events, game: { ...s.game, players } };
+      return { ...s, game: { ...s.game, players } };
     };
     return { prev: moved(prev!), cur: moved(cur!), alpha, simTime, ahead: Math.max(0, time - state.time - (now - at)) };
   }

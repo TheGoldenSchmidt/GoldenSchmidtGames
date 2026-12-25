@@ -18,8 +18,6 @@ export interface MatchFrame {
   t: number;
   /** Estimated authority time (ms since start) for this frame, for smooth extrapolation. */
   simTime: number;
-  /** Milliseconds this frame is predicted ahead of the room (Golden Kombat); its contacts were drawn before the room's event. */
-  ahead?: number;
   /** Height covered by the floating HUD at the top (only for `fullBleed` games; others start below it). */
   top: number;
   /** Developer overlay (fight training): hit boxes and move data drawn over the field. */

@@ -13,8 +13,32 @@ export type Part = (t: number, eye?: T.Vector3) => void;
 export interface Double { group: T.Object3D; pose: (t: number) => void; dispose: () => void }
 /** Who plays: the attacker (hands and feet are read from it), its doubles, the opponent if one is shown, and the pose the golden guardian stands in. */
 export interface Actors { figure: T.Object3D; double?: () => Double; foe?: T.Object3D; guard?: T.AnimationClip; /** The figure stands in its pose, wherever the fight left it, when the effect moves. */ live?: boolean }
+/**
+ * What a running fight tells an effect that was laid out for the pilot's scene (liveSpecial.ts). Places in metres along
+ * the line of the effect, whose zero is where the attack began.
+ */
+export interface Fight {
+  /** The effect plays; before that it is only being built. */
+  on: boolean;
+  /** Where the attack is or ends: the shot, the opponent on the chain, the pillar, where the figure comes out again. */
+  far: number;
+  /** Where it met the opponent, and whether that was more than a block. */
+  mark: number; caught: boolean;
+  /** Height the attack began at; the moment something first flew. */
+  lift: number; flown: number;
+  /** Done for every picture before the parts draw. */
+  before: ((t: number) => void)[];
+  /** A new attack: nothing of the last one counts any more. */
+  fresh: (() => void)[];
+}
 /** Everything one special needs to draw itself; `sample` poses the figures at a time and updates their matrices. */
-export interface Stage extends Actors { own: Own; object: T.Group; scene: SpecialScene; sample: (t: number) => void; calm: boolean }
+export interface Stage extends Actors { own: Own; object: T.Group; scene: SpecialScene; sample: (t: number) => void; calm: boolean; fight?: Fight }
+/** The part of an effect that stands elsewhere in a fight than in the pilot's scene: `shift` puts its group there. */
+export function moved(stage: Stage, shift: (group: T.Group, fight: Fight) => void): Stage {
+  const { fight } = stage; if (!fight) return stage;
+  const object = new T.Group(); stage.object.add(object); fight.before.push(() => { shift(object, fight); object.updateMatrixWorld(true); });
+  return { ...stage, object };
+}
 
 // ---- small parts ---------------------------------------------------------------------------------
 
@@ -65,28 +89,28 @@ export function smoke({ own, object, calm }: Stage, s: Smoke): Part {
   };
 }
 
-/** A flash of light at one place. */
-export function flash({ own, object, calm }: Stage, t: number, at: T.Vector3, color: number, size: number, life = .16): Part {
+/** A flash of light at one place, which may still move. */
+export function flash({ own, object, calm }: Pick<Stage, "own" | "object" | "calm">, t: number, at: T.Vector3, color: number, size: number, life = .16): Part {
   const map = own.keep(lightTexture()), make = (c: number, k: number) => { const look = own.keep(new T.SpriteMaterial({ map, color: c, transparent: true, depthWrite: false, toneMapped: false })), s = new T.Sprite(look); s.position.copy(at); object.add(s); return { s, look, k }; };
   const both = [make(color, 1), make(0xffffff, .5)];
-  return now => { const u = (now - t) / life; for (const { s, look, k } of both) { s.visible = !calm && u >= 0 && u < 1; if (s.visible) { s.scale.setScalar(size * k * (.6 + .8 * ease(u * 1.5))); look.opacity = (1 - u) ** 1.2; } } };
+  return now => { const u = (now - t) / life; for (const { s, look, k } of both) { s.visible = !calm && u >= 0 && u < 1; if (s.visible) { s.position.copy(at); s.scale.setScalar(size * k * (.6 + .8 * ease(u * 1.5))); look.opacity = (1 - u) ** 1.2; } } };
 }
 
-/** Splinters, sparks or coins thrown from `at`: they fly, fall and burn out. */
-export interface Bits { t: number; at: T.Vector3 | (() => T.Vector3); count: number; speed: number; up: number; life: number; size: number; along?: T.Vector3; heavy?: number; shape?: T.BufferGeometry; look: T.Material; long?: number; seed: number }
-export function bits({ own, object, calm }: Stage, b: Bits): Part {
+/** Splinters, sparks or coins thrown from `at`: they fly, fall and burn out. `late`: so much later leaves this one. */
+export interface Bits { t: number; late?: (i: number) => number; at: T.Vector3 | ((i: number) => T.Vector3); count: number; speed: number; up: number; life: number; size: number; along?: T.Vector3; heavy?: number; shape?: T.BufferGeometry; look: T.Material; long?: number; seed: number }
+export function bits({ own, object, calm, fight }: Pick<Stage, "own" | "object" | "calm" | "fight">, b: Bits): Part {
   if (calm) return () => {};
   const random = randomFrom(b.seed), mesh = own.keep(new T.InstancedMesh(b.shape ?? own.keep(new T.OctahedronGeometry(1, 0)), b.look, b.count)); mesh.frustumCulled = false; object.add(mesh);
-  const list = Array.from({ length: b.count }, () => {
+  const last = b.late?.(b.count - 1) ?? 0, list = Array.from({ length: b.count }, (_, i) => {
     const a = random() * Math.PI * 2, h = random() * 2 - 1, r = Math.sqrt(1 - h * h), v = new T.Vector3(Math.cos(a) * r, h, Math.sin(a) * r).multiplyScalar(b.speed * (.35 + .9 * random())); v.y += b.up * (.4 + .8 * random());
     if (b.along) v.addScaledVector(b.along, .5 + random());
-    return { from: typeof b.at === "function" ? b.at() : b.at.clone(), v, life: b.life * (.55 + .6 * random()), size: b.size * (.5 + .9 * random()), axis: new T.Vector3(random() - .5, random() - .5, random() - .5).normalize(), spin: 8 + 14 * random() };
+    return { late: b.late?.(i) ?? 0, from: typeof b.at === "function" ? b.at(i) : b.at.clone(), v, life: b.life * (.55 + .6 * random()), size: b.size * (.5 + .9 * random()), axis: new T.Vector3(random() - .5, random() - .5, random() - .5).normalize(), spin: 8 + 14 * random() };
   });
   const m = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), v = new T.Vector3(), s = new T.Vector3(), g = 9.81 * (b.heavy ?? .6);
   return now => {
-    const t = now - b.t; mesh.visible = t >= 0 && t < b.life * 1.2; if (!mesh.visible) return;
+    const since = now - b.t; mesh.visible = since >= 0 && since < last + b.life * 1.2; if (!mesh.visible) return;
     list.forEach((d, i) => {
-      const u = t / d.life; if (u >= 1) { mesh.setMatrixAt(i, HIDDEN); return; }
+      const t = since - d.late, u = t / d.life; if (u < 0 || u >= 1 || b.late && fight && b.t + d.late < fight.flown) { mesh.setMatrixAt(i, HIDDEN); return; }
       p.copy(d.from).addScaledVector(d.v, t * (1 - .35 * u)); p.y -= g / 2 * t * t; const k = d.size * (1 - u ** 3);
       if (p.y < k) p.y = k;
       if (b.long) { v.copy(d.v); v.y -= g * t; q.setFromUnitVectors(UP, v.normalize()); s.set(k * .5, k * b.long * (1 - .6 * u), k * .5); } else { q.setFromAxisAngle(d.axis, d.spin * t); s.setScalar(k); }
@@ -125,10 +149,27 @@ export function tube(own: Own, parent: T.Object3D, color: number, rows: number, 
 }
 
 export const hand = (figure: T.Object3D, side: "L" | "R") => find(figure, `Hand${side}`, `hand_${side.toLowerCase()}`), foot = (figure: T.Object3D, side: "L" | "R") => find(figure, `Foot${side}`, `foot_${side.toLowerCase()}`);
-/** Way of a bone between two times, sampled once. */
+/** Way of a bone between two times: sampled once, or in a fight as the figure really went. */
 export function wayOf(stage: Stage, bone: T.Object3D | undefined, from: number, to: number, steps = 40) {
+  if (stage.fight) return follow(stage, stage.fight, bone);
   const way = Array.from({ length: steps + 1 }, (_, i) => { stage.sample(from + (to - from) * i / steps); return place(bone, new T.Vector3()).clone(); });
   return (t: number, out: T.Vector3) => { const f = clamp((t - from) / (to - from), 0, 1) * steps, i = Math.min(steps - 1, Math.floor(f)); return out.copy(way[i]).lerp(way[i + 1], f - i); };
+}
+/** Remembers picture by picture where a bone was in the arena. While the effect is still being built, the figure is posed instead. */
+function follow({ object, sample }: Stage, fight: Fight, bone: T.Object3D | undefined) {
+  const past = Array.from({ length: 64 }, () => ({ t: 0, at: new T.Vector3() })); let count = 0;
+  fight.fresh.push(() => { count = 0; });
+  fight.before.push(t => {
+    if (count && t <= past[count - 1].t) return;
+    if (count === past.length) { past.push(...past.splice(0, 16)); count -= 16; }
+    past[count].t = t; place(bone, past[count++].at);
+  });
+  return (t: number, out: T.Vector3) => {
+    if (!fight.on || !count) { sample(t); return place(bone, out); }
+    let i = count - 1; while (i > 0 && past[i - 1].t > t) i--;
+    const b = past[i], a = past[Math.max(0, i - 1)]; out.copy(b.at); if (i && t < b.t) out.copy(a.at).lerp(b.at, (t - a.t) / (b.t - a.t));
+    return object.worldToLocal(out);
+  };
 }
 export const chest = (scene: SpecialScene, t: number, out: T.Vector3) => { const [z, y] = scene.foe?.way(t) ?? [0, 0]; return out.set(0, 1.16 + y, (scene.foe?.at ?? 1) + z); };
 

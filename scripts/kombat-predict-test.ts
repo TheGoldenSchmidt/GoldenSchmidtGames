@@ -10,6 +10,7 @@ import { kombatPackets } from "../src/matches/kombatPackets";
 import { kombatPredict } from "../src/matches/kombatPredict";
 import { advanceMatch, botMatchInput, createMatch, publicMatch, setMatchControl } from "../shared/matches/framework";
 import { GK_CMD, type KombatGame, type Kombatant } from "../shared/matches/goldenKombat";
+import { LIVE_SCENES, trackSpecials, type LiveId } from "../src/matches/games/kombatSpecials";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 
 class Clock implements PacerTimers {
@@ -83,6 +84,33 @@ const lerp = (a: Kombatant, b: Kombatant, k: number, axis: "x" | "y") => Math.ab
 
 const lines: string[] = [];
 
+// ---- The special attacks' effects (kombatSpecials.ts) read the predicted picture: each runs once, straight on, and meets the opponent if the room says so.
+const special = new Set<string>(); let thrown = 0;
+for (const faction of ["garde", "schatten"] as const) for (const delay of [0, 50, 100]) for (const blocks of [false, true]) {
+  const clock = new Clock(), t = table(clock, { delay, jitter: 15, loss: 0 }, 5, () => ({ ...NEUTRAL_MATCH_INPUT, ha: blocks })), { device } = t;
+  t.room.game.players[ME].faction = faction;
+  fight(clock, t);
+  for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const track = trackSpecials(), side = t.room.game.players[FOE].x > t.room.game.players[ME].x ? 1 : -1, before = t.room.eventSeq;
+    const starts = new Set<number>(), blows: { move: string; blocked: boolean }[] = []; let id: LiveId | undefined, last = -1, back = 0, burst = 0, on = false, seq = before;
+    device.io.set({ x: x * side, y }, true); device.io.command(GK_CMD.specialV2); device.io.set({ x: 0, y: 0 }, true);
+    for (let i = 0; i < 170; i++) {
+      clock.runUntil(clock.time + 1000 / 60);
+      for (const e of t.room.events) if (e.seq > seq) { seq = e.seq; if (e.hit?.by === ME) blows.push({ move: e.hit.move, blocked: e.hit.cls === "block" }); }
+      const v = device.shown(), g = v.cur.game as KombatGame, run = track.update({ game: g, time: v.cur.time, now: v.simTime, events: v.cur.events, at: who => g.players[who] }).find(o => o.by === ME);
+      if (!run) { on = false; continue; }
+      id ??= run.id; starts.add(run.key); if (run.t < last - .05) back++; last = run.t;
+      const past = run.t >= LIVE_SCENES[id].hit; if (past && !on) burst++; on = past;
+    }
+    const name = `${2 * delay} ms${blocks ? ", geblockt" : ""}: ${id ?? `${faction} ${x},${y}`}`;
+    assert.ok(id, `${name} zeigt keinen Effekt`);
+    assert.equal(starts.size, 1, `${name} beginnt ${starts.size}-mal`); assert.equal(back, 0, `${name} springt zurück`);
+    if (["goldCoin", "goldBind", "shadowBlade", "chainHook"].includes(id) && blows.length) assert.equal(burst, 1, `${name} schlägt ${burst}-mal ein`);
+    special.add(id); thrown++;
+  }
+}
+lines.push(`Spezialangriffe bei 0, 100 und 200 ms, offen und geblockt: ${thrown} Effekte, jeder läuft ein Mal durch (${[...special].join(", ")})`);
+
 // ---- A tap, a step and a block show within two frames, whatever the delay; without a prediction after the round trip.
 for (const delay of [0, 50, 75, 125]) {
   const clock = new Clock(), t = table(clock, { delay, jitter: 10, loss: 0 }, 7, () => undefined), { device } = t, late: number[] = [], room: number[] = [];
@@ -126,7 +154,7 @@ for (const link of [{ delay: 0, jitter: 0, loss: 0 }, { delay: 50, jitter: 20, l
   };
   clock.set(play, START + 200);
   const off: number[] = [], place = { own: [] as number[], foe: [] as number[] }, seen = new Map<number, number>(), pending: { at: number; x: number; foe: number; act: string; alpha: number; step: number }[] = [], step: number[] = [];
-  let last = -Infinity, ghosts = 0, struck = 0, moves = 0, act = "", actAt = 0, cost = 0, frames = 0, before: { x: number; act: string } | undefined; const phases = new Set<string>();
+  let last = -Infinity, ghosts = 0, struck = 0, moves = 0, act = "", actAt = 0, cost = 0, frames = 0, before: { x: number; act: string } | undefined; const phases = new Set<string>(), fresh: number[] = []; let hits = 0, apart = 0;
   while (!t.room.done && clock.time < START + 150000) {
     clock.runUntil(clock.time + 1000 / 60);
     const snap = device.snapshot(), copy = frames % 50 ? undefined : JSON.stringify(snap), from = performance.now(), v = device.shown(); cost += performance.now() - from; frames++;
@@ -139,8 +167,16 @@ for (const link of [{ delay: 0, jitter: 0, loss: 0 }, { delay: 50, jitter: 20, l
     if (r.phase === "fight") assert.ok(g.phase === "fight", `${name}: kein vorhergesagtes Rundenende (${g.phase})`);
     if (r.phase === "finish") assert.ok(g.phase === "finish" || g.phase === "end", `${name}: ${g.phase}`);
     if (!snap.done) assert.equal(v.cur.done, false);
-    assert.deepEqual(v.cur.events.map(e => e.seq), snap.events.map(e => e.seq), "Ereignisse nur vom Raum");
-    for (const e of v.cur.events) if (!seen.has(e.seq)) { seen.set(e.seq, v.simTime - e.at); assert.ok(v.simTime - e.at >= 0); } else assert.ok(v.simTime >= e.at);
+    // Every event of the room is there and keeps its moment; what comes on top is newer than the snapshot.
+    assert.deepEqual(v.cur.events.slice(0, snap.events.length).map(e => e.seq), snap.events.map(e => e.seq), `${name}: Ereignisse des Raums`);
+    v.cur.events.forEach((e, i) => {
+      assert.ok(e.at <= v.simTime, `${name}: Ereignis aus der Zukunft`);
+      if (i >= snap.events.length) return;
+      const old = seen.get(e.seq); if (old === undefined) seen.set(e.seq, e.at); else assert.equal(e.at, old, `${name}: Ereignis springt`);
+      if (e.hit && old === undefined && clock.time > START + 400) fresh.push(v.simTime - e.at);
+    });
+    // The last hit of a fighter and its event belong together, or bands and chains let go (sameHit in kombatSpecials.ts).
+    for (const id of [ME, FOE]) { const hit = v.cur.events.findLast(e => (e.kind === "hit" || e.kind === "bighit") && e.ids[0] === id), late = hit && hit.at - g.players[id].hurtAt; if (late !== undefined && late > -200) { hits++; if (late < -1 || late > 51) apart++; } }
     const mine = g.players[ME], foe = g.players[FOE];
     if (g.phase === "fight") {
       off.push(v.ahead);
@@ -153,13 +189,12 @@ for (const link of [{ delay: 0, jitter: 0, loss: 0 }, { delay: 50, jitter: 20, l
   }
   for (const p of pending) { const a = truth.get(p.step), b = truth.get(p.at); if (!a || !b || a.phase !== "fight" || b.phase !== "fight") continue;
     place.own.push(Math.abs(lerp(a.players[ME], b.players[ME], p.alpha, "x") - p.x)); place.foe.push(Math.abs(lerp(a.players[FOE], b.players[FOE], p.alpha, "x") - p.foe)); }
-  const fresh = [...seen.values()].slice(1);
   assert.ok(phases.has("fight") && moves > 15, `${name}: ${moves} Züge`);
-  assert.ok(pct(fresh, .95) <= 60, `${name}: Ereignisse erscheinen bei Ankunft (${pct(fresh, .95).toFixed(0)} ms)`);
+  assert.ok(apart / hits < .02, `${name}: Treffer und Trefferzeit passen in ${apart} von ${hits} Bildern nicht zusammen`);
   assert.ok(pct(place.own, .5) < .05 && pct(place.own, .9) < .6, `${name}: eigene Figur ${pct(place.own, .5).toFixed(2)}/${pct(place.own, .9).toFixed(2)} m daneben`);
   // A hit of the opponent that is still on its way takes a move back; anything else would be a wrong guess.
   assert.ok(ghosts / moves <= .08, `${name}: ${ghosts} von ${moves} Zügen ohne Grund vorhergesagt`);
   assert.ok(device.predict.lead <= 400);
   lines.push(`Kampf bei ${name}, Jitter ${link.jitter} ms, Verlust ${link.loss * 100} %: Vorlauf Median ${pct(off, .5).toFixed(0)} ms, eigene Figur Median/P90 ${pct(place.own, .5).toFixed(2)}/${pct(place.own, .9).toFixed(2)} m neben dem Raum, Gegner ${pct(place.foe, .5).toFixed(2)}/${pct(place.foe, .9).toFixed(2)} m, von ${moves} Zügen ${struck} durch Treffer des Gegners und ${ghosts} aus anderem Grund zurückgenommen, ${(cost / frames).toFixed(2)} ms je Bild`);
 }
-console.log(`Vorausberechnung Golden Kombat erfolgreich: Eingaben sofort im Bild, Energie, Runden und Ereignisse nur vom Raum.\n  ${lines.join("\n  ")}`);
+console.log(`Vorausberechnung Golden Kombat erfolgreich: Eingaben sofort im Bild, Energie und Runden nur vom Raum, Treffer und Effekte passen zusammen.\n  ${lines.join("\n  ")}`);
