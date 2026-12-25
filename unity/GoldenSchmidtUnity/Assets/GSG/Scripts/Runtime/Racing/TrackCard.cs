@@ -43,8 +43,10 @@ namespace GSG.Racing
             var lengths = Chips(words, sizes); lengths.style.marginTop = 6f; lengths.style.marginBottom = 8f;
             if (SmallDriver.Offered)
             {
+                // Developers know the rules: the row takes the place of the introduction.
+                words.Q(className: "gsg-panel__text")?.Show(false);
                 void Pick(bool small) { SmallDriver.Choose(small); busy = true; reload(); }
-                Chips(words, ("Eigene Figur", () => !SmallDriver.On, () => Pick(false)), ("Kleiner Fahrer", () => SmallDriver.On, () => Pick(true))).style.marginBottom = 8f;
+                Chips(words, ("Eigene Figur", () => !SmallDriver.On, () => Pick(false)), ("Kleiner Fahrer", () => SmallDriver.On, () => Pick(true)));
             }
             var row = RaceUi.Box(rows); row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center;
             Round(row, "‹", 30f, () => Leaf(-1)).name = "strecke-zurueck";
