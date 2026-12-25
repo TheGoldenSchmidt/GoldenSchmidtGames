@@ -7,6 +7,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { BOARD, type PartyGame } from "../../shared/party";
 import { character, SceneKit, type Character } from "./sceneKit";
 import { FIELD_VISUALS } from "../lib/partyFieldVisuals";
+import { pacedFrames } from "../pacedFrames";
 
 const BRANCH:Record<number,[number,number]>={28:[77,60],29:[67,63],30:[65,75],31:[33,69],32:[34,57],33:[24,49]};
 const BOARD_SPREAD=1.18, PAWN_SCALE=2.3;
@@ -127,7 +128,8 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
   };
   kit.renderer.domElement.addEventListener("pointerdown",onDown);kit.renderer.domElement.addEventListener("pointerup",onUp);kit.renderer.domElement.addEventListener("click",onClick);
   kit.renderer.domElement.addEventListener("pointermove",onMove);kit.renderer.domElement.addEventListener("pointercancel",onCancel);
-  let frame=0,last=performance.now(),lastZoom=-1,lastAngle=initial.angle,lastChoices="",lastFollow=initial.follow,lastView=initial.view,lastAspect=0,wantedDistance=19,baseDistance=19,zooming=false;
+  const frames=pacedFrames();
+  let last=performance.now(),lastZoom=-1,lastAngle=initial.angle,lastChoices="",lastFollow=initial.follow,lastView=initial.view,lastAspect=0,wantedDistance=19,baseDistance=19,zooming=false;
   let clockNow=initial.now,clockAt=last;
   let lastTick=0,lastVisual="",lastInsets="",lastTurn=game.order[game.turn],lastSymbols=NaN;
   const heldFocus=initialTarget.clone();
@@ -139,7 +141,7 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
   const startCamera=()=>{zooming=false;};controls.addEventListener("start",startCamera);
   const endZoom=()=>{if(!zooming)onZoom(T.MathUtils.clamp(Number((baseDistance/controls.getDistance()).toFixed(2)),1,2.5));};controls.addEventListener("end",endZoom);
   const animate=(time:number)=>{
-    if(tray&&(document.hidden||time-lastTick<1000/30)){frame=requestAnimationFrame(animate);return;}
+    if(tray&&(document.hidden||time-lastTick<1000/30)){frames.request(animate);return;}
     lastTick=tray?time-(time-lastTick)%(1000/30):time;
     // Camera easing uses elapsed time, including slow full-screen WebGL frames.
     const dt=Math.min(.25,(time-last)/1000);last=time;const state=read(),g=state.game;
@@ -174,7 +176,7 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
     const cameraChanged=oldCamera.distanceToSquared(kit.camera.position)>.000001||1-Math.abs(oldQuaternion.dot(kit.camera.quaternion))>.000001;
     if(tray)host.dataset.cameraSettled=String(!zooming&&!cameraChanged&&controls.target.distanceToSquared(focus)<.0001);
     // Keep a light clock/camera check, but skip posing figures, shadows and rendering at rest.
-    if(tray&&!forcePaint&&!cameraChanged&&visual===lastVisual&&!(movement&&!g.pausedAt&&!state.reduce)) {frame=requestAnimationFrame(animate);return;}
+    if(tray&&!forcePaint&&!cameraChanged&&visual===lastVisual&&!(movement&&!g.pausedAt&&!state.reduce)) {frames.request(animate);return;}
     if(!tray){const at=boardPoint(g.trophyField);trophy.position.set(at.x+.95,at.y+.18,at.z);trophy.rotation.y=0;}
     selection.visible=state.selected!==undefined;if(state.selected!==undefined){const at=boardPoint(state.selected);selection.position.set(at.x,at.y+.18,at.z);}
     const choiceIds=g.phase==="path"?partyPaths(g,active):[],choiceKey=choiceIds.join();
@@ -231,8 +233,8 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
       host.dataset.motion=JSON.stringify(motion);host.dataset.camera=JSON.stringify(kit.camera.position.toArray().map(n=>Number(n.toFixed(2))));
       for(const marker of state.markers??[]){const at=figurePoint(marker.field);at.y+=marker.height??2;at.project(kit.camera);const x=(at.x+1)*host.clientWidth/2,y=(1-at.y)*host.clientHeight/2;const visible=at.z<1&&x>(insets.left??0)+35&&x<host.clientWidth-(insets.right??0)-35&&y>insets.top+12&&y<host.clientHeight-insets.bottom-8;marker.element.style.visibility=visible?"visible":"hidden";marker.element.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;}
     }
-    frame=requestAnimationFrame(animate);
+    frames.request(animate);
   };
-  frame=requestAnimationFrame(animate);
-  return {dispose:()=>{cancelAnimationFrame(frame);resizeObserver.disconnect();document.removeEventListener("visibilitychange",invalidate);controls.removeEventListener("change",invalidate);controls.removeEventListener("start",startCamera);controls.removeEventListener("end",endZoom);controls.dispose();kit.renderer.domElement.removeEventListener("pointerdown",onDown);kit.renderer.domElement.removeEventListener("pointerup",onUp);kit.renderer.domElement.removeEventListener("click",onClick);kit.renderer.domElement.removeEventListener("pointermove",onMove);kit.renderer.domElement.removeEventListener("pointercancel",onCancel);kit.dispose();}};
+  frames.request(animate);
+  return {dispose:()=>{frames.cancel();resizeObserver.disconnect();document.removeEventListener("visibilitychange",invalidate);controls.removeEventListener("change",invalidate);controls.removeEventListener("start",startCamera);controls.removeEventListener("end",endZoom);controls.dispose();kit.renderer.domElement.removeEventListener("pointerdown",onDown);kit.renderer.domElement.removeEventListener("pointerup",onUp);kit.renderer.domElement.removeEventListener("click",onClick);kit.renderer.domElement.removeEventListener("pointermove",onMove);kit.renderer.domElement.removeEventListener("pointercancel",onCancel);kit.dispose();}};
 }

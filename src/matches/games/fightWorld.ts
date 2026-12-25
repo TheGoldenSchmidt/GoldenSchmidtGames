@@ -6,6 +6,7 @@ import { PLAYER_COLORS } from "../../three/sceneKit";
 import type { MatchFrame, MatchWorldFactory } from "../client";
 import { fightPose } from "./fightMotion";
 import { CATCH_UP_MS, poseStop } from "./hitFeedback";
+import { pacedFrames } from "../../pacedFrames";
 
 type Render = (ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale: number, centerX: number, floor: number) => void) => void;
 
@@ -26,7 +27,8 @@ export function fightWorld(render: Render): MatchWorldFactory {
     const actors = new Map<string, { model: ReturnType<typeof riggedFigure>; clips: Map<string, T.AnimationClip>; clip?: string; at?: number;
       ground?: boolean; jumps?: number; transition?: { at: number; clip: string; ms: number };
       stopSeq?: number; hold?: T.Vector3 }>();
-    let disposed = false, frame = 0, last = performance.now(), w = 0, h = 0;
+    const frames = pacedFrames();
+    let disposed = false, last = performance.now(), w = 0, h = 0;
     const draw = () => {
       if (disposed) return;
       try {
@@ -90,7 +92,7 @@ export function fightWorld(render: Render): MatchWorldFactory {
           renderer.render(scene, camera);
           ctx.drawImage(renderer.domElement, 0, 0, w, h);
         });
-        frame = requestAnimationFrame(draw);
+        frames.request(draw);
       } catch { fail(); }
     };
     renderer.domElement.addEventListener("webglcontextlost", fail);
@@ -110,7 +112,7 @@ export function fightWorld(render: Render): MatchWorldFactory {
     draw();
     void load().catch(() => { if (!disposed) fail(); });
     return { dispose() {
-      disposed = true; cancelAnimationFrame(frame);
+      disposed = true; frames.cancel();
       renderer.domElement.removeEventListener("webglcontextlost", fail);
       for (const { model } of actors.values()) model.dispose();
       renderer.dispose(); canvas.remove(); delete host.dataset.fightClip;

@@ -5,6 +5,7 @@ import type { MatchWorld, MatchWorldFrame } from "../matches/client";
 import { Debris, frameBox, Impact } from "./matchScene";
 import { riggedFigure, type CharacterKit, type RiggedFigure } from "./riggedFigure";
 import { PLAYER_COLORS, SceneKit } from "./sceneKit";
+import { pacedFrames } from "../pacedFrames";
 
 /**
  * Bumper Mayhem in 2.5D: a night-time bumper-car rink with a glowing edge
@@ -83,7 +84,8 @@ export function createBumperWorld(host: HTMLElement, read: () => MatchWorldFrame
     boxes.set(id, group); return group;
   };
   const cars = new Map<string, Car>();
-  let lastSeq = 0, frame = 0, last = performance.now(), camPos: T.Vector3 | undefined, camTarget: T.Vector3 | undefined;
+  const frames = pacedFrames();
+  let lastSeq = 0, last = performance.now(), camPos: T.Vector3 | undefined, camTarget: T.Vector3 | undefined;
 
   const carFor = (id: string, style: number, viewer: string, chosen: string | undefined): Car => {
     let car = cars.get(id);
@@ -226,8 +228,8 @@ export function createBumperWorld(host: HTMLElement, read: () => MatchWorldFrame
     impact.update(time, reduced);
     kit.render();
     host.dataset.figures = JSON.stringify(Object.fromEntries([...cars].map(([id, car]) => [id, car.fig.group.userData.characterId])));
-    frame = requestAnimationFrame(animate);
+    frames.request(animate);
   };
-  frame = requestAnimationFrame(animate);
-  return { dispose: () => { cancelAnimationFrame(frame); for (const c of cars.values()) { c.fig.dispose(); (c.spark.material as T.Material).dispose(); } slickGeo.dispose(); slickMat.dispose(); grid.dispose(); floorMat.dispose(); kit.dispose(); } };
+  frames.request(animate);
+  return { dispose: () => { frames.cancel(); for (const c of cars.values()) { c.fig.dispose(); (c.spark.material as T.Material).dispose(); } slickGeo.dispose(); slickMat.dispose(); grid.dispose(); floorMat.dispose(); kit.dispose(); } };
 }

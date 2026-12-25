@@ -136,4 +136,4 @@ Nach Treffern in derselben Kombo sinkt der Schaden wie bei jeder Kombo. Regeln: 
 
 ## Leistung
 
-Pixelratio begrenzen, Geometrien teilen/instanzieren, Partikel begrenzen, `SceneKit`-Qualitätsstufen nutzen; Ziel 60 FPS, mindestens stabile 30. Der Handy-Host klont Zustände je Takt: Tower Tumble mit hohen Türmen und Lava mit mehreren Etagen besonders messen. Erst messen, dann optimieren; Physik/Fairness nie für Dekoration ändern. Reale Abnahme: [Gerätetest](geraetetest.md).
+Pixelratio begrenzen, Geometrien teilen/instanzieren, Partikel begrenzen, `SceneKit`-Qualitätsstufen nutzen; Ziel 60 FPS, mindestens stabile 30. Zeichenschleifen laufen über `pacedFrames` (`src/pacedFrames.ts`): 120-Hz-Handys zeichnen nur jede zweite Bildschirmaktualisierung, sonst werden sie unnötig warm. Der Handy-Host klont Zustände je Takt: Tower Tumble mit hohen Türmen und Lava mit mehreren Etagen besonders messen. Erst messen, dann optimieren; Physik/Fairness nie für Dekoration ändern. Reale Abnahme: [Gerätetest](geraetetest.md).
