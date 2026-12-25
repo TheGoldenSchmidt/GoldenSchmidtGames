@@ -60,7 +60,7 @@ Räume und Training zeigen Golden Kombat in Unity, wählbar ist auch diese Ansic
 
 ### Offline gegen Bots
 
-Unter **Lokal spielen → Allein mit Bots → Super Schulterkampf** eine Figur und ein bis fünf Bots auswählen. Auf **Kampf vorbereiten** tippen und in der Lobby sowie vor dem Kampf die Bereitschaft bestätigen. Das Handy rechnet den Kampf mit drei Leben. Die Webansicht ist vorausgewählt und nach dem ersten vollständigen Laden der App auch ohne Internet verfügbar. Für die kurze Variante unter **Freies Minispiel** gilt dieselbe Voreinstellung.
+Unter **Lokal spielen → Super Schulterkampf** eine Figur und ein bis fünf Bots auswählen. Auf **Kampf vorbereiten** tippen und in der Lobby sowie vor dem Kampf die Bereitschaft bestätigen. Das Handy rechnet den Kampf mit drei Leben. Die Webansicht ist vorausgewählt und nach dem ersten vollständigen Laden der App auch ohne Internet verfügbar. Für die kurze Variante unter **Freies Minispiel** gilt dieselbe Voreinstellung.
 
 ### Steuerung ohne Gegenstand
 
