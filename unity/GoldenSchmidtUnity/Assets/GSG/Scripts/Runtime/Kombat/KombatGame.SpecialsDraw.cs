@@ -29,6 +29,8 @@ namespace GSG.Kombat
             "chainHook" => DrawChain(s, now),
             "shadowGeyser" => DrawGeyser(s, now),
             "portKick" => DrawPort(s, now),
+            "goldMeteor" => DrawGoldMeteor(s, now),
+            "shadowMoon" => DrawMoon(s, now),
             "fireBall" => DrawFireBall(s, now), "gasThrow" => DrawGas(s, now), "fireLeap" => DrawFireLeap(s, now), "firePulse" => DrawFirePulse(s, now), "fireWheel" => DrawFireWheel(s, now),
             "fireDive" => DrawFireDive(s, now), "fireMeteor" => DrawFireMeteor(s, now), "fireThrow" => DrawFireThrow(s, now), "limb" => DrawLimbFire(s, now),
             "step" => DrawStep(s, now),
@@ -331,7 +333,147 @@ namespace GSG.Kombat
             return t < 1.7f;
         }
 
+        /// <summary>Meteorhammer: gold pours off both fists and the turning body, then light bursts out of the broken ground (crater: Meteor).</summary>
+        bool DrawGoldMeteor(Special s, double now)
+        {
+            var v = views[s.by]; var b = sim.players[s.by];
+            float hit = Sec(KombatSim.Moves["gMeteor"].slam[1]), t = Sec(now - s.at), size = s.boost ? 1.3f : 1f;
+            if (s.live)
+            {
+                var hips = BonesOf(v).hips; var fist = v.figure.Hand ? v.figure.Hand.position : v.root.position; var other = v.figure.SpellHand ? v.figure.SpellHand.position : fist;
+                s.body.Add(now, hips ? hips.position : v.root.position); s.limb.Add(now, (fist + other) / 2f); s.end = now;
+                if (t < hit) s.to = new Vector3(v.root.position.x + b.face * .42f, .05f, 0f);
+            }
+            double end = double.IsNaN(s.end) ? s.at : s.end, lands = System.Math.Min(end, s.at + hit * 1000);
+            Comet(s.body, now, s.at, lands, .30f * size, .13f, GoldInk, GoldWarm);
+            Comet(s.limb, now, s.at, lands, .34f * size, .16f, GoldWarm, GoldLight);
+            if (Cue(s, 0, t)) Sfx.Play("whoosh", .9f, .55f);
+            if (s.live && t < hit)
+            {
+                float full = Smooth(t / (hit * .8f));
+                brush.Spot(s.limb.At(now), (.5f + .9f * full) * size, (.5f + .9f * full) * size, GoldInk, .75f * full, EffectBrush.Form.Light);
+                brush.Spot(s.limb.At(now) + Vector3.back * .05f, .45f * size * full, .45f * size * full, GoldLight, .9f * full, EffectBrush.Form.Light);
+            }
+            if (!s.live && Sec(end - s.at) < hit - .03f) return Sec(now - end) < TailFade / 1000f;
+            float age = t - hit;
+            if (age < 0f) return true;
+            Flash(age, s.to + Vector3.up * .35f, GoldInk, 2.8f * size, .22f);
+            Shock(age, s.to.x, 2.3f * size, GoldInk, .42f); Shock(age - .07f, s.to.x, 1.5f * size, GoldWarm, .4f);
+            // Beams of light stand out of the cracks for a moment.
+            for (int i = 0; i < 9; i++)
+            {
+                float u = (age - .02f * (i % 3)) / (.34f + .16f * Rnd(s.seed, i, 1));
+                if (u < 0f || u >= 1f) continue;
+                float lean = (i - 4) / 4f, tall = (.7f + .7f * Rnd(s.seed, i, 2)) * size * (Fx.Reduced ? .8f : Out(u * 3f)) * (1f - .45f * lean * lean);
+                var foot = s.to + new Vector3(lean * .42f, 0f, -.06f + .1f * Rnd(s.seed, i, 3)); var along = new Vector3(lean * .55f, 1f, 0f).normalized;
+                brush.Splinter(foot + along * (tall * .5f), along, tall * .5f, .055f * size * (1f - u), i % 2 == 0 ? GoldLight : GoldWarm, 1f - u * u);
+            }
+            Smoke(s.seed, age, s.to, DustInk, 16, .36f, .8f * size, .25f, .8f, 0f, .6f);
+            Splinters(s.seed + 1, age, s.to + Vector3.up * .1f, GoldLight, 60, 3f * size, 3.4f, .7f, .034f);
+            return age < .95f;
+        }
+
         // ---- Schattenklan ------------------------------------------------------------------------------
+
+        /// <summary>
+        /// Sichelmond: a sickle as big as the figure turns over with it and bites into the ground; from there blades of shadow
+        /// break out one after the other to both sides, as far as the second blow of the rules reaches.
+        /// </summary>
+        bool DrawMoon(Special s, double now)
+        {
+            var move = KombatSim.MoveOf("sMond", s.boost); var wave = move.hits[1];
+            var v = views[s.by]; var b = sim.players[s.by]; bool calm = Fx.Reduced;
+            float t = Sec(now - s.at), hit = Sec(move.slam[1]), from = Sec(wave.from), to = Sec(wave.to), size = s.boost ? 1.22f : 1f;
+            if (s.live)
+            {
+                var hips = BonesOf(v).hips; s.body.Add(now, hips ? hips.position : v.root.position); s.end = now; s.face = t < hit ? b.face : s.face;
+                if (t < hit) s.to = new Vector3(v.root.position.x + b.face * .35f, 0f, 0f);
+            }
+            double end = double.IsNaN(s.end) ? s.at : s.end; bool cut = !s.live && Sec(end - s.at) < hit - .03f;
+            float gone = cut ? Sec(now - end) / .12f : (t - hit - .10f) / .22f;
+            if (Cue(s, 0, t)) Sfx.Play("whoosh", 1f, .75f);
+            if (gone < 1f)
+            {
+                // Belly up and behind at first, over the head, then down in front with the fists.
+                float turn = calm ? 1f : Mathf.Pow(Mathf.Clamp01(t / hit), 1.25f), angle = Mathf.Lerp(195f, -48f, turn), grown = (.35f + .65f * Out(t / .14f)) * (1f - Smooth(gone)), r = 1.02f * size;
+                var middle = t < hit ? s.body.At(now) + Vector3.up * .22f : new Vector3(s.to.x, r * .72f, 0f);
+                if (t > hit - .10f && t < hit) middle = Vector3.Lerp(middle, new Vector3(s.to.x, r * .72f, 0f), Smooth((t - hit + .10f) / .10f));
+                Moon(middle, angle, r, grown, s.face, t, turn);
+            }
+            Smoke(s.seed, t, s.from, ShadowMid, 10, .34f, .36f, .10f, .45f, .5f, .7f);
+            if (cut) return gone < 1f;
+            float age = t - hit;
+            if (age < 0f) return true;
+            var ground = s.to + Vector3.up * .06f;
+            if (Cue(s, 1, age)) { Sfx.Play("crack", 1f, .7f); Sfx.Play("thud", .9f, .9f); Shake(.55f); }
+            Crack(s, s.to.x, .40f * size, age, 1f - Over(age, .95f, 1.35f));
+            Flash(age, ground + Vector3.up * .3f, Violet, 2.3f * size, .2f);
+            Shock(age, s.to.x, 1.9f * size, Violet, .38f);
+            Smoke(s.seed + 1, age, ground, ShadowInk, 14, .42f, .60f, .22f, .7f, 0f, .8f);
+            Splinters(s.seed, age, ground, VioletLight, 36, 2.4f, 2.8f, .5f, .03f);
+            if (Cue(s, 2, t - from + .06f)) { Sfx.Play("whoosh", .8f, 1.5f); Sfx.Play("sizzle", .5f, 1.2f); }
+            float reach = (float)(wave.x + wave.r) - .12f, back = Over(t, to + .02f, to + .24f);
+            for (int side = -1; side <= 1; side += 2) Blades(s, side, t, hit, to, reach, back);
+            return age < 1.4f;
+        }
+
+        /// <summary>The big sickle: steel with a glowing edge, dark behind it, and the light its edge draws through the air.</summary>
+        void Moon(Vector3 at, float degrees, float r, float grown, int face, float t, float turn)
+        {
+            if (grown <= .02f) return;
+            var stand = Quaternion.Euler(0f, face > 0 ? 0f : 180f, 0f); float scale = r / .215f * grown;
+            brush.Spot(at + Vector3.forward * .4f, 2.9f * r * grown, 2.9f * r * grown, Violet, .55f, EffectBrush.Form.Light);
+            var blade = Matrix4x4.TRS(at + Vector3.forward * .16f, stand * Quaternion.AngleAxis(degrees, Vector3.forward), new Vector3(scale, scale, scale * .7f));
+            steelParts.Add(crescent, blade); edgeParts.Add(crescentEdge, blade);
+            if (Fx.Reduced) return;
+            // Behind the edge: from its front tip back along the circle, as far as it has turned.
+            const int rows = 40;
+            float sweep = Mathf.Min(2.6f, turn * 4.2f);
+            for (int layer = 0; layer < 3; layer++)
+            {
+                float ring = r * grown * (layer == 0 ? .97f : layer == 1 ? .86f : 1.04f);
+                for (int i = 0; i < rows; i++)
+                {
+                    float k = i / (rows - 1f), a = (degrees + 35f) * Mathf.Deg2Rad + sweep * k;
+                    brush.way[i] = at + stand * new Vector3(Mathf.Cos(a) * ring, Mathf.Sin(a) * ring, 0f) + Vector3.back * (.05f + .02f * layer);
+                    brush.wide[i] = r * (layer == 0 ? .24f : layer == 1 ? .15f : .03f) * Mathf.Pow(1f - k, .7f) * Mathf.Min(1f, i / 4f) + .001f;
+                    brush.cover[i] = Mathf.Pow(1f - k, 1.2f);
+                }
+                brush.Ribbon(rows, layer == 0 ? Violet : layer == 1 ? ShadowInk : VioletLight, layer == 1 ? .8f : .9f, layer == 0 ? .8f : .45f);
+            }
+        }
+
+        /// <summary>Blades of shadow break out of the ground on one side, each a little later, taller and further out than the last, and sink again (`back` 0 to 1).</summary>
+        void Blades(Special s, int side, float t, float hit, float to, float reach, float back)
+        {
+            const int n = 5, rows = 14;
+            float late = t - hit - .03f, run = to - hit - .10f, front = reach * Mathf.Clamp01(late / run);
+            if (late <= 0f || back >= 1f) return;
+            // The seam it runs along.
+            for (int layer = 0; layer < 3; layer++)
+            {
+                for (int i = 0; i < rows; i++)
+                {
+                    float k = i / (rows - 1f);
+                    brush.way[i] = new Vector3(s.to.x + side * front * k, .012f + .004f * layer, .03f * Mathf.Sin(k * 23f + s.seed)); brush.face[i] = Vector3.up;
+                    brush.wide[i] = (layer == 0 ? .20f : layer == 1 ? .10f : .028f) * Mathf.Min(1f, (1f - k) * 6f + .15f); brush.cover[i] = 1f;
+                }
+                brush.Ribbon(rows, layer == 0 ? Violet : layer == 1 ? ShadowInk : VioletLight, (1f - back) * (layer == 0 ? .8f : .95f), layer == 1 ? .25f : .7f, true);
+            }
+            for (int i = 0; i < n; i++)
+            {
+                float d = reach * (.26f + .70f * i / (n - 1f)), age = late - run * (d / reach) * .92f;
+                if (age <= 0f) continue;
+                float tall = (.30f + .34f * i / (n - 1f)) * (.92f + .16f * Rnd(s.seed, i, 1)), up = (Fx.Reduced ? 1f : Mathf.Min(1.12f, 1.2f * Out(age / .09f)) - .12f * Over(age, .09f, .16f)) * (1f - back);
+                float x = s.to.x + side * d;
+                // Half in the ground; the free tip hooks outwards.
+                var blade = Matrix4x4.TRS(new Vector3(x - side * tall * .15f, tall * (up - 1f) - .02f, -.05f + .16f * (Rnd(s.seed, i, 2) - .5f)), Quaternion.Euler(0f, side > 0 ? 0f : 180f, 0f) * Quaternion.AngleAxis(172f, Vector3.forward), new Vector3(tall / .215f, tall / .215f, 2.6f));
+                steelParts.Add(crescent, blade); edgeParts.Add(crescentEdge, blade);
+                brush.Spot(new Vector3(x, tall * .45f, .25f), 1.5f * tall, 2.1f * tall, Violet, .6f * up, EffectBrush.Form.Light);
+                Smoke(s.seed + 5 + i + (side > 0 ? 10 : 0), age, new Vector3(x, .08f, 0f), i % 2 == 0 ? ShadowInk : ShadowMid, 5, .28f, .22f, .16f, .45f, 0f, .7f);
+                Splinters(s.seed + 25 + i + (side > 0 ? 10 : 0), age, new Vector3(x, .05f, -.1f), VioletLight, 8, 1.1f, 2.4f, .35f, .024f, new Vector3(side * 1.2f, 0f, 0f));
+            }
+        }
 
         /// <summary>Schattenkette: the sickle whirls at the hand, shoots out on a chain of links, hooks the opponent and is hauled back.</summary>
         bool DrawChain(Special s, double now)

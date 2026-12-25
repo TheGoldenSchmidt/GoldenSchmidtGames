@@ -297,17 +297,17 @@ namespace GSG.Kombat
             foreach (var s in n.spots) if (s) Destroy(s.gameObject);
         }
 
-        // ---- Meteorhammer ---------------------------------------------------------------------------
+        // ---- slams (in the air down + Spezial) ------------------------------------------------------
 
         /// <summary>
         /// The fists come down half a metre ahead of the hips, more than the rules keep two bodies apart: right in front
         /// of the opponent the attacker lands this much shorter. Measured up to the impact, then held until it stands again.
         /// </summary>
-        static float MeteorRoom(View v, Kombatant b, Kombatant foe, double t)
+        static float SlamRoom(View v, Kombatant b, Kombatant foe, double t, double lands)
         {
             float gap = (float)(foe.x - b.x) * b.face;
             if (t < KombatSim.Moves[b.act].hits[0].from) v.room = gap > 0f && foe.stun is not ("air" or "down" or "ko") ? Mathf.Clamp(1.06f - gap, 0f, 0.36f) : 0f;
-            return v.room * Smooth((float)(t - 430) / 230f) * (1f - Smooth((float)(t - 900) / 350f));
+            return v.room * Smooth((float)(t - lands + 290) / 230f) * (1f - Smooth((float)(t - lands - 180) / 350f));
         }
 
         /// <summary>Embers behind the falling fists, then the ground breaks where both feet and fists land.</summary>
@@ -316,7 +316,7 @@ namespace GSG.Kombat
             var box = KombatSim.Moves[b.act].hits[0];
             if (!b.ground)
             {
-                if (t > 430 && !Fx.Reduced && !trainingPaused)
+                if (t > 120 && !Fx.Reduced && !trainingPaused)
                     foreach (var hand in new[] { views[index].figure.Hand, views[index].figure.SpellHand }) if (hand && Random.value < 0.7f) Fx.Glow(hand.position, Palette.Hot, 1);
                 return;
             }

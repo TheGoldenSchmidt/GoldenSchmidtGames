@@ -18,6 +18,8 @@ namespace GSG.Kombat
             public VisualElement root, fill, trail, meter, emblem, dots;
             public Label name, state;
             public float shownHp = 1f, trailHp = 1f;
+            /// <summary>When the comeback pushed the meter.</summary>
+            public float pushed = -9f;
             public string faction = "-";
             public int rounds = -1;
         }
@@ -238,10 +240,10 @@ namespace GSG.Kombat
                 plate.fill.style.backgroundColor = hp > 0.3f ? Palette.Gold : Ember;
                 float meter = Mathf.Clamp01((float)(b.meter / KombatSim.MeterMax));
                 plate.meter.style.width = Length.Percent(meter * 100f);
-                plate.meter.style.backgroundColor = meter >= 1f ? Palette.Gold : Amethyst;
-                bool full = meter >= 1f, comeback = !full && b.faction != "" && KombatSim.ComebackReady(b);
-                string state = full ? "Ulti" : comeback ? "Comeback" : "";
-                if (plate.state.text != state) { plate.state.text = state; plate.state.style.color = full ? Palette.Gold : Ember; }
+                float push = Mathf.Clamp01(1f - (Time.unscaledTime - plate.pushed) / 0.9f);
+                plate.meter.style.backgroundColor = Color.Lerp(meter >= 1f ? Palette.Gold : Amethyst, Ember, push);
+                string state = meter >= 1f ? "Ulti" : "";
+                if (plate.state.text != state) plate.state.text = state;
                 if (plate.rounds != b.rounds)
                 {
                     plate.rounds = b.rounds;
@@ -413,7 +415,7 @@ namespace GSG.Kombat
         }
 
         string MovesHint(int page) => page == 1 && V2 ? "Mit „+“: Block halten, kostet ein Drittel der Leiste."
-            : page == 2 ? "Die Ulti geht nur mit voller Leiste und lässt sich blocken."
+            : page == 2 ? "Die Ulti geht nur mit voller Leiste, ist in jede Richtung dieselbe und lässt sich blocken."
             : page == 3 ? "Die Fatality geht nur nach dem Sieg, bei FINISH IT! Rechts stehen die Grundzüge aller Fraktionen."
             : (V2 ? "A = Angriff. " : "") + $"Dein Gegner steht {(listFace == 1 ? "rechts" : "links")} von dir. Wechselt ihr die Seiten, drehen sich die Pfeile mit. Tasten im Takt drücken.";
 

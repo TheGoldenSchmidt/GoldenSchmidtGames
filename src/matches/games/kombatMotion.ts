@@ -165,6 +165,9 @@ export function stopPose(me: Kombatant, foe: Kombatant | undefined, m: KombatMem
   const steps = me.act ? MOTIONS[me.act] : undefined, hold = (clip: string, phase: number): KombatPose => ({ clip, phase, blend: 30 });
   if (attacker && !me.stun && steps?.length) {
     if (isThrow(me.act)) return { ...hold(throwOf(me.act).id, throwOf(me.act).release!), step: steps[0] };
+    // What breaks out of the ground after a slam hits while the fighter is already getting up.
+    const { slam, hits } = MOVES[me.act as keyof typeof MOVES] as Move;
+    if (slam && hits && me.hitIds.some(h => !h.endsWith(":0"))) return { ...hold(steps[0].clip, phaseOf(steps[0], hits[1].from, false, false)), step: steps[0] };
     let i = steps.length - 1; while (i > 0 && !me.hitIds.some(h => h.endsWith(`:${i}`))) i--;
     return { ...hold(steps[i].clip, steps[i].peak), step: steps[i] };
   }

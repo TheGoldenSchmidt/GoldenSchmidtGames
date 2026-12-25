@@ -69,7 +69,9 @@ namespace GSG.Kombat
                 int n = steps.Length - 1;
                 while (n > 0 && !steps[n].Connected(b.hitIds)) n--;
                 var strike = steps[n];
-                v.figure.Sample(strike.State, IsThrow(move) ? ThrowOf(move).release : strike.Peak);
+                // What breaks out of the ground after a slam hits while the fighter is already getting up.
+                var slam = KombatSim.MoveOf(move); bool late = slam.slam != null && b.hitIds.Any(h => !h.EndsWith(":0", System.StringComparison.Ordinal));
+                v.figure.Sample(strike.State, IsThrow(move) ? ThrowOf(move).release : late ? strike.Phase(slam.hits[1].from, false, false) : strike.Peak);
                 var box = KombatSim.MoveOf(move).hits?[n];
                 if (box != null) v.blend.Contact(move, b.face, box.x, box.y, 0);
                 v.lastAct = move; v.lastActAt = b.actAt; v.superStep = n;
@@ -370,7 +372,7 @@ namespace GSG.Kombat
                 // The Garde changes sides in one rules step: the thrown fighter leaves the shoulder and joins its flight.
                 bool leaves = b.stun == "air" && Thrown(i, b) != null;
                 float blend = Mathf.Clamp01(since / (leaves ? .2f : .08f));
-                if (b.act is "gMeteor" or "fMeteor") pos.x -= b.face * MeteorRoom(v, b, foe, now - b.actAt);
+                if (KombatSim.MoveOf(b.act)?.slam is { } slam) pos.x -= b.face * SlamRoom(v, b, foe, now - b.actAt, slam[1]);
                 v.root.position = Vector3.Lerp(v.contactPosition, pos, leaves ? Smooth(blend) : blend);
                 if (training) hitView?.Follow(ids[i], v.root.position.x - (float)b.x, v.root.position.y - Half - (float)b.y);
                 v.root.position += Vector3.down * Sunk(b, now - b.actAt);
