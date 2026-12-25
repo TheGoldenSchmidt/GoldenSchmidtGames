@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { GAME } from "./combat-pilot6-poses.mjs";
+import { GAME } from "./combat-pilot7-poses.mjs";
 import { solidClips } from "./solid-clips.ts";
 import { BROAD_PACKS } from "../../src/three/animationStyles.ts";
 
