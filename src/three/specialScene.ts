@@ -111,13 +111,13 @@ function formerly<X>(act: keyof typeof FORMER_SUPERS, run: () => X): X {
   const rules = MOVES as Record<string, Move>, today = rules[act]; rules[act] = FORMER_SUPERS[act];
   try { return run(); } finally { rules[act] = today; }
 }
-/** Lets the rules play `act` against an opponent `at` metres away, who may strike with `blow` at `blowAt` (s); one frame per 10 ms, places from the attacker's start. */
-function play(act: Act, at: number, length: number, blow?: Act, blowAt = 0) {
+/** Lets the rules play `act` against an opponent `at` metres away, who may strike with `blow` at `blowAt` (s), or from a jump `high` metres up; one frame per 10 ms, places from the attacker's start. */
+function play(act: Act, at: number, length: number, blow?: Act, blowAt = 0, high = 0) {
   const s: KombatState = { id: "goldenkombat", seed: 1, rng: 1, time: 0, done: false, events: [], eventSeq: 0, game: undefined as never,
     players: ["a", "b"].map((id, i) => ({ id, style: i, team: i, input: { ...NEUTRAL_MATCH_INPUT }, inputUntil: 1e9, inputSeq: 0, usedA: 0, usedB: 0, usedN: 0, played: true, gone: false, rtt: 0 })) };
   const g = s.game = goldenKombat.create(s), [me, foe] = [g.players.a, g.players.b], from = -at / 2, me1: Seen[] = [], foe1: Seen[] = [];
   g.phase = "fight"; me.faction = act.startsWith("g") ? "garde" : act.startsWith("f") ? "flammen" : "schatten"; foe.faction = me.faction === "garde" ? "schatten" : "garde";
-  me.x = from; foe.x = from + at; me.act = act;
+  me.x = from; foe.x = from + at; me.act = act; if (high) { me.y = high; me.ground = false; }
   const look = (k: Kombatant): Seen => ({ x: k.x - from, y: k.y, face: k.face, act: k.act, actAt: k.actAt / 1000, stun: k.stun, stunUntil: k.stunUntil / 1000, hurtAt: k.hurtAt / 1000, fired: k.fired });
   for (let i = 0; i <= Math.ceil(length * 100); i++) {
     if (i) { s.time += 10; goldenKombat.step(s, .01); }
@@ -191,7 +191,12 @@ function shadowStep(): SpecialScene {
     marks: [{ t: AWAY, kind: "anticipation", label: "Im Schatten" }, { t: BACK, kind: "footDown", label: "Hinter dem Gegner" }, { t: run.hit, kind: "contact", label: "Treffer" }, { t: end, kind: "recovery", label: "Zug endet" }],
     foe: { at, way: run.foeWay, turned: run.turned, clips: answers(run.foe) } };
 }
-
+/** Sichelmond: down from a jump with the sickle, then the blades run out to both sides and throw the opponent into the air. */
+function shadowMoon(): SpecialScene {
+  const at = 1.75, length = 1.9, { hits, slam } = MOVES.sMond, run = play("sMond", at, length, undefined, 0, 1.9);
+  return { cast: 0, hit: ms(slam[1]), end: ms(hits[1].to), length, way: run.way, from: -.75, to: at + run.foeWay(length)[0] + .75, top: [[.12, 3.85], [.42, 2.75], [.8, 2.75], [1.1, 2.75]], blows: [ms(hits[0].from), ms(hits[1].from)], reach: hits[1].x + hits[1].r,
+    foe: { at, way: run.foeWay, clips: answers(run.foe) } };
+}
 
 // ---- ultis, old and new, and fatalities -------------------------------------------------------------------------
 
@@ -267,8 +272,8 @@ function shadowMaw(): SpecialScene {
     foe: { ...plan.foe, clips: [{ id: "dizzy", start: 0, loop: true, blend: 0 }] } };
 }
 
-/** By clip of stage 6 (src/figures/combatPilot6.json), then what borrows its clips from other moves: six specials, the former supers, the ultis and two fatalities. */
-export const SPECIAL_SCENES = { goldBind: goldBind(), goldStatue: goldStatue(), goldDive: goldDive(), chainHook: chainHook(), shadowGeyser: shadowGeyser(), portKick: portKick(), dashStep: stepping(MOVES.gDash.step), backStep: stepping(MOVES.gEvade.step),
+/** By clip of the stages 6 and 7 (src/figures/combatPilot6.json, combatPilot7.json), then what borrows its clips from other moves: six specials, the former supers, the ultis and two fatalities. */
+export const SPECIAL_SCENES = { goldBind: goldBind(), goldStatue: goldStatue(), goldDive: goldDive(), chainHook: chainHook(), shadowGeyser: shadowGeyser(), portKick: portKick(), dashStep: stepping(MOVES.gDash.step), backStep: stepping(MOVES.gEvade.step), shadowMoon: shadowMoon(),
   goldCoin: thrown("gTaler", "Goldtaler"), goldShield: goldShield(), goldCrown: goldCrown(), shadowBlade: thrown("sKlinge", "Schattenklinge"), shadowSlide: shadowSlide(), shadowStep: shadowStep(),
   goldFist: goldFist(), thousandShadows: thousandShadows(),
   sunAnvil: ulti("gSuper", "gUlti", i => i ? `Hammerschlag ${i}` : "Auf den Amboss", [[0, 2.3], [400, 2.6], [860, 2.4], [2200, 2.4], [2750, 3.3], [3200, 3.3], [3500, 3.1]]),

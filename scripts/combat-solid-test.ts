@@ -18,6 +18,7 @@ import catalog3 from "../src/figures/combatPilot3.json";
 import catalog4 from "../src/figures/combatPilot4.json";
 import catalog5 from "../src/figures/combatPilot5.json";
 import catalog6 from "../src/figures/combatPilot6.json";
+import catalog7 from "../src/figures/combatPilot7.json";
 import { Body, solveTrack } from "../src/three/bodySolver";
 import { FEET, gripScene, pilotFile, withFist, type GripSpec, type PilotTier } from "../src/three/combatPilot";
 import type { PairSpec } from "../src/three/fatality";
@@ -44,7 +45,7 @@ interface Entry { id: string; loop?: boolean; path?: number[][] }
 async function figure(id: FigureId) {
   const fig = await nodeFigure(id), body = Body.of(fig.group)!, skin = new MeasuredBody(fig.group, 32);
   let frames = 0, touching = 0, deepest = { depth: 0, at: "" }, raw = 0;
-  for (const [tier, entries] of [[1, catalog1.clips], [2, catalog2.clips], [3, catalog3.clips], [4, catalog4.clips], [5, catalog5.clips], [6, catalog6.clips]] as [PilotTier, Entry[]][]) for (const e of entries) {
+  for (const [tier, entries] of [[1, catalog1.clips], [2, catalog2.clips], [3, catalog3.clips], [4, catalog4.clips], [5, catalog5.clips], [6, catalog6.clips], [7, catalog7.clips]] as [PilotTier, Entry[]][]) for (const e of entries) {
     const clip = await nodeClip(pilotFile(id, tier)!, e.id, id), d = clip.duration, pose = (t: number) => { body.restore(); fig.pose(0, Math.min(t, d - 1e-4) / d); };
     body.restore(); fig.preview(clip);
     const track = solveTrack([body], d, Boolean(e.loop), pose), ends = () => body.limbs.flatMap(l => [l.pose[1].clone(), l.pose[2].clone()]);

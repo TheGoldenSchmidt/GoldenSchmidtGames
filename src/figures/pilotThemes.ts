@@ -1,5 +1,5 @@
 import { GK, MOVES } from "../../shared/matches/goldenKombat";
-import type { ComboSpec, GripSpec, PilotTier } from "../three/combatPilot";
+import type { ComboSpec, GripSpec, PilotStage, PilotTier } from "../three/combatPilot";
 import type { Limb } from "../three/bodyContact";
 import type { PairSpec } from "../three/fatality";
 import type { BurnSpec } from "../three/miliScene";
@@ -12,6 +12,7 @@ import catalog3 from "./combatPilot3.json";
 import catalog4 from "./combatPilot4.json";
 import catalog5 from "./combatPilot5.json";
 import catalog6 from "./combatPilot6.json";
+import catalog7 from "./combatPilot7.json";
 import catalogMili from "./combatPilotMili.json";
 
 /**
@@ -37,7 +38,7 @@ export type DuoSpec = PairSpec | GripSpec | BurnSpec;
 export const isGrip = (pair: DuoSpec | undefined): pair is GripSpec => Boolean(pair && "release" in pair);
 export const isBurn = (pair: DuoSpec | undefined): pair is BurnSpec => Boolean(pair && "ignite" in pair);
 
-const STAGES = [catalog1, catalog2, catalog3, catalog4, catalog5, catalog6] as unknown as { fps: number; clips: Entry[]; combos: Combo[]; pairs?: DuoSpec[] }[];
+const STAGES = [catalog1, catalog2, catalog3, catalog4, catalog5, catalog6, catalog7] as unknown as { fps: number; clips: Entry[]; combos: Combo[]; pairs?: DuoSpec[] }[];
 export const FPS = catalog1.fps;
 const MILI = catalogMili as unknown as { clips: Entry[]; combos: Combo[]; pairs: BurnSpec[] };
 
@@ -49,11 +50,12 @@ export type Pack = { from: "spiel" } | { from: "stage"; tier: PilotTier } | { fr
  * From the oldest to the newest; the games play the last one that has a clip (scripts/assets/combat-pilot6-poses.mjs, GAME).
  * A stage that waits for approval gets `version: "neu"` and `waiting: true`: it opens first, beside what the games play.
  */
-const SOURCES: { version: VersionId; pack: Pack & { tier: PilotTier }; clips: Entry[]; combos: Combo[]; waiting?: boolean }[] = [
+const SOURCES: { version: VersionId; pack: Pack & { tier: PilotStage }; clips: Entry[]; combos: Combo[]; waiting?: boolean }[] = [
   ...([1, 2, 3] as const).map(tier => ({ version: "erste" as const, pack: { from: "stage" as const, tier }, clips: STAGES[tier - 1].clips, combos: STAGES[tier - 1].combos })),
   ...([[1, codex1], [2, codex2]] as const).map(([tier, c]) => ({ version: "codex" as const, pack: { from: "codex" as const, tier }, clips: c.clips as unknown as Entry[], combos: STAGES[tier - 1].combos })),
   { version: "zweite", pack: { from: "stage", tier: 4 }, clips: STAGES[3].clips, combos: STAGES[3].combos },
-  ...([5, 6] as const).map(tier => ({ version: "neu" as const, pack: { from: "stage" as const, tier }, clips: STAGES[tier - 1].clips, combos: STAGES[tier - 1].combos }))
+  ...([5, 6] as const).map(tier => ({ version: "neu" as const, pack: { from: "stage" as const, tier }, clips: STAGES[tier - 1].clips, combos: STAGES[tier - 1].combos })),
+  { version: "neu", pack: { from: "stage", tier: 7 }, clips: STAGES[6].clips, combos: STAGES[6].combos, waiting: true }
 ];
 
 /** Where the grade of a version is kept on this device; the first pilots had a store per stage. */
@@ -83,6 +85,8 @@ export interface Item {
 export interface Theme { id: string; name: string; groups: { name: string; items: Item[] }[] }
 
 const sourcesOf = (id: string) => SOURCES.filter(s => s.clips.some(c => c.id === id)), clipOf = (s: { clips: Entry[] }, id: string) => s.clips.find(c => c.id === id)!;
+/** Only in the pilot so far: every version of the clip waits for approval. */
+export const isWaiting = (id: string) => { const all = sourcesOf(id); return all.length > 0 && all.every(s => s.waiting); };
 /** The data of a clip as the games play it; a new one that waits brings its own. */
 export function gameEntry(id: string): Entry {
   const all = sourcesOf(id), source = all.findLast(s => !s.waiting) ?? all.at(-1); if (!source) throw new Error(`Kein Kampfclip: ${id}`);
@@ -136,7 +140,7 @@ function item(key: string): Item {
 /** Ten themes, each with its items in small groups; the factions keep specials, ulti and fatality apart. */
 const ORDER: [id: string, name: string, groups: [name: string, keys: string[]][]][] = [
   ["garde", "Garde", [["Spezialangriffe der Goldenen Garde", ["goldCoin", "goldBind", "goldShield", "goldCrown", "goldDive", "goldStatue", "meteorHammer"]], ["Ulti", ["sunAnvil"]], ["Fatality", ["statueFinish", "paar:nail", "nailStrike", "nailVictim"]], ["Nicht im Spiel", ["goldFist"]]]],
-  ["schatten", "Schatten", [["Spezialangriffe des Schattenklans", ["shadowBlade", "chainHook", "shadowStep", "portKick", "shadowSlide", "shadowGeyser"]], ["Ulti", ["thousandBlades"]], ["Fatality", ["shadowMaw"]], ["Nicht im Spiel", ["thousandShadows"]]]],
+  ["schatten", "Schatten", [["Spezialangriffe des Schattenklans", ["shadowBlade", "chainHook", "shadowStep", "portKick", "shadowSlide", "shadowGeyser", "shadowMoon"]], ["Ulti", ["thousandBlades"]], ["Fatality", ["shadowMaw"]], ["Nicht im Spiel", ["thousandShadows"]]]],
   ["schlaege", "Schläge", [["Fäuste", ["punch", "cross", "hook", "uppercut", "jabRun", "hammerFist"]], ["Aufladen", ["charge", "superPunch"]], ["Mit dem Körper", ["shoulder", "bodyCheck"]], ["Mit der Sonne", ["sunPulse", "sunQuake"]]]],
   ["tritte", "Tritte", [["Tritte am Boden", ["kickFront", "kickHigh", "roundhouseKick", "kickLow", "sweep"]]]],
   ["luft", "Luft", [["Angriffe in der Luft", ["airPunch", "airUp", "jumpKick", "airSlam"]], ["Mit Wucht", ["rocket", "stomp", "stompLand"]]]],
@@ -152,7 +156,7 @@ export const THEMES: Theme[] = ORDER.map(([id, name, groups]) => ({ id, name, gr
 const FLAMES: typeof ORDER[number] = ["flammen", "Flammen", [["Spezialangriffe der Flammenteufel", ["fireBall", "gasThrow", "gasCloud", "fireLeap", "sunPulse", "meteorHammer"]], ["Ulti", ["hellEmbrace"]], ["Fatality", ["paar:fireKiss"]]]];
 /** Her throw has its opponent with it, so it takes the place of the throw for two. */
 const THROWS: typeof ORDER[number] = ["wuerfe", "Würfe", [["Zu zweit", ["paar:throwOver", "throwPush"]], ["Einzeln", ["throwOver", "thrown", "thrownPush"]]]];
-/** The Hot Mili plays every clip on her own skeleton, first her own faction's; her own clips and sequences have their own names. One version each. */
+/** The Hot Mili plays every clip of the games on her own skeleton, first her own faction's; her own clips and sequences have their own names. One version each. */
 export const MILI_THEMES: Theme[] = [FLAMES, ...ORDER].map(([id, name, groups]) => {
   const spiel = { id: "spiel" as const, pack: { from: "spiel" as const } }, grade = (key: string): Grade => ({ store: MILI_STORE, key });
   const hers = (key: string): Item => {
@@ -163,7 +167,7 @@ export const MILI_THEMES: Theme[] = [FLAMES, ...ORDER].map(([id, name, groups]) 
   };
   const step = (x: string) => MILI.clips.find(c => c.id === x) ?? gameEntry(x);
   if (id === "kombos") return { id, name, groups: [{ name: "Milis Schlagfolgen", items: MILI.combos.map(combo => ({ key: `kombo:${combo.id}`, name: combo.name, kind: "combo" as const, versions: [{ ...spiel, combo, step, grade: grade(`kombo:${combo.id}`) }] })) }] };
-  const flames = FLAMES[2].flatMap(g => g[1]), own = id === "flammen" ? groups : id === "wuerfe" ? THROWS[2] : groups.map(([label, keys]) => [label, keys.filter(k => !flames.includes(k))] as [string, string[]]).filter(g => g[1].length);
+  const flames = FLAMES[2].flatMap(g => g[1]), own = id === "flammen" ? groups : id === "wuerfe" ? THROWS[2] : groups.map(([label, keys]) => [label, keys.filter(k => !flames.includes(k) && !isWaiting(k))] as [string, string[]]).filter(g => g[1].length);
   return { id, name, groups: own.map(([label, keys]) => ({ name: label, items: keys.map(hers) })) };
 });
 export const itemsOf = (themes: Theme[]) => themes.flatMap(t => t.groups.flatMap(g => g.items));

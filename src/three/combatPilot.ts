@@ -20,10 +20,11 @@ import { gripAim, pairAim, pairFit, type PairContact } from "./pairFit";
  * figure gallery. The game packs are baked separately from the selected poses.
  */
 
-/** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end, 3 the moves that still borrow a clip, 4 a second go at three attacks, a special attack and a fatality, 5 the reworked set the games play, 6 the specials of Golden Kombat that borrow a clip, 7 The Hot Mili's own clips on her own skeleton with her fire and her opponents (no number for the user). */
-export type PilotTier = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end, 3 the moves that still borrow a clip, 4 a second go at three attacks, a special attack and a fatality, 5 the reworked set the games play, 6 the specials of Golden Kombat that borrow a clip, 7 the Sichelmond; "mili" what the opponents of The Hot Mili play, whose own clips lie on her own skeleton. */
+export type PilotStage = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type PilotTier = PilotStage | "mili";
 /** The pilot pack of a figure's skeleton and stage (next to the existing combat pack, outside the PWA cache). On Mili's stage her opponents have a pack of their own. */
-export const pilotFile = (id: FigureId, tier: PilotTier = 1) => id === "lab_mili" ? MILI_PACK : combatFile(id)?.replace("combat.", tier === 7 ? "lab/mili-foe." : `lab/combat-pilot${tier === 1 ? "" : tier}.`);
+export const pilotFile = (id: FigureId, tier: PilotTier = 1) => id === "lab_mili" ? MILI_PACK : combatFile(id)?.replace("combat.", tier === "mili" ? "lab/mili-foe." : `lab/combat-pilot${tier === 1 ? "" : tier}.`);
 
 /** A small, separately loaded pack contains only clips with an alternative. */
 export const codexFile = (pilot: string) => pilot.replace(/\.(kit|max)\.glb$/, "-codex.$1.glb");

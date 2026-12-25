@@ -12,6 +12,8 @@
 
 **[Stufe 6](#stufe-6-spezialangriffe-von-golden-kombat)** (8 Clips, abgenommen und in Unity im Spiel): eigene Bewegungen und Effekte für die Spezialangriffe und die Schritte per Doppeltipp von Golden Kombat.
 
+**[Stufe 7](#stufe-7-sichelmond)** (1 Clip, wartet auf Abnahme): eigene Bewegung für den Sichelmond des Schattenklans. Im Spiel läuft dafür noch der Meteorhammer.
+
 Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. Die Spielansichten verwenden gemeinsame Kampfpakete.
 
 **Abnahme:** TheGoldenSchmidt hat Stufe 1, 2 und 3 zur Übernahme ins Spiel freigegeben und Stufe 5, Milis Clips sowie die Regeln für Meteorhammer und Fatality fürs Spiel beauftragt; einzelne Clips können danach nachgearbeitet werden ([B10](kampfsystem-plan.md#52-während-der-prototypentwicklung)). Die Arbeitsweise für Änderungen und weitere Clips beschreibt der Projekt-Skill [combat-animation](../../.agents/skills/combat-animation/SKILL.md).
@@ -20,12 +22,12 @@ Die bisherigen [Webpakete](kampfanimationen.md) bleiben als Vergleich erhalten. 
 
 Entwickleransicht: **Schatztruhe → Figurengalerie → Figur mit Kampfpaket → Animationen → Kampf-Pilot öffnen**. Die Kampfpakete laden erst dort.
 
-Die Ansicht ordnet nach Themen, nicht nach Stufen: *Garde*, *Schatten*, *Schläge*, *Tritte*, *Luft*, *Kombos*, *Würfe*, *Bewegung*, *Abwehr* und *Treffer*. Jede Animation steht genau einmal in der Liste und öffnet mit der Fassung, die das Spiel abspielt. Die Stufen unten beschreiben, wann eine Fassung entstand. Die Ordnung steht in [pilotThemes.ts](../../src/figures/pilotThemes.ts): Ein neuer Clip braucht dort einen Platz, eine neue Stufe eine Zeile in `SOURCES`. Wartet sie auf Abnahme, bekommt sie `version: "neu"` und `waiting: true`.
+Die Ansicht ordnet nach Themen, nicht nach Stufen: *Garde*, *Schatten*, *Schläge*, *Tritte*, *Luft*, *Kombos*, *Würfe*, *Bewegung*, *Abwehr* und *Treffer*. Jede Animation steht genau einmal in der Liste und öffnet mit der Fassung, die das Spiel abspielt, oder mit der neuen, die auf Abnahme wartet. Die Stufen unten beschreiben, wann eine Fassung entstand. Die Ordnung steht in [pilotThemes.ts](../../src/figures/pilotThemes.ts): Ein neuer Clip braucht dort einen Platz, eine neue Stufe eine Zeile in `SOURCES`. Wartet sie auf Abnahme, bekommt sie `version: "neu"` und `waiting: true`.
 
 Bühne und Wiedergabe bleiben immer sichtbar. Die Pfeile auf der Bühne blättern durch alle Animationen, auch über Themen hinweg und aus jedem Reiter. Darunter liegen fünf Reiter:
 
 - **Auswahl:** oben die zehn Themen, bei The Hot Mili darüber *Flammen*, darunter ihre Animationen. Vergebene Noten stehen auf der Kachel.
-- **Fassung:** *Im Spiel*, *Zweite Fassung* (Stufe 4), *Codex*, *Erste Fassung* (Stufen 1 bis 3) und *Vorher* (der Clip vor dem Pilot), soweit vorhanden. Ein Paket lädt erst, wenn seine Fassung gewählt ist. *Daneben zeigen* stellt eine zweite Fassung dazu: die ältere oben oder links, mit derselben Figur, Kamera und demselben Tempo. Marken, Effekte und Gegner gehören zur neueren. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die ältere auf die Dauer der neueren. Der Vergleich bleibt beim Blättern an. Eine Folge läuft ganz in der gewählten Fassung, auch das Ziel.
+- **Fassung:** *Im Spiel* oder *Neu* (wartet auf Abnahme), *Zweite Fassung* (Stufe 4), *Codex*, *Erste Fassung* (Stufen 1 bis 3) und *Vorher* (der Clip vor dem Pilot), soweit vorhanden. Ein Paket lädt erst, wenn seine Fassung gewählt ist. *Daneben zeigen* stellt eine zweite Fassung dazu: die ältere oben oder links, mit derselben Figur, Kamera und demselben Tempo. Marken, Effekte und Gegner gehören zur neueren. *Gleicher Start* zeigt die echten Dauern, *Gleiche Phase* streckt die ältere auf die Dauer der neueren. Der Vergleich bleibt beim Blättern an. Eine Folge läuft ganz in der gewählten Fassung, auch das Ziel.
 - **Figur:** alle Skelettfiguren mit Kampfpaket und die [Schmiede-Entwürfe](figuren-rigged.md#schmiede-figuren), die erst beim Antippen laden, für Admins auch The Hot Mili. Zur Fatality, zu den Würfen und zu Milis Attacken mit Gegner wählt *Gegner* die zweite Figur. Mili zeigt dieselben Themen aus ihrem eigenen Paket, mit eigenen Namen und Folgen, ihrem [Feuer](#feuer-giftwolke-und-fatality) und nur in einer Fassung. *Flammen* sammelt die Spezialangriffe, den Meteorschlag und die Fatality ihrer Fraktion, noch ohne Flammenhaken, Sternschnuppe und die Ulti; der Glutwurf ersetzt bei ihr den Wurf nach vorn zu zweit.
 - **Ansicht:** Kamera von der Seite (Spielperspektive), Gegenseite, schräg oder vorne. Ein- und ausschalten lassen sich der Gegner in Kombos und Spezialangriffen, die [Effekte](#effekte-der-spezialangriffe), die Marken samt Phasenanzeige, das Bodenraster, [Feste Körper](#feste-körper) und die Schleife. Kamerawackeln und Trefferstopp gibt es bewusst nicht.
 - **Bewerten:** je Fassung eine Note von 1 bis 5 und eine Anmerkung, dazu die Daten der Animation. Beides wird nur auf dem Gerät gespeichert, unter denselben Schlüsseln wie zur Zeit der Stufen. *Bewertungen kopieren* legt alle vergebenen Noten als eine Markdown-Tabelle in die Zwischenablage, mit Fassung und Tempo bei der Vergabe.
@@ -354,6 +356,18 @@ Die Clips enthalten nur den Körper. Münze, Kette, Schild, Säule und Rauch rec
 - **Im Web-Spiel**, also in der Web-Ansicht von Räumen und Training, laufen die zwölf Spezialangriffe, Goldene Statue und Schattenschlund mit genau diesen Effekten ([Aufbau](kampfanimationen.md#golden-kombat-im-web)). Beide Schritte laufen dort ohne Staub.
 - **Unity** zeichnet die Effekte der zwölf Spezialangriffe und beider Schritte ebenso ([Aufbau](../../UnityGames.md#effekte-der-spezialangriffe)). Der Gebannte erstarrt in der Trefferpose, der Gehakte wird auch dort sichtbar herangezogen. Farben und Leuchten sind auf das Licht der Goldschmiede abgestimmt. Für die Ulti-Taste zeigt es nur Funken, beide Fatalities in einfacherer Zeichnung.
 
+## Stufe 7: Sichelmond
+
+↓ + Spezial des Schattenklans in der Luft (`sMond`). Beide Spielansichten leihen sich dafür bis zur Abnahme `meteorHammer`; der Effekt läuft im Spiel schon.
+
+| Clip | Kennung | Bisher | Neu | Start → Ende | Kontakt 1 (Regel) | Kontakt 2 (Regel) | Bewegung |
+| --- | --- | --- | ---: | --- | ---: | ---: | --- |
+| Sichelmond | `shadowMoon` | `meteorHammer` | 1.033 | AIR → GUARD | 400 (390–460) | 567 (560–700) | Der Körper biegt sich in der Luft zur Sichel, Hände und Fersen hinten, und schnappt zu: Beide Hände schlagen in den Boden. Dann reißen die Arme nach beiden Seiten auseinander und steigen wie Hörner |
+
+- **Aufschlag:** Die Hände erreichen den Boden, wenn die Regeln die Figur landen lassen (400 ms, .8 m vor dem Gegner). Kontakt 2 ist der Moment, in dem die Klingen zu beiden Seiten ausbrechen. Ausholen 267, Erholung 733, Kette ab 800.
+- **Effekt:** Eine große Schattensichel schwingt mit dem Körper herum und schließt sich um den Gegner, dann laufen Klingen vom Aufschlag nach beiden Seiten, so weit wie das Trefferfenster (1,85 m), und schleudern ihn hoch. `shadowMoon` in `src/three/slamEffects.ts` zeichnet ihn für Vorschau und Web-Spiel; bei reduzierter Bewegung bleiben Sichel und Klingen.
+- **Vorschau:** Ablauf, Fall und Gegner kommen aus `goldenKombat.step`, der Sprung beginnt 1,9 m über dem Boden.
+
 ## The Hot Mili: eigene Haltung und Schläge
 
 Ihr Thema ist Feuer. Sie steht aufrecht und leicht auf den Füßen, die Hände offen, und kämpft aus der Drehung. `lab/mili.fight.glb` enthält alle Kampfclips des Spiels auf ihrem Skelett (31 Knochen, andere Ruhelage), Waffen-, Gegenstands- und Bewegungsclips sowie fünf Clips, die nur sie hat (`gasCloud`, `gasThrow`, `fireBall`, `fireLeap`, `kissStrike`). **Bei den Clips des Spiels sind Dauer, Kontakt und Kettenpunkte wie bei allen**: Sie sieht anders aus, trifft aber wie jede andere Figur.
@@ -549,6 +563,8 @@ Der Fall *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/browser/figure-ga
 - Schritte: Tempo je Fraktion, Flug während des Schubs, weiter tiefer Schritt, Kopf beim Ausweichen vom Gegner weg
 - Standfuß vom Kontakt bis zur Erholung fest, Übergangsposen, Boden (1,5 cm) und Arme höchstens 3 cm im Rumpf
 
+[combat-pilot7-test.ts](../../scripts/combat-pilot7-test.ts) prüft Stufe 7 mit denselben Grenzwerten für Übergangsposen, Standfuß, Boden und Rumpf: beide Kontakte in den Trefferfenstern, Aufschlag zur Landung der Regeln, Silhouetten (Sichel in der Luft, Hände am Boden, Arme nach beiden Seiten), deutlicher Unterschied zum Meteorhammer und die Szene mit Gegner.
+
 [combat-solid-test.ts](../../scripts/combat-solid-test.ts) prüft [Feste Körper](#feste-körper) an den echten Dreiecken: alle Clips auf sechs Figuren und die Fatality auf sieben Paaren.
 
 - keine Stelle tiefer als 3,5 cm, höchstens 3 % der Bilder tiefer als 1,2 cm
@@ -561,6 +577,7 @@ Die Smartphone-Fälle *Kampf-Pilot* in [figure-gallery.spec.ts](../../tests/brow
 
 - alle Themen ohne Scrollen, das Blättern und dass zu Beginn nur das Spielpaket lädt
 - alle zwölf Spezialangriffe, beide Schritte, Ultis, frühere Ultis, Goldene Statue und Schattenschlund über ihre ganze Zeitleiste
+- der Sichelmond auf beiden Skeletten als neue Fassung mit Hinweis auf die Abnahme
 - Fassungen nebeneinander auf beiden Skeletten, Noten und Tabelle, 320 × 568 und 915 × 412
 - alle Folgen mit Ziel, Würfe und Fatality mit gewähltem Gegner
 - The Hot Mili mit ihrem Thema *Flammen*, antwortenden Gegnern und ihrer Fatality auf beiden Skeletten
@@ -591,12 +608,14 @@ Beide Stufentests prüfen zuerst die unveränderten Pakete und dann die Kombinat
 | [combat-pilot5.max.glb](../../public/models/lab/combat-pilot5.max.glb) | dasselbe, Max-Skelett | 334.660 B |
 | [combat-pilot6.kit.glb](../../public/models/lab/combat-pilot6.kit.glb) | 8 Clips der Stufe 6 und `fightIdle`, Kit-Skelett | 301.440 B |
 | [combat-pilot6.max.glb](../../public/models/lab/combat-pilot6.max.glb) | dasselbe, Max-Skelett | 185.676 B |
+| [combat-pilot7.kit.glb](../../public/models/lab/combat-pilot7.kit.glb) | Sichelmond und `fightIdle`, Kit-Skelett | 76.560 B |
+| [combat-pilot7.max.glb](../../public/models/lab/combat-pilot7.max.glb) | dasselbe, Max-Skelett | 52.108 B |
 | [mili.fight.glb](../../public/models/lab/mili.fight.glb) | 95 Clips auf dem Skelett von The Hot Mili, für Galerie, Web und Unity | 2.392.908 B |
 | [mili-foe.kit.glb](../../public/models/lab/mili-foe.kit.glb), [mili-foe.max.glb](../../public/models/lab/mili-foe.max.glb) | 9 Clips ihrer Gegner für Vorschau und Web (`gassed`, `kissVictim`, sieben Reaktionen) | 363.512 / 232.468 B |
 | `lil_schmidt`, `mc_goldie` `.fight.glb` in [public/models/lab](../../public/models/lab) | Zusatzpakete der breiten Figuren, nur Arm- und Beinspuren, fürs Web | 518.384 / 524.836 B |
 | [combat.kit.glb](../../public/models/combat.kit.glb), [combat.max.glb](../../public/models/combat.max.glb) | bisherige 42 Clips, unverändert | 1.544.196 B / 1.208.660 B |
 
-Die Pakete und Kataloge der übrigen Stufen samt Codex bleiben mit Stufe 6 bytegleich. Die vier Codex-Pakete setzen sich wie folgt zusammen.
+Die Pakete und Kataloge der übrigen Stufen samt Codex sowie die Spielpakete bleiben mit Stufe 7 bytegleich. Die vier Codex-Pakete setzen sich wie folgt zusammen.
 
 | Datei | Inhalt | Vorher | Jetzt |
 | --- | --- | ---: | ---: |
@@ -611,8 +630,8 @@ Die Quellen sind versioniert:
 
 - [Posen und Katalogeinträge](../../scripts/assets/combat-pilot-poses.mjs)
 - [Zeitverlauf](../../scripts/assets/combat-pilot-timeline.mjs)
-- [Posen und Katalogeinträge Stufe 2](../../scripts/assets/combat-pilot2-poses.mjs), [Stufe 3](../../scripts/assets/combat-pilot3-poses.mjs), [Stufe 4](../../scripts/assets/combat-pilot4-poses.mjs), [Stufe 5](../../scripts/assets/combat-pilot5-poses.mjs), [Stufe 6](../../scripts/assets/combat-pilot6-poses.mjs) und [The Hot Mili](../../scripts/assets/mili-fight-poses.mjs)
-- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` bis `--stage=6` `combatPilot2.json` bis `combatPilot6.json`
+- [Posen und Katalogeinträge Stufe 2](../../scripts/assets/combat-pilot2-poses.mjs), [Stufe 3](../../scripts/assets/combat-pilot3-poses.mjs), [Stufe 4](../../scripts/assets/combat-pilot4-poses.mjs), [Stufe 5](../../scripts/assets/combat-pilot5-poses.mjs), [Stufe 6](../../scripts/assets/combat-pilot6-poses.mjs), [Stufe 7](../../scripts/assets/combat-pilot7-poses.mjs) und [The Hot Mili](../../scripts/assets/mili-fight-poses.mjs)
+- [Generator](../../scripts/assets/build-combat-pilot.mjs): erzeugt je Stufe beide GLBs und `combatPilot.json` bzw. mit `--stage=2` bis `--stage=7` `combatPilot2.json` bis `combatPilot7.json`
 - [Spielpakete](../../scripts/assets/build-fight-anims.mjs) für Web und Unity samt `CombatClips.json`, [Milis Paket](../../scripts/assets/build-mili-fight.mjs) samt `combatPilotMili.json`, [Zusatzpakete der breiten Figuren](../../scripts/assets/build-broad-fight.mjs); alle mit [festen Körpern](../../scripts/assets/solid-clips.ts)
 - [Kontaktbögen](../../scripts/assets/render-combat-sheets.mjs): rendert Clips auf Galeriefiguren in Chromium, ohne App-Build; Optionen im Dateikopf
 
@@ -642,6 +661,8 @@ npx tsx scripts/assets/build-broad-fight.mjs          # breite Figuren, nach bui
 npx tsx scripts/combat-pilot5-test.ts                 # PILOT_DEBUG=1: tiefste Stelle im Rumpf, vorher und jetzt
 node scripts/assets/build-combat-pilot.mjs --stage=6
 npx tsx scripts/combat-pilot6-test.ts                 # PILOT_DEBUG=1: Startpunkte, Silhouetten, Boden
+node scripts/assets/build-combat-pilot.mjs --stage=7
+npx tsx scripts/combat-pilot7-test.ts                 # PILOT_DEBUG=1: Silhouetten, Rumpf, Boden
 npx tsx scripts/mili-fight-test.ts
 npx tsx scripts/combat-solid-test.ts rig_max:rig_malik # Überschneidung; ohne Angabe alle, PILOT_DEBUG=1 nennt die Stellen
 npx tsx scripts/combat-solid-test.ts rig_max@          # dasselbe im Spielpaket
@@ -669,6 +690,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **The Hot Mili:** Wie flüssig Feuer und Gas auf echten Handys laufen, ist nicht belegt. Die Finger bewegen sich nicht einzeln. Ihr Kleid folgt den Beinen ohne eigene Nachbewegung.
 - **Stufe 3, Schwerthiebe in der Luft:** `swordAir` und `swordAirDown` fehlen noch; sie brauchen eine Schwert-Requisite in der Vorschau.
 - **Stufe 6, Hand am Boden:** Kit-Figuren haben kürzere Arme als Max. In der Schattenfontäne bleibt ihre Hand etwa 3 cm über dem Boden, Max’ Hand berührt ihn.
+- **Stufe 7:** The Hot Mili hat noch keine Fassung des Sichelmonds; er fehlt deshalb in ihren Themen.
 - **Stufe 4, Umhänge:** Der Umhang der Schmiede-Figuren reagiert auf Körper und Boden, nicht auf den Gegner.
 
 ## Integrationshinweise für das Kampfsystem
@@ -688,6 +710,7 @@ npm run test:browser -- tests/browser/figure-gallery.spec.ts --timeout=240000
 - **Stufe 3:** `FightMotion.json` ordnet `jabRun` und `airUp` ihren Clips zu. `KombatMotion.cs` spielt `hammerFist` für `gFS`, `sweep` für `gDT`, `throwOver` für `gThrow` und `throwPush` für `sThrow`; der Griff liegt beim Wurfzeitpunkt der Regeln. Ein Treffer in der Luft wechselt zu `airHit`. `gFS2` und `sDT` behalten Gerade und tiefen Tritt.
 - **Stufe 5, Würfe in Golden Kombat:** `CombatClips.json` enthält `release`, `grip` und `path`. Bis zum Loslassen führt `KombatGame.Views` den Geworfenen auf seinem Weg am Werfer, zum Werfer gedreht (`thrown` bei `gThrow`, `thrownPush` bei `sThrow`); danach geht er in die Flugbahn der Regeln über und landet auf dem Rücken. Der Trefferstopp liegt im Bild des Loslassens.
 - **Stufe 6:** `KombatMotion.cs` legt den Kontakt der Bodenzüge auf `shot.at`. `goldDive` und `portKick` beginnen mit dem Zug, laufen in Echtzeit und halten danach die Endpose bis zur Landung; `vanish` liegt vor dem Versetzen. Die Schritte laufen über die Dauer des Zugs. Die Clips stecken auch in den Paketen von Mili und den breiten Figuren.
+- **Stufe 7, nach der Abnahme:** `STAGE7` in die Spielauswahl aufnehmen (`GAME`), Spielpakete, breite Figuren und Mili neu backen, `sMond` in `src/matches/games/kombatMotion.ts` und `KombatMotion.cs` auf `shadowMoon` umstellen, `waiting` in `pilotThemes.ts` entfernen, Unity-Build. Die Spielpakete liegen im Offline-Speicher und wachsen dabei.
 - **The Hot Mili im Spiel:** `fightWorld.ts` lädt `lab/mili.fight.glb` statt des Pakets nach Skelett, Unity dieselbe Datei zur Laufzeit (`LabFigures.cs`, `Spec.fight`). Die Marken kommen für alle aus `CombatClips.json`.
 - **Meteorhammer (`gMeteor`):** ↓ + Spezial der Goldenen Garde in der Luft. 1.170 ms, Treffer 490–570 ms: Überkopf, 13 Schaden, Abschuss; verstärkt 18 Schaden und bis 260 ms unverwundbar. Der Clip beginnt im Bild des Abhebens. In Unity landet die Figur bis 36 cm kürzer, wenn der Gegner sonst im Weg stünde (`SlamRoom`).
 - **Nägel mit Köpfen (`nagel`):** zweite Fatality der Goldenen Garde neben der Statue, ↓ → ↓ + Angriff aus höchstens 1,9 m. `KombatGame.Nail.cs` führt beide Figuren auf den Abstand der Szene, passt die Tiefe an die Hüfthöhe des Verlierers an, trennt den Kopf und zeichnet Krater (`Crater.cs`) und Tropfen. Am Ende dreht sich der Sieger zur Kamera. Das Web zeigt dieselbe Szene in 2D. Bei reduzierter Bewegung erscheint nur das Endbild.

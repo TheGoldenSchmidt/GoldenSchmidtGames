@@ -15,7 +15,7 @@ import { bodyPoints } from "../src/three/bodyContact";
 import { pilotFile, type PilotTier } from "../src/three/combatPilot";
 import { RIGGED_SPECS, type FigureId } from "../src/three/riggedFigure";
 import { MAW, STATUE } from "../src/three/finishScene";
-import { FORMER_SUPERS, SPECIAL_SCENES, type SpecialScene } from "../src/three/specialScene";
+import { FORMER_SUPERS, SPECIAL_SCENES as ALL_SCENES, type SpecialScene } from "../src/three/specialScene";
 import { ULTIS, ultiPlace, type UltiAct } from "../src/matches/games/kombatUlti";
 import { MeasuredBody, selfOverlap } from "./body-overlap";
 import { checkBindings, checkMarks, glb, nodeNames } from "./combat-pilot5-test";
@@ -24,6 +24,8 @@ import { nodeClip, nodeFigure } from "./figure-kit";
 interface Mark { ms: number; phase: number }
 interface Entry { id: string; ms: number; loop?: boolean; start: string; end: string; old: string | null; oldStage?: number; category: string; limb?: string; markers: Record<string, Mark | Mark[]>; chain?: { in: Mark; out: Mark } }
 const ENTRIES = catalog.clips as unknown as Entry[];
+/** The Sichelmond has a stage of its own (combat-pilot7-test.ts). */
+const { shadowMoon: _, ...SPECIAL_SCENES } = ALL_SCENES;
 const FRAME = 1 / catalog.fps, FRAME_MS = 1000 * FRAME;
 const list = (m?: Mark | Mark[]) => m ? Array.isArray(m) ? m : [m] : [];
 const entry = (id: string) => ENTRIES.find(e => e.id === id)!, mark = (id: string, kind: string) => list(entry(id).markers[kind])[0].ms;
