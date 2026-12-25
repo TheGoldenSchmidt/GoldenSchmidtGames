@@ -187,7 +187,7 @@ Laufzeit (`TemplateData/boot.js`, Quelle im WebGL-Template, beim Bauen mitkopier
 
 ### Wärme
 
-Ein Handy wird warm, solange es viel zeichnet, auch wenn das Spiel flüssig läuft. Gemessen am ausgelieferten Build mit Software-GPU, quer 844×390, während der Fahrt; die Anteile sind Richtwerte, die echte Wärme zeigt nur ein Handy:
+Ein Handy wird warm, solange es viel zeichnet, auch wenn das Spiel flüssig läuft. Anteile im Build vor der sparsameren Nachbearbeitung, gemessen mit Software-GPU, quer 844×390, während der Fahrt; es sind Richtwerte, die echte Wärme zeigt nur ein Handy:
 
 | Was wegfällt | Kart Adventure | Tricky Tracks |
 | --- | --- | --- |
@@ -197,7 +197,17 @@ Ein Handy wird warm, solange es viel zeichnet, auch wenn das Spiel flüssig läu
 | Schattenkarte | im Messrauschen | im Messrauschen |
 
 - **Nicht die Größe der Welt:** Tricky Tracks zeichnet im Mittel 66.000 Dreiecke in der Welt, Sumo Smash 253.000. Die Nachbearbeitung (Bloom, Farbkorrektur, FXAA) füllt in allen vier gemessenen Spielen gleich viele Pixel, bei ×2 rund 5 Millionen je Bild.
-- **Kart Adventure** ist mit rund 350.000 Dreiecken und 276 Zeichenaufrufen das schwerste gemessene Spiel. Einen großen Teil davon machen die Figuren aus: Max samt Hornhelm (`max_hornhelm.glb`) hatte im gemessenen Build 32.976, mit Kontur wird er doppelt gezeichnet. Fahren zwei Max mit, sind das 132.000.
+- **Kart Adventure** ist mit rund 350.000 Dreiecken und 276 Zeichenaufrufen das schwerste gemessene Spiel. Einen großen Teil davon machen die Figuren aus: Max samt Hornhelm (`max_hornhelm.glb`) hatte dort 32.976, mit Kontur doppelt gezeichnet; jetzt sind es 11.944.
+- **Stand jetzt** gegenüber diesem Build, bei ×1,5 (Median aus drei Fahrten; einzelne Bildzeiten streuen um bis zu 8 %):
+
+  | Je Bild | Kart Adventure | mit kleinem Fahrer | Tricky Tracks | mit kleinem Fahrer |
+  | --- | --- | --- | --- | --- |
+  | Bildzeit | −5 % | −13 % | −5 % | −8 % |
+  | Rechenzeit der Engine (CPU) | −4 % | −31 % | −2 % | −15 % |
+  | Dreiecke | −19 % | −75 % | ±0 | −37 % |
+  | gefüllte Vollbildpixel | −12 % | −12 % | −10 % | −10 % |
+
+  Nicht enthalten, weil die Software-GPU kein zweifaches MSAA kann: die Ersparnis durch das abgeschaltete MSAA.
 - **Nachbearbeitung:** `GSGSetup.Frame` setzt Bloom ab einem Viertel der Auflösung mit vier Stufen (vorher halbe Auflösung, sechs Stufen). Die Streuung 0,4 statt 0,6 gleicht aus, dass jede Stufe doppelt so breit wirkt; der Schein bleibt so eng wie vorher. Kanten glättet nur FXAA; MSAA ist aus, weil es auf Handys mit zweifachem MSAA zusätzlich lief.
 - **30 Bilder/s** in Titel, Pause und Wertung der lokalen Spiele (`AppLink.Rest`, ausgelöst durch `MatchGame.phase` bzw. `state` in Lava und Parcours). Im Raum bestimmt `MatchBridge` die Rate, in der Console Edition `ConsoleStart`.
 - **Kleiner Fahrer** (`SmallDriver`, ein Mesh ohne Skelett) zum Gegenmessen: Er ersetzt in den Rennspielen die Figuren aller Fahrzeuge. Admins und Entwickler wählen ihn unter „Lokal spielen → Rennspiele“ auf der Titelkarte (`?fahrer=wahl`, auf dem Gerät gemerkt); `?fahrer=klein` erzwingt ihn für Messungen. Er ist keine Figur der App und fährt nicht in Räumen.
