@@ -15,6 +15,7 @@ import { createFinish, createStagedFinish, type Finish, type StagedFinish } from
 import { hitClassOf } from "./hitFeedback";
 import { CLIPS, MOTIONS, STAND_IN, gripPlace, kombatPose, newMemory, phaseOf, stopPose, type KombatMemory, type KombatPose } from "./kombatMotion";
 import { ACT_OF, bareHit, LIVE_SPECIALS, sameHit, sunk, trackSpecials, type LiveId } from "./kombatSpecials";
+import { pacedFrames } from "../../pacedFrames";
 
 /**
  * Golden Kombat's fighters in 3D for the web view: one transparent pass between the arena and the canvas effects
@@ -63,7 +64,8 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
   host.appendChild(canvas);
   const actors = new Map<string, Actor>(), ground = new T.Plane(new T.Vector3(0, 1, 0), 50);
   renderer.clippingPlanes = [ground];
-  let ready: CharacterKit | undefined, disposed = false, frame = 0, last = performance.now(), w = 0, h = 0, seen = -1, compiled = false, shaders = false;
+  const frames = pacedFrames();
+  let ready: CharacterKit | undefined, disposed = false, last = performance.now(), w = 0, h = 0, seen = -1, compiled = false, shaders = false;
   let finish: Finish | undefined;
 
   const show = (a: Actor, clip: string, phase: number) => {
@@ -249,7 +251,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
       }
       const top = parseFloat(getComputedStyle(host).getPropertyValue("--match-top")) || 0;
       if (w && h) render(ctx, { ...f, w, h, top }, world);
-      frame = requestAnimationFrame(draw);
+      frames.request(draw);
     } catch (error) { console.warn("Golden Kombat: 3D-Ansicht beendet", error); fail(); }
   };
   renderer.domElement.addEventListener("webglcontextlost", fail);
@@ -279,7 +281,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
   draw();
   void load().catch(error => { if (!disposed) { console.warn("Golden Kombat: Figuren nicht geladen", error); fail(); } });
   return { dispose() {
-    disposed = true; cancelAnimationFrame(frame); renderer.domElement.removeEventListener("webglcontextlost", fail);
+    disposed = true; frames.cancel(); renderer.domElement.removeEventListener("webglcontextlost", fail);
     for (const f of finishes.values()) f?.dispose(); for (const s of scenes.values()) s?.dispose(); for (const u of ultis.values()) u.dispose(); for (const s of [...specials.values(), ...bursts.values()]) s.dispose(); for (const d of doubles) d.dispose(); shots.dispose(); lights.dispose(); for (const a of actors.values()) { a.shield?.dispose(); a.fire?.dispose(); a.model.dispose(); }
     renderer.dispose(); canvas.remove(); delete host.dataset.fightClip; delete host.dataset.fatality; delete host.dataset.specials; delete host.dataset.fighters; delete host.dataset.lastStop;
   } };
