@@ -198,6 +198,9 @@ Ein Handy wird warm, solange es viel zeichnet, auch wenn das Spiel flüssig läu
 
 - **Nicht die Größe der Welt:** Tricky Tracks zeichnet im Mittel 66.000 Dreiecke in der Welt, Sumo Smash 253.000. Die Nachbearbeitung (Bloom, Farbkorrektur, FXAA) füllt in allen vier gemessenen Spielen gleich viele Pixel, bei ×2 rund 5 Millionen je Bild.
 - **Kart Adventure** ist mit rund 350.000 Dreiecken und 276 Zeichenaufrufen das schwerste gemessene Spiel. Einen großen Teil davon machen die Figuren aus: Max samt Hornhelm (`max_hornhelm.glb`) hatte im gemessenen Build 32.976, mit Kontur wird er doppelt gezeichnet. Fahren zwei Max mit, sind das 132.000.
+- **Nachbearbeitung:** `GSGSetup.Frame` setzt Bloom ab einem Viertel der Auflösung mit dem Dual-Filter und fünf Stufen. Kanten glättet nur FXAA; MSAA ist aus, weil es auf Handys mit zweifachem MSAA zusätzlich lief.
+- **30 Bilder/s** in Titel, Pause und Wertung der lokalen Spiele (`AppLink.Rest`, ausgelöst durch `MatchGame.phase` bzw. `state` in Lava und Parcours). Im Raum bestimmt `MatchBridge` die Rate, in der Console Edition `ConsoleStart`.
+- **Kleiner Fahrer** (`SmallDriver`, ein Mesh ohne Skelett) zum Gegenmessen: Er ersetzt in den Rennspielen die Figuren aller Fahrzeuge. Admins und Entwickler wählen ihn unter „Lokal spielen → Rennspiele“ auf der Titelkarte (`?fahrer=wahl`, auf dem Gerät gemerkt); `?fahrer=klein` erzwingt ihn für Messungen. Er ist keine Figur der App und fährt nicht in Räumen.
 
 ## Prüfungen
 
@@ -269,7 +272,7 @@ dotnet .artifacts/unity-kombat-sim-test/bin/KombatSim.Tests/debug/KombatSim.Test
 
 - TheGoldenSchmidt auf echten Handys mit einer und mit sechs Figuren prüfen. Dabei Gesicht, Goldarme, Umhang und Bewegungen auch bei niedriger Renderauflösung beurteilen.
 - Auf echten Handys Bildrate, Ladezeit, Akku/Wärme und Touch-Gefühl beurteilen, auch welche Stufe der dynamischen Auflösung sich einstellt.
-- [Wärme](#wärme) im nächsten Unity-Build weiter senken: Bloom ab Viertelauflösung mit weniger Stufen, FXAA prüfen, Schattenkarte 1024 statt 2048, Hornhelm mit weniger Dreiecken, keine Kontur für entfernte Karts, 30 Bilder/s in Titel, Pause und Wertung.
+- [Wärme](#wärme): auf echten Handys mit Figuren und mit kleinem Fahrer gegenmessen. Weitere Möglichkeiten: übrige Rennfiguren mit 41.000 bis 45.000 Dreiecken vereinfachen, Schattenkarte 1024 statt 2048, keine Kontur für entfernte Karts.
 - Rennspiele: Fahrgefühl am TV mit Gamepad und Bildrate auf verschiedenen Handys ([Etappe R2](docs/minigames/rennspiele-plan.md#etappen)).
 - Weitere Spiele auf die Darstellung im Raum umstellen (je Spiel: Schnappschuss in `UNITY_SNAPSHOTS`, `IOnlineMatch` in der Szene, Ansichten in `MINI_LOOKS`, Fall in `tests/browser/unity-match.spec.ts`). Offen: Tower Tumble (+ Survival; Box2D-Verhalten muss vorher in `physics2d.ts`).
 - Parcours-Probelevel: getimtes Festhalten, Lücken länger als Sprung + Hechten, Serpentinen-Glibberflut und Ventilatoren mit Anlauf nachziehen.
