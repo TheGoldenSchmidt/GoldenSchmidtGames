@@ -63,6 +63,7 @@ export function RoomScreen({
   const [inviteError, setInviteError] = useState("");
   const [error, setError] = useState("");
   const [exit, setExit] = useState<"idle" | "confirm" | "busy">("idle");
+  const [choosingHost, setChoosingHost] = useState(false);
   const viewerIndex = room.players.findIndex(player => player.id === profile.id);
   const botCount = room.players.filter(player => player.bot).length;
   const myFigure = room.players[viewerIndex]?.characterId;
@@ -133,6 +134,14 @@ export function RoomScreen({
     if (await copyText(room.code)) showCopied("code");
     else setInviteError(`Kopieren ist hier nicht möglich. Nenne deinen Freunden den Raumcode ${room.code}.`);
   }
+  // Everyone who could take over the host role; at a phone table it stays with the host phone.
+  const nextHosts = isHost && !socket.tableRoute && !room.partyTest ? room.players.filter(player => player.connected && !player.bot && player.id !== profile.id) : [];
+  function handOver(playerId: string) {
+    setError(""); setChoosingHost(false);
+    socket.timeout(8000).emit("room:host", { playerId }, (err: Error | null, response?: { ok: boolean; error?: string }) => {
+      if (err || !response?.ok) setError(response?.error ?? "Die Host-Rolle konnte nicht weitergegeben werden. Prüfe die Verbindung und versuche es erneut.");
+    });
+  }
   async function invite() {
     setInviteError("");
     const result = await shareInvite(room.code);
@@ -168,10 +177,7 @@ export function RoomScreen({
 
         <section className="iw-card">
           <h2 className="iw-plank iw-card__title">Mitspieler</h2>
-        <div className="section-heading section-heading--row">
-          <p className="iw-card__lead">{surplus ? `${connectedCount} Personen für ${seats} Plätze` : `${connectedCount} von ${seats} Plätzen besetzt`}</p>
-          <span className="live-badge"><i /> Live</span>
-        </div>
+        <p className="iw-card__lead">{surplus ? `${connectedCount} Personen für ${seats} Plätze` : `${connectedCount} von ${seats} Plätzen besetzt`}</p>
 
         <div className="player-list">
           {room.players.map((player) => (
@@ -191,6 +197,12 @@ export function RoomScreen({
             </div>
           ))}
         </div>
+        {nextHosts.length > 0 && (choosingHost ? <div className="lobby-exit__confirm host-choice" role="group" aria-labelledby="host-choice-title">
+          <h2 id="host-choice-title">Wer soll Host sein?</h2>
+          <p>Der Host wählt das Spiel und die Einstellungen und kann die Party für alle beenden.</p>
+          {nextHosts.map(player => <button key={player.id} className="button button--secondary button--wide" onClick={() => handOver(player.id)}>{player.name}</button>)}
+          <button className="button button--ghost button--wide" data-menu-direction="back" onClick={() => setChoosingHost(false)}>Abbrechen</button>
+        </div> : <button className="button button--ghost button--wide host-choice" onClick={() => setChoosingHost(true)}>Host-Rolle weitergeben</button>)}
         </section>
 
         <section className="iw-card lobby-settings">
