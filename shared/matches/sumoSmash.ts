@@ -1,6 +1,6 @@
 import { bounce, ringModule, type Fighter, type RingRules } from "./ringCore";
 
-/** Sumo Smash – free movement, a forward dash with 3 s cooldown and strong knockback. */
+/** Sumo Smash – free movement, a dash with 2.5 s cooldown and strong knockback. */
 /**
  * knock: speed of a dash victim; stunMs: time the victim slides without control
  * (friction slide per 50-ms step); bump: restitution of ordinary body contact.

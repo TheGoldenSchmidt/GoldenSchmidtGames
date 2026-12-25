@@ -55,25 +55,6 @@ export function ActionButton({ icon, label, onPress, onRelease, disabled, charge
   </button>;
 }
 
-export type SwipeDirection = 0 | 1 | 2 | 3;
-/** Detects one swipe per touch: 0 up, 1 right, 2 down, 3 left. */
-export function SwipeZone({ onSwipe, label, children, className = "" }: { onSwipe: (direction: SwipeDirection) => void; label: string; children?: ReactNode; className?: string }) {
-  const start = useRef<{ id: number; x: number; y: number; fired: boolean } | undefined>(undefined);
-  return <div className={`match-swipe-zone ${className}`} role="group" aria-label={label}
-    onPointerDown={event => { start.current = { id: event.pointerId, x: event.clientX, y: event.clientY, fired: false }; event.currentTarget.setPointerCapture(event.pointerId); }}
-    onPointerMove={event => {
-      const s = start.current;
-      if (!s || s.id !== event.pointerId || s.fired) return;
-      const dx = event.clientX - s.x, dy = event.clientY - s.y;
-      if (Math.hypot(dx, dy) < 22) return;
-      s.fired = true;
-      onSwipe(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
-    }}
-    onPointerUp={() => { start.current = undefined; }} onPointerCancel={() => { start.current = undefined; }}>
-    {children}
-  </div>;
-}
-
 /** Absolute horizontal slider across the full width: finger position → -1…1. */
 export function SliderPad({ onMove, onRelease, label, children, className = "" }: { onMove: (x: number) => void; onRelease?: () => void; label: string; children?: ReactNode; className?: string }) {
   const pointer = useRef<number | undefined>(undefined);

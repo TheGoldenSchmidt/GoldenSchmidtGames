@@ -23,7 +23,6 @@ export const NR = {
 } as const;
 
 export type RacerItem = "boost" | "gun" | "missile" | "shield";
-export const RACER_ITEMS: readonly RacerItem[] = ["boost", "gun", "missile", "shield"];
 export interface Car {
   id: string; x: number; y: number; a: number; v: number;
   /** Sideways speed (slides after hard turns and hits). */

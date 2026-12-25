@@ -37,7 +37,7 @@ export function duelTargets(g: PartyGame) {
   const p = activePartyPlayer(g);
   return g.players.filter(o => o.id !== p.id && !o.passive && o.coins > 0).map(o => ({ id: o.id, max: Math.min(DUEL.maxStake, p.coins, o.coins) })).filter(o => o.max > 0);
 }
-export { BOARD, FIELD_ICONS, FIELD_LABELS, FINAL_ROUNDS, fieldLabel, isFinalStretch, TROPHY_SHOPS, type Field } from "./partyBoard";
+export { BOARD, FIELD_LABELS, FINAL_ROUNDS, fieldLabel, isFinalStretch, TROPHY_SHOPS, type Field } from "./partyBoard";
 export type MiniId = ArenaId | MatchId;
 /** `instruction`: the short intro text; `rules`: optional details behind „Alle Regeln“. */
 export const MINIS: Record<MiniId, { name: string; seconds: number; instruction: string; rules?: string }> = {
@@ -460,7 +460,6 @@ function finishRun(g:PartyGame,id:string,now:number) {const m=g.mini!;if(m.match
   if(g.players.filter(p=>!p.passive).every(p=>m.runs[p.id].done)) rewardMini(g,now);
   else if(!g.online) {g.localMiniIndex=g.players.findIndex(p=>!p.passive&&!m.runs[p.id].done);phase(g,"mini-intro",now);}
 }
-export function partyMiniActor(g:PartyGame,id:string) {return g.online?id:g.players[g.localMiniIndex].id;}
 
 /** Arena simulation time is relative to mini.startAt. Only wall-clock deadlines move. */
 export function shiftPartyClock(game: PartyGame, elapsed: number) {

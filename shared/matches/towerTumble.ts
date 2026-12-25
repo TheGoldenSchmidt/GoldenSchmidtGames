@@ -54,8 +54,6 @@ function shape(kind: PieceKind, r: number) {
 }
 /** Cell centres of a piece relative to its centre of mass, after `r` clockwise quarter turns. */
 export function pieceCells(kind: PieceKind, r: number): [number, number][] { return shape(kind, r).cells; }
-/** Merged collision boxes of a piece (shared, do not modify). */
-export function pieceFixtures(kind: PieceKind, r: number): Fixture[] { return shape(kind, r).fixtures; }
 /** Snaps a centre-of-mass x so that cell edges sit on the half-cell grid. */
 export function snapX(kind: PieceKind, r: number, x: number) {
   const off = pieceCells(kind, r)[0][0] - .5;

@@ -112,13 +112,13 @@ Im selben WLAN geht es auch lokal: Aufgabenbranch auschecken, `npm ci`, `npm run
 
 ## Einrichtung durch den Betreiber
 
-Zuletzt geprüft am 24. November 2026: GitHub meldet das Repository als **öffentlich** und automatisches Branch-Löschen als aus (30 Remote-Branches). Die App ist für eine private Freundesrunde gedacht; ein privates Repository würde auch die erkennbaren Fremdfiguren und internen Hinweise aus der Öffentlichkeit nehmen (Actions-Minuten zählen dann gegen das Freikontingent, bei ≈3 min je CI-Lauf unkritisch).
+Zuletzt geprüft am 25. Dezember 2026: GitHub meldet das Repository als **öffentlich** und automatisches Branch-Löschen als aus (über 110 Remote-Branches). Die App ist für eine private Freundesrunde gedacht; ein privates Repository würde auch die erkennbaren Fremdfiguren und internen Hinweise aus der Öffentlichkeit nehmen (Actions-Minuten zählen dann gegen das Freikontingent; zuletzt liefen rund 1.130 Minuten in 30 Tagen). Die Versionsanzeige im Startmenü liest den PR-Titel aus der öffentlichen GitHub-API und zeigt dann nur noch den Commit.
 
 Rich (`rreicherter`) hat Schreibzugriff auf das Repository (geprüft am 20. November 2026).
 
 Noch einzurichten/zu bestätigen:
 
-- Branchschutz für `main` einrichten. PR und erfolgreichen CI-Job `test` verlangen, Force-Push und Löschen verbieten. Die Review-Einstellungen müssen Richs eigenständigen Merge gemäß den [Projektregeln](AGENTS.md#zusammenarbeit-und-auslieferung) zulassen.
+- Branchschutz für `main` einrichten. Die vorhandene Regel „Restrictions“ (kein Löschen, kein Force-Push) nennt noch keinen Branch und wirkt daher nicht. PR und erfolgreichen CI-Job `test` verlangen, Force-Push und Löschen verbieten. Die Review-Einstellungen müssen Richs eigenständigen Merge gemäß den [Projektregeln](AGENTS.md#zusammenarbeit-und-auslieferung) zulassen.
 - Automatisches Löschen gemergter Aufgabenbranches aktivieren. Alte Branches gemeinsam auf offene Arbeit prüfen, erst danach löschen.
 - Render-Blueprint synchronisieren; Deploy-Branch `main` und CI-Abwarten im Dashboard bestätigen.
 
