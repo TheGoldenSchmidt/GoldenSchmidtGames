@@ -196,7 +196,7 @@ test("Handy-Host setzt seinen Tisch fort und entfernt geschlossene Partien",asyn
   expect(await page.evaluate(()=>localStorage.getItem("spielraum.last-host.v1"))).toBeNull();
 });
 
-for(const [game,marker] of [["qwixx",".qwixx-turn"],["kribbeln",".kribbel-score-strip"],["durak",".durak-players"],["quiz",".quiz-question"],["party",".party-mini-intro"],["roll-it-up",".roll-it-up .party-mini-intro"],["free-minigame",".party-mini-intro"],["goldenschmidt",".minigame-betting"]]) {
+for(const [game,marker] of [["qwixx",".qwixx-turn"],["kribbeln",".kribbel-score-strip"],["durak",".durak-players"],["quiz",".quiz-question"],["party",".party-mini-intro"],["roll-it-up",".roll-it-up .party-mini-intro"],["free-minigame",".party-mini-intro"],["goldenschmidt",".gs-betting"]]) {
   test(`Handy-Tisch spielt ${game} per direktem Datenkanal`,async({page,browser},info)=>{
     test.skip(!["qwixx","kribbeln","durak"].includes(game)&&info.project.name==="desktop","Party und Minispiele sind nur für Smartphones vorgesehen.");
     test.setTimeout(120000);
