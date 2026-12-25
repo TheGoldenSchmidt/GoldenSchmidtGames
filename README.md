@@ -29,7 +29,7 @@ Vorher eine Figur wählen. Modi/Spielerzahlen: [Spielekatalog](shared/games.ts),
 
 ## Zwei Hostingarten
 
-- **Über das Internet:** Node-Server, Beitritt per Raumcode.
+- **Über das Internet:** Node-Server, Beitritt per Einladungslink (**Freunde einladen** in der Lobby) oder Raumcode. Der Link enthält nur den Raumcode. Auf dem iPhone öffnet er den Browser, nicht die App vom Home-Bildschirm; dort den Raumcode eintippen.
 - **Dieses Handy:** Host spielt mit und berechnet die Partie. Gäste koppeln sich im selben erreichbaren WLAN/Hotspot per QR-Einladung und Antwort; Textcodes sind ebenfalls möglich. Keine externen Verbindungsserver. Host-Handy aktiv halten; kein automatischer Gerätewechsel.
 
 Die App vorher auf jedem Gerät laden. Installation: Android über den Browser, iPhone über Safari → Teilen → Zum Home-Bildschirm. Voraussetzungen, Speicherung und Einrichtung: [Deployment](DEPLOYMENT.md).

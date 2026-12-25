@@ -32,20 +32,28 @@ export function OnlineEntryScreen({ onBack, onSelect }: {
   </main>;
 }
 
-export function RoomEntryForm({ mode, profile, testGameId = "party", testMiniId, onBack, onJoined, onCharacterChange }: {
+export function RoomEntryForm({ mode, profile, testGameId = "party", testMiniId, developer = false, invite, ownRoom, onBack, onJoined, onCharacterChange, onNameChange }: {
   mode: EntryMode;
   /** Mode "test": the game against bots chosen under "Lokal spielen", for unfinished minigames with the minigame. */
   testGameId?: GameId;
   testMiniId?: PlayableMiniId;
+  /** Development and admins choose the start value of a game against bots. */
+  developer?: boolean;
+  /** Mode "join": room code of the invitation link the app was opened with. */
+  invite?: string;
+  /** The room this device still belongs to; going back returns there. */
+  ownRoom?: string;
   profile: GuestProfile;
   onBack: () => void;
   onJoined: (room: RoomState) => void;
   onCharacterChange: (id: CharacterId) => void;
+  onNameChange: (name: string) => void;
 }) {
   const [deviceHost, setDeviceHost] = useState(!navigator.onLine);
   const [qr, setQr] = useState(false);
   const [pairing, setPairing] = useState(false);
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(invite ?? "");
+  const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   // "Freies Minispiel" with a certain minigame: the room takes it over right after its creation.
@@ -64,9 +72,13 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", testMiniId,
   const title = mode === "host" ? "Raum erstellen" : mode === "join" ? "Raum beitreten" : miniId ? miniName(miniId) : getGame(gameId).name;
   const soloFight = mode === "test" && gameId === "schulterkampf";
   const submitLabel = soloFight ? "Kampf vorbereiten"
-    : mode === "test" ? "Testpartie mit Bots erstellen"
+    : mode === "test" ? "Partie mit Bots erstellen"
     : mode === "host" ? "Neuen Raum erstellen" : title;
   const validSeed = seed !== "" && Number.isInteger(Number(seed)) && Number(seed) >= 0 && Number(seed) <= 0xffffffff;
+
+  // An invitation skips the start screen, where guests otherwise enter their name.
+  const asksName = Boolean(invite) && !profile.username.trim();
+  const guestName = asksName ? name.trim() : "";
 
   useEffect(() => {
     active.current = true;
@@ -95,7 +107,7 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", testMiniId,
     if (loading || !characterId) return;
     setLoading(true);
     setError("");
-    const player = { playerId: profile.id, characterId, name: displayName(profile) };
+    const player = { playerId: profile.id, characterId, name: guestName || displayName(profile) };
     if (mode === "test" || (mode === "host" && deviceHost)) {
       useTableTransport({ role: "host", table: crypto.randomUUID() });
       try { await nearby.start(); }
@@ -116,7 +128,10 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", testMiniId,
       setLoading(false);
       if (err || !response?.ok || !response.data) setError(response?.error ?? "Der Spielhost antwortet gerade nicht. Versuche es erneut.");
       else if (miniId) chooseMini(response.data, miniId);
-      else onJoined(response.data);
+      else {
+        if (guestName) onNameChange(guestName);
+        onJoined(response.data);
+      }
     };
     if (mode === "test") socket.timeout(15000).emit("party:test-create", { ...player, gameId, bots, seed: Number(seed) }, done);
     else if (mode === "host") socket.timeout(5000).emit("room:create", { ...player, gameId }, done);
@@ -157,12 +172,15 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", testMiniId,
         <label><input type="radio" name="hosting" checked={deviceHost} onChange={() => setDeviceHost(true)} /><MenuIcon name="group"/><span><strong>Dieses Handy</strong><small>Im selben WLAN oder Hotspot per QR einladen. Lass dein Handy geöffnet.</small></span></label>
       </fieldset>}
       {mode === "join" && <>
-        <fieldset className="hosting-choice" disabled={loading}>
+        {ownRoom && <div className="own-room"><p>Du bist noch in Raum {ownRoom}. Trittst du hier bei, bist du dort nicht mehr dabei.</p>
+          <button type="button" className="button button--ghost button--wide" data-menu-direction="back" disabled={loading} onClick={onBack}>Zurück in Raum {ownRoom}</button></div>}
+        {!invite && <fieldset className="hosting-choice" disabled={loading}>
           <legend>Deine Einladung</legend>
           <label><input type="radio" name="invitation" checked={!qr} onChange={() => changeJoinMethod(false)} /><MenuIcon name="door"/><strong>Raumcode</strong></label>
           <label><input type="radio" name="invitation" checked={qr} onChange={() => changeJoinMethod(true)} /><MenuIcon name="group"/><strong>QR vom Handy-Host</strong></label>
-        </fieldset>
+        </fieldset>}
         {!qr && <label className="field field--code"><span>Raumcode</span><input value={code} maxLength={5} autoCapitalize="characters" placeholder="ABCDE" onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} /></label>}
+        {asksName && <label className="field field--name"><span>Dein Name</span><input value={name} maxLength={24} autoComplete="nickname" placeholder={displayName(profile)} disabled={loading} onChange={e => setName(e.target.value)} /></label>}
         {qr && !characterId && <p>Wähle deine Figur, um die Einladung zu scannen.</p>}
       </>}
       {mode === "test" && <>
@@ -170,12 +188,12 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", testMiniId,
           ? <p>Du gegen bis zu fünf Bots. Jede Figur hat drei Leben. Halte das Handy quer. Die Webansicht läuft auch ohne Internet.</p>
           : <p>Du spielst allein gegen Bots. Alles läuft auf diesem Handy, auch ohne Internet, und der Spielstand bleibt hier.</p>}
         <label className="field"><span>Bot-Mitspieler</span><select value={bots} onChange={e => setBots(Number(e.target.value))}>{botCounts.map(n => <option key={n} value={n}>{n} {n === 1 ? "Bot" : "Bots"}</option>)}</select></label>
-        <details><summary>Startwert anpassen</summary><label className="field"><span>Startwert für wiederholbare Partien</span><input type="number" min="0" max="4294967295" value={seed} onChange={e => setSeed(e.target.value)} /></label></details>
+        {developer && <details><summary>Startwert anpassen</summary><label className="field"><span>Startwert für wiederholbare Partien</span><input type="number" min="0" max="4294967295" value={seed} onChange={e => setSeed(e.target.value)} /></label></details>}
       </>}
       {!qr && <button className="button button--primary button--wide" disabled={!characterId || loading || (mode === "join" && code.length !== 5) || (mode === "test" && !validSeed)}>
         {loading ? (soloFight ? "Kampf wird vorbereitet …" : "Verbindung wird hergestellt …") : submitLabel}
       </button>}
-      {!characterId && mode !== "join" && <p className="iw-note entry-hint">Wähle zuerst deine Spielfigur.</p>}
+      {!characterId && !qr && <p className="iw-note entry-hint">Wähle zuerst deine Spielfigur.</p>}
       {error && <p className="error-message" role="alert">{error}</p>}
     </form>
     {qr && characterId && <div className="iw-card room-entry qr-entry"><GuestPair onReset={() => { setPairing(false); invitationCode.current = ""; setError(""); }} onOffer={(code, table) => {

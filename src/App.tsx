@@ -26,6 +26,7 @@ import { GameIntro } from "./components/GameIntro";
 import {savedCharacter,type CharacterId} from "../shared/characters";
 import { isReleasedUnityGame, type UnityGameId } from "./unityGames";
 import { useBackStep } from "./lib/backNavigation";
+import { clearInviteAddress, invitedRoom } from "./lib/invite";
 import { useWakeLock } from "./lib/wakeLock";
 import { LeaveGameDialog } from "./components/LeaveGameDialog";
 import { AdminFigures } from "./components/RoomGalleries";
@@ -52,13 +53,20 @@ export default function App() {
   const [account, setAccount] = useState<Account>();
   const accountRevision = useRef(0);
   const [accountError, setAccountError] = useState("");
-  const [session, setSession] = useState(() => loadActiveSession(profile.id));
+  /** Room code of the invitation link the app was opened with; the join form stands open for it. */
+  const [invite, setInvite] = useState(() => { const code = invitedRoom(); return code === loadActiveSession(profile.id)?.code ? undefined : code; });
+  /** The own room when an invitation leads to another one: rejoined only on request. */
+  const [otherSession, setOtherSession] = useState(() => invite ? loadActiveSession(profile.id) : undefined);
+  const [session, setSession] = useState(() => invite ? undefined : loadActiveSession(profile.id));
   const [reconnecting, setReconnecting] = useState(Boolean(session));
   const [needsPairing, setNeedsPairing] = useState(session?.nearby?.role === "guest");
   const lobbyRequest = useRef(0);
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>(invite ? "join" : "home");
   const viewRef = useRef(view);
   viewRef.current = view;
+  const inviteRef = useRef(invite);
+  inviteRef.current = invite;
+  useEffect(clearInviteAddress, []);
   const [showProfile, setShowProfile] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [room, setRoom] = useState<RoomState>();
@@ -89,17 +97,19 @@ export default function App() {
     saveProfile(nextProfile); setProfile(nextProfile); profileRef.current = nextProfile;
     setAccount(next); setAccountError("");
     if (next) setSoundEnabled(next.settings.sound, false);
-    if (nextProfile.id !== current.id) { socket.disconnect(); setSession(loadActiveSession(nextProfile.id)); }
+    if (nextProfile.id !== current.id) { socket.disconnect(); openSavedSession(loadActiveSession(nextProfile.id)); }
     if (!canDevelop(next?.role) && (viewRef.current === "practice-world" || viewRef.current === "fight-training")) setView("local-setup");
     if (!canDevelop(next?.role) && viewRef.current === "figure-gallery") setView("home");
   }
   useEffect(() => {
     let active = true;
+    // Also for the join form of an invitation, which skips the start screen.
+    const outside = () => viewRef.current === "home" || (viewRef.current === "join" && inviteRef.current !== undefined);
     const refresh = () => {
-      if (viewRef.current !== "home") return;
+      if (!outside()) return;
       const revision = accountRevision.current;
       void accountRequest<{ account: Account | null }>("/me").then(result => {
-        if (active && viewRef.current === "home" && revision === accountRevision.current) acceptAccount(result.account ?? undefined);
+        if (active && outside() && revision === accountRevision.current) acceptAccount(result.account ?? undefined);
       }).catch(() => { /* Public and local games remain usable without the account server. */ });
     };
     refresh();
@@ -119,6 +129,21 @@ export default function App() {
     window.addEventListener("gsg:sound", update);
     return () => window.removeEventListener("gsg:sound", update);
   }, [account]);
+
+  /** Rejoins the saved room, unless an invitation to another room is open. */
+  function openSavedSession(saved?: ActiveSession) {
+    if (inviteRef.current && saved?.code !== inviteRef.current) return setOtherSession(saved);
+    setInvite(undefined);
+    setSession(saved);
+  }
+  /** Back from creating, joining or a game against bots. An invitation declined there leads back to the own room. */
+  function closeEntry() {
+    socket.disconnect();
+    setInvite(undefined);
+    setOtherSession(undefined);
+    if (otherSession) { setReconnecting(true); setSession(otherSession); setView("home"); }
+    else setView(view === "test" ? "local-setup" : "online-entry");
+  }
 
   async function openPractice() {
     const revision = accountRevision.current;
@@ -340,7 +365,7 @@ export default function App() {
     switch (view) {
       case "local-setup": case "online-entry": case "richs-universe": case "figure-gallery": return setView("home");
       case "unity": case "practice-world": case "fight-training": return setView("local-setup");
-      case "host": case "join": case "test": socket.disconnect(); return setView(view === "test" ? "local-setup" : "online-entry");
+      case "host": case "join": case "test": return closeEntry();
       case "room": return leaveOnline();
       case "game-local": case "game-online": return setLeaveAsk(true);
     }
@@ -420,10 +445,14 @@ export default function App() {
       )}
       {(view === "host" || view === "join" || view === "test") && (
         <RoomEntryForm key={view} mode={view} testGameId={testGameId} testMiniId={testMiniId}
+          developer={canDevelop(account?.role)} invite={invite} ownRoom={otherSession?.code}
           profile={profile}
-          onBack={() => { socket.disconnect(); setView(view === "test" ? "local-setup" : "online-entry"); }}
+          onBack={closeEntry}
           onCharacterChange={id=>updateProfile({...profile,characterId:id})}
+          onNameChange={username=>updateProfile({...profile,username})}
           onJoined={(nextRoom) => {
+            setInvite(undefined);
+            setOtherSession(undefined);
             keepSession(nextRoom);
             setResumeError("");
             setRoom(nextRoom);
@@ -461,7 +490,7 @@ export default function App() {
             : room.config.gameId === "fuenf-wege" ? <Suspense fallback={<p className="iw-note" role="status">Die Fünf Wege wird geladen …</p>}><FuenfWegeGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} /></Suspense>
             : room.config.gameId === "quiz" ? <Suspense fallback={<p className="iw-note" role="status">Das Quiz wird geladen …</p>}><QuizGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} /></Suspense>
             : RACE_KINDS[room.config.gameId] ? <Suspense fallback={<p className="iw-note" role="status">Das Rennen wird geladen …</p>}><RaceGameScreen profile={profile} initialRoom={room} connected={!reconnecting} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} /></Suspense>
-            : isPartyMode(room.config.gameId) && <PartyGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={room.partyTest ? undefined : ()=>backToLobby()} unityBoard={unityBoard && Boolean(room.partyTest) && room.config.gameId === "roll-it-up" && canDevelop(account?.role)}/>}
+            : isPartyMode(room.config.gameId) && <PartyGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={room.partyTest ? undefined : ()=>backToLobby()} developer={canDevelop(account?.role)} unityBoard={unityBoard && Boolean(room.partyTest) && room.config.gameId === "roll-it-up" && canDevelop(account?.role)}/>}
         </GameIntro>
       )}
       {view==="game-online" && room && !room.partyTest && session?.nearby?.role==="host" && <HostInvite code={room.code}/>}

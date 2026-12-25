@@ -24,7 +24,7 @@ test("Roll It Up! (Unity): nur für Admin/Entwicklung, Unity-Brett lädt und nim
   await page.getByRole("button", { name: /^Roll It Up! \(Unity\)/ }).tap();
   await page.getByLabel("Deine Spielfigur").selectOption({ label: "Malik" });
   await page.getByLabel("Bot-Mitspieler").selectOption("3");
-  await page.getByRole("button", { name: "Testpartie mit Bots erstellen" }).tap();
+  await page.getByRole("button", { name: "Partie mit Bots erstellen" }).tap();
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   const intro = page.getByRole("button", { name: "Intro überspringen" });
   if (await intro.count()) await intro.tap();

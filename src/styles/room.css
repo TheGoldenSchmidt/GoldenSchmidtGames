@@ -1,4 +1,10 @@
 /* Lobby und Warten im Raum; ergänzt die Inselwelt-Bausteine aus menus.css. */
+.room-invite, .own-room { display: grid; gap: 10px; }
+
+/* Einladung angenommen, obwohl das Handy noch in einem anderen Raum ist. */
+.own-room { padding: 12px 14px 14px; border: 1px solid #bb8b50; border-radius: 10px; background: #ffdf9d; color: #3a2c26; }
+.own-room p { margin: 0; font-size: .86rem; line-height: 1.5; }
+
 .sitting-out__players { list-style: none; display: grid; gap: 7px; margin: 0; padding: 0; }
 .sitting-out__players li { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 52px; font-weight: 600; }
 .sitting-out__players span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

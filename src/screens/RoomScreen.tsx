@@ -7,6 +7,7 @@ import type { GameId, GuestProfile, RoomState } from "../../shared/types";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { IslandWorld } from "../components/IslandWorld";
 import { HostInvite } from "../nearby/Pairing";
+import { copyText, shareInvite } from "../lib/invite";
 import { socket } from "../lib/socket";
 import { PartySettings } from "../components/PartySettings";
 import { MinigameSettings } from "../components/MinigameSettings";
@@ -58,7 +59,8 @@ export function RoomScreen({
   onGameStart: (room: RoomState) => void;
 }) {
   const [room, setRoom] = useState(initialRoom);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"code" | "link">();
+  const [inviteError, setInviteError] = useState("");
   const [error, setError] = useState("");
   const [exit, setExit] = useState<"idle" | "confirm" | "busy">("idle");
   const viewerIndex = room.players.findIndex(player => player.id === profile.id);
@@ -122,10 +124,20 @@ export function RoomScreen({
   // The host phone is the room's authority: it can only end the party for everyone.
   const deviceHost = isHost && socket.tableRoute?.role === "host";
 
+  function showCopied(what: "code" | "link") {
+    setCopied(what);
+    window.setTimeout(() => setCopied(undefined), 1600);
+  }
   async function copyCode() {
-    await navigator.clipboard?.writeText(room.code);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    setInviteError("");
+    if (await copyText(room.code)) showCopied("code");
+    else setInviteError(`Kopieren ist hier nicht möglich. Nenne deinen Freunden den Raumcode ${room.code}.`);
+  }
+  async function invite() {
+    setInviteError("");
+    const result = await shareInvite(room.code);
+    if (result === "copied") showCopied("link");
+    else if (result === "failed") setInviteError(`Der Link ließ sich nicht teilen. Nenne deinen Freunden den Raumcode ${room.code}.`);
   }
 
   return (
@@ -135,12 +147,16 @@ export function RoomScreen({
       <section className="page__content room">
         {socket.tableRoute?.role==="host" && !room.partyTest && <HostInvite code={room.code}/>}
         {room.partyTest ? <div className="party-test-notice">
-          <strong>{game.id === "schulterkampf" ? "Dein Bot-Kampf" : "Deine Testpartie"}</strong><br/>
+          <strong>{game.id === "schulterkampf" ? "Dein Bot-Kampf" : "Deine Partie mit Bots"}</strong><br/>
           Du und {botCount} {botCount === 1 ? "Bot" : "Bots"}. Nur du musst dich bereit melden.
-        </div> : socket.tableRoute ? <div className="room-code"><small>Handy-Tisch · Beitritt per QR beim Host</small><strong>{room.code}</strong></div>:<button className="room-code" onClick={copyCode} aria-label="Raumcode kopieren">
-          <small>{copied ? "Code kopiert" : "Raumcode antippen zum Kopieren"}</small>
-          <strong>{room.code}</strong>
-        </button>}
+        </div> : socket.tableRoute ? <div className="room-code"><small>Handy-Tisch · Beitritt per QR beim Host</small><strong>{room.code}</strong></div>:<div className="room-invite">
+          <button className="room-code" onClick={copyCode} aria-label="Raumcode kopieren">
+            <small>{copied === "code" ? "Code kopiert" : "Raumcode antippen zum Kopieren"}</small>
+            <strong>{room.code}</strong>
+          </button>
+          <button className="button button--ghost button--wide" onClick={invite}>{copied === "link" ? "Link kopiert" : "Freunde einladen"}</button>
+          {inviteError && <p className="error-message" role="alert">{inviteError}</p>}
+        </div>}
 
         <GameGallery gameId={game.id} miniId={room.config.minigames?.miniId} disabled={!isHost || Boolean(room.partyTest)} onChange={(id, workshopMini) => {
           const next = getGame(id), minis = { ...MINIGAME_DEFAULTS, ...room.config.minigames };
@@ -171,7 +187,7 @@ export function RoomScreen({
           {Array.from({ length: Math.max(0, room.config.playerCount - connectedCount) }, (_, index) => (
             <div className="player-row player-row--empty" key={`empty-${index}`}>
               <span className="player-avatar">+</span>
-              <span className="player-row__name"><strong>Freier Platz</strong><small>{socket.tableRoute?"Beim Host per QR verbinden":"Code teilen und einladen"}</small></span>
+              <span className="player-row__name"><strong>Freier Platz</strong><small>{socket.tableRoute?"Beim Host per QR verbinden":"Über „Freunde einladen“ dazuholen"}</small></span>
             </div>
           ))}
         </div>

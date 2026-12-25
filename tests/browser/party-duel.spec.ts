@@ -1,18 +1,17 @@
 import { test, expect } from "@playwright/test";
 import { minigameMenu } from "./party-session";
-import { randomUUID } from "node:crypto";
+import { openAsDeveloper } from "./account-session";
 
 /** Duellfelder (Inselparty): challenge from the board, the 1v1 match against a bot, the pot and the way back to the island. */
 for (const motion of ["reduce", "no-preference"] as const) test(`Duellfeld (${motion}): herausfordern, Duell spielen, Pott und zurück zur Insel`, async ({ page }, info) => {
   test.setTimeout(150000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: motion });
-  await page.addInitScript(profile => localStorage.setItem("spielraum.profile.v1", JSON.stringify(profile)), { id: randomUUID(), username: "Anna" });
-  await page.goto("/"); await page.getByRole("button", { name: /Lokal spielen/ }).click();
+  await openAsDeveloper(page); await page.getByRole("button", { name: /Lokal spielen/ }).click();
   await page.getByRole("button", { name: /^Inselparty 1–5 Bots/ }).click();
   await page.getByLabel("Deine Spielfigur").selectOption({ label: "Prime Rick" });
   await page.getByLabel("Bot-Mitspieler").selectOption("2");
-  await page.getByRole("button", { name: "Testpartie mit Bots erstellen" }).click();
+  await page.getByRole("button", { name: "Partie mit Bots erstellen" }).click();
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).click();
   const intro = page.getByRole("button", { name: "Intro überspringen" }); if (await intro.count()) await intro.click();
   await expect(page.locator(".party-mini-intro")).toBeVisible();

@@ -1,5 +1,6 @@
 import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect, type Page } from "@playwright/test";
+import { openAsDeveloper } from "./account-session";
 import { botRoomMini, minigameMenu } from "./party-session";
 import { moveKeys } from "./fight-moves";
 import { CHARACTERS } from "../../shared/characters";
@@ -10,15 +11,14 @@ import type { KombatGame } from "../../shared/matches/goldenKombat";
 test("Solo-Test: eigene JSON-Figur wählen, drehen und mit echten Bots spielen",async({page},info)=>{
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
   await page.emulateMedia({reducedMotion:"reduce"});
-  await page.addInitScript(profile=>localStorage.setItem("spielraum.profile.v1",JSON.stringify(profile)),{id:randomUUID(),username:"Anna"});
-  await page.goto("/");await page.getByRole("button", {name: /Lokal spielen/}).click();
+  await openAsDeveloper(page);await page.getByRole("button", {name: /Lokal spielen/}).click();
     await page.getByRole("button", {name: /^Inselparty 1–5 Bots/}).click();
-    await expect(page.getByRole("button", {name: "Testpartie mit Bots erstellen"})).toBeDisabled();
+    await expect(page.getByRole("button", {name: "Partie mit Bots erstellen"})).toBeDisabled();
     await expect(page.getByLabel("Deine Spielfigur").locator("option")).toHaveCount(CHARACTERS.length + 1);
     await page.getByLabel("Deine Spielfigur").selectOption({label: "Prime Rick"});
     await page.getByLabel("Bot-Mitspieler").selectOption("2");
-  await page.getByRole("button",{name:"Testpartie mit Bots erstellen"}).click();
-  await expect(page.getByText("Deine Testpartie",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Partie mit Bots erstellen"}).click();
+  await expect(page.getByText("Deine Partie mit Bots",{exact:true})).toBeVisible();
   await page.locator(".room summary").filter({hasText:"Deine Spielfigur"}).click();
   const preview=page.getByRole("img",{name:/3D-Vorschau/});
   await expect(preview).toHaveAttribute("data-webgl","ready");
@@ -37,7 +37,7 @@ test("Solo-Test: eigene JSON-Figur wählen, drehen und mit echten Bots spielen",
   await page.getByRole("button",{name:"Ich bin bereit",exact:true}).click();
   const intro=page.getByRole("button",{name:"Intro überspringen"});if(await intro.count())await intro.click();
   await expect(page.locator(".party-mini-intro")).toBeVisible();
-  await expect(page.getByText("Testpartie mit Bots",{exact:false}).first()).toBeVisible();
+  await expect(page.locator(".party-test-tools>summary")).toContainText(/Testwerkzeuge\s*Startwert \d+/);
   await page.locator(".party-test-tools>summary").click();
   await page.getByLabel("Minispiel auswählen").selectOption("crates");
   await page.getByRole("button",{name:"Minispiel starten",exact:true}).click();
@@ -77,8 +77,11 @@ test("Lokal spielen: Partymodi allein mit Bots, auch ohne Internet",async({page,
   await page.getByRole("button",{name:/^Inselparty 1–5 Bots/}).click();
   await page.getByLabel("Deine Spielfigur").selectOption({label:"Prime Rick"});
   await page.getByLabel("Bot-Mitspieler").selectOption("1");
-  await page.getByRole("button",{name:"Testpartie mit Bots erstellen"}).click();
-  await expect(page.getByText("Deine Testpartie",{exact:true})).toBeVisible();
+  // Start value and test tools are for development and admins only; a bot game has nobody to invite.
+  await expect(page.getByText("Startwert anpassen")).toHaveCount(0);
+  await page.getByRole("button",{name:"Partie mit Bots erstellen"}).click();
+  await expect(page.getByText("Deine Partie mit Bots",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Freunde einladen"})).toHaveCount(0);
   await page.getByRole("button",{name:"Ich bin bereit",exact:true}).click();
   const intro=page.getByRole("button",{name:"Intro überspringen"});if(await intro.count())await intro.click();
   // Opening minigame, then onto the board: all without a network connection.
@@ -94,6 +97,7 @@ test("Lokal spielen: Partymodi allein mit Bots, auch ohne Internet",async({page,
   if(await onward.isVisible())await onward.click();
   await expect(page.locator("[data-board-phase]")).toBeVisible({timeout:20000});
   await expect(page.getByRole("region",{name:"Inselkarte"})).toBeVisible();
+  await expect(page.locator(".party-test-tools")).toHaveCount(0);
   await page.screenshot({path:info.outputPath("inselparty-offline.png")});
   expect(errors).toEqual([]);
 });
@@ -112,7 +116,7 @@ test("Golden Kombat läuft nach Offline-Neuladen mit neuer Belegung gegen einen 
   await page.getByRole("button", { name: /^Golden Kombat 1 Bot/ }).tap();
   // Malik has no fixed skills: he chooses his faction.
   await page.getByLabel("Deine Spielfigur").selectOption("rig_malik");
-  await page.getByRole("button", { name: "Testpartie mit Bots erstellen" }).tap();
+  await page.getByRole("button", { name: "Partie mit Bots erstellen" }).tap();
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   const intro = page.locator(".party-mini-intro");
   // The Unity build is loaded on demand. The web renderer is in the offline cache.
@@ -158,7 +162,7 @@ test("Golden Kombat: Goldene Statue und Schattenschlund spielen in der 3D-Ansich
   await page.getByRole("button", { name: /Lokal spielen/ }).tap();
   await page.getByRole("button", { name: /^Golden Kombat 1 Bot/ }).tap();
   await page.getByLabel("Deine Spielfigur").selectOption("rig_malik");
-  await page.getByRole("button", { name: "Testpartie mit Bots erstellen" }).tap();
+  await page.getByRole("button", { name: "Partie mit Bots erstellen" }).tap();
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   const intro = page.locator(".party-mini-intro");
   // This case is about the web renderer; rooms start in Unity.

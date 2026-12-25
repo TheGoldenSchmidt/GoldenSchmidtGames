@@ -182,7 +182,7 @@ test("Handy-Host setzt seinen Tisch fort und entfernt geschlossene Partien",asyn
   await page.getByRole("button",{name:/^Inselparty 1–5 Bots/}).click();
   await page.getByLabel("Deine Spielfigur").selectOption({label:"Morty Smith"});
   await page.getByLabel("Bot-Mitspieler").selectOption("1");
-  await page.getByRole("button",{name:"Testpartie mit Bots erstellen"}).click();
+  await page.getByRole("button",{name:"Partie mit Bots erstellen"}).click();
   await page.getByRole("button",{name:"Ich bin bereit",exact:true}).click();
   await expect(page.locator(".party-mini-intro")).toBeVisible();
   await expect(page.getByRole("button",{name:"Gerät verbinden"})).toHaveCount(0);

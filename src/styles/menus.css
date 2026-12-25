@@ -173,12 +173,12 @@ dialog.iw-dialog {margin:auto;}
 .host-shelf .character-avatar { display:grid; place-items:center; width:100%; height:auto; aspect-ratio:1.35;
   border:0; border-radius:0; background:radial-gradient(ellipse at 50% 72%,#e3cf94,#928391 85%); }
 .host-shelf .character-avatar img { width:100%; height:100%; object-fit:contain; min-height:0; }
-.iw-menu .host-entry .field--code,.iw-menu .qr-entry { padding:14px; border:1px solid #be9962;
+.iw-menu .host-entry :is(.field--code,.field--name),.iw-menu .qr-entry { padding:14px; border:1px solid #be9962;
   border-radius:12px; background:linear-gradient(145deg,#383041,#211e32); color:#fff2d8; }
 .host-entry > p:not(.error-message) { color:#fff2d8; background:#282338; padding:10px; border-radius:8px; }
 .iw-menu .qr-entry .button--primary { background:transparent url("../assets/expedition/citrine.webp") center/100% 100%;
   border:0; box-shadow:none; min-height:52px; }
-.iw-menu .host-entry .field--code > span { color:#ffe3a6; }
+.iw-menu .host-entry :is(.field--code,.field--name) > span { color:#ffe3a6; }
 
 .iw-menu .room > .iw-card {
   color:#fff1d6; border:1px solid #be9962; border-radius:12px;
