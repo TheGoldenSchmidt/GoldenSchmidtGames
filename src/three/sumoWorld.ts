@@ -5,6 +5,7 @@ import type { MatchWorld, MatchWorldFrame } from "../matches/client";
 import { Debris, frameBox, Impact } from "./matchScene";
 import { riggedFigure, type CharacterKit, type RiggedFigure } from "./riggedFigure";
 import { PLAYER_COLORS, SceneKit } from "./sceneKit";
+import { pacedFrames } from "../pacedFrames";
 
 /**
  * Sumo Smash in 2.5D with rigged, animated figures: a clay ring (dohyo)
@@ -41,7 +42,8 @@ export function createSumoWorld(host: HTMLElement, read: () => MatchWorldFrame, 
 
   const impact = new Impact(world, kit), dust = new Debris(world, 80, new T.MeshStandardMaterial({ color: COLOR.clay, roughness: 1 }));
   const views = new Map<string, View>();
-  let lastSeq = 0, frame = 0, last = performance.now(), camPos: T.Vector3 | undefined, camTarget: T.Vector3 | undefined;
+  const frames = pacedFrames();
+  let lastSeq = 0, last = performance.now(), camPos: T.Vector3 | undefined, camTarget: T.Vector3 | undefined;
 
   const viewFor = (id: string, style: number, viewer: string, chosen: string | undefined): View => {
     let v = views.get(id);
@@ -140,8 +142,8 @@ export function createSumoWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     impact.update(time, reduced);
     kit.render();
     host.dataset.figures = JSON.stringify(Object.fromEntries([...views].map(([id, v]) => [id, v.fig.group.userData.characterId])));
-    frame = requestAnimationFrame(animate);
+    frames.request(animate);
   };
-  frame = requestAnimationFrame(animate);
-  return { dispose: () => { cancelAnimationFrame(frame); for (const v of views.values()) v.fig.dispose(); kit.dispose(); } };
+  frames.request(animate);
+  return { dispose: () => { frames.cancel(); for (const v of views.values()) v.fig.dispose(); kit.dispose(); } };
 }

@@ -3,6 +3,7 @@ import { BA, DIR4, type Bomber, type BombGame, type BombPower } from "../../shar
 import type { MatchWorld, MatchWorldFrame } from "../matches/client";
 import { Debris, fittedFigure, fitTiltedCamera, Impact } from "./matchScene";
 import { SceneKit, type Character } from "./sceneKit";
+import { pacedFrames } from "../pacedFrames";
 
 /**
  * Bomb Arena in 2.5D: a fixed, tilted camera over the 11 × 15 field, blocks
@@ -68,7 +69,8 @@ export function createBombWorld(host: HTMLElement, read: () => MatchWorldFrame, 
 
   const bombs = new Map<number, T.Group>(), items = new Map<string, T.Group>(), figures = new Map<string, Figure>();
   const appeared = new Map<number, number>();
-  let cells = "", lastSeq = 0, frame = 0, aspect = 0;
+  const frames = pacedFrames();
+  let cells = "", lastSeq = 0, aspect = 0;
   const seenGroups = new Set<number>();
 
   const fitCamera = () => { aspect = kit.camera.aspect; fitTiltedCamera(kit, COLS / 2 + .15, ROWS / 2 + .15, WALL_H, TILT); };
@@ -203,9 +205,9 @@ export function createBombWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     impact.update(time, reduced);
     kit.render();
     host.dataset.figures = JSON.stringify(Object.fromEntries([...figures].map(([id, fg]) => [id, fg.fig.group.userData.characterId])));
-    frame = requestAnimationFrame(animate);
+    frames.request(animate);
   };
   const yellowSpark = new T.MeshBasicMaterial({ color: COLOR.core }), redSpark = new T.MeshBasicMaterial({ color: 0xff4d3d });
-  frame = requestAnimationFrame(animate);
-  return { dispose: () => { cancelAnimationFrame(frame); yellowSpark.dispose(); redSpark.dispose(); box.dispose(); kit.dispose(); } };
+  frames.request(animate);
+  return { dispose: () => { frames.cancel(); yellowSpark.dispose(); redSpark.dispose(); box.dispose(); kit.dispose(); } };
 }

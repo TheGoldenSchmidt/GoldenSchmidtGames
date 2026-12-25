@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { preloadFigures } from "../figures/catalog";
+import { pacedFrames } from "../pacedFrames";
 
 export interface QwixxArenaPlayer { id: string; name: string; characterId?: string }
 export type QwixxArenaAction = "waiting" | "gathering" | "throwing" | "choosing";
@@ -13,7 +14,8 @@ export function QwixxArenaWorld({ players, activeId, action, reducedMotion }: {
   const [state, setState] = useState<"loading" | "ready" | "fallback">("loading");
 
   useEffect(() => {
-    let cancelled = false, frame = 0;
+    const frames = pacedFrames();
+    let cancelled = false;
     let world: { render: (elapsed: number) => void; dispose: () => void } | undefined;
     const started = performance.now();
     const fallback = () => {
@@ -36,12 +38,12 @@ export function QwixxArenaWorld({ players, activeId, action, reducedMotion }: {
             try { world?.render(time - started); } catch { fallback(); return; }
             lastFrame = time;
           }
-          frame = requestAnimationFrame(animate);
+          frames.request(animate);
         };
-        frame = requestAnimationFrame(animate);
+        frames.request(animate);
       } catch { fallback(); }
     }).catch(fallback);
-    return () => { cancelled = true; cancelAnimationFrame(frame); world?.dispose(); };
+    return () => { cancelled = true; frames.cancel(); world?.dispose(); };
   }, [players]);
 
   return <div ref={host} className="qwixx-arena-world" data-arena-state={state} data-active-player={activeId} data-action={action} aria-hidden="true">

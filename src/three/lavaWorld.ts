@@ -3,6 +3,7 @@ import { FL, FLOOR_TILES, ring, type LavaGame, type Runner } from "../../shared/
 import { followCamera, headingOf, takeCameraTurn, type ChaseLocal, type MatchWorld, type MatchWorldFrame } from "../matches/client";
 import { ChaseCamera, Debris, fittedFigure, fitTiltedCamera, Impact } from "./matchScene";
 import { SceneKit, type Character } from "./sceneKit";
+import { pacedFrames } from "../pacedFrames";
 
 /**
  * Floor is Lava in 2.5D: three floors of temple slabs stacked over glowing,
@@ -89,7 +90,8 @@ export function createLavaWorld(host: HTMLElement, read: () => MatchWorldFrame, 
   const impact = new Impact(world, kit);
   const splash = new Debris(world, 90, new T.MeshBasicMaterial({ color: 0xffffff }));
   const figures = new Map<string, Figure>();
-  let lastSeq = 0, frame = 0, aspect = 0, last = performance.now();
+  const frames = pacedFrames();
+  let lastSeq = 0, aspect = 0, last = performance.now();
 
   const figureFor = (id: string, style: number, selected: string | undefined, viewer: string): Figure => {
     let f = figures.get(id);
@@ -251,8 +253,8 @@ export function createLavaWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     impact.update(time, reduced);
     kit.render();
     host.dataset.figures = JSON.stringify(Object.fromEntries([...figures].map(([id, fg]) => [id, fg.fig.group.userData.characterId])));
-    frame = requestAnimationFrame(animate);
+    frames.request(animate);
   };
-  frame = requestAnimationFrame(animate);
-  return { dispose: () => { cancelAnimationFrame(frame); box.dispose(); kit.dispose(); } };
+  frames.request(animate);
+  return { dispose: () => { frames.cancel(); box.dispose(); kit.dispose(); } };
 }

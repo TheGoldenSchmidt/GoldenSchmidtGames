@@ -57,17 +57,19 @@ async function phone(options: { gpu: number; capped: (t: number) => boolean; sto
   };
 }
 
-// Schnelles Handy: bleibt scharf. Langsame Grafik: Stufe, die 60 Bilder/s hält.
+// Schnelles Handy: höchste Stufe, aber nie über ×1,5 (Wärme), auch mit gemerkter ×2 von früher. Langsame Grafik: Stufe, die 60 Bilder/s hält.
 const fast = await phone({ gpu: 2, capped: () => false }); fast.run(60000);
-assert.deepEqual(fast.seen, [2]);
-const slow = await phone({ gpu: 6.5, capped: () => false }); slow.run(120000);
-assert.equal(slow.ratio(), 1.5);
+assert.deepEqual(fast.seen, [1.5]);
+const before = await phone({ gpu: 2, capped: () => false, stored: "2" }); before.run(30000);
+assert.deepEqual(before.seen, [1.5]);
+const slow = await phone({ gpu: 9, capped: () => false }); slow.run(120000);
+assert.equal(slow.ratio(), 1.25);
 
-// Stromsparmodus (30 Bilder/s vom System): ×1 bringt nichts, also zurück auf ×1,5 und dort bleiben; danach wieder volle Schärfe.
+// Stromsparmodus (30 Bilder/s vom System): ×1 bringt nichts, also zurück auf ×1,5 und dort bleiben; danach wieder die höchste Stufe.
 const saver = await phone({ gpu: 2, capped: t => t < 120000 }); saver.run(118000);
-assert.deepEqual(saver.seen, [2, 1.75, 1.5, 1.25, 1, 1.5], "Ein Versuch, danach ruhig");
+assert.deepEqual(saver.seen, [1.5, 1.25, 1, 1.5], "Ein Versuch, danach ruhig");
 assert.equal(saver.store.get("gsg-unity-resolution"), "1.5");
-saver.run(40000); assert.equal(saver.ratio(), 2, "Ohne Stromsparmodus wieder ×2");
+saver.run(40000); assert.equal(saver.ratio(), 1.5, "Ohne Stromsparmodus weiter ×1,5");
 const kept = await phone({ gpu: 2, capped: () => true, stored: "1" }); kept.run(30000);
 assert.deepEqual(kept.seen, [1, 1.5], "Gemerkte Stufe ×1 löst sich ebenso");
 
@@ -76,14 +78,15 @@ const weak = await phone({ gpu: 25, capped: () => false }); weak.run(180000);
 assert.equal(weak.ratio(), 1); assert.equal(weak.seen.filter((v, i) => i > 0 && v > weak.seen[i - 1]).length, 1);
 // Gewollt gebremste Engine (Laden, Leerlauf: ein Bild alle vier Takte) ist keine langsame Grafik.
 const idle = await phone({ gpu: 2, every: 4, capped: () => false }); idle.run(30000);
-assert.deepEqual(idle.seen, [2]);
+assert.deepEqual(idle.seen, [1.5]);
 // 120-Hz-Bildschirm: Die Seite bekommt weiter kurze Bildabstände, gemessen wird deshalb, was die Engine zeichnet.
 const fast120 = await phone({ gpu: 2, hz: 120, capped: () => false }); fast120.run(20000);
-assert.deepEqual(fast120.seen, [2]); assert.ok(Math.abs(fast120.fps(5000) - 60) < 1, "120 Hz: flüssig bleibt scharf");
-const slow120 = await phone({ gpu: 6.5, hz: 120, capped: () => false }); slow120.run(120000);
-assert.ok(slow120.ratio() < 2, "120 Hz: zu langsame Grafik senkt die Auflösung");
+assert.deepEqual(fast120.seen, [1.5]); assert.ok(Math.abs(fast120.fps(5000) - 60) < 1, "120 Hz: flüssig bleibt scharf");
+const slow120 = await phone({ gpu: 9, hz: 120, capped: () => false }); slow120.run(120000);
+assert.ok(slow120.ratio() < 1.5, "120 Hz: zu langsame Grafik senkt die Auflösung");
 assert.ok(slow120.fps(5000) > 42, "120 Hz: danach wieder flüssig");
-console.log("Unity-Auflösung erfolgreich: scharf auf schnellen Handys, passende Stufe bei langsamer Grafik, ×1,5 im Stromsparmodus, Rückkehr zu ×2, nur ein Versuch auf schwachen Handys, auf 120 Hz nach den gezeichneten Bildern gemessen.");
+console.log("Unity-Auflösung erfolgreich: höchstens ×1,5, passende Stufe bei langsamer Grafik, ×1,5 im Stromsparmodus, nur ein Versuch auf schwachen Handys, auf 120 Hz nach den gezeichneten Bildern gemessen.");
 
-// Läuft hier mit: Werte der C#-Ports gegen shared/.
+// Läuft hier mit: Bildtakt der Web-Ansichten und Werte der C#-Ports gegen shared/.
+await import("./paced-frames-test");
 await import("./unity-port-constants-test");

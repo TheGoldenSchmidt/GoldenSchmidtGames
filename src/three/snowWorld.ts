@@ -4,6 +4,7 @@ import { followCamera, headingOf, takeCameraTurn, type ChaseLocal, type MatchWor
 import { ballArc } from "../matches/games/snowball";
 import { ChaseCamera, Debris, fittedFigure, fitTiltedCamera, Impact } from "./matchScene";
 import { PLAYER_COLORS, SceneKit, type Character } from "./sceneKit";
+import { pacedFrames } from "../pacedFrames";
 
 /**
  * Schneeballschlacht in 3D: a small winter arena with snow walls, pines and
@@ -79,7 +80,8 @@ export function createSnowWorld(host: HTMLElement, read: () => MatchWorldFrame, 
 
   /** Balls seen in flight; when one disappears it bursts where it was last drawn. */
   const flying = new Map<number, { x: number; y: number; h: number }>();
-  let lastSeq = 0, frame = 0, aspect = 0, lastFrame = performance.now(), chasing = false, camFresh = true;
+  const frames = pacedFrames();
+  let lastSeq = 0, aspect = 0, lastFrame = performance.now(), chasing = false, camFresh = true;
   const pose = (me: Snowballer, before: Snowballer | undefined, alpha: number) => before && Math.hypot(before.x - me.x, before.y - me.y) < 2 ? [before.x + (me.x - before.x) * alpha, before.y + (me.y - before.y) * alpha] as const : [me.x, me.y] as const;
 
   const animate = (time: number) => {
@@ -194,8 +196,8 @@ export function createSnowWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     impact.update(time, reduced);
     kit.render();
     host.dataset.figures = JSON.stringify(Object.fromEntries([...players].map(([id, p]) => [id, p.fig.group.userData.characterId])));
-    frame = requestAnimationFrame(animate);
+    frames.request(animate);
   };
-  frame = requestAnimationFrame(animate);
-  return { dispose: () => { cancelAnimationFrame(frame); kit.dispose(); } };
+  frames.request(animate);
+  return { dispose: () => { frames.cancel(); kit.dispose(); } };
 }
