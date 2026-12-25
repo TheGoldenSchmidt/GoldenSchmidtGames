@@ -8,7 +8,7 @@ import { lookChoices } from "../../shared/minigameLooks";
 import type { RoomState } from "../../shared/types";
 import { getGame } from "../../shared/games";
 import type { MinigameOptions } from "../../shared/minigameModes";
-import { isArenaId, type ArenaId } from "../../shared/partyArena";
+import type { ArenaId } from "../../shared/partyArena";
 
 export const request=<T=RoomState>(socket:Socket,event:string,payload?:unknown)=>new Promise<T>((resolve,reject)=>{
   const done=(err:Error|null,response:{ok:boolean;data?:T;error?:string})=>err?reject(err):!response.ok?reject(new Error(response.error)):resolve(response.data!);
@@ -51,7 +51,7 @@ export async function practiceSession(page:Page,miniId:ArenaId) {
   catch(error){session.close();throw error;}
 }
 /**
- * "Allein mit Bots": an Inselparty test room with one bot. The test tools open the intro of `miniId`
+ * "Lokal spielen": an Inselparty test room with one bot. The test tools open the intro of `miniId`
  * for the page's player (the host), optionally switched to the web view.
  */
 export async function botRoomMini(page:Page,miniId:PlayableMiniId,web=false) {
@@ -135,17 +135,11 @@ export async function matchStarted(page:Page) {
 }
 
 /**
- * Like `toMini`, but plays drawn match games out regularly until a classic 3D
- * arena is up (for tests about figures and 3D scenes).
+ * Arenas are never drawn any more: ends the given session and plays one as a free minigame with
+ * the same page and the same figures (for tests about figures and 3D scenes).
  */
-export async function toArenaMini(session:Session) {
-  for(let round=0;round<12;round++){
-    let room=await toMini(session);
-    if(isArenaId(room.partyGame!.mini!.id))return room;
-    for(const id of session.ids)if((await session.state()).partyGame!.phase==="mini-intro")await session.action({type:"ready"},id);
-    for(const id of session.ids)if((await session.state()).partyGame!.phase==="mini-play")await session.action({type:"finish"},id);
-    room=await session.state();
-    for(const id of session.ids)if((await session.state()).partyGame!.phase==="mini-result")await session.action({type:"next"},id);
-  }
-  throw new Error("Keine 3D-Arena gezogen.");
+export async function toArenaMini(page:Page,session:Session,characters?:CharacterId[],miniId:ArenaId="dash") {
+  session.close();
+  await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+  return onlineSession(page,false,characters,false,"free-minigame",{rounds:1,miniId});
 }

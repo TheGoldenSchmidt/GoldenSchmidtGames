@@ -8,14 +8,15 @@ test("Sechs freigegebene Figuren bleiben in gemeinsamer Insel und Arena erhalten
   test.setTimeout(90000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));await page.emulateMedia({reducedMotion:"reduce"});
   const characters:CharacterId[]=["alpha_rick_prime","alpha_summer_smith","alpha_scary_terry","alpha_mr_nimbus","alpha_doctor_timothy","alpha_pupa"];
-  const session=await onlineSession(page,false,characters);
+  let session=await onlineSession(page,false,characters);
   try{
     const world=page.locator(".party-world");await expect(world).toHaveAttribute("data-webgl","ready",{timeout:15000});
     await expect(page.locator(".party-standings .character-avatar")).toHaveCount(6);
     for(const id of characters)await expect(page.locator(`.party-standings [data-character="${id}"] img`)).toBeVisible();
     await expect.poll(()=>world.getAttribute("data-draw-calls").then(Number)).toBeGreaterThan(0);
     await page.screenshot({path:info.outputPath("sechs-figuren-insel.png")});
-    const room=await toArenaMini(session),phaseId=room.partyGame!.phaseId;
+    session=await toArenaMini(page,session,characters);
+    const room=await session.state(),phaseId=room.partyGame!.phaseId;
     for(let i=0;i<session.sockets.length;i++)await request(session.sockets[i],"party:action",{token:session.tokens[session.ids[i]],seq:(room.partyGame!.seq[session.ids[i]]??0)+1,phaseId,action:{type:"ready"}});
     const arena=page.locator(".party-action-world");await expect(arena).toHaveAttribute("data-webgl","ready",{timeout:15000});
     const actors=()=>arena.getAttribute("data-actors").then(value=>JSON.parse(value??"[]"));
@@ -60,13 +61,14 @@ test("Animierte und klassische Figuren gemischt: Insel und klassische Arena zeig
   test.setTimeout(90000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));await page.emulateMedia({reducedMotion:"reduce"});
   const characters:CharacterId[]=["rig_mc_goldie","rig_lil_schmidt","rig_kiki_komet","rig_malik","rig_max","alpha_morty_smith"];
-  const session=await onlineSession(page,false,characters);
+  let session=await onlineSession(page,false,characters);
   try{
     const world=page.locator(".party-world");await expect(world).toHaveAttribute("data-webgl","ready",{timeout:20000});
     for(const id of characters)await expect(page.locator(`.party-standings [data-character="${id}"] img`)).toBeVisible();
     await expect.poll(()=>world.getAttribute("data-draw-calls").then(Number)).toBeGreaterThan(0);
     await page.screenshot({path:info.outputPath("gemischte-figuren-insel.png")});
-    const room=await toArenaMini(session),phaseId=room.partyGame!.phaseId;
+    session=await toArenaMini(page,session,characters);
+    const room=await session.state(),phaseId=room.partyGame!.phaseId;
     for(let i=0;i<session.sockets.length;i++)await request(session.sockets[i],"party:action",{token:session.tokens[session.ids[i]],seq:(room.partyGame!.seq[session.ids[i]]??0)+1,phaseId,action:{type:"ready"}});
     const arena=page.locator(".party-action-world");await expect(arena).toHaveAttribute("data-webgl","ready",{timeout:20000});
     const actors=()=>arena.getAttribute("data-actors").then(value=>JSON.parse(value??"[]"));

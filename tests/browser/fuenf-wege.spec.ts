@@ -113,7 +113,12 @@ test("Die Fünf Wege auf zwei Handys: verdeckt aufstellen, Taktikpause, gleichze
 
     // The back button asks before leaving, above the game screen.
     await page.getByRole("button", { name: "Zurück", exact: true }).tap();
-    await expect(page.getByRole("dialog", { name: "Partie verlassen?" })).toBeVisible();
+    const leave = page.getByRole("dialog", { name: "Partie verlassen?" });
+    await expect(leave).toBeVisible();
+    // In the middle of the screen, not in its corner.
+    const box = (await leave.boundingBox())!, screen = page.viewportSize()!;
+    expect(Math.abs(box.x + box.width / 2 - screen.width / 2)).toBeLessThan(2);
+    expect(Math.abs(box.y + box.height / 2 - screen.height / 2)).toBeLessThan(2);
     await page.getByRole("button", { name: "Weiterspielen", exact: true }).tap();
 
     await page.getByRole("button", { name: "Taktikzug abschließen", exact: true }).tap();

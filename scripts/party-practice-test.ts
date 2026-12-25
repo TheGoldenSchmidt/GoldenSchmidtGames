@@ -61,7 +61,7 @@ const everyoneReady = (g: PartyGame) => { for (const p of g.players.filter(p => 
 
 // Board game, classic arena: coins and wins stay; the minigame runs until its time is up.
 {
-  let g = boardGame(people, { rounds: 5, classic: true }, true, 17, now);
+  let g = boardGame(people, { rounds: 5 }, true, 17, now);
   for (let i = 0; i < 40 && g.phase !== "mini-intro"; i++) {
     const p = activePartyPlayer(g), actions: Partial<Record<PartyGame["phase"], PartyAction>> = { turn: { type: "roll" }, path: { type: "path", destination: partyPaths(g, p)[0] }, summary: { type: "next" }, shop: { type: "shop" }, gift: { type: "gift", accept: false }, trophy: { type: "trophy", buy: false }, duel: { type: "duel" } };
     g = settleMovement(act(g, p.id, actions[g.phase]!, now += 100)); now = Math.max(now, g.movement?.arriveAt ?? now);

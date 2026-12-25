@@ -117,7 +117,7 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,unityBoard=f
   // Warm start: once cached, the engine starts hidden on the board and parks itself, so the intro needs no loading time
   // (not next to the Unity test board, not on phones with little memory).
   useEffect(()=>{
-    if(unityHost||!BOARD_PHASES.includes(g.phase)||!webglAvailable()||!miniPool(g.players.length,g.options.classic??true).some(id=>hasUnityMatch(id)&&defaultLook(id)?.renderer==="unity"))return;
+    if(unityHost||!BOARD_PHASES.includes(g.phase)||!webglAvailable()||!miniPool(g.players.length).some(id=>hasUnityMatch(id)&&defaultLook(id)?.renderer==="unity"))return;
     let live=true;
     void prefetchUnityBuild().then(()=>{if(live&&!unityBoard&&canWarmUnity())setUnityHost(true);});
     return ()=>{live=false;};

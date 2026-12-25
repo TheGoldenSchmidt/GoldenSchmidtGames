@@ -4,9 +4,9 @@ Entscheidungen: [Freigabe](approved-character-design.md); Skelettfiguren: [Pipel
 
 ## Bot-Test
 
-**Lokal spielen → Allein mit Bots** startet Brett-/Minispielmodi mit 1–5 Bots auf diesem Handy, nach vollständigem Laden offline. Figur/Rundenzahl wählen, **Ich bin bereit**; Bots nutzen dieselben Aktionen/Eingaben wie Menschen. Auf dem Brett sparen sie auf Trophäen, nutzen Kompass und Münzangel und wählen Wege zum Trophäenstand bzw. zur nächsten fehlenden Station. Andere Personen können nicht beitreten; Wiederaufnahme über **Handy-Tisch fortsetzen**.
+**Lokal spielen** startet Kampf-, Party- und Minispiele mit 1–5 Bots auf diesem Handy, nach vollständigem Laden offline. Figur/Rundenzahl wählen, **Ich bin bereit**; Bots nutzen dieselben Aktionen/Eingaben wie Menschen. Auf dem Brett sparen sie auf Trophäen, nutzen Kompass und Münzangel und wählen Wege zum Trophäenstand bzw. zur nächsten fehlenden Station. Andere Personen können nicht beitreten; Wiederaufnahme über **Handy-Tisch fortsetzen**.
 
-Brett-Testwerkzeuge: Minispielwahl, Wiederholung desselben Arenaaufbaus, Bot-Züge überspringen, Neustart mit gleichem Startwert. Eigenständige gewertete Minispielmodi bieten keine Werkzeuge zum Überspringen. Normale Mehrspielerräume erhalten keine Testwerkzeuge. Startwert bestimmt Zufallsfolgen, nicht die Wirkung unterschiedlicher Eingaben.
+Brett-Testwerkzeuge: Minispielwahl, Wiederholung desselben Arenaaufbaus, Bot-Züge überspringen, Neustart mit gleichem Startwert (sonst je Partie zufällig). Eigenständige gewertete Minispielmodi bieten keine Werkzeuge zum Überspringen. Normale Mehrspielerräume erhalten keine Testwerkzeuge. Startwert bestimmt Zufallsfolgen, nicht die Wirkung unterschiedlicher Eingaben.
 
 Auswahl im Gastprofil speichern, in Lobby änderbar; Wechsel setzt Bereitschaft zurück. Bots erhalten zufällige freigegebene Figuren unabhängig vom Spielseed. Wahl über Start, Minispielwechsel, Übung/Wiederbeitritt erhalten; Physik gleich.
 

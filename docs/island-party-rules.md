@@ -172,15 +172,14 @@ im vollständigen Raumzustand gespeichert; andere Geräte erhalten vor der
 Aufdeckung nur die Information, wer bereits gesetzt hat. Die bestehenden
 Pausen-, Wiederbeitritts- und Raumschließungsregeln gelten auch hier.
 
-## Match-Minispiele und klassische Minispiele
+## Auslosung und Minispiele in Bearbeitung
 
-Die 14 Arenen sowie Hook Wars, Chaos Run und Wippenwerk bilden die **klassischen
-Minispiele** (erste Generation, `FIRST_GEN_MINI_IDS`). Inselparty, Roll It Up! und
-Schlag den GoldenSchmidt speichern dafür die Option `classic` (Standard: an). Ohne
-sie ziehen die Modi nur neue Match-Minispiele, die zur Zahl der aktiven Spieler
-passen. Gezogen wird nach Spielfamilien, sodass sich Genres abwechseln
-([Auswahl](minigames/konzept.md#auswahl)). Die Lobby lehnt Einstellungen ab, für
-die es kein passendes Spiel gibt oder deren Rundenzahl die Auswahl übersteigt.
+Inselparty, Roll It Up! und Schlag den GoldenSchmidt losen nur fertig überarbeitete
+Minispiele aus (`READY_MINI_IDS`, alle für 2–6 Personen). Die übrigen, darunter die
+erste Generation mit ihren 14 Arenen, sind unter „Noch in Bearbeitung“ einzeln
+spielbar. Gezogen wird nach Spielfamilien, sodass sich Genres abwechseln
+([Auswahl](minigames/konzept.md#auswahl)). Die Lobby lehnt Einstellungen ab, deren
+Rundenzahl die Auswahl übersteigt.
 
 Match-Minispiele ermitteln ihre Platzierung selbst, einschließlich eigener
 Stechregeln. Bleibt danach ein Gleichstand, teilen sich die Spieler den Platz

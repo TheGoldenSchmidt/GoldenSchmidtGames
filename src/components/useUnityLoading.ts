@@ -5,6 +5,8 @@ import { unityStage } from "../unityMatch";
 export const UNITY_LOAD_LIMIT = 60000;
 /** Once Unity did not load within the limit, this page stops holding the others up (until it is reloaded). */
 let gaveUpOnce = false;
+/** Nothing to wait for in a running match: without a connection, or after giving up, the build will not come. */
+export const unityOutOfReach = () => !unityStage.ready && (gaveUpOnce || navigator.onLine === false);
 
 /**
  * True while this device still loads the Unity build the coming minigame needs (`needed`: the host

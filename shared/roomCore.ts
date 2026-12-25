@@ -1,6 +1,6 @@
 import { getGame, isPartyMode, RACE_KINDS } from "./games";
 import { checkMinigameSetup, isMinigameMode, minigameOptions, type MinigameOptions } from "./minigameModes";
-import { isPlayableMini, miniPool, type PlayableMiniId } from "./minigameCatalog";
+import { isPlayableMini, type PlayableMiniId } from "./minigameCatalog";
 import type { LavaHostGame } from "./matches/lavaHost";
 import { MATCH_MODULES, publicMatch, type MatchId } from "./matches/framework";
 import { applyPartyAction, applyPartyControl, applyPartyUnity, createPartyGame, neutralizePartyInputs, PARTY_DEFAULTS, partyOptions, publicParty, selectPartyTestMini, shiftPartyClock, startPartyTestDuel, tickParty, type PartyAction, type PartyGame, type PartyOptions, type PartyUnityReport } from "./party";
@@ -244,7 +244,6 @@ function seatsTaken(room: RoomState) {
 /** Einstellungen, mit denen eine Partie nicht starten könnte, lehnt der Raum schon in der Lobby ab. */
 function checkSetup(config: RoomState["config"], playerCount: number) {
   if (isMinigameMode(config.gameId)) checkMinigameSetup(config.gameId, minigameOptions(config.minigames), playerCount);
-  else if (isPartyMode(config.gameId) && !miniPool(playerCount, config.party?.classic ?? true).length) throw new Error("Ohne klassische Minispiele gibt es für diese Spielerzahl noch kein passendes Spiel.");
 }
 
 /** Alle Verbundenen bekommen einen Platz, soweit das gewählte Spiel es zulässt. */

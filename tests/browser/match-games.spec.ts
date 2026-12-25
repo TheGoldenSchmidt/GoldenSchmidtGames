@@ -1,4 +1,4 @@
-import { selectLobbyGame } from "./select-lobby-game";
+import { selectLobbyGame, selectWorkshopMini } from "./select-lobby-game";
 import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect, type Page } from "@playwright/test";
 import { botRoomMini, matchStarted, onlineSession } from "./party-session";
@@ -27,7 +27,7 @@ import { miniPool } from "../../shared/minigameCatalog";
  * App und spielen deshalb die Web-Ansicht (`onlineSession(…, web = true)`); Unity: `unity-*.spec.ts`.
  */
 
-test("Lobby: neue Spiele, 1st-Generation-Checkbox und 320 Pixel ohne Überlauf", async ({ page }, testInfo) => {
+test("Lobby: Rundenzahl aus fertigen Minispielen, Minispiel in Bearbeitung und 320 Pixel ohne Überlauf", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.getByRole("button", { name: /Online spielen/ }).click();
@@ -35,20 +35,15 @@ test("Lobby: neue Spiele, 1st-Generation-Checkbox und 320 Pixel ohne Überlauf",
   await selectEntryCharacter(page, "Morty Smith");
   await page.getByRole("button", { name: "Neuen Raum erstellen" }).click();
   await selectLobbyGame(page, "goldenschmidt");
-  const classic = page.getByRole("checkbox", { name: /Klassische Minispiele/ });
-  await expect(classic).toBeChecked();
-  await classic.tap();
-  await expect(classic).not.toBeChecked();
-  // Ohne Klassiker: höchstens so viele Runden wie passende neue Spiele (jeder Parcours-Lauf einzeln).
-  await expect(page.getByRole("combobox", { name: "Anzahl Minispiele" }).locator("option")).toHaveCount(miniPool(2, false).length);
-  await selectLobbyGame(page, "free-minigame");
-  await page.getByRole("combobox", { name: "Minispiel", exact: true }).selectOption("quickdraw");
+  // Höchstens so viele Runden wie fertige Minispiele (jeder Parcours-Lauf einzeln).
+  await expect(page.getByRole("combobox", { name: "Anzahl Minispiele" }).locator("option")).toHaveCount(miniPool(2).length);
+  await selectWorkshopMini(page, "Quick Draw");
   await expect(page.getByRole("combobox", { name: "Minispiel", exact: true })).toHaveValue("quickdraw");
   await selectLobbyGame(page, "party");
-  await expect(page.getByRole("checkbox", { name: /Klassische Minispiele/ })).toBeChecked();
+  await expect(page.locator(".lobby-settings").getByRole("checkbox")).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 760 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath("lobby-classic-320.png"), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("lobby-320.png"), fullPage: true });
 });
 
 for (const reducedMotion of ["reduce", "no-preference"] as const) {

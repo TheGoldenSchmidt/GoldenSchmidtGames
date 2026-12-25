@@ -10,8 +10,8 @@ import { HostInvite } from "../nearby/Pairing";
 import { socket } from "../lib/socket";
 import { PartySettings } from "../components/PartySettings";
 import { MinigameSettings } from "../components/MinigameSettings";
-import { fixedMini, isMinigameMode, minigameOptions, type MinigameOptions } from "../../shared/minigameModes";
-import { miniPool } from "../../shared/minigameCatalog";
+import { fixedMini, isMinigameMode, MINIGAME_DEFAULTS, minigameOptions, type MinigameOptions } from "../../shared/minigameModes";
+import { isWorkshopMini, miniPool } from "../../shared/minigameCatalog";
 import { defaultLook } from "../../shared/minigameLooks";
 import { hasUnityMatch } from "../unityMatch";
 import type { PartyOptions } from "../../shared/party";
@@ -32,9 +32,9 @@ export function lobbyCanBringUnity(room: RoomState) {
   try {
     if (isMinigameMode(id)) {
       const options = minigameOptions(room.config.minigames), fixed = fixedMini(id, options);
-      return fixed ? unityMini(fixed) : miniPool(room.config.playerCount, options.classic).some(unityMini);
+      return fixed ? unityMini(fixed) : miniPool(room.config.playerCount).some(unityMini);
     }
-    return isPartyMode(id) && miniPool(room.config.playerCount, room.config.party?.classic ?? true).some(unityMini);
+    return isPartyMode(id) && miniPool(room.config.playerCount).some(unityMini);
   } catch {
     return false;
   }
@@ -142,9 +142,11 @@ export function RoomScreen({
           <strong>{room.code}</strong>
         </button>}
 
-        <GameGallery gameId={game.id} disabled={!isHost || Boolean(room.partyTest)} onChange={id => {
-          const next = getGame(id);
-          if (id !== game.id) configure(id, Math.max(next.minPlayers, Math.min(next.maxPlayers, room.config.playerCount)));
+        <GameGallery gameId={game.id} miniId={room.config.minigames?.miniId} disabled={!isHost || Boolean(room.partyTest)} onChange={(id, workshopMini) => {
+          const next = getGame(id), minis = { ...MINIGAME_DEFAULTS, ...room.config.minigames };
+          // The tile "Freies Minispiel" leads back to the finished minigames.
+          const miniId = workshopMini ?? (id === "free-minigame" && isWorkshopMini(minis.miniId) ? MINIGAME_DEFAULTS.miniId : minis.miniId);
+          if (id !== game.id || miniId !== minis.miniId) configure(id, Math.max(next.minPlayers, Math.min(next.maxPlayers, room.config.playerCount)), undefined, undefined, { ...minis, miniId });
         }}/>
         <CharacterGallery previewIndex={Math.max(0,viewerIndex)} characterId={myFigure} onChange={id => { if (id !== myFigure) chooseCharacter(id); }}/>
 
