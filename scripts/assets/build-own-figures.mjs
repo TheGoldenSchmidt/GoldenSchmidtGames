@@ -15,6 +15,7 @@
  * Run: node scripts/assets/build-own-figures.mjs [--inspect]
  */
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from "node:fs";
+import { compactGlb } from "./compact-glb.mjs";
 import * as T from "three";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
@@ -286,7 +287,7 @@ for (const figure of OWN_FIGURES) {
   });
   const unity = await exportGlb();
   if (!inspect) {
-    writeFileSync(`${OUT}/${figure.file}.glb`, Buffer.from(glb)); copyFileSync(figure.palette, `${OUT}/tex/${figure.file}.png`);
+    writeFileSync(`${OUT}/${figure.file}.glb`, compactGlb(glb, { mesh: true })); copyFileSync(figure.palette, `${OUT}/tex/${figure.file}.png`);
     writeFileSync(`${UNITY}/${figure.file}.glb`, Buffer.from(unity)); copyFileSync(figure.palette, `${UNITY}/tex/${figure.file}.png`);
   }
   console.log(`${figure.file}.glb ${(glb.byteLength / 1024).toFixed(0)} KB (Unity ${(unity.byteLength / 1024).toFixed(0)} KB, ${light} Dreiecke), ${triangles} Dreiecke, ${vertices} Ecken, Clips: ${clips.map(c => `${c.name} ${c.duration.toFixed(2)} s`).join(", ")}`);

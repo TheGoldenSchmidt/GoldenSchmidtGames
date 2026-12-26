@@ -25,6 +25,7 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { compactGlb } from "./compact-glb.mjs";
 import * as T from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -584,7 +585,7 @@ const exported = Buffer.from(await new GLTFExporter().parseAsync(scene, { binary
 const glb = embed(exported, { images, materials, sampler: source.json.samplers[0], extensionsUsed: ["KHR_materials_specular", "KHR_materials_sheen"],
   copyright: "The Hot Mili / GoldenSchmidtGames, after Codex' Mili. See src/3DModels/Mili Codex/CREDITS.md." });
 mkdirSync(`${OUT}/lab`, { recursive: true });
-writeFileSync(`${OUT}/lab/${FILE}.glb`, glb);
+writeFileSync(`${OUT}/lab/${FILE}.glb`, compactGlb(glb, { mesh: true }));
 
 // The gallery's second style: the shared kit's game clips on Mili's bones (they bind by name).
 const kit = readFileSync("public/models/anims.glb"), anims = await new GLTFLoader().parseAsync(kit.buffer.slice(kit.byteOffset, kit.byteOffset + kit.byteLength), "");

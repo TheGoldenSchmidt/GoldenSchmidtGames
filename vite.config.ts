@@ -67,6 +67,8 @@ export default defineConfig({
       }
     })
   ],
+  // The quiz questions are two thirds of the phone host: a file of their own, so that an app update does not load them again.
+  worker: { format: "es", rollupOptions: { output: { manualChunks: id => id.includes("/shared/quizPack/") ? "quizPack" : undefined } } },
   server: {
     port: 5173,
     proxy: {

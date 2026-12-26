@@ -14,6 +14,7 @@
  * name. Run: node scripts/assets/build-characters.mjs
  */
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
+import { compactGlb } from "./compact-glb.mjs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
@@ -87,7 +88,7 @@ function slim(scene) {
 }
 async function write(file, scene, animations = []) {
   const glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations, onlyVisible: false });
-  writeFileSync(`${OUT}/${file}`, Buffer.from(glb));
+  writeFileSync(`${OUT}/${file}`, compactGlb(glb));
   return `${file} ${(glb.byteLength / 1024).toFixed(0)} KB`;
 }
 

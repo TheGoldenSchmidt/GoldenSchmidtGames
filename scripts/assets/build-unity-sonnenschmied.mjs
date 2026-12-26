@@ -31,7 +31,9 @@ const ERROR = .012;
 const WEAVE = .838;
 const CELLS = 16;
 
-const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }, ARRAYS = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }, ARRAYS = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
+/** Numbers stored in fewer bits (compact-glb.mjs), as three.js reads them. */
+const STEPS = { 5120: 1 / 127, 5121: 1 / 255, 5122: 1 / 32767, 5123: 1 / 65535 };
 const pick = (array, size, kept) => { const out = new array.constructor(kept.length * size); kept.forEach((from, to) => { for (let c = 0; c < size; c++) out[to * size + c] = array[from * size + c]; }); return out; };
 const concat = arrays => { const out = new arrays[0].constructor(arrays.reduce((n, a) => n + a.length, 0)); let at = 0; for (const a of arrays) { out.set(a, at); at += a.length; } return out; };
 
@@ -44,10 +46,11 @@ export async function unitySonnenschmied(glb) {
   const viewBytes = i => { const v = doc.bufferViews[i]; return bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength); };
   const read = i => {
     const a = doc.accessors[i], size = SIZES[a.type], Type = ARRAYS[a.componentType], bytes = viewBytes(a.bufferView), item = size * Type.BYTES_PER_ELEMENT, step = doc.bufferViews[a.bufferView].byteStride ?? item;
-    if (a.sparse || a.normalized) throw new Error("Zahlenformat nicht vorgesehen");
+    if (a.sparse) throw new Error("Zahlenformat nicht vorgesehen");
     const packed = new Uint8Array(a.count * item);
     for (let k = 0; k < a.count; k++) { const at = (a.byteOffset ?? 0) + k * step; packed.set(bytes.subarray(at, at + item), k * item); }
-    return new Type(packed.buffer);
+    const values = new Type(packed.buffer);
+    return a.normalized ? Float32Array.from(values, v => Math.max(v * STEPS[a.componentType], -1)) : values;
   };
 
   // ---- parts ----------------------------------------------------------------------------------------------
@@ -145,7 +148,7 @@ export async function unitySonnenschmied(glb) {
   const at = i => moved.get(i), face = doc.images.find(i => i.name !== "WovenCloth"), faceTexture = doc.textures.find(t => doc.images[t.source] === face);
   for (const m of materials) { const map = m.pbrMetallicRoughness?.baseColorTexture; if (map) map.index = 0; }
   const file = {
-    asset: { ...doc.asset, extras: { source: sourceOf(glb) } }, extensionsUsed: doc.extensionsUsed, scene: doc.scene,
+    asset: { ...doc.asset, extras: { source: sourceOf(glb) } }, extensionsUsed: doc.extensionsUsed?.filter(name => name !== "KHR_mesh_quantization"), scene: doc.scene,
     scenes: doc.scenes.map(s => ({ ...s, nodes: s.nodes.filter(i => !gone.has(i)).map(at) })),
     nodes: nodes.flatMap((n, i) => gone.has(i) ? [] : [{ ...n, ...(n.children && { children: n.children.filter(c => !gone.has(c)).map(at) }) }]),
     meshes, materials,

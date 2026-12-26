@@ -6,6 +6,7 @@
  *   npx tsx scripts/assets/build-broad-fight.mjs [rig_mc_goldie]
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { compactGlb } from "./compact-glb.mjs";
 import * as T from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -29,6 +30,6 @@ for (const [id, file] of Object.entries(BROAD_PACKS)) {
     return tracks.length ? [new T.AnimationClip(c.name, c.duration, tracks)] : [];
   });
   const glb = await new GLTFExporter().parseAsync(pack.scene, { binary: true, animations: own, onlyVisible: false });
-  writeFileSync(`public/models/${file}`, Buffer.from(glb));
+  writeFileSync(`public/models/${file}`, compactGlb(glb));
   console.log(`${file} ${(glb.byteLength / 1024).toFixed(0)} KB, ${own.length} Clips, ${own.reduce((n, c) => n + c.tracks.length, 0)} Spuren`);
 }

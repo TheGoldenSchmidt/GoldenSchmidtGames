@@ -1,6 +1,7 @@
 // From the repository root: node scripts/assets/build-sonnenschmied.mjs [output directory]
 // The portable GLB carries its own materials, skin, expressions and animation library.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { compactGlb } from "./compact-glb.mjs";
 import { join } from "node:path";
 import * as T from "three";
 import { PNG } from "pngjs";
@@ -545,7 +546,7 @@ for(let y=0;y<256;y++)for(let x=0;x<256;x++){
   const l=Math.round(236+7*folds-11*Math.max(0,folds)**6+fibre);
   const i=(y*256+x)*4;cloth.data.set([l,l,l,255],i);
 }
-const weave=PNG.sync.write(cloth);
+const weave=PNG.sync.write(cloth,{colorType:0});
 const portraitBuffer=aligned(Buffer.concat([bin,image]));
 doc.images.push({name:"WovenCloth",mimeType:"image/png",bufferView:doc.bufferViews.length});
 doc.bufferViews.push({buffer:0,byteOffset:portraitBuffer.length,byteLength:weave.length});
@@ -555,5 +556,5 @@ const binary=aligned(Buffer.concat([portraitBuffer,weave]));doc.buffers[0].byteL
 const json=Buffer.from(JSON.stringify(doc));const padded=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)]);
 const hdr=Buffer.alloc(20),chunk=Buffer.alloc(8);hdr.write("glTF");hdr.writeUInt32LE(2,4);hdr.writeUInt32LE(28+padded.length+binary.length,8);hdr.writeUInt32LE(padded.length,12);hdr.write("JSON",16);chunk.writeUInt32LE(binary.length);chunk.write("BIN",4);
 const file=join(output,"TheGoldenSchmidt_Sonnenschmied_Mobile.glb");
-writeFileSync(file,Buffer.concat([hdr,padded,chunk,binary]));
+writeFileSync(file,compactGlb(Buffer.concat([hdr,padded,chunk,binary]),{mesh:true}));
 console.log(file, "bytes",hdr.readUInt32LE(8),"bones",bones.length,"clips",clips.map(c=>c.name).join(", "));
