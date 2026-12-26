@@ -509,6 +509,7 @@ test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit E
 
 test("Kampf-Pilot: acht Spezialangriffe mit eigener Bewegung neben der geliehenen, je Skelett und bei The Hot Mili, Noten je Fassung", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(180000); // Dutzende Standbilder nacheinander, ohne Grafikkarte langsam.
   const { errors, packs, button, stage, slider, tab, group, choose, figure, contacts, at } = await openPilot(page);
   const versions = group("Fassung").getByRole("button"), beside = group("Daneben zeigen");
   const own = [["Garde", "Goldtaler", "goldCoin"], ["Garde", "Goldschild", "goldShield"], ["Garde", "Kronensturz", "goldCrown"], ["Schatten", "Schattenklinge", "shadowBlade"], ["Schatten", "Schattenschritt", "shadowStep"], ["Schatten", "Sichelrutsch", "shadowSlide"]];
