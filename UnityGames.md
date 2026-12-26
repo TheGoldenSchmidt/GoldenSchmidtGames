@@ -204,7 +204,18 @@ Ein Handy wird warm, solange es viel zeichnet, auch wenn das Spiel flüssig läu
 | gesamte Nachbearbeitung | −54 % | −51 % |
 | Welt und Figuren | −37 % | −28 % |
 
-- **Nicht die Größe der Welt:** GoldenSchmidts Tricky Tracks zeichnet im Mittel 66.000 Dreiecke in der Welt, Sumo Smash 253.000. Die Nachbearbeitung (Bloom, Farbkorrektur, FXAA) füllt in allen vier gemessenen Spielen gleich viele Pixel, bei ×2 rund 5 Millionen je Bild.
+Ersparnis durch leichte Figuren, sparsamere Schatten und Pipeline (Software-GPU bei ×1,5, je zwei Läufe im Wechsel, Abweichung unter 2 %):
+
+| Spiel | Bildzeit | Dreiecke je Bild | Zeichenaufrufe |
+| --- | --- | --- | --- |
+| GoldenSchmidts Kart Adventure | −31 % | 532.000 → 196.000 | 242 → 203 |
+| Sumo Smash | −29 % | 338.000 → 135.000 | 155 → 91 |
+| Tank Trouble | −23 % | 261.000 → 101.000 | 438 → 393 |
+| Türenlotto | −23 % | 349.000 → 139.000 | 415 → 308 |
+| Golden Kombat | −21 % | 186.000 → 106.000 | 162 → 98 |
+| GoldenSchmidts Tricky Tracks | −13 % | 141.000 → 132.000 | 162 → 160 |
+
+- **Nicht die Größe der Welt:** GoldenSchmidts Tricky Tracks zeichnet im Mittel 66.000 Dreiecke in der Welt, Sumo Smash mit den vollen Figuren 253.000. Die Nachbearbeitung (Bloom, Farbkorrektur, FXAA) füllt in allen vier gemessenen Spielen gleich viele Pixel, bei ×2 rund 5 Millionen je Bild.
 - **Figuren** sind in fast allen Spielen der größte Posten: Jede wird für Bild, Kontur und Schatten gezeichnet. Unity nutzt deshalb leichte Fassungen (8.000 bis 17.000 statt 33.000 bis 45.000 Dreiecke). Nur Golden Kombat zeigt die nachgeladenen Figuren voll, weil sie dort groß im Bild stehen.
 - **Schatten:** Karte mit 1024 Punkten Kantenlänge. `ShadowReach` passt die Reichweite an die Kamera an (16 bis 48 m): von oben bis zum fernsten sichtbaren Boden, sonst 48 m. So reicht die kleine Karte auch in den Arenen für klare Kanten. Spiele mit naher Kulisse geben die Reichweite selbst vor (`ShadowReach.Fixed`). `GSG/Toon` glättet die Kante selbst mit vier Messpunkten (der weiche Filter von URP braucht neun und mehr) und fragt die Karte auf sonnenabgewandten Flächen gar nicht ab. Mit nur einem Messpunkt werden die Kanten sichtbar wellig.
 - **Fahrer** werfen keinen eigenen Schatten, der Schatten des Fahrzeugs deckt ihn. Außerhalb des Bildes ruhen ihre Animationen.
