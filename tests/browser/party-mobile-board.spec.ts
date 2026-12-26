@@ -6,6 +6,7 @@ import { onlineSession } from "./party-session";
 const characters=["rig_max","lab_goldie_forge","lab_kroesus","lab_lil_forge","lab_schmidt_forge","lab_mili"] as const;
 for(const mode of ["party","roll-it-up"] as const)for(const motion of ["no-preference","reduce"] as const) {
   test(`${mode}: bildschirmfüllender Brett-HUD und laufende Figuren (${motion})`,async({page},info)=>{
+    test.setTimeout(120000); // Three screen sizes and many panels over the board, slow without a graphics card.
     await page.emulateMedia({reducedMotion:motion});
     const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
     const session=await onlineSession(page,true,[...characters],true,mode,undefined,["Anna","Ben","Clara","David","Emma","Finn"].map(name=>`${name} mit einem langen Namen`));

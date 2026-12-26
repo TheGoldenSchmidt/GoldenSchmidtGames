@@ -8,7 +8,7 @@ export default defineConfig({
     VitePWA({
       registerType: "prompt",
       injectRegister: false,
-      includeAssets: ["gsg-icon-32.png", "gsg-steinwappen-192.png", "gsg-steinwappen-512.png", "gsg-apple-touch-icon.png", "characters/*.png", "characters/lab/lab_{schmidt_forge,max_forge,goldie_forge,lil_forge,kroesus,mili}.png", "models/*.glb", "models/tex/*"],
+      includeAssets: ["gsg-icon-32.png", "gsg-steinwappen-192.png", "gsg-steinwappen-512.png", "gsg-apple-touch-icon.png", "characters/*.png", "characters/lab/lab_{schmidt_forge,max_forge,goldie_forge,lil_forge,kroesus,mili}.png", "models/*.glb", "models/*.light.bin", "models/tex/*"],
       manifest: {
         id: "/",
         name: "GoldenSchmidtGames",

@@ -9,6 +9,7 @@ const distance = (a: number[], b: number[]) => Math.hypot(...a.map((value, i) =>
 for (const mode of ["party", "roll-it-up"] as const) {
   for (const motion of ["no-preference", "reduce"] as const) {
     test(`${mode}: Figurenfokus, Kameratasten und Feldsuche (${motion})`, async ({ page }, info) => {
+      test.setTimeout(120000); // Many camera moves, about a second each without a graphics card.
       await page.emulateMedia({ reducedMotion: motion });
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));

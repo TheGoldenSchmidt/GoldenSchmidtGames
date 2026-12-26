@@ -153,7 +153,9 @@ export const playedIdFor = (chosen: unknown, slot: number): FigureId => isRigged
 const HAIRS = ["buns", "buzzed", "beard"] as const;
 
 /** A loaded own model; `textured` keeps the materials of its file. */
-export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material>; textured?: boolean }
+export interface OwnModel { scene: T.Object3D; clips: T.AnimationClip[]; materials: Record<string, T.Material>; textured?: boolean; light?: LightModel }
+/** The geometries of a model with fewer triangles over the same vertices, by the full ones (`lightModel`). */
+export type LightModel = Map<T.BufferGeometry, T.BufferGeometry>;
 /**
  * Another set of clips for an own model (the gallery compares animation styles): named like
  * the model's own clips (`OWN_LOOPS`/`OWN_SHOTS` apply), or `byState` after the game states
@@ -176,6 +178,32 @@ export interface CharacterKit {
   own: Record<string, OwnModel>;
 }
 
+/** The meshes of a loaded model, in the order of the lists in its .light.bin. */
+export function meshesOf(scene: T.Object3D): T.Mesh[] {
+  const meshes: T.Mesh[] = [];
+  scene.traverse(o => { if ((o as T.Mesh).isMesh) meshes.push(o as T.Mesh); });
+  return meshes;
+}
+/** Reads the shorter triangle lists of a model (scripts/assets/build-light-figures.ts); undefined if they belong to another state of it. */
+export function lightModel(scene: T.Object3D, bytes: ArrayBuffer): LightModel | undefined {
+  const meshes = meshesOf(scene), head = meshes.length * 8, light: LightModel = new Map();
+  if (bytes.byteLength < head) return undefined;
+  const counts = new Uint32Array(bytes, 0, meshes.length * 2);
+  let at = head;
+  for (const [i, { geometry }] of meshes.entries()) {
+    const count = counts[i * 2 + 1];
+    if (counts[i * 2] !== geometry.attributes.position.count || at + count * 2 > bytes.byteLength) return undefined;
+    const fewer = new T.BufferGeometry();
+    Object.assign(fewer.attributes, geometry.attributes); Object.assign(fewer.morphAttributes, geometry.morphAttributes);
+    fewer.morphTargetsRelative = geometry.morphTargetsRelative; fewer.userData = geometry.userData;
+    fewer.setIndex(new T.BufferAttribute(new Uint16Array(bytes, at, count), 1));
+    light.set(geometry, fewer); at += count * 2;
+  }
+  return at === bytes.byteLength ? light : undefined;
+}
+
+/** Models with a .light.bin: those of the figures the games offer. */
+export const LIGHT_FILES: ReadonlySet<string> = new Set(CHARACTERS.flatMap(c => { const spec = FIGURE_SPECS[c.id]; return spec.kind === "own" ? [spec.file] : []; }));
 const ownPending = new Map<string, Promise<OwnModel>>();
 /** An own model with its palette (fabric matt, hardware such as helmet, buckles and eyes a little glossy) or its own materials. */
 function loadOwn(file: string, ownMaterials = false): Promise<OwnModel> {
@@ -185,6 +213,9 @@ function loadOwn(file: string, ownMaterials = false): Promise<OwnModel> {
     request = ownMaterials ? new GLTFLoader().register(embeddedImages).loadAsync(`${base}${file}.glb`).then(gltf => texturedModel(gltf.scene, gltf.animations))
       : Promise.all([new GLTFLoader().loadAsync(`${base}${file}.glb`), new T.TextureLoader().loadAsync(`${base}tex/${file}.png`)])
         .then(([gltf, map]) => ownModel(gltf.scene, gltf.animations, map));
+    // Without its light list a figure shows all its triangles everywhere.
+    if (LIGHT_FILES.has(file)) request = Promise.all([request, fetch(`${base}${file}.light.bin`).then(r => r.ok ? r.arrayBuffer() : undefined).catch(() => undefined)])
+      .then(([model, bytes]) => { model.light = bytes && lightModel(model.scene, bytes); return model; });
     ownPending.set(file, request);
     request.catch(() => ownPending.delete(file));
   }
@@ -746,7 +777,7 @@ function buildHuman(kit: CharacterKit, spec: Human, player: number, materials: T
 }
 
 /** Own model: a copy of the loaded scene with the shared palette materials (fixed colours), or the file's own ones (`textured`, with a material `tint` in the player colour); `face` sets its expression. */
-function buildOwn(own: OwnModel, spec: Own, color: number, materials: T.Material[]) {
+function buildOwn(own: OwnModel, spec: Own, color: number, materials: T.Material[], light: boolean) {
   const model = cloneSkinned(own.scene) as T.Object3D;
   // SkeletonUtils clones a skeleton for each mesh. Parts using the same skin can upload
   // one bone texture per character. Separate instances still have independent poses.
@@ -754,6 +785,7 @@ function buildOwn(own: OwnModel, spec: Own, color: number, materials: T.Material
   model.traverse(o => {
     const mesh = o as T.SkinnedMesh;
     if (!mesh.isMesh) return;
+    if (light) mesh.geometry = own.light?.get(mesh.geometry) ?? mesh.geometry;
     if (mesh.isSkinnedMesh) {
       const skin = mesh.skeleton, shared = skins.get(skin.boneInverses);
       if (shared && shared.bones.length === skin.bones.length && shared.bones.every((b, i) => b === skin.bones[i])) mesh.skeleton = shared;
@@ -824,14 +856,15 @@ function clipsFor(kit: CharacterKit, pelvis: number) {
  * A player's character, `height` world units tall, facing +Z. `chosen` is the
  * selected character (`playedIdFor`; one whose file was not loaded falls back to a stand-in by slot);
  * `color` is the player colour for clothing and accents. `style` replaces an own model's clips
- * (with `withStand` added); its size still follows the model's own standing pose.
+ * (with `withStand` added); its size still follows the model's own standing pose. `light` draws an own model with
+ * about a quarter of its triangles, for scenes that show it small and often with others.
  */
-export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number, style?: ClipSet): RiggedFigure & { preview(clip: T.AnimationClip): void } {
+export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, color: number, height: number, style?: ClipSet, light = false): RiggedFigure & { preview(clip: T.AnimationClip): void } {
   let id: FigureId = playedIdFor(chosen, slot), spec = FIGURE_SPECS[id];
   // An own model that was not loaded (scenes preload the chosen characters) shows a stand-in instead.
   if (spec.kind === "own" && !kit.own[spec.file]) { console.warn(`Figur nicht geladen: ${id}`); id = standIn(slot); spec = FIGURE_SPECS[id]; }
   const group = new T.Group(), materials: T.Material[] = [], textures: T.Texture[] = [], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
-  const { model, pelvis } = own ? buildOwn(own, spec as Own, color, materials) : buildHuman(kit, spec as Human, color, materials);
+  const { model, pelvis } = own ? buildOwn(own, spec as Own, color, materials, light) : buildHuman(kit, spec as Human, color, materials);
   mergeStatic(model);
   group.add(model); group.userData.characterId = id;
   // Own models with looks start with the first of each.
@@ -928,6 +961,9 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
         mixer.clipAction(previewClip).time = phase * previewClip.duration;
         mixer.update(0);
       } else mixer.update(dt);
+      // Where the legs are in the step (standing: 0), for tests and data attributes.
+      const run = !previewClip && !shot && (loop === "jog" || loop === "sprint" || loop === "crouchWalk") ? loopAction(loop) : undefined;
+      group.userData.stride = run ? Math.sin(run.time / run.getClip().duration * Math.PI * 2) * run.getEffectiveWeight() : 0;
     },
     settle(dt) { follow?.(); springs?.(dt); cloth?.(dt); },
     setSolid(on) {

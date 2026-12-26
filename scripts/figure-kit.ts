@@ -16,14 +16,15 @@ export function withoutTextures(bytes: Buffer) {
   out.write("glTF", 0); out.writeUInt32LE(2, 4); out.writeUInt32LE(out.length, 8); out.writeUInt32LE(text.length, 12); out.write("JSON", 16);
   return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
 }
-const load = async (name: string) => new GLTFLoader().parseAsync(withoutTextures(await file(name)) as ArrayBuffer, "");
+/** A model of public/models without its images. */
+export const loadModel = async (name: string) => new GLTFLoader().parseAsync(withoutTextures(await file(name)) as ArrayBuffer, "");
 
 const HAIRS = ["buns", "beard", "buzzed"];
 let shared: Promise<CharacterKit> | undefined;
 /** The kit of `loadCharacterKit` with the own models of `ids`. */
 export async function nodeKit(ids: readonly FigureId[]): Promise<CharacterKit> {
   shared ??= (async () => {
-    const [m, f, anims, ...hairs] = await Promise.all([load("body_m.glb"), load("body_f.glb"), load("anims.glb"), ...HAIRS.map(h => load(`hair_${h}.glb`))]);
+    const [m, f, anims, ...hairs] = await Promise.all([loadModel("body_m.glb"), loadModel("body_f.glb"), loadModel("anims.glb"), ...HAIRS.map(h => loadModel(`hair_${h}.glb`))]);
     const textures = new Proxy({}, { get: () => new T.Texture() }) as Record<string, T.Texture>;
     return { bodies: { m, f }, hairs: Object.fromEntries(HAIRS.map((h, i) => [h, hairs[i]])), rig: anims.scene, clips: anims.animations, textures, own: {} } as unknown as CharacterKit;
   })();
@@ -31,7 +32,7 @@ export async function nodeKit(ids: readonly FigureId[]): Promise<CharacterKit> {
   for (const id of ids) {
     const spec = FIGURE_SPECS[id];
     if (spec.kind !== "own" || kit.own[spec.file]) continue;
-    const gltf = await load(`${spec.file}.glb`);
+    const gltf = await loadModel(`${spec.file}.glb`);
     kit.own[spec.file] = spec.textured ? texturedModel(gltf.scene, gltf.animations) : ownModel(gltf.scene, gltf.animations, null);
   }
   return kit;
@@ -41,7 +42,7 @@ export async function nodeFigure(id: FigureId, height = 1.65) { return riggedFig
 const packs = new Map<string, Promise<T.AnimationClip[]>>();
 /** Clips of a pack in public/models, as the stage hands them to a figure. */
 export async function nodeClip(pack: string, name: string, figure: FigureId) {
-  if (!packs.has(pack)) packs.set(pack, load(pack).then(g => g.animations));
+  if (!packs.has(pack)) packs.set(pack, loadModel(pack).then(g => g.animations));
   const clip = (await packs.get(pack)!).find(c => c.name === name);
   if (!clip) throw new Error(`${pack}: ${name} fehlt`);
   return withFist(figure, clip);
