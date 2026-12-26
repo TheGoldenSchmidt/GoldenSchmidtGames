@@ -67,7 +67,7 @@ Erste Generation (klassische Arenen, Wippenwerk, Hook Wars, Chaos Run) wird nich
 
 | Ort | Inhalt |
 | --- | --- |
-| `Assets/GSG/Scripts/Runtime/Common` | `CombatKit` (Bausteine beider Kampfspiele), `Palette`, `Hud` (UI Toolkit + Touch, Spielerleiste, Tasten links), `CameraRig` (Cinemachine), `Figure`, `Sfx` (Geräusche aus `SoundBank`, Musik als Synthese), `Fx` (Partikel, Shake, Hit-Stop), `EffectBrush` und `SolidBrush` (Effekte, die jedes Bild neu gezeichnet werden), `SceneLook`, `AppLink` (URL-Parameter), `LabFigures` (Figuren aus Dateien der App zur Laufzeit), `Cape` (schwingende Umhänge, wie `src/three/clothChains.ts`), `GameSwitch` (Startszene, `?spiel=`), `MatchGame` + `Seat` (Spielhülle: Titel, Countdown, Pause, Endtafel, Spieler gegen Bots), `Kit` (Toon-Materialien, Grundkörper, erzeugte Meshes mit neutraler UV) |
+| `Assets/GSG/Scripts/Runtime/Common` | `CombatKit` (Bausteine beider Kampfspiele), `Palette`, `Hud` (UI Toolkit + Touch, Spielerleiste, Tasten links), `CameraRig` (Cinemachine), `Figure`, `Sfx` (Geräusche aus `SoundBank`, Musik als Synthese), `Fx` (Partikel, Shake, Hit-Stop), `EffectBrush` und `SolidBrush` (Effekte, die jedes Bild neu gezeichnet werden), `SceneLook`, `ShadowReach` (Schattenreichweite nach der Kamera), `AppLink` (URL-Parameter), `LabFigures` (Figuren aus Dateien der App zur Laufzeit, außer in Golden Kombat mit den [leichten Dreieckslisten](docs/minigames/figuren-rigged.md#leichtere-fassung-für-bretter-und-arenen) der App), `Cape` (schwingende Umhänge, wie `src/three/clothChains.ts`), `GameSwitch` (Startszene, `?spiel=`), `MatchGame` + `Seat` (Spielhülle: Titel, Countdown, Pause, Endtafel, Spieler gegen Bots), `Kit` (Toon-Materialien, Grundkörper, erzeugte Meshes mit neutraler UV) |
 | `Assets/GSG/Scripts/Runtime/Parcours` (Läufe) | `CourseData` (JSON-Spiegel von `parcoursCourses.ts`) + `CourseBuilder` (Strecke aus den Daten mit den Probelevel-Hindernissen), `RunGame` (Lauf gegen Bots, `IRaceHost`); `ParcoursRunner` lässt sich per `bot` von außen steuern; online `ParcoursOnline` + `RemoteRacer` (Läufe und Standhaft) |
 | `Assets/GSG/Resources/GSG/Courses` | Streckendaten aller Läufe als JSON; nach Änderungen an `parcoursCourses.ts` neu erzeugen (`npx tsx scripts/unity-export-courses.ts`; `npm run test:rules` meldet veraltete Dateien) |
 | `Assets/GSG/Scripts/Runtime/Ring`, `Bombs`, `Snow`, `Tower` | Regel-Ports (`RingSim`, `BombSim`, `SnowSim`) und Spiele (`RingGame` für Sumo/Bumper, `BombGame`, `SnowGame`, `TowerGame`) |
@@ -81,7 +81,7 @@ Erste Generation (klassische Arenen, Wippenwerk, Hook Wars, Chaos Run) wird nich
 | `Assets/GSG/Scripts/Editor` | `GSGSetup` (Materialien, Figuren-Prefabs, Szenen, Projekt-/WebGL-Einstellungen), `GSGPlaytest` (Mechanik-Prüfung im Play Mode) |
 | `Assets/GSG/Shaders` | `GSG/Toon` (optional Alphamaske `_Cutoff`, Seiten `_Cull`, Vertexfarbe `_VertexColor`; für geladene Figuren), `GSG/Outline`, `GSG/Glow` (Lava/Glibber), `GSG/Sky`, `GSG/Particle`, `GSG/Effect` (durchscheinende Formen von `EffectBrush`, ohne Textur) |
 | `Assets/GSG/Resources/GSG` | Materialien, Figuren-Prefabs, Schriften, HUD-Stylesheets (`Hud.uss`, `Roll.uss`), Panel-Einstellungen, `Klaenge.bytes` (alle Geräusche, gebaut mit `scripts/assets/build-sounds.mjs`; [Quellen](src/assets/audio/QUELLEN.md)), `RollDemo.json` und `RollDemoGrinder.json` (vorbereitete Brettzustände für Editor und `?demo=1`, Grinder mit `&brett=grinder` bzw. `RollGame.DemoBoard = "grinder"`) |
-| `Assets/WebGLTemplates/GSG` | Startseite ohne Inline-Skript (CSP), Ladebalken, Pixeldichte ≤ 1,5 |
+| `Assets/WebGLTemplates/GSG` | Startseite ohne Inline-Skript (CSP), Ladebalken, Pixeldichte ≤ 1,5 (mit `sparen=1` ≤ 1,25) |
 
 Menü **GSG → 1 Alles einrichten** (oder `GSGSetup.All()`) baut Materialien, Figuren, alle Szenen und die WebGL-Einstellungen reproduzierbar neu. Einzelschritte: Menü GSG 2–10 (4b = eigene Figuren aus `Models/<datei>.glb`, 9 = Startszene, 10 = Szenen der Match-Spiele aus `MatchScenes`).
 
@@ -146,7 +146,13 @@ In Golden Kombat und GoldenSchmidts Kart Adventure stehen alle acht Figuren zur 
 
 ### Sonnenschmied in den gemeinsamen Build aufnehmen
 
-Im Repository-Stamm mit geschlossenem Projekt, lizenziertem Unity 6000.6.10f1 und WebGL-Modul ausführen. Die GLB ist bereits exportiert. Bei abweichendem Installationsort `UNITY_EDITOR` auf die Editor-Datei setzen. Der Editor darf nicht unter einem Ordner liegen, dessen `package.json` `"type": "module"` enthält: Dann scheitern Unitys Node-Werkzeuge beim Linken (`self is not defined`). Unter Windows hilft ein vorübergehendes Laufwerk (`subst U: <Editor-Ordner>`). Der erste Befehl prüft ohne Unity die GLB-Kopien und die Szenenliste.
+Im Repository-Stamm mit geschlossenem Projekt, lizenziertem Unity 6000.6.10f1 und WebGL-Modul ausführen. Die GLB unter `Assets/GSG/Models/` ist aus dem Modell der App abgeleitet: gleiche Knochen und Clips, aber 9 statt 33 Netze und rund 17.000 Dreiecke. Nach einer Änderung an `public/models/TheGoldenSchmidt_Sonnenschmied_Mobile.glb` neu erzeugen:
+
+```bash
+node scripts/assets/build-unity-sonnenschmied.mjs
+```
+
+Bei abweichendem Installationsort `UNITY_EDITOR` auf die Editor-Datei setzen. Der Editor darf nicht unter einem Ordner liegen, dessen `package.json` `"type": "module"` enthält: Dann scheitern Unitys Node-Werkzeuge beim Linken (`self is not defined`). Unter Windows hilft ein vorübergehendes Laufwerk (`subst U: <Editor-Ordner>`). Der erste Befehl prüft ohne Unity, ob die GLB zum Modell der App gehört, und die Szenenliste.
 
 ```bash
 node scripts/unity-build.mjs --check
@@ -179,6 +185,7 @@ Laufzeit (`TemplateData/boot.js`, Quelle im WebGL-Template, beim Bauen mitkopier
 
 - **Vorladen:** Kann das Spiel des Raums standardmäßig ein Unity-Minispiel bringen (festes Minispiel oder Ziehung, `lobbyCanBringUnity`), lädt schon die Raum-Lobby, sonst die Brettphase die vier Build-Dateien einmal pro Seite nacheinander mit niedriger Priorität in den Browser-Cache (`src/unityPrefetch.ts`; nicht mit Datensparmodus oder offline). Das erste Unity-Minispiel startet dann ohne Download in der Intro.
 - **Warmstart:** Liegt der Build im Cache, startet die Brettphase den Match-Rahmen verdeckt (`UnityMatchHost`). Meldet er sich bereit, ohne gezeigt zu werden, schickt `unityStage` sofort `idle`: Bildrate 4, nach 1,5 s geparkt (`window.gsgParked`). Die Intro wartet dann weder auf Download noch auf den Engine-Start. Das gilt auch für den neu geladenen Rahmen nach einem Kontextverlust. Kein Warmstart neben dem Unity-Brett von Roll It Up! und auf Handys mit `navigator.deviceMemory` < 4 GB (`canWarmUnity`); dort startet die Engine wie bisher in der Intro.
+- **Energie sparen:** Der Schalter im Profil der App (anfangs aus, auf dem Gerät gemerkt, `src/lib/energy.ts`) hängt `sparen=1` an jede Build-Adresse. Unity zielt dann überall auf 30 Bilder/s (`AppLink.FrameRate`), `boot.js` beginnt bei ×1,25. Die Web-Ansichten halten dieselben Grenzen. Das Spielergebnis ändert sich nicht. Ein laufender Build übernimmt die Wahl erst beim nächsten Laden.
 - **Dynamische Auflösung:** Stufen ×1,5 (1,5-fache CSS-Auflösung, wie die Web-Welten) / 1,25 / 1. Mehr zeichnet ein schnelles Handy zwar flüssig, wird dabei aber heiß ([Wärme](#wärme)). Start auf der zuletzt eingestellten Stufe des Geräts (`localStorage` `gsg-unity-resolution`, gleiche Herkunft wie die App), sonst ganz oben. Gemessen werden die Bilder, die Unity wirklich zeichnet (`preMainLoop`), nicht die Bildschirmtakte der Seite: Auf 120 Hz blieben diese auch bei ruckelndem Unity kurz. Gewollt gebremste Phasen (Laden, Leerlauf) zählen nicht. Liegt der Median der Bildabstände über 2 s über 24 ms (< ~42 Bilder/s), folgt die nächste Stufe, über 40 ms (< 25 Bilder/s) die übernächste. Nach dreimal 2 s unter 18 ms geht es eine Stufe hoch, außer diese Stufe war auf der Seite schon zweimal zu langsam. Ruckeln, das der Median nicht zeigt, zählt über den Anteil später Bilder (> 25 ms): über 20 % in zwei Messungen nacheinander senkt um eine Stufe. Bringt das nichts, bremst der Prozessor; dann gilt wieder die schärfere Stufe, der nächste Versuch folgt frühestens nach zwei Minuten. Im Stromsparmodus (iOS: höchstens 30 Bilder/s) hilft keine Stufe: Läuft auch ×1 mit gleichmäßigen 30 Bildern/s, geht es einmal zurück auf ×1,5 und bleibt dort, solange die Bildrate nicht sinkt. `scripts/unity-resolution-test.ts` prüft das mit nachgebildeten Handys (60 und 120 Hz). Aktueller Stand in `window.gsgResolution`, `?debug=1` protokolliert Wechsel.
 - **App-Wechsel:** Der Rahmen hat nie den Browserfokus, weil Unity die Berührungen selbst verarbeitet; `OnApplicationFocus` käme deshalb nie an. `boot.js` meldet Unity das Verstecken der Seite als `blur` und die Rückkehr zwei gezeichnete Bilder später als `focus`. Lokale Spiele pausieren dadurch, Raumspiele laufen weiter. Der Ton (`AudioContext`) schläft auf einer versteckten Seite und im geparkten Build.
 - **Notch, Statusleiste, Home-Leiste:** Unitys HUD kennt diese Flächen nicht und hält 10 px Abstand zum Bildrand. Die App lässt das Unity-Bild deshalb davor enden (`--unity-top` usw. in `src/styles/matches.css`, um diese 10 px verringert, im gedrehten Rahmen mitgedreht).
@@ -196,20 +203,13 @@ Ein Handy wird warm, solange es viel zeichnet, auch wenn das Spiel flüssig läu
 | Auflösung ×1,5 statt ×2 | −44 % Bildzeit | −35 % |
 | gesamte Nachbearbeitung | −54 % | −51 % |
 | Welt und Figuren | −37 % | −28 % |
-| Schattenkarte | im Messrauschen | im Messrauschen |
 
 - **Nicht die Größe der Welt:** GoldenSchmidts Tricky Tracks zeichnet im Mittel 66.000 Dreiecke in der Welt, Sumo Smash 253.000. Die Nachbearbeitung (Bloom, Farbkorrektur, FXAA) füllt in allen vier gemessenen Spielen gleich viele Pixel, bei ×2 rund 5 Millionen je Bild.
-- **GoldenSchmidts Kart Adventure** ist mit rund 350.000 Dreiecken und 276 Zeichenaufrufen das schwerste gemessene Spiel. Einen großen Teil davon machen die Figuren aus: Max samt Hornhelm (`max_hornhelm.glb`) hatte dort 32.976, mit Kontur doppelt gezeichnet; jetzt sind es 11.944.
-- **Stand jetzt** gegenüber diesem Build, bei ×1,5 (Median aus drei Fahrten; einzelne Bildzeiten streuen um bis zu 8 %):
-
-  | Je Bild | GoldenSchmidts Kart Adventure | mit kleinem Fahrer | GoldenSchmidts Tricky Tracks | mit kleinem Fahrer |
-  | --- | --- | --- | --- | --- |
-  | Bildzeit | −5 % | −13 % | −5 % | −8 % |
-  | Rechenzeit der Engine (CPU) | −4 % | −31 % | −2 % | −15 % |
-  | Dreiecke | −19 % | −75 % | ±0 | −37 % |
-  | gefüllte Vollbildpixel | −12 % | −12 % | −10 % | −10 % |
-
-  Nicht enthalten, weil die Software-GPU kein zweifaches MSAA kann: die Ersparnis durch das abgeschaltete MSAA.
+- **Figuren** sind in fast allen Spielen der größte Posten: Jede wird für Bild, Kontur und Schatten gezeichnet. Unity nutzt deshalb leichte Fassungen (8.000 bis 17.000 statt 33.000 bis 45.000 Dreiecke). Nur Golden Kombat zeigt die nachgeladenen Figuren voll, weil sie dort groß im Bild stehen.
+- **Schatten:** Karte mit 1024 Punkten Kantenlänge. `ShadowReach` passt die Reichweite an die Kamera an (16 bis 48 m): von oben bis zum fernsten sichtbaren Boden, sonst 48 m. So reicht die kleine Karte auch in den Arenen für klare Kanten. Spiele mit naher Kulisse geben die Reichweite selbst vor (`ShadowReach.Fixed`). `GSG/Toon` glättet die Kante selbst mit vier Messpunkten (der weiche Filter von URP braucht neun und mehr) und fragt die Karte auf sonnenabgewandten Flächen gar nicht ab. Mit nur einem Messpunkt werden die Kanten sichtbar wellig.
+- **Fahrer** werfen keinen eigenen Schatten, der Schatten des Fahrzeugs deckt ihn. Außerhalb des Bildes ruhen ihre Animationen.
+- **Streckenkarte:** Die Strecke wird einmal gezeichnet, danach bewegen sich nur die Punkte der Karts.
+- **Pipeline:** Zusatzlichter, Reflexionsproben, Licht-Cookies und Linsenreflexe sind abgeschaltet. Kein Spiel nutzt sie. Wer eines davon braucht, schaltet es in `GSGSetup.Project` wieder ein.
 - **Nachbearbeitung:** `GSGSetup.Frame` setzt Bloom ab einem Viertel der Auflösung mit vier Stufen (vorher halbe Auflösung, sechs Stufen). Die Streuung 0,4 statt 0,6 gleicht aus, dass jede Stufe doppelt so breit wirkt; der Schein bleibt so eng wie vorher. Kanten glättet nur FXAA; MSAA ist aus, weil es auf Handys mit zweifachem MSAA zusätzlich lief.
 - **30 Bilder/s** in Titel, Pause und Wertung der lokalen Spiele (`AppLink.Rest`, ausgelöst durch `MatchGame.phase` bzw. `state` in Lava und Parcours). Im Raum bestimmt `MatchBridge` die Rate, in der Console Edition `ConsoleStart`.
 - **Kleiner Fahrer** (`SmallDriver`, ein Mesh ohne Skelett) zum Gegenmessen: Er ersetzt in den Rennspielen die Figuren aller Fahrzeuge. Admins und Entwickler wählen ihn unter „Lokal spielen → Rennspiele“ auf der Titelkarte (`?fahrer=wahl`, auf dem Gerät gemerkt); `?fahrer=klein` erzwingt ihn für Messungen. Er ist keine Figur der App und fährt nicht in Räumen.
@@ -285,7 +285,7 @@ dotnet .artifacts/unity-kombat-sim-test/bin/KombatSim.Tests/debug/KombatSim.Test
 
 - TheGoldenSchmidt auf echten Handys mit einer und mit sechs Figuren prüfen. Dabei Gesicht, Goldarme, Umhang und Bewegungen auch bei niedriger Renderauflösung beurteilen.
 - Auf echten Handys Bildrate, Ladezeit, Akku/Wärme und Touch-Gefühl beurteilen, auch welche Stufe der dynamischen Auflösung sich einstellt.
-- [Wärme](#wärme): auf echten Handys mit Figuren und mit kleinem Fahrer gegenmessen. Weitere Möglichkeiten: übrige Rennfiguren mit 41.000 bis 45.000 Dreiecken vereinfachen, Schattenkarte 1024 statt 2048, keine Kontur für entfernte Karts.
+- [Wärme](#wärme): auf echten Handys mit Figuren und mit kleinem Fahrer gegenmessen, jeweils mit und ohne „Energie sparen“. Weitere Möglichkeit: keine Kontur für entfernte Karts.
 - Rennspiele: Fahrgefühl am TV mit Gamepad und Bildrate auf verschiedenen Handys ([Etappe R2](docs/minigames/rennspiele-plan.md#etappen)).
 - Beim nächsten Build: 3-2-1 nach „Weiter“ (die Rennen fahren sofort mit vollem Tempo weiter) und die Pausentafel der Rennspiele kürzen, bei 390 px Höhe ragt „Musik aus“ über den Rand.
 - App-Wechsel, Ton nach einem Anruf und Notch-Abstand auf echten iPhones und Android-Handys prüfen.

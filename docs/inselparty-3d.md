@@ -26,7 +26,7 @@ Trophäenziel hinter Sternbutton, Münzen in Spielerleiste; Ergebnisse zeigen Gu
 
 Oben Münzen, Set, nächstes fehlendes Utensil nach gerichteter Wegentfernung; Sammlung mit Preisen/Fehlbetrag/Besitz. Übersicht nennt alle Stationen, Zugansicht Ziel/gewählten Ort. Vorschau folgt `partyPaths` bis nächster offener Gabelung; mit vollem Set erlaubten Jayspot-Weg hervorheben. Auswahl/Bestätigung trennen, Kauf erst nach aktualisiertem Raumzustand bestätigen. Kaufzeile kompakt, Feldwirkung einmal, Zugansage nur vor Würfeln. Feldinfo bei `click` nach `pointerup` öffnen, damit Folge-Klick nicht schließt.
 
-Feste HUD-Reserven je Ausrichtung; Fokus/Zoom während Zug stabil, automatisch erst bei Spielerwechsel neu. DOM-Schilder aus 3D-Positionen projizieren, HUD-Belegung beachten. Landschaft nach Material bündeln, Felder/Symbole instanzieren. Bewegung etwa 30 FPS, Ruheansicht/Schatten nur bei Änderung zeichnen; `SceneKit` begrenzt Pixelratio/Qualität. 2D nutzt denselben Graphen/dieselben Informationen.
+Feste HUD-Reserven je Ausrichtung; Fokus/Zoom während Zug stabil, automatisch erst bei Spielerwechsel neu. DOM-Schilder aus 3D-Positionen projizieren, HUD-Belegung beachten. Landschaft nach Material bündeln, Felder/Symbole instanzieren. Bewegung etwa 30 FPS, Ruheansicht/Schatten nur bei Änderung zeichnen; `SceneKit` begrenzt Pixelratio/Qualität und in den Minispiel-Welten die Schatten auf jedes zweite Bild. „Energie sparen“ im Profil: ×1,25 und 30 FPS in allen 3D-Ansichten. 2D nutzt denselben Graphen/dieselben Informationen.
 
 ## Prüfung
 

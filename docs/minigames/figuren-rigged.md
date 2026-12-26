@@ -220,7 +220,7 @@ Produktionsprüfung: Figurendateien im PWA-Cache und ausgeliefert, Labordateien 
 
 ## Leichtere Fassung für Bretter und Arenen
 
-Wo Figuren klein und zu mehreren stehen (Bretter, Intros, Arenen, Match-Spiele außer den Kämpfen), zeichnet `riggedFigure(…, light)` die acht wählbaren Figuren mit rund einem Viertel ihrer Dreiecke (8.000 bis 12.600). Neben jedem Modell liegt dafür `<Datei>.light.bin` (rund 60 KB): eine kürzere Dreiecksliste über denselben Eckpunkten, deshalb passen Texturen, Knochen und Clips unverändert. Fehlt die Liste oder gehört sie zu einem anderen Stand des Modells, erscheint die volle Fassung. Kampfbühnen, Vorschau und Galerie zeigen immer die volle.
+Wo Figuren klein und zu mehreren stehen (Bretter, Intros, Arenen, Match-Spiele außer Golden Kombat), zeichnet `riggedFigure(…, light)` die acht wählbaren Figuren mit rund einem Viertel ihrer Dreiecke (8.000 bis 12.600). Neben jedem Modell liegt dafür `<Datei>.light.bin` (rund 60 KB): eine kürzere Dreiecksliste über denselben Eckpunkten, deshalb passen Texturen, Knochen und Clips unverändert. Fehlt die Liste oder gehört sie zu einem anderen Stand des Modells, erscheint die volle Fassung. Golden Kombat, Vorschau und Galerie zeigen immer die volle. Unity lädt dieselben Listen für die Figuren aus Dateien der App (`LabFigures`), ebenfalls außer in Golden Kombat.
 
 Nach jeder Änderung an einem wählbaren Modell neu erzeugen, sonst schlägt `scripts/light-figures-test.ts` fehl:
 
@@ -228,7 +228,7 @@ Nach jeder Änderung an einem wählbaren Modell neu erzeugen, sonst schlägt `sc
 npx tsx scripts/assets/build-light-figures.ts
 ```
 
-Gemessen mit Software-Rendering in Testauflösung: Sechs Figuren auf der Insel kosten damit rund 80 von 170 ms je Bild, die übrige Zeit braucht die Insel selbst. Werte auf echten Handys fehlen noch.
+Werte auf echten Handys fehlen noch.
 
 ## Offen
 
