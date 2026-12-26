@@ -1,4 +1,5 @@
 import * as T from "three";
+import { batchScenery } from "./staticBatch";
 import { SB, SNOW_TREES, SNOW_WALLS, throwTarget, type SnowGame, type Snowballer } from "../../shared/matches/snowball";
 import { followCamera, headingOf, takeCameraTurn, type ChaseLocal, type MatchWorld, type MatchWorldFrame } from "../matches/client";
 import { ballArc } from "../matches/games/snowball";
@@ -42,6 +43,7 @@ export function createSnowWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     kit.cylinder(world, COLOR.trunk, wx(t.x), .35, wz(t.y), .14, .7);
     [[.9, 1.1, 1.0], [.72, 1.65, .9], [.5, 2.15, .75]].forEach(([r, y, h]) => { kit.cone(world, COLOR.pine, wx(t.x), y, wz(t.y), r, h); kit.cone(world, COLOR.cap, wx(t.x), y + h * .32, wz(t.y), r * .45, h * .36); });
   }
+  batchScenery(world);
   // Snow piles: mounds that shrink while they refill.
   const piles = new Map<number, T.Mesh>();
   // Flying balls and their shadows (instanced), a short white burst on every splat or hit.
@@ -64,9 +66,9 @@ export function createSnowWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     if (p) return p;
     const color = PLAYER_COLORS[style % PLAYER_COLORS.length];
     const { fig, top } = fittedFigure(kit, world, style, selected, .38, 1.2);
-    const balls = [0, 1].map(i => kit.ball(fig.group, COLOR.ball, (i - .5) * .22, top + .2, 0, .08));
+    const balls = [0, 1].map(i => kit.sign(kit.ball(fig.group, COLOR.ball, (i - .5) * .22, top + .2, 0, .08)));
     const frost = Array.from({ length: SB.hitsOut }, (_, i) => kit.box(fig.group, COLOR.frost, (i - 1) * .16, top + .42, 0, .11, .11, .11));
-    const marker = id === viewer ? kit.cone(fig.group, COLOR.own, 0, top + .75, 0, .16, .3) : undefined;
+    const marker = id === viewer ? kit.sign(kit.cone(fig.group, COLOR.own, 0, top + .75, 0, .16, .3)) : undefined;
     if (marker) marker.rotation.x = Math.PI;
     const ring = kit.mesh(world, new T.TorusGeometry(.48, .04, 6, 28), id === viewer ? COLOR.own : color, 0, .03, 0); ring.rotation.x = Math.PI / 2; ring.castShadow = false;
     // Snowman shown once the player is out: three balls, coal eyes, a carrot and a hat in the player colour.

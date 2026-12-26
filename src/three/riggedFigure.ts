@@ -282,6 +282,18 @@ function embeddedImages(parser: GLTFParser): GLTFLoaderPlugin {
 /** A model with its own materials (`textured`): they stay; clip names start in lower case (Idle → idle) for `OWN_LOOPS`. */
 export function texturedModel(scene: T.Object3D, clips: T.AnimationClip[]): OwnModel {
   for (const clip of clips) clip.name = clip.name.charAt(0).toLowerCase() + clip.name.slice(1);
+  // three.js looks up the program of a material anew whenever what it draws changes: double-sided glass from pass to pass,
+  // the Sonnenschmied's face with its expressions and his eyes without. One pass for the one, a material each for the other.
+  const morphs = new Map<T.Material, boolean>(), twins = new Map<T.Material, T.Material>();
+  for (const mesh of meshesOf(scene)) {
+    const material = mesh.material as T.Material, morph = Object.keys(mesh.geometry.morphAttributes).length > 0;
+    if (material.transparent && material.side === T.DoubleSide) material.forceSinglePass = true;
+    if (!morphs.has(material)) morphs.set(material, morph);
+    else if (morphs.get(material) !== morph) {
+      if (!twins.has(material)) twins.set(material, material.clone());
+      mesh.material = twins.get(material)!;
+    }
+  }
   return { scene, clips: withStand(clips), materials: {}, textured: true };
 }
 
@@ -796,9 +808,62 @@ function buildOwn(own: OwnModel, spec: Own, color: number, materials: T.Material
       material.color.set(color); materials.push(material); mesh.material = material;
     }
     if (!own.textured) mesh.material = own.materials[(mesh.material as T.Material).name] ?? own.materials.fabric;
-    mesh.castShadow = true; mesh.frustumCulled = false;
+    mesh.castShadow = !(light && NO_SHADOW.test(mesh.name)); mesh.frustumCulled = false;
   });
+  if (light) joinSkinned(model, own);
   return { model, pelvis: 1 };
+}
+
+/** Parts of the own models whose shadow nobody can tell from that of the body around them; small figures leave it out. */
+const NO_SHADOW = /^(eye|teeth|lash|nail|nosering|necklace|enamel|glass)/i;
+/** Fine weave of the Sonnenschmied's cloth, 229 to 244 of 255 all over: from afar one tone, this one (linear). */
+const WEAVE = { map: "WovenCloth", tone: .838 };
+
+const joinedParts = new WeakMap<OwnModel, { geometry: T.BufferGeometry; material: T.Material }>();
+/**
+ * Fewer draw calls for small figures: opaque skinned parts without a picture or expressions become one mesh that keeps
+ * the colour, roughness and metalness of each (the Sonnenschmied is built from twenty parts, half of them such).
+ */
+function joinSkinned(model: T.Object3D, own: OwnModel) {
+  const parts: T.SkinnedMesh[] = [];
+  model.traverse(o => {
+    const mesh = o as T.SkinnedMesh, material = mesh.material as T.MeshStandardMaterial;
+    if (!mesh.isSkinnedMesh || Array.isArray(material) || material.type !== "MeshStandardMaterial" || material.transparent || material.alphaTest > 0 || material.name === "tint") return;
+    if (material.map && material.map.name !== WEAVE.map || material.normalMap || material.roughnessMap || material.metalnessMap || material.emissiveMap || material.emissive.getHex()) return;
+    if (Object.keys(mesh.geometry.morphAttributes).length || mesh.userData.extra || !mesh.geometry.index) return;
+    if (parts.length && (parts[0].skeleton !== mesh.skeleton || !parts[0].bindMatrix.equals(mesh.bindMatrix) || parts[0].parent !== mesh.parent)) return;
+    parts.push(mesh);
+  });
+  if (parts.length < 3) return;
+  let joined = joinedParts.get(own);
+  if (!joined) {
+    const pieces = parts.map(mesh => {
+      const { geometry } = mesh, material = mesh.material as T.MeshStandardMaterial, count = geometry.attributes.position.count, tone = material.map ? WEAVE.tone : 1;
+      const own = material.vertexColors ? geometry.attributes.color : undefined, color = new Float32Array(count * 3), surface = new Float32Array(count * 2), piece = new T.BufferGeometry();
+      for (let i = 0; i < count; i++) {
+        color[i * 3] = material.color.r * tone * (own?.getX(i) ?? 1); color[i * 3 + 1] = material.color.g * tone * (own?.getY(i) ?? 1); color[i * 3 + 2] = material.color.b * tone * (own?.getZ(i) ?? 1);
+        surface[i * 2] = material.roughness; surface[i * 2 + 1] = material.metalness;
+      }
+      for (const name of ["position", "normal", "skinIndex", "skinWeight"]) piece.setAttribute(name, geometry.attributes[name]);
+      piece.setAttribute("color", new T.BufferAttribute(color, 3)); piece.setAttribute("surface", new T.BufferAttribute(surface, 2)); piece.setIndex(geometry.index);
+      return piece;
+    });
+    const geometry = mergeGeometries(pieces);
+    if (!geometry) return;
+    const material = new T.MeshStandardMaterial({ vertexColors: true, side: parts.some(p => (p.material as T.Material).side === T.DoubleSide) ? T.DoubleSide : T.FrontSide });
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 surface;\nvarying vec2 vSurface;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurface = surface;");
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vSurface;")
+        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vSurface.x;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = vSurface.y;");
+    };
+    material.customProgramCacheKey = () => "joined-parts";
+    joinedParts.set(own, joined = { geometry, material });
+  }
+  const mesh = new T.SkinnedMesh(joined.geometry, joined.material);
+  mesh.name = "joined"; mesh.position.copy(parts[0].position); mesh.quaternion.copy(parts[0].quaternion); mesh.scale.copy(parts[0].scale);
+  mesh.castShadow = true; mesh.frustumCulled = false;
+  parts[0].parent!.add(mesh); mesh.bind(parts[0].skeleton, parts[0].bindMatrix);
+  for (const part of parts) part.removeFromParent();
 }
 
 /**
@@ -896,6 +961,11 @@ export function riggedFigure(kit: CharacterKit, chosen: unknown, slot: number, c
   const tall = bounds.isEmpty() ? 1.7 : bounds.max.y - bounds.min.y;
   model.scale.multiplyScalar(height / tall);
   model.position.y -= (bounds.isEmpty() ? 0 : bounds.min.y) * height / tall;
+  // Small figures behind the camera are not drawn. The sphere leaves room for every reach and leap of the clips.
+  if (light && own && !bounds.isEmpty()) {
+    const ball = bounds.getBoundingSphere(new T.Sphere()); ball.radius *= 1.8;
+    model.traverse(o => { const mesh = o as T.SkinnedMesh; if (mesh.isSkinnedMesh) { mesh.boundingSphere = ball.clone().applyMatrix4(new T.Matrix4().copy(mesh.matrixWorld).invert()); mesh.frustumCulled = true; } });
+  }
   if (measure !== loopAction("idle")) { measure.stop(); mixer.uncacheAction(measure.getClip()); }
   loopAction("idle").play(); mark();
   // Breasts swing along (decoration: rigid with reduced motion, the body animation stays); helper bones follow always.

@@ -6,6 +6,7 @@ import type { PartyUnityReport } from "../../shared/party";
 import type { MatchState } from "../../shared/matches/types";
 import type { MiniView } from "../../shared/minigameLooks";
 import { unityOutOfReach } from "../components/useUnityLoading";
+import { pacedFrames } from "../pacedFrames";
 
 /** How long the stage waits for a Unity build that is still loading before the web view takes over (out of reach: at once). */
 const READY_TIMEOUT = 25000;
@@ -33,7 +34,8 @@ export interface UnityWorldHooks {
  */
 export function createUnityWorld(view: MiniView, host: HTMLElement, read: () => MatchWorldFrame, onError: () => void, hooks: UnityWorldHooks): MatchWorld {
   const chase = view !== "top";
-  let frame = 0, started = false, disposed = false, camYaw: number | undefined, lastCur: MatchState | undefined, lastAim = "", sound: boolean | undefined, hostRole = false, reportSeq = 0;
+  const frames = pacedFrames();
+  let started = false, disposed = false, camYaw: number | undefined, lastCur: MatchState | undefined, lastAim = "", sound: boolean | undefined, hostRole = false, reportSeq = 0;
   const since = performance.now();
   host.dataset.renderer = "unity";
   host.dataset.ready = "false";
@@ -106,15 +108,15 @@ export function createUnityWorld(view: MiniView, host: HTMLElement, read: () => 
         if (aim !== lastAim) { lastAim = aim; unityStage.post({ type: "aim", x: f.input.ax, y: f.input.ay }); }
       }
     }
-    frame = requestAnimationFrame(tick);
+    frames.request(tick);
   };
-  frame = requestAnimationFrame(tick);
+  frames.request(tick);
   // The fight controls chosen in the menu ⋯ apply at once in Unity's HUD.
   const offControls = onFightControls(controls => { if (started && !disposed) unityStage.post({ type: "controls", ...controls }); });
   function dispose() {
     if (disposed) return;
     disposed = true;
-    cancelAnimationFrame(frame);
+    frames.cancel();
     off();
     offRelay();
     offControls();

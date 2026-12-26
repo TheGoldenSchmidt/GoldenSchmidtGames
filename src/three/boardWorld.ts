@@ -28,7 +28,9 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
   const boardPoint=(id:number)=>tray ? trayPoint(board[id]) : islandPoint(id);
   const figurePoint=(id:number)=>boardPoint(id).multiply(new T.Vector3(BOARD_SPREAD,1,BOARD_SPREAD));
   const scenery=new T.Group();world.add(scenery);
-  if(tray) {rollingTray(kit,scenery,rollBoard(game));kit.renderer.shadowMap.autoUpdate=false;kit.renderer.shadowMap.needsUpdate=true;} else kit.water(world);
+  if(tray) {rollingTray(kit,scenery,rollBoard(game));} else kit.water(scenery);
+  // Light and scenery stand still, so shadows only change with the figures.
+  kit.shadowStep=Infinity;
   const controls=new OrbitControls(kit.camera,kit.renderer.domElement);controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.12;controls.minPolarAngle=.35;controls.maxPolarAngle=1.08;
   controls.touches.ONE=T.TOUCH.ROTATE;controls.touches.TWO=T.TOUCH.DOLLY_PAN;
   const initial=read(),initialTarget=initial.follow?figurePoint(initial.positions[initial.game.order[initial.game.turn]]).add(new T.Vector3(0,1,0)):new T.Vector3(0,1,0);
@@ -37,31 +39,29 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
   const initialDistance=(initial.follow?19:45)*Math.max(1,1/kit.camera.aspect)/initial.zoom;
   controls.target.copy(initialTarget);kit.camera.position.setFromSphericalCoords(initialDistance,.82,(tray?trayAzimuth():Math.PI)+initial.angle).add(initialTarget);controls.update();
   if(!tray){
-    kit.cylinder(world,0x41bad0,0,.08,0,13,.35).castShadow=false;
-    kit.cylinder(world,0xc7a571,0,.45,0,12.4,1.05);kit.cylinder(world,0xffe5a1,0,.95,0,12.4,.3);kit.cylinder(world,0x65ba61,0,1.11,0,10.7,.18);
-    kit.ball(world,0x76c76b,-6.6,1.1,4,4.2,1.8,4.1);kit.ball(world,0x4da85a,6,1.1,3.8,3.8,.8,4.2);
+    kit.cylinder(scenery,0x41bad0,0,.08,0,13,.35).castShadow=false;
+    kit.cylinder(scenery,0xc7a571,0,.45,0,12.4,1.05);kit.cylinder(scenery,0xffe5a1,0,.95,0,12.4,.3);kit.cylinder(scenery,0x65ba61,0,1.11,0,10.7,.18);
+    kit.ball(scenery,0x76c76b,-6.6,1.1,4,4.2,1.8,4.1);kit.ball(scenery,0x4da85a,6,1.1,3.8,3.8,.8,4.2);
   }
   // Low, narrow paths explain connections without competing with the figures.
   for(const field of board)for(const next of field.next){const a=boardPoint(field.id),b=boardPoint(next);
     if(tray){const points=Array.from({length:9},(_,i)=>{const p=a.clone().lerp(b,i/8);p.y=trayHeight(p.x,p.z)+.055;return p;});kit.mesh(scenery,new T.TubeGeometry(new T.CatmullRomCurve3(points),12,.16,5,false),0xe2c99a,0,0,0);}
-    else kit.beam(world,0xc7b686,a,b,.26);
+    else kit.beam(scenery,0xc7b686,a,b,.26);
   }
-  const fields:T.Object3D[]=[],symbols:T.Mesh[]=[];
+  const fields:T.Object3D[]=[];
   const symbolGeometry=new T.PlaneGeometry(.88,.88),symbolMaterials=new Map<string,T.MeshBasicMaterial>();
   const symbolBatches:{mesh:T.InstancedMesh;ids:number[]}[]=[],dummy=new T.Object3D();
-  let bases:T.InstancedMesh|undefined,tops:T.InstancedMesh|undefined;
-  if(tray){
-    bases=new T.InstancedMesh(new T.CylinderGeometry(.68,.68,.14,16),kit.material(0x75563b),board.length);
-    tops=new T.InstancedMesh(new T.CylinderGeometry(.62,.62,.07,16),kit.material(0xffffff),board.length);
-    for(const mesh of [bases,tops]){mesh.userData.fieldIds=board.map(f=>f.id);mesh.receiveShadow=true;world.add(mesh);fields.push(mesh);}
-  }
-  for(const field of board){const p=boardPoint(field.id);
+  // Fields: a rim, a coloured top and the symbol lying on it, each kind drawn at once.
+  const rim=tray?{height:.14,color:0x75563b}:{height:.1,color:0x8d9c73},top=tray?{height:.07,at:.15,sides:16}:{height:.06,at:.13,sides:24},symbolAt=tray?.195:.165;
+  const bases=new T.InstancedMesh(new T.CylinderGeometry(.68,.68,rim.height,top.sides),new T.MeshStandardMaterial({color:rim.color,roughness:.78}),board.length);
+  const tops=new T.InstancedMesh(new T.CylinderGeometry(.62,.62,top.height,top.sides),new T.MeshStandardMaterial({roughness:.78}),board.length);
+  for(const mesh of [bases,tops]){mesh.userData.fieldIds=board.map(f=>f.id);mesh.receiveShadow=true;mesh.castShadow=!tray;world.add(mesh);fields.push(mesh);}
+  for(const [index,field] of board.entries()){const p=boardPoint(field.id);
     const station=tray?stationAt(game,field.id):undefined;if(station) trayStation(kit,scenery,station,p);
-    if(!tray && p.y>1.6)kit.cylinder(world,0xc29c69,p.x,p.y/2,p.z,.28,p.y);
-    if(!tray){const tile=kit.cylinder(world,0x8d9c73,p.x,p.y+.05,p.z,.68,.1);tile.userData.field=field.id;fields.push(tile);}
+    if(!tray && p.y>1.6)kit.cylinder(scenery,0xc29c69,p.x,p.y/2,p.z,.28,p.y);
     const look=FIELD_VISUALS[field.type];
-    if(tray){dummy.position.set(p.x,p.y+.05,p.z);dummy.updateMatrix();bases!.setMatrixAt(field.id,dummy.matrix);dummy.position.y=p.y+.15;dummy.updateMatrix();tops!.setMatrixAt(field.id,dummy.matrix);tops!.setColorAt(field.id,new T.Color(look.color));}
-    else {const top=kit.cylinder(world,Number.parseInt(look.color.slice(1),16),p.x,p.y+.13,p.z,.62,.06);top.userData.field=field.id;fields.push(top);}
+    dummy.position.set(p.x,p.y+.05,p.z);dummy.updateMatrix();bases.setMatrixAt(index,dummy.matrix);
+    dummy.position.y=p.y+top.at;dummy.updateMatrix();tops.setMatrixAt(index,dummy.matrix);tops.setColorAt(index,new T.Color(look.color));
     let material=symbolMaterials.get(field.type);
     if(!material){
       const canvas=document.createElement("canvas");canvas.width=canvas.height=128;const ctx=canvas.getContext("2d")!;
@@ -69,33 +69,34 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
       const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
       material=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false});symbolMaterials.set(field.type,material);
     }
-    // Symbols stay flat on the field and use depth testing, leaving the pawns clear.
-    if(!tray){const icon=new T.Mesh(symbolGeometry,material);icon.rotation.x=-Math.PI/2;world.add(icon);icon.position.set(p.x,p.y+.165,p.z);icon.userData.field=field.id;fields.push(icon);symbols.push(icon);}
   }
-  if(tray){for(const [type,material] of symbolMaterials){const ids=board.filter(f=>f.type===type).map(f=>f.id),mesh=new T.InstancedMesh(symbolGeometry,material,ids.length);mesh.frustumCulled=false;world.add(mesh);symbolBatches.push({mesh,ids});}batchScenery(scenery);}
+  // Symbols stay flat on the field and use depth testing, leaving the pawns clear.
+  for(const [type,material] of symbolMaterials){const ids=board.filter(f=>f.type===type).map(f=>f.id),mesh=new T.InstancedMesh(symbolGeometry,material,ids.length);mesh.frustumCulled=false;world.add(mesh);symbolBatches.push({mesh,ids});}
   const boat=new T.Group(), trophy=new T.Group();
   if(!tray){
     // Village, volcano, harbor and jungle have distinct silhouettes and height.
-    const market=new T.Group();market.position.set(.7,1.2,-1.4);world.add(market);
+    const market=new T.Group();market.position.set(.7,1.2,-1.4);scenery.add(market);
     kit.box(market,0xffe4aa,0,.7,0,2.5,1.4,1.7);kit.mesh(market,new T.ConeGeometry(1.9,1.25,4),0xe34f3f,0,1.95,0).rotation.y=Math.PI/4;
     kit.box(market,0x679cab,0,.58,.88,.6,1.1,.1);kit.box(market,0xffcf54,-.78,.95,.9,.55,.55,.08);kit.box(market,0xffcf54,.78,.95,.9,.55,.55,.08);
     kit.box(market,0x4f9fac,-1.27,.9,0,.08,.55,.55);kit.box(market,0x4f9fac,1.27,.9,0,.08,.55,.55);kit.box(market,0x4f9fac,0,.9,-.88,.8,.55,.08);
     const banner=kit.label(market,"Inselmarkt", "#995a2d",2.7);banner.position.set(0,2.9,0);
-    const volcano=new T.Group();volcano.position.set(-2,1.2,.2);volcano.scale.setScalar(.62);world.add(volcano);
+    const volcano=new T.Group();volcano.position.set(-2,1.2,.2);volcano.scale.setScalar(.62);scenery.add(volcano);
     kit.cone(volcano,0x9e8072,0,1.8,0,2.6,3.8);kit.cone(volcano,0xe97b54,0,3.1,0,1.03,1.2);kit.cylinder(volcano,0xffc74c,0,3.55,0,.65,.15);
     for(let i=0;i<3;i++)kit.ball(volcano,0xe8ead6,Math.sin(i)*.25,4.15+i*.45,0,.28+i*.09,.3+i*.05,.3+i*.05).castShadow=false;
-    for(const [x,z,size] of [[5,1,1.2],[7,3,.95],[4.4,5,1.1],[-7,-4,.85],[-5,7,.8],[2.4,4,.8]] as const)kit.palm(world,x,1.3,z,size*.65);
-    kit.lighthouse(world,-2.8,1.1,-7.2);
-    for(let i=0;i<7;i++)kit.box(world,0xb98d56,-3.2,1,-10.8-i*.45,2,.17,.39);
+    for(const [x,z,size] of [[5,1,1.2],[7,3,.95],[4.4,5,1.1],[-7,-4,.85],[-5,7,.8],[2.4,4,.8]] as const)kit.palm(scenery,x,1.3,z,size*.65);
+    kit.lighthouse(scenery,-2.8,1.1,-7.2);
+    for(let i=0;i<7;i++)kit.box(scenery,0xb98d56,-3.2,1,-10.8-i*.45,2,.17,.39);
     boat.position.set(-5,.22,-12.5);world.add(boat);kit.ball(boat,0xe96a52,0,.2,0,.85,.35,1.7);kit.cylinder(boat,0xfff6ce,0,1.5,0,.045,2.5);
     const sailGeometry=new T.BufferGeometry();sailGeometry.setAttribute("position",new T.Float32BufferAttribute([0,2.7,0,0,.6,0,1.2,.6,0],3));sailGeometry.computeVertexNormals();const sail=new T.Mesh(sailGeometry,new T.MeshStandardMaterial({color:0xfff8dd,side:T.DoubleSide}));boat.add(sail);
-    const fair=new T.Group();fair.position.set(3.8,1.2,-4);world.add(fair);
+    const fair=new T.Group();fair.position.set(3.8,1.2,-4);scenery.add(fair);
     kit.cylinder(fair,0xffd46b,0,.2,0,1,.4);kit.cylinder(fair,0xead8a2,0,1,0,.1,2);kit.cone(fair,0xe87565,0,2,0,1.4,.7);
     for(let i=0;i<4;i++){const angle=i*Math.PI/2;kit.ball(fair,0x9bd4dc,Math.sin(angle)*.75,.7,Math.cos(angle)*.75,.3,.45,.23);}
     world.add(trophy);kit.cylinder(trophy,0xcf9631,0,.05,0,.38,.15);kit.cylinder(trophy,0xffd34d,0,.35,0,.11,.6);kit.ball(trophy,0xffd34d,0,.8,0,.5,.35,.3);
     for(const side of [-1,1]){const handle=kit.mesh(trophy,new T.TorusGeometry(.24,.065,8,14),0xffd34d,side*.43,.8,0);handle.rotation.y=0;}
     const star=kit.badge(trophy,"★","#bd831c",.85);star.position.set(0,1.5,0);
+    batchScenery(boat);batchScenery(trophy);
   }
+  batchScenery(scenery);
   const choices=new T.Group();world.add(choices);
   const route=new T.Group();world.add(route);let lastRoute="";
   const selection=kit.mesh(world,new T.TorusGeometry(.77,.045,8,32),0xffd258,0,0,0);selection.rotation.x=Math.PI/2;selection.visible=false;
@@ -130,7 +131,8 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
   kit.renderer.domElement.addEventListener("pointermove",onMove);kit.renderer.domElement.addEventListener("pointercancel",onCancel);
   const frames=pacedFrames();
   let last=performance.now(),lastZoom=-1,lastAngle=initial.angle,lastChoices="",lastFollow=initial.follow,lastView=initial.view,lastAspect=0,wantedDistance=19,baseDistance=19,zooming=false;
-  let clockNow=initial.now,clockAt=last;
+  // The room's clock arrives four times a second, each time a little late; the least late one leads to the moment of a picture.
+  let clockNow=initial.now,clockLead=initial.now-last;
   let lastTick=0,lastVisual="",lastInsets="",lastTurn=game.order[game.turn],lastSymbols=NaN;
   const heldFocus=initialTarget.clone();
   const oldCamera=new T.Vector3(),oldQuaternion=new T.Quaternion();let forcePaint=true;
@@ -140,13 +142,16 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
   document.addEventListener("visibilitychange",invalidate);
   const startCamera=()=>{zooming=false;};controls.addEventListener("start",startCamera);
   const endZoom=()=>{if(!zooming)onZoom(T.MathUtils.clamp(Number((baseDistance/controls.getDistance()).toFixed(2)),1,2.5));};controls.addEventListener("end",endZoom);
+  // The figures breathe at rest; a shadow following that ten times a second looks the same as one drawn anew every time.
+  const RESTING_SHADOW=100,CLOCK_STEP=400;let shadowAt=-Infinity;
   const animate=(time:number)=>{
-    if(tray&&(document.hidden||time-lastTick<1000/30)){frames.request(animate);return;}
-    lastTick=tray?time-(time-lastTick)%(1000/30):time;
+    // 30 pictures a second suit a board. The millisecond allows for timestamps a little early.
+    if(document.hidden||time-lastTick<1000/30-1){frames.request(animate);return;}
+    lastTick=Math.max(time-1000/30,lastTick+1000/30);
     // Camera easing uses elapsed time, including slow full-screen WebGL frames.
     const dt=Math.min(.25,(time-last)/1000);last=time;const state=read(),g=state.game;
-    if(state.now!==clockNow){clockNow=state.now;clockAt=time;}
-    const visualNow=g.pausedAt?state.now:state.now+Math.min(100,Math.max(0,time-clockAt));
+    if(state.now!==clockNow){clockNow=state.now;const lead=clockNow-time;if(lead>clockLead||lead<clockLead-CLOCK_STEP)clockLead=lead;}
+    const visualNow=g.pausedAt?state.now:T.MathUtils.clamp(time+clockLead,state.now,state.now+CLOCK_STEP);
     const movement=g.movement,progress=movement?T.MathUtils.clamp((visualNow-movement.departAt)/(movement.arriveAt-movement.departAt),0,1):0;
     controls.enabled=!state.blocked;
     const active=g.players.find(p=>p.id===g.order[g.turn])!;
@@ -172,11 +177,13 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
     if(state.angle!==lastAngle){kit.camera.position.sub(controls.target).applyAxisAngle(new T.Vector3(0,1,0),state.angle-lastAngle).add(controls.target);lastAngle=state.angle;}
     controls.enableDamping=!state.reduce&&!state.blocked;controls.update();
     const routeKey=state.route?.join()??"";
-    const visual=tray?`${g.phaseId}/${g.pausedAt}/${state.view}/${state.selected}/${insets.top}/${insets.bottom}/${insets.left}/${insets.right}/${routeKey}/${g.players.map(p=>`${p.id}:${p.position}`).join()}/${state.reduce}/${state.markers?.map(m=>m.field).join()}`:"";
+    // Roll It Up! rests whenever nothing changes; on the island the figures breathe and the boat sways unless motion is reduced.
+    const rests=tray||state.reduce;
+    const visual=rests?`${g.phaseId}/${g.pausedAt}/${state.view}/${state.selected}/${insets.top}/${insets.bottom}/${insets.left}/${insets.right}/${routeKey}/${g.trophyField}/${g.players.map(p=>`${p.id}:${p.position}:${state.positions[p.id]}`).join()}/${state.reduce}/${state.markers?.map(m=>m.field).join()}`:"";
     const cameraChanged=oldCamera.distanceToSquared(kit.camera.position)>.000001||1-Math.abs(oldQuaternion.dot(kit.camera.quaternion))>.000001;
     if(tray)host.dataset.cameraSettled=String(!zooming&&!cameraChanged&&controls.target.distanceToSquared(focus)<.0001);
     // Keep a light clock/camera check, but skip posing figures, shadows and rendering at rest.
-    if(tray&&!forcePaint&&!cameraChanged&&visual===lastVisual&&!(movement&&!g.pausedAt&&!state.reduce)) {frames.request(animate);return;}
+    if(rests&&!forcePaint&&!cameraChanged&&visual===lastVisual&&!(movement&&!g.pausedAt&&!state.reduce)) {frames.request(animate);return;}
     if(!tray){const at=boardPoint(g.trophyField);trophy.position.set(at.x+.95,at.y+.18,at.z);trophy.rotation.y=0;}
     selection.visible=state.selected!==undefined;if(state.selected!==undefined){const at=boardPoint(state.selected);selection.position.set(at.x,at.y+.18,at.z);}
     const choiceIds=g.phase==="path"?partyPaths(g,active):[],choiceKey=choiceIds.join();
@@ -223,13 +230,12 @@ export function createBoardWorld(host:HTMLElement,read:()=>BoardFrame,select:(id
       motion[player.id]={walking,position:point.toArray().map(n=>Number(n.toFixed(3))),stride:Number((pawn.group.userData.stride??0).toFixed(3)),heading:Number(pawn.group.rotation.y.toFixed(3))};
     }
     if(!state.reduce)boat.rotation.z=Math.sin(time*.0007)*.035;
-    for(const symbol of symbols)symbol.rotation.z=controls.getAzimuthalAngle();
-    if(tray&&(Math.abs(lastSymbols-controls.getAzimuthalAngle())>.0001||Number.isNaN(lastSymbols))){
-      for(const {mesh,ids} of symbolBatches){ids.forEach((id,index)=>{dummy.position.copy(boardPoint(id));dummy.position.y+=.195;dummy.rotation.set(-Math.PI/2,0,controls.getAzimuthalAngle());dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;}lastSymbols=controls.getAzimuthalAngle();
+    if(Math.abs(lastSymbols-controls.getAzimuthalAngle())>.0001||Number.isNaN(lastSymbols)){
+      for(const {mesh,ids} of symbolBatches){ids.forEach((id,index)=>{dummy.position.copy(boardPoint(id));dummy.position.y+=symbolAt;dummy.rotation.set(-Math.PI/2,0,controls.getAzimuthalAngle());dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;}lastSymbols=controls.getAzimuthalAngle();
     }
-    if(!tray||forcePaint||cameraChanged||visual!==lastVisual||Boolean(movement&&!g.pausedAt&&!state.reduce)){
-      if(tray){kit.renderer.shadowMap.needsUpdate=Boolean(movement)||cameraChanged||visual!==lastVisual;}
-      kit.render(tray?1000/30:16.7);forcePaint=false;lastVisual=visual;oldCamera.copy(kit.camera.position);oldQuaternion.copy(kit.camera.quaternion);
+    if(!rests||forcePaint||cameraChanged||visual!==lastVisual||Boolean(movement&&!g.pausedAt&&!state.reduce)){
+      if(rests?Boolean(movement)||cameraChanged||visual!==lastVisual:Boolean(movement)||forcePaint||time-shadowAt>=RESTING_SHADOW){kit.renderer.shadowMap.needsUpdate=true;shadowAt=time;}
+      kit.render(1000/30);forcePaint=false;lastVisual=visual;oldCamera.copy(kit.camera.position);oldQuaternion.copy(kit.camera.quaternion);
       host.dataset.motion=JSON.stringify(motion);host.dataset.camera=JSON.stringify(kit.camera.position.toArray().map(n=>Number(n.toFixed(2))));
       for(const marker of state.markers??[]){const at=figurePoint(marker.field);at.y+=marker.height??2;at.project(kit.camera);const x=(at.x+1)*host.clientWidth/2,y=(1-at.y)*host.clientHeight/2;const visible=at.z<1&&x>(insets.left??0)+35&&x<host.clientWidth-(insets.right??0)-35&&y>insets.top+12&&y<host.clientHeight-insets.bottom-8;marker.element.style.visibility=visible?"visible":"hidden";marker.element.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;}
     }

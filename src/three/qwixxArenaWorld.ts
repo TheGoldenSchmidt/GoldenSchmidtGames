@@ -1,4 +1,5 @@
 import * as T from "three";
+import { batchScenery } from "./staticBatch";
 import { character, PLAYER_COLORS, SceneKit } from "./sceneKit";
 import type { QwixxArenaAction, QwixxArenaPlayer } from "../components/QwixxArenaWorld";
 
@@ -23,12 +24,13 @@ export function createQwixxArenaWorld(host: HTMLElement, players: QwixxArenaPlay
     lane.material = new T.MeshStandardMaterial({ color, transparent: true, opacity: .2, roughness: 1 }); lane.castShadow = false;
   });
 
+  batchScenery(world);
   const actors = new Map<string, ReturnType<typeof character>>(), bases = new Map<string, T.Vector3>();
   players.forEach((player, index) => {
     const angle = index / players.length * Math.PI * 2 + Math.PI / 2;
     const base = new T.Vector3(Math.sin(angle) * 4.25, .66, Math.cos(angle) * 4.25); bases.set(player.id, base);
     const chair = new T.Group(); chair.position.set(Math.sin(angle) * 4.95, .1, Math.cos(angle) * 4.95); chair.rotation.y = angle + Math.PI; world.add(chair);
-    kit.box(chair, WOOD, 0, .65, 0, 1.05, .16, .92); kit.box(chair, WOOD, 0, 1.22, .4, 1.05, 1.05, .13);
+    kit.box(chair, WOOD, 0, .65, 0, 1.05, .16, .92); kit.box(chair, WOOD, 0, 1.22, .4, 1.05, 1.05, .13); batchScenery(chair);
     const actor = character(kit, world, index, player.name, player.characterId); actor.group.scale.setScalar(.82); actor.group.position.copy(base); actor.group.rotation.y = angle + Math.PI;
     const ring = kit.mesh(actor.group, new T.TorusGeometry(.55, .055, 6, 28), PLAYER_COLORS[index % PLAYER_COLORS.length], 0, .035, 0); ring.rotation.x = Math.PI / 2; ring.name = "turn-ring";
     actors.set(player.id, actor);

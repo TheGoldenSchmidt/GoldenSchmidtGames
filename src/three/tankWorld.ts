@@ -1,4 +1,5 @@
 import * as T from "three";
+import { batchScenery } from "./staticBatch";
 import { TANK_FIELD, TT, wallRects, type TankGame, type TankPower } from "../../shared/matches/tankTrouble";
 import { sightPolygon, TV } from "../../shared/matches/tankView";
 import { followCamera, headingOf, takeCameraTurn, type ChaseLocal, type MatchWorld, type MatchWorldFrame } from "../matches/client";
@@ -138,6 +139,7 @@ export function createTankWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     for (const side of [-1, 1]) kit.box(body, COLOR.tread, 0, .1, side * .28, .84, .2, .17);
     kit.box(body, color, 0, .24, 0, .7, .2, .46);
     kit.box(body, 0xfff9ed, .3, .3, 0, .06, .06, .3);
+    batchScenery(body);
     const turret = new T.Group(); turret.position.y = .34; body.add(turret);
     kit.cylinder(turret, color, 0, .06, 0, .19, .14);
     kit.box(turret, COLOR.tread, .32, .07, 0, .42, .08, .08).name = "barrel";
@@ -147,7 +149,7 @@ export function createTankWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     const shield = new T.Mesh(new T.SphereGeometry(.62, 20, 14), new T.MeshBasicMaterial({ color: COLOR.shield, transparent: true, opacity: .22, depthWrite: false })); shield.position.y = .3; body.add(shield);
     const hud = new T.Group(); world.add(hud);
     const pips = Array.from({ length: TT.hp }, (_, i) => kit.box(hud, COLOR.hp, (i - (TT.hp - 1) / 2) * .17, 1.02, 0, .12, .06, .06));
-    const marker = id === viewer ? kit.cone(hud, COLOR.own, 0, 1.35, 0, .17, .32) : undefined;
+    const marker = id === viewer ? kit.sign(kit.cone(hud, COLOR.own, 0, 1.35, 0, .17, .32)) : undefined;
     if (marker) {
       marker.rotation.x = Math.PI;
       // A yellow ring on the ground marks the own tank, like the dashed ring in 2D.
