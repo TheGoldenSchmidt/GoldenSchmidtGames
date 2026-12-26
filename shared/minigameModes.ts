@@ -15,18 +15,17 @@ export const isTileMode = (mode: string) => Object.hasOwn(TILE_MINIS, mode);
 /** Modes that play exactly one match and take its winners (no bets, no points). */
 export const isSingleMatchMode = (mode: string) => mode === "free-minigame" || isTileMode(mode);
 
-/** `classic` keeps the 14 original 3D arenas in the random draw. */
-export interface MinigameOptions { rounds: number; miniId: PlayableMiniId; classic: boolean }
-export const MINIGAME_DEFAULTS: MinigameOptions = { rounds: 5, miniId: "dash", classic: true };
+export interface MinigameOptions { rounds: number; miniId: PlayableMiniId }
+export const MINIGAME_DEFAULTS: MinigameOptions = { rounds: 5, miniId: "tanks" };
 
+/** Older clients may still send `classic`; it is ignored. */
 export function minigameOptions(value?: Partial<MinigameOptions>): MinigameOptions {
   const rounds = value?.rounds ?? MINIGAME_DEFAULTS.rounds;
   const miniId = value?.miniId ?? MINIGAME_DEFAULTS.miniId;
-  const classic = value?.classic ?? MINIGAME_DEFAULTS.classic;
-  if (!Number.isInteger(rounds) || rounds < 1 || rounds > PLAYABLE_MINI_IDS.length || typeof miniId !== "string" || !isPlayableMini(miniId) || typeof classic !== "boolean") {
+  if (!Number.isInteger(rounds) || rounds < 1 || rounds > PLAYABLE_MINI_IDS.length || typeof miniId !== "string" || !isPlayableMini(miniId)) {
     throw new Error(`Wähle 1–${PLAYABLE_MINI_IDS.length} Minispiele und ein verfügbares Minispiel.`);
   }
-  return { rounds, miniId, classic };
+  return { rounds, miniId };
 }
 
 /** Checks settings against the actual number of players before a room can start. */
@@ -36,8 +35,7 @@ export function checkMinigameSetup(mode: MinigameMode, options: MinigameOptions,
     if (!miniEligible(fixed, players)) throw new Error(`${miniName(fixed)} braucht ${miniPlayerHint(fixed)}.`);
     return;
   }
-  const pool = miniPool(players, options.classic);
-  if (!pool.length) throw new Error("Für diese Spielerzahl gibt es ohne klassische Minispiele noch kein passendes Spiel.");
+  const pool = miniPool(players);
   if (options.rounds > pool.length) throw new Error(`Für ${players} Spieler stehen ${pool.length} Minispiele zur Auswahl. Wähle höchstens ${pool.length}.`);
 }
 

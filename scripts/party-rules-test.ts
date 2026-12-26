@@ -57,7 +57,7 @@ for(let count=2;count<=6;count++)for(let rounds=5;rounds<=15;rounds++){
 g=boardGame(players,{rounds:5},true,9,now);const before=g.deadline;g=tickParty(g,now+600000);assert.equal(g.phase,"turn");assert.equal(before,0);
 g.pausedAt=now;g=tickParty(g,now+60001);assert.equal(g.resumeOffered,true);g=act(g,activePartyPlayer(g).id,{type:"resume"},now+60002);assert.equal(g.pausedAt,0);
 assert.ok(partyStanding(g).length===2);
-assert.deepEqual(partyOptions({rounds:9,tempo:"fast",analog:true} as never),{rounds:9,classic:true},"Alte Felder werden ignoriert");
+assert.deepEqual(partyOptions({rounds:9,tempo:"fast",analog:true,classic:false} as never),{rounds:9},"Alte Felder werden ignoriert");
 // Ergebnisse: alle Menschen bestätigen, Bots blockieren nie.
 {let r=boardGame([{id:"a",name:"A"},{id:"b",name:"B"},{id:"c",name:"C",bot:true}],{rounds:5},true,31,now);
   r.phase="summary";r.turn=r.order.length-1;r=act(r,activePartyPlayer(r).id,{type:"next"},now+=100);assert.equal(r.phase,"mini-intro");

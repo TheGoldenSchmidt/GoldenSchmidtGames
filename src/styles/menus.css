@@ -38,8 +38,6 @@
 .game-art--quiz {background:url("../assets/expedition/crown.webp") 50% 50%/82% auto no-repeat,radial-gradient(circle at 50% 25%,#7b5ce0,#24133f 75%)}
 .iw-menu.local-setup .page__content {display:grid;gap:14px;}
 .iw-menu.local-setup {padding-bottom:98px;}
-.iw-menu .section-heading--row {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;}
-.iw-menu .section-heading--row p {margin:0;}
 .iw-menu .stepper {flex:none;display:flex;align-items:center;gap:0;background:#fff9ed;border:1px solid #ad947c;border-radius:8px;overflow:hidden;}
 .iw-menu .stepper button {height:44px;width:44px;color:#482f2b;background:#f3d59e;border:0;font-size:1.25rem;}
 .iw-menu .stepper button:disabled {background:#eee1c9;color:#a89586;}
@@ -74,18 +72,20 @@
 .route-selection .voyage-landscape {background-position:67% center;}
 .iw-menu .room-code {margin:0;display:grid;justify-items:center;gap:5px;padding:14px;border-radius:10px;border:1px solid #c09860;background:linear-gradient(130deg,#333045,#1f2038);color:#f5e4c3;}
 .iw-menu .room-code strong {color:#ffda90;font:400 2.55rem/1 var(--iw-font-display);letter-spacing:.13em;}
-.iw-menu .room-code small,.iw-menu .ready-mark,.iw-menu .live-badge {font-size:.74rem;}
+.iw-menu .room-code small,.iw-menu .ready-mark {font-size:.74rem;}
 .iw-menu .player-list {display:grid;gap:7px;}
 .iw-menu .player-row {padding:8px;gap:10px;}
 .iw-menu .player-row--empty {background:transparent;border-style:dashed;}
 .iw-menu .player-row--empty .player-avatar {background:#e8dcc6;}
-.iw-menu .live-badge,.iw-menu .ready-mark.is-ready {background:#daedd5;color:#25452a;}
+.iw-menu .ready-mark.is-ready {background:#daedd5;color:#25452a;}
 .iw-menu .ready-mark.is-ready {padding:3px 9px;border-radius:999px;}
 .iw-menu .party-test-notice {background:#ffdf9d;color:#3a2c26;border:1px solid #bb8b50;}
 .iw-menu .lobby-status {width:fit-content;margin:auto;padding:5px 10px;color:#fff5e7;background:#232238;border-radius:6px;text-align:center;}
 .iw-menu .party-connection {margin:22px auto;padding:16px;}
 .iw-menu .error-message {margin:0;padding:10px;color:#7d202c;background:#ffebe2;border:1px solid #b94a50;}
 .iw-dialog {font-family:var(--iw-font-ui);color:#352b31;max-height:88dvh;overflow:auto;}
+/* Native dialogs (leave the game, QR pairing) stay centred on the screen. */
+dialog.iw-dialog {margin:auto;}
 .iw-dialog.dialog {padding:20px;border-radius:16px 16px 0 0;}
 .iw-dialog h2.iw-plank {margin:0 auto 15px;}
 .iw-dialog :is(p,.muted) {color:#58485a;}
@@ -107,7 +107,7 @@
 .iw-menu.screen-enter {animation:voyage-arrival .24s ease-out;}
 @keyframes voyage-arrival {from{opacity:.4} to{opacity:1}}
 .iw-menu.local-setup > nav.game-shelf {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-/* Section signs: "Ein Handy für alle" (pass and play) and "Allein mit Bots" (local table host). */
+/* Section signs of the game selection. */
 .game-shelf__group {grid-column:1/-1;justify-self:center;min-height:46px;margin:6px 0 0;font-size:1.1rem;}
 .game-shelf__group:not(:first-child) {margin-top:18px;}
 .game-shelf__note {grid-column:1/-1;margin:-4px auto 2px;font-size:.76rem;}
@@ -171,19 +171,19 @@
 .host-shelf .character-avatar { display:grid; place-items:center; width:100%; height:auto; aspect-ratio:1.35;
   border:0; border-radius:0; background:radial-gradient(ellipse at 50% 72%,#e3cf94,#928391 85%); }
 .host-shelf .character-avatar img { width:100%; height:100%; object-fit:contain; min-height:0; }
-.iw-menu .host-entry .field--code,.iw-menu .qr-entry { padding:14px; border:1px solid #be9962;
+.iw-menu .host-entry :is(.field--code,.field--name),.iw-menu .qr-entry { padding:14px; border:1px solid #be9962;
   border-radius:12px; background:linear-gradient(145deg,#383041,#211e32); color:#fff2d8; }
 .host-entry > p:not(.error-message) { color:#fff2d8; background:#282338; padding:10px; border-radius:8px; }
 .iw-menu .qr-entry .button--primary { background:transparent url("../assets/expedition/citrine.webp") center/100% 100%;
   border:0; box-shadow:none; min-height:52px; }
-.iw-menu .host-entry .field--code > span { color:#ffe3a6; }
+.iw-menu .host-entry :is(.field--code,.field--name) > span { color:#ffe3a6; }
 
 .iw-menu .room > .iw-card {
   color:#fff1d6; border:1px solid #be9962; border-radius:12px;
   background:linear-gradient(145deg,#383041f5,#211e32fa); box-shadow:inset 0 1px #f7d79444,0 3px 9px #15142166;
 }
 .iw-menu .room .iw-card__title { color:#ffe2a4; }
-.iw-menu .room .iw-card__lead { color:#f3dfc6; }
+.iw-menu .room .iw-card__lead { margin:0 0 12px; color:#f3dfc6; text-align:left; }
 .iw-menu .room .player-row { border-color:#786672; background:#292539; color:#fff1d8; }
 .iw-menu .room .player-row__name small { color:#e3cebd; }
 .iw-menu .room .player-row--empty { border-style:dashed; background:transparent; }

@@ -11,7 +11,7 @@ assert.deepEqual(lookChoices("lava")!["unity-host"], ["third", "top"]);
 assert.ok(isMiniLook("lava", { renderer: "unity-host", view: "top" }));
 assert.equal(matchIdForLook("lava", { renderer: "unity-host", view: "third" }), "lavahost");
 assert.equal(matchIdForLook("lava", { renderer: "unity", view: "third" }), "lava");
-assert.ok(!isPlayableMini("lavahost") && !miniPool(4, true).includes("lavahost" as never));
+assert.ok(!isPlayableMini("lavahost") && !miniPool(4).includes("lavahost" as never));
 
 const TILES = FLOOR_TILES * FL.floors;
 const snap = (ids: string[], points: number[] = ids.map(() => 0), extra: Partial<LavaHostSnap> = {}): LavaHostSnap => ({

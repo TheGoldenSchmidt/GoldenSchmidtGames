@@ -1,5 +1,5 @@
 import { getGame } from "../../shared/games";
-import { selectedLobbyGame, selectLobbyGame } from "./select-lobby-game";
+import { selectedLobbyGame, selectLobbyGame, selectWorkshopMini } from "./select-lobby-game";
 import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect, type Page } from "@playwright/test";
 import jsQR from "jsqr";
@@ -69,12 +69,15 @@ test("Fünf Geräte steuern gemeinsam, ein zweiter Tisch bleibt unabhängig",asy
     });
     for(const device of [...devices,other])await enter(device, guests.includes(device));
     for(const host of [page,other])await host.getByRole("button",{name:"Neuen Raum erstellen"}).click();
-    // A free minigame defaults to the 3D arena "dash"; the island party would draw a random minigame.
-    await selectLobbyGame(page, "free-minigame");
+    // One of the 3D arenas; the island party would draw a random minigame.
+    await selectWorkshopMini(page, "Schatzsprint");
     await expect(page.getByRole("combobox",{name:"Spielerzahl",exact:true})).toBeEnabled();
     await page.getByRole("combobox",{name:"Spielerzahl",exact:true}).selectOption("5");
     await expect(page.getByRole("combobox",{name:"Spielerzahl",exact:true})).toHaveValue("5");
     for(const guest of guests)await pair(page,guest);
+    // The host phone is the table: it keeps the role and invites by QR only.
+    await expect(page.locator(".player-row").filter({hasNotText:"Freier Platz"})).toHaveCount(5);
+    for(const name of ["Host-Rolle weitergeben","Freunde einladen"])await expect(page.getByRole("button",{name,exact:true})).toHaveCount(0);
     for(const device of devices)await device.getByRole("button",{name:"Ich bin bereit",exact:true}).click();
     for(const device of devices) {
       await expect(device.locator(".party-mini-intro")).toBeVisible();
@@ -182,7 +185,7 @@ test("Handy-Host setzt seinen Tisch fort und entfernt geschlossene Partien",asyn
   await page.getByRole("button",{name:/^Inselparty 1–5 Bots/}).click();
   await page.getByLabel("Deine Spielfigur").selectOption({label:"Morty Smith"});
   await page.getByLabel("Bot-Mitspieler").selectOption("1");
-  await page.getByRole("button",{name:"Testpartie mit Bots erstellen"}).click();
+  await page.getByRole("button",{name:"Partie mit Bots erstellen"}).click();
   await page.getByRole("button",{name:"Ich bin bereit",exact:true}).click();
   await expect(page.locator(".party-mini-intro")).toBeVisible();
   await expect(page.getByRole("button",{name:"Gerät verbinden"})).toHaveCount(0);
@@ -196,7 +199,7 @@ test("Handy-Host setzt seinen Tisch fort und entfernt geschlossene Partien",asyn
   expect(await page.evaluate(()=>localStorage.getItem("spielraum.last-host.v1"))).toBeNull();
 });
 
-for(const [game,marker] of [["qwixx",".qwixx-turn"],["kribbeln",".kribbel-score-strip"],["durak",".durak-players"],["quiz",".quiz-question"],["party",".party-mini-intro"],["roll-it-up",".roll-it-up .party-mini-intro"],["free-minigame",".party-mini-intro"],["goldenschmidt",".minigame-betting"]]) {
+for(const [game,marker] of [["qwixx",".qwixx-turn"],["kribbeln",".kribbel-score-strip"],["durak",".durak-players"],["quiz",".quiz-question"],["party",".party-mini-intro"],["roll-it-up",".roll-it-up .party-mini-intro"],["free-minigame",".party-mini-intro"],["goldenschmidt",".gs-betting"]]) {
   test(`Handy-Tisch spielt ${game} per direktem Datenkanal`,async({page,browser},info)=>{
     test.skip(!["qwixx","kribbeln","durak"].includes(game)&&info.project.name==="desktop","Party und Minispiele sind nur für Smartphones vorgesehen.");
     test.setTimeout(120000);

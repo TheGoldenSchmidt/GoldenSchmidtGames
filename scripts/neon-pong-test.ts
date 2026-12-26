@@ -4,7 +4,7 @@ import { NP, type Ball, type PongGame } from "../shared/matches/neonPong";
 import { NEUTRAL_MATCH_INPUT, type MatchState } from "../shared/matches/types";
 import { createPartyGame, partyMiniResults, tickParty } from "../shared/party";
 import { PartyBotDriver } from "../shared/partyBots";
-import { miniPool } from "../shared/minigameCatalog";
+import { miniEligible } from "../shared/minigameCatalog";
 
 type PS = MatchState<PongGame>;
 const make = (count: number, seed = 3) => createMatch("pong", Array.from({ length: count }, (_, i) => ({ id: `p${i}`, style: i })), seed) as PS;
@@ -20,12 +20,12 @@ function run(s: PS, ms: number, xs: Record<string, number> = {}) {
   while (s.time < end && !s.done) { for (const p of s.players) steer(s, p.id, xs[p.id] ?? 0); advanceMatch(s, s.time + 50); }
 }
 
-// Spielerzahl und Teams: nur 1v1 oder 2v2; im Pool nur bei 2 oder 4 Spielern.
+// Spielerzahl und Teams: nur 1v1 oder 2v2; wählbar nur bei 2 oder 4 Spielern.
 assert.throws(() => make(3), /2 oder 4/);
 assert.deepEqual(make(2).players.map(p => p.team), [0, 1]);
 assert.deepEqual(make(4).players.map(p => p.team), [0, 1, 0, 1]);
-for (const n of [3, 5, 6]) assert.ok(!miniPool(n, true).includes("pong"));
-for (const n of [2, 4]) assert.ok(miniPool(n, false).includes("pong"));
+for (const n of [3, 5, 6]) assert.ok(!miniEligible("pong", n));
+for (const n of [2, 4]) assert.ok(miniEligible("pong", n));
 
 // Schläger: absolute Fingerposition, für Team oben gespiegelt, Geschwindigkeitsgrenze, überlappende 2v2-Bereiche.
 {

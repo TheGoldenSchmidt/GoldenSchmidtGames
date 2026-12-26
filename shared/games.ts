@@ -79,6 +79,15 @@ export const GAMES: GameDefinition[] = [
   }
 ];
 
+/** Sections of the game selection, online and local; every ready game stands in exactly one. */
+export const GAME_GROUPS: readonly { title: string; ids: readonly GameId[] }[] = [
+  { title: "Kampfspiele", ids: ["golden-kombat", "schulterkampf"] },
+  { title: "Rennspiele", ids: ["kart", "tricky-tracks"] },
+  { title: "Partyspiele", ids: ["party", "roll-it-up", "quiz"] },
+  { title: "Karten, Würfel und Taktik", ids: ["qwixx", "kribbeln", "durak", "reihen-spiel", "fuenf-wege"] },
+  { title: "Minispiele", ids: ["goldenschmidt", "free-minigame"] }
+];
+
 export function getGame(id: GameId): GameDefinition {
   const game = GAMES.find((entry) => entry.id === id);
   if (!game) throw new Error(`Unbekanntes Spiel: ${id}`);

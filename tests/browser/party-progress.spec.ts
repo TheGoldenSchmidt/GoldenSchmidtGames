@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {partyMiniResults,TROPHY_PRICE} from '../../shared/party';
-import {minigameMenu,onlineSession,toArenaMini,practiceSession} from './party-session';
+import {matchStarted,minigameMenu,onlineSession,toMini,practiceSession} from './party-session';
 
 for(const motion of ['no-preference','reduce'] as const)test(`Trophäenziel und Münzbelohnung (${motion})`,async({page},info)=>{
   await page.emulateMedia({reducedMotion:motion});
@@ -16,13 +16,13 @@ for(const motion of ['no-preference','reduce'] as const)test(`Trophäenziel und 
     await expect(goal).toContainText('Feld 6');
     await expect(goal.getByRole('meter')).toHaveAttribute('value','10');
     await page.keyboard.press('Escape');
-    await toArenaMini(session);
+    await toMini(session);
     for(const id of session.ids)await session.action({type:'ready'},id);
-    await expect(page.locator('.party-action-world')).toBeVisible();
-    await expect(page.locator('.party-action-countdown')).toHaveCount(0,{timeout:10000});
-    await session.control(viewer,{x:.2,z:0,jump:false,punch:false},100);
+    await matchStarted(page);
+    await session.control(viewer,{x:.2,y:0,ax:0,ay:0,ha:false,hb:false,ca:1,cb:0,cn:0,n:0},100);
     await page.waitForTimeout(200);
-    for(const id of session.ids)await session.action({type:'finish'},id);
+    // Match games end as soon as only one player is left in them.
+    for(const id of [...session.ids.filter(id=>id!==viewer),viewer])if((await session.state()).partyGame!.phase==='mini-play')await session.action({type:'finish'},id);
     await expect(page.locator('.party-mini-results')).toBeVisible();
     const game=(await session.state()).partyGame!,result=partyMiniResults(game).find(r=>r.player.id===viewer)!;
     expect(result.coins).toBeGreaterThan(0);

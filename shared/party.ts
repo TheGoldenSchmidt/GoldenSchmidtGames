@@ -7,9 +7,9 @@ import { miniEligible, miniFamily, miniPool, type PlayableMiniId } from "./minig
 import { partyBoard, partyPaths, fieldCoins, fieldLabel, FINAL_ROUNDS, goalField, hasFullSet, isFinalStretch, isRollBoardId, rollBoard, shopFields, stationAt, TROPHY_SHOPS, type RollBoardId } from "./partyBoard";
 import { characterId, type CharacterId } from "./characters";
 import { checkMinigameSetup, fixedMini, isMinigameMode, minigameOptions, placeMinigameBet, type MinigameCompetition, type MinigameMode, type MinigameOptions } from "./minigameModes";
-/** `classic` keeps the 1st generation minigames in the draw; `board` picks the Roll It Up! board. */
-export interface PartyOptions { rounds: number; classic?: boolean; board?: RollBoardId }
-export const PARTY_DEFAULTS: PartyOptions = { rounds: 8, classic: true };
+/** `board` picks the Roll It Up! board. */
+export interface PartyOptions { rounds: number; board?: RollBoardId }
+export const PARTY_DEFAULTS: PartyOptions = { rounds: 8 };
 /** Price of a trophy at the trophy stand (Inselparty). */
 export const TROPHY_PRICE = 15;
 /** Trophies one visit at the trophy stand can buy. */
@@ -89,11 +89,11 @@ export type PartyAction =
   | { type: "loading"; loading: boolean }
   | { type: "look"; renderer: MiniRenderer; view: MiniView };
 
-/** Older clients may still send `tempo`/`analog`; both are ignored. */
+/** Older clients may still send `tempo`/`analog`/`classic`; all are ignored. */
 export function partyOptions(value?: Partial<PartyOptions>): PartyOptions {
-  const rounds = value?.rounds ?? PARTY_DEFAULTS.rounds, classic = value?.classic ?? true, board = value?.board;
-  if (!Number.isInteger(rounds) || rounds < 5 || rounds > 15 || typeof classic !== "boolean" || (board !== undefined && !isRollBoardId(board))) throw new Error("Ungültige Inselparty-Einstellungen.");
-  return board && board !== "bauschale" ? { rounds, classic, board } : { rounds, classic };
+  const rounds = value?.rounds ?? PARTY_DEFAULTS.rounds, board = value?.board;
+  if (!Number.isInteger(rounds) || rounds < 5 || rounds > 15 || (board !== undefined && !isRollBoardId(board))) throw new Error("Ungültige Inselparty-Einstellungen.");
+  return board && board !== "bauschale" ? { rounds, board } : { rounds };
 }
 function random(g: PartyGame) { g.rng = (Math.imul(g.rng, 1664525) + 1013904223) >>> 0; return g.rng / 4294967296; }
 function shuffle<T>(g: PartyGame, source: readonly T[]): T[] { const result = [...source]; for (let i=result.length-1;i>0;i--) { const j=Math.floor(random(g)*(i+1)); [result[i],result[j]]=[result[j],result[i]]; } return result; }
@@ -145,7 +145,6 @@ export function createPartyGame(players: {id:string;name:string;characterId?:Cha
   if (isMinigameMode(mode)) {
     const settings = minigameOptions(minis);
     checkMinigameSetup(mode, settings, players.length);
-    g.options.classic = settings.classic;
     g.opening = false;
     g.players.forEach(p => p.coins = 0);
     const fixed = fixedMini(mode, settings);
@@ -234,7 +233,7 @@ function startTurn(g:PartyGame,now:number) {g.itemUsed=false;g.double=false;g.bo
  */
 function fillMiniBag(g:PartyGame,active:number){
   const played=new Set<string>(g.competition?.history.map(h=>h.miniId)??[]);
-  let pool=miniPool(active,g.options.classic??true);
+  let pool=miniPool(active);
   if(pool.some(id=>!played.has(id)))pool=pool.filter(id=>!played.has(id));
   const families=new Map<string,PlayableMiniId[]>();
   for(const id of pool)families.set(miniFamily(id),[...(families.get(miniFamily(id))??[]),id]);
@@ -315,8 +314,6 @@ function fitMini(g:PartyGame,now:number){
   const old=m.id;
   while(g.miniBag.length&&!miniEligible(g.miniBag.at(-1)!,count))g.miniBag.pop();
   if(!g.miniBag.length)fillMiniBag(g,count);
-  // Without matching games in the chosen pool, the classic arenas (1–6 players) always fit.
-  if(!g.miniBag.length)g.miniBag=shuffle(g,miniPool(count,true));
   const id=g.miniBag.pop()!;g.lastMini=id;
   prepareMini(g,id,now);g.mini!.replaced=old;
   log(g,`${MINIS[old].name} passt nicht mehr zur Zahl der Mitspielenden; stattdessen gibt es ${MINIS[id].name}.`);
