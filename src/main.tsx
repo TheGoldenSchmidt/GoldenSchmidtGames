@@ -19,6 +19,7 @@ import "./styles/game-groups.css";
 import "./styles/rollItUp.css";
 import "./styles/matches.css";
 import "./styles/goldenKombat.css";
+import "./styles/doppelgaenger.css";
 import "./styles/practiceWorld.css";
 
 createRoot(document.getElementById("root")!).render(
