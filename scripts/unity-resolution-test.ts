@@ -12,7 +12,7 @@ const SOURCE = "unity/GoldenSchmidtUnity/Assets/WebGLTemplates/GSG/TemplateData/
 const code = readFileSync(SOURCE, "utf8");
 assert.equal(readFileSync(SHIPPED, "utf8"), code, "Ausgelieferte boot.js entspricht der Vorlage");
 
-async function phone(options: { gpu: number; capped: (t: number) => boolean; stored?: string; hz?: number; every?: number }) {
+async function phone(options: { gpu: number; capped: (t: number) => boolean; stored?: string; hz?: number; every?: number; queue?: boolean; cpu?: (frame: number) => number }) {
   let now = 0, frames: ((t: number) => void)[] = [];
   const store = new Map<string, string>(options.stored ? [["gsg-unity-resolution", options.stored]] : []);
   const element = (): any => ({ dataset: {}, style: {}, classList: { add() {}, remove() {}, contains: () => false }, addEventListener() {}, appendChild() {}, querySelector: () => element() });
@@ -31,8 +31,14 @@ async function phone(options: { gpu: number; capped: (t: number) => boolean; sto
         config.preMainLoop(); draws++;
         // A frame waits (to the next refresh) until the graphics chip has finished the one before.
         const tick = tickAt(now);
-        if (free > now) now = Math.ceil(free / tick - 1e-6) * tick;
-        free = now + options.gpu * window.gsgResolution.ratio ** 2;
+        // With `queue` one more may be in flight, as on real phones: a chip slightly too slow then misses single refreshes.
+        const spare = options.queue ? tick : 0;
+        if (free > now + spare) now = Math.ceil((free - spare) / tick - 1e-6) * tick;
+        const work = options.gpu * window.gsgResolution.ratio ** 2;
+        free = options.queue ? Math.max(free, now) + work : now + work;
+        // Time the processor needs regardless of the resolution: the next refreshes pass meanwhile.
+        const cpu = options.cpu?.(draws) ?? 0;
+        if (cpu > tick) now += Math.floor(cpu / tick) * tick;
       }
       window.requestAnimationFrame(MainLoop_runner);
     }
@@ -76,6 +82,16 @@ assert.deepEqual(kept.seen, [1, 1.5], "Gemerkte Stufe ×1 löst sich ebenso");
 // Wirklich zu langsame Grafik (30 Bilder/s erst bei ×1): genau ein Versuch, dann wieder die schnellste Stufe.
 const weak = await phone({ gpu: 25, capped: () => false }); weak.run(180000);
 assert.equal(weak.ratio(), 1); assert.equal(weak.seen.filter((v, i) => i > 0 && v > weak.seen[i - 1]).length, 1);
+// Ruckeln, das der Median nicht sieht: 20 ms je Bild lassen jede vierte bis fünfte Aktualisierung aus. Eine Stufe tiefer läuft es rund und bleibt dort.
+const judder = await phone({ gpu: 9.5, queue: true, capped: () => false }); const roughFps = judder.fps(4000); judder.run(120000);
+assert.ok(roughFps < 50, `Ausgangslage ruckelt (${roughFps})`); assert.equal(judder.ratio(), 1.25); assert.ok(judder.fps(5000) > 59, "Danach flüssig");
+assert.ok(judder.seen.length <= 6, "Kein ständiges Umschalten");
+// Bremst der Prozessor, hilft keine Stufe: ein Versuch, dann wieder das scharfe Bild (höchstens alle zwei Minuten erneut).
+const processor = await phone({ gpu: 2, queue: true, cpu: frame => frame % 3 ? 0 : 20, capped: () => false }); processor.run(110000);
+assert.deepEqual(processor.seen, [1.5, 1.25, 1.5], "Prozessorlast kostet keine Schärfe");
+// Einzelne Hänger (Laden, Effekte) sind kein Ruckeln.
+const hitches = await phone({ gpu: 2, queue: true, cpu: frame => frame % 60 ? 0 : 90, capped: () => false }); hitches.run(60000);
+assert.deepEqual(hitches.seen, [1.5]);
 // Gewollt gebremste Engine (Laden, Leerlauf: ein Bild alle vier Takte) ist keine langsame Grafik.
 const idle = await phone({ gpu: 2, every: 4, capped: () => false }); idle.run(30000);
 assert.deepEqual(idle.seen, [1.5]);
@@ -85,7 +101,7 @@ assert.deepEqual(fast120.seen, [1.5]); assert.ok(Math.abs(fast120.fps(5000) - 60
 const slow120 = await phone({ gpu: 9, hz: 120, capped: () => false }); slow120.run(120000);
 assert.ok(slow120.ratio() < 1.5, "120 Hz: zu langsame Grafik senkt die Auflösung");
 assert.ok(slow120.fps(5000) > 42, "120 Hz: danach wieder flüssig");
-console.log("Unity-Auflösung erfolgreich: höchstens ×1,5, passende Stufe bei langsamer Grafik, ×1,5 im Stromsparmodus, nur ein Versuch auf schwachen Handys, auf 120 Hz nach den gezeichneten Bildern gemessen.");
+console.log("Unity-Auflösung erfolgreich: höchstens ×1,5, passende Stufe bei langsamer Grafik, ×1,5 im Stromsparmodus, nur ein Versuch auf schwachen Handys, Ruckeln trotz gutem Median erkannt, auf 120 Hz nach den gezeichneten Bildern gemessen.");
 
 // Läuft hier mit: Bildtakt der Web-Ansichten und Werte der C#-Ports gegen shared/.
 await import("./paced-frames-test");
