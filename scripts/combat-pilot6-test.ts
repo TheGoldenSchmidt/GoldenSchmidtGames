@@ -24,8 +24,8 @@ import { nodeClip, nodeFigure } from "./figure-kit";
 interface Mark { ms: number; phase: number }
 interface Entry { id: string; ms: number; loop?: boolean; start: string; end: string; old: string | null; oldStage?: number; category: string; limb?: string; markers: Record<string, Mark | Mark[]>; chain?: { in: Mark; out: Mark } }
 const ENTRIES = catalog.clips as unknown as Entry[];
-/** The Sichelmond has a stage of its own (combat-pilot7-test.ts). */
-const { shadowMoon: _, ...SPECIAL_SCENES } = ALL_SCENES;
+/** The Sichelmond and the moves of the Flammenteufel are checked with their own stages (combat-pilot7-test.ts, combat-pilot8-test.ts). */
+const { shadowMoon: _moon, fireHook: _hook, fireStar: _star, ...SPECIAL_SCENES } = ALL_SCENES;
 const FRAME = 1 / catalog.fps, FRAME_MS = 1000 * FRAME;
 const list = (m?: Mark | Mark[]) => m ? Array.isArray(m) ? m : [m] : [];
 const entry = (id: string) => ENTRIES.find(e => e.id === id)!, mark = (id: string, kind: string) => list(entry(id).markers[kind])[0].ms;
@@ -33,7 +33,7 @@ const entry = (id: string) => ENTRIES.find(e => e.id === id)!, mark = (id: strin
 export const SPECIALS = { goldBind: "gBann", goldStatue: "gStatue", goldDive: "gDive", chainHook: "sKette", shadowGeyser: "sFontaene", portKick: "sPort" } as const;
 /** Clip → the moves of both factions it is made for: they sample the clip over their own length. */
 export const STEPS = { dashStep: ["gDash", "sDash"], backStep: ["gEvade", "sEvade"] } as const;
-/** Scene without a clip of its own → the special it shows with borrowed clips. */
+/** Scene the games play with borrowed clips → its special; the clips of their own are checked in combat-pilot8-test.ts. */
 export const BORROWED = { goldCoin: "gTaler", goldShield: "gSchild", goldCrown: "gSturz", shadowBlade: "sKlinge", shadowSlide: "sRutsch", shadowStep: "sSchritt" } as const;
 /** The supers, by the rules like those, and the fatalities the games stage without rules: by their moments. */
 /** The former supers and the ultis that took their place in the games: the pilot keeps both apart; the Flammenteufel only ever had theirs. */

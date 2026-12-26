@@ -19,9 +19,11 @@
  * six specials of Golden Kombat that still borrow a clip.
  * Stage 7 (combat-pilot7-poses.mjs, --stage=7): combat-pilot7.{kit,max}.glb and combatPilot7.json, the
  * Sichelmond.
+ * Stage 8 (combat-pilot8-poses.mjs, --stage=8): combat-pilot8.{kit,max}.glb and combatPilot8.json, the six older
+ * specials of Golden Kombat that still borrow a clip (those of the Flammenteufel: build-mili-fight.mjs --waiting).
  *
  * --codex selects only the alternative poses and writes separate lab packs and catalogues.
- * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2|3|4|5|6|7] [--probe] [--only=id,id]
+ * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2|3|4|5|6|7|8] [--probe] [--only=id,id]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
@@ -36,6 +38,7 @@ import { CATEGORIES as CATEGORIES4, PAIRS, SEQUENCES as SEQUENCES4, STAGE4, SUPP
 import { CATEGORIES as CATEGORIES5, GAME, PAIRS as PAIRS5, SEQUENCES as SEQUENCES5, STAGE5, SUPPORT as SUPPORT5 } from "./combat-pilot5-poses.mjs";
 import { CATEGORIES as CATEGORIES6, SEQUENCES as SEQUENCES6, STAGE6, SUPPORT as SUPPORT6 } from "./combat-pilot6-poses.mjs";
 import { CATEGORIES as CATEGORIES7, SEQUENCES as SEQUENCES7, STAGE7, SUPPORT as SUPPORT7 } from "./combat-pilot7-poses.mjs";
+import { CATEGORIES as CATEGORIES8, SEQUENCES as SEQUENCES8, STAGE8, SUPPORT as SUPPORT8 } from "./combat-pilot8-poses.mjs";
 import { catalogueEntry } from "./combat-pilot-timeline.mjs";
 
 globalThis.self = globalThis;
@@ -51,7 +54,8 @@ const STAGES = {
   4: { clips: STAGE4, support: SUPPORT4, categories: CATEGORIES4, combos: SEQUENCES4, pairs: PAIRS, pack: "combat-pilot4", catalogue: "combatPilot4.json", poses: "combat-pilot4-poses.mjs" },
   5: { clips: STAGE5, support: SUPPORT5, from: GAME, categories: CATEGORIES5, combos: SEQUENCES5, pairs: PAIRS5, pack: "combat-pilot5", catalogue: "combatPilot5.json", poses: "combat-pilot5-poses.mjs" },
   6: { clips: STAGE6, support: SUPPORT6, from: GAME, categories: CATEGORIES6, combos: SEQUENCES6, pack: "combat-pilot6", catalogue: "combatPilot6.json", poses: "combat-pilot6-poses.mjs" },
-  7: { clips: STAGE7, support: SUPPORT7, from: GAME, categories: CATEGORIES7, combos: SEQUENCES7, pack: "combat-pilot7", catalogue: "combatPilot7.json", poses: "combat-pilot7-poses.mjs" }
+  7: { clips: STAGE7, support: SUPPORT7, from: GAME, categories: CATEGORIES7, combos: SEQUENCES7, pack: "combat-pilot7", catalogue: "combatPilot7.json", poses: "combat-pilot7-poses.mjs" },
+  8: { clips: STAGE8, support: SUPPORT8, from: GAME, categories: CATEGORIES8, combos: SEQUENCES8, pack: "combat-pilot8", catalogue: "combatPilot8.json", poses: "combat-pilot8-poses.mjs" }
 };
 const base = STAGES[stage];
 if (!base) throw new Error(`Unbekannte Stufe ${stage}`);
