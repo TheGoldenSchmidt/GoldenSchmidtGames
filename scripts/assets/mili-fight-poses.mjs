@@ -8,6 +8,7 @@
  * games and the shared clock of the Unity port (CombatClips.json) apply to her like to everyone.
  * Pose space as there: in place, 1/30 s, +X the figure's left, +Y up, +Z forward, degrees, hips in metres.
  */
+import { AIR } from "./combat-pilot-poses.mjs";
 import { GUARD as COMMON } from "./combat-pilot5-poses.mjs";
 import { GAME } from "./combat-pilot7-poses.mjs";
 
@@ -390,3 +391,39 @@ export { set as GAME };
 export const PAIRS = [
   { id: "fireKiss", name: "Brennender Luftkuss", attacker: "kissStrike", victim: "kissVictim", distance: 2.05, puff: [16 * F, 28 * F], kiss: 62 * F, ignite: 76 * F, bones: 118 * F, collapse: 151 * F }
 ];
+
+// ---- Waiting for approval -------------------------------------------------------------------------------------------
+
+// Two specials of the Flammenteufel that still borrow a clip in the games (docs/minigames/kampfanimationen-pilot.md,
+// stage 8). They go into a pack of their own, only for the Kampf-Pilot: build-mili-fight.mjs --waiting.
+const AIRBORNE = restance(AIR);
+
+// Flammenhaken: a somersault backwards out of a deep crouch; the rear leg swings up in front of her like the hand of a
+// clock and its heel draws a wheel of fire. She opens again over the top and comes down on both feet.
+const fhDip = { ...GUARD, "Hips.p": [-.01, -.36, -.03], "Hips.r": [10, -8, 0], "Spine.r": [30, -4, 0], "Chest.r": [8, 0, 0], "Head.r": [-30, 12, 0], kneeOut: 24, ...lead(.185, { heel: .04 }), ...rear(-.2, { heel: .09, yaw: -10 }), ...L(-40, 20, 70, 0), ...R(-44, 22, 70, 0), ...handL(20, 26), ...handR(20, 26) };
+const fhPush = { ...GUARD, "Hips.p": [0, -.02, .04], "Hips.r": [-22, -4, 0], "Spine.r": [-10, 0, 0], "Chest.r": [-4, 0, 0], "Head.r": [4, 4, 0], kneeOut: 6, ...lead(.2, { heel: .1 }), ...rear(-.16, { heel: .13, yaw: -4 }), ...L(118, 16, 74, 6), ...R(116, 18, 74, 6), ...handL(10, 30), ...handR(10, 30) };
+/** Turned over backwards by `back`: the kicking leg stretched ahead of the body, the other folded under it. */
+const fhOver = (back, y, kick, tuck, pose = {}) => ({ ...AIRBORNE, "Hips.p": [0, y, 0], "Hips.r": [-back, 0, 0], "Spine.r": [-8, 0, 0], "Chest.r": [-6, 0, 0], "Head.r": [-22, 0, 0], ...legR(kick, 2, 3, 20), ...legL(tuck, 4, 104, 30), ...L(26, 14, 26, 0), ...R(26, 14, 26, 0), ...handL(10, 34), ...handR(10, 34), ...pose });
+const fhKick = fhOver(72, .08, 58, 40), fhTop = fhOver(150, .1, 48, 62), fhFar = fhOver(218, .08, 34, 74);
+const fhFold = fhOver(290, .04, 70, 84, { "Spine.r": [14, 0, 0], "Chest.r": [4, 0, 0], "Head.r": [10, 0, 0], "LowerLegR.r": [78, 0, 0], ...L(40, 40, 44, 0), ...R(40, 40, 44, 0) });
+const fhFall = { ...AIRBORNE, "Hips.p": [0, .0, 0], "Hips.r": [-356, -14, 0], "Spine.r": [12, -4, 0], "Chest.r": [2, 0, 0], "Head.r": [4, 16, 0], ...legL(44, 8, 60, 14), ...legR(26, 10, 54, 20), ...L(62, 24, 30, -20, 30), ...handL(30, 34), ...R(24, 30, 26, -10, 20), ...handR(30, 34) };
+
+// Sternschnuppe: she curls up around the ember, then bursts open into a star, chest to the side, and falls on one of its
+// points: the front heel leads along the way of the dive, arms and the other leg stream out behind it.
+const fsCurl = { ...AIRBORNE, "Hips.p": [0, .06, 0], "Hips.r": [18, -40, 0], "Spine.r": [30, -6, 0], "Chest.r": [10, 0, 0], "Head.r": [16, 20, 0], ...legL(108, 6, 132, 10), ...legR(112, 6, 130, 10), ...L(70, 104, 62, 34, 20), ...R(68, 106, 62, 34, 20), ...handL(10, 10), ...handR(10, 10) };
+const fsStar = { ...AIRBORNE, "Hips.p": [0, .04, 0], "Hips.r": [-6, -76, 2], "Spine.r": [-8, -4, 2], "Chest.r": [-6, 0, 0], "Head.r": [2, 70, -4], ...legL(4, 38, 2, -20), ...legR(-14, 46, 14, 40), ...L(6, 6, -34, 0), ...R(-10, 8, -38, 0), ...handL(4, 40), ...handR(4, 40) };
+const fsFall = { ...fsStar, "Hips.r": [-8, -80, 8], "Head.r": [2, 74, -8], ...legR(-20, 50, 20, 44), ...L(-4, 10, -44, 0), ...R(-20, 14, -46, 0) };
+const fsHold = { ...fsStar, "Hips.r": [-4, -72, 4], "Head.r": [2, 66, -6], ...legR(-12, 44, 26, 42), ...L(4, 14, -36, 0), ...R(-12, 18, -34, 0) };
+
+export const WAITING = [
+  { id: "fireHook", name: "Flammenhaken", category: "Spezial", status: "neu", old: null, start: "GUARD", end: "FALL", limb: "legR",
+    keys: [[0, GUARD], [2 * F, fhDip, "out"], [3 * F, fhPush, "in"], [5 * F, fhKick, "linear"], [7 * F, fhTop, "linear"], [9 * F, fhFar, "linear"], [12 * F, fhFold, "linear"], [16 * F, fhFall, "out"], [20 * F, fhFall, "linear"]],
+    markers: { anticipation: 2 * F, pushOff: 3 * F, contact: [5 * F], follow: 7 * F, recovery: 16 * F }, chain: { out: 20 * F, in: 0 },
+    note: "Rückwärtssalto: die Ferse zieht ein Feuerrad nach oben. Das Spiel hält das letzte Bild bis zur Landung." },
+  { id: "fireStar", name: "Sternschnuppe", category: "Spezial", status: "neu", old: null, start: "AIR", end: "FALL", limb: "legL",
+    keys: [[0, AIRBORNE], [2 * F, fsCurl, "out"], [4 * F, fsStar, "strike"], [7 * F, fsFall, "out"], [10 * F, fsHold, "inout"], [12 * F, fsHold, "linear"]],
+    markers: { anticipation: 2 * F, contact: [4 * F], follow: 7 * F, recovery: 10 * F }, chain: { out: 12 * F, in: 0 },
+    note: "Einrollen, dann als fünfzackiger Stern aufplatzen und mit der vorderen Ferse voran fallen. Das Spiel hält das letzte Bild bis zur Landung." }
+];
+/** Clips of her own pack the scenes and checks need beside them. */
+export const WAITING_SUPPORT = ["fightIdle", "land"];

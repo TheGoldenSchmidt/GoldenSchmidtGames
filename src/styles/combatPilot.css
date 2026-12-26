@@ -59,9 +59,9 @@ body:has(.combat-pilot) { padding:0; }
 .combat-pilot__ticks li[data-kind="anticipation"] { background:#c18ef2; }
 .combat-pilot__ticks li[data-kind="recovery"] { background:#7c7092; }
 .combat-pilot__hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.combat-pilot__clock { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; min-height:20px; margin:-4px 4px 2px; font:500 .72rem/1.2 var(--iw-font-ui); font-variant-numeric:tabular-nums; color:#fff2cf; }
+.combat-pilot__clock { display:grid; grid-template-columns:1fr minmax(0,auto) 1fr; align-items:center; gap:8px; min-height:20px; white-space:nowrap; margin:-4px 4px 2px; font:500 .72rem/1.2 var(--iw-font-ui); font-variant-numeric:tabular-nums; color:#fff2cf; }
 .combat-pilot__clock span:last-child { grid-column:3; text-align:right; }
-.combat-pilot__phase { grid-column:2; padding:2px 10px; border:1.5px solid #ffffff4d; border-radius:99px; font:600 .74rem/1.15 var(--iw-font-ui); white-space:nowrap; }
+.combat-pilot__phase { grid-column:2; padding:2px 10px; border:1.5px solid #ffffff4d; border-radius:99px; font:600 .74rem/1.15 var(--iw-font-ui); overflow:hidden; text-overflow:ellipsis; }
 .combat-pilot__phase[data-kind="contact"] { border-color:var(--iw-ink-gold); background:linear-gradient(#ffd777,#f1aa4c); color:var(--iw-ink-gold); }
 .combat-pilot__buttons { display:flex; justify-content:center; gap:4px; }
 .combat-pilot__buttons .figure-tool { display:grid; place-items:center; width:44px; padding:0; }

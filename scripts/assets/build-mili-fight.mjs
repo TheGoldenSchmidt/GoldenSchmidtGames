@@ -4,7 +4,8 @@
  * and its gallery catalogue src/figures/combatPilotMili.json. Her opponents' clips for the gallery (poisoned,
  * burnt and the shared reactions) go to mili-foe.kit.glb and mili-foe.max.glb. Run after build-mili.mjs and after
  * changes to the shared poses, from the repository root:
- *   npx tsx scripts/assets/build-mili-fight.mjs        (--only=id,id --out=FILE: a few of her clips; --foe: the opponents alone)
+ *   npx tsx scripts/assets/build-mili-fight.mjs        (--only=id,id --out=FILE: a few of her clips; --foe: the opponents alone;
+ *                                                      --waiting: her clips that wait for approval, only for the Kampf-Pilot)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
@@ -57,6 +58,19 @@ async function foePacks() {
   }
 }
 if (process.argv.includes("--foe")) { await foePacks(); process.exit(); }
+
+/** What waits for approval: a pack of its own with its catalogue, so her games' pack stays as it is. */
+async function waitingPack() {
+  const entries = [...MILI.WAITING, ...MILI.WAITING_SUPPORT.map(id => MILI.GAME.find(e => e.id === id))], out = "public/models/lab/combat-pilot8.mili.glb";
+  const clips = await solidClips(await bakeCombat(tPose(mili.scene), false, entries, undefined, [mili]), ["lab_mili"], new Set(entries.filter(e => e.loop).map(e => e.id)));
+  const glb = await new GLTFExporter().parseAsync(chainOf(mili.scene), { binary: true, animations: clips, onlyVisible: false });
+  writeFileSync(out, Buffer.from(glb));
+  const catalogue = { note: "Erzeugt von scripts/assets/build-mili-fight.mjs --waiting aus mili-fight-poses.mjs; nicht von Hand ändern. Marken in ms und als Phase 0–1.", fps: 30, categories: ["Spezial"], support: MILI.WAITING_SUPPORT,
+    clips: MILI.WAITING.map(e => catalogueEntry(e, clips.find(c => c.name === e.id).duration, "mili-fight-poses.mjs")) };
+  writeFileSync("src/figures/combatPilot8Mili.json", JSON.stringify(catalogue, null, 2) + "\n");
+  console.log(`${out} ${(glb.byteLength / 1024).toFixed(0)} KB, ${clips.length} Clips; src/figures/combatPilot8Mili.json ${catalogue.clips.length} Einträge`);
+}
+if (process.argv.includes("--waiting")) { await waitingPack(); process.exit(); }
 
 const quick = process.argv.find(a => a.startsWith("--only="))?.slice(7).split(","), entries = quick ? MILI.GAME.filter(e => quick.includes(e.id)) : MILI.GAME;
 const own = await bakeCombat(tPose(mili.scene), false, entries, undefined, [mili]);

@@ -1,0 +1,107 @@
+{
+  "note": "Erzeugt von scripts/assets/build-mili-fight.mjs --waiting aus mili-fight-poses.mjs; nicht von Hand ändern. Marken in ms und als Phase 0–1.",
+  "fps": 30,
+  "categories": [
+    "Spezial"
+  ],
+  "support": [
+    "fightIdle",
+    "land"
+  ],
+  "clips": [
+    {
+      "id": "fireHook",
+      "name": "Flammenhaken",
+      "category": "Spezial",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 667,
+      "loop": false,
+      "start": "GUARD",
+      "end": "FALL",
+      "limb": "legR",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Rückwärtssalto: die Ferse zieht ein Feuerrad nach oben. Das Spiel hält das letzte Bild bis zur Landung.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.1
+        },
+        "pushOff": {
+          "ms": 100,
+          "phase": 0.15
+        },
+        "contact": [
+          {
+            "ms": 167,
+            "phase": 0.25
+          }
+        ],
+        "follow": {
+          "ms": 233,
+          "phase": 0.35
+        },
+        "recovery": {
+          "ms": 533,
+          "phase": 0.8
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 667,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    },
+    {
+      "id": "fireStar",
+      "name": "Sternschnuppe",
+      "category": "Spezial",
+      "status": "neu",
+      "old": null,
+      "version": 2,
+      "ms": 400,
+      "loop": false,
+      "start": "AIR",
+      "end": "FALL",
+      "limb": "legL",
+      "source": "Eigene Posen (mili-fight-poses.mjs)",
+      "note": "Einrollen, dann als fünfzackiger Stern aufplatzen und mit der vorderen Ferse voran fallen. Das Spiel hält das letzte Bild bis zur Landung.",
+      "markers": {
+        "anticipation": {
+          "ms": 67,
+          "phase": 0.167
+        },
+        "contact": [
+          {
+            "ms": 133,
+            "phase": 0.333
+          }
+        ],
+        "follow": {
+          "ms": 233,
+          "phase": 0.583
+        },
+        "recovery": {
+          "ms": 333,
+          "phase": 0.833
+        }
+      },
+      "chain": {
+        "out": {
+          "ms": 400,
+          "phase": 1
+        },
+        "in": {
+          "ms": 0,
+          "phase": 0
+        }
+      }
+    }
+  ]
+}

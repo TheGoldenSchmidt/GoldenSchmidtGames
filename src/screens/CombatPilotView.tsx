@@ -42,7 +42,7 @@ const MARKERS: Record<string, string> = {
 };
 const POSES: Record<string, string> = {
   GUARD: "Kampfhaltung", SHIELD: "Deckung", AIR: "Luft (gehockt)", Schrittstellung: "Schrittstellung", DUCK: "Ducken", SHIELD_LOW: "Tiefe Deckung",
-  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", DIZZY: "Benommen", CHARGE: "Ladepose", GRIP: "Im Griff", BACKFALL: "Rückenlage", STOMP: "Stampfhaltung", VICTORY: "Siegerpose", DIVE: "Sturzflug", KICKFALL: "Trittflug"
+  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", FALL: "Fallen", CROWNFALL: "Fallen, Faust oben", SCHILD: "Schildhaltung", DIZZY: "Benommen", CHARGE: "Ladepose", GRIP: "Im Griff", BACKFALL: "Rückenlage", STOMP: "Stampfhaltung", VICTORY: "Siegerpose", DIVE: "Sturzflug", KICKFALL: "Trittflug"
 };
 const TABS = [["list", "Auswahl"], ["version", "Fassung"], ["figure", "Figur"], ["view", "Ansicht"], ["rate", "Bewerten"]] as const;
 type Tab = typeof TABS[number][0];
@@ -142,8 +142,8 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
   const against = item.kind === "clip" ? item.versions.find(v => v.id === againstId && v !== version) : undefined;
   // In comparison the older version stands above or to the left; marks, effects and the opponent belong to the newer one.
   const [now, before] = against ? [version, against].sort((a, b) => item.versions.indexOf(a) - item.versions.indexOf(b)) : [version];
-  // The version the item opens with stands on stage with effects and an opponent: what the games play, or a new clip that waits.
-  const entry = now.entry, staged = now === item.versions[0], stagedSpecial = staged ? special : undefined;
+  // The version the item opens with stands on stage with effects and an opponent: what the games play, or a new clip that waits. So do the borrowed moves beside it.
+  const entry = now.entry, staged = now === item.versions[0] || Boolean(now.acts), stagedSpecial = staged ? special : undefined;
   // The Hot Mili plays her own clips with her fire; some of them have an opponent who answers.
   const fire = figure === MILI && item.kind === "clip" ? miliScene(item.key) : undefined, burns = isBurn(pair) || Boolean(fire?.foe && target);
   const rivalOf = pair || fire ? rival : other(figure);
@@ -194,21 +194,23 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
       return { scene: { figures: [{ id: figure, color, clip: attack, path: gameEntry(pair.attacker).path }, { id: rival, color: PLAYER_COLORS[1], clip: fall, path: gameEntry(pair.victim).path, z: pair.distance, facing: -1 }],
         length: attack.duration + PAIR_HOLD, loops: false, split: false, center: pair.distance / 2 + .05, width: 2.3, top: [[pair.headOff / 1000 - .5, 2.05], [pair.headOff / 1000 + .15, 2.62]], effects: { pair } } as PilotScene, duration: attack.duration + PAIR_HOLD };
     }
-    const clip = named(own.find(c => c.name === now.clip), figure, `${now.id}:${now.clip}`), old = before && named(clipsOf(before, figure).find(c => c.name === before.clip), figure, `${before.id}:${before.clip}`);
+    // A special attack plays the clips of its scene, led through the moments of the rules.
+    const played = (v: Version, clips: T.AnimationClip[]) => v.acts ? withFist(figure, acting(`${v.id}:${item.key}`, special![v.acts]!, clips, special!.length)) : named(clips.find(c => c.name === v.clip), figure, `${v.id}:${v.clip}`);
+    const clip = played(now, own), old = before && played(before, clipsOf(before, figure));
     const figures: PilotFigure[] = [], pane = old ? 1 : 0;
     if (special) {
       const length = special.length, path = special.way && framesOf(special.way, length), turn = special.turned === undefined ? undefined : [special.turned, special.turned + .01] as const, way = { path, hidden: special.hidden, turn };
       // After its clip the figure stands in its guard again; the air clips give way to it as soon as they land.
       const d = clip?.duration ?? length, back = special.lands === undefined ? d : special.lands + .06;
-      const act = special.act ? acting(`spiel:${item.key}`, special.act, own, length) : !staged ? clip! : bakeSequence(clip!.name, [{ clip: clip!, start: 0, from: 0, blend: 0 }, { clip: own.find(c => c.name === "fightIdle")!, start: back, from: 0, loop: true, blend: .22 }], length);
+      const act = now.acts || !staged ? clip! : bakeSequence(clip!.name, [{ clip: clip!, start: 0, from: 0, blend: 0 }, { clip: own.find(c => c.name === "fightIdle")!, start: back, from: 0, loop: true, blend: .22 }], length);
       if (old) figures.push({ id: figure, color, clip: old, rate: phaseSync ? old.duration / d : 1, pane: 0, ...way });
-      figures.push({ id: figure, color, clip: special.act || staged ? withFist(figure, act) : act, pane, ...way });
+      figures.push({ id: figure, color, clip: !now.acts && staged ? withFist(figure, act) : act, pane, ...way });
       const foes = stagedSpecial && sets[sourcesOf(PLAYED, rivalOf)[0].key].clips;
       // An ulti takes two.
       const duel = foes && (target || special.ulti);
       if (duel) figures.push(...specialFoe(special, { id: rivalOf, color: PLAYER_COLORS[1], clips: foes }, pane));
       return { scene: { figures, length, loops: false, split: Boolean(old), center: (special.from + special.to) / 2, width: special.to - special.from, view: special.view, top: special.top,
-        effects: foes && { special: { id: item.special!, scene: special, of: pane, foe: duel ? figures.length - 1 : undefined, guard: foes.find(c => c.name === "fightIdle"), clips: own } } } as PilotScene, duration: length };
+        effects: foes && (figure === MILI && now.acts === "act" && special.fire ? { mili: [{ id: special.fire.id, scene: { ...special, cast: special.fire.cast, clip: length } }], foe: duel ? figures.length - 1 : undefined } : { special: { id: item.special!, scene: special, of: pane, foe: duel ? figures.length - 1 : undefined, guard: foes.find(c => c.name === "fightIdle"), clips: own } }) } as PilotScene, duration: length };
     }
     const loop = Boolean(item.versions[0].entry?.loop), d = clip!.duration, o = old?.duration ?? d, path = entry?.path;
     if (old) figures.push({ id: figure, color, clip: old, loop, rate: phaseSync ? o / d : 1, pane: 0, path: before!.entry?.path });
@@ -290,7 +292,7 @@ export function CombatPilotView({ onBack, initial, admin = false }: { onBack: ()
     navigator.clipboard?.writeText(text).then(() => setCopied("ok"), () => setCopied("failed")) ?? setCopied("failed");
   };
 
-  const lengthOf = (v: Version) => v.entry ? `${v.entry.ms} ms` : v.id === "vorher" ? "vor dem Pilot" : "";
+  const lengthOf = (v: Version) => v.entry ? `${v.entry.ms} ms` : v.id === "vorher" ? "vor dem Pilot" : v.acts === "act" ? "geliehene Bewegung" : "";
   const status = mode === "loading" ? "Figuren werden geladen …" : failed ? "Animationen ließen sich nicht laden. Verbindung prüfen und die Ansicht neu öffnen."
     : draft ? draft.failed ? `${nameOf(draft.id)} ließ sich nicht laden. Verbindung prüfen und erneut tippen.` : `${nameOf(draft.id)} wird geladen …`
     : !scene ? "Animationen laden …" : pair ? `${nameOf(figure)} gegen ${nameOf(rival)}` : `${nameOf(figure)}${!before && now.id !== "spiel" ? `, ${VERSION_NAMES[now.id]}` : ""}`;
@@ -433,7 +435,7 @@ const ms = (t: number) => `${Math.round(t * 1000)} ms`;
 function facts({ item, now, entry, figure, ticks, combo: plan, target }: { item: Item; now: Version; entry?: Entry; figure: FigureId; ticks: Tick[]; combo?: { starts: number[]; contacts: { t: number }[] }; target: boolean }): [string, ReactNode][] {
   const { pair, move } = item, { combo } = now, clipName = (id: string) => gameEntry(id).name, moments = (): [string, string][] => ticks.map(k => [k.label, ms(k.t)]);
   const skeleton: [string, string] = ["Skelett", familyOf(figure)];
-  if (move) return [["Kennung", <code key="id">{item.key}</code>], ["Dauer", `${move.ms} ms`], ...moments(), skeleton, ["Quelle", `Ablauf nach den Spielregeln von Golden Kombat. ${move.note}`]];
+  if (move && now.acts !== "own") return [["Kennung", <code key="id">{item.key}</code>], ["Dauer", `${move.ms} ms`], ...moments(), skeleton, ["Quelle", `Ablauf nach den Spielregeln von Golden Kombat. ${move.note}`]];
   if (pair) return [["Kennung", <span key="id"><code>{pair.attacker}</code> und <code>{pair.victim}</code></span>], ["Abstand", `${pair.distance.toFixed(2).replace(".", ",")} m`], ...moments(),
     ...(isGrip(pair) ? [] : isBurn(pair) ? [["Gaswolke", `von ${pair.puff[0]} bis ${pair.puff[1]} ms`]] as [string, string][] : [["Boden bricht", pair.holes.map(x => `${x} ms`).join(", ")], ["Kopf", `löst sich bei ${pair.headOff} ms, gefangen bei ${pair.headCaught} ms`]] as [string, string][]), skeleton];
   if (combo) return [["Schritte", combo.steps.map((s, i) => `${clipName(s)}${plan ? ` ab ${ms(plan.starts[i])}` : ""}`).join(", ")], ["Kontakte", plan ? plan.contacts.map(c => ms(c.t)).join(", ") : "–"], ["Überblendung", `${ms(combo.blend)} je Übergang`],
