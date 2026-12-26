@@ -1,6 +1,8 @@
 import {characterId} from "../../shared/characters";
 import * as T from "three";
 import { figureCharacter } from "../figures/character";
+import { energySaving, renderScale } from "../lib/energy";
+import { ShadowMaterials } from "./shadowMaterials";
 
 export const PLAYER_COLORS=[0xe65c65,0x398fe2,0x67b94b,0xa16bd0,0xf4a53e,0xe8ca3b];
 export class SceneKit {
@@ -13,13 +15,19 @@ export class SceneKit {
   private boxGeometry=new T.BoxGeometry(1,1,1);
   private cylinderGeometry=new T.CylinderGeometry(1,1,1,24);
   private coneGeometry=new T.ConeGeometry(1,1,24);
-  private disposed=false;
+  /**
+   * Shortest time between two drawings of the shadows (ms): at 60 pictures a second they follow in every second one, which
+   * halves the dearest part of a picture. `Infinity`: the world asks for them itself (`shadowMap.needsUpdate`).
+   */
+  shadowStep=30;
+  private shadowAt=-Infinity;private shadows=new ShadowMaterials();private pictures=0;
+  private disposed=false;private readonly saving=energySaving();
   private frameTime=0;private slowFrames=0;private qualityChanged=false;
   private lost:(event:Event)=>void;
   constructor(readonly host:HTMLElement,onError:()=>void,options:{alpha?:boolean}={}) {
     this.renderer=new T.WebGLRenderer({antialias:true,alpha:options.alpha??false,powerPreference:"high-performance"});
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
-    this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFShadowMap;
+    this.renderer.setPixelRatio(renderScale());
+    this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFShadowMap;this.renderer.shadowMap.autoUpdate=false;
     this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=.92;
     this.renderer.domElement.setAttribute("aria-hidden","true");
     host.appendChild(this.renderer.domElement);host.dataset.webgl="ready";
@@ -40,6 +48,8 @@ export class SceneKit {
   box(parent:T.Object3D,color:number,x:number,y:number,z:number,sx:number,sy:number,sz:number) {return this.mesh(parent,this.boxGeometry,color,x,y,z,sx,sy,sz);}
   cylinder(parent:T.Object3D,color:number,x:number,y:number,z:number,r:number,h:number) {return this.mesh(parent,this.cylinderGeometry,color,x,y,z,r,h,r);}
   cone(parent:T.Object3D,color:number,x:number,y:number,z:number,r:number,h:number) {return this.mesh(parent,this.coneGeometry,color,x,y,z,r,h,r);}
+  /** A sign floating above a figure (hearts, arrows): no thing of the world, so without a shadow. */
+  sign(mesh:T.Mesh) {mesh.castShadow=false;mesh.receiveShadow=false;return mesh;}
   beam(parent:T.Object3D,color:number,from:T.Vector3,to:T.Vector3,width:number) {const mesh=this.box(parent,color,0,0,0,width,from.distanceTo(to),width);mesh.position.copy(from).add(to).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),to.clone().sub(from).normalize());return mesh;}
   label(parent:T.Object3D,text:string,color="#10485b",width=2.8,fontSize=52) {
     const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;const ctx=canvas.getContext("2d")!;
@@ -66,10 +76,12 @@ export class SceneKit {
     const group=new T.Group();group.position.set(x,y,z);parent.add(group);
     this.cylinder(group,0xfff6d9,0,1.6,0,.6,3.2);this.cylinder(group,0xe96752,0,1.3,0,.61,.5);this.cylinder(group,0xe96752,0,2.5,0,.61,.5);this.cylinder(group,0x3d7691,0,3.3,0,.78,.25);this.cylinder(group,0xffdc67,0,3.65,0,.48,.5);this.cone(group,0xe96752,0,4.13,0,.82,.55);return group;
   }
-  render(frameBudget=16.7) {if(this.disposed||document.hidden)return;const now=performance.now();
+  render(frameBudget=this.saving?33.4:16.7) {if(this.disposed||document.hidden)return;const now=performance.now();
     if(this.frameTime&&now-this.frameTime>Math.max(28,frameBudget*1.6)&&now-this.frameTime<150)this.slowFrames++;else this.slowFrames=Math.max(0,this.slowFrames-1);
     this.frameTime=now;
     if(!this.qualityChanged&&this.slowFrames>70){this.qualityChanged=true;this.renderer.setPixelRatio(1);this.renderer.shadowMap.enabled=false;this.resize();}
+    if(now-this.shadowAt>=this.shadowStep){this.shadowAt=now;this.renderer.shadowMap.needsUpdate=true;}
+    if(this.pictures++%60===0)this.shadows.assign(this.scene);
     this.renderer.render(this.scene,this.camera);this.host.dataset.drawCalls=String(this.renderer.info.render.calls);this.host.dataset.triangles=String(this.renderer.info.render.triangles);this.host.dataset.frames=String((Number(this.host.dataset.frames)||0)+1);}
   dispose() {
     if(this.disposed)return;this.disposed=true;this.observer.disconnect();this.renderer.domElement.removeEventListener("webglcontextlost",this.lost);
@@ -77,7 +89,7 @@ export class SceneKit {
     this.scene.traverse(object=>{if(object instanceof T.InstancedMesh)object.dispose();const mesh=object as T.Mesh;if(mesh.geometry)geometries.add(mesh.geometry);if(mesh.material)for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){materials.add(material);const map=(material as T.MeshStandardMaterial).map;if(map)textures.add(map);}});
     if(this.scene.background instanceof T.Texture)textures.add(this.scene.background);
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());this.materials.forEach(m=>m.dispose());
-    this.sphereGeometry.dispose();this.boxGeometry.dispose();this.cylinderGeometry.dispose();this.coneGeometry.dispose();this.renderer.dispose();this.renderer.forceContextLoss();this.renderer.domElement.remove();delete this.host.dataset.webgl;
+    this.shadows.dispose();this.sphereGeometry.dispose();this.boxGeometry.dispose();this.cylinderGeometry.dispose();this.coneGeometry.dispose();this.renderer.dispose();this.renderer.forceContextLoss();this.renderer.domElement.remove();delete this.host.dataset.webgl;
   }
 }
 
@@ -86,7 +98,7 @@ export interface Character {group:T.Group;act?:(clip:"attack"|"hit"|"death",time
 /** A player's figure for boards, arenas and intros, where it stands small among others; `detailed` for close views. */
 export function character(kit:SceneKit,parent:T.Object3D,index:number,name?:string,selected?:string,detailed=false):Character {
   const figure=figureCharacter(parent,characterId(selected,index),PLAYER_COLORS[index%6],!detailed);
-  const ring=kit.mesh(figure.group,new T.TorusGeometry(.4,.045,6,24),PLAYER_COLORS[index%6],0,.045,0);ring.rotation.x=Math.PI/2;
+  const ring=kit.mesh(figure.group,new T.TorusGeometry(.4,.045,6,24),PLAYER_COLORS[index%6],0,.045,0);ring.rotation.x=Math.PI/2;ring.castShadow=false;
   if(name){const label=kit.label(figure.group,name,"#10485b",2.1);label.position.set(0,1.9,0);}
   return figure;
 }

@@ -10,7 +10,7 @@ import type { FightGame } from "../shared/matches/schulterkampf";
 import type { KombatGame } from "../shared/matches/goldenKombat";
 import { matchModule } from "../shared/matches/framework";
 import { loadFightControls, usesKombatV2 } from "./matches/fightControls";
-import { unityFigure } from "./unityGames";
+import { unityFigure, unityGameUrl } from "./unityGames";
 
 /**
  * Unity as the rendering of a room's match: the room authority keeps computing with the rules
@@ -18,7 +18,7 @@ import { unityFigure } from "./unityGames";
  * and draws the snapshots under the app's own controls, HUD and countdown. Messages run by
  * `postMessage` between the app and its own iframe only (same origin, sender checked).
  */
-export const UNITY_MATCH_URL = "/unity/spiele/index.html?spiel=online";
+export const unityMatchUrl = (reducedMotion: boolean) => unityGameUrl("online", undefined, reducedMotion);
 
 /** Match modules with a Unity rendering → game id in the Unity build (`GameSwitch`). */
 export const UNITY_MATCH_SCENES: Readonly<Record<string, string>> = { tanks: "tanks", tankview: "tanks", sumo: "sumo", bumpercars: "bumpercars", bombs: "bombs", snowball: "snowball", lava: "lava", lavahost: "lava", tuerenlotto: "tuerenlotto", kreiselkurs: "kreiselkurs", standhaft: "standhaft", schulterkampf: "schulterkampf", schulterkampfvoll: "schulterkampf", goldenkombat: "goldenkombat" };

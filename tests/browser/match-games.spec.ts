@@ -365,11 +365,12 @@ for (const [miniId, name] of [["bombs", "Bomb Arena"], ["tanks", "Tank Trouble"]
     const world = page.locator(".match-world");
     await expect.poll(async () => { const looks = Object.values(JSON.parse(await world.getAttribute("data-figures") ?? "{}")) as string[]; return looks.sort(); }, { timeout: 20000 })
       .toEqual([...six].sort());
-    // Measure while all figures are still on the field (in Floor is Lava idle players soon sink).
-    await expect.poll(async () => Number(await world.getAttribute("data-draw-calls")), { timeout: 5000 }).toBeGreaterThan(40);
-    const calls = Number(await world.getAttribute("data-draw-calls")), triangles = Number(await world.getAttribute("data-triangles"));
+    // Measure while all figures are still on the field (in Floor is Lava idle players soon sink): the field alone takes 6 to 12 calls.
+    let calls = 0;
+    await expect.poll(async () => calls = Number(await world.getAttribute("data-draw-calls")), { timeout: 5000 }).toBeGreaterThan(20);
+    const triangles = Number(await world.getAttribute("data-triangles"));
     console.log(`${name} 2.5D, six figures:`, { calls, triangles });
-    expect(calls).toBeLessThan(300);
+    expect(calls).toBeLessThan(180);
     await page.screenshot({ path: testInfo.outputPath(`${miniId}-3d-six.png`) });
     for (const other of session.ids.slice(1)) await session.action({ type: "finish" }, other);
     await expect(page.getByRole("heading", { name: "Euer Ergebnis", exact: true })).toBeVisible();

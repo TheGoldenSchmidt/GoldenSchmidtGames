@@ -9,7 +9,7 @@ import { unityFigure, unityGameUrl } from "./unityGames";
  * state into a flat snapshot that Unity's JsonUtility can read (no maps, no optional nesting)
  * and checks the actions coming back before they reach the room authority.
  */
-export const UNITY_ROLL_IT_UP_URL = unityGameUrl("rollitup", undefined, false);
+export const unityRollItUpUrl = (reducedMotion: boolean) => unityGameUrl("rollitup", undefined, reducedMotion);
 
 export interface UnityRollField { id: number; x: number; z: number; type: string; next: number[]; station: string; price: number; name: string; help: string }
 export interface UnityRollItem { id: Item; name: string; icon: string; description: string; price: number; affordable: boolean }

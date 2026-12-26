@@ -16,7 +16,7 @@ namespace GSG
         public Color fog = new Color(0.55f, 0.42f, 0.66f);
         public float fogStart = 70f, fogEnd = 240f;
 
-        void Awake() { Apply(); }
+        void Awake() { Apply(); if (!GetComponent<ShadowReach>()) gameObject.AddComponent<ShadowReach>(); }
 
         public void Apply()
         {

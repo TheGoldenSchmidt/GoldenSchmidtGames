@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { activePartyPlayer, type PartyAction, type PartyGame } from "../../shared/party";
-import { UNITY_ROLL_IT_UP_URL, unityRollAction, unityRollBoard, unityRollState } from "../unityRollItUp";
+import { unityRollItUpUrl, unityRollAction, unityRollBoard, unityRollState } from "../unityRollItUp";
 import "../styles/unityGame.css";
 
 type Panel = "inventory" | "collection" | "menu" | "journal";
@@ -23,7 +23,7 @@ export function UnityRollItUpBoard({ game, viewer, now, busy, connected, error, 
   const latest = useRef({ game, send, onPanel });
   latest.current = { game, send, onPanel };
   const reduced = useMemo(() => typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false), []);
-  const src = `${UNITY_ROLL_IT_UP_URL}${reduced ? "&ruhig=1" : ""}`;
+  const src = unityRollItUpUrl(reduced);
 
   const post = (payload: unknown) => frame.current?.contentWindow?.postMessage({ source: "gsg-app", payload }, window.location.origin);
   const snapshot = () => unityRollState(latest.current.game, viewer, { serverNow: now, busy, connected, error, reduced });

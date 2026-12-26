@@ -7,7 +7,7 @@ import { RACE_SIZE_NAMES } from "../components/RaceSettings";
 import { webglAvailable } from "../lib/webgl";
 import { socket } from "../lib/socket";
 import { raceReport, raceSetup, raceTime, raceTurn, type RaceFrameMessage } from "../raceStage";
-import { UNITY_MATCH_URL } from "../unityMatch";
+import { unityMatchUrl } from "../unityMatch";
 
 /** Farben der Plätze wie im Unity-Build (`Palette.Players`). */
 const COLORS = ["#e65c65", "#398fe2", "#67b94b", "#a16bd0", "#f4a53e", "#e8ca3b"];
@@ -162,7 +162,7 @@ export function RaceGameScreen({ profile, initialRoom, connected = true, onExit,
     : game.results.length ? `${game.seats[raceStandings(game)[0].seat].name} gewinnt!` : "Vor dem ersten Ziel beendet";
 
   return <main className="unity-game unity-game--wide race">
-    {capable && <iframe ref={frame} className="unity-game__frame" src={`${UNITY_MATCH_URL}${reduced ? "&ruhig=1" : ""}`} title={game.kind === "kart" ? "GoldenSchmidts Kart Adventure" : "GoldenSchmidts Tricky Tracks"} allow="autoplay; fullscreen" />}
+    {capable && <iframe ref={frame} className="unity-game__frame" src={unityMatchUrl(reduced)} title={game.kind === "kart" ? "GoldenSchmidts Kart Adventure" : "GoldenSchmidts Tricky Tracks"} allow="autoplay; fullscreen" />}
 
     {phase === "racing" && !waiting && !game.versus && endsIn !== undefined && driving.length > 0 && <p className="race-ends" role="timer" aria-label={`Das Rennen endet in ${endsIn} Sekunden`}>noch {endsIn} s</p>}
     {phase === "racing" && !waiting && !game.versus && time !== null && time !== undefined && <section className="race-goal" role="status">

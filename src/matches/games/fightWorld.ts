@@ -7,6 +7,7 @@ import type { MatchFrame, MatchWorldFactory } from "../client";
 import { fightPose } from "./fightMotion";
 import { vanished } from "./schulterkampf";
 import { CATCH_UP_MS, poseStop } from "./hitFeedback";
+import { renderScale } from "../../lib/energy";
 import { pacedFrames } from "../../pacedFrames";
 
 type Render = (ctx: CanvasRenderingContext2D, f: MatchFrame, fighters?: (scale: number, centerX: number, floor: number) => void) => void;
@@ -28,7 +29,7 @@ export function fightWorld(render: Render): MatchWorldFactory {
     const actors = new Map<string, { model: ReturnType<typeof riggedFigure>; clips: Map<string, T.AnimationClip>; clip?: string; at?: number;
       ground?: boolean; jumps?: number; transition?: { at: number; clip: string; ms: number };
       stopSeq?: number; hold?: T.Vector3 }>();
-    const frames = pacedFrames();
+    const frames = pacedFrames(), scale = renderScale();
     let disposed = false, last = performance.now(), w = 0, h = 0;
     const draw = () => {
       if (disposed) return;
@@ -38,7 +39,7 @@ export function fightWorld(render: Render): MatchWorldFactory {
         last = f.t;
         if (w !== host.clientWidth || h !== host.clientHeight) {
           w = host.clientWidth; h = host.clientHeight;
-          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          const dpr = scale;
           canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           renderer.setSize(canvas.width, canvas.height, false);
@@ -102,7 +103,7 @@ export function fightWorld(render: Render): MatchWorldFactory {
       const [kit, packs] = await Promise.all([loadCharacterKit(roster.map(p => p.figure)), Promise.all(roster.map(p => loadFightClips(p.figure)))]);
       if (disposed) return;
       roster.forEach((p, i) => {
-        const model = riggedFigure(kit, p.figure, p.style, PLAYER_COLORS[p.style % PLAYER_COLORS.length], SK.height);
+        const model = riggedFigure(kit, p.figure, p.style, PLAYER_COLORS[p.style % PLAYER_COLORS.length], SK.height, undefined, true);
         const spec = FIGURE_SPECS[p.figure], own = spec.kind === "own" ? kit.own[spec.file] : undefined;
         const clips = new Map((own?.clips ?? kit.clips).map(c => [c.name, c]));
         if (own) for (const loop of ["jog", "sprint"] as const) clips.set(loop, clips.get(ownLoopClip(p.figure, loop))!);

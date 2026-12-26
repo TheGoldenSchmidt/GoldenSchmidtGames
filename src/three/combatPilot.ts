@@ -271,6 +271,8 @@ const DIRECTIONS: Record<PilotCamera, [number, number]> = { side: [-1, 0], mirro
 
 export function createCombatPilotStage(host: HTMLElement, read: () => PilotView, events: { onTime: (t: number, ended: boolean) => void; onLayout: (layout: PilotLayout) => void; onError: () => void }) {
   const kit = new SceneKit(host, events.onError, { alpha: true });
+  // Drawn without `kit.render()`, in two panes with different figures: each drawing needs its own shadows.
+  kit.renderer.shadowMap.autoUpdate = true;
   kit.scene.background = null; kit.scene.fog = null;
   // A grass floor wide enough for kicks and two fighters, with a floor grid of 25 cm squares on demand.
   const floor = new T.Mesh(new T.CircleGeometry(GROUND, 48), new T.MeshStandardMaterial({ color: 0x63b54f, roughness: .9 }));

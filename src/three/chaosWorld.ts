@@ -1,4 +1,5 @@
 import * as T from "three";
+import { batchScenery } from "./staticBatch";
 import { CR, courseLayout, hammerLow, platformY, wallClosed, type RunGame } from "../../shared/matches/chaosRun";
 import type { MatchWorld, MatchWorldFrame } from "../matches/client";
 import { Debris, Impact } from "./matchScene";
@@ -63,6 +64,8 @@ export function createChaosWorld(host: HTMLElement, read: () => MatchWorldFrame,
     kit.box(world, COLOR.pole, h.x, LOG_PIVOT + .1, 0, .2, .2, width + .5);
     return { h, pivot };
   });
+  batchScenery(world, [...platforms.map(p => p.mesh), ...walls.map(w => w.mesh), ...logs.map(l => l.pivot)]);
+  for (const { pivot } of logs) batchScenery(pivot);
 
   const impact = new Impact(world, kit), dust = new Debris(world, 60, new T.MeshStandardMaterial({ color: 0xfff9ed, roughness: 1 }));
   const views = new Map<string, View>();
@@ -76,7 +79,7 @@ export function createChaosWorld(host: HTMLElement, read: () => MatchWorldFrame,
     world.add(fig.group);
     const own = id === viewer, ring = kit.mesh(world, new T.TorusGeometry(.42, own ? .06 : .04, 6, 28), own ? COLOR.own : PLAYER_COLORS[style % PLAYER_COLORS.length], 0, .02, laneZ(lane));
     ring.rotation.x = Math.PI / 2; ring.castShadow = false;
-    const marker = own ? kit.cone(fig.group, COLOR.own, 0, FIGURE_H + .45, 0, .16, .3) : undefined;
+    const marker = own ? kit.sign(kit.cone(fig.group, COLOR.own, 0, FIGURE_H + .45, 0, .16, .3)) : undefined;
     if (marker) marker.rotation.x = Math.PI;
     // Bridges belong to each runner's own lane (they collapse per runner).
     const bridges = new Map<string, T.Mesh>();

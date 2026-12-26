@@ -8,7 +8,9 @@ namespace GSG.Racing
     {
         readonly List<KartHud> huds = new();
         VisualElement face, map;
-        Vector2 mapMin; float mapScale;
+        Vector2 mapMin; float mapScale, mapSize;
+        /// <summary>One dot per kart. Only they move: the road below is drawn once.</summary>
+        VisualElement[] dots;
 
         void BuildHud()
         {
@@ -23,28 +25,37 @@ namespace GSG.Racing
             if (!OnTV) map.At(null, 62f, 12f); else if (humans == 1) map.At(null, null, 24f, 24f); else { map.At(null, null, null, 10f); map.style.left = Length.Percent(50f); map.style.marginLeft = -size / 2f; }
             float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
             foreach (var o in track.samples) { minX = Mathf.Min(minX, o.pos.X); maxX = Mathf.Max(maxX, o.pos.X); minZ = Mathf.Min(minZ, o.pos.Z); maxZ = Mathf.Max(maxZ, o.pos.Z); }
-            float span = Mathf.Max(maxX - minX, maxZ - minZ); mapScale = (size - 14f) / span; mapMin = new Vector2((minX + maxX - span) / 2f, (minZ + maxZ - span) / 2f);
+            float span = Mathf.Max(maxX - minX, maxZ - minZ); mapScale = (size - 14f) / span; mapMin = new Vector2((minX + maxX - span) / 2f, (minZ + maxZ - span) / 2f); mapSize = size;
             map.generateVisualContent += DrawMap;
+            dots = new VisualElement[sim.karts.Length];
+            // The first ones on top.
+            for (int i = dots.Length - 1; i >= 0; i--)
+            {
+                bool own = i < humans; float edge = own ? 2.5f : 1.5f, across = (own ? 13f : 9f) + edge;
+                dots[i] = RaceUi.Box(map, across, across).At(-across / 2f, -across / 2f).Edge(own ? Palette.Paper : Palette.Ink, across / 2f, edge);
+                dots[i].style.backgroundColor = seats[i].Color; dots[i].usageHints = UsageHints.DynamicTransform;
+            }
+            MoveDots();
             foreach (var h in huds) h.Tick(0f);
         }
 
         void DrawMap(MeshGenerationContext ctx)
         {
-            var p = ctx.painter2D; float h = map.contentRect.height;
-            Vector2 At(float x, float z) => new Vector2(7f + (x - mapMin.x) * mapScale, h - 7f - (z - mapMin.y) * mapScale);
+            var p = ctx.painter2D;
             p.lineJoin = LineJoin.Round; p.lineCap = LineCap.Round;
             foreach (var (width, color) in new[] { (8f, Palette.Ink), (4.5f, Palette.Paper) })
             {
                 p.lineWidth = width; p.strokeColor = color; p.BeginPath();
-                for (int i = 0; i < track.Count; i += 8) { var o = track.samples[i].pos; if (i == 0) p.MoveTo(At(o.X, o.Z)); else p.LineTo(At(o.X, o.Z)); }
+                for (int i = 0; i < track.Count; i += 8) { var o = track.samples[i].pos; if (i == 0) p.MoveTo(OnMap(o.X, o.Z)); else p.LineTo(OnMap(o.X, o.Z)); }
                 p.ClosePath(); p.Stroke();
             }
-            for (int i = sim.karts.Length - 1; i >= 0; i--)
-            {
-                var o = sim.karts[i].body.pos; bool own = i < humans;
-                p.fillColor = seats[i].Color; p.strokeColor = own ? Palette.Paper : Palette.Ink; p.lineWidth = own ? 2.5f : 1.5f;
-                p.BeginPath(); p.Arc(At(o.X, o.Z), own ? 6.5f : 4.5f, 0f, 360f); p.Fill(); p.Stroke();
-            }
+        }
+
+        Vector2 OnMap(float x, float z) => new Vector2(7f + (x - mapMin.x) * mapScale, mapSize - 7f - (z - mapMin.y) * mapScale);
+
+        void MoveDots()
+        {
+            for (int i = 0; i < dots.Length; i++) { var o = sim.karts[i].body.pos; var at = OnMap(o.X, o.Z); dots[i].style.translate = new Translate(at.x, at.y); }
         }
 
         void Announce(string text, Color color, float seconds) { foreach (var h in huds) h.Say(text, color, seconds); }
@@ -54,7 +65,7 @@ namespace GSG.Racing
             bool title = !OnTV && phase == Phase.Title;
             face.Show(!title && !resultShown && (OnTV || !hud.HasOverlay));
             foreach (var h in huds) h.Tick(Time.unscaledDeltaTime);
-            map.MarkDirtyRepaint();
+            MoveDots();
             if (!OnTV) SetTimer(Mathf.Clamp01(sim.karts[0].way / (sim.laps * track.Length)));
         }
     }

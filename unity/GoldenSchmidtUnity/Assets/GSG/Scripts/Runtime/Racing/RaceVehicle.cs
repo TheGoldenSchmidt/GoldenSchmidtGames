@@ -134,14 +134,29 @@ namespace GSG.Racing
             driver.transform.localPosition = new Vector3(0f, height, back);
             if (System.Array.IndexOf(Figure.BaseIds, who.figureId) < 0) DriverPose.Seat(driver, body, hips, hand, foot);
             driver.Loop("drive", 0f);
-            // The hull already throws the shadow; the face of the others is never seen up close.
-            foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; if (!own && r.name.StartsWith("Eyebrows")) r.enabled = false; }
+            Seated(driver, own);
+            driver.Changed += () => Seated(driver, own);
             if (own) return;
             foreach (var r in driver.GetComponentsInChildren<Renderer>())
             {
                 var with = r.sharedMaterials;
                 if (with.Length > 1) contours.Add((r, with, new[] { with[0] }));
             }
+        }
+
+        static void Seated(Figure driver, bool own)
+        {
+            // The hull already throws the shadow; the face of the others is never seen up close.
+            foreach (var r in driver.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; if (!own && r.name.StartsWith("Eyebrows")) r.enabled = false; }
+            // Whoever is behind the camera is neither posed nor skinned. The bounds hold every seated and cheering pose.
+            foreach (var r in driver.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var root = r.rootBone ? r.rootBone : r.transform;
+                r.updateWhenOffscreen = false;
+                r.localBounds = new Bounds(root.InverseTransformPoint(driver.transform.position + Vector3.up * 0.7f), Vector3.one * (3f / Mathf.Max(1e-4f, root.lossyScale.x)));
+            }
+            if (driver.animator) driver.animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            if (driver.legacy) driver.legacy.cullingType = AnimationCullingType.BasedOnRenderers;
         }
 
         readonly System.Collections.Generic.List<(Renderer r, Material[] with, Material[] without)> contours = new();

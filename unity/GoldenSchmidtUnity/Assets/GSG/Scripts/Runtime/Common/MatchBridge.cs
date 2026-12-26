@@ -130,7 +130,8 @@ namespace GSG
                     Sfx.SfxOn = setup.sound;
                     Sfx.MusicOn = false;
                     FightControls.Set(setup.pad, setup.size, setup.moveSide, setup.opacity);
-                    Application.targetFrameRate = 60;
+                    Application.targetFrameRate = AppLink.FrameRate;
+                    LabFigures.Game = scene;
                     SceneManager.LoadScene(scene);
                     break;
                 case "race": case "race-go": case "race-pilot": case "race-turn":

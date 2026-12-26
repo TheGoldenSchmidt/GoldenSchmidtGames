@@ -95,8 +95,8 @@ export function createBombWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     let f = figures.get(id);
     if (f) return f;
     const { fig, top } = fittedFigure(kit, world, style, selected, .5, 1.55);
-    const lives = [0, 1, 2].map(i => kit.ball(fig.group, COLOR.life, (i - 1) * .17, top + .18, 0, .07));
-    const marker = id === viewer ? kit.cone(fig.group, COLOR.own, 0, top + .5, 0, .22, .42) : undefined;
+    const lives = [0, 1, 2].map(i => kit.sign(kit.ball(fig.group, COLOR.life, (i - 1) * .17, top + .18, 0, .07)));
+    const marker = id === viewer ? kit.sign(kit.cone(fig.group, COLOR.own, 0, top + .5, 0, .22, .42)) : undefined;
     if (marker) marker.rotation.x = Math.PI;
     f = { fig, lives, marker }; figures.set(id, f); return f;
   };

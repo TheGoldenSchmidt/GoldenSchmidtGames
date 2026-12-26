@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { GAMES } from "../../shared/games";
 import { ROLE_NAMES, type Account, type AccountRole, type GameStatistic } from "../../shared/accounts";
 import { accountRequest } from "../lib/account";
+import { energySaving, saveEnergySaving } from "../lib/energy";
 import type { GuestProfile } from "../../shared/types";
 import { soundEnabled } from "../matches/sfx";
 import { FightControlSettings } from "../matches/fightPad";
@@ -15,6 +16,18 @@ function KombatLayout() {
     saveLegacyKombat(event.target.checked);
     setClassic(legacyKombat());
   }} /> Golden Kombat klassisch spielen (Schlag und Tritt getrennt, Stick hoch zum Springen). Gilt ab dem nächsten Kampf.</label>;
+}
+
+/** Stored on this phone and applied at once, also without an account. */
+function EnergySaving() {
+  const [on, setOn] = useState(energySaving);
+  return <div className="account-dialog__section">
+    <label className="account-dialog__toggle"><span>Energie sparen</span><input type="checkbox" aria-describedby="energy-note" checked={on} onChange={event => {
+      saveEnergySaving(event.target.checked);
+      setOn(energySaving());
+    }}/></label>
+    <p id="energy-note">3D-Spiele zeigen 30 statt 60 Bilder pro Sekunde und ein etwas weicheres Bild. Das Handy bleibt kühler, der Akku hält länger. Gilt auf diesem Handy ab dem nächsten Spiel.</p>
+  </div>;
 }
 
 const fightControls = <details className="account-dialog__section"><summary>Steuerung in Kampfspielen</summary>
@@ -88,6 +101,7 @@ export function AccountDialog({ account, profile, onAccount, onGuestSave, onClos
           <label className="account-dialog__toggle"><span>Spieltöne</span><input type="checkbox" checked={sound} onChange={event => setSound(event.target.checked)}/></label>
           <button className="button button--primary button--wide" disabled={busy}>Einstellungen speichern</button>
         </form>
+        <EnergySaving />
         {fightControls}
         <details className="account-dialog__section"><summary>Deine Statistiken</summary>
           <p>Abgeschlossene Online-Partien auf dem Spielserver. Lokale Spiele und Partien mit Bots zählen nicht.</p>
@@ -133,6 +147,7 @@ export function AccountDialog({ account, profile, onAccount, onGuestSave, onClos
           <label className="field"><span>Gastname</span><input value={name} maxLength={24} onChange={event => setName(event.target.value)}/></label>
           <button className="button button--secondary button--wide" disabled={busy} onClick={() => onGuestSave({ ...profile, username: name.trim() })}>Gastprofil speichern</button>
         </details>
+        <EnergySaving />
         {fightControls}
       </>}
     </section>

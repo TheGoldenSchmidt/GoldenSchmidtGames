@@ -1,4 +1,5 @@
 import * as T from "three";
+import { batchScenery } from "./staticBatch";
 import type { Fighter, RingGame } from "../../shared/matches/ringCore";
 import { SUMO } from "../../shared/matches/sumoSmash";
 import type { MatchWorld, MatchWorldFrame } from "../matches/client";
@@ -39,6 +40,7 @@ export function createSumoWorld(host: HTMLElement, read: () => MatchWorldFrame, 
   const disc = kit.cylinder(world, COLOR.clay, 0, -.01, 0, 1, .04); disc.castShadow = false; disc.scale.set(START_RADIUS, .04, START_RADIUS);
   const rope = kit.mesh(world, new T.TorusGeometry(1, .02, 8, 96), COLOR.rope, 0, .05, 0); rope.rotation.x = Math.PI / 2; rope.castShadow = false;
   for (const side of [-1, 1]) kit.box(world, COLOR.line, side * .6, .03, 0, .08, .02, 1.1).castShadow = false;
+  batchScenery(world, [disc, rope]);
 
   const impact = new Impact(world, kit), dust = new Debris(world, 80, new T.MeshStandardMaterial({ color: COLOR.clay, roughness: 1 }));
   const views = new Map<string, View>();
@@ -49,8 +51,8 @@ export function createSumoWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     let v = views.get(id);
     if (v) return v;
     const fig = riggedFigure(chars, chosen, style, PLAYER_COLORS[style % PLAYER_COLORS.length], FIGURE_H, undefined, true); world.add(fig.group);
-    const lives = [0, 1, 2].map(i => kit.ball(fig.group, COLOR.life, (i - 1) * .17, FIGURE_H + .22, 0, .07));
-    const marker = id === viewer ? kit.cone(fig.group, COLOR.own, 0, FIGURE_H + .55, 0, .17, .32) : undefined;
+    const lives = [0, 1, 2].map(i => kit.sign(kit.ball(fig.group, COLOR.life, (i - 1) * .17, FIGURE_H + .22, 0, .07)));
+    const marker = id === viewer ? kit.sign(kit.cone(fig.group, COLOR.own, 0, FIGURE_H + .55, 0, .17, .32)) : undefined;
     if (marker) marker.rotation.x = Math.PI;
     // Every fighter stands on a ring in the player colour; the own one is yellow and thicker.
     const own = id === viewer, ring = kit.mesh(world, new T.TorusGeometry(SUMO.body + .08, own ? .06 : .04, 6, 32), own ? COLOR.own : PLAYER_COLORS[style % PLAYER_COLORS.length], 0, .04, 0);

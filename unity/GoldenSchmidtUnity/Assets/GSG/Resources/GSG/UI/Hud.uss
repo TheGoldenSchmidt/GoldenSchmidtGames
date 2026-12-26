@@ -262,12 +262,18 @@
 
 .gsg-row__name {
     flex-grow: 1;
+    flex-shrink: 1;
+    margin-right: 8px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-size: 15px;
     color: rgb(36, 19, 63);
     -unity-font-style: bold;
 }
 
 .gsg-row__value {
+    flex-shrink: 0;
     font-size: 15px;
     color: rgb(36, 19, 63);
 }

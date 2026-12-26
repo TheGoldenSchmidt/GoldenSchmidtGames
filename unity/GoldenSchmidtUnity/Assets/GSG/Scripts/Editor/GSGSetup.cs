@@ -388,7 +388,8 @@ namespace GSG.EditorTools
                 {
                     if (!own.embeddedMaterials) r.sharedMaterials = new[] { look, outline };
                     else if (r.sharedMaterials.All(m => m && m.renderQueue < 3000)) r.sharedMaterials = r.sharedMaterials.Append(outline).ToArray();
-                    r.shadowCastingMode = ShadowCastingMode.On;
+                    // What lies inside the head or on it would only draw the same shadow twice.
+                    r.shadowCastingMode = r.name is "Eyes" or "Teeth" or "Glasses" or "Frame" ? ShadowCastingMode.Off : ShadowCastingMode.On;
                     r.updateWhenOffscreen = true;
                 }
                 // The clips address the bones from a node of the file: the animator sits where their hip path resolves.
@@ -604,15 +605,21 @@ namespace GSG.EditorTools
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
                 urp.supportsHDR = true;
-                urp.shadowDistance = 55f;
+                urp.shadowDistance = ShadowReach.Far; // each scene fits it to its camera
+                urp.cascadeBorder = 0.1f;
                 urp.shadowCascadeCount = 1;
-                urp.mainLightShadowmapResolution = 2048;
+                // GSG/Toon rounds the edges itself with four samples; the soft filter of the pipeline took nine and more.
+                urp.mainLightShadowmapResolution = 1024;
                 urp.renderScale = 1f;
                 // FXAA (Frame) smooths the edges on every phone; multisampling on top only cost memory bandwidth.
                 urp.msaaSampleCount = 1;
                 EditorUtility.SetDirty(urp);
                 SetPrivate(urp, "m_MainLightShadowsSupported", true);
-                SetPrivate(urp, "m_SoftShadowsSupported", true);
+                SetPrivate(urp, "m_SoftShadowsSupported", false);
+                // One sun, no lamps, probes, cookies or lens flares in any game: without them the pipeline prepares less for every picture.
+                SetPrivate(urp, "m_AdditionalLightsRenderingMode", 0);
+                foreach (var unused in new[] { "m_ReflectionProbeBlending", "m_ReflectionProbeBoxProjection", "m_ReflectionProbeAtlas", "m_SupportsLightCookies", "m_SupportsLightLayers", "m_SupportDataDrivenLensFlare", "m_SupportScreenSpaceLensFlare", "m_MixedLightingSupported" })
+                    SetPrivate(urp, unused, false);
             }
             // One shared WebGL build: the start scene (index 0) loads the game named in ?spiel=.
             EditorBuildSettings.scenes = new[] { StartScene, ParcoursScene, LavaScene, RollScene }.Concat(MatchScenes.Select(GameScene))
@@ -635,6 +642,13 @@ namespace GSG.EditorTools
             var so = new SerializedObject(target);
             var p = so.FindProperty(field);
             if (p != null) { p.boolValue = value; so.ApplyModifiedPropertiesWithoutUndo(); }
+        }
+
+        static void SetPrivate(Object target, string field, int value)
+        {
+            var so = new SerializedObject(target);
+            var p = so.FindProperty(field);
+            if (p != null) { p.intValue = value; so.ApplyModifiedPropertiesWithoutUndo(); }
         }
 
         static void SetDefaultQuality(string platform, int level)
