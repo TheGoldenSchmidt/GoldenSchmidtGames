@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { miniEligible, miniName, type PlayableMiniId } from "../../shared/minigameCatalog";
+import { isPlayableMini, miniEligible, miniName, type PlayableMiniId } from "../../shared/minigameCatalog";
 import { MINIGAME_DEFAULTS } from "../../shared/minigameModes";
 import { CHARACTERS, isCharacterId, type CharacterId } from "../../shared/characters";
 import { GameGallery, CharacterGallery } from "../components/RoomGalleries";
@@ -59,7 +59,7 @@ export function RoomEntryForm({ mode, profile, testGameId = "party", testMiniId,
   const [loading, setLoading] = useState(false);
   // "Freies Minispiel" with a certain minigame: the room takes it over right after its creation.
   const [lastGame] = useState(() => mode === "host" ? loadLastGame() : undefined);
-  const [miniId, setMiniId] = useState(mode === "test" ? testMiniId : lastGame?.miniId);
+  const [miniId, setMiniId] = useState(mode === "test" ? testMiniId : isPlayableMini(lastGame?.miniId) ? lastGame.miniId : undefined);
   const botCounts = [1, 2, 3, 4, 5].filter(n => n < getGame(testGameId).maxPlayers && (!testMiniId || miniEligible(testMiniId, n + 1)));
   const [bots, setBots] = useState(botCounts.includes(3) ? 3 : botCounts[0]);
   // A new game every time; whoever wants to repeat one enters its start value again.

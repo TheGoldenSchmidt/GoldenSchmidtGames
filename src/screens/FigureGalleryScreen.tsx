@@ -22,7 +22,7 @@ const HAIR: Record<string, string> = { buns: "Dutts", buzzed: "Kurzhaar" };
 const EXTRAS: Record<string, string> = { cap: "Cap", shades: "Sonnenbrille", emblem: "Stern-Emblem", mask: "Heldenmaske", beanie: "Beanie", sneakers: "Sneaker" };
 const nameOf = (id: FigureId) => (RIGGED_CHARACTERS.find(c => c.id === id) ?? LAB_FIGURES.find(f => f.id === id))!.name;
 /** Portraits of design variants lie in characters/lab/ (not precached). */
-const portraitOf = (id: FigureId) => isLabFigure(id) ? `/characters/lab/${id}.png` : characterPortrait(id);
+const portraitOf = (id: FigureId) => isLabFigure(id) ? `/characters/lab/${id}.webp` : characterPortrait(id);
 /** Zoom buttons step by this factor; just above 1 snaps back to the whole figure. */
 const ZOOM_STEP = 1.8;
 const clampZoom = (value: number) => { const zoom = Math.min(ZOOM_MAX, Math.max(1, value)); return zoom < 1.03 ? 1 : zoom; };

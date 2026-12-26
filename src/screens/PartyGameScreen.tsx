@@ -13,6 +13,7 @@ import { NEUTRAL_INPUT, type ArenaInput, type ArenaState } from "../../shared/pa
 import type { MatchInput, MatchState } from "../../shared/matches/types";
 import type { GuestProfile, RoomState } from "../../shared/types";
 import { useRoomClock } from "../lib/steadyClock";
+import { PARTY_ONLINE_SAVE } from "../lib/partySave";
 import { PartyBoard } from "../components/PartyBoard";
 import { Celebration } from "../components/PartyArt";
 import { PartyMiniIntro, PartyMiniResults } from "../components/PartyMiniViews";
@@ -36,9 +37,6 @@ import { browserTimers, createPacer, keepReliable, type Pacer } from "../matches
 /** Developer test only: loaded on demand so the Unity bridge stays out of the main bundle. */
 const UnityRollItUpBoard=lazy(()=>import("../components/UnityRollItUpBoard").then(m=>({default:m.UnityRollItUpBoard})));
 
-export const PARTY_ONLINE_SAVE="spielraum.party.online.v1";
-export interface PartySavedSession {code:string;partyToken:string;gameId?:RoomState["config"]["gameId"]}
-export function readPartySave<T>(key:string):T|undefined {try{return JSON.parse(localStorage.getItem(key)??"null")??undefined;}catch{return undefined;}}
 const BOARD_PHASES=["moving","turn","path","trophy","supply","shop","gift","duel","summary"];
 
 function pathPreview(game:PartyGame,steps:number,destination:number) {
@@ -47,15 +45,18 @@ function pathPreview(game:PartyGame,steps:number,destination:number) {
   return {fields,label:fieldName(game,fields.at(-1)!)};
 }
 
-/** `unityBoard`: Roll It Up! board phases drawn by the Unity build (developer test); rules and minigames unchanged. */
-export function PartyGameScreen({profile,initialRoom,onExit,onLobby,developer=false,unityBoard=false}:{profile:GuestProfile;initialRoom:RoomState;onExit:()=>void;onLobby?:()=>void;/** Test tools of games against bots, for development and admins. */developer?:boolean;unityBoard?:boolean}) {
+/**
+ * `unityBoard`: Roll It Up! board phases drawn by the Unity build (developer test); rules and minigames unchanged.
+ * `receivedAt`: when `initialRoom` arrived, for the server clock; this screen may have had to load first.
+ */
+export function PartyGameScreen({profile,initialRoom,receivedAt=Date.now(),onExit,onLobby,developer=false,unityBoard=false}:{profile:GuestProfile;initialRoom:RoomState;receivedAt?:number;onExit:()=>void;onLobby?:()=>void;/** Test tools of games against bots, for development and admins. */developer?:boolean;unityBoard?:boolean}) {
   const [room,setRoom]=useState(initialRoom);
   const [miniReward,setMiniReward]=useState<MiniReward>();
   const [error,setError]=useState(""),[pending,setPending]=useState(false);
   const [replace,setReplace]=useState(0),[target,setTarget]=useState(""),[destination,setDestination]=useState(6),[selectedItem,setSelectedItem]=useState<number>();
   const [sound,setSound]=useState(false),[haptics,setHaptics]=useState(true),[rolling,setRolling]=useState(false),[travelling,setTravelling]=useState(false);
   const [panel,setPanel]=useState<"inventory"|"collection"|"menu"|"journal">();
-  const lock=useRef(false),offset=useRef((initialRoom.partyGame?.serverTime ?? Date.now()) - Date.now()),controlSeq=useRef(0),controlReady=useRef<()=>boolean>(()=>false),controlEmit=useRef<(input:ArenaInput|MatchInput,reliable:boolean)=>void>(()=>{}),game=room.partyGame;
+  const lock=useRef(false),offset=useRef((initialRoom.partyGame?.serverTime ?? receivedAt) - receivedAt),controlSeq=useRef(0),controlReady=useRef<()=>boolean>(()=>false),controlEmit=useRef<(input:ArenaInput|MatchInput,reliable:boolean)=>void>(()=>{}),game=room.partyGame;
   const diceKey=game?.dice.length?`${game.round}:${game.turn}:${game.dice.join()}`:"",lastDice=useRef(diceKey);
   const turnStart=useRef({key:"",coins:0,trophies:0});
 

@@ -1,5 +1,5 @@
 import { GAME_GROUPS } from "../../shared/games";
-import { isPlayableMini, type PlayableMiniId } from "../../shared/minigameCatalog";
+import type { PlayableMiniId } from "../../shared/minigameCatalog";
 import type { GameId, RoomState } from "../../shared/types";
 
 /** The game played last on this phone; "Raum erstellen" starts with it. */
@@ -12,11 +12,11 @@ export function rememberLastGame({ config }: RoomState) {
   try { localStorage.setItem(KEY, JSON.stringify(last)); } catch { /* Only a convenience. */ }
 }
 
-/** Undefined without a game so far, or when the app no longer offers it. */
+/** Undefined without a game so far, or when the app no longer offers it. The caller checks `miniId` against the catalogue. */
 export function loadLastGame(): LastGame | undefined {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as LastGame | null;
     if (!saved || !GAME_GROUPS.some(group => group.ids.includes(saved.gameId))) return undefined;
-    return { gameId: saved.gameId, miniId: isPlayableMini(saved.miniId) ? saved.miniId : undefined };
+    return { gameId: saved.gameId, miniId: saved.miniId };
   } catch { return undefined; }
 }

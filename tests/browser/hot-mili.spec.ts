@@ -41,7 +41,7 @@ test("The Hot Mili für alle: Proberaum, Figurenwahl, Vorschau und Lobby", async
   await summary.click();
   const grid = page.getByRole("group", { name: "Deine Spielfigur", exact: true });
   await expect(grid.getByRole("button")).toHaveText(CHARACTERS.map(c => c.name));
-  expect(await grid.locator(`img[src="/characters/lab/lab_mili.png"]`).evaluate((img: HTMLImageElement) => img.complete ? img.naturalWidth : -1), "Porträt").toBeGreaterThan(0);
+  expect(await grid.locator(`img[src="/characters/lab/lab_mili.webp"]`).evaluate((img: HTMLImageElement) => img.complete ? img.naturalWidth : -1), "Porträt").toBeGreaterThan(0);
 
   // The shared preview loads her model.
   const canvas = page.locator(".party-character-canvas");

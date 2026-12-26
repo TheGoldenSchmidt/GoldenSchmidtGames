@@ -30,7 +30,7 @@ const MILI: FigureId = "lab_mili";
 const nameOf = (id: FigureId) => (RIGGED_CHARACTERS.find(c => c.id === id) ?? LAB_FIGURES.find(f => f.id === id))?.name ?? id;
 /** The one long name breaks between its words. */
 const longName = (name: string) => name.startsWith("TheGolden") ? <>TheGolden<wbr/>{name.slice(9)}</> : name;
-const portraitOf = (id: FigureId) => isLabFigure(id) ? `/characters/lab/${id}.png` : characterPortrait(id);
+const portraitOf = (id: FigureId) => isLabFigure(id) ? `/characters/lab/${id}.webp` : characterPortrait(id);
 /** Who falls to a fatality, a throw or The Hot Mili's fire. */
 const VICTIMS: readonly FigureId[] = ["rig_malik", ...DRAFTS];
 const familyOf = (id: FigureId) => id === MILI ? "Eigenes Skelett (31 Knochen)" : combatFile(id) === "combat.max.glb" ? "Max-Skelett (27 Knochen)" : "Kit-Skelett (Quaternius)";
