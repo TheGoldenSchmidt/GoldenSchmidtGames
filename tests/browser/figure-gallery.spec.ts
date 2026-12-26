@@ -378,7 +378,7 @@ test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern
   // Every special attack of a faction stands together in its theme.
   await expect(clips).toHaveText([/^Goldtaler/, /^Goldbann/, /^Goldschild/, /^Kronensturz/, /^Goldsturz/, /^Goldstatue/, /^Meteorhammer/, /^Amboss der Sonne/, /^Goldene Statue/, /^Nägel mit Köpfen/, /^Sieger/, /^Verlierer/, /^Goldene Faust/]);
   await themes.filter({ hasText: "Schatten" }).tap();
-  await expect(clips).toHaveText([/^Schattenklinge/, /^Schattenkette/, /^Schattenschritt/, /^Schattensprung/, /^Sichelrutsch/, /^Schattenfontäne/, /^Sichelmond/, /^Nacht der tausend Klingen/, /^Schattenschlund/, /^Tausend Schatten/]);
+  await expect(clips).toHaveText([/^Schattenklinge/, /^Schattenkette/, /^Schattenschritt/, /^Schattensprung/, /^Sichelrutsch/, /^Schattenfontäne/, /^Sichelmond/, /^Nacht der tausend Klingen/, /^Galgen/, /^Tausend Schatten/]);
   // Looking into a theme does not change the stage; every animation is offered exactly once.
   await expect(pilot).toHaveAttribute("data-item", "goldCoin");
   const names: string[] = [];
@@ -426,10 +426,12 @@ test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit E
   const { errors, packs, button, stage, slider, tab, group, choose, figure, contacts, phase, at } = await openPilot(page);
   const all = [["Garde", "Goldtaler", "goldCoin"], ["Garde", "Goldbann", "goldBind"], ["Garde", "Goldschild", "goldShield"], ["Garde", "Kronensturz", "goldCrown"], ["Garde", "Goldsturz", "goldDive"], ["Garde", "Goldstatue", "goldStatue"],
     ["Schatten", "Schattenklinge", "shadowBlade"], ["Schatten", "Schattenkette", "chainHook"], ["Schatten", "Schattenschritt", "shadowStep"], ["Schatten", "Schattensprung", "portKick"], ["Schatten", "Sichelrutsch", "shadowSlide"], ["Schatten", "Schattenfontäne", "shadowGeyser"],
-    ["Garde", "Goldene Faust", "goldFist"], ["Garde", "Amboss der Sonne", "sunAnvil"], ["Schatten", "Nacht der tausend Klingen", "thousandBlades"], ["Garde", "Goldene Statue", "statueFinish"], ["Schatten", "Tausend Schatten", "thousandShadows"], ["Schatten", "Schattenschlund", "shadowMaw"],
+    ["Garde", "Goldene Faust", "goldFist"], ["Garde", "Amboss der Sonne", "sunAnvil"], ["Schatten", "Nacht der tausend Klingen", "thousandBlades"], ["Garde", "Goldene Statue", "statueFinish"], ["Schatten", "Tausend Schatten", "thousandShadows"], ["Schatten", "Galgen", "shadowMaw"],
     ["Bewegung", "Vorstoß", "dashStep"], ["Bewegung", "Ausweichschritt", "backStep"]] as const;
   for (const [theme, name, id] of all) {
     await choose(theme, name);
+    // Two fatalities open with their new scene; here the one of the games.
+    if (["statueFinish", "shadowMaw"].includes(id)) { await tab("Fassung"); await group("Fassung").getByRole("button", { name: /^Im Spiel/ }).tap(); }
     await expect(stage).toHaveAttribute("data-effect", `Effekt ${id}`);
     await expect(stage).toHaveAttribute("data-figures", ["goldStatue", "dashStep", "backStep"].includes(id) ? `rig_mc_goldie:spiel:${id}` : `rig_mc_goldie:spiel:${id} rig_malik:ziel`);
     await button("Pause").tap();
@@ -704,6 +706,59 @@ test("Kampf-Pilot: Würfe und Fatality zu zweit, Entwürfe laden erst auf Wahl a
   await tab("Bewerten");
   await button("Note 4 von 5").tap();
   await expect(page.getByText(/^1 Bewertung,/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Kampf-Pilot: Galgen und Goldene Statue als neue Szenen neben denen des Spiels, mit wählbarem Gegner, eigener Note und reduzierter Bewegung", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(180000); // Zerlegen und Partikel ohne Grafikkarte.
+  const { errors, packs, button, stage, slider, tab, group, choose, figure, contacts, phase, at } = await openPilot(page);
+  const ticks = page.locator(".combat-pilot__ticks li"), title = page.locator(".combat-pilot__bar strong");
+  const scenes = [
+    { theme: "Garde", name: "Goldene Statue", scene: "goldPour", clips: ["pourStrike", "pourVictim"], old: ["Goldene Statue", "statueFinish"], blows: 3, first: 116, stops: [[50, "guss"], [118, "schlag"], [147, "zerplatzt"], [176, "stiefel"]], marks: [/^Schlag 1/, /^Auf den Knien/, /^Gold fließt/, /^Erstarrt/, /^Hammer/] },
+    { theme: "Schatten", name: "Galgen", scene: "gallows", clips: ["gallowsStrike", "gallowsVictim"], old: ["Schattenschlund", "shadowMaw"], blows: 4, first: 101, stops: [[43, "schlinge"], [122, "schlag"], [139, "bein"], [176, "zerplatzt"]], marks: [/^Galgen steht/, /^Schlinge zu/, /^Taucht wieder auf/, /^Keule/] }
+  ] as const;
+  for (const { theme, name, scene, clips, old, blows, first, stops, marks } of scenes) {
+    await choose(theme, name);
+    await expect(stage).toHaveAttribute("data-figures", `rig_mc_goldie:neu:${clips[0]} rig_malik:neu:${clips[1]}`, { timeout: 30000 });
+    await expect(stage).toHaveAttribute("data-effect", `Fatality ${scene}`);
+    await expect(contacts).toHaveCount(blows);
+    for (const mark of marks) await expect(ticks.filter({ hasText: mark })).toHaveCount(1);
+    await button("Pause").tap();
+    for (const [frame, shot] of stops) { await at(frame); await page.screenshot({ path: info.outputPath(`pilot-${scene}-${shot}.png`) }); }
+    await at(Number(await slider.getAttribute("max"))); await at(first);
+    await expect(phase).toHaveText("Schlag 1");
+    // The version says that it waits, and the one of the games keeps its name and its scene.
+    await tab("Fassung");
+    await expect(group("Fassung").getByRole("button")).toHaveText([/^Neu/, /^Im Spiel/]);
+    await expect(page.getByText("Nebeneinander laufen sie nicht")).toBeVisible();
+    await group("Fassung").getByRole("button", { name: /^Im Spiel/ }).tap();
+    await expect(title).toHaveText(old[0]);
+    await expect(stage).toHaveAttribute("data-effect", `Effekt ${old[1]}`);
+    await group("Fassung").getByRole("button", { name: /^Neu/ }).tap();
+    await expect(title).toHaveText(name);
+    await expect(stage).toHaveAttribute("data-effect", `Fatality ${scene}`);
+    await tab("Bewerten");
+    await button("Note 5 von 5").tap();
+  }
+  expect(new Set(packs.filter(p => p.startsWith("combat-pilot")))).toEqual(new Set(["combat-pilot9.kit.glb"]));
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("gsg-combat-pilot9-ratings") ?? "{}"))).toMatchObject({ "paar:goldPour": expect.anything(), "paar:gallows": expect.anything() });
+
+  // Without effects both figures stay whole; with them the choice of the opponent holds for both scenes.
+  await tab("Ansicht");
+  await button("Effekte").tap();
+  await expect(stage).not.toHaveAttribute("data-effect", /./);
+  await button("Effekte").tap();
+  await figure("Wikinger Max");
+  await group("Gegner").getByRole("button", { name: "Krösus", exact: true }).tap();
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:neu:gallowsStrike lab_kroesus:neu:gallowsVictim", { timeout: 30000 });
+  await expect(stage).toHaveAttribute("data-effect", "Fatality gallows");
+  await button("Pause").tap(); await at(178);
+  await page.screenshot({ path: info.outputPath("pilot-gallows-kroesus.png") });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await choose("Garde", "Goldene Statue");
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:neu:pourStrike lab_kroesus:neu:pourVictim");
+  await expect(stage).toHaveAttribute("data-effect", "Fatality goldPour");
   expect(errors).toEqual([]);
 });
 

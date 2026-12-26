@@ -21,9 +21,11 @@
  * Sichelmond.
  * Stage 8 (combat-pilot8-poses.mjs, --stage=8): combat-pilot8.{kit,max}.glb and combatPilot8.json, the six older
  * specials of Golden Kombat (those of the Flammenteufel: build-mili-fight.mjs).
+ * Stage 9 (combat-pilot9-poses.mjs, --stage=9): combat-pilot9.{kit,max}.glb and combatPilot9.json, two fatalities for
+ * two figures (`scenes`: moments, blows, parts that come off, course of the weapon).
  *
  * --codex selects only the alternative poses and writes separate lab packs and catalogues.
- * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2|3|4|5|6|7|8] [--probe] [--only=id,id]
+ * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2|3|4|5|6|7|8|9] [--probe] [--only=id,id]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import * as T from "three";
@@ -39,6 +41,7 @@ import { CATEGORIES as CATEGORIES5, GAME, PAIRS as PAIRS5, SEQUENCES as SEQUENCE
 import { CATEGORIES as CATEGORIES6, SEQUENCES as SEQUENCES6, STAGE6, SUPPORT as SUPPORT6 } from "./combat-pilot6-poses.mjs";
 import { CATEGORIES as CATEGORIES7, SEQUENCES as SEQUENCES7, STAGE7, SUPPORT as SUPPORT7 } from "./combat-pilot7-poses.mjs";
 import { CATEGORIES as CATEGORIES8, SEQUENCES as SEQUENCES8, STAGE8, SUPPORT as SUPPORT8 } from "./combat-pilot8-poses.mjs";
+import { CATEGORIES as CATEGORIES9, SCENES, SEQUENCES as SEQUENCES9, STAGE9, SUPPORT as SUPPORT9 } from "./combat-pilot9-poses.mjs";
 import { catalogueEntry } from "./combat-pilot-timeline.mjs";
 
 globalThis.self = globalThis;
@@ -55,7 +58,8 @@ const STAGES = {
   5: { clips: STAGE5, support: SUPPORT5, from: GAME, categories: CATEGORIES5, combos: SEQUENCES5, pairs: PAIRS5, pack: "combat-pilot5", catalogue: "combatPilot5.json", poses: "combat-pilot5-poses.mjs" },
   6: { clips: STAGE6, support: SUPPORT6, from: GAME, categories: CATEGORIES6, combos: SEQUENCES6, pack: "combat-pilot6", catalogue: "combatPilot6.json", poses: "combat-pilot6-poses.mjs" },
   7: { clips: STAGE7, support: SUPPORT7, from: GAME, categories: CATEGORIES7, combos: SEQUENCES7, pack: "combat-pilot7", catalogue: "combatPilot7.json", poses: "combat-pilot7-poses.mjs" },
-  8: { clips: STAGE8, support: SUPPORT8, from: GAME, categories: CATEGORIES8, combos: SEQUENCES8, pack: "combat-pilot8", catalogue: "combatPilot8.json", poses: "combat-pilot8-poses.mjs" }
+  8: { clips: STAGE8, support: SUPPORT8, from: GAME, categories: CATEGORIES8, combos: SEQUENCES8, pack: "combat-pilot8", catalogue: "combatPilot8.json", poses: "combat-pilot8-poses.mjs" },
+  9: { clips: STAGE9, support: SUPPORT9, from: GAME, categories: CATEGORIES9, combos: SEQUENCES9, scenes: SCENES, pack: "combat-pilot9", catalogue: "combatPilot9.json", poses: "combat-pilot9-poses.mjs" }
 };
 const base = STAGES[stage];
 if (!base) throw new Error(`Unbekannte Stufe ${stage}`);
@@ -67,6 +71,7 @@ const S = codex ? {
 const ALL = [...S.clips, ...S.support.map(id => (S.from ?? PILOT).find(e => e.id === id))];
 
 const ms = t => Math.round(t * 1000);
+const contact = ([t, hands, part, how, rest]) => ({ ms: ms(t), hands, part, how, ...(rest ? { rest } : {}) });
 
 const kit = await load("public/models/anims.glb");
 const fist = (await load("src/3DModels/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb")).animations.find(c => c.name === "Punch_Cross");
@@ -108,7 +113,8 @@ if (!only) {
     clips: S.clips.map(e => catalogueEntry(e, kitClips.find(c => c.name === e.id).duration, S.poses)),
     combos: S.combos,
     ...(S.support.length ? { support: S.support } : {}),
-    ...(S.pairs ? { pairs: S.pairs.map(p => ({ ...p, ...Object.fromEntries(["headOff", "headCaught", "from", "release"].filter(k => k in p).map(k => [k, ms(p[k])])), ...(p.holes ? { holes: p.holes.map(ms) } : {}), contacts: p.contacts.map(([t, hands, part, how, rest]) => ({ ms: ms(t), hands, part, how, ...(rest ? { rest } : {}) })) })) } : {})
+    ...(S.pairs ? { pairs: S.pairs.map(p => ({ ...p, ...Object.fromEntries(["headOff", "headCaught", "from", "release"].filter(k => k in p).map(k => [k, ms(p[k])])), ...(p.holes ? { holes: p.holes.map(ms) } : {}), contacts: p.contacts.map(contact) })) } : {}),
+    ...(S.scenes ? { scenes: S.scenes.map(p => ({ ...p, contacts: p.contacts.map(contact), moments: Object.fromEntries(Object.entries(p.moments).map(([k, f]) => [k, ms(f / FPS)])), blows: p.blows.map(f => ms(f / FPS)), cuts: p.cuts.map(c => ({ ...c, at: ms(c.at / FPS) })), ...(p.swing ? { swing: p.swing.map(([f, ...rest]) => [ms(f / FPS), ...rest]) } : {}), weapon: { from: ms(p.weapon.from / FPS), to: ms(p.weapon.to / FPS), both: p.weapon.both.map(b => b.map(f => ms(f / FPS))), keys: p.weapon.keys.map(([f, ...turn]) => [ms(f / FPS), ...turn]) } })) } : {})
   };
   // Paths stay one line per clip.
   const text = JSON.stringify(catalogue, null, 2).replace(/"path": \[[^"]*?\n {6}\]/g, block => block.replace(/\s+/g, " "));
