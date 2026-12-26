@@ -5,8 +5,9 @@ import type { LavaHostGame } from "../../shared/matches/lavaHost";
 import type { PartyUnityReport } from "../../shared/party";
 import type { MatchState } from "../../shared/matches/types";
 import type { MiniView } from "../../shared/minigameLooks";
+import { unityOutOfReach } from "../components/useUnityLoading";
 
-/** How long the stage waits for a Unity build that is still loading before the web view takes over. */
+/** How long the stage waits for a Unity build that is still loading before the web view takes over (out of reach: at once). */
 const READY_TIMEOUT = 25000;
 
 export interface UnityWorldHooks {
@@ -89,7 +90,7 @@ export function createUnityWorld(view: MiniView, host: HTMLElement, read: () => 
     const f = read();
     if (!started) {
       if (unityStage.ready) start(f);
-      else if (performance.now() - since > READY_TIMEOUT) { fail(); return; }
+      else if (unityOutOfReach() || performance.now() - since > READY_TIMEOUT) { fail(); return; }
     }
     if (started) {
       forward(f);

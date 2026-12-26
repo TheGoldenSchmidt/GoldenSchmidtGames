@@ -71,7 +71,7 @@ const readyAll = (g: PartyGame) => { for (const p of g.players) if (g.phase === 
   let g = createPartyGame([{ id: "a", name: "Ada" }, { id: "bot", name: "Bot", bot: true }], undefined, true, 3, now, "free-minigame", { miniId: "sumo" });
   g.mini!.loading = ["bot"];
   assert.deepEqual(miniLoading(g), []);
-  let s = createPartyGame(people, undefined, true, 5, now, "goldenschmidt", { rounds: 2, classic: false });
+  let s = createPartyGame(people, undefined, true, 5, now, "goldenschmidt", { rounds: 2 });
   assert.equal(s.phase, "mini-bet");
   const unity = Boolean(s.mini!.look && s.mini!.look.renderer !== "web");
   s = act(s, "b", { type: "loading", loading: true }, now += 100);

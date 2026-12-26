@@ -29,10 +29,12 @@ for (const [game, marker] of [
       for (const device of [guest, page]) await device.getByRole("button", { name: "Ich bin bereit", exact: true }).click();
       for (const device of [page, guest]) await expect(device.locator(marker)).toBeVisible();
       await service.crash();
-      for (const device of [page, guest]) await expect(device.getByText("Verbindung wird wiederhergestellt …")).toBeVisible();
+      for (const device of [page, guest]) await expect(device.getByText(game === "party" ? "Deine Verbindung ist unterbrochen" : "Verbindung wird wiederhergestellt …")).toBeVisible();
       await service.start();
       for (const device of [page, guest]) {
         await expect(device.locator(marker)).toBeVisible({ timeout: 15000 });
+        // Party-Ansichten bleiben beim Abriss stehen; nach der Rückkehr verschwindet der Hinweis.
+        await expect(device.locator(".party-connection")).toHaveCount(0, { timeout: 15000 });
         await expect(device.locator(".game-intro")).toHaveCount(0);
       }
       if (game === "qwixx") {

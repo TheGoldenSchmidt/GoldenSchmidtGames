@@ -90,7 +90,7 @@ export function AccountDialog({ account, profile, onAccount, onGuestSave, onClos
         </form>
         {fightControls}
         <details className="account-dialog__section"><summary>Deine Statistiken</summary>
-          <p>Abgeschlossene Online-Partien auf dem Spielserver. Lokale Spiele und Bot-Tests zählen nicht.</p>
+          <p>Abgeschlossene Online-Partien auf dem Spielserver. Lokale Spiele und Partien mit Bots zählen nicht.</p>
           {statistics === undefined ? <p>Statistiken werden geladen …</p> : !statistics.length ? <p>Noch keine Online-Partie abgeschlossen.</p> :
             <table><thead><tr><th>Spiel</th><th>Partien</th><th>Siege</th></tr></thead><tbody>{statistics.map(stat =>
               <tr key={stat.gameId}><td>{GAMES.find(game => game.id === stat.gameId)?.name ?? stat.gameId}</td><td>{stat.played}</td><td>{stat.won}</td></tr>)}</tbody></table>}

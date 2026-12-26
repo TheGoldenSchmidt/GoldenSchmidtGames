@@ -51,9 +51,11 @@ Großschreibung per CSS nur auf kurzen Tafel-/Schildtiteln (etwa 18 Zeichen). Kl
 - Touch-Ziele ≥44 × 44 CSS-px, Stein-Tafeln ≥52 px, große Tafeln ≥70 px hoch; Abstand zwischen Nachbaraktionen.
 - Nur [freigegebene Figuren](docs/approved-character-design.md). Eine gemeinsame drehbare 3D-Vorschau je Auswahl, unverzerrte statische Portraits in Listen; keine zusätzlichen Canvas-Vorschauen.
 
-Online zuerst Erstellen/Beitreten; Raumcode/QR sind Beitrittsarten. Galerie in Erstellen, Beitreten und Lobby aufklappbar; lokale Plätze mit Namen/eigener Galerie. Nur Partienoptionen in Einstellungen; Fragezeichen an Spielkarten öffnen Regeln. Verlassen/Beenden unter Bereitschaft absetzen.
+Spielauswahl online und lokal in denselben Gruppen (`GAME_GROUPS`): Kampfspiele, Rennspiele, Partyspiele, Karten/Würfel/Taktik, Minispiele; am Ende zugeklappt „Noch in Bearbeitung“ als Stein-Tafel.
 
-Lokal: zuerst „Allein mit Bots“ (Brett-/Minispielmodi, Hinweis „Läuft nur auf diesem Handy, auch ohne Internet.“), dann „Ein Handy für alle“ (Tischspiele), darunter eine Stein-Tafel „Unity-Minispiele“ mit Untermenü (Unity-Spiele, Ladehinweis einmal oben; für Entwicklung zusätzlich Roll It Up! (Unity), Kampftraining und Proberaum). Bot-Karten nennen 1–5 Bots, Einrichtung trägt Spielnamen.
+Online zuerst Erstellen/Beitreten; Raumcode/QR sind Beitrittsarten. In Internet-Räumen teilt „Freunde einladen“ unter dem Raumcode einen Link; er öffnet das Beitrittsformular mit ausgefülltem Code, fragt Gäste ohne Namen danach und führt nie ungefragt aus dem eigenen Raum. Startwert und Testwerkzeuge von Partien mit Bots sehen nur Entwicklung und Admins. Erstellen beginnt mit dem zuletzt gespielten Spiel. „Host-Rolle weitergeben“ steht unter der Spielerliste und fragt auf Papier nach der Person. Galerie in Erstellen, Beitreten und Lobby aufklappbar; lokale Plätze mit Namen/eigener Galerie. Nur Partienoptionen in Einstellungen; Fragezeichen an Spielkarten öffnen Regeln. Verlassen/Beenden unter Bereitschaft absetzen.
+
+Lokal: oben der Hinweis „Du gegen Bots auf diesem Handy, auch ohne Internet.“; Rennspiele nennen Ladegröße bzw. fehlendes Internet, Karten/Würfel/Taktik das gemeinsame Handy. Zuletzt für Entwicklung und Admins eine Stein-Tafel „Unity-Minispiele“ mit Untermenü (Unity-Spiele, Ladehinweis einmal oben; für Entwicklung zusätzlich Roll It Up! (Unity), Kampftraining und Proberaum). Bot-Karten nennen 1–5 Bots, Einrichtung trägt Spielnamen.
 
 ## Smartphone-Layout
 

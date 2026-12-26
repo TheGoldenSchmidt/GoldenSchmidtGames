@@ -23,11 +23,10 @@ try {
   const host = await connect(), guest = await connect(), ids = [randomUUID(), randomUUID()], clients = [host, guest];
   let room = await request(host, "room:create", { playerId: ids[0], name: "Anna", characterId: "rig_max" });
   await request(guest, "room:join", { code: room.code, playerId: ids[1], name: "Ben", characterId: "rig_sonnenschmied" });
-  // Klassik-Option: Inselparty und Wettbewerb ohne Klassiker sind gültig, zu viele Runden nicht.
+  // Alte Felder werden ignoriert; mehr Runden als fertige Minispiele nimmt der Raum nicht an.
   await request(host, "room:configure", { gameId: "party", playerCount: 2, party: { rounds: 5, tempo: "fast", classic: false } });
-  assert.equal((await request(host, "qwixx:state")).config.party!.classic, false);
-  await assert.rejects(request(host, "room:configure", { gameId: "goldenschmidt", playerCount: 2, minigames: { rounds: miniPool(2, false).length + 1, classic: false } }), /höchstens/);
-  await assert.rejects(request(host, "room:configure", { gameId: "party", party: { rounds: 5, classic: "nein" } }));
+  assert.deepEqual((await request(host, "qwixx:state")).config.party, { rounds: 5 });
+  await assert.rejects(request(host, "room:configure", { gameId: "goldenschmidt", playerCount: 2, minigames: { rounds: miniPool(2).length + 1 } }), /höchstens/);
   await request(host, "room:configure", { gameId: "free-minigame", playerCount: 2, minigames: { miniId: "quickdraw" } });
   await request(host, "room:ready"); room = await request(guest, "room:ready");
   const tokens = [(await request(host, "qwixx:state")).partyToken!, room.partyToken!];

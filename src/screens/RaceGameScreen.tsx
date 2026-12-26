@@ -44,7 +44,7 @@ function Standings({ game, me }: { game: RaceGame; me: string }) {
 }
 
 /** GoldenSchmidts Kart Adventure und GoldenSchmidts Tricky Tracks im Raum: ein Unity-Fenster für den ganzen Grand Prix, darüber Warten, Zielstand und Wertung. */
-export function RaceGameScreen({ profile, initialRoom, onExit, onLobby }: { profile: GuestProfile; initialRoom: RoomState; onExit: () => void; onLobby: () => void }) {
+export function RaceGameScreen({ profile, initialRoom, connected = true, onExit, onLobby }: { profile: GuestProfile; initialRoom: RoomState; connected?: boolean; onExit: () => void; onLobby: () => void }) {
   const [view, setView] = useState({ room: initialRoom, at: performance.now() });
   const [frameReady, setFrameReady] = useState(false);
   const [broken, setBroken] = useState(false);
@@ -115,10 +115,11 @@ export function RaceGameScreen({ profile, initialRoom, onExit, onLobby }: { prof
 
   /** Zielzeiten bleiben gemerkt, bis der Raum sie hat (Verbindung kurz weg). */
   async function pushGoals(race: number) {
+    if (!socket.live) return;
     for (const [seat, goal] of [...goals.current]) if (await send("race:goal", { race, seat, ...goal }) && goals.current.get(seat) === goal) goals.current.delete(seat);
   }
   useEffect(() => {
-    const timer = window.setInterval(() => { if (goals.current.size && socket.connected) void pushGoals(scene.current.built); }, 2500);
+    const timer = window.setInterval(() => { if (goals.current.size) void pushGoals(scene.current.built); }, 2500);
     return () => window.clearInterval(timer);
   });
 
@@ -134,7 +135,7 @@ export function RaceGameScreen({ profile, initialRoom, onExit, onLobby }: { prof
   // Aufgebaut: bereit melden, dann Start und Bot-Zuständigkeit weitergeben.
   useEffect(() => {
     if (built !== race || race < 0) return;
-    if (phase === "loading" && !game?.ready[me]) void send("race:ready", { race, lap: scene.current.lap });
+    if (phase === "loading" && !game?.ready[me] && socket.live) void send("race:ready", { race, lap: scene.current.lap });
     if (phase !== "racing" || game?.startIn === undefined) return;
     const waited = performance.now() - view.at, pilot = game.pilot === me, startIn = game.startIn - waited;
     post(scene.current.started === race ? { type: "race-pilot", pilot } : { type: "race-go", startIn: Math.round(startIn), pilot });
@@ -202,6 +203,7 @@ export function RaceGameScreen({ profile, initialRoom, onExit, onLobby }: { prof
       <div className="race-board__main"><Standings game={game} me={me} /></div>
     </section>}
 
+    {!connected && <p className="race-offline" role="status">Verbindung unterbrochen{phase === "racing" && !waiting ? ", du fährst weiter" : ""} …</p>}
     {error && <p className="race-error error-message" role="alert">{error}</p>}
     {host && phase === "loading" && <button className="race-stop race-quiet" onClick={() => void send("race:end")}>Rennen beenden</button>}
     <button className="unity-game__exit" onClick={onExit} aria-label="Rennen verlassen">×</button>

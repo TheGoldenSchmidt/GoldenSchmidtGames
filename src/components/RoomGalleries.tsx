@@ -1,8 +1,10 @@
-import { useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { CHARACTERS, characterName, type CharacterId } from "../../shared/characters";
-import { GAMES, getGame } from "../../shared/games";
+import { GAME_GROUPS, getGame } from "../../shared/games";
+import { isWorkshopMini, miniName, type PlayableMiniId } from "../../shared/minigameCatalog";
 import type { GameId } from "../../shared/types";
 import { GameTile } from "./GameTile";
+import { WorkshopShelf } from "./WorkshopShelf";
 import { CharacterPreview } from "./CharacterPreview";
 import { CharacterAvatar } from "./CharacterAvatar";
 import { MenuIcon } from "./MenuIcon";
@@ -23,13 +25,17 @@ function EntryGallery({title, selection, portrait, initiallyOpen = false, previe
   </details>;
 }
 
-export function GameGallery({gameId, disabled = false, initiallyOpen = false, onChange}: {
-  gameId: GameId; disabled?: boolean; initiallyOpen?: boolean; onChange: (id: GameId) => void;
+/** `miniId` comes along when somebody picks an unfinished minigame from the closed area at the end. */
+export function GameGallery({gameId, miniId, disabled = false, initiallyOpen = false, onChange}: {
+  gameId: GameId; miniId?: PlayableMiniId; disabled?: boolean; initiallyOpen?: boolean; onChange: (id: GameId, miniId?: PlayableMiniId) => void;
 }) {
-  return <EntryGallery title="Spiel auswählen" selection={getGame(gameId).name} initiallyOpen={initiallyOpen}>
-        {GAMES.filter(game => game.status === "ready").map(game =>
-          <GameTile key={game.id} game={game} disabled={disabled} selected={game.id === gameId} onSelect={() => onChange(game.id)}/>
-        )}
+  const workshop = gameId === "free-minigame" && isWorkshopMini(miniId) ? miniId : null;
+  return <EntryGallery title="Spiel auswählen" selection={workshop ? miniName(workshop) : getGame(gameId).name} initiallyOpen={initiallyOpen}>
+        {GAME_GROUPS.map(group => <Fragment key={group.title}>
+          <h3 className="iw-plank game-shelf__group">{group.title}</h3>
+          {group.ids.map(id => <GameTile key={id} game={getGame(id)} disabled={disabled} selected={id === gameId && !workshop} onSelect={() => onChange(id)}/>)}
+        </Fragment>)}
+        <WorkshopShelf selected={workshop} disabled={disabled} onSelect={id => onChange("free-minigame", id)}/>
       </EntryGallery>;
 }
 

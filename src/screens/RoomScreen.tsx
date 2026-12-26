@@ -7,11 +7,12 @@ import type { GameId, GuestProfile, RoomState } from "../../shared/types";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { IslandWorld } from "../components/IslandWorld";
 import { HostInvite } from "../nearby/Pairing";
+import { copyText, shareInvite } from "../lib/invite";
 import { socket } from "../lib/socket";
 import { PartySettings } from "../components/PartySettings";
 import { MinigameSettings } from "../components/MinigameSettings";
-import { fixedMini, isMinigameMode, minigameOptions, type MinigameOptions } from "../../shared/minigameModes";
-import { miniPool } from "../../shared/minigameCatalog";
+import { fixedMini, isMinigameMode, MINIGAME_DEFAULTS, minigameOptions, type MinigameOptions } from "../../shared/minigameModes";
+import { isWorkshopMini, miniPool } from "../../shared/minigameCatalog";
 import { defaultLook } from "../../shared/minigameLooks";
 import { hasUnityMatch } from "../unityMatch";
 import type { PartyOptions } from "../../shared/party";
@@ -32,9 +33,9 @@ export function lobbyCanBringUnity(room: RoomState) {
   try {
     if (isMinigameMode(id)) {
       const options = minigameOptions(room.config.minigames), fixed = fixedMini(id, options);
-      return fixed ? unityMini(fixed) : miniPool(room.config.playerCount, options.classic).some(unityMini);
+      return fixed ? unityMini(fixed) : miniPool(room.config.playerCount).some(unityMini);
     }
-    return isPartyMode(id) && miniPool(room.config.playerCount, room.config.party?.classic ?? true).some(unityMini);
+    return isPartyMode(id) && miniPool(room.config.playerCount).some(unityMini);
   } catch {
     return false;
   }
@@ -58,9 +59,11 @@ export function RoomScreen({
   onGameStart: (room: RoomState) => void;
 }) {
   const [room, setRoom] = useState(initialRoom);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"code" | "link">();
+  const [inviteError, setInviteError] = useState("");
   const [error, setError] = useState("");
   const [exit, setExit] = useState<"idle" | "confirm" | "busy">("idle");
+  const [choosingHost, setChoosingHost] = useState(false);
   const viewerIndex = room.players.findIndex(player => player.id === profile.id);
   const botCount = room.players.filter(player => player.bot).length;
   const myFigure = room.players[viewerIndex]?.characterId;
@@ -69,6 +72,9 @@ export function RoomScreen({
   const readyCount = room.players.filter((player) => player.connected && player.ready).length;
   const currentPlayerReady = room.players.find((player) => player.id === profile.id)?.ready ?? false;
   const game = getGame(room.config.gameId);
+  // More people than seats: the host and whoever is ready first play, everyone else sits this game out.
+  const seats = room.config.playerCount, surplus = connectedCount > seats;
+  const noSeat = surplus && !isHost && !currentPlayerReady && room.players.filter(player => player.connected && player.ready && player.id !== room.hostId).length >= seats - 1;
   const options = useMemo(
     () => Array.from({ length: game.maxPlayers - game.minPlayers + 1 }, (_, index) => game.minPlayers + index),
     [game]
@@ -119,10 +125,28 @@ export function RoomScreen({
   // The host phone is the room's authority: it can only end the party for everyone.
   const deviceHost = isHost && socket.tableRoute?.role === "host";
 
+  function showCopied(what: "code" | "link") {
+    setCopied(what);
+    window.setTimeout(() => setCopied(undefined), 1600);
+  }
   async function copyCode() {
-    await navigator.clipboard?.writeText(room.code);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    setInviteError("");
+    if (await copyText(room.code)) showCopied("code");
+    else setInviteError(`Kopieren ist hier nicht möglich. Nenne deinen Freunden den Raumcode ${room.code}.`);
+  }
+  // Everyone who could take over the host role; at a phone table it stays with the host phone.
+  const nextHosts = isHost && !socket.tableRoute && !room.partyTest ? room.players.filter(player => player.connected && !player.bot && player.id !== profile.id) : [];
+  function handOver(playerId: string) {
+    setError(""); setChoosingHost(false);
+    socket.timeout(8000).emit("room:host", { playerId }, (err: Error | null, response?: { ok: boolean; error?: string }) => {
+      if (err || !response?.ok) setError(response?.error ?? "Die Host-Rolle konnte nicht weitergegeben werden. Prüfe die Verbindung und versuche es erneut.");
+    });
+  }
+  async function invite() {
+    setInviteError("");
+    const result = await shareInvite(room.code);
+    if (result === "copied") showCopied("link");
+    else if (result === "failed") setInviteError(`Der Link ließ sich nicht teilen. Nenne deinen Freunden den Raumcode ${room.code}.`);
   }
 
   return (
@@ -132,25 +156,28 @@ export function RoomScreen({
       <section className="page__content room">
         {socket.tableRoute?.role==="host" && !room.partyTest && <HostInvite code={room.code}/>}
         {room.partyTest ? <div className="party-test-notice">
-          <strong>{game.id === "schulterkampf" ? "Dein Bot-Kampf" : "Deine Testpartie"}</strong><br/>
+          <strong>{game.id === "schulterkampf" ? "Dein Bot-Kampf" : "Deine Partie mit Bots"}</strong><br/>
           Du und {botCount} {botCount === 1 ? "Bot" : "Bots"}. Nur du musst dich bereit melden.
-        </div> : socket.tableRoute ? <div className="room-code"><small>Handy-Tisch · Beitritt per QR beim Host</small><strong>{room.code}</strong></div>:<button className="room-code" onClick={copyCode} aria-label="Raumcode kopieren">
-          <small>{copied ? "Code kopiert" : "Raumcode antippen zum Kopieren"}</small>
-          <strong>{room.code}</strong>
-        </button>}
+        </div> : socket.tableRoute ? <div className="room-code"><small>Handy-Tisch · Beitritt per QR beim Host</small><strong>{room.code}</strong></div>:<div className="room-invite">
+          <button className="room-code" onClick={copyCode} aria-label="Raumcode kopieren">
+            <small>{copied === "code" ? "Code kopiert" : "Raumcode antippen zum Kopieren"}</small>
+            <strong>{room.code}</strong>
+          </button>
+          <button className="button button--ghost button--wide" onClick={invite}>{copied === "link" ? "Link kopiert" : "Freunde einladen"}</button>
+          {inviteError && <p className="error-message" role="alert">{inviteError}</p>}
+        </div>}
 
-        <GameGallery gameId={game.id} disabled={!isHost || Boolean(room.partyTest)} onChange={id => {
-          const next = getGame(id);
-          if (id !== game.id) configure(id, Math.max(next.minPlayers, Math.min(next.maxPlayers, room.config.playerCount)));
+        <GameGallery gameId={game.id} miniId={room.config.minigames?.miniId} disabled={!isHost || Boolean(room.partyTest)} onChange={(id, workshopMini) => {
+          const next = getGame(id), minis = { ...MINIGAME_DEFAULTS, ...room.config.minigames };
+          // The tile "Freies Minispiel" leads back to the finished minigames.
+          const miniId = workshopMini ?? (id === "free-minigame" && isWorkshopMini(minis.miniId) ? MINIGAME_DEFAULTS.miniId : minis.miniId);
+          if (id !== game.id || miniId !== minis.miniId) configure(id, Math.max(next.minPlayers, Math.min(next.maxPlayers, room.config.playerCount)), undefined, undefined, { ...minis, miniId });
         }}/>
         <CharacterGallery previewIndex={Math.max(0,viewerIndex)} characterId={myFigure} onChange={id => { if (id !== myFigure) chooseCharacter(id); }}/>
 
         <section className="iw-card">
           <h2 className="iw-plank iw-card__title">Mitspieler</h2>
-        <div className="section-heading section-heading--row">
-          <p className="iw-card__lead">{connectedCount} von {room.config.playerCount} Plätzen besetzt</p>
-          <span className="live-badge"><i /> Live</span>
-        </div>
+        <p className="iw-card__lead">{surplus ? `${connectedCount} Personen für ${seats} Plätze` : `${connectedCount} von ${seats} Plätzen besetzt`}</p>
 
         <div className="player-list">
           {room.players.map((player) => (
@@ -166,10 +193,16 @@ export function RoomScreen({
           {Array.from({ length: Math.max(0, room.config.playerCount - connectedCount) }, (_, index) => (
             <div className="player-row player-row--empty" key={`empty-${index}`}>
               <span className="player-avatar">+</span>
-              <span className="player-row__name"><strong>Freier Platz</strong><small>{socket.tableRoute?"Beim Host per QR verbinden":"Code teilen und einladen"}</small></span>
+              <span className="player-row__name"><strong>Freier Platz</strong><small>{socket.tableRoute?"Beim Host per QR verbinden":"Über „Freunde einladen“ dazuholen"}</small></span>
             </div>
           ))}
         </div>
+        {nextHosts.length > 0 && (choosingHost ? <div className="lobby-exit__confirm host-choice" role="group" aria-labelledby="host-choice-title">
+          <h2 id="host-choice-title">Wer soll Host sein?</h2>
+          <p>Der Host wählt das Spiel und die Einstellungen und kann die Party für alle beenden.</p>
+          {nextHosts.map(player => <button key={player.id} className="button button--secondary button--wide" onClick={() => handOver(player.id)}>{player.name}</button>)}
+          <button className="button button--ghost button--wide" data-menu-direction="back" onClick={() => setChoosingHost(false)}>Abbrechen</button>
+        </div> : <button className="button button--ghost button--wide host-choice" onClick={() => setChoosingHost(true)}>Host-Rolle weitergeben</button>)}
         </section>
 
         <section className="iw-card lobby-settings">
@@ -178,7 +211,7 @@ export function RoomScreen({
           <label>
             <span>Spielerzahl</span>
             <select value={room.config.playerCount} disabled={!isHost||Boolean(room.partyTest)} onChange={(event) => configure(room.config.gameId, Number(event.target.value))}>
-              {options.map((option) => <option key={option} value={option}>{option}</option>)}
+              {options.map((option) => <option key={option} value={option} disabled={option < Math.min(connectedCount, game.maxPlayers)}>{option}</option>)}
             </select>
           </label>
           {room.config.gameId === "reihen-spiel" && <label>
@@ -228,16 +261,18 @@ export function RoomScreen({
         <button
           className={`button button--wide ${currentPlayerReady ? "button--secondary" : "button--primary"}`}
           onClick={toggleReady}
-          disabled={connectedCount !== room.config.playerCount}
+          disabled={connectedCount < seats || noSeat}
         >
-          {connectedCount !== room.config.playerCount
-            ? `Warte auf ${room.config.playerCount - connectedCount} Spieler`
+          {connectedCount < seats
+            ? `Warte auf ${seats - connectedCount} Spieler`
+            : noSeat ? "Du setzt diese Partie aus"
             : currentPlayerReady
               ? `Bereit (${readyCount}/${room.config.playerCount})`
               : "Ich bin bereit"}
         </button>
         <p className="lobby-status iw-note">
-          {connectedCount === room.config.playerCount
+          {surplus ? `${game.name} hat hier ${seats} Plätze: einen für den Host, die übrigen für alle, die zuerst bereit sind. Wer keinen Platz bekommt, setzt diese Partie aus.`
+            : connectedCount === seats
             ? `Das Spiel startet automatisch, sobald alle ${room.config.playerCount} Spieler bereit sind.`
             : "Sobald alle Plätze besetzt sind, können sich alle Spieler bereit melden."}
         </p>

@@ -54,10 +54,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 .page { min-height: 100dvh; background: var(--cream); padding-bottom: 100px; }
 .page__content { padding: 26px 20px; }
-.section-heading { margin: 0 0 14px; }
-.section-heading h2 { margin: 0 0 4px; font-size: 1.22rem; letter-spacing: -.03em; }
-.section-heading p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.45; }
-.section-heading--row { margin-top: 30px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .kribbel-dice { display:flex; flex-wrap:wrap; gap:9px; margin:20px 0; }.kribbel-actions { display:flex; flex-wrap:wrap; gap:8px; }.kribbel-sheet { overflow-x:auto; margin:12px 0 24px; }.kribbel-sheet table { border-collapse:collapse; width:100%; font-size:.75rem; }.kribbel-sheet th,.kribbel-sheet td { padding:8px; border-bottom:1px solid #d9d6ce; text-align:center; }.kribbel-sheet th:first-child { text-align:left; min-width:150px; }.kribbel-sheet .is-current { background:#e6e3d9; }
 .check { width: 24px; height: 24px; background: var(--mint); border-radius: 50%; display: grid; place-items: center; font-weight: 900; visibility: hidden; }
 .is-selected .check { visibility: visible; }
@@ -82,7 +78,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .room { padding-top: 20px; }
 .room-code { width: 100%; background: var(--night); color: white; border: 0; border-radius: 20px; padding: 16px; display: grid; gap: 5px; text-align: center; }
 .room-code small { color: rgba(255,255,255,.62); }.room-code strong { color: var(--mint); font-size: 2rem; letter-spacing: .22em; padding-left: .22em; }
-.live-badge { color: #23755f; background: #dff8ef; border-radius: 999px; padding: 7px 10px; font-size: .72rem; font-weight: 800; }.live-badge i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); margin-right: 4px; }
 .player-list { display: grid; gap: 8px; }
 .player-row { min-height: 62px; background: white; border: 1px solid var(--line); border-radius: 15px; padding: 9px 11px; display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 10px; }
 .player-row.is-disconnected { opacity: .5; }.player-row--empty { border-style: dashed; background: transparent; }

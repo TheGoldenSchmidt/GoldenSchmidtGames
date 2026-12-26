@@ -181,3 +181,6 @@ try {
   outsider?.disconnect();
   await testServer.close();
 }
+
+// Plätze, Aussetzen und Host-Wechsel: eigener Server, eigene Räume.
+await import("./lobby-seats-online-test");

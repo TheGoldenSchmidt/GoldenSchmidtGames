@@ -34,7 +34,8 @@ import { createRaceGame, endRace, goalRace, nextRace, publicRace, RACE_DEFAULTS,
 import { QuizGameScreen, quizNumber } from "../src/screens/QuizGameScreen";
 import { answerQuiz, createQuizGame, nextQuiz, publicQuiz, reportQuiz, type QuizGame } from "../shared/quiz";
 import { QUIZ_CATEGORIES, type QuizQuestion } from "../shared/quizPack/types";
-import { getGame } from "../shared/games";
+import { GAME_GROUPS, getGame } from "../shared/games";
+import { miniName, READY_MINI_IDS, WORKSHOP_MINI_IDS } from "../shared/minigameCatalog";
 import { chooseReihenRps, continueReihen, createReihenGame, placeReihenLines, publicReihen, revealReihenLine, type ReihenGame } from "../shared/reihenSpiel";
 import { MinigameSettings } from "../src/components/MinigameSettings";
 import { applyPartyAction } from "../shared/party";
@@ -146,9 +147,16 @@ for(const id of ACTION_MINI_IDS){const practice=createSoloMini(id);assert.ok(ren
 for(const id of MATCH_IDS){const practice=createSoloMini(id),html=renderToString(<PartyMini game={publicParty(practice,"practice")} id="practice" now={practice.mini!.startAt-1000} send={()=>{}}/>);assert.match(html,/match-stage/);assert.match(html,/Zwischenstand/);assert.match(html,new RegExp(MATCH_MODULES[id].meta.name));}
 const localSetup=renderToString(<LocalSetupScreen onRace={exit} onTest={exit} onBack={exit} onStart={exit}/>).replaceAll("<!-- -->","");assert.match(localSetup,/Qwixx/);
 // Party modes appear only in the bot section: each human still plays on an own device, bots fill the other places.
-// Bot games first, then the shared-phone table games.
-const botSection=localSetup.indexOf("Allein mit Bots"),tableSection=localSetup.indexOf("Ein Handy für alle");assert.ok(botSection>=0&&botSection<tableSection&&tableSection<localSetup.indexOf("Kribbeln"));
-for(const name of ["Roll It Up!","Inselparty","Freies Minispiel","Schlag den GoldenSchmidt","Super Schulterkampf","Golden Kombat"]){const card=`<strong>${name}</strong>`;assert.ok(localSetup.indexOf(card)>botSection&&localSetup.indexOf(card)<tableSection,name);assert.equal(localSetup.split(card).length,2,`${name} genau einmal`);}
+// The sections of the game selection in their order; every game that runs on one phone stands in its section.
+const sections=GAME_GROUPS.map(group=>localSetup.indexOf(`>${group.title}</h2>`));assert.ok(sections.every((at,i)=>at>(sections[i-1]??-1)),"Gruppen in fester Reihenfolge");
+for(const [name,title] of [["Golden Kombat","Kampfspiele"],["Super Schulterkampf","Kampfspiele"],["GoldenSchmidts Kart Adventure","Rennspiele"],["GoldenSchmidts Tricky Tracks","Rennspiele"],["Inselparty","Partyspiele"],["Roll It Up!","Partyspiele"],["Qwixx","Karten, Würfel und Taktik"],["Kribbeln","Karten, Würfel und Taktik"],["Durak","Karten, Würfel und Taktik"],["Schlag den GoldenSchmidt","Minispiele"],["Freies Minispiel","Minispiele"]]){
+  const card=`<strong>${name}</strong>`,at=GAME_GROUPS.findIndex(group=>group.title===title);
+  assert.ok(localSetup.indexOf(card)>sections[at]&&localSetup.indexOf(card)<(sections[at+1]??localSetup.length),`${name} steht unter ${title}`);assert.equal(localSetup.split(card).length,2,`${name} genau einmal`);
+}
+// Unfinished minigames wait in a closed area of their own at the end.
+const workshop=localSetup.indexOf("Noch in Bearbeitung");assert.ok(workshop>sections.at(-1)!);assert.doesNotMatch(localSetup,/<details class="workshop" open/);
+for(const id of WORKSHOP_MINI_IDS)assert.ok(localSetup.indexOf(`>${miniName(id)}</button>`)>workshop,miniName(id));
+for(const id of READY_MINI_IDS)assert.ok(!localSetup.includes(`>${miniName(id)}</button>`),miniName(id));
 assert.equal((localSetup.match(/1–5 Bots/g)??[]).length,5);assert.equal((localSetup.match(/1 Bot(?!s)/g)??[]).length,1,"Golden Kombat ist ein Duell gegen einen Bot");assert.doesNotMatch(localSetup,/Minispiele testen/);
 // Freigegebene Unity-Rennspiele stehen ohne Entwicklerkonto im Menü, die übrigen Unity-Testspiele nicht.
 for(const name of ["GoldenSchmidts Kart Adventure","GoldenSchmidts Tricky Tracks"])assert.equal(localSetup.split(`<strong>${name}</strong>`).length,2,`${name} für alle sichtbar`);

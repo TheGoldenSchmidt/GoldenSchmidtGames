@@ -115,6 +115,10 @@ export interface RoomState {
   players: Player[];
   config: RoomConfig;
   phase: "lobby" | "playing";
+  /** Personen, die in der laufenden Partie nicht mitspielen; sie erhalten keinen Spielstand. */
+  sittingOut?: string[];
+  /** Nur für Aussetzende: Die Partie ist vorbei, der Raum kann zurück in die Lobby. */
+  gameOver?: boolean;
   game?: QwixxGameState;
   durakGame?: DurakGameState;
   kribbelnGame?: import("./kribbeln").KribbelnGame;

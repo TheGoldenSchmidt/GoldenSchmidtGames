@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { io, type Socket } from "socket.io-client";
 import { createSpielraumServer } from "../server/index";
 import { activePartyPlayer, type PartyAction } from "../shared/party";
-import { isArenaId } from "../shared/partyArena";
 import type { RoomState } from "../shared/types";
 
 const server=createSpielraumServer(),port=await server.listen(0),url=`http://127.0.0.1:${port}`;
@@ -49,54 +48,6 @@ try{
   const returned=await request(restored,"room:join",{characterId:"rig_max",code:room.code,playerId:b,name:"Ben",partyToken:guestToken});assert.equal(returned.partyGame!.pausedAt,0);assert.equal(returned.partyToken,guestToken);
   byId[b]=restored;room=returned;
   const sendAs=async(id:string,action:PartyAction)=>{room=await request(byId[id],"party:action",{seq:(room.partyGame!.seq[id]??0)+1,phaseId:room.partyGame!.phaseId,token:tokens[id],action});};
-  // Match games can be drawn too; play them out regularly until a 3D arena comes up for the arena checks below.
-  for(let guard=0;guard<20&&!isArenaId(room.partyGame!.mini!.id);guard++){
-    // A five-round party draws no classic arena at all in about 3 % of the games: the host then starts the next party in the room.
-    if(room.partyGame!.phase==="finished"){
-      await request(host,"room:lobby");await request(host,"room:ready");room=await request(byId[b],"room:ready");
-      guestToken=tokens[b]=room.partyToken!;hostToken=tokens[a]=(await request(host,"qwixx:state")).partyToken!;
-    }
-    if(room.partyGame!.phase==="mini-intro"){if(!room.partyGame!.mini!.runs[a].ready)await sendAs(a,{type:"ready"});if(room.partyGame!.phase==="mini-intro")await sendAs(b,{type:"ready"});}
-    for(const id of [a,b])if(room.partyGame!.phase==="mini-play")await sendAs(id,{type:"finish"});
-    for(let count=0;count<40&&room.partyGame!.phase!=="mini-intro"&&room.partyGame!.phase!=="finished";count++){
-      const g=room.partyGame!,p=activePartyPlayer(g);
-      if(g.phase==="moving"){await new Promise(r=>setTimeout(r,300));room=await request(host,"qwixx:state");continue;}
-      if(g.phase==="turn")await command({type:"roll"});
-      else if(g.phase==="path")await command({type:"path",destination:p.position===8?9:19});
-      else if(g.phase==="gift")await command({type:"gift",accept:false});
-      else if(g.phase==="duel")await command({type:"duel"});
-      else if(g.phase==="shop")await command({type:"shop"});
-      else if(g.phase==="trophy")await command({type:"trophy",buy:false});
-      else if(g.phase==="mini-result"){for(const id of [a,b])if(room.partyGame!.phase==="mini-result")await sendAs(id,{type:"next"});}
-      else await command({type:"next"});
-    }
-  }
-  // Both devices control separate figures in the same server-authoritative arena.
-  if(!room.partyGame!.mini!.runs[a].ready)await sendAs(a,{type:"ready"});if(room.partyGame!.phase==="mini-intro"&&!room.partyGame!.mini!.runs[b].ready)await sendAs(b,{type:"ready"});
-  assert.equal(room.partyGame!.mini!.arena!.actors.length,2);
-  const start=room.partyGame!.mini!.startAt;
-  await new Promise(resolve=>setTimeout(resolve,Math.max(0,start-Date.now()+75)));
-  room=await request(host,"qwixx:state");
-  const phaseId=room.partyGame!.phaseId,before=structuredClone(room.partyGame!.mini!.arena!);
-  const packetFor=(id:string,input:unknown,seq=1)=>({token:tokens[id],phaseId,seq,input});
-  await assert.rejects(request(host,"party:control",{...packetFor(a,{x:1,z:0,jump:false,punch:false}),token:"wrong"}));
-  await assert.rejects(request(host,"party:control",packetFor(a,{x:99,z:0,jump:false,punch:false})));
-  await assert.rejects(request(host,"party:control",{...packetFor(a,{x:1,z:0,jump:false,punch:false}),phaseId:phaseId-1}));
-  for(let seq=1;seq<=5;seq++){
-    await request<{accepted:boolean}>(host,"party:control",packetFor(a,{x:.8,z:0,jump:false,punch:false,score:999999},seq));
-    await request<{accepted:boolean}>(restored,"party:control",packetFor(b,{x:.8,z:0,jump:false,punch:false},seq));
-    await new Promise(resolve=>setTimeout(resolve,70));
-  }
-  room=await request(host,"qwixx:state");const after=room.partyGame!.mini!.arena!;
-  for(const actor of after.actors){assert.ok(actor.x>before.actors.find(p=>p.id===actor.id)!.x+.05);assert.ok(actor.score<100,"Übertragener Rohscore wird ignoriert");}
-  assert.equal(after.actors.find(p=>p.id===b)!.input.x,0,"Steuereingaben anderer Figuren werden nicht projiziert");
-  const seqBefore=after.actors.find(p=>p.id===a)!.inputSeq;
-  await new Promise(resolve=>setTimeout(resolve,30));await request(host,"party:control",packetFor(a,{x:-1,z:0,jump:false,punch:false},1));
-  room=await request(host,"qwixx:state");assert.equal(room.partyGame!.mini!.arena!.actors.find(p=>p.id===a)!.inputSeq,seqBefore,"Veraltete Steuerung überschreibt keine neuere Eingabe");
-  restored.disconnect();await new Promise(resolve=>setTimeout(resolve,60));room=await request(host,"qwixx:state");assert.ok(room.partyGame!.pausedAt>0);
-  const pausedTime=room.partyGame!.mini!.arena!.time;
-  await new Promise(resolve=>setTimeout(resolve,200));room=await request(host,"qwixx:state");assert.equal(room.partyGame!.mini!.arena!.time,pausedTime,"Echtzeit-Physik pausiert mit dem Raum");
-  const arenaRejoin=await connect();room=await request(arenaRejoin,"room:join",{characterId:"rig_max",code:room.code,playerId:b,name:"Ben",partyToken:guestToken});byId[b]=arenaRejoin;assert.equal(room.partyGame!.pausedAt,0);
   let duels=0;
   for(let count=0;count<400&&room.partyGame!.phase!=="finished";count++){
     const g=room.partyGame!,p=activePartyPlayer(g);
@@ -111,12 +62,44 @@ try{
     else if(g.phase==="summary")await command({type:"next"});
     // Every device confirms the result.
     else if(g.phase==="mini-result"){for(const id of [a,b])if(room.partyGame!.phase==="mini-result")await sendAs(id,{type:"next"});}
-    else if(g.phase==="mini-intro"){await sendAs(a,{type:"ready"});await sendAs(b,{type:"ready"});}else if(g.phase==="mini-play"){
+    else if(g.phase==="mini-intro"){for(const id of [a,b])if(room.partyGame!.phase==="mini-intro"&&!room.partyGame!.mini!.runs[id].ready)await sendAs(id,{type:"ready"});}else if(g.phase==="mini-play"){
       for(const id of [a,b])if(room.partyGame!.phase==="mini-play")await sendAs(id,{type:"finish"});
     }else throw new Error(`Unerwartete Phase ${g.phase}`);
   }
   assert.equal(room.partyGame!.phase,"finished");assert.ok(room.partyGame!.winners.length>0);
   console.log(`Inselparty online: ${duels} Duell(e) über den Socket gespielt.`);
+  // The party only draws reworked minigames; the arenas (workshop) are played as a free minigame in the same room.
+  await request(host,"room:lobby");await request(host,"room:configure",{gameId:"free-minigame",playerCount:2,minigames:{miniId:"dash"}});
+  await request(host,"room:ready");room=await request(byId[b],"room:ready");
+  guestToken=tokens[b]=room.partyToken!;hostToken=tokens[a]=(await request(host,"qwixx:state")).partyToken!;
+  // Both devices control separate figures in the same server-authoritative arena.
+  if(!room.partyGame!.mini!.runs[a].ready)await sendAs(a,{type:"ready"});if(room.partyGame!.phase==="mini-intro"&&!room.partyGame!.mini!.runs[b].ready)await sendAs(b,{type:"ready"});
+  assert.equal(room.partyGame!.mini!.arena!.actors.length,2);
+  const start=room.partyGame!.mini!.startAt;
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,start-Date.now()+75)));
+  room=await request(host,"qwixx:state");
+  const phaseId=room.partyGame!.phaseId,before=structuredClone(room.partyGame!.mini!.arena!);
+  const packetFor=(id:string,input:unknown,seq=1)=>({token:tokens[id],phaseId,seq,input});
+  await assert.rejects(request(host,"party:control",{...packetFor(a,{x:1,z:0,jump:false,punch:false}),token:"wrong"}));
+  await assert.rejects(request(host,"party:control",packetFor(a,{x:99,z:0,jump:false,punch:false})));
+  await assert.rejects(request(host,"party:control",{...packetFor(a,{x:1,z:0,jump:false,punch:false}),phaseId:phaseId-1}));
+  for(let seq=1;seq<=5;seq++){
+    await request<{accepted:boolean}>(host,"party:control",packetFor(a,{x:.8,z:0,jump:false,punch:false,score:999999},seq));
+    await request<{accepted:boolean}>(byId[b],"party:control",packetFor(b,{x:.8,z:0,jump:false,punch:false},seq));
+    await new Promise(resolve=>setTimeout(resolve,70));
+  }
+  room=await request(host,"qwixx:state");const after=room.partyGame!.mini!.arena!;
+  for(const actor of after.actors){assert.ok(actor.x>before.actors.find(p=>p.id===actor.id)!.x+.05);assert.ok(actor.score<100,"Übertragener Rohscore wird ignoriert");}
+  assert.equal(after.actors.find(p=>p.id===b)!.input.x,0,"Steuereingaben anderer Figuren werden nicht projiziert");
+  const seqBefore=after.actors.find(p=>p.id===a)!.inputSeq;
+  await new Promise(resolve=>setTimeout(resolve,30));await request(host,"party:control",packetFor(a,{x:-1,z:0,jump:false,punch:false},1));
+  room=await request(host,"qwixx:state");assert.equal(room.partyGame!.mini!.arena!.actors.find(p=>p.id===a)!.inputSeq,seqBefore,"Veraltete Steuerung überschreibt keine neuere Eingabe");
+  byId[b].disconnect();await new Promise(resolve=>setTimeout(resolve,60));room=await request(host,"qwixx:state");assert.ok(room.partyGame!.pausedAt>0);
+  const pausedTime=room.partyGame!.mini!.arena!.time;
+  await new Promise(resolve=>setTimeout(resolve,200));room=await request(host,"qwixx:state");assert.equal(room.partyGame!.mini!.arena!.time,pausedTime,"Echtzeit-Physik pausiert mit dem Raum");
+  const arenaRejoin=await connect();room=await request(arenaRejoin,"room:join",{characterId:"rig_max",code:room.code,playerId:b,name:"Ben",partyToken:guestToken});byId[b]=arenaRejoin;assert.equal(room.partyGame!.pausedAt,0);
+  for(const id of [a,b])if(room.partyGame!.phase==="mini-play")await sendAs(id,{type:"finish"});
+  assert.equal(room.partyGame!.phase,"finished");
   // Rooms stay open after the game: members with their key come back to the end screen,
   // strangers and wrong keys are refused; after "Zurück zur Lobby" the old game session is gone.
   assert.equal((await request<{available:boolean}>(host,"party:session-status",{code:room.code,playerId:a,partyToken:hostToken})).available,true);
