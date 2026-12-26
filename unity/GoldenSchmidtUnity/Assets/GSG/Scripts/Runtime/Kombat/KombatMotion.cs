@@ -13,15 +13,15 @@ namespace GSG.Kombat
             ["gT1"] = new[] { "kickFront" }, ["gT2"] = new[] { "kickHigh" }, ["gS3"] = new[] { "uppercut" },
             ["gFS"] = new[] { "hammerFist" }, ["gFS2"] = new[] { "cross" }, ["gFT"] = new[] { "kickFront" }, ["gBS"] = new[] { "hook" },
             ["gBT"] = new[] { "roundhouseKick" }, ["gDS"] = new[] { "uppercut" }, ["gDT"] = new[] { "sweep" },
-            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "uppercut" }, ["gDive"] = new[] { "goldDive" },
+            ["gJS"] = new[] { "airPunch" }, ["gJT"] = new[] { "jumpKick" }, ["gSturz"] = new[] { "goldCrown" }, ["gDive"] = new[] { "goldDive" },
             ["gSuper"] = new[] { "cross" }, ["gUlti"] = new[] { "uppercut", "hammerFist", "hammerFist", "meteorHammer" }, ["gMeteor"] = new[] { "meteorHammer" },
             ["sS1"] = new[] { "punch" }, ["sS2"] = new[] { "cross" }, ["sS3"] = new[] { "bodyCheck" },
             ["sK2"] = new[] { "kickFront" }, ["sS4"] = new[] { "punch" }, ["sK5"] = new[] { "roundhouseKick" },
             ["sT1"] = new[] { "kickFront" }, ["sFS"] = new[] { "cross" }, ["sFT"] = new[] { "kickHigh" },
             ["sBS"] = new[] { "hook" }, ["sBT"] = new[] { "kickFront" }, ["sBT2"] = new[] { "roundhouseKick" },
             ["sDS"] = new[] { "uppercut" }, ["sDT"] = new[] { "kickLow" },
-            ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "cross" },
-            ["sRutsch"] = new[] { "slideStart" }, ["sSuper"] = new[] { "cross" }, ["sUlti"] = new[] { "cross", "hook", "kickHigh", "airPunch", "roundhouseKick", "sunPulse", "hammerFist" }, ["sPort"] = new[] { "portKick" }, ["sMond"] = new[] { "shadowMoon" },
+            ["sJS"] = new[] { "airPunch" }, ["sJT"] = new[] { "jumpKick" }, ["sSchritt"] = new[] { "shadowStep" },
+            ["sRutsch"] = new[] { "shadowSlide" }, ["sSuper"] = new[] { "cross" }, ["sUlti"] = new[] { "cross", "hook", "kickHigh", "airPunch", "roundhouseKick", "sunPulse", "hammerFist" }, ["sPort"] = new[] { "portKick" }, ["sMond"] = new[] { "shadowMoon" },
             ["fS1"] = new[] { "punch" }, ["fS2"] = new[] { "cross" }, ["fS3"] = new[] { "uppercut" },
             ["fK2"] = new[] { "kickFront" }, ["fH3"] = new[] { "hook" }, ["fR4"] = new[] { "roundhouseKick" },
             ["fT1"] = new[] { "kickFront" }, ["fFS"] = new[] { "shoulder" }, ["fFS2"] = new[] { "hammerFist" }, ["fFT"] = new[] { "kickHigh" },
@@ -34,21 +34,23 @@ namespace GSG.Kombat
         /// <summary>The feet of the Meteorhammer leave the ground at this time of its clip (ms).</summary>
         public const float Leaps = 233;
 
-        // Projectile specials with their own casting clip; the others throw (k_throw).
+        // Projectile specials with a casting clip on every skeleton; those of the Flammenteufel are in Own, without it they throw (k_throw).
         static readonly Dictionary<string, string> Casts = new()
         {
-            ["gBann"] = "goldBind", ["gStatue"] = "goldStatue", ["sKette"] = "chainHook", ["sFontaene"] = "shadowGeyser"
+            ["gTaler"] = "goldCoin", ["sKlinge"] = "shadowBlade", ["gBann"] = "goldBind", ["gStatue"] = "goldStatue", ["sKette"] = "chainHook", ["sFontaene"] = "shadowGeyser"
         };
 
         /// <summary>
         /// Clips only the figures of the Flammenteufel bring along (own fight file): state, where in the clip the blow, the
-        /// throw or the leap falls, and when in the move (ms). Without the clip the shared one of <see cref="Bind"/> plays.
+        /// throw or the leap falls, when in the move, and when the clip is over (ms; 0: with the move), its last pose holds. Without the clip the shared one of <see cref="Bind"/> plays.
         /// </summary>
-        public static readonly IReadOnlyDictionary<string, (string state, float peak, double at)> Own = new Dictionary<string, (string, float, double)>
+        public static readonly IReadOnlyDictionary<string, (string state, float peak, double at, double over)> Own = new Dictionary<string, (string, float, double, double)>
         {
-            ["fSprung"] = ("k_fireLeap", .52f, 430), ["fBall"] = ("k_fireBall", .389f, 240), ["fGift"] = ("k_gasThrow", .581f, 420)
+            ["fSprung"] = ("k_fireLeap", .52f, 430, 0), ["fBall"] = ("k_fireBall", .389f, 240, 0), ["fGift"] = ("k_gasThrow", .581f, 420, 0),
+            // Up and down in real time, as long as the fighter is in the air.
+            ["fHaken"] = ("k_fireHook", .25f, 667 * .25, 667), ["fDive"] = ("k_fireStar", 1f / 3, 400 / 3d, 400)
         };
-        public static float OwnPhase((string state, float peak, double at) own, double t, double ms) => t < own.at ? CombatClip.Between(0f, own.peak, t / own.at) : CombatClip.Between(own.peak, 1f, (t - own.at) / (ms - own.at));
+        public static float OwnPhase((string state, float peak, double at, double over) own, double t, double ms) => t < own.at ? CombatClip.Between(0f, own.peak, t / own.at) : CombatClip.Between(own.peak, 1f, (t - own.at) / ((own.over > 0 ? own.over : ms) - own.at));
 
         public string State;
         string hitSuffix;
@@ -84,8 +86,8 @@ namespace GSG.Kombat
                 var seq = result[act] = new KombatMotion[hits?.Length ?? 1];
                 for (int i = 0; i < seq.Length; i++)
                 {
-                    // Teleport on the ground: the blow starts where the fighter appears.
-                    double start = i > 0 ? (hits[i - 1].to + hits[i].from) / 2 : KombatSim.IsWarp(act) ? 280 : 0;
+                    // The shared stand-in of the leap through the flames has no teleport of its own: the blow starts where the fighter appears.
+                    double start = i > 0 ? (hits[i - 1].to + hits[i].from) / 2 : act == "fSprung" ? 280 : 0;
                     double end = i + 1 < seq.Length ? (hits[i].to + hits[i + 1].from) / 2 : move.ms;
                     var m = seq[i] = new KombatMotion { Start = start, End = end, Last = 1 };
                     if (hits != null)
@@ -94,19 +96,15 @@ namespace GSG.Kombat
                         var hit = hits[i];
                         m.Contact = (hit.from + hit.to) / 2;
                         if (move.nextFrom > 0) m.Contact = Math.Min(move.nextFrom, m.Contact);
-                        if (act == "sRutsch") { m.State = "k_slide"; m.Peak = 13f / 25; }
-                        else
-                        {
-                            var clip = clips[Strikes[act][i]];
-                            m.State = clip.State; m.Entry = clip.linkIn; m.Peak = clip.peak;
-                            if (i + 1 < seq.Length) m.Last = clip.linkOut;
-                            // The guard rises forwards. Use the high point of the uppercut, then go to
-                            // the flight loop when the hit window closes, before the feet settle.
-                            if (KombatSim.IsRiser(act)) { m.Peak = 8f / 20; m.Last = 10f / 20; m.AirAt = hit.to; }
-                            // Falls hit until they land: the clip runs in real time, its last pose holds on the way down.
-                            // The clip of the Schattensprung includes the vanishing.
-                            if (act is "gDive" or "sPort" or "fDive") { m.Contact = clip.peak * clip.ms; m.Played = clip.ms; }
-                        }
+                        var clip = clips[Strikes[act][i]];
+                        m.State = clip.State; m.Entry = clip.linkIn; m.Peak = clip.peak;
+                        if (i + 1 < seq.Length) m.Last = clip.linkOut;
+                        // The stand-in of the Flammenhaken: up to the high point of the uppercut, then the flight
+                        // loop when the hit window closes, before the feet settle.
+                        if (act == "fHaken") { m.Peak = 8f / 20; m.Last = 10f / 20; m.AirAt = hit.to; }
+                        // They hit until they land or slide out: the clip runs in real time, its last pose holds.
+                        // The clip of the Schattensprung includes the vanishing.
+                        if (act is "gDive" or "sPort" or "fDive" or "gSturz" or "sRutsch") { m.Entry = 0; m.Contact = clip.peak * clip.ms; m.Played = clip.ms; }
                         if (m.Contact < hit.from || m.Contact >= hit.to || m.Contact <= start || m.Contact >= end)
                             throw new InvalidOperationException("Ungültiges Kontaktfenster: " + act);
                     }
@@ -137,7 +135,7 @@ namespace GSG.Kombat
                         var id = act switch
                         {
                             "land" => "land", "getup" => "getUp", "breaker" => "sunPulse",
-                            "gSchild" => "parry", "gKonter" => "hook",
+                            "gSchild" => "goldShield", "gKonter" => "goldCounter",
                             _ => throw new InvalidOperationException("Fehlender Zug: " + act)
                         };
                         var clip = clips[id];
@@ -163,8 +161,7 @@ namespace GSG.Kombat
             float first = linked ? Entry : First;
             if (Contact < 0) return CombatClip.Between(first, Last, (t - Start) / (End - Start));
             if (t < Contact) return landed ? Peak : CombatClip.Between(first, Peak, (t - Start) / (Contact - Start));
-            double release = State == "k_parry" ? KombatSim.ParryTo : Contact;
-            return CombatClip.Between(Peak, Last, (t - release) / (Math.Min(Played, Math.Min(AirAt, End)) - release));
+            return CombatClip.Between(Peak, Last, (t - Contact) / (Math.Min(Played, Math.Min(AirAt, End)) - Contact));
         }
     }
 }

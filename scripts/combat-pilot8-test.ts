@@ -1,6 +1,6 @@
 /**
- * Kampfanimationen-Pilot, Stufe 8 (public/models/lab/combat-pilot8.*.glb, src/figures/combatPilot8.json, combatPilot8Mili.json):
- * movements of their own for the eight specials the games play with borrowed clips, two of them The Hot Mili's.
+ * Kampfanimationen-Pilot, Stufe 8 (public/models/lab/combat-pilot8.*.glb, src/figures/combatPilot8.json; the two of The Hot Mili lie with her other clips in mili.fight.glb, combatPilotMili.json):
+ * movements of their own for the eight specials the games used to play with borrowed clips, two of them The Hot Mili's.
  * Catalogues, bindings on every rig, transition poses, marks and lengths against the rules (read only), the scenes that
  * lead the clips through the moments of the rules, silhouettes, the planted front foot, floor and arms out of the trunk.
  * Run alone with `npx tsx scripts/combat-pilot8-test.ts`; party-characters-test runs it with test:rules.
@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import * as T from "three";
 import catalog from "../src/figures/combatPilot8.json";
-import catalogMili from "../src/figures/combatPilot8Mili.json";
+import catalogMili from "../src/figures/combatPilotMili.json";
 import { GK, MOVES } from "../shared/matches/goldenKombat";
 import { MILI_PACK } from "../src/three/animationStyles";
 import { pilotFile } from "../src/three/combatPilot";
@@ -21,11 +21,11 @@ import { nodeClip, nodeFigure } from "./figure-kit";
 
 interface Mark { ms: number; phase: number }
 interface Entry { id: string; ms: number; start: string; end: string; category: string; status: string; old: null; limb?: string; markers: Record<string, Mark | Mark[]>; chain: { in: Mark; out: Mark } }
-const KIT = catalog.clips as unknown as Entry[], HERS = catalogMili.clips as unknown as Entry[], ALL = [...KIT, ...HERS];
+const KIT = catalog.clips as unknown as Entry[], HERS = (catalogMili.clips as unknown as Entry[]).filter(e => e.id === "fireHook" || e.id === "fireStar"), ALL = [...KIT, ...HERS];
 const FRAME = 1 / catalog.fps, FRAME_MS = 1000 * FRAME;
 const list = (m?: Mark | Mark[]) => m ? Array.isArray(m) ? m : [m] : [];
 const entry = (id: string) => ALL.find(e => e.id === id)!, mark = (id: string, kind: string) => list(entry(id).markers[kind])[0].ms;
-/** Clip → move it is made for, and the clip the games play today with the time (ms) its blow stands. */
+/** Clip → move it is made for, and the clip the games played before with the time (ms) its blow stands. */
 const MADE = {
   goldCoin: ["gTaler", "throw", 200], goldShield: ["gSchild", "parry", 100], goldCounter: ["gKonter", "hook", 200], goldCrown: ["gSturz", "uppercut", 267], shadowBlade: ["sKlinge", "throw", 200],
   shadowStep: ["sSchritt", "cross", 167], shadowSlide: ["sRutsch", "slideStart", 400], fireHook: ["fHaken", "uppercut", 267], fireStar: ["fDive", "goldDive", 133]
@@ -52,7 +52,7 @@ function checkScenes() {
     assert.ok(late > -.01 && late <= .04, `${e.id}: Schlag steht ${Math.round(late * 1000)} ms nach der Regel`);
     if (scene.fire) assert.equal(e.category, "Spezial");
   }
-  assert.ok(SPECIAL_SCENES.fireHook.fire!.id === "uppercut" && SPECIAL_SCENES.fireStar.fire!.id === "goldDive", "Im Spiel brennt das Feuer der geliehenen Clips");
+  assert.ok(SPECIAL_SCENES.fireHook.fire!.id === "uppercut" && SPECIAL_SCENES.fireStar.fire!.id === "goldDive", "Vorher brannte das Feuer der geliehenen Clips");
   assert.deepEqual(Object.entries(SPECIAL_SCENES).filter(([, s]) => (s as SpecialScene).own).map(([id]) => id).sort(), ALL.map(e => e.id).filter(id => id !== "goldCounter").sort());
   // Flammenteufel: up and down by the rules, the opponent answers with the blow.
   const { fireHook, fireStar } = SPECIAL_SCENES as Record<string, SpecialScene>, top = (way: (t: number) => [number, number], length: number) => Math.max(...Array.from({ length: Math.round(length * 100) }, (_, i) => way(i / 100)[1]));
@@ -69,10 +69,10 @@ function checkScenes() {
 export async function checkCombatPilot8() {
   assert.deepEqual(KIT.map(e => e.id), Object.keys(MADE).slice(0, 7)); assert.deepEqual(HERS.map(e => e.id), Object.keys(MADE).slice(7));
   checkMarks(KIT as never, catalog.categories); checkMarks(HERS as never, catalogMili.categories);
-  const taken = new Set((await Promise.all(["combat.kit.glb", "combat.max.glb", MILI_PACK, ...["", 2, 3, 4, 5, 6, 7].map(n => `lab/combat-pilot${n}.kit.glb`)].map(glb))).flatMap(p => p.animations.map(c => c.name)));
+  const taken = new Set((await Promise.all(["combat.kit.glb", "combat.max.glb", ...["", 2, 3, 4, 5, 6, 7].map(n => `lab/combat-pilot${n}.kit.glb`)].map(glb))).flatMap(p => p.animations.map(c => c.name)));
   for (const e of ALL) {
-    assert.ok(!taken.has(e.id), `${e.id}: Kennung schon vergeben`);
-    assert.ok(e.status === "neu" && e.old === null, `${e.id}: wartet auf Abnahme`);
+    if (KIT.includes(e)) assert.ok(!taken.has(e.id), `${e.id}: Kennung schon vergeben`);
+    assert.ok(e.status === "neu" && e.old === null, `${e.id}: ohne Vorgänger`);
     // As long as the move, unless the end pose is held until the landing.
     const move = MOVES[MADE[e.id as keyof typeof MADE][0]] as { ms: number; hits?: readonly { from: number; to: number }[]; shot?: { at: number } }, held = e.end !== "GUARD", contact = mark(e.id, "contact");
     assert.ok(held ? e.ms < move.ms && e.chain.out.ms === e.ms : Math.abs(e.ms - move.ms) <= .52 * FRAME_MS, `${e.id}: Dauer ${e.ms} ms, Zug ${move.ms} ms`);
@@ -88,12 +88,12 @@ export async function checkCombatPilot8() {
   for (const rig of [
     { file: "lab/combat-pilot8.kit.glb", game: "fight_anims.glb", entries: KIT, support: catalog.support, models: ["anims.glb", "body_m.glb", "body_f.glb"], figure: "rig_malik" as FigureId, bones: KIT_BONES },
     { file: "lab/combat-pilot8.max.glb", game: "max_fight.glb", entries: KIT, support: catalog.support, models: ["max_hornhelm.glb", "TheGoldenSchmidt_Sonnenschmied_Mobile.glb", "lab/schmidt_forge.glb", "lab/wikinger_forge.glb", "lab/kroesus.glb"], figure: "rig_max" as FigureId, bones: MAX_BONES },
-    { file: "lab/combat-pilot8.mili.glb", game: "", entries: HERS, support: catalogMili.support, models: ["lab/mili.glb"], figure: "lab_mili" as FigureId, bones: MAX_BONES }
+    { file: MILI_PACK, game: "", entries: HERS, support: [] as string[], models: ["lab/mili.glb"], figure: "lab_mili" as FigureId, bones: MAX_BONES }
   ]) {
     assert.equal(pilotFile(rig.figure, 8), rig.file);
     const pack = await glb(rig.file);
     pack.scene.traverse(node => assert.ok(!(node as T.Mesh).isMesh, "Nur Animationen laden"));
-    assert.deepEqual(pack.animations.map(c => c.name), [...rig.entries.map(e => e.id), ...rig.support]);
+    if (rig.game) assert.deepEqual(pack.animations.map(c => c.name), [...rig.entries.map(e => e.id), ...rig.support]);
     checkBindings(rig.file, pack.animations, new Map(await Promise.all(rig.models.map(async m => [m, await nodeNames(m)] as const))));
     for (const e of rig.entries) assert.ok(Math.abs(pack.animations.find(c => c.name === e.id)!.duration - e.ms / 1000) <= FRAME / 2 + .001, `${rig.file} / ${e.id}: Dauer`);
 

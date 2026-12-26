@@ -416,6 +416,55 @@
       "peak": 0.387097,
       "linkIn": 0,
       "linkOut": 0.774194
+    },
+    {
+      "id": "goldCoin",
+      "ms": 633,
+      "peak": 0.421053,
+      "linkIn": 0,
+      "linkOut": 0.684211
+    },
+    {
+      "id": "goldShield",
+      "ms": 767,
+      "peak": 0.086957,
+      "linkIn": 0,
+      "linkOut": 0.695652
+    },
+    {
+      "id": "goldCounter",
+      "ms": 567,
+      "peak": 0.117647,
+      "linkIn": 0,
+      "linkOut": 0.470588
+    },
+    {
+      "id": "goldCrown",
+      "ms": 667,
+      "peak": 0.25,
+      "linkIn": 0,
+      "linkOut": 1
+    },
+    {
+      "id": "shadowBlade",
+      "ms": 533,
+      "peak": 0.3125,
+      "linkIn": 0,
+      "linkOut": 0.625
+    },
+    {
+      "id": "shadowStep",
+      "ms": 833,
+      "peak": 0.48,
+      "linkIn": 0,
+      "linkOut": 0.72
+    },
+    {
+      "id": "shadowSlide",
+      "ms": 667,
+      "peak": 0.2,
+      "linkIn": 0,
+      "linkOut": 0.8
     }
   ]
 }

@@ -26,18 +26,18 @@ namespace GSG.Kombat
             for (int i = 0; i < 60; i++) sprayFire.Add(Puffs.Of(0f, .26f + .1f * dice(), new Vector3(Wob(.05f), Wob(.05f), Wob(.05f)), new Vector3(Wob(.35f), .25f + .3f * dice(), Wob(.35f)), .75f + .5f * dice(), .16f, .95f, 1.5f, 1f, dice()));
         }
 
-        /// <summary>Flames left along the way of something between two moments (ms of the rules).</summary>
-        void Shed(Trail way, double now, double from, double to, float size, float each = 9f, float life = 1f)
+        /// <summary>Flames left along the way of something between two moments (ms of the rules); `behind` (m) keeps them off the figure.</summary>
+        void Shed(Trail way, double now, double from, double to, float size, float each = 9f, float life = 1f, float behind = 0f)
         {
             if (way.Empty) return;
-            int n = 0; double step = Fx.Reduced ? each * 2 : each;
+            int n = 0; double step = Fx.Reduced ? each * 2 : each; var look = PuffLook.Flame.Pushed(-behind);
             // On fixed moments of the rules, so a flame stays the same one from frame to frame.
             for (double at = System.Math.Ceiling((now - 420 * life) / step) * step; at <= now && at <= to; at += step)
             {
                 if (at < from) continue;
                 var f = sprayFire[(int)(((long)(at / step) % sprayFire.Count + sprayFire.Count) % sprayFire.Count)]; float age = Sec(now - at) / (f.life * life); if (age >= 1f || n++ > 60) continue;
                 var p = way.At(at) + f.at + f.v * (f.life * (age - age * age / 2f)) + Vector3.up * (f.rise * age * age); var along = way.At(at) - way.At(at - 12);
-                flames.One(p, along * (30f * (1f - age)) + Vector3.up * .8f, size * f.size * (1f - .35f * age), age, f.seed, 1.5f, .95f, Time.time, PuffLook.Flame);
+                flames.One(p, along * (30f * (1f - age)) + Vector3.up * .8f, size * f.size * (1f - .35f * age), age, f.seed, 1.5f, .95f, Time.time, look);
             }
         }
 
@@ -149,22 +149,50 @@ namespace GSG.Kombat
             if (Cue(s, 0, t)) { Sfx.Play("burst"); Sfx.Play("fire", .9f, .8f); Shake(.35f); } Flash(t, s.from, FireLight, 3f * more, .2f); Shock(t, s.from.x, 2f * more, FireInk, .36f); Splinters(s.seed + 2, t, s.from, FireLight, 44, 3.6f, 1.2f, .6f, .026f); return t < 1f;
         }
 
+        /// <summary>Flammenhaken: fire bursts out of the ground, the kicking heel draws a wheel of flames up and over.</summary>
         bool DrawFireWheel(Special s, double now)
         {
-            float t = Sec(now - s.at), more = s.boost ? 1.25f : 1f; var v = views[s.by]; bool on = sim.players[s.by].act == "fHaken"; if (on) { s.body.Add(now, v.root.position); var j = JointsOf(v); Vector3 l = j.Palm(0), r = j.Palm(1); s.limb.Add(now, l.y > r.y ? l : r); s.end = now; }
-            s.fire ??= Puffs.Column(0f, Vector3.zero, 46, 4.6f, .28f, s.seed, .22f); flames.Draw(s.fire, t - .08f, PuffLook.Flame.Pushed(-.3f), Matrix4x4.Translate(new Vector3(s.from.x, .05f, 0f)));
+            float t = Sec(now - s.at), more = s.boost ? 1.25f : 1f; var v = views[s.by]; bool on = sim.players[s.by].act == "fHaken"; if (on) { s.body.Add(now, v.root.position); var j = JointsOf(v); s.limb.Add(now, j.foot[1] ? j.foot[1].position : j.Palm(1)); s.end = now; }
+            s.fire ??= Puffs.Column(0f, Vector3.zero, 34, 5.4f, .26f, s.seed, .10f); flames.Draw(s.fire, t - .08f, PuffLook.Flame.Pushed(-.5f), Matrix4x4.TRS(new Vector3(s.from.x, .05f, 0f), Quaternion.identity, Vector3.one * .72f));
             if (Cue(s, 0, t - .08f)) Sfx.Play("fire", .9f, .7f); if (double.IsNaN(s.end)) return t < .3f;
-            Shed(s.limb, now, s.at + 70, System.Math.Min(s.end, s.at + 470), .30f * more, 6f, 1.3f); Shed(s.body, now, s.at + 100, System.Math.Min(s.end, s.at + 430), .26f * more, 10f, 1.1f); Shock(t - .1f, s.from.x, 1.2f, FireInk); return t < 1.2f;
+            // The wheel is thin and lies behind her, so the somersault stays readable; the body trails fire only once the kick is over.
+            Shed(s.limb, now, s.at + 60, System.Math.Min(s.end, s.at + 430), .17f * more, 4f, 1.4f, .35f); Shed(s.body, now, s.at + 380, System.Math.Min(s.end, s.at + 560), .13f * more, 10f, .7f, .35f);
+            if (on && t > .05f && t < .45f && !s.limb.Empty) brush.Spot(s.limb.At(now), .95f * more, .95f * more, FireLight, .7f, EffectBrush.Form.Light);
+            Shock(t - .1f, s.from.x, 1.2f, FireInk); return t < 1.2f;
         }
 
+        /// <summary>Sternschnuppe: rolled up a ball of fire with a long tail, then a star that opens behind the body and strikes the ground.</summary>
         bool DrawFireDive(Special s, double now)
         {
-            float t = Sec(now - s.at), more = s.boost ? 1.25f : 1f; var v = views[s.by]; var b = sim.players[s.by]; if (b.act == "fDive" && !b.ground) { s.body.Add(now, v.root.position + new Vector3(b.face * .16f, -.35f, 0f)); s.end = now; brush.Spot(v.root.position, 1.9f, 1.9f, FireInk, .4f, EffectBrush.Form.Light); }
+            float t = Sec(now - s.at), more = s.boost ? 1.25f : 1f; var v = views[s.by]; var b = sim.players[s.by]; if (b.act == "fDive" && !b.ground) { var j = JointsOf(v); var middle = j.hips ? j.hips.position : v.root.position; s.body.Add(now, middle); s.end = now; brush.Spot(middle, 1.9f, 1.9f, FireInk, .4f, EffectBrush.Form.Light); Star(s, t, now, middle, j, more); }
             if (double.IsNaN(s.end)) return t < .3f;
-            Shed(s.body, now, s.at + 30, s.end, .40f * more, 6f, 1.4f); if (double.IsNaN(s.gone) && now > s.end + 1 && v.root.position.y < Half + .5f) { s.gone = now; s.to = new Vector3(s.body.At(now).x, .06f, 0f); }
+            Shed(s.body, now, s.at + 30, s.end, .40f * more, 6f, 1.4f, .45f); if (double.IsNaN(s.gone) && now > s.end + 1 && v.root.position.y < Half + .5f) { s.gone = now; s.to = new Vector3(s.body.At(now).x, .06f, 0f); }
             if (double.IsNaN(s.gone)) return now < s.end + 600;
-            float land = Sec(now - s.gone); if (Cue(s, 0, land)) { Sfx.Play("burst", .9f, .95f); Shake(.4f); } s.fire ??= All(Puffs.Ring(0f, Vector3.zero, 44, 3.6f, .20f, .5f, s.seed, .2f, .5f), Puffs.Column(0f, Vector3.zero, 26, 3.6f, .4f, s.seed + 1, .08f)); flames.Draw(s.fire, land, PuffLook.Flame, Matrix4x4.TRS(s.to, Quaternion.identity, Vector3.one * more), default, 0f, more);
+            float land = Sec(now - s.gone); if (Cue(s, 0, land)) { Sfx.Play("burst", .9f, .95f); Shake(.4f); } s.fire ??= All(Puffs.Ring(0f, Vector3.zero, 44, 3.6f, .20f, .5f, s.seed, .2f, .5f), Puffs.Column(0f, Vector3.zero, 26, 3.6f, .4f, s.seed + 1, .08f)); flames.Draw(s.fire, land, PuffLook.Flame.Pushed(-.5f), Matrix4x4.TRS(s.to, Quaternion.identity, Vector3.one * more), default, 0f, more);
             Flash(land, s.to + Vector3.up * .3f, FireLight, 2.2f * more); Shock(land, s.to.x, 1.7f * more, FireInk); return land < 1f;
+        }
+
+        /// <summary>Five points of light behind the opened body, a flame at each hand and foot.</summary>
+        void Star(Special s, float t, double now, Vector3 middle, Joints j, float more)
+        {
+            const float opens = .06f; float open = Fx.Reduced ? t < opens ? 0f : 1f : Smooth((t - opens + .02f) / .07f); if (open <= 0f) return;
+            float turn = Fx.Reduced ? 0f : t * 2.2f * -s.face, size = 1.05f * open * more; var at = middle + new Vector3(0f, .04f, .42f);
+            for (int ray = 0; ray < 5; ray++)
+            {
+                float a = (90f + 72f * ray) * Mathf.Deg2Rad + turn; var way = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                for (int inner = 0; inner < 2; inner++)
+                {
+                    float far = size * (inner == 1 ? .66f : 1f);
+                    for (int k = 0; k < 4; k++) { float u = k / 3f; brush.way[k] = at + way * (far * u) + Vector3.back * (.02f * inner); brush.wide[k] = far * .30f * (1f - u) + .004f; brush.cover[k] = 1f - .4f * u; }
+                    brush.Ribbon(4, inner == 1 ? FireLight : FireInk, inner == 1 ? .85f : .7f, .5f);
+                }
+            }
+            var back = s.body.At(now - 14) - s.body.At(now);
+            for (int limb = 0; limb < 4; limb++)
+            {
+                Vector3 tip = limb < 2 ? j.Palm(limb) : j.foot[limb - 2] ? j.foot[limb - 2].position : middle;
+                for (int k = 0; k < 5; k++) flames.One(tip + back * (.45f * k), back * 40f, (limb == 2 ? .19f : .14f) * more * (1f - .13f * k), .1f + .16f * k, Rnd(s.seed, limb * 7 + k, 6), 1.8f, 1.05f, Time.time, PuffLook.Flame);
+            }
         }
 
         /// <summary>Meteorschlag: she turns over in the air as a ball of fire and strikes a glowing crater; small meteors follow.</summary>

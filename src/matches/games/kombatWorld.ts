@@ -220,7 +220,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
       if (a.fire) {
         const gripped = throwing && Boolean(pose.step); if (gripped && !a.gripping) a.grips++; a.gripping = gripped;
         const t = pose.phase * (CLIPS.get(pose.clip)?.ms ?? 0) / 1000, name = staged ? `ulti:${me.actAt}` : gripped ? `griff:${a.grips}` : pose.step ? action : pose.clip, ids = pose.clip === "fireLeap" ? ["fireLeap:out", "fireLeap:in"] as FireClip[] : isFireClip(pose.clip) && a.clip === pose.clip ? [pose.clip] : [];
-        if (p.scene) a.fire.clear(); else a.fire.update(ids.map(id => ({ id, key: name, t })), { x: px, y: py, yaw: a.yaw }, dt, lights, a.yaw > 0 ? -1 : 1);
+        if (p.scene) a.fire.clear(); else a.fire.update(ids.map(id => ({ id, key: name, t })), { x: px, y: py, yaw: a.yaw, stands: me.ground && !me.stun }, dt, lights, a.yaw > 0 ? -1 : 1);
         // Measuring a clip on the way poses her differently.
         if (a.clip !== pose.clip) { show(a, pose.clip, pose.phase); group.updateMatrixWorld(true); }
       }

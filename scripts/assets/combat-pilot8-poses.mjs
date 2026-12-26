@@ -1,16 +1,17 @@
 /**
  * Combat animation pilot, stage 8 (docs/minigames/kampfanimationen-pilot.md): the six specials both factions of Golden
- * Kombat had from the start and still play with borrowed clips (throw, parry and hook, uppercut, cross, the slide of the
- * jumping games). Same pose space, timing and rules as the older stages: +X the figure's left, +Y up, +Z forward,
+ * Kombat had from the start and played with borrowed clips before (throw, parry and hook, uppercut, cross, the slide of
+ * the jumping games). Same pose space, timing and rules as the older stages: +X the figure's left, +Y up, +Z forward,
  * degrees, hips in metres, orthodox stance, every clip in place, times on 1/30 s frames.
  *
  * `contact` is the moment the rules act (shared/matches/goldenKombat.ts, read only): the shot leaves the hand, the shield
  * stands, the blow lands. The Kronensturz ends in the pose the game holds until the landing (CROWNFALL); the
  * Schattenschritt holds the whole way through the floor. The two moves of the Flammenteufel are The Hot Mili's own
- * (mili-fight-poses.mjs, WAITING).
+ * (mili-fight-poses.mjs).
  */
 import { AIR } from "./combat-pilot-poses.mjs";
 import { GUARD } from "./combat-pilot5-poses.mjs";
+import { GAME as BEFORE } from "./combat-pilot7-poses.mjs";
 
 const F = 1 / 30;
 const L = (swing, bend, down = 76, inward = 19, twist = 0) => ({ "UpperArmL.r": [-swing, -inward, -down], "LowerArmL.r": [twist, -bend, 0] });
@@ -147,3 +148,6 @@ export const SUPPORT = ["fightIdle", "land"];
 export const CATEGORIES = ["Goldene Garde", "Schattenklan"];
 /** Every special against a target stands on its own: shots and flight are the game's. */
 export const SEQUENCES = [];
+
+/** Everything the fight packs of the games hold: the set up to stage 7, then these. */
+export const GAME = [...BEFORE, ...STAGE8];

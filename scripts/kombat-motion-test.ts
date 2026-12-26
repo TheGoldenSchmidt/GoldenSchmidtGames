@@ -41,9 +41,15 @@ export async function checkKombatMotion() {
       if (isThrow(act as never)) continue;
       let last = -1;
       for (let t = s.start; t <= s.end; t += 10) { const p = phaseOf(s, t, false, false); assert.ok(p >= last - 1e-9 && p >= 0 && p <= 1, `${act}: läuft rückwärts bei ${t} ms`); last = p; }
+      // What hits until it lands or slides out keeps the pace of its clip and holds the last pose.
+      if (["gDive", "sPort", "fDive", "gSturz", "fHaken", "sRutsch"].includes(act)) { const { ms } = CLIPS.get(s.clip)!; for (let t = 0; t <= move.ms; t += 10) assert.ok(Math.abs(phaseOf(s, t, false, false) - Math.min(1, t / ms)) < 1e-4, `${act}: nicht in Echtzeit bei ${t} ms`); }
       if (s.contact >= 0) assert.ok(Math.abs(phaseOf(s, s.contact, false, true) - s.peak) < 1e-6, `${act}: Schlag ausgeführt beim Kontakt`);
     }
   }
+
+  // Every special has a movement of its own.
+  for (const [act, clip] of Object.entries({ gTaler: "goldCoin", gSchild: "goldShield", gKonter: "goldCounter", gSturz: "goldCrown", sKlinge: "shadowBlade", sSchritt: "shadowStep", sRutsch: "shadowSlide", fHaken: "fireHook", fDive: "fireStar" })) assert.deepEqual(MOTIONS[act as keyof typeof MOTIONS]!.map(s => s.clip), [clip], act);
+  const shield = MOTIONS.gSchild![0]; assert.ok(phaseOf(shield, GK.parry[1], false, false) < .75, "Goldschild: steht, solange er fängt");
 
   // The ultis: cuts in order, each blow of the attacker at its peak on a beat, the opponent answers it, and both end where the rules go on.
   assert.deepEqual([...ULTI_ACTS].sort(), Object.keys(MOVES).filter(a => isUlti(a as never)).sort(), "Jede Ulti ist inszeniert");
@@ -115,7 +121,7 @@ export async function checkKombatMotion() {
     }
     assert.ok(s.done, `Partie ${i} endet`);
   }
-  for (const id of ["throwPush", "thrownPush", "fireBall", "fireLeap", "gasThrow", "gassed", "knockdown", "getUp", "cheer"]) assert.ok(seen.has(id), `In allen Partien nie zu sehen: ${id}`);
+  for (const id of ["throwPush", "thrownPush", "fireBall", "fireLeap", "gasThrow", "goldCoin", "gassed", "knockdown", "getUp", "cheer"]) assert.ok(seen.has(id), `In allen Partien nie zu sehen: ${id}`);
   assert.ok(hidden > 0, "Teleport verschwindet kurz"); assert.ok(ultis > 0, "In allen Partien keine Ulti");
   console.log(`Golden Kombat im Web: ${Object.keys(MOTIONS).length} Aktionen mit Clip und Kontakt im Trefferfenster, ${ULTI_ACTS.length} inszenierte Ultis, ${used.size} Clips in allen Paketen, ${seen.size} davon in sechs Partien gespielt.`);
 }

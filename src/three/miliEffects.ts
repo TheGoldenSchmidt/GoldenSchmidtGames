@@ -273,11 +273,11 @@ export const MILI_EFFECTS = Object.keys(MAKE);
 
 /** One attack of hers inside a scene: its clip begins `start` seconds into the timeline at its own time `from`. */
 export interface MiliStep { id: string; scene: MiliScene; start?: number; from?: number }
-/** `sample` poses the figures at a timeline position (s) and updates their world matrices. */
-export function createMiliEffects(parent: T.Object3D, steps: readonly MiliStep[], figure: T.Object3D, foe: T.Object3D | undefined, sample: (t: number) => void, calm: boolean): Effect {
+/** `sample` poses the figures at a timeline position (s) and updates their world matrices; `more`: effects from other files. */
+export function createMiliEffects(parent: T.Object3D, steps: readonly MiliStep[], figure: T.Object3D, foe: T.Object3D | undefined, sample: (t: number) => void, calm: boolean, more: Readonly<Record<string, Make>> = {}): Effect {
   const own = owner(), object = new T.Group(); object.name = `Effekt ${steps.map(s => s.id).join(" ")}`; parent.add(object);
   const all = steps.flatMap(({ id, scene, start = 0, from = 0 }) => {
-    const shift = start - from, stage: Stage = { own, object, scene, figure, foe, calm, sample: t => sample(t + shift) }, make = MAKE[id] ?? SHARED_FIRE[id];
+    const shift = start - from, stage: Stage = { own, object, scene, figure, foe, calm, sample: t => sample(t + shift) }, make = MAKE[id] ?? SHARED_FIRE[id] ?? more[id];
     return make ? make(stage, read(stage, scene.clip), scene).map(part => (t: number) => part(t - shift)) : [];
   });
   return { object, update(t) { for (const part of all) part(t); }, dispose() { object.removeFromParent(); own.dispose(); } };
@@ -285,4 +285,4 @@ export function createMiliEffects(parent: T.Object3D, steps: readonly MiliStep[]
 /** Colours of the burning kiss, for fireKiss.ts. */
 export const KISS_LOOK = { ...FLAME, ramp: KISS };
 export { EMBER, HOT, burst, course, ease, follow, glow, read, ring, spotOf, trail };
-export type { Read };
+export type { Make, Read };

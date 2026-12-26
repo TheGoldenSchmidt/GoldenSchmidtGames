@@ -437,7 +437,7 @@ namespace GSG.EditorTools
             var motions = catalog.Bind(CombatClips.All);
             var baseClips = file == "fight_anims" ? Clips() : clips;
             // Fire moves of the Flammenteufel and what they do to the other one: only in the fight pack of the own figures.
-            var fire = new[] { "gasThrow", "fireBall", "fireLeap", "kissStrike", "gassed", "kissVictim" };
+            var fire = new[] { "gasThrow", "fireBall", "fireLeap", "fireHook", "fireStar", "kissStrike", "gassed", "kissVictim" };
             bool burns = file != "fight_anims";
             foreach (var m in catalog.items.Where(m => burns || !fire.Contains(m.clip)).GroupBy(m => m.clip).Select(group => group.First()))
                 Bind(m.State, m.clip, m.frames * 1000f / 30f, m.clip is "climb" or "slideStart" ? baseClips : clips);
