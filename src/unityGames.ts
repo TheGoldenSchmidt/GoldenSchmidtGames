@@ -6,6 +6,7 @@
  * "Lokal spielen → Rennspiele"; all others are test entries for developers and admins.
  */
 import { characterId } from "../shared/characters";
+import { energySaving } from "./lib/energy";
 import { loadFightControls, legacyKombat } from "./matches/fightControls";
 
 export const UNITY_BUILD = "/unity/spiele/index.html";
@@ -56,6 +57,7 @@ export function unityGameUrl(id: string, chosen: string | undefined, reducedMoti
   const query = new URLSearchParams({ spiel: id });
   if (chosen) query.set("figur", unityFigure(chosen));
   if (reducedMotion) query.set("ruhig", "1");
+  if (energySaving()) query.set("sparen", "1");
   if (developer && (id === "kart" || id === "trickytracks")) query.set("fahrer", "wahl");
   if (id === "schulterkampf" || id === "goldenkombat") {
     if (id === "goldenkombat" && legacyKombat()) query.set("layout", "legacy");

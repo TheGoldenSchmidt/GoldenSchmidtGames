@@ -48,7 +48,7 @@ export class Debris {
   private dummy = new T.Object3D();
   constructor(parent: T.Object3D, private max: number, material: T.Material) {
     this.mesh = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), material, max);
-    this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = true; parent.add(this.mesh);
+    this.mesh.count = 0; this.mesh.visible = false; this.mesh.frustumCulled = false; this.mesh.castShadow = true; parent.add(this.mesh);
   }
   burst(x: number, y: number, z: number, time: number, o: { count?: number; speed?: number; up?: number; size?: number; life?: number; color?: number } = {}) {
     const count = o.count ?? 6, color = new T.Color(o.color ?? 0xffffff);
@@ -67,7 +67,7 @@ export class Debris {
       this.dummy.scale.setScalar(p.size * (1 - age * 1000 / p.life * .8)); this.dummy.updateMatrix();
       this.mesh.setMatrixAt(i, this.dummy.matrix); this.mesh.setColorAt(i, p.color); i++;
     }
-    this.mesh.count = i; this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.count = i; this.mesh.visible = i > 0; this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }

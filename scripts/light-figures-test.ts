@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { CHARACTERS } from "../shared/characters";
 import { FIGURE_SPECS, LIGHT_FILES, lightModel, meshesOf, riggedFigure } from "../src/three/riggedFigure";
+import { sourceOf, FILE as SUN } from "./assets/build-unity-sonnenschmied.mjs";
 import { loadModel, nodeKit } from "./figure-kit";
 
 // Every figure of the games has a shorter triangle list that belongs to its model as it is now.
@@ -35,4 +36,11 @@ const triangles = (light: boolean) => {
   return meshesOf(figure.group).reduce((sum, mesh) => sum + (mesh.geometry.index ?? mesh.geometry.attributes.position).count / 3, 0);
 };
 assert.ok(triangles(true) * 3 < triangles(false));
+// Unity's own version of the Sonnenschmied belongs to the same model and lost neither bones nor clips.
+const sun = await readFile(new URL(`../public/models/${SUN}`, import.meta.url)), unitySun = await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Models/${SUN}`, import.meta.url));
+const json = (glb: Buffer) => JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")), [web, unity] = [json(sun), json(unitySun)];
+assert.equal(unity.asset.extras.source, sourceOf(sun), "Unity-Sonnenschmied veraltet: node scripts/assets/build-unity-sonnenschmied.mjs");
+const names = (doc: any) => doc.skins[0].joints.map((i: number) => doc.nodes[i].name), tracks = (doc: any) => doc.animations.map((a: any) => [a.name, a.channels.map((c: any) => `${doc.nodes[c.target.node].name}.${c.target.path}`)]);
+assert.deepEqual(names(unity), names(web)); assert.deepEqual(tracks(unity), tracks(web));
+assert.ok(unity.meshes.length < 12 && unity.meshes.reduce((n: number, m: any) => n + unity.accessors[m.primitives[0].indices].count / 3, 0) < 18000);
 console.log("Leichte Figuren passen zu ihren Modellen.");

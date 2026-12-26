@@ -15,6 +15,7 @@ import { createFinish, createStagedFinish, type Finish, type StagedFinish } from
 import { hitClassOf } from "./hitFeedback";
 import { CLIPS, MOTIONS, STAND_IN, gripPlace, kombatPose, newMemory, phaseOf, stopPose, type KombatMemory, type KombatPose } from "./kombatMotion";
 import { ACT_OF, bareHit, LIVE_SPECIALS, sameHit, sunk, trackSpecials, type LiveId } from "./kombatSpecials";
+import { renderScale } from "../../lib/energy";
 import { pacedFrames } from "../../pacedFrames";
 
 /**
@@ -66,7 +67,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
   host.appendChild(canvas);
   const actors = new Map<string, Actor>(), ground = new T.Plane(new T.Vector3(0, 1, 0), 50);
   renderer.clippingPlanes = [ground];
-  const frames = pacedFrames();
+  const frames = pacedFrames(), scale = renderScale();
   let ready: CharacterKit | undefined, disposed = false, last = performance.now(), w = 0, h = 0, seen = -1, compiled = false, shaders = false;
   let finish: Finish | undefined;
 
@@ -248,7 +249,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
     try {
       const f = read();
       if (w !== host.clientWidth || h !== host.clientHeight) {
-        w = host.clientWidth; h = host.clientHeight; const dpr = Math.min(2, window.devicePixelRatio || 1);
+        w = host.clientWidth; h = host.clientHeight; const dpr = scale;
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); renderer.setSize(canvas.width, canvas.height, false);
       }
       const top = parseFloat(getComputedStyle(host).getPropertyValue("--match-top")) || 0;

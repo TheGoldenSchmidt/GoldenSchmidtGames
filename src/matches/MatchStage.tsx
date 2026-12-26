@@ -12,6 +12,7 @@ import { preloadFigures } from "../figures/catalog";
 import { playSfx, prepareSfx, setSoundEnabled, soundEnabled, unlockSound, vibrate } from "./sfx";
 import { measureEnabled, MeasurePanel } from "./MeasurePanel";
 import { hasUnityMatch, isUnityHost, unityStage } from "../unityMatch";
+import { useLiveClock } from "../lib/steadyClock";
 import { webglAvailable } from "../lib/webgl";
 import { pacedFrames } from "../pacedFrames";
 
@@ -179,11 +180,11 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   const hostWithoutUnity = isUnityHost(match, id) && !unity && game.phase === "mini-play";
   useEffect(() => { if (hostWithoutUnity) reportRef.current?.({ seq: (match.game as { seq?: number }).seq! + 1, fail: true }); }, [hostWithoutUnity]);
   const unityUiRef = useRef(false); unityUiRef.current = unity && unityUi;
-  const clock = useRef({ startAt, now }); clock.current = { startAt, now };
+  const live = useLiveClock(now, Boolean(game.pausedAt)), startsAt = useRef(startAt); startsAt.current = startAt;
   const soundRef = useRef(sound); soundRef.current = sound;
   const loadWorld = unity
     ? () => import("./unityWorld").then(m => (host: HTMLElement, read: Parameters<typeof m.createUnityWorld>[2], onError: () => void) => m.createUnityWorld(look!.view, host, read, onError, {
-      io, startIn: () => clock.current.startAt - clock.current.now, sound: () => soundRef.current, onControls: setUnityUi, report: r => reportRef.current?.(r)
+      io, startIn: () => startsAt.current - live(), sound: () => soundRef.current, onControls: setUnityUi, report: r => reportRef.current?.(r)
     }))
     : client.world;
   // 2.5D/3D world: loaded on demand; without WebGL or on any error the canvas takes over.

@@ -99,7 +99,7 @@ export function createLavaWorld(host: HTMLElement, read: () => MatchWorldFrame, 
     const { fig, top } = fittedFigure(kit, world, style, selected, .38, 1.15);
     // Heading first, then the forward tilt of a dive about the figure's own side axis.
     fig.group.rotation.order = "YXZ";
-    const marker = id === viewer ? kit.cone(fig.group, COLOR.own, 0, top + .5, 0, .2, .38) : undefined;
+    const marker = id === viewer ? kit.sign(kit.cone(fig.group, COLOR.own, 0, top + .5, 0, .2, .38)) : undefined;
     if (marker) marker.rotation.x = Math.PI;
     const ring = id === viewer ? kit.mesh(world, new T.TorusGeometry(.42, .045, 6, 32), COLOR.own, 0, .02, 0) : undefined;
     if (ring) { ring.rotation.x = Math.PI / 2; ring.castShadow = false; }

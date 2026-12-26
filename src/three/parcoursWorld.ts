@@ -1,6 +1,7 @@
 import { PRACTICE_STATIONS } from "../../shared/matches/proberaumCourse";
 import { PRACTICE_LOOPS, PRACTICE_SHOTS } from "../matches/practiceAnimations";
 import * as T from "three";
+import { batchScenery } from "./staticBatch";
 import { blinkOpen, blinkWarn, boxAt, course, gooAt, routeAt, routeFace, routeStretch, sweeperAngle, windState, type Box, type Look } from "../../shared/matches/parcoursCourses";
 import { turnPoint } from "../../shared/matches/parcoursFrame";
 import { PC, shownRacer, type ParcoursGame } from "../../shared/matches/parcours";
@@ -30,8 +31,8 @@ const LOOK_COLOR: Record<Look, number> = { floor: COLOR.floor, wall: COLOR.wall,
 interface RacerView { fig: RiggedFigure; ring: T.Mesh; loop: string; air: boolean; pose: string; marker?: T.Mesh }
 
 export function createParcoursWorld(host: HTMLElement, read: () => MatchWorldFrame, onError: () => void, chars: CharacterKit): MatchWorld {
-  const kit = new SceneKit(host, onError), world = new T.Group();
-  kit.scene.add(world);
+  const kit = new SceneKit(host, onError), world = new T.Group(), scenery = new T.Group();
+  kit.scene.add(world); world.add(scenery);
   kit.scene.background = new T.Color(COLOR.sky); kit.scene.fog = new T.Fog(COLOR.fog, 22, 60);
   kit.camera.fov = 58; kit.camera.near = .1; kit.camera.far = 120; kit.camera.updateProjectionMatrix();
   const first = read(), g0 = first.cur.game as ParcoursGame, c = course(g0.course);
@@ -44,7 +45,7 @@ export function createParcoursWorld(host: HTMLElement, read: () => MatchWorldFra
       const sign=document.createElement("canvas");sign.width=512;sign.height=128;const ctx=sign.getContext("2d")!;
       ctx.fillStyle="#211c53";ctx.fillRect(0,0,512,128);ctx.fillStyle="#ffd777";ctx.font="bold 30px sans-serif";ctx.textAlign="center";ctx.fillText(station.name,256,76);
       const texture=new T.CanvasTexture(sign),sprite=new T.Sprite(new T.SpriteMaterial({map:texture}));sprite.position.copy(W(station.x+2.5,2.5,station.z+1));sprite.scale.set(2.4,.6,1);world.add(sprite);
-      kit.cylinder(world,i%2?0x57e4cb:0xffd166,station.x,.015,-station.z,1.2,.03).castShadow=false;
+      kit.cylinder(scenery,i%2?0x57e4cb:0xffd166,station.x,.015,-station.z,1.2,.03).castShadow=false;
     }
   }
 
@@ -72,15 +73,15 @@ export function createParcoursWorld(host: HTMLElement, read: () => MatchWorldFra
   const end = Math.max(...c.boxes.map(b => b.z1));
   if (!c.elimination && !c.practice) {
     const half = c.width / 2, fx = c.finishX ?? 0;
-    for (let k = 0; k < c.width; k++) kit.box(world, k % 2 ? COLOR.finish : COLOR.ink, fx - half + .5 + k, c.finishY + .02, -c.finishZ, 1, .02, .5);
-    for (const side of [-1, 1]) kit.box(world, COLOR.post, fx + side * (half + .2), c.finishY + 1.6, -c.finishZ, .3, 3.2, .3);
-    kit.box(world, COLOR.door, fx, c.finishY + 3.3, -c.finishZ, c.width + .7, .4, .4);
+    for (let k = 0; k < c.width; k++) kit.box(scenery, k % 2 ? COLOR.finish : COLOR.ink, fx - half + .5 + k, c.finishY + .02, -c.finishZ, 1, .02, .5);
+    for (const side of [-1, 1]) kit.box(scenery, COLOR.post, fx + side * (half + .2), c.finishY + 1.6, -c.finishZ, .3, 3.2, .3);
+    kit.box(scenery, COLOR.door, fx, c.finishY + 3.3, -c.finishZ, c.width + .7, .4, .4);
   }
   // Checkpoint flags along the left edge.
   // Checkpoint flags at the left of the way (winding courses: beside the checkpoint across the way).
   for (const cp of (c.practice?[]:c.checkpoints.slice(1))) {
     const st = c.route ? routeStretch(c, routeAt(c, cp.x ?? 0, cp.z).index) : undefined, [ox, oz] = st ? turnPoint(-3.3, 0, st.quarter) : [-c.width / 2, 0], px = (cp.x ?? 0) + ox, pz = cp.z + oz;
-    kit.cylinder(world, COLOR.post, px - .3, cp.y + 1, -pz, .05, 2); kit.box(world, COLOR.flag, px, cp.y + 1.8, -pz, .55, .35, .03);
+    kit.cylinder(scenery, COLOR.post, px - .3, cp.y + 1, -pz, .05, 2); kit.box(scenery, COLOR.flag, px, cp.y + 1.8, -pz, .55, .35, .03);
   }
 
   const meshFor = (b: Box) => { const m = kit.box(world, LOOK_COLOR[b.look], 0, 0, 0, b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0); m.castShadow = true; m.receiveShadow = true; return m; };
@@ -89,7 +90,7 @@ export function createParcoursWorld(host: HTMLElement, read: () => MatchWorldFra
       // Pivot at the middle of the top; the plank tilts about the course axis.
       const pivot = new T.Group(); pivot.position.copy(W((b.x0 + b.x1) / 2, b.y1, (b.z0 + b.z1) / 2)); world.add(pivot);
       const plank = kit.box(pivot, COLOR.seesaw, 0, -(b.y1 - b.y0) / 2, 0, b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0); plank.castShadow = true; plank.receiveShadow = true;
-      kit.box(world, COLOR.ink, (b.x0 + b.x1) / 2, b.y0 - 1.5, -(b.z0 + b.z1) / 2, .4, 3, .4);
+      kit.box(scenery, COLOR.ink, (b.x0 + b.x1) / 2, b.y0 - 1.5, -(b.z0 + b.z1) / 2, .4, 3, .4);
       seesaws.set(b.seesaw, pivot);
     } else if (b.door !== undefined) { const m = meshFor(b); m.material = (m.material as T.MeshStandardMaterial).clone(); m.position.copy(W((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2)); doors.set(b.door, m); }
     else if (b.tile !== undefined) { const m = meshFor(b); m.material = (m.material as T.MeshStandardMaterial).clone(); m.userData.look = b.look; m.position.copy(W((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2)); tiles.set(b.tile, m); }
@@ -102,9 +103,11 @@ export function createParcoursWorld(host: HTMLElement, read: () => MatchWorldFra
     // Low bars (jump) are pink, high bars (duck) yellow – the same code as in the 2D view.
     const bar = kit.box(pivot, sw.y1 <= .8 ? COLOR.bar : COLOR.own, 0, 0, 0, sw.length * 2, sw.y1 - sw.y0, .38); bar.castShadow = true;
     for (let k = -sw.length + .4; k < sw.length; k += .8) kit.box(pivot, COLOR.stripe, k, 0, 0, .18, sw.y1 - sw.y0 + .02, .4);
-    kit.cylinder(world, COLOR.post, sw.x, sw.y1 / 2 + .3, -sw.z, .25, sw.y1 + .6);
+    batchScenery(pivot);
+    kit.cylinder(scenery, COLOR.post, sw.x, sw.y1 / 2 + .3, -sw.z, .25, sw.y1 + .6);
     return { sw, pivot };
   });
+  batchScenery(scenery);
   // Wind: fans on the side the wind comes from (spinning up before a gust, glowing ring), arrows on the floor,
   // and streaks of air that fly through the zone in the wind's direction and speed while it blows.
   const fans = c.winds.map(w => {
@@ -116,6 +119,7 @@ export function createParcoursWorld(host: HTMLElement, read: () => MatchWorldFra
     (ring.material as T.MeshStandardMaterial) = (ring.material as T.MeshStandardMaterial).clone();
     kit.mesh(group, new T.CylinderGeometry(.22, .22, .3, 12), COLOR.post, 0, 0, 0).rotation.x = Math.PI / 2;
     for (let k = 0; k < 4; k++) { const blade = kit.box(rotor, COLOR.wind, 0, 0, 0, .22, 1.75, .05); blade.rotation.z = k * Math.PI / 4; }
+    batchScenery(rotor);
     if (along) { group.rotation.y = Math.PI / 2; }
     const arrows = Array.from({ length: 3 }, (_, k) => {
       const ax = along ? (w.x0 + w.x1) / 2 + (k - 1) * 2.4 : (k - 1) * 1.2, az = along ? (w.z0 + w.z1) / 2 + (k - 1) * 1.6 : (w.z0 + w.z1) / 2 + (k - 1) * 2;

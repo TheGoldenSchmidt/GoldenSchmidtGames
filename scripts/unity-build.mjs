@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { sourceOf } from "./assets/build-unity-sonnenschmied.mjs";
 
 const project = resolve("unity/GoldenSchmidtUnity");
 const assets = join(project, "Assets/GSG");
@@ -13,12 +14,13 @@ const version = /^m_EditorVersion: (\S+)/m.exec(read(join(project, "ProjectSetti
 const editor = process.env.UNITY_EDITOR || join(homedir(), "Unity/Hub/Editor", version, "Editor/Unity");
 const model = "TheGoldenSchmidt_Sonnenschmied_Mobile.glb";
 const glb = readFileSync(join(assets, "Models", model));
-if (!glb.equals(readFileSync(join("public/models", model)))) throw Error("Unity- und Web-GLB weichen voneinander ab.");
+if (JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")).asset.extras?.source !== sourceOf(readFileSync(join("public/models", model))))
+  throw Error("Die Unity-Fassung des Sonnenschmieds gehört zu einem anderen Stand: node scripts/assets/build-unity-sonnenschmied.mjs");
 const scenes = [...read(join(project, "ProjectSettings/EditorBuildSettings.asset"))
   .matchAll(/- enabled: 1\s+path: (.+)/g)].map(m => m[1].trim());
 if (scenes[0] !== "Assets/GSG/Scenes/Start.unity" || scenes.some(s => !existsSync(join(project, s))))
   throw Error("Startszene oder aktive Build-Szene fehlt.");
-console.log(`Unity ${version}, ${scenes.length} Szenen, identische GLB (${glb.length} Bytes).`);
+console.log(`Unity ${version}, ${scenes.length} Szenen, Sonnenschmied (${glb.length} Bytes) aus dem aktuellen Original.`);
 if (process.argv.length === 3 && process.argv[2] === "--check") process.exit(0);
 if (process.argv.length !== 2) throw Error("Aufruf: node scripts/unity-build.mjs [--check]");
 if (!existsSync(editor)) throw Error(`Unity ${version} mit WebGL benötigt. UNITY_EDITOR auf die ausführbare Datei setzen.`);

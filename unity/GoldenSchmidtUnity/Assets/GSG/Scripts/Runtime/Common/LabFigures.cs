@@ -21,7 +21,8 @@ namespace GSG
     /// one with a skeleton of its own keeps the clips of its file (legacy Animation, played by <see cref="Figure"/>)
     /// and loads its fight clips from a second file (<see cref="Spec.fight"/>). The first option of each look of the
     /// file is shown (Mili: dress, mandarin, brown hair) and <see cref="LabRig"/> adds the breast springs and the
-    /// followers from the file's extras and moves the capes. Until the file is there (or if it fails) Wikinger Max stands in.
+    /// followers from the file's extras and moves the capes. A phone draws them with about a quarter of the triangles
+    /// (<see cref="Lighter"/>), except in Golden Kombat with its two fighters up close. Until the file is there (or if it fails) Wikinger Max stands in.
     /// </summary>
     public static class LabFigures
     {
@@ -57,7 +58,16 @@ namespace GSG
 
         /// <summary>A fresh cache on every start (the editor keeps statics between play sessions, the templates not).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { entries.Clear(); shelf = null; }
+        static void Reset() { entries.Clear(); shelf = null; Game = null; }
+
+        /// <summary>Scene that is about to open; before the first one <see cref="Preload"/> would not know it.</summary>
+        public static string Game;
+
+#if UNITY_STANDALONE && !UNITY_EDITOR
+        static bool Full => true; // a PC on a TV
+#else
+        static bool Full => (Game ?? UnityEngine.SceneManagement.SceneManager.GetActiveScene().name) == GameSwitch.Scene("goldenkombat");
+#endif
 
         /// <summary>Starts loading early (the app's own figure, when a game opens).</summary>
         public static void Preload(string id) { if (Known(id)) Request(id, null); }
@@ -67,38 +77,39 @@ namespace GSG
         {
             var spec = Array.Find(Specs, s => s.id == id);
             if (spec == null) { ready?.Invoke(null); return; }
-            if (!entries.TryGetValue(id, out var entry))
+            bool full = Full; string key = full ? id + " voll" : id;
+            if (!entries.TryGetValue(key, out var entry))
             {
-                entry = entries[id] = new Entry();
-                Load(spec, entry);
+                entry = entries[key] = new Entry();
+                Load(spec, entry, full);
             }
             if (entry.done) ready?.Invoke(entry.template);
             else if (ready != null) entry.waiting.Add(ready);
         }
 
         /// <summary>The figure's file next to the build: /unity/spiele/ → /models/…; otherwise a <see cref="Local"/> file.</summary>
-        static Uri UrlOf(string file)
+        static Uri UrlOf(string file, string type = ".glb")
         {
             var page = Application.absoluteURL;
-            if (!string.IsNullOrEmpty(page) && page.StartsWith("http")) return new Uri(new Uri(page), $"../../models/{file}.glb");
-            var local = Local(file);
+            if (!string.IsNullOrEmpty(page) && page.StartsWith("http")) return new Uri(new Uri(page), $"../../models/{file}{type}");
+            var local = Local(file + type);
             return local == null ? null : new Uri(local);
         }
 
         /// <summary>In the editor the repository's public folder, on a PC the package's copy (scripts/unity-console-build.mjs).</summary>
         static string Local(string file) =>
 #if UNITY_EDITOR
-            System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, $"../../../public/models/{file}.glb"));
+            System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, $"../../../public/models/{file}"));
 #elif UNITY_STANDALONE
-            System.IO.Path.Combine(Application.streamingAssetsPath, "Console", "models", file + ".glb");
+            System.IO.Path.Combine(Application.streamingAssetsPath, "Console", "models", file);
 #else
             null;
 #endif
 
-        static async void Load(Spec spec, Entry entry)
+        static async void Load(Spec spec, Entry entry, bool full)
         {
             GameObject template = null;
-            try { template = await Build(spec); }
+            try { template = await Build(spec, full); }
             catch (Exception e) { Debug.LogWarning($"[GSG] {spec.id}: {e.Message}"); }
             entry.template = template;
             entry.done = true;
@@ -106,7 +117,7 @@ namespace GSG
             entry.waiting.Clear();
         }
 
-        static async System.Threading.Tasks.Task<GameObject> Build(Spec spec)
+        static async System.Threading.Tasks.Task<GameObject> Build(Spec spec, bool full)
         {
             var url = UrlOf(spec.file) ?? throw new Exception("keine Adresse");
             var bytes = await Bytes(url);
@@ -116,6 +127,14 @@ namespace GSG
             if (spec.fight != null)
             {
                 try { fight = await Clips(UrlOf(spec.fight)); }
+                catch (Exception e) { Debug.LogWarning($"[GSG] {spec.id}: {e.Message}"); }
+            }
+
+            // Without its shorter list the figure is drawn in full.
+            byte[] list = null;
+            if (!full)
+            {
+                try { list = await Bytes(UrlOf(spec.file, ".light.bin")); }
                 catch (Exception e) { Debug.LogWarning($"[GSG] {spec.id}: {e.Message}"); }
             }
 
@@ -129,7 +148,7 @@ namespace GSG
             shelf.gameObject.SetActive(true);
             var root = new GameObject(spec.id);
             root.transform.SetParent(shelf, false);
-            try { await Assemble(spec, url, bytes, doc, fight, root); return root; }
+            try { await Assemble(spec, url, bytes, list, doc, fight, root); return root; }
             catch { Object.Destroy(root); throw; }
             finally { shelf.gameObject.SetActive(false); }
         }
@@ -189,7 +208,7 @@ namespace GSG
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         }
 
-        static async System.Threading.Tasks.Task Assemble(Spec spec, Uri url, byte[] bytes, Doc doc, AnimationClip[] fight, GameObject root)
+        static async System.Threading.Tasks.Task Assemble(Spec spec, Uri url, byte[] bytes, byte[] list, Doc doc, AnimationClip[] fight, GameObject root)
         {
             var gltf = new GltfImport(materialGenerator: new ToonMaterials(), logger: new ConsoleLogger());
             var settings = new ImportSettings { AnimationMethod = AnimationMethod.Legacy, GenerateMipMaps = true };
@@ -209,6 +228,8 @@ namespace GSG
             animation.playAutomatically = false;
             animation.cullingType = AnimationCullingType.AlwaysAnimate;
             var nodes = root.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
+
+            if (list != null) Lighter(root.GetComponentsInChildren<SkinnedMeshRenderer>(true), list, spec.id);
 
             // The first option of each look (Mili: the dress in tangerine); colours and maps start as in the file.
             foreach (var look in doc.nodes.Where(n => n.extras?.looks != null).SelectMany(n => n.extras.looks))
@@ -262,6 +283,57 @@ namespace GSG
             int clips = animation.GetClipCount();
             if (spec.rig != null) Share(spec.rig, animation, nodes);
             Debug.Log($"[GSG] {spec.id}: geladen, Stand {low:0.000}…{high:0.000} → {Height} m, {(spec.rig == null ? $"{clips} Clips" : "Zustände von " + spec.rig)}");
+        }
+
+        /// <summary>
+        /// Exchanges the meshes for ones with the app's shorter triangle lists (scripts/assets/build-light-figures.ts: vertex
+        /// and index count of every mesh, then all indices). The browser moves the vertices of a figure on the processor, so
+        /// those no triangle needs any more go, too. Lists of another state of the model are left alone.
+        /// </summary>
+        static void Lighter(SkinnedMeshRenderer[] parts, byte[] list, string id)
+        {
+            int head = parts.Length * 8, at = head;
+            var places = new Dictionary<int, (int at, int count)>();
+            for (int i = 0; i < parts.Length && head <= list.Length; i++)
+            {
+                int vertices = BitConverter.ToInt32(list, i * 8), count = BitConverter.ToInt32(list, i * 8 + 4);
+                if (places.ContainsKey(vertices)) break;
+                places[vertices] = (at, count); at += count * 2;
+            }
+            if (at != list.Length || places.Count != parts.Length || parts.Any(r => !r.sharedMesh || !r.sharedMesh.isReadable || r.sharedMesh.blendShapeCount > 0 || !places.ContainsKey(r.sharedMesh.vertexCount)))
+            {
+                Debug.LogWarning($"[GSG] {id}: Kurzliste passt nicht zum Modell");
+                return;
+            }
+            foreach (var r in parts)
+            {
+                var full = r.sharedMesh; var (from, count) = places[full.vertexCount];
+                var place = new int[full.vertexCount]; var kept = new List<int>(); var index = new ushort[count];
+                for (int i = 0; i < count; i++)
+                {
+                    // glTFast mirrors x, so every triangle runs the other way round.
+                    int corner = i % 3 == 0 ? i : i % 3 == 1 ? i + 1 : i - 1, v = BitConverter.ToUInt16(list, from + corner * 2);
+                    if (place[v] == 0) { kept.Add(v); place[v] = kept.Count; }
+                    index[i] = (ushort)(place[v] - 1);
+                }
+                var light = new Mesh { name = full.name };
+                light.SetVertexBufferParams(kept.Count, full.GetVertexAttributes());
+                using (var data = Mesh.AcquireReadOnlyMeshData(full))
+                    for (int s = 0; s < full.vertexBufferCount; s++)
+                    {
+                        int size = full.GetVertexBufferStride(s);
+                        var source = data[0].GetVertexData<byte>(s); var bytes = new byte[kept.Count * size];
+                        for (int i = 0; i < kept.Count; i++) Unity.Collections.NativeArray<byte>.Copy(source, kept[i] * size, bytes, i * size, size);
+                        light.SetVertexBufferData(bytes, 0, 0, bytes.Length, s);
+                    }
+                light.SetIndexBufferParams(count, IndexFormat.UInt16);
+                light.SetIndexBufferData(index, 0, 0, count);
+                light.SetSubMesh(0, new SubMeshDescriptor(0, count) { vertexCount = kept.Count, bounds = full.bounds }, MeshUpdateFlags.DontRecalculateBounds);
+                light.bindposes = full.bindposes;
+                light.bounds = full.bounds;
+                r.sharedMesh = light;
+                Object.Destroy(full);
+            }
         }
 
         // ---- the file's extras (glTFast does not read them): springs, followers, looks ----

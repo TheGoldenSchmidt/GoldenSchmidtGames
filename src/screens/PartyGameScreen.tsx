@@ -12,6 +12,7 @@ import { PartyFinalStretchCall, PartyIslandFinale } from "../components/PartyFin
 import { NEUTRAL_INPUT, type ArenaInput, type ArenaState } from "../../shared/partyArena";
 import type { MatchInput, MatchState } from "../../shared/matches/types";
 import type { GuestProfile, RoomState } from "../../shared/types";
+import { useRoomClock } from "../lib/steadyClock";
 import { PartyBoard } from "../components/PartyBoard";
 import { Celebration } from "../components/PartyArt";
 import { PartyMiniIntro, PartyMiniResults } from "../components/PartyMiniViews";
@@ -50,7 +51,7 @@ function pathPreview(game:PartyGame,steps:number,destination:number) {
 export function PartyGameScreen({profile,initialRoom,onExit,onLobby,developer=false,unityBoard=false}:{profile:GuestProfile;initialRoom:RoomState;onExit:()=>void;onLobby?:()=>void;/** Test tools of games against bots, for development and admins. */developer?:boolean;unityBoard?:boolean}) {
   const [room,setRoom]=useState(initialRoom);
   const [miniReward,setMiniReward]=useState<MiniReward>();
-  const [now,setNow]=useState(Date.now()),[error,setError]=useState(""),[pending,setPending]=useState(false);
+  const [error,setError]=useState(""),[pending,setPending]=useState(false);
   const [replace,setReplace]=useState(0),[target,setTarget]=useState(""),[destination,setDestination]=useState(6),[selectedItem,setSelectedItem]=useState<number>();
   const [sound,setSound]=useState(false),[haptics,setHaptics]=useState(true),[rolling,setRolling]=useState(false),[travelling,setTravelling]=useState(false);
   const [panel,setPanel]=useState<"inventory"|"collection"|"menu"|"journal">();
@@ -58,7 +59,7 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,developer=fa
   const diceKey=game?.dice.length?`${game.round}:${game.turn}:${game.dice.join()}`:"",lastDice=useRef(diceKey);
   const turnStart=useRef({key:"",coins:0,trophies:0});
 
-  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()+offset.current),50);return()=>clearInterval(timer);},[]);
+  const now=useRoomClock(offset,[game?.mini?.startAt??0,game?.deadline??0]);
   useEffect(()=>{if(socket.tableRoute)return;try{if(["finished","aborted"].includes(room.partyGame?.phase??"")){localStorage.removeItem(PARTY_ONLINE_SAVE);return;}localStorage.setItem(PARTY_ONLINE_SAVE,JSON.stringify({code:room.code,partyToken:room.partyToken,gameId:room.config.gameId}));}catch{setError("Der Raum konnte auf diesem Gerät nicht für den Wiederbeitritt gespeichert werden.");}},[room.code,room.partyToken,room.partyGame?.phase]);
   useEffect(()=>{
     const update=(next:RoomState)=>{if(next.code!==initialRoom.code)return;if(next.partyGame?.serverTime)offset.current=next.partyGame.serverTime-Date.now();setRoom(next);};

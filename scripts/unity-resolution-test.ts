@@ -12,11 +12,11 @@ const SOURCE = "unity/GoldenSchmidtUnity/Assets/WebGLTemplates/GSG/TemplateData/
 const code = readFileSync(SOURCE, "utf8");
 assert.equal(readFileSync(SHIPPED, "utf8"), code, "Ausgelieferte boot.js entspricht der Vorlage");
 
-async function phone(options: { gpu: number; capped: (t: number) => boolean; stored?: string; hz?: number; every?: number; queue?: boolean; cpu?: (frame: number) => number }) {
+async function phone(options: { gpu: number; capped: (t: number) => boolean; stored?: string; hz?: number; every?: number; queue?: boolean; cpu?: (frame: number) => number; search?: string }) {
   let now = 0, frames: ((t: number) => void)[] = [];
   const store = new Map<string, string>(options.stored ? [["gsg-unity-resolution", options.stored]] : []);
   const element = (): any => ({ dataset: {}, style: {}, classList: { add() {}, remove() {}, contains: () => false }, addEventListener() {}, appendChild() {}, querySelector: () => element() });
-  const window: any = { devicePixelRatio: 3, WebGL2RenderingContext: class {}, location: { search: "", origin: "" }, addEventListener() {}, setTimeout: () => 0,
+  const window: any = { devicePixelRatio: 3, WebGL2RenderingContext: class {}, location: { search: options.search ?? "", origin: "" }, addEventListener() {}, setTimeout: () => 0,
     requestAnimationFrame: (f: (t: number) => void) => frames.push(f),
     localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) } };
   window.parent = window;
@@ -101,6 +101,11 @@ assert.deepEqual(fast120.seen, [1.5]); assert.ok(Math.abs(fast120.fps(5000) - 60
 const slow120 = await phone({ gpu: 9, hz: 120, capped: () => false }); slow120.run(120000);
 assert.ok(slow120.ratio() < 1.5, "120 Hz: zu langsame Grafik senkt die Auflösung");
 assert.ok(slow120.fps(5000) > 42, "120 Hz: danach wieder flüssig");
+// „Energie sparen“ der App: höchstens ×1,25 bei gewollten 30 Bildern/s; eine langsame Grafik geht trotzdem noch tiefer.
+const thrifty = await phone({ gpu: 2, every: 2, capped: () => false, search: "?spiel=sumo&sparen=1", stored: "1.5" }); thrifty.run(60000);
+assert.deepEqual(thrifty.seen, [1.25]); assert.ok(Math.abs(thrifty.fps(5000) - 30) < 1);
+const thriftySlow = await phone({ gpu: 32, every: 2, capped: () => false, search: "?spiel=online&sparen=1" }); thriftySlow.run(60000);
+assert.equal(thriftySlow.ratio(), 1);
 console.log("Unity-Auflösung erfolgreich: höchstens ×1,5, passende Stufe bei langsamer Grafik, ×1,5 im Stromsparmodus, nur ein Versuch auf schwachen Handys, Ruckeln trotz gutem Median erkannt, auf 120 Hz nach den gezeichneten Bildern gemessen.");
 
 // Läuft hier mit: Bildtakt der Web-Ansichten und Werte der C#-Ports gegen shared/.

@@ -1,44 +1,46 @@
 import {CHALLENGE_IDS} from "../../shared/arenaChallenges";
 import {challengeWorld} from "./challengeWorld";
 import * as T from "three";
+import { batchScenery } from "./staticBatch";
 import { advanceArena, bridgeCenter, clamp, DASH_BLOCKS, HURDLES, TILT_HOLES, type ArenaInput, type ArenaState } from "../../shared/partyArena";
 import { character, PLAYER_COLORS, SceneKit, type Character } from "./sceneKit";
 import { pacedFrames } from "../pacedFrames";
 
 export interface ArenaFrame {arena:ArenaState;viewer:string;elapsed:number;input:ArenaInput;reduce:boolean;names:Record<string,string>;paused:boolean}
 export function createArenaWorld(host:HTMLElement,read:()=>ArenaFrame,onError:()=>void) {
-  const initial=read(),id=initial.arena.id,kit=new SceneKit(host,onError),world=new T.Group();kit.scene.add(world);kit.water(world,-.8);
+  const initial=read(),id=initial.arena.id,kit=new SceneKit(host,onError),world=new T.Group(),scenery=new T.Group();kit.scene.add(world);world.add(scenery);kit.water(scenery,-.8);
   const race=["balance","hurdles","golf","duos"].includes(id);
   const actors=new Map<string,Character>(),balls=new Map<string,T.Mesh>(),pickups=new Map<number,T.Group>(),crates=new Map<number,T.Group>(),waves:T.Mesh[]=[];
   let challenge:((s:ArenaState)=>void)|undefined;
   if((CHALLENGE_IDS as readonly string[]).includes(id))challenge=challengeWorld(kit,world,initial.arena);
   else if(id==="balance"){
-    for(let z=3;z>=-23;z-=.5){const plank=kit.box(world,0xd9ab6b,bridgeCenter(z),-.12,z,2,.22,.56);plank.rotation.y=-Math.atan(Math.cos((z-2)*.35)*.595);if(Math.round(z*2)%8===0)kit.cylinder(world,0x986e47,bridgeCenter(z),-1.5,z,.18,3);}
-    kit.box(world,0xffe5a1,0,-.3,3.2,4,.5,3);kit.box(world,0xffe5a1,bridgeCenter(-22),-.3,-22.5,5,.5,3);kit.lighthouse(world,bridgeCenter(-22)+2.2,0,-23);
+    for(let z=3;z>=-23;z-=.5){const plank=kit.box(scenery,0xd9ab6b,bridgeCenter(z),-.12,z,2,.22,.56);plank.rotation.y=-Math.atan(Math.cos((z-2)*.35)*.595);if(Math.round(z*2)%8===0)kit.cylinder(scenery,0x986e47,bridgeCenter(z),-1.5,z,.18,3);}
+    kit.box(scenery,0xffe5a1,0,-.3,3.2,4,.5,3);kit.box(scenery,0xffe5a1,bridgeCenter(-22),-.3,-22.5,5,.5,3);kit.lighthouse(scenery,bridgeCenter(-22)+2.2,0,-23);
   }else if(id==="hurdles"){
-    kit.box(world,0xf5d695,0,-.35,-10,12,.7,29);
-    for(let z=3;z>-23;z-=2)for(const x of [-6,6])kit.box(world,0xfdf7d9,x,-.1,z,.17,.3,1);
+    kit.box(scenery,0xf5d695,0,-.35,-10,12,.7,29);
+    for(let z=3;z>-23;z-=2)for(const x of [-6,6])kit.box(scenery,0xfdf7d9,x,-.1,z,.17,.3,1);
     for(const [i,z] of HURDLES.entries()){
-      kit.box(world,i%2?0xec7f5a:0x47a6b4,0,.53,z,10.8,1.06,.24);
-      for(const x of [-5.5,5.5]){kit.box(world,0xf8f0ce,x,.7,z,.25,1.4,.35);const flag=kit.badge(world,String(i+1),"#10485b",.65);flag.position.set(x,1.8,z);}
+      kit.box(scenery,i%2?0xec7f5a:0x47a6b4,0,.53,z,10.8,1.06,.24);
+      for(const x of [-5.5,5.5]){kit.box(scenery,0xf8f0ce,x,.7,z,.25,1.4,.35);const flag=kit.badge(scenery,String(i+1),"#10485b",.65);flag.position.set(x,1.8,z);}
     }
-    kit.lighthouse(world,3.5,0,-24);kit.box(world,0x69be71,0,-.1,-22,12,.2,1);
+    kit.lighthouse(scenery,3.5,0,-24);kit.box(scenery,0x69be71,0,-.1,-22,12,.2,1);
   }else if(id==="tilt"){
     const shape=new T.Shape();shape.moveTo(-7,-5.4);shape.lineTo(7,-5.4);shape.lineTo(7,5.4);shape.lineTo(-7,5.4);shape.closePath();
-    for(const hole of TILT_HOLES){const path=new T.Path();path.absarc(hole.x,-hole.z,hole.r,0,Math.PI*2,true);shape.holes.push(path);const rim=kit.mesh(world,new T.TorusGeometry(hole.r+.07,.07,8,32),0xf5c967,hole.x,.01,hole.z);rim.rotation.x=Math.PI/2;}
-    const deck=kit.mesh(world,new T.ExtrudeGeometry(shape,{depth:.45,bevelEnabled:false}),0xa1d585,0,-.45,0);deck.rotation.x=-Math.PI/2;
-    for(const [x,z] of [[-7.2,0],[7.2,0]] as const)kit.box(world,0xf9dfab,x,-.05,z,.25,.5,11);
+    for(const hole of TILT_HOLES){const path=new T.Path();path.absarc(hole.x,-hole.z,hole.r,0,Math.PI*2,true);shape.holes.push(path);const rim=kit.mesh(scenery,new T.TorusGeometry(hole.r+.07,.07,8,32),0xf5c967,hole.x,.01,hole.z);rim.rotation.x=Math.PI/2;}
+    const deck=kit.mesh(scenery,new T.ExtrudeGeometry(shape,{depth:.45,bevelEnabled:false}),0xa1d585,0,-.45,0);deck.rotation.x=-Math.PI/2;
+    for(const [x,z] of [[-7.2,0],[7.2,0]] as const)kit.box(scenery,0xf9dfab,x,-.05,z,.25,.5,11);
   }else if(id==="shock"){
-    kit.cylinder(world,0xffdf9f,0,-.3,0,6.3,.6);kit.cylinder(world,0x82c973,0,.01,0,5.9,.05);kit.cylinder(world,0xffc956,0,.1,0,.65,.2);
+    kit.cylinder(scenery,0xffdf9f,0,-.3,0,6.3,.6);kit.cylinder(scenery,0x82c973,0,.01,0,5.9,.05);kit.cylinder(scenery,0xffc956,0,.1,0,.65,.2);
     for(let i=0;i<3;i++){const wave=kit.mesh(world,new T.TorusGeometry(1,.08,8,72),0xffefc7,0,.28,0);wave.rotation.x=Math.PI/2;waves.push(wave);}
   }else {
-    kit.box(world,id==="crates"?0xe4c98f:0x8dcc79,0,-.3,0,14.2,.6,10.8);
-    for(const x of [-7.2,7.2])kit.box(world,0xf8e3b6,x,.02,0,.3,.4,11);
-    for(const z of [-5.4,5.4])kit.box(world,0xf8e3b6,0,.02,z,14.2,.4,.3);
-    if(id==="dash")for(const b of DASH_BLOCKS){kit.box(world,0xe7a966,b.x,.5,b.z,b.w,1,b.d);kit.box(world,0xffd7a3,b.x,1.02,b.z,b.w,.08,b.d);}
+    kit.box(scenery,id==="crates"?0xe4c98f:0x8dcc79,0,-.3,0,14.2,.6,10.8);
+    for(const x of [-7.2,7.2])kit.box(scenery,0xf8e3b6,x,.02,0,.3,.4,11);
+    for(const z of [-5.4,5.4])kit.box(scenery,0xf8e3b6,0,.02,z,14.2,.4,.3);
+    if(id==="dash")for(const b of DASH_BLOCKS){kit.box(scenery,0xe7a966,b.x,.5,b.z,b.w,1,b.d);kit.box(scenery,0xffd7a3,b.x,1.02,b.z,b.w,.08,b.d);}
   }
   // A few landmarks frame the arena without obstructing the play surface.
-  if(!race){kit.palm(world,-9,-.2,-5,.85);kit.palm(world,9,-.2,-6,1.1);kit.ball(world,0xffe5a1,-9,-.65,-5,2,.5,2);kit.ball(world,0xffe5a1,9,-.65,-6,2.5,.5,2.5);}
+  if(!race){kit.palm(scenery,-9,-.2,-5,.85);kit.palm(scenery,9,-.2,-6,1.1);kit.ball(scenery,0xffe5a1,-9,-.65,-5,2,.5,2);kit.ball(scenery,0xffe5a1,9,-.65,-6,2.5,.5,2.5);}
+  batchScenery(scenery);
   for(const pickup of initial.arena.pickups){
     const group=new T.Group();group.position.set(pickup.x,pickup.y,pickup.z);world.add(group);
     if(pickup.value===3||id==="tilt")kit.mesh(group,new T.OctahedronGeometry(.32),0xffd04c,0,0,0);

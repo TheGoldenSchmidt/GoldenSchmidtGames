@@ -609,6 +609,7 @@ namespace GSG.Kombat
         void PlaceCamera()
         {
             float dist = camHeight / 2f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            ShadowReach.Fixed = (dist + 5.5f) * 1.2f; // the back wall ends the hall
             var jitter = shake > 0f && !Fx.Reduced ? new Vector3(Mathf.PerlinNoise(Time.time * 30f, 0f) - 0.5f, Mathf.PerlinNoise(0f, Time.time * 30f) - 0.5f, 0f) * shake * 0.5f : Vector3.zero;
             cam.transform.position = camPos + new Vector3(0f, dist * 0.08f, -dist) + jitter;
             cam.transform.rotation = Quaternion.LookRotation(camPos + jitter - cam.transform.position, Vector3.up);

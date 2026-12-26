@@ -26,8 +26,9 @@ namespace GSG
 
         void Start()
         {
-            AppLink.Apply();
             var id = AppLink.Param("spiel", "");
+            if (Scenes.TryGetValue(id, out var opens)) LabFigures.Game = opens;
+            AppLink.Apply();
             // Rendering of a room's match: wait for the app's setup, which names the game.
             if (id == "online") { MatchBridge.Create(); return; }
             if (Scenes.TryGetValue(id, out var scene) && Application.CanStreamedLevelBeLoaded(scene)) { SceneManager.LoadScene(scene); return; }
