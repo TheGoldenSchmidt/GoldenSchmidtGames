@@ -46,5 +46,5 @@ export const SUPPORT = ["fightIdle"];
 export const CATEGORIES = ["Schattenklan"];
 export const SEQUENCES = [];
 
-/** Everything the fight packs of the games hold: the set up to stage 6, then the Sichelmond. */
+/** The set up to stage 6, then the Sichelmond; stage 8 adds the rest. */
 export const GAME = [...BEFORE, ...STAGE7];

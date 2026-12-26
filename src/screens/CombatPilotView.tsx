@@ -42,7 +42,7 @@ const MARKERS: Record<string, string> = {
 };
 const POSES: Record<string, string> = {
   GUARD: "Kampfhaltung", SHIELD: "Deckung", AIR: "Luft (gehockt)", Schrittstellung: "Schrittstellung", DUCK: "Ducken", SHIELD_LOW: "Tiefe Deckung",
-  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", FALL: "Fallen", CROWNFALL: "Fallen, Faust oben", SCHILD: "Schildhaltung", DIZZY: "Benommen", CHARGE: "Ladepose", GRIP: "Im Griff", BACKFALL: "Rückenlage", STOMP: "Stampfhaltung", VICTORY: "Siegerpose", DIVE: "Sturzflug", KICKFALL: "Trittflug"
+  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", FALL: "Fallen", CROWNFALL: "Fallen, Faust oben", HOOKFALL: "Fallen nach dem Salto", STARFALL: "Fallen als Stern", SCHILD: "Schildhaltung", DIZZY: "Benommen", CHARGE: "Ladepose", GRIP: "Im Griff", BACKFALL: "Rückenlage", STOMP: "Stampfhaltung", VICTORY: "Siegerpose", DIVE: "Sturzflug", KICKFALL: "Trittflug"
 };
 const TABS = [["list", "Auswahl"], ["version", "Fassung"], ["figure", "Figur"], ["view", "Ansicht"], ["rate", "Bewerten"]] as const;
 type Tab = typeof TABS[number][0];
@@ -144,8 +144,8 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   const [now, before] = against ? [version, against].sort((a, b) => item.versions.indexOf(a) - item.versions.indexOf(b)) : [version];
   // The version the item opens with stands on stage with effects and an opponent: what the games play, or a new clip that waits. So do the borrowed moves beside it.
   const entry = now.entry, staged = now === item.versions[0] || Boolean(now.acts), stagedSpecial = staged ? special : undefined;
-  // The Hot Mili plays her own clips with her fire; some of them have an opponent who answers.
-  const fire = figure === MILI && item.kind === "clip" ? miliScene(item.key) : undefined, burns = isBurn(pair) || Boolean(fire?.foe && target);
+  // The Hot Mili plays her own clips with her fire; some of them have an opponent who answers. Her two specials with scenes of the rules play those.
+  const fire = figure === MILI && item.kind === "clip" && !special ? miliScene(item.key) : undefined, burns = isBurn(pair) || Boolean(fire?.foe && target);
   const rivalOf = pair || fire ? rival : other(figure);
   const needed = [...sourcesOf(now.pack, figure, Boolean(combo)), ...(before ? sourcesOf(before.pack, figure) : []),
     ...(burns ? sourcesOf(BURNT, rival) : pair ? sourcesOf(now.pack, rival) : stagedSpecial ? sourcesOf(PLAYED, rivalOf) : combo && target ? sourcesOf(now.pack, rivalOf, true) : [])];
@@ -292,7 +292,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
     navigator.clipboard?.writeText(text).then(() => setCopied("ok"), () => setCopied("failed")) ?? setCopied("failed");
   };
 
-  const lengthOf = (v: Version) => v.entry ? `${v.entry.ms} ms` : v.id === "vorher" ? "vor dem Pilot" : v.acts === "act" ? "geliehene Bewegung" : "";
+  const lengthOf = (v: Version) => v.entry ? `${v.entry.ms} ms` : v.acts === "act" ? "geliehene Bewegung" : v.id === "vorher" ? "vor dem Pilot" : "";
   const status = mode === "loading" ? "Figuren werden geladen …" : failed ? "Animationen ließen sich nicht laden. Verbindung prüfen und die Ansicht neu öffnen."
     : draft ? draft.failed ? `${nameOf(draft.id)} ließ sich nicht laden. Verbindung prüfen und erneut tippen.` : `${nameOf(draft.id)} wird geladen …`
     : !scene ? "Animationen laden …" : pair ? `${nameOf(figure)} gegen ${nameOf(rival)}` : `${nameOf(figure)}${!before && now.id !== "spiel" ? `, ${VERSION_NAMES[now.id]}` : ""}`;

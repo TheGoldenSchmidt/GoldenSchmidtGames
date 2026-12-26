@@ -1,10 +1,11 @@
 import * as T from "three";
-import type { ShotKind } from "../../shared/matches/goldenKombat";
+import { GK, MOVES, type ShotKind } from "../../shared/matches/goldenKombat";
 import { clips as SHARED } from "../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
 import { flash, type Part } from "./specialParts";
-import { CLOUD, FLAME, SMOKE, blaze, embers, puffs, type Puff } from "./fireEffects";
+import { BEHIND, CLOUD, FLAME, SMOKE, blaze, embers, puffs, type Puff } from "./fireEffects";
 import { owner, randomFrom, type Effect } from "./impactEffects";
-import { DIVE_FIRE, ballBurst, ballPuffs, burst, createMiliEffects } from "./miliEffects";
+import { BEHIND_HER, fireHook, starFall, starLanding } from "./flameSpecials";
+import { DIVE_FIRE, EMBER, ballBurst, ballPuffs, burst, course, createMiliEffects, type Make } from "./miliEffects";
 import { MILI_SCENES, type MiliScene } from "./miliScene";
 
 /**
@@ -14,21 +15,39 @@ import { MILI_SCENES, type MiliScene } from "./miliScene";
  */
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), F = 1 / 30;
 
-/** Clips with fire of their own in a match; the teleport comes in two halves for its two places. */
-export const FIRE_CLIPS = ["fightIdle", "punch", "cross", "uppercut", "kickFront", "hook", "roundhouseKick", "fireBall", "sweep", "kickHigh", "hammerFist", "shoulder", "airPunch", "jumpKick", "throwPush", "gasThrow", "sunPulse", "fireLeap:out", "fireLeap:in", "goldDive", "superPunch", "meteorHammer", "cheer"] as const;
+/** Clips with fire of their own in a match; the teleport comes in two halves for its two places, the falling star with its landing. */
+export const FIRE_CLIPS = ["fightIdle", "punch", "cross", "uppercut", "kickFront", "hook", "roundhouseKick", "fireBall", "sweep", "kickHigh", "hammerFist", "shoulder", "airPunch", "jumpKick", "throwPush", "gasThrow", "sunPulse", "fireLeap:out", "fireLeap:in", "goldDive", "fireHook", "fireStar", "fireStar:land", "superPunch", "meteorHammer", "cheer"] as const;
 export type FireClip = typeof FIRE_CLIPS[number];
 export const isFireClip = (id: string): id is FireClip => (FIRE_CLIPS as readonly string[]).includes(id);
 
+const { rise, step: [, , runs], hits: [up] } = MOVES.fHaken, { dive } = MOVES.fDive, ms = (x: number) => x / 1000;
+/** As far as anybody can fall (s); the star goes out where she lands. */
+const STAR_FALL = .4;
+/** The moments and the way of the two flames that travel with the body, from the rules. */
+const FLYING: Readonly<Partial<Record<FireClip, Partial<MiliScene>>>> = {
+  fireHook: (() => { const lift = ms(rise[0]), lands = lift + 2 * rise[1] / GK.gravity; return { cast: lift, hit: ms(up.from), end: ms(up.to), lands, way: (t: number): [number, number] => { const u = Math.min(lands, t) - lift; return [runs * Math.min(lands, t), u > 0 ? rise[1] * u - GK.gravity / 2 * u * u : 0]; } }; })(),
+  fireStar: { cast: 0, hit: ms(MOVES.fDive.hits[0].from), end: STAR_FALL, lands: STAR_FALL, way: t => [dive[0] * t, dive[1] * t - GK.gravity / 2 * t * t] },
+  "fireStar:land": { cast: 0, hit: 0, end: 0 }
+};
+/** What is still in the air when she strikes: the end of the tail, along the way she came. */
+const struck: Make = stage => {
+  const random = randomFrom(441), fall = V(0, dive[1] - GK.gravity * .2, dive[0]), wob = () => (random() - .5) * .34;
+  const tail: Puff[] = Array.from({ length: 60 }, (_, i) => { const t = -.24 * i / 60; return { t, life: .16 + .16 * random(), at: V(wob(), .5 + wob(), wob()).addScaledVector(fall, t), v: fall.clone().normalize().multiplyScalar(-1.2 - 1.8 * random()), size: .22 + .13 * random(), rise: .05, heat: .9, long: 1.9, grow: .9 }; });
+  return [puffs(stage, tail, BEHIND), ...starLanding(stage, 0, V(0, .05, 0)), blaze(stage, EMBER, (t, out) => { out.set(0, .5, 0); return course([[0, 2.1], [.5, 0]], t); })];
+};
+const MORE: Readonly<Record<string, Make>> = { fireHook, fireStar: starFall, "fireStar:land": struck };
+
 function liveScene(id: FireClip): MiliScene {
+  const flying = FLYING[id]; if (flying) return { ...MILI_SCENES[id.split(":")[0]], foe: undefined, live: true, ...flying };
   const own = MILI_SCENES[id.split(":")[0]]; if (own) return { ...own, foe: undefined, live: true };
   const c = (SHARED as { id: string; ms: number; peak?: number }[]).find(s => s.id === id)!, d = c.ms / 1000, cast = c.peak! * d;
   return { clip: d, cast, hit: cast, end: d, length: d, from: 0, to: 0, live: true };
 }
 /** From this moment of her clip (s) the fire runs in real time, no matter what she does. */
-const freeAt = (id: FireClip, s: MiliScene) => id === "fireLeap:out" ? s.gone! - F : id === "throwPush" ? s.hit : s.cast;
+const freeAt = (id: FireClip, s: MiliScene) => id === "fireLeap:out" ? s.gone! - F : id === "throwPush" ? s.hit : id === "fireHook" ? s.hit + F : id === "fireStar" ? Infinity : s.cast;
 
-export interface Place { x: number; y: number; /** Turn of the figure (rad). */ yaw: number }
-interface Fire { id: FireClip; scene: MiliScene; anchor: T.Group; effect: Effect; lights: T.PointLight[]; free: number; t: number; key?: string; running: boolean }
+export interface Place { x: number; y: number; /** Turn of the figure (rad). */ yaw: number; /** On the ground by the rules, whatever the picture between two states shows. */ stands: boolean }
+interface Fire { id: FireClip; scene: MiliScene; anchor: T.Group; behind?: T.Object3D; effect: Effect; lights: T.PointLight[]; free: number; t: number; key?: string; running: boolean }
 /** Lights leave the scene: their number would change with every blow, and every change rebuilds all shaders. */
 function takeLights(root: T.Object3D) { const lights: T.PointLight[] = []; root.traverse(o => { if ((o as T.PointLight).isPointLight) lights.push(o as T.PointLight); }); lights.forEach(l => l.removeFromParent()); return lights; }
 
@@ -44,6 +63,8 @@ export function lightPool(parent: T.Object3D, count = 2) {
 }
 export type LightPool = ReturnType<typeof lightPool>;
 
+const wayOf = (id: FireClip, scene: MiliScene) => id === "meteorHammer" || id in FLYING ? scene.way : undefined;
+
 /** `pose` puts her clip at a moment (s) while her figure stands at the origin, looking along +Z. */
 export function createMiliFire(parent: T.Object3D, figure: T.Object3D, pose: (clip: string, t: number) => void, calm: boolean) {
   const fires = new Map<FireClip, Fire>(), waiting: FireClip[] = [...FIRE_CLIPS];
@@ -51,9 +72,10 @@ export function createMiliFire(parent: T.Object3D, figure: T.Object3D, pose: (cl
     const scene = liveScene(id), clip = id.split(":")[0], anchor = new T.Group(); anchor.visible = false;
     const at = figure.position.clone(), turn = figure.rotation.clone(); figure.rotation.set(0, 0, 0);
     // Her way through the air is in the fire's tail as well; the anchor takes it off again.
-    const effect = createMiliEffects(anchor, [{ id, scene }], figure, undefined, t => { const way = id === "meteorHammer" ? scene.way?.(t) : undefined; figure.position.set(0, way?.[1] ?? 0, way?.[0] ?? 0); pose(clip, Math.min(scene.clip, Math.max(0, t))); figure.updateMatrixWorld(true); }, calm);
+    const way = wayOf(id, scene);
+    const effect = createMiliEffects(anchor, [{ id, scene }], figure, undefined, t => { const [far, up] = way?.(t) ?? [0, 0]; figure.position.set(0, up, far); pose(clip, Math.min(scene.clip, Math.max(0, t))); figure.updateMatrixWorld(true); }, calm, MORE);
     figure.position.copy(at); figure.rotation.copy(turn);
-    const fire: Fire = { id, scene, anchor, effect, lights: takeLights(anchor), free: scene.loop ? Infinity : freeAt(id, scene), t: 0, running: false };
+    const fire: Fire = { id, scene, anchor, behind: anchor.getObjectByName(BEHIND_HER), effect, lights: takeLights(anchor), free: scene.loop ? Infinity : freeAt(id, scene), t: 0, running: false };
     fires.set(id, fire); parent.add(anchor); return fire;
   }
   return {
@@ -69,6 +91,12 @@ export function createMiliFire(parent: T.Object3D, figure: T.Object3D, pose: (cl
       for (const fire of fires.values()) {
         if (!fire.running) { fire.anchor.visible = false; continue; }
         const c = current.find(x => x.id === fire.id && x.key === fire.key), { scene } = fire, loose = fire.t >= fire.free;
+        if (fire.id === "fireStar" && !c) {
+          fire.running = false; fire.anchor.visible = false;
+          // She is down: the star strikes the ground. Knocked out of the air it only goes out.
+          if (place.stands) { const land = fires.get("fireStar:land") ?? build("fireStar:land"); land.key = fire.key; land.running = true; land.t = 0; land.anchor.userData.set = false; }
+          continue;
+        }
         if (scene.loop) { if (!c) { fire.running = false; fire.anchor.visible = false; fire.key = undefined; continue; } fire.t = c.t; }
         else if (loose) fire.t += dt;
         else if (c) fire.t = Math.min(c.t, fire.free + .001);
@@ -77,10 +105,11 @@ export function createMiliFire(parent: T.Object3D, figure: T.Object3D, pose: (cl
         if (fire.id === "goldDive" && loose && !c && fire.t < DIVE_FIRE) fire.t = DIVE_FIRE;
         const follows = fire.id === "goldDive" ? Boolean(c) : !loose || !fire.anchor.userData.set;
         if (follows) {
-          const way = fire.id === "meteorHammer" ? scene.way?.(fire.t) : undefined, [f, up] = way ?? [0, 0]; fire.anchor.userData.set = true;
-          fire.anchor.position.set(place.x - Math.sin(place.yaw) * f, Math.max(0, place.y - up), -Math.cos(place.yaw) * f); fire.anchor.rotation.y = place.yaw;
+          const [f, up] = wayOf(fire.id, scene)?.(fire.t) ?? [0, 0]; fire.anchor.userData.set = true;
+          fire.anchor.position.set(place.x - Math.sin(place.yaw) * f, fire.id === "fireStar:land" ? 0 : Math.max(0, place.y - up), -Math.cos(place.yaw) * f); fire.anchor.rotation.y = place.yaw;
         }
         if (fire.t > fire.free + 2.6) { fire.running = false; fire.anchor.visible = false; continue; }
+        if (fire.behind) fire.behind.scale.x = -front;
         fire.anchor.visible = true; fire.effect.update(fire.t); fire.anchor.updateMatrixWorld(true);
         for (const l of fire.lights) lights.add(l, fire.anchor, front);
       }

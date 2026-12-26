@@ -1,4 +1,4 @@
-import { GK, MOVES, isRiser, isThrow, isUlti, isWarp, type Act, type Kombatant, type KombatGame, type Move } from "../../../shared/matches/goldenKombat";
+import { GK, MOVES, isThrow, isUlti, type Act, type Kombatant, type KombatGame, type Move } from "../../../shared/matches/goldenKombat";
 import { clips as DATA } from "../../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
 import MILI from "../../figures/combatPilotMili.json";
 import { ultiPose, type UltiAct } from "./kombatUlti";
@@ -19,53 +19,47 @@ const clipOf = (id: string) => CLIPS.get(id)!;
 /** One clip per contact; the rules own the hit windows and the recovery. */
 const STRIKES: Partial<Record<Act, readonly string[]>> = {
   gS1: ["punch"], gS2: ["cross"], gK3: ["kickFront"], gT1: ["kickFront"], gT2: ["kickHigh"], gS3: ["uppercut"], gFS: ["hammerFist"], gFS2: ["cross"], gFT: ["kickFront"], gBS: ["hook"],
-  gBT: ["roundhouseKick"], gDS: ["uppercut"], gDT: ["sweep"], gJS: ["airPunch"], gJT: ["jumpKick"], gSturz: ["uppercut"], gDive: ["goldDive"], gSuper: ["cross"], gMeteor: ["meteorHammer"],
+  gBT: ["roundhouseKick"], gDS: ["uppercut"], gDT: ["sweep"], gJS: ["airPunch"], gJT: ["jumpKick"], gSturz: ["goldCrown"], gDive: ["goldDive"], gSuper: ["cross"], gMeteor: ["meteorHammer"],
   sS1: ["punch"], sS2: ["cross"], sS3: ["bodyCheck"], sK2: ["kickFront"], sS4: ["punch"], sK5: ["roundhouseKick"], sT1: ["kickFront"], sFS: ["cross"], sFT: ["kickHigh"], sBS: ["hook"], sBT: ["kickFront"], sBT2: ["roundhouseKick"],
-  sDS: ["uppercut"], sDT: ["kickLow"], sJS: ["airPunch"], sJT: ["jumpKick"], sSchritt: ["cross"], sRutsch: ["slideStart"], sSuper: ["cross"], sPort: ["portKick"], sMond: ["shadowMoon"],
+  sDS: ["uppercut"], sDT: ["kickLow"], sJS: ["airPunch"], sJT: ["jumpKick"], sSchritt: ["shadowStep"], sRutsch: ["shadowSlide"], sSuper: ["cross"], sPort: ["portKick"], sMond: ["shadowMoon"],
   fS1: ["punch"], fS2: ["cross"], fS3: ["uppercut"], fK2: ["kickFront"], fH3: ["hook"], fR4: ["roundhouseKick"], fT1: ["kickFront"], fFS: ["shoulder"], fFS2: ["hammerFist"], fFT: ["kickHigh"], fBS: ["hook"], fBT: ["roundhouseKick"],
-  fDS: ["uppercut"], fDT: ["sweep"], fJS: ["airPunch"], fJT: ["jumpKick"], fPuls: ["sunPulse"], fSprung: ["fireLeap"], fHaken: ["uppercut"], fDive: ["goldDive"], fSuper: ["cross"], fMeteor: ["meteorHammer"]
+  fDS: ["uppercut"], fDT: ["sweep"], fJS: ["airPunch"], fJT: ["jumpKick"], fPuls: ["sunPulse"], fSprung: ["fireLeap"], fHaken: ["fireHook"], fDive: ["fireStar"], fSuper: ["cross"], fMeteor: ["meteorHammer"]
 };
-/** Shots with a clip of their own; the others throw. */
-const CASTS: Partial<Record<Act, string>> = { gBann: "goldBind", gStatue: "goldStatue", sKette: "chainHook", sFontaene: "shadowGeyser", fBall: "fireBall", fGift: "gasThrow" };
+/** Shots, each with a clip of its own. */
+const CASTS: Partial<Record<Act, string>> = { gTaler: "goldCoin", sKlinge: "shadowBlade", gBann: "goldBind", gStatue: "goldStatue", sKette: "chainHook", sFontaene: "shadowGeyser", fBall: "fireBall", fGift: "gasThrow" };
 /** What a figure without the clips of the Flammenteufel shows instead. */
-export const STAND_IN: Readonly<Record<string, string>> = { fireLeap: "cross", fireBall: "throw", gasThrow: "throw", kissStrike: "spellShoot", kissVictim: "dizzy", gassed: "knockdown" };
+export const STAND_IN: Readonly<Record<string, string>> = { fireLeap: "cross", fireHook: "uppercut", fireStar: "goldDive", fireBall: "throw", gasThrow: "throw", kissStrike: "spellShoot", kissVictim: "dizzy", gassed: "knockdown" };
 
 /** An interval of an attack, in ms since its start and phases of its clip. */
-export interface Step { clip: string; start: number; contact: number; end: number; first: number; entry: number; peak: number; last: number; /** From then on it hangs in the air. */ airAt: number; /** The clip is over, its last pose holds. */ played: number; hold?: number }
-const step = (clip: string, o: Partial<Step>): Step => ({ clip, start: 0, contact: -1, end: 0, first: 0, entry: 0, peak: 0, last: 1, airAt: Infinity, played: Infinity, ...o });
-const DIVES: readonly Act[] = ["gDive", "sPort", "fDive"], STEPS: readonly Act[] = ["gDash", "sDash", "fDash"], BACK: readonly Act[] = ["gEvade", "sEvade", "fEvade"];
+export interface Step { clip: string; start: number; contact: number; end: number; first: number; entry: number; peak: number; last: number; /** The clip is over, its last pose holds. */ played: number }
+const step = (clip: string, o: Partial<Step>): Step => ({ clip, start: 0, contact: -1, end: 0, first: 0, entry: 0, peak: 0, last: 1, played: Infinity, ...o });
+/** They hit until they land or slide out: the clip runs in real time from the start, its last pose holds. */
+const TIMED: readonly Act[] = ["gDive", "sPort", "fDive", "gSturz", "fHaken", "sRutsch"], STEPS: readonly Act[] = ["gDash", "sDash", "fDash"], BACK: readonly Act[] = ["gEvade", "sEvade", "fEvade"];
 /** Slams start in the air: a clip that jumps itself begins where its feet leave the ground (ms), the others at once. */
 const LEAPS: Readonly<Record<string, number>> = { meteorHammer: 233 };
-/** Clips that hold the whole teleport; for the others the blow starts where the fighter appears. */
-const WHOLE = "fireLeap", APPEAR = 280;
 
 function bind(act: Exclude<Act, "">): Step[] {
   const move = MOVES[act] as Move, end = move.ms, strikes = STRIKES[act], next = move.next?.from ?? 0;
   if (move.slam) { const clip = clipOf(strikes![0]), off = (LEAPS[clip.id] ?? 0) / clip.ms; return [step(clip.id, { contact: move.slam[1], end, first: off, entry: off, peak: clip.peak! })]; }
   if (move.hits && strikes) return move.hits.map((hit, i, hits) => {
-    const id = strikes[i], clip = clipOf(id), whole = id === WHOLE, from = i ? (hits[i - 1].to + hit.from) / 2 : isWarp(act) && !whole ? APPEAR : 0, to = i + 1 < hits.length ? (hit.to + hits[i + 1].from) / 2 : end;
+    const id = strikes[i], clip = clipOf(id), from = i ? (hits[i - 1].to + hit.from) / 2 : 0, to = i + 1 < hits.length ? (hit.to + hits[i + 1].from) / 2 : end;
     let contact = (hit.from + hit.to) / 2; if (next) contact = Math.min(next, contact);
-    if (id === "slideStart") return step(id, { start: from, contact, end: to, peak: 13 / 25 });
     const o: Partial<Step> = { start: from, end: to, entry: clip.linkIn ?? 0, peak: clip.peak!, last: i + 1 < hits.length ? clip.linkOut ?? 1 : 1 };
-    // The guard rises forwards: up to the high point of the uppercut, then the flight, before the feet settle.
-    if (isRiser(act)) { o.peak = 8 / 20; o.last = 10 / 20; o.airAt = hit.to; }
-    // Falls hit until they land: the clip runs in real time, its last pose holds on the way down.
-    if (DIVES.includes(act)) { contact = clip.peak! * clip.ms; o.played = clip.ms; }
+    if (TIMED.includes(act)) { contact = clip.peak! * clip.ms; o.played = clip.ms; }
     return step(id, { ...o, contact });
   });
   if (isThrow(act)) { const clip = clipOf(act === "gThrow" ? "throwOver" : "throwPush"); return [step(clip.id, { contact: GK.throwAt, end, peak: clip.peak! })]; }
   if (STEPS.includes(act)) return [step("dashStep", { end })];
   if (BACK.includes(act)) return [step("backStep", { end })];
   if (move.shot) {
-    const own = CASTS[act], contact = move.shot.at;
-    return [own ? step(own, { contact, end, peak: clipOf(own).peak! }) : step("throw", { contact, end, first: 4 / 40, entry: 4 / 40, peak: 11 / 40, last: 30 / 40 })];
+    const clip = clipOf(CASTS[act]!); return [step(clip.id, { contact: move.shot.at, end, peak: clip.peak! })];
   }
   switch (act) {
     case "land": { const c = clipOf("land"); return [step("land", { end, first: c.linkIn ?? 0, last: c.linkOut ?? 1 })]; }
     case "getup": return [step("getUp", { end })];
     case "breaker": return [step("sunPulse", { contact: 0, end, peak: clipOf("sunPulse").peak! })];
-    case "gSchild": return [step("parry", { contact: GK.parry[0], end, peak: clipOf("parry").peak!, hold: GK.parry[1] })];
-    case "gKonter": return [step("hook", { contact: 0, end, peak: clipOf("hook").peak! })];
+    case "gSchild": return [step("goldShield", { contact: GK.parry[0], end, peak: clipOf("goldShield").peak! })];
+    case "gKonter": return [step("goldCounter", { contact: 0, end, peak: clipOf("goldCounter").peak! })];
     default: return [];
   }
 }
@@ -78,8 +72,7 @@ export function phaseOf(m: Step, t: number, linked: boolean, landed: boolean) {
   const from = linked ? m.entry : m.first;
   if (m.contact < 0) return between(from, m.last, (t - m.start) / (m.end - m.start));
   if (t < m.contact) return landed ? m.peak : between(from, m.peak, (t - m.start) / (m.contact - m.start));
-  const release = m.hold ?? m.contact;
-  return between(m.peak, m.last, (t - release) / (Math.min(m.played, m.airAt, m.end) - release));
+  return between(m.peak, m.last, (t - m.contact) / (Math.min(m.played, m.end) - m.contact));
 }
 
 /** What a fighter shows: a clip at a phase (0 … 1), or running freely without one. */
@@ -147,10 +140,8 @@ export function kombatPose(me: Kombatant, foe: Kombatant | undefined, g: KombatG
   const steps = me.act && MOTIONS[me.act];
   if (steps && steps.length) {
     const hidden = (me.act === "sSchritt" && t >= 200 && t < 300) || (me.act === "sPort" && t >= 100 && t < 170) || (me.act === "fSprung" && t >= 235 && t < 275);
-    if (t < steps[0].start) return { ...pose("crouch", t / 200), hidden };
     let i = 0; while (i + 1 < steps.length && t >= steps[i].end) i++;
     const s = steps[i];
-    if (t >= s.airAt && !me.ground) return { clip: "air", phase: loop(now, "air", LOOPS.air), blend: 110 };
     return { clip: s.clip, phase: phaseOf(s, t, i > 0 || m.linked, me.hitIds.some(h => h.endsWith(`:${i}`))), step: s, hidden, blend: s.contact < 0 ? 45 : Math.min(60, Math.max(0, (s.contact - s.start) * .6)) };
   }
   if (me.guard) return { clip: me.crouch ? "blockLow" : "blockHigh", phase: loop(now, me.crouch ? "blockLow" : "blockHigh"), blend: 50 };
@@ -171,7 +162,7 @@ export function stopPose(me: Kombatant, foe: Kombatant | undefined, m: KombatMem
     let i = steps.length - 1; while (i > 0 && !me.hitIds.some(h => h.endsWith(`:${i}`))) i--;
     return { ...hold(steps[i].clip, steps[i].peak), step: steps[i] };
   }
-  if (cls === "parry") return hold("parry", clipOf("parry").peak!);
+  if (cls === "parry") return hold("goldCounter", clipOf("goldCounter").peak!);
   if (cls === "block") return hold(me.crouch ? "blockLowHit" : "blockHit", .16);
   if (me.stun === "air") { const c = m.thrown ?? (foe && isThrow(foe.act) ? thrownBy(foe.act) : undefined); return c ? hold(c.id, c.release!) : hold("airHit", STILL); }
   return hold(cls === "heavy" ? "hit" : "hitLight", STILL);

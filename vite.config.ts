@@ -47,7 +47,8 @@ export default defineConfig({
       workbox: {
         // Fonts and the rendered start screen layers are part of the offline app shell.
         globPatterns: ["**/*.{js,css,html,woff2,webp,wav,bin}", "assets/*.glb"],
-        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        // The largest file is the fight pack of the base figures (≈ 3.1 MB); Golden Kombat needs it offline.
+        maximumFileSizeToCacheInBytes: 3.5 * 1024 * 1024,
         // Unity test builds (≈14 MB each) and the larger figures (below) load only on demand and never become part of the app shell.
         globIgnores: ["unity/**", "models/lab/**"],
         // Six of the eight figures (≈ 3 MB each) stay out of the app shell: loaded when somebody plays them, then kept for offline games.
