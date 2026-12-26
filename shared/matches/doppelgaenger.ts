@@ -390,8 +390,8 @@ export const doppelgaenger: MatchModule<DoppelGame> = {
     const g = s.game, me = g.people[id];
     if (g.phase !== "play" || !me || !undetected(me)) return {};
     const f = g.figures[me.figure], t = s.time, seed = hash(`${id}:${g.round}`), ready = t >= me.readyAt && t >= me.stunUntil;
-    // Whoever struck is a person: everyone saw it. Bots remember it as long as the strike is in the public view.
-    const known = new Set(g.blows.filter(b => b.by !== me.figure && !g.figures[b.by].state).map(b => b.by));
+    // Whoever struck is a person: everyone saw it. Bots notice with a delay and remember it as long as the strike is in the public view.
+    const known = new Set(g.blows.filter(b => b.by !== me.figure && !g.figures[b.by].state && t - b.at > 700 + seed % 1300).map(b => b.by));
     if (ready) {
       const mark = targetOf(g.figures, me.figure);
       if (mark >= 0) {
@@ -401,7 +401,8 @@ export const doppelgaenger: MatchModule<DoppelGame> = {
         if (hash(`${id}:${g.round}:${mark}:${Math.floor(t / 1000)}`) % 100 < (keen ? 9 : 1)) return { command: mark };
       }
     }
-    const prey = ready && seed % 5 ? [...known].map(i => g.figures[i]).filter(o => dist(o.x, o.y, f.x, f.y) < 7).sort((a, b) => dist(a.x, a.y, f.x, f.y) - dist(b.x, b.y, f.x, f.y))[0] : undefined;
+    // Only some go after them: if everybody did, one strike would end the round in a chain.
+    const prey = ready && seed % 3 === 0 ? [...known].map(i => g.figures[i]).filter(o => dist(o.x, o.y, f.x, f.y) < 6).sort((a, b) => dist(a.x, a.y, f.x, f.y) - dist(b.x, b.y, f.x, f.y))[0] : undefined;
     // Without memory of its own: every few seconds a new goal drawn from id and time, a short stop first.
     const span = 4200 + seed % 1600, shift = t + seed % span, q = hash(`${id}:${g.round}:${Math.floor(shift / span)}`);
     let goal: { x: number; y: number };

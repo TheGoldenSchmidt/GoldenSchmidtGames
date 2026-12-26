@@ -92,7 +92,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) test(`Doppelg�
 
     // Auflösung: Namen, Punkte und erst jetzt der fremde Zwischenstand.
     const table = page.getByRole("table", { name: /Auflösung Runde 1 von 3/ });
-    await expect(table.getByRole("row", { name: /Ben enttarnt/ })).toContainText("−2");
+    await expect(table.getByRole("row", { name: /Ben.*enttarnt/ })).toContainText("−2");
     await expect(table.getByRole("row", { name: /Anna/ })).toContainText("+5");
     await expect(chip("Ben")).toHaveText(/-2|-1|\d/); await page.waitForTimeout(500);
     await page.screenshot({ path: info.outputPath("aufloesung.png") });
@@ -108,5 +108,38 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) test(`Doppelg�
     await expect(page.getByRole("heading", { name: "Euer Ergebnis", exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath("ergebnis.png") });
     expect(errors).toEqual([]);
+  } finally { session.close(); }
+});
+
+test("Doppelgänger zu sechst auf 320 × 568: Spiel und Auflösung ohne Überlauf, Verlassene stehen dabei", async ({ page }, info) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 320, height: 568 });
+  const session = await onlineSession(page, false, ["rig_max", "rig_sonnenschmied", "rig_max", "rig_sonnenschmied", "rig_max", "rig_sonnenschmied"], false, "free-minigame", { miniId: "doppelgaenger" });
+  const [anna, ben, ...others] = session.ids; let seq = 0;
+  try {
+    await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
+    for (const id of [ben, ...others]) await session.action({ type: "ready" }, id);
+    await matchStarted(page);
+    await expect(page.locator(".match-standings li")).toHaveCount(6);
+    expect(await fits(page)).toBe(true);
+    // Das Feld behält Platz: Der Zwischenstand nimmt höchstens ein gutes Fünftel der Höhe.
+    expect((await page.locator(".match-hud__info").boundingBox())!.height).toBeLessThan(130);
+    await page.screenshot({ path: info.outputPath("spiel-zu-sechst.png") });
+    for (const id of others) await session.action({ type: "finish" }, id);
+    // Ben geht auf Anna zu und enttarnt sie; danach ist nur noch eine Person unerkannt.
+    await expect.poll(async () => {
+      const [view, his] = [await viewOf(session, 0), await viewOf(session, 1)];
+      if (view.game.phase === "reveal") return true;
+      const a = own(view, anna), b = own(his, ben), hit = targetOf(his.game.figures, b.me.figure) === a.me.figure, angle = towards(b.f, a.f), p = his.players.find(q => q.id === ben)!;
+      await session.control(ben, { x: hit ? 0 : Math.cos(angle), y: hit ? 0 : Math.sin(angle), ax: 0, ay: 0, ha: false, hb: false, ca: 0, cb: 0, cn: p.usedN + (hit ? 1 : 0), n: hit ? a.me.figure : 0 }, ++seq);
+      return false;
+    }, { timeout: 60000, intervals: [60] }).toBe(true);
+    const table = page.getByRole("table", { name: /Auflösung Runde 1 von 3/ });
+    await expect(table.getByRole("row")).toHaveCount(7);
+    await expect(table.getByRole("row", { name: /Anna.*enttarnt/ })).toBeVisible();
+    await expect(table.getByRole("row", { name: /gegangen/ })).toHaveCount(4);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: info.outputPath("aufloesung-zu-sechst.png") });
+    expect(await fits(page)).toBe(true);
   } finally { session.close(); }
 });

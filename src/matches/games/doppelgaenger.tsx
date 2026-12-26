@@ -110,18 +110,26 @@ function drawCoin(ctx: CanvasRenderingContext2D, q: Square, x: number, y: number
   ctx.strokeStyle = "#d98a2b"; ctx.lineWidth = Math.max(1.2, r * .2); ctx.beginPath(); ctx.ellipse(px, py, r * .58, r * .48, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = "#fffdf0"; ctx.beginPath(); ctx.ellipse(px - r * .4, py - r * .38, r * .2, r * .13, -.6, 0, Math.PI * 2); ctx.fill();
 }
-/** Name tags of the reveal, moved apart where they would cover each other. */
-function drawTags(ctx: CanvasRenderingContext2D, tags: { x: number; y: number; name: string; color: string }[], w: number) {
+interface Box { x: number; y: number; w: number; h: number }
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+/** Name tags of the reveal: above the person, or wherever they cover neither another tag nor another person. */
+function drawTags(ctx: CanvasRenderingContext2D, tags: { body: Box; name: string; color: string }[], w: number, h: number) {
   ctx.font = "800 13px 'Trebuchet MS', sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
-  const placed: { x: number; y: number; wide: number }[] = [];
-  for (const tag of [...tags].sort((a, b) => b.y - a.y)) {
-    let name = tag.name; while (name.length > 2 && ctx.measureText(name).width > 104) name = `${name.replace(/…$/, "").slice(0, -1)}…`;
-    const wide = ctx.measureText(name).width + 26, x = clamp(tag.x - wide / 2, 4, w - wide - 4); let y = tag.y;
-    for (const p of placed) if (Math.abs(p.y - y) < 24 && x < p.x + p.wide + 2 && x + wide + 2 > p.x) y = p.y - 24;
-    placed.push({ x, y, wide });
-    ctx.fillStyle = "#1c1a2ef2"; ctx.strokeStyle = tag.color; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x, y - 11, wide, 22, 11); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = tag.color; ctx.beginPath(); ctx.arc(x + 12, y, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fff9ed"; ctx.fillText(name, x + 21, y + .5);
+  const placed: Box[] = [], tall = 22;
+  for (const { body, name: full, color } of tags) {
+    let name = full; while (name.length > 2 && ctx.measureText(name).width > 104) name = `${name.replace(/…$/, "").slice(0, -1)}…`;
+    const wide = ctx.measureText(name).width + 26, mid = body.x + (body.w - wide) / 2, up = body.y - tall - 2, down = body.y + body.h + 2, side = body.y + (body.h - tall) / 2;
+    const spots = [[mid, up], [mid, down], [body.x + body.w + 2, side], [body.x - wide - 2, side], [body.x + body.w * .6, up], [body.x + body.w * .4 - wide, up], [body.x + body.w * .6, down], [body.x + body.w * .4 - wide, down]];
+    let best: Box | undefined, least = Infinity;
+    spots.forEach(([x, y], i) => {
+      const box = { x: clamp(x, 4, w - wide - 4), y: clamp(y, 3, h - tall - 3), w: wide, h: tall };
+      const cost = i * 12 + placed.reduce((sum, o) => sum + overlap(box, o) * 6, 0) + tags.reduce((sum, o) => sum + overlap(box, o.body), 0);
+      if (cost < least) { least = cost; best = box; }
+    });
+    const { x, y } = best!; placed.push(best!);
+    ctx.fillStyle = "#1c1a2ef2"; ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x, y, wide, tall, 11); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x + 12, y + 11, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff9ed"; ctx.fillText(name, x + 21, y + 11.5);
   }
 }
 
@@ -191,7 +199,9 @@ function render(ctx: CanvasRenderingContext2D, f: MatchFrame) {
       ctx.strokeStyle = color(r.id); ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(0, 0, .75 * q.s, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
     for (const r of shown) figure(r.figure);
-    ctx.globalAlpha = p; drawTags(ctx, shown.map(r => ({ x: X(at[r.figure].x), y: Math.max(13, Y(at[r.figure].y) - (r.out ? 1.05 : 1.75) * q.s), name: f.names[r.id] ?? "?", color: color(r.id) })), f.w); ctx.globalAlpha = 1;
+    const body = (r: { figure: number; out: boolean }): Box => { const x = X(at[r.figure].x), y = Y(at[r.figure].y), half = (r.out ? 1.05 : .6) * q.s, over = (r.out ? .95 : 1.6) * q.s; return { x: x - half, y: y - over, w: half * 2, h: over + .45 * q.s }; };
+    // The table may reach into the square on short phones: tags stay above it.
+    ctx.globalAlpha = p; drawTags(ctx, shown.map(r => ({ body: body(r), name: f.names[r.id] ?? "?", color: color(r.id) })), f.w, Math.min(low, f.h - 44 - g.result.length * 23)); ctx.globalAlpha = 1;
   }
 }
 
@@ -204,8 +214,8 @@ function Reveal({ view, names }: Pick<MatchControlsProps, "view" | "names">) {
   return <table className="doppel-reveal"><caption>Auflösung Runde {g.round} von {DG.rounds}</caption>
     <thead><tr><th scope="col">Name</th><th scope="col">Münzen</th><th scope="col">Schläge</th><th scope="col">Bonus</th><th scope="col">Punkte</th></tr></thead>
     <tbody>{g.result!.map(r => <tr key={r.id} style={{ ["--player" as string]: playerColor(view.players.find(p => p.id === r.id)?.style ?? 0) }}>
-      <th scope="row"><i aria-hidden="true" /><span>{names?.[r.id] ?? "?"}</span>{(r.out || r.left) && <small>{r.out ? "enttarnt" : "gegangen"}</small>}</th>
-      <td>{r.kept}{r.kept !== r.coins && <small> von {r.coins}</small>}</td><td>{signed(r.catches * DG.catchPoints + r.misses * DG.missPoints)}</td><td>{signed(r.bonus)}</td><td><b>{signed(r.points)}</b></td>
+      <th scope="row"><i aria-hidden="true" /><span>{names?.[r.id] ?? "?"}</span></th>
+      <td>{r.kept}{r.kept !== r.coins && <small> von {r.coins}</small>}</td><td>{signed(r.catches * DG.catchPoints + r.misses * DG.missPoints)}</td><td>{r.out || r.left ? <small>{r.out ? "enttarnt" : "gegangen"}</small> : signed(r.bonus)}</td><td><b>{signed(r.points)}</b></td>
     </tr>)}</tbody></table>;
 }
 function DoppelControls({ io, view, viewer, active, names }: MatchControlsProps) {
