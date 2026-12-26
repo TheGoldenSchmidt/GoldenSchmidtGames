@@ -715,19 +715,19 @@ test("Kampf-Pilot: Galgen und Goldene Statue als neue Szenen neben denen des Spi
   const { errors, packs, button, stage, slider, tab, group, choose, figure, contacts, phase, at } = await openPilot(page);
   const ticks = page.locator(".combat-pilot__ticks li"), title = page.locator(".combat-pilot__bar strong");
   const scenes = [
-    { theme: "Garde", name: "Goldene Statue", scene: "goldPour", clips: ["pourStrike", "pourVictim"], old: ["Goldene Statue", "statueFinish"], blows: 3, stops: [[50, "guss"], [118, "schlag"], [147, "zerplatzt"], [176, "stiefel"]], marks: [/^Schlag 1/, /^Auf den Knien/, /^Gold fließt/, /^Erstarrt/, /^Hammer/] },
-    { theme: "Schatten", name: "Galgen", scene: "gallows", clips: ["gallowsStrike", "gallowsVictim"], old: ["Schattenschlund", "shadowMaw"], blows: 4, stops: [[43, "schlinge"], [122, "schlag"], [139, "bein"], [176, "zerplatzt"]], marks: [/^Galgen steht/, /^Schlinge zu/, /^Taucht wieder auf/, /^Keule/] }
+    { theme: "Garde", name: "Goldene Statue", scene: "goldPour", clips: ["pourStrike", "pourVictim"], old: ["Goldene Statue", "statueFinish"], blows: 3, first: 116, stops: [[50, "guss"], [118, "schlag"], [147, "zerplatzt"], [176, "stiefel"]], marks: [/^Schlag 1/, /^Auf den Knien/, /^Gold fließt/, /^Erstarrt/, /^Hammer/] },
+    { theme: "Schatten", name: "Galgen", scene: "gallows", clips: ["gallowsStrike", "gallowsVictim"], old: ["Schattenschlund", "shadowMaw"], blows: 4, first: 101, stops: [[43, "schlinge"], [122, "schlag"], [139, "bein"], [176, "zerplatzt"]], marks: [/^Galgen steht/, /^Schlinge zu/, /^Taucht wieder auf/, /^Keule/] }
   ] as const;
-  for (const { theme, name, scene, clips, old, blows, stops, marks } of scenes) {
+  for (const { theme, name, scene, clips, old, blows, first, stops, marks } of scenes) {
     await choose(theme, name);
-    await expect(stage).toHaveAttribute("data-figures", `rig_mc_goldie:${clips[0]} rig_malik:${clips[1]}`, { timeout: 30000 });
+    await expect(stage).toHaveAttribute("data-figures", `rig_mc_goldie:neu:${clips[0]} rig_malik:neu:${clips[1]}`, { timeout: 30000 });
     await expect(stage).toHaveAttribute("data-effect", `Fatality ${scene}`);
     await expect(contacts).toHaveCount(blows);
     for (const mark of marks) await expect(ticks.filter({ hasText: mark })).toHaveCount(1);
     await button("Pause").tap();
     for (const [frame, shot] of stops) { await at(frame); await page.screenshot({ path: info.outputPath(`pilot-${scene}-${shot}.png`) }); }
-    await at(Number(await slider.getAttribute("max"))); await at(0);
-    await expect(phase).toBeVisible();
+    await at(Number(await slider.getAttribute("max"))); await at(first);
+    await expect(phase).toHaveText("Schlag 1");
     // The version says that it waits, and the one of the games keeps its name and its scene.
     await tab("Fassung");
     await expect(group("Fassung").getByRole("button")).toHaveText([/^Neu/, /^Im Spiel/]);
@@ -751,13 +751,13 @@ test("Kampf-Pilot: Galgen und Goldene Statue als neue Szenen neben denen des Spi
   await button("Effekte").tap();
   await figure("Wikinger Max");
   await group("Gegner").getByRole("button", { name: "Krösus", exact: true }).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:gallowsStrike lab_kroesus:gallowsVictim", { timeout: 30000 });
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:neu:gallowsStrike lab_kroesus:neu:gallowsVictim", { timeout: 30000 });
   await expect(stage).toHaveAttribute("data-effect", "Fatality gallows");
   await button("Pause").tap(); await at(178);
   await page.screenshot({ path: info.outputPath("pilot-gallows-kroesus.png") });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await choose("Garde", "Goldene Statue");
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:pourStrike lab_kroesus:pourVictim");
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:neu:pourStrike lab_kroesus:neu:pourVictim");
   await expect(stage).toHaveAttribute("data-effect", "Fatality goldPour");
   expect(errors).toEqual([]);
 });
