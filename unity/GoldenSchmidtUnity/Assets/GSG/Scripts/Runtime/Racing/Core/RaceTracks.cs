@@ -26,7 +26,7 @@ namespace GSG.Racing
 
         static RaceTrack In(this RaceTrack t, string id, int theme, RaceLength size = RaceLength.Medium, int laps = 0) { t.id = id; t.theme = theme; t.size = size; if (laps > 0) t.laps = laps; return t; }
 
-        /// <summary>Tricky Tracks: from the plateau down into the canyon, through a loop and a mine to the arena.</summary>
+        /// <summary>GoldenSchmidts Tricky Tracks: from the plateau down into the canyon, through a loop and a mine to the arena.</summary>
         public static RaceTrack GoldenCanyon() => new TrackBuilder(new Vector3(0f, 74f, 0f), 0f)
             .Width(8f).Walls(true, true).Zone(Plateau).Bridge(false)
             .Straight(16f).Start(-8f)
@@ -62,7 +62,7 @@ namespace GSG.Racing
             .Build("Goldene Schlucht").In("goldene-schlucht", CanyonWorld);
 
         /// <summary>
-        /// Tricky Tracks: a roller coaster in the night sky. Two rolls, a stretch upside down on the magnetic road,
+        /// GoldenSchmidts Tricky Tracks: a roller coaster in the night sky. Two rolls, a stretch upside down on the magnetic road,
         /// a steep wall from the cockpit and the big jump in slow motion.
         /// </summary>
         public static RaceTrack NeonNight() => new TrackBuilder(new Vector3(0f, 46f, 0f), 0f)
@@ -89,7 +89,7 @@ namespace GSG.Racing
             .Build("Neonnacht").In("neonnacht", NeonWorld, RaceLength.Short);
 
         /// <summary>
-        /// Tricky Tracks: down from the frozen summit. Ice, a long ride without the engine and the crests at the
+        /// GoldenSchmidts Tricky Tracks: down from the frozen summit. Ice, a long ride without the engine and the crests at the
         /// foot of the mountain: who keeps the speed wins.
         /// </summary>
         public static RaceTrack FrostRidge() => new TrackBuilder(new Vector3(0f, 128f, 0f), 0f)
@@ -116,7 +116,7 @@ namespace GSG.Racing
             .Build("Frostgrat").In("frostgrat", FrostWorld);
 
         /// <summary>
-        /// Tricky Tracks: the long one. Two loops, a ride along the ceiling, the old mine, a stretch without the
+        /// GoldenSchmidts Tricky Tracks: the long one. Two loops, a ride along the ceiling, the old mine, a stretch without the
         /// engine and three jumps: whoever keeps the nerve for a whole minute is a titan.
         /// </summary>
         public static RaceTrack TitanRun() => new TrackBuilder(new Vector3(0f, 150f, 0f), 0f)
@@ -161,7 +161,7 @@ namespace GSG.Racing
             return ring.Build(name, out _).In(id, theme, size, laps);
         }
 
-        /// <summary>Kart Adventure: the airship yard above the clouds. Almost everything here flies.</summary>
+        /// <summary>GoldenSchmidts Kart Adventure: the airship yard above the clouds. Almost everything here flies.</summary>
         public static RaceTrack SkyYard() => Ring("Himmelswerft", "himmelswerft", SkyWorld, RaceLength.Medium, 2, new KartRing.Corner[]
         {
             new(0f, -104f, 20f, 34f), new(0f, 88f, 20f, 34f), new(-82f, 158f, 22f, 31f), new(-22f, 296f, 28f, 30f), new(176f, 258f, 40f, 34f),
@@ -169,7 +169,7 @@ namespace GSG.Racing
         },
             KartPieces.Start(), KartPieces.LuckRow(0), KartPieces.Roll(1f), KartPieces.Cannon(68f), KartPieces.Loop(-1f), KartPieces.Gold(-1f), KartPieces.Drums(12f), KartPieces.Glider(86f), KartPieces.Gold(1f), KartPieces.Open(-1f), KartPieces.Link());
 
-        /// <summary>Kart Adventure: the gold diggers' pit. Belts, barrels and hammers never stop working.</summary>
+        /// <summary>GoldenSchmidts Kart Adventure: the gold diggers' pit. Belts, barrels and hammers never stop working.</summary>
         public static RaceTrack GoldMine() => Ring("Goldgräberstollen", "goldgraeberstollen", MineWorld, RaceLength.Long, 3, new KartRing.Corner[]
         {
             new(0f, -100f, 17f, 34f), new(0f, 92f, 17f, 34f), new(74f, 166f, 14f, 32f), new(206f, 128f, 10f, 33f), new(202f, -20f, 6f, 32f), new(92f, -52f, 4f, 26f),
@@ -177,7 +177,7 @@ namespace GSG.Racing
         },
             KartPieces.Start(), KartPieces.Open(1f), KartPieces.Belts(1f), KartPieces.Hammers(-1f), KartPieces.LuckRow(1), KartPieces.Fork(1f), KartPieces.Barrels(2), KartPieces.Link(), KartPieces.Gold(1f), KartPieces.Jump(13f), KartPieces.Link());
 
-        /// <summary>Kart Adventure: a figure of eight over the forge island.</summary>
+        /// <summary>GoldenSchmidts Kart Adventure: a figure of eight over the forge island.</summary>
         public static RaceTrack ForgeIsland()
         {
             static TrackBuilder.Node N(float x, float y, float z, byte zone, float half = 7f, float left = 3.5f, float right = 3.5f) =>

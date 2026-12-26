@@ -234,3 +234,14 @@ dialog.iw-dialog {margin:auto;}
 .room .lobby-exit__confirm p { margin:0 0 4px; font:400 .88rem/1.45 var(--iw-font-ui); }
 .room .lobby-settings .settings-fields > label:has(> small) { flex-wrap:wrap; row-gap:4px; }
 .room .lobby-settings .settings-fields > label > small { flex-basis:100%; font-size:.74rem; color:#ead7bd; }
+/* GoldenSchmidts Kart Adventure: Was die Items bewirken. */
+.room .race-items { border-top:1px solid #b4997055; color:#fff0d6; }
+.room .race-items summary { display:flex; align-items:center; justify-content:space-between; min-height:48px; cursor:pointer; list-style:none; font:500 .9rem var(--iw-font-ui); }
+.room .race-items summary::-webkit-details-marker { display:none; }
+.room .race-items summary::after { content:"+"; font-size:1.3rem; color:#ffe2ac; }
+.room .race-items[open] summary::after { content:"−"; }
+.room .race-items dl { display:grid; gap:8px; margin:0 0 10px; }
+.room .race-items dl div { display:grid; grid-template-columns:8.5rem minmax(0,1fr); gap:10px; }
+.room .race-items dt { font-weight:700; color:#ffe2ac; }
+.room .race-items dd, .room .race-items p { margin:0; font-size:.88rem; line-height:1.4; }
+.room .race-items p { padding-bottom:12px; }

@@ -14,7 +14,7 @@ test("Durak verbindet dasselbe Gerät in Lobby und Partie wieder", async ({ page
     });
     host.connect();
     await connected;
-    const room = await request<RoomState>(host, "room:create", { playerId: randomUUID(), characterId: "alpha_rick_prime" });
+    const room = await request<RoomState>(host, "room:create", { playerId: randomUUID(), characterId: "rig_max" });
     await request(host, "room:configure", { gameId: "durak", playerCount: 2 });
     const guestPresence: boolean[] = [];
     host.on("room:updated", (state: RoomState) => {
@@ -35,7 +35,7 @@ test("Durak verbindet dasselbe Gerät in Lobby und Partie wieder", async ({ page
     async function joinByCode() {
       await page.getByRole("button", { name: /Online spielen/ }).click();
       await page.getByRole("button", { name: /^Raum beitreten/ }).click();
-      await selectEntryCharacter(page, "Morty Smith");
+      await selectEntryCharacter(page, "TheGoldenSchmidt");
       await page.getByRole("textbox", { name: "Raumcode" }).fill(room.code);
       await page.getByRole("button", { name: "Raum beitreten", exact: true }).click();
     }

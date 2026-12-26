@@ -4,8 +4,11 @@ using GSG.Racing;
 
 namespace GSG.ConsoleEdition
 {
-    public enum Page { Home, Games, Track, Mode, Join, Figures, Loading, Duel, Pause, Help, Confirm, Result, Missing, Error }
+    public enum Page { Home, Games, Track, Mode, Join, Figures, Loading, Duel, Pause, Help, Confirm, Result, Missing, Error, Turn, Options, Items }
     public enum Request { None, Start, Figures, Games, Tracks, Quit }
+    /// <summary>Entries of the pause menu and lines of the options page.</summary>
+    public enum Entry { Resume, Controls, Options, Again, Tracks, Games }
+    public enum Setting { First, Second, Sound, Music, Picture, Calm, Items }
     public enum Key { None, Left, Right, Up, Down, Cross, Circle, Square, Triangle, R1, R2, Options }
 
     /// <summary>What one controller asks of its vehicle. Restart and respawn stay set until the race has used them.</summary>
@@ -14,19 +17,14 @@ namespace GSG.ConsoleEdition
     // Device ids are assigned by the Input System. No ordering or "current" controller.
     public sealed class ConsoleFlow
     {
-        public const string Max = "rig_max", Sun = "rig_sonnenschmied", Mili = "lab_mili";
-        // Names as in the app (shared/characters.ts).
-        public static readonly (string id, string name)[] Figures = {
-            (Max, "Wikinger Max"), (Sun, "TheGoldenSchmidt"), ("lab_schmidt_forge", "TheGoldenSchmidt (neu)"),
-            ("lab_max_forge", "Wikinger Max (neu)"), ("lab_kroesus", "Krösus"),
-            ("lab_goldie_forge", "MC Goldie (neu)"), (Mili, "The Hot Mili")
-        };
+        public const string Max = GameCast.Max, Sun = GameCast.Sun, Mili = GameCast.Mili;
+        public static readonly (string id, string name)[] Figures = GameCast.Figures;
         /// <summary>Figures per row on the choice page.</summary>
-        public const int Columns = 3;
+        public const int Columns = 4;
         public static readonly (string title, string hint, string target)[] Games = {
             ("Golden Kombat", "Jetzt spielbar · 1–2 Spieler", "goldenkombat"),
-            ("Kart Adventure", "Party-Kart mit Items · 1–2 Spieler", "kart"),
-            ("Tricky Tracks", "Zeitfahren mit Drift · 1 Spieler", "trickytracks"),
+            ("GoldenSchmidts Kart Adventure", "Party-Kart mit Items · 1–2 Spieler", "kart"),
+            ("GoldenSchmidts Tricky Tracks", "Zeitfahren und Versus · 1–4 Spieler", "trickytracks"),
             ("Super Schulterkampf", "Plattformkampf", null),
             ("Roll It Up", "Brettspiel für den Spieleabend", null)
         };
@@ -49,6 +47,8 @@ namespace GSG.ConsoleEdition
         public (string title, string text, (uint rgb, string name, string value)[] rows, string again) Outcome { get; private set; }
         /// <summary>A race is loaded; <see cref="raceDone"/> while its result is shown.</summary>
         bool raceOn, raceDone;
+        /// <summary>Versus on one screen: the next person has been called and has not pressed yet.</summary>
+        bool called;
         public bool Running => Match != null || raceOn;
         bool Done => raceOn ? raceDone : Match.done;
         public Page Screen { get; private set; } = Page.Home;
@@ -56,11 +56,52 @@ namespace GSG.ConsoleEdition
         public bool Two { get; private set; }
         public int Owner { get; private set; }
         public int HelpSide { get; private set; }
+        /// <summary>The seat that steers the page: P1, in a pause its owner.</summary>
+        public int Lead => Screen is Page.Pause or Page.Help or Page.Confirm || Running && Screen is Page.Options or Page.Items ? Owner : 0;
         public Request Pending { get; private set; }
         public KombatSim Match { get; private set; }
         public int BotSteps { get; private set; }
-        public bool Frozen => Running && Screen != Page.Duel && Screen != Page.Result;
+        public bool Frozen => Running && Screen is not (Page.Duel or Page.Result or Page.Turn);
         public string Error { get; private set; }
+
+        // ---- options: ConsoleStart applies and keeps the switches, and it knows the connected devices ----
+
+        public bool Sound = true, Music = true, Full = true, Calm;
+        /// <summary>Connected controllers; <see cref="Board"/>: there is a keyboard too.</summary>
+        public int[] Pads = Array.Empty<int>();
+        public bool Board = true;
+        bool Both => Two && devices[1] >= 0;
+        public Setting[] Settings => Array.FindAll((Setting[])Enum.GetValues(typeof(Setting)), s => s != Setting.Second || Both);
+        public Entry[] PauseMenu => Array.FindAll((Entry[])Enum.GetValues(typeof(Entry)), e => e != Entry.Tracks || Racing && !Cup);
+        public bool IsOn(Setting s) => s switch { Setting.Sound => Sound, Setting.Music => Music, Setting.Picture => Full, Setting.Calm => Calm, _ => false };
+        Page before;
+
+        /// <summary>
+        /// The next device for this seat: every controller, then the keyboard. If the other seat holds it, both change
+        /// places; two people on one keyboard get a half each.
+        /// </summary>
+        void Rewire(int seat, int by)
+        {
+            int count = Pads.Length + (Board ? 1 : 0), now = Array.IndexOf(Pads, devices[seat]), other = 1 - seat;
+            if (count < 2) return;
+            int next = ((now < 0 ? Pads.Length : now) + by + count) % count;
+            int device = next < Pads.Length ? Pads[next] : KeyMap.Left;
+            if (Both && devices[other] == device && next < Pads.Length) devices[other] = devices[seat];
+            devices[seat] = device;
+            if (Both && KeyMap.Is(devices[0]) && KeyMap.Is(devices[1])) { devices[0] = KeyMap.Left; devices[1] = KeyMap.Right; }
+        }
+
+        void Set(Setting s, int by)
+        {
+            switch (s)
+            {
+                case Setting.First: case Setting.Second: Rewire(s == Setting.First ? 0 : 1, by); break;
+                case Setting.Sound: Sound = !Sound; break;
+                case Setting.Music: Music = !Music; break;
+                case Setting.Picture: Full = !Full; break;
+                case Setting.Calm: Calm = !Calm; break;
+            }
+        }
         /// <summary>A Grand Prix runs: its races follow each other, single ones cannot be repeated.</summary>
         public bool Cup => Racing && Tracks.Running;
         public string Question => confirm == Request.Quit ? "Spiel beenden?" : Cup ? "Grand Prix beenden?" :
@@ -69,7 +110,7 @@ namespace GSG.ConsoleEdition
         readonly int[] disconnected = { -1, -1 };
         readonly bool[] shadow = { false, true };
         readonly CombatKit.SideTap[] steps = { new(), new() };
-        readonly int[] figures = { 0, 1 };
+        readonly int[] figures = { 0, 2 };
         readonly bool[] chosen = new bool[2];
         bool changeFigures;
         string[] rematch;
@@ -113,7 +154,7 @@ namespace GSG.ConsoleEdition
             else if (action == Request.Quit) { Pending = action; return; }
             if (action != Request.Start && Racing) Tracks.End(dice.Next());
             Match = null;
-            raceOn = raceDone = false;
+            raceOn = raceDone = called = false;
             Array.Clear(Race, 0, 2);
             Pending = action;
             Show(Page.Loading);
@@ -192,7 +233,7 @@ namespace GSG.ConsoleEdition
         /// <summary>The race scene is ready.</summary>
         public void AttachRace()
         {
-            raceOn = true; raceDone = false;
+            raceOn = true; raceDone = called = false;
             Owner = 0;
             Show(Missing < 0 ? Page.Duel : Page.Missing);
         }
@@ -203,6 +244,17 @@ namespace GSG.ConsoleEdition
             raceDone = true;
             Result();
         }
+
+        /// <summary>Versus: somebody else drives now. Any device may take the seat, so one controller can go round or everybody uses an own one.</summary>
+        public void HandOver(string title, string text, (uint, string, string)[] rows)
+        {
+            Outcome = (title, text, rows, "Los!");
+            called = true; Owner = 0;
+            Array.Clear(Race, 0, 2);
+            Show(Page.Turn);
+        }
+
+        void Resume() => Show(called ? Page.Turn : Page.Duel);
 
         public void HoldRace(int i, RacePad pad)
         {
@@ -224,8 +276,8 @@ namespace GSG.ConsoleEdition
                 if (!Tracks.Plan.Last) Tracks.Next(); else { Tracks.End(dice.Next()); Tracks.Begin(); }
                 Load(Request.Start); return;
             }
-            // Tricky Tracks restarts within the running scene; everything else is built anew.
-            if (raceOn && Target == "trickytracks") { raceDone = false; Array.Clear(Race, 0, 2); Race[0].restart = true; Show(Page.Duel); return; }
+            // GoldenSchmidts Tricky Tracks restarts within the running scene; everything else is built anew.
+            if (raceOn && Target == "trickytracks" && Tracks.Versus == 0) { raceDone = false; Array.Clear(Race, 0, 2); Race[0].restart = true; Show(Page.Duel); return; }
             if (!Racing && Match.players[0].faction != "" && Match.players[1].faction != "")
                 rematch = new[] { Match.players[0].faction, Match.players[1].faction };
             Load(Request.Start);
@@ -278,6 +330,7 @@ namespace GSG.ConsoleEdition
             if (i < 0) return;
             disconnected[i] = device;
             devices[i] = -1;
+            if (Screen == Page.Turn) return;
             if (Running) Pause(i);
             else if (Screen == Page.Loading) return;
             else if (i == 0) { devices[1] = disconnected[1] = -1; same = false; Show(Page.Home); }
@@ -306,6 +359,18 @@ namespace GSG.ConsoleEdition
             Show(Page.Confirm);
         }
 
+        /// <summary>Every device moves on the options page, so nobody is locked out by a wrong choice; the way back takes one that has a seat.</summary>
+        void Settle(int i, Key key, int delta, bool horizontal)
+        {
+            bool ok = key == Key.Cross, back = key is Key.Circle or Key.Options && i >= 0;
+            if (Screen == Page.Items) { if (ok || key is Key.Circle or Key.Options) Show(Page.Options, Array.IndexOf(Settings, Setting.Items)); return; }
+            var all = Settings;
+            Focus = (Focus + all.Length + delta) % all.Length;
+            if (back) Show(before, before == Page.Home ? 1 : Array.IndexOf(PauseMenu, Entry.Options));
+            else if (ok && all[Focus] == Setting.Items) Show(Page.Items);
+            else if (ok || horizontal) Set(all[Focus], key == Key.Left ? -1 : 1);
+        }
+
         public void Press(int device, Key key, KombatInput input = default)
         {
             if (Screen == Page.Loading || Pending != Request.None || device < 0) return;
@@ -331,7 +396,20 @@ namespace GSG.ConsoleEdition
                 }
                 return;
             }
-            if (Screen == Page.Home && devices[0] < 0 && ok) { devices[0] = device; i = 0; }
+            if (Screen == Page.Turn)
+            {
+                if (ok) { devices[0] = device; called = false; Show(Page.Duel); }
+                else if (i == 0 && (back || key == Key.Options)) Pause(0);
+                return;
+            }
+            if (Screen is Page.Options or Page.Items) { Settle(i, key, delta, horizontal); return; }
+            if (Screen == Page.Home && i < 0 && ok)
+            {
+                // The title belongs to whoever presses: another device takes the place of P1 over.
+                bool first = devices[0] < 0;
+                devices[0] = device; i = 0;
+                if (!first) return;
+            }
             if (Screen == Page.Games && devices[0] < 0 && ok) { devices[0] = device; return; }
             if (Screen == Page.Join && ok && i < 0) { devices[1] = device; ChooseFigures(); return; }
             if (i < 0) return;
@@ -361,13 +439,14 @@ namespace GSG.ConsoleEdition
                 }
                 return;
             }
-            if (i != (Screen is Page.Pause or Page.Help or Page.Confirm ? Owner : 0)) return;
+            if (i != Lead) return;
             void Move(int count) => Focus = (Focus + count + delta) % count;
             switch (Screen)
             {
                 case Page.Home:
-                    Move(2);
-                    if (back || ok && Focus == 1) { Owner = 0; Ask(Request.Quit); }
+                    Move(3);
+                    if (back || ok && Focus == 2) { Owner = 0; Ask(Request.Quit); }
+                    else if (ok && Focus == 1) { Owner = 0; before = Page.Home; Show(Page.Options); }
                     else if (ok) Show(Page.Games);
                     break;
                 case Page.Games:
@@ -376,6 +455,7 @@ namespace GSG.ConsoleEdition
                     if (back) { Show(Page.Home); break; }
                     if (!ok) break;
                     Game = Focus;
+                    if (Target == "trickytracks") { Two = false; devices[1] = -1; }
                     if (Racing) Show(Page.Track, Tracks.Index);
                     else Show(Page.Mode, Two ? 1 : 0);
                     break;
@@ -392,9 +472,14 @@ namespace GSG.ConsoleEdition
                     else if (key == Key.Triangle && Tracks.Cup) break;
                     else if (key == Key.Triangle) { Focus = Tracks.Fixed; Tracks.Select(Focus); Digit = Digits - 1; }
                     else if (back) { same = false; devices[1] = -1; Two = false; Show(Page.Games, Game); }
-                    else if (ok && Target == "trickytracks") { Two = false; Load(Request.Start); }
-                    else if (ok && same && Missing < 0) Load(Request.Start);
-                    else if (ok) Show(Page.Mode, Two ? 1 : 0);
+                    else if (ok && (same && Missing < 0 || Tracks.Cup && !Tracks.kart)) Load(Request.Start);
+                    else if (ok) Show(Page.Mode, !Tracks.kart ? Math.Max(0, Tracks.Versus - 1) : Two ? 1 : 0);
+                    break;
+                case Page.Mode when Racing && !Tracks.kart:
+                    // Alone against the clock, or a Versus for two, three or four.
+                    Move(TrickyDuel.MostPlayers);
+                    if (back) Show(Page.Track, Tracks.Index);
+                    else if (ok) { Tracks.SetVersus(Focus == 0 ? 0 : Focus + 1); Load(Request.Start); }
                     break;
                 case Page.Mode:
                     Move(2); Two = Focus == 1;
@@ -406,11 +491,13 @@ namespace GSG.ConsoleEdition
                     if (back) Show(Page.Mode, 1);
                     break;
                 case Page.Pause:
-                    bool single = Racing && !Cup;
-                    Move(single ? 5 : 4);
-                    if (back || key == Key.Options || ok && Focus == 0) Show(Page.Duel);
-                    else if (ok && Focus == 1) { HelpSide = Owner; Show(Page.Help); }
-                    else if (ok) Ask(Focus == 2 ? Cup ? Request.Tracks : Request.Start : single && Focus == 3 ? Request.Tracks : Request.Games);
+                    var menu = PauseMenu;
+                    Move(menu.Length);
+                    if (back || key == Key.Options || ok && menu[Focus] == Entry.Resume) Resume();
+                    else if (!ok) break;
+                    else if (menu[Focus] == Entry.Controls) { HelpSide = Owner; Show(Page.Help); }
+                    else if (menu[Focus] == Entry.Options) { before = Page.Pause; Show(Page.Options); }
+                    else Ask(menu[Focus] == Entry.Games ? Request.Games : menu[Focus] == Entry.Tracks || Cup ? Request.Tracks : Request.Start);
                     break;
                 case Page.Help:
                     if (horizontal) HelpSide = 1 - HelpSide;
@@ -423,11 +510,10 @@ namespace GSG.ConsoleEdition
                     else if (ok) Load(confirm);
                     break;
                 case Page.Result:
-                    Move(Racing ? 3 : 4);
-                    if (back || ok && Focus == (Racing ? 2 : 3)) Load(Request.Games);
+                    Move(3);
+                    if (back || ok && Focus == 2) Load(Request.Games);
                     else if (ok && Focus == 0) Again();
-                    else if (ok && Racing) Load(Request.Tracks);
-                    else if (ok) Load(Focus == 1 ? Request.Start : Request.Figures);
+                    else if (ok) Load(Racing ? Request.Tracks : Request.Figures);
                     break;
                 case Page.Error:
                     if (back || ok) { Error = null; Show(Page.Games, Game); }

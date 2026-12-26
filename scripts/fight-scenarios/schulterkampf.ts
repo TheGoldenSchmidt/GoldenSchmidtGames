@@ -1,7 +1,7 @@
 /** Super Schulterkampf scenarios: one family per rule area. */
 import assert from "node:assert/strict";
 import { matchStandings } from "../../shared/matches/framework";
-import { MOVES, SK } from "../../shared/matches/schulterkampf";
+import { MOVES, SHOTS, SK } from "../../shared/matches/schulterkampf";
 import { DOWN, LEFT, RIGHT, UP, UP_LEFT, UP_RIGHT, actsOf, command, eventsOf, final, hold, least, most, series, tapA, tapB } from "./helpers";
 import type { PutValue, Scenario } from "./runner";
 
@@ -200,5 +200,51 @@ export const SCHULTERKAMPF_SCENARIOS: Scenario[] = [
       assert.equal(final(r, 0).kos, 1); assert.equal(final(r, 1).kos, 1);
     } }),
   sk({ id: "sk-befehle-nacheinander", family: "gleichzeitig", title: "Sprung und Ausweichen im selben Moment: Sprung, dann Ausweichen in der Luft", put: alone({}), cues: [command(0, 0, [JUMP, DODGE])], ms: 400,
-    check: r => { assert.ok(series(r, 0).some(me => me.ground === -1), "gesprungen"); assert.deepEqual(actsOf(r, 0), ["airDodge"]); } })
+    check: r => { assert.ok(series(r, 0).some(me => me.ground === -1), "gesprungen"); assert.deepEqual(actsOf(r, 0), ["airDodge"]); } }),
+
+  // ---- Fraktionen: dieselben Eingaben, eigene Züge
+  ...([["schatten", ["sJab1", "sJab2", "sJab3", "sJab4"], 12], ["flammen", ["fJab1", "fJab2", "fJab3"], 13]] as const).map(([faction, acts, dmg]) =>
+    sk({ id: `sk-${faction}-kette`, family: "fraktion", title: `${faction}: eigene Schlagfolge bis zum Ende`, put: at(0, .9, { faction }), cues: [0, 150, 300, 450].map(t => tapA(t, 0)), ms: 1000,
+      check: r => { assert.deepEqual(actsOf(r, 0).slice(0, acts.length), acts); assert.equal(final(r, 1).dmg >= dmg - 3, true, `Schaden ${final(r, 1).dmg}`); } })),
+  ...([["schatten", ["sRun", "sUp", "sHigh", "sDown"]], ["flammen", ["fRun", "fUp", "fHigh", "fDown"]]] as const).flatMap(([faction, acts]) => ([["lauf", RIGHT], ["oben", UP], ["schraeg", UP_RIGHT], ["unten", DOWN]] as const).map(([name, dir], i) =>
+    sk({ id: `sk-${faction}-${name}`, family: "fraktion", title: `${faction}: Angriff ${name}`, put: at(0, .95, { faction }), cues: [tapA(0, 0, dir)], ms: 700,
+      check: r => { assert.deepEqual(actsOf(r, 0), [acts[i]]); assert.equal(final(r, 1).dmg, MOVES[acts[i]].hits![0].dmg); } }))),
+  ...([["schatten", ["sAir", "sAirUp", "sAirDown"]], ["flammen", ["fAir", "fAirUp", "fAirDown"]]] as const).map(([faction, acts]) =>
+    sk({ id: `sk-${faction}-luft`, family: "fraktion", title: `${faction}: Luftangriffe nach vorn, oben und unten`, players: 3,
+      put: { 0: { x: 0, y: 1, ground: -1, face: 1, faction }, 1: { x: -4, y: 1.5, ground: -1, face: 1, faction }, 2: { x: 4, y: 1.5, ground: -1, face: 1, faction } }, cues: [tapA(0, 0), tapA(0, 1, UP), tapA(0, 2, DOWN)], ms: 600,
+      check: r => acts.forEach((act, i) => assert.deepEqual(actsOf(r, i).slice(0, 2), [act, "landLag"])) })),
+  sk({ id: "sk-schatten-seite", family: "fraktion", title: "Schattenklan: zwei Schläge, dann seitlich der Schulterstoß", put: at(0, .9, { faction: "schatten" }), cues: [tapA(0, 0), tapA(150, 0), tapA(300, 0, RIGHT)], ms: 900,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["sJab1", "sJab2", "sSide"]); assert.equal(eventsOf(r, "hit", 1).at(-1)?.hit?.move, "sSide"); } }),
+  sk({ id: "sk-flammen-seite", family: "fraktion", title: "Flammenteufel: zwei Schläge, dann seitlich die Feuerramme", put: at(0, .9, { faction: "flammen" }), cues: [tapA(0, 0), tapA(150, 0), tapA(300, 0, RIGHT)], ms: 900,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["fJab1", "fJab2", "fSide"]); assert.equal(eventsOf(r, "hit", 1).at(-1)?.hit?.move, "fSide"); } }),
+  sk({ id: "sk-schattenkette", family: "fraktion", title: "Schattenkette greift aus 3 m und zieht heran", put: at(0, 3, { faction: "schatten" }), cues: [charge(0), hold(50, 0, { hb: false })], ms: 900,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["charge", "sKette"]); assert.equal(final(r, 1).dmg, 6); assert.ok(final(r, 1).x < 1.8, `herangezogen auf ${final(r, 1).x}`); } }),
+  sk({ id: "sk-schattenfontaene", family: "fraktion", title: "Schattenfontäne aus dem Boden: der hohe Block hält sie nicht", put: at(0, 2.2, { faction: "schatten" }), cues: [charge(0), hold(500, 0, { hb: false }), command(750, 1, DODGE)], ms: 1400,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["charge", "sFontaene"]); assert.equal(final(r, 1).dmg, 12); } }),
+  sk({ id: "sk-schattenwelle", family: "fraktion", title: "Schattenwelle läuft vom Klan weg: vorn nacheinander, hinten nichts", players: 4,
+    put: { 0: { x: 0, face: 1, faction: "schatten" }, 1: { x: 1.3, face: -1 }, 2: { x: 4.3, face: -1 }, 3: { x: -1.5, face: 1 } }, cues: [charge(0)], ms: 1900,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["charge", "sWelle"]); assert.deepEqual([1, 2, 3].map(i => final(r, i).dmg), [15, 15, 0]);
+      const [near, far] = [1, 2].map(i => eventsOf(r, "hit", i).concat(eventsOf(r, "bighit", i))[0].at); assert.ok(far > near, "außen später"); } }),
+  sk({ id: "sk-schattenschritt", family: "fraktion", title: "Schattenschritt: unverwundbar durch den Gegner hindurch", put: at(0, 1.6, { faction: "schatten" }), cues: [{ t: 0, p: 0, hold: { x: 1 }, tap: { b: 1 } }, hold(50, 0, { x: 0 })], ms: 700,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["sSchritt"]); assert.ok(final(r, 0).x > 2.2 && final(r, 0).x < 4.5, `steht bei ${final(r, 0).x}`); assert.equal(final(r, 1).dmg, 9); assert.ok(final(r, 1).x < 1.6, "nach hinten weg"); } }),
+  sk({ id: "sk-schattensprung", family: "fraktion", title: "Schattensprung rettet von unten zur Kante", put: { 0: { x: -8.4, y: -4.5, ground: -1, vy: -4, airJumps: 0, face: 1, faction: "schatten" }, 1: { x: 6, face: -1 } },
+    cues: [{ t: 0, p: 0, hold: { y: -1 }, tap: { b: 1 } }], ms: 1200, check: r => { assert.ok(actsOf(r, 0).includes("sSprung")); assert.ok(final(r, 0).y >= -2 && final(r, 0).outAt < 0, `Höhe ${final(r, 0).y}`); } }),
+  sk({ id: "sk-nachtsturz", family: "fraktion", title: "Nachtsturz: trifft beim Aufprall ringsum", put: at(0, 1.3, { y: 3, ground: -1, faction: "schatten" }), cues: [{ t: 0, p: 0, hold: { y: 1 }, tap: { b: 1 } }], ms: 900,
+    check: r => { assert.ok(actsOf(r, 0).includes("sSturzLand")); assert.equal(final(r, 1).dmg, 5); } }),
+  sk({ id: "sk-feuerball", family: "fraktion", title: "Feuerball: Flammenteufel treffen ohne Gegenstand aus der Ferne", put: at(0, 5, { faction: "flammen" }), cues: [charge(0), hold(50, 0, { hb: false })], ms: 1100,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["charge", "fBall"]); assert.equal(eventsOf(r, "hit", 1)[0]?.hit?.move, "glut"); assert.equal(final(r, 1).dmg, SHOTS.glut.hit.dmg); assert.equal(final(r, 0).weapon, ""); } }),
+  sk({ id: "sk-feuerball-block", family: "fraktion", title: "Der Block hält den Feuerball", put: at(0, 3, { faction: "flammen" }), cues: [charge(0), hold(50, 0, { hb: false }), command(300, 1, DODGE)], ms: 900,
+    check: r => { assert.equal(eventsOf(r, "block", 1).length, 1); assert.equal(final(r, 1).dmg, 0); } }),
+  sk({ id: "sk-feuerwalze", family: "fraktion", title: "Feuerwalze ab 0,4 s: große, langsame Flamme", put: at(0, 4, { faction: "flammen" }), cues: [charge(0), hold(500, 0, { hb: false })], ms: 1900,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["charge", "fWalze"]); assert.equal(final(r, 1).dmg, SHOTS.walze.hit.dmg); } }),
+  sk({ id: "sk-glutmeteor", family: "fraktion", title: "Volle Ladung: Glutmeteor vor den Füßen", put: at(0, 2.8, { faction: "flammen" }), cues: [charge(0)], ms: 1900,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["charge", "fMeteor"]); assert.equal(final(r, 1).dmg, 16); } }),
+  sk({ id: "sk-glutsprung", family: "fraktion", title: "Glutsprung: erst weg, dann der Schlag ringsum", put: at(0, 3, { faction: "flammen" }), cues: [{ t: 0, p: 0, hold: { x: 1 }, tap: { b: 1 } }, hold(50, 0, { x: 0 }), tapA(50, 1)], ms: 800,
+    check: r => { assert.deepEqual(actsOf(r, 0), ["fSprung"]); assert.equal(final(r, 1).dmg, 10); assert.equal(final(r, 0).dmg, 0); } }),
+  sk({ id: "sk-flammenhaken", family: "fraktion", title: "Flammenhaken steigt und lässt hilflos fallen", put: alone({ faction: "flammen" }), cues: [{ t: 0, p: 0, hold: { y: -1 }, tap: { b: 1 } }], ms: 1500,
+    check: r => { assert.equal(actsOf(r, 0)[0], "fHaken"); assert.ok(most(r, 0, "y") > 4.5, "hoch"); assert.ok(series(r, 0).some(me => me.helpless), "hilflos"); } }),
+  sk({ id: "sk-hoellensturz", family: "fraktion", title: "Höllensturz: weiter Aufprall", put: at(0, 2, { y: 3, ground: -1, faction: "flammen" }), cues: [{ t: 0, p: 0, hold: { y: 1 }, tap: { b: 1 } }], ms: 1000,
+    check: r => { assert.ok(actsOf(r, 0).includes("fSturzLand")); assert.equal(final(r, 1).dmg, 7); } }),
+  sk({ id: "sk-fraktion-waffe", family: "fraktion", title: "Mit einer Waffe kämpfen alle gleich", put: at(0, 1.2, { weapon: "sword", faction: "flammen" }, { weapon: "sword", faction: "schatten" }), cues: [tapA(0, 0)], ms: 500,
+    check: r => assert.deepEqual(actsOf(r, 0), ["sword1"]) }),
 ];

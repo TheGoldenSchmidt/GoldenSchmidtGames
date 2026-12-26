@@ -2,7 +2,7 @@
 
 Bauteile beider [Rennspiele](rennspiele-plan.md), ihr Einsatz auf den festen Strecken und der Zufallsgenerator. Namen und Reihenfolge im Spiel kommen aus `TrackKit` (`Racing/Core/TrackKit.cs`); die Titelkarte und die Streckenwahl der Konsole zeigen sie an.
 
-## Tricky Tracks
+## GoldenSchmidts Tricky Tracks
 
 Bauteile wirken immer gleich und auf die Hundertstel vorhersehbar.
 
@@ -22,7 +22,7 @@ Bauteile wirken immer gleich und auf die Hundertstel vorhersehbar.
 | Eis | 40 % Grip, breite Straße zum Rutschen | | | ● | |
 | Schotter | 62 % Grip, das Heck kommt von selbst | ● | | | ● |
 
-## Kart Adventure
+## GoldenSchmidts Kart Adventure
 
 Bauteile bringen Glück, Chaos und Aufholchancen; niemand bleibt daran hängen.
 
@@ -60,8 +60,8 @@ Die Einteilung folgt der Fahrzeit, nicht den Metern (`TrackCheck.TrickyTime`, `K
 
 | | kurz | mittel | lang |
 | --- | --- | --- | --- |
-| Tricky Tracks, schneller Testfahrer | 15–28 s | 28–45 s | 45–85 s |
-| Kart Adventure, schnellster Bot über alle Runden | 50–95 s | 95–138 s | 138–215 s |
+| GoldenSchmidts Tricky Tracks, schneller Testfahrer | 15–28 s | 28–45 s | 45–85 s |
+| GoldenSchmidts Kart Adventure, schnellster Bot über alle Runden | 50–95 s | 95–138 s | 138–215 s |
 | Nummern der Zufallsstrecken | 0–2999 | 3000–6999 | 7000–9999 |
 
 `shared/raceTracks.ts` führt Namen, Längen und Nummernbereiche für den Raum; der .NET-Test vergleicht beide Fassungen.
@@ -73,10 +73,10 @@ Letzte Karte der Streckenwahl. Der Würfel zieht eine Nummer von 0 bis 9999 in d
 **Immer spielbar:** `TrackGenerator` setzt Bauteile aneinander, nimmt zurück, was keinen Platz findet, und schließt Kart-Strecken zum Rundkurs. Danach entscheidet `TrackCheck`, der die Strecke wirklich fährt:
 
 - keine Überschneidung, keine zu enge Kurve, Kontrollpunkte auf der Straße, „Motor aus“ nur bergab;
-- Tricky Tracks: Ein schneller und ein vorsichtiger Testfahrer kommen ohne Sturz an und in der Zeit ihrer Länge. Von jedem Kontrollpunkt ist der nächste aus dem Neustart erreichbar.
-- Kart Adventure: Sechs Bots beenden das Rennen in der Zeit seiner Länge, keiner stürzt wiederholt. Auch ein Kart, das nur Gas gibt und nie lenkt, kommt herum.
+- GoldenSchmidts Tricky Tracks: Ein schneller und ein vorsichtiger Testfahrer kommen ohne Sturz an und in der Zeit ihrer Länge. Von jedem Kontrollpunkt ist der nächste aus dem Neustart erreichbar.
+- GoldenSchmidts Kart Adventure: Sechs Bots beenden das Rennen in der Zeit seiner Länge, keiner stürzt wiederholt. Auch ein Kart, das nur Gas gibt und nie lenkt, kommt herum.
 
-Fällt ein Versuch durch, folgt der nächste mit neuem Zufall. Alle 10.000 Nummern je Spiel sind vorab gefahren, zusätzlich mit einem unsicheren Anfänger (Tricky Tracks) und einem ganzen Rennen mit Items (Kart Adventure). `TrackTable.g.cs` hält je Nummer den bestandenen Versuch und ein Prüfzeichen der Form fest. Deshalb lädt eine Strecke ohne Probefahrt, und jedes Gerät baut dieselbe. Stimmt das Prüfzeichen nicht, fährt das Gerät selbst Probe; als letzte Sicherung dient eine feste Strecke.
+Fällt ein Versuch durch, folgt der nächste mit neuem Zufall. Alle 10.000 Nummern je Spiel sind vorab gefahren, zusätzlich mit einem unsicheren Anfänger (GoldenSchmidts Tricky Tracks) und einem ganzen Rennen mit Items (GoldenSchmidts Kart Adventure). `TrackTable.g.cs` hält je Nummer den bestandenen Versuch und ein Prüfzeichen der Form fest. Deshalb lädt eine Strecke ohne Probefahrt, und jedes Gerät baut dieselbe. Stimmt das Prüfzeichen nicht, fährt das Gerät selbst Probe; als letzte Sicherung dient eine feste Strecke.
 
 **Nach Änderungen an Generator, Bauteilen, Fahrphysik oder Bots die Tabelle neu schreiben**, sonst schlägt der Test fehl (Dauer rund 20 Minuten auf vier Kernen):
 
@@ -88,6 +88,6 @@ dotnet run -c Release --project scripts/unity-race-sim-test --artifacts-path .ar
 
 1. `Part` und bei Bedarf `Effect` in `RaceTrack.cs`, Name und Hinweis in `TrackKit.cs`.
 2. Wirkung in `TrickySim.cs` bzw. `KartSim.cs`; Bots und Testfahrer müssen damit umgehen (`KartBots.cs`, `TrickyDriver`).
-3. Baustein in `TrackGenerator.cs` (Tricky Tracks) bzw. `KartPieces.cs` (Kart Adventure), Darstellung in `TrackParts.cs`, `TrickyGame.Worlds.cs` oder `KartGame.Parts.cs`.
+3. Baustein in `TrackGenerator.cs` (GoldenSchmidts Tricky Tracks) bzw. `KartPieces.cs` (GoldenSchmidts Kart Adventure), Darstellung in `TrackParts.cs`, `TrickyGame.Worlds.cs` oder `KartGame.Parts.cs`.
 4. Neue feste Strecken auch in `shared/raceTracks.ts` eintragen.
 5. Prüfung in `scripts/unity-race-sim-test/Program.cs`, dann Tabelle neu schreiben. Der Test verlangt, dass jedes Bauteil auf einer festen Strecke und bei den Zufallsstrecken vorkommt.

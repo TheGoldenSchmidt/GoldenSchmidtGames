@@ -18,7 +18,7 @@ namespace GSG.Fight
         [Serializable] class SnapQueued { public string k; public double x, y, at; }
         [Serializable] class SnapFighter
         {
-            public string id, act, weapon, lastHitBy;
+            public string id, faction, act, weapon, lastHitBy;
             public double x, y, vx, vy, dmg, actAt, power, hitUntil, invUntil, dodgeAt, dropUntil, downAt, ledgeAt, ledgeBlock, shield, lastHitAt, respawnAt, outAt;
             public int face, lives, kos, falls, dealt, ground, airJumps, ledge, ammo, mags, usedA, usedB, usedN;
             public bool upUsed, sideUsed, airDodged, helpless, tumble, ledgeInv, fired, gone;
@@ -153,6 +153,7 @@ namespace GSG.Fight
             for (int i = 0; i < sim.players.Count; i++)
             {
                 var f = snap.fighters[i]; var b = sim.players[i];
+                b.faction = FightSim.Acts.ContainsKey(f.faction ?? "") ? f.faction : "garde";
                 b.x = f.x; b.y = f.y; b.vx = f.vx; b.vy = f.vy; b.face = f.face < 0 ? -1 : 1; b.dmg = f.dmg;
                 b.lives = f.lives; b.kos = f.kos; b.falls = f.falls; b.dealt = f.dealt; b.ground = f.ground;
                 b.airJumps = f.airJumps; b.upUsed = f.upUsed; b.sideUsed = f.sideUsed; b.airDodged = f.airDodged; b.helpless = f.helpless;

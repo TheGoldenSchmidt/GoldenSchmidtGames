@@ -43,8 +43,15 @@ namespace GSG.Kombat
         public const double BreakerInv = 450;
         public const double BoostCost = 33;
         public const double BoostGrace = 200;
+        public const double GainDamage = 1;
+        public const double GainBlock = 4;
+        public const double GainParry = 8;
+        public const double GainDodge = 8;
+        public const double DodgeEvery = 700;
+        public const double DodgeShot = 200;
         public const double ComebackHp = 30;
-        public const double ComebackMeter = 33;
+        public const double ComebackGain = 1.5;
+        public const double UltiRecoil = 700;
         public const double DownMs = 650;
         public const double GetupMs = 320;
         public const double LandMs = 80;
@@ -104,8 +111,8 @@ namespace GSG.Kombat
         };
         /// <summary>Double taps of a direction (STEP_LIST), the same for all factions.</summary>
         public static readonly (string input, string name, string note)[] Steps = { ("vor vor", "Vorstoß", "zweimal tippen, danach sofort Angriff, Wurf oder Block"), ("zurück zurück", "Ausweichschritt", "zweimal tippen, kurz unverwundbar") };
-        /// <summary>What the meter pays for and what the comeback adds to it (METER_LIST), the same for all factions.</summary>
-        public static readonly (string input, string name, string note)[] MeterUses = { ("Block halten + Spezial", "Verstärken", "jeder Spezialangriff wird stärker, kostet ein Drittel der Leiste"), ("unter 30 % Energie", "Comeback", "einmal pro Kampf steigt die Leiste von selbst um ein Drittel") };
+        /// <summary>What the meter pays for, what the comeback changes and what fills it (METER_LIST), the same for all factions.</summary>
+        public static readonly (string input, string name, string note)[] MeterUses = { ("Block halten + Spezial", "Verstärken", "jeder Spezialangriff wird stärker, kostet ein Drittel der Leiste"), ("unter 30 % Energie", "Comeback", "deine guten Aktionen füllen die Leiste anderthalbmal so schnell"), ("treffen · blocken · ausweichen", "Leiste füllen", "nur eigene gute Aktionen zählen, auch ein gelöster Wurf") };
         /// <summary>What the block adds to each special, by its name (`boost` in the move list).</summary>
         public static readonly Dictionary<string, string> BoostNotes = new Dictionary<string, string>
         {
@@ -142,10 +149,9 @@ namespace GSG.Kombat
             ["lab_schmidt_forge"] = "garde",
             ["rig_max"] = "garde",
             ["lab_max_forge"] = "garde",
-            ["lab_kroesus"] = "schatten",
-            ["rig_lil_schmidt"] = "schatten",
-            ["rig_mc_goldie"] = "schatten",
             ["lab_goldie_forge"] = "schatten",
+            ["lab_lil_forge"] = "schatten",
+            ["lab_kroesus"] = "flammen",
             ["lab_mili"] = "flammen"
         };
         public static readonly Dictionary<string, string> FactionNames = new Dictionary<string, string>

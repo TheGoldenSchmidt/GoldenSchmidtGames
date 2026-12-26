@@ -67,7 +67,9 @@ namespace GSG.EditorTools
             {
                 if (!web) PlayerSettings.productName = "GSG Console";
                 summary = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                    target = target, scenes = scenes, options = BuildOptions.None,
+                    target = target, scenes = scenes,
+                    // Packed scenes and assets are read from the disk in a fraction of the time.
+                    options = web ? BuildOptions.None : BuildOptions.CompressWithLz4HC,
                     locationPathName = Path.Combine(output, web ? "WebCheck" : linux ? "Player/GSGConsole.x86_64" : "Player/GSGConsole.exe")
                 }).summary;
             }

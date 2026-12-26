@@ -1,6 +1,6 @@
 import {RIG_JOINTS} from "./rigJoints";
 import * as T from "three";
-import { characterId, isAdminCharacter, isRiggedCharacter, type ClassicCharacterId } from "../../shared/characters";
+import { isLabCharacter, isRiggedCharacter, type ClassicCharacterId } from "../../shared/characters";
 import { characterKit, riggedFigure } from "../three/riggedFigure";
 import { createAnimationPlayer } from "./AnimationPlayer";
 import {buildOptimizedFigure} from "./optimizedFigure";
@@ -11,25 +11,30 @@ type Clip="attack"|"hit"|"death";
  * Animierte Figur (Skelett) hinter derselben Schnittstelle wie die klassischen Figuren, damit alle
  * 3D-Szenen sie zeigen können. `group.children[0]` ist wie dort der skalierbare Körper.
  */
-function riggedCharacter(parent:T.Object3D, selected:string, color:number) {
-  const fig=riggedFigure(characterKit(),selected,0,color,1.65), group=new T.Group(), body=new T.Group();
+function riggedCharacter(parent:T.Object3D, selected:string, color:number, light:boolean) {
+  const fig=riggedFigure(characterKit(),selected,0,color,1.65,undefined,light), group=new T.Group(), body=new T.Group();
   body.add(fig.group);group.add(body);group.userData.characterId=selected;parent.add(group);
-  let lastPunch=false,lastJump=false,lastTime=0,edge=-Infinity;
-  return {group,act(clip:Clip,_time:number){fig.play(clip==="attack"?"punch":clip);},revive(){fig.stopShot();},pose(heading:number,speed:number,time:number,jump:number,punch:boolean,_reduce:boolean){
+  let lastPunch=false,lastJump=false,lastTime=0,edge=-Infinity,lastSpeed=0;
+  return {group,act(clip:Clip,_time:number){fig.play(clip==="attack"?"punch":clip);},revive(){fig.stopShot();},pose(heading:number,speed:number,time:number,jump:number,punch:boolean,reduce:boolean){
     group.rotation.y=heading;
-    const dt=lastTime?Math.max(0,Math.min(.1,(time-lastTime)/1000)):1/60;lastTime=time;
+    // `reduce` holds a figure still: a board stops drawing once it has arrived, so it stands at once instead of freezing on the way.
+    const arrived=reduce&&speed===0&&lastSpeed>0;lastSpeed=speed;
+    const dt=arrived?.25:lastTime?Math.max(0,Math.min(.1,(time-lastTime)/1000)):1/60;lastTime=time;
     if(punch&&!lastPunch)fig.play("punch");
     // Take-off and touch-down; a height flicker shorter than 150 ms (the own prediction meets the room's state) changes nothing.
     if(jump>0!==lastJump){if(time-edge>150)fig.play(jump>0?"jumpStart":"land",jump>0?1:1.4);edge=time;}
     fig.setLoop(jump>0?"air":speed>3.4?"sprint":speed>.25?"jog":"idle",speed/2.6);
-    lastPunch=punch;lastJump=jump>0;fig.update(dt);group.userData.animation=fig.group.userData.animation;
+    lastPunch=punch;lastJump=jump>0;fig.update(dt);group.userData.animation=fig.group.userData.animation;group.userData.stride=fig.group.userData.stride;
   }};
 }
 
-/** Figurenanimationen bleiben innerhalb der Spielposition; Physik und Namensschild gehören zum äußeren Objekt. */
-export function figureCharacter(parent:T.Object3D, selected:string, color=0x57e4cb) {
-  if(isRiggedCharacter(selected)||isAdminCharacter(selected))return riggedCharacter(parent,selected,color);
-  const data=getFigure(characterId(selected) as ClassicCharacterId), built=buildOptimizedFigure(data);
+/**
+ * Figurenanimationen bleiben innerhalb der Spielposition; Physik und Namensschild gehören zum äußeren Objekt.
+ * `light`: weniger Dreiecke, für Szenen, die mehrere Figuren klein zeigen.
+ */
+export function figureCharacter(parent:T.Object3D, selected:string, color=0x57e4cb, light=false) {
+  if(isRiggedCharacter(selected)||isLabCharacter(selected))return riggedCharacter(parent,selected,color,light);
+  const data=getFigure(selected as ClassicCharacterId), built=buildOptimizedFigure(data);
   const group=new T.Group();group.userData.characterId=selected;parent.add(group);group.add(built.root);
   const options={reducedMotion:false,idleWeight:1,extraParts:Object.values(RIG_JOINTS).flat()},player=createAnimationPlayer(built.parts,data.animations??{},options);
   const part=(...ids:string[])=>ids.map(id=>built.parts.get(id)).find(Boolean);

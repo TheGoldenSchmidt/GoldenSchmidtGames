@@ -481,7 +481,7 @@ namespace GSG.Tanks
             {
                 case TankSim.Effect.Shot:
                     Kick(e.seat);
-                    Sfx.Play("thud", e.seat == 0 ? 0.55f : 0.2f, 1.6f);
+                    Sfx.Play("cannon", e.seat == 0 ? 0.8f : 0.35f);
                     break;
                 case TankSim.Effect.Bounce:
                     Fx.Sparks(point, Palette.TankTrace, 4);
@@ -504,7 +504,7 @@ namespace GSG.Tanks
                     break;
                 case TankSim.Effect.Hit:
                     Fx.Sparks(point, Palette.TankTrace, 8);
-                    Sfx.Play("hit", 0.5f);
+                    Sfx.Play("bump", 0.8f, 0.85f);
                     if (e.seat == 0) { hud.Toast(e.by == 0 ? "Eigener Abpraller!" : "Treffer!", Palette.Warn, 0.65f); Bump(0.25f); }
                     break;
                 case TankSim.Effect.Destroyed:
@@ -531,7 +531,7 @@ namespace GSG.Tanks
             Fx.Shards(point, Palette.Ink, 8);
             Fx.Glow(point, Palette.TankTrace, 10);
             Fx.Dust(point, Palette.Ink, 8);
-            Sfx.Play("break", 0.6f, 0.7f);
+            Sfx.Play("burst", 0.9f, 0.9f);
             Sfx.Play("rumble", personal ? 0.5f : 0.25f);
             if (!personal) return;
             Bump(0.6f);
@@ -629,7 +629,7 @@ namespace GSG.Tanks
                 {
                     case "shot":
                         if (a >= 0 && seen[a]) Kick(a);
-                        Sfx.Play("thud", mine ? 0.55f : 0.2f, 1.6f);
+                        Sfx.Play("cannon", mine ? 0.8f : 0.35f);
                         break;
                     case "bounce":
                         Sfx.Play("tick", 0.3f);
@@ -644,7 +644,7 @@ namespace GSG.Tanks
                         break;
                     case "hit":
                         if (a >= 0 && seen[a]) Fx.Sparks(views[a].root.position + Vector3.up * BulletHeight, Palette.TankTrace, 8);
-                        Sfx.Play("hit", mine ? 0.6f : 0.35f);
+                        Sfx.Play("bump", mine ? 0.8f : 0.5f, 0.85f);
                         if (mine) { hud.Toast(e.text, Palette.Warn, 0.65f); Bump(0.25f); }
                         break;
                     case "dead":

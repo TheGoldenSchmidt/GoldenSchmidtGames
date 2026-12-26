@@ -15,7 +15,7 @@ export const request=<T=RoomState>(socket:Socket,event:string,payload?:unknown)=
   const done=(err:Error|null,response:{ok:boolean;data?:T;error?:string})=>err?reject(err):!response.ok?reject(new Error(response.error)):resolve(response.data!);
   if(payload===undefined)socket.timeout(5000).emit(event,done);else socket.timeout(5000).emit(event,payload,done);
 });
-export async function onlineSession(page:Page,followTurn=false,characters:CharacterId[]=["alpha_rick_prime","alpha_morty_smith"],finishOpening=true,gameId:NonNullable<import("../../shared/party").PartyGame["mode"]>="party",minigames?:Partial<MinigameOptions>,names=["Anna","Ben","Clara","David","Emma","Finn"],web=false) {
+export async function onlineSession(page:Page,followTurn=false,characters:CharacterId[]=["rig_max","rig_sonnenschmied"],finishOpening=true,gameId:NonNullable<import("../../shared/party").PartyGame["mode"]>="party",minigames?:Partial<MinigameOptions>,names=["Anna","Ben","Clara","David","Emma","Finn"],web=false) {
   const sockets=await Promise.all(characters.map(async()=>{const socket=io("http://127.0.0.1:4177",{transports:["websocket"],forceNew:true,reconnection:false});await new Promise<void>((resolve,reject)=>{socket.once("connect",resolve);socket.once("connect_error",reject);});return socket;}));
   const ids=sockets.map(()=>randomUUID()),byId=Object.fromEntries(ids.map((id,i)=>[id,sockets[i]]));
   let room=await request(sockets[0],"room:create",{characterId:characters[0],playerId:ids[0],name:names[0]});
@@ -58,7 +58,7 @@ export async function practiceSession(page:Page,miniId:ArenaId) {
 export async function botRoomMini(page:Page,miniId:PlayableMiniId,web=false) {
   await openAsDeveloper(page);await page.getByRole("button",{name:/Lokal spielen/}).click();
   await page.getByRole("button",{name:/^Inselparty 1–5 Bots/}).click();
-  await page.getByLabel("Deine Spielfigur").selectOption({label:"Prime Rick"});
+  await page.getByLabel("Deine Spielfigur").selectOption({label:"Wikinger Max"});
   await page.getByLabel("Bot-Mitspieler").selectOption("1");
   await page.getByRole("button",{name:"Partie mit Bots erstellen"}).click();
   await page.getByRole("button",{name:"Ich bin bereit",exact:true}).click();

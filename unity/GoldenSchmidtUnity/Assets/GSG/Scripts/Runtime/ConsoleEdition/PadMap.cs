@@ -1,28 +1,61 @@
 using System;
+using System.Collections.Generic;
 using GSG.Kombat;
 
 namespace GSG.ConsoleEdition
 {
+    /// <summary>
+    /// Buttons inside a text. A character of Unicode's private area stands for each button of the controller and two
+    /// more enclose the name of a key; <see cref="ButtonSigns"/> draws them, so every hint can stay one plain string.
+    /// </summary>
+    public static class Sign
+    {
+        public const string Cross = "\uE001", Circle = "\uE002", Square = "\uE003", Triangle = "\uE004",
+            L1 = "\uE005", R1 = "\uE006", L2 = "\uE007", R2 = "\uE008", Options = "\uE009", Stick = "\uE00A", Pad = "\uE00B", Sides = "\uE00C", UpDown = "\uE00D";
+        const char Open = '\uE010', Close = '\uE011';
+        public static string Cap(string key) => Open + key + Close;
+
+        /// <summary>The pieces of a text in order: sign = the button, '\0' for words, <see cref="IsCap"/> for a key with its name.</summary>
+        public static List<(char sign, string text)> Split(string line)
+        {
+            var parts = new List<(char, string)>();
+            int from = 0;
+            void Words(int to) { if (to > from) parts.Add(('\0', line.Substring(from, to - from))); }
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (c < Cross[0] || c > Close) continue;
+                Words(i);
+                int end = c == Open ? line.IndexOf(Close, i) : i;
+                parts.Add((c, c == Open ? line.Substring(i + 1, end - i - 1) : ""));
+                from = (i = end) + 1;
+            }
+            Words(line.Length);
+            return parts;
+        }
+        public static bool IsCap(char sign) => sign == Open;
+    }
+
     public static class PadMap
     {
         public static readonly (Key key, string control, string label, string action, int? command)[] Buttons = {
-            (Key.Cross, "buttonSouth", "Kreuz", "Springen", KombatSim.CmdJump),
-            (Key.Circle, "buttonEast", "Kreis", "Wurf", KombatSim.CmdThrow),
-            (Key.Square, "buttonWest", "Quadrat", "Angriff", null),
-            (Key.Triangle, "buttonNorth", "Dreieck", "Spezial", KombatSim.CmdSpecialV2),
-            (Key.R1, "rightShoulder", "R1", "Block halten / Ausbrechen", KombatSim.CmdBlock),
-            (Key.R2, "rightTrigger", "R2", "Ulti", KombatSim.CmdSuper),
-            (Key.Options, "start", "Options", "Pause", null)
+            (Key.Cross, "buttonSouth", Sign.Cross, "Springen", KombatSim.CmdJump),
+            (Key.Circle, "buttonEast", Sign.Circle, "Wurf", KombatSim.CmdThrow),
+            (Key.Square, "buttonWest", Sign.Square, "Angriff", null),
+            (Key.Triangle, "buttonNorth", Sign.Triangle, "Spezial", KombatSim.CmdSpecialV2),
+            (Key.R1, "rightShoulder", Sign.R1, "Block halten / Ausbrechen", KombatSim.CmdBlock),
+            (Key.R2, "rightTrigger", Sign.R2, "Ulti", KombatSim.CmdSuper),
+            (Key.Options, "start", Sign.Options, "Pause", null)
         };
         public static int? Command(Key key) => Array.Find(Buttons, b => b.key == key).command;
         public static string Label(Key key) => Array.Find(Buttons, b => b.key == key).label;
         public static readonly (string label, string action)[] Kart = {
-            ("Stick", "Lenken"), ("R2 / Kreuz", "Gas"), ("L2", "Bremse, rückwärts"), ("R1 / Quadrat", "Hüpfen, halten zum Driften"),
-            ("L1 / Dreieck", "Item einsetzen"), ("Stick zurück + Item", "Nach hinten werfen"), ("Options", "Pause")
+            (Sign.Stick, "Lenken"), (Sign.R2 + " / " + Sign.Cross, "Gas"), (Sign.L2, "Bremse, rückwärts"), (Sign.R1 + " / " + Sign.Square, "Hüpfen, halten zum Driften"),
+            (Sign.L1 + " / " + Sign.Triangle, "Item einsetzen"), (Sign.Stick + " zurück + " + Sign.L1, "Item nach hinten werfen"), (Sign.Options, "Pause")
         };
         public static readonly (string label, string action)[] Tricky = {
-            ("Stick", "Lenken"), ("R2 / Kreuz", "Gas"), ("L2", "Bremse, kurz antippen zum Driften"), ("R1 / Quadrat", "Drift"),
-            ("Dreieck", "Sofort neu starten"), ("Kreis", "Zum Kontrollpunkt"), ("Options", "Pause")
+            (Sign.Stick, "Lenken"), (Sign.R2 + " / " + Sign.Cross, "Gas"), (Sign.L2, "Bremse, kurz antippen zum Driften"), (Sign.R1 + " / " + Sign.Square, "Drift"),
+            (Sign.Triangle, "Sofort neu starten"), (Sign.Circle, "Zum Kontrollpunkt"), (Sign.Options, "Pause")
         };
 
         /// <summary>Stick with a small dead zone and a fine middle; the cross steers fully.</summary>

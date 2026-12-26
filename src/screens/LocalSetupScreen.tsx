@@ -133,7 +133,7 @@ export function LocalSetupScreen({
         <p className="iw-note game-shelf__note">Du gegen Bots auf diesem Handy, auch ohne Internet.</p>
         {localGroups.map(group => <Fragment key={group.title}>
           <h2 className="iw-plank game-shelf__group">{group.title}</h2>
-          {group.ids.some(id => RACE_KINDS[id]) && <p className="iw-note game-shelf__note">{online ? "Der erste Start lädt ca. 17 MB." : "Die Rennspiele brauchen eine Internetverbindung."}</p>}
+          {group.ids.some(id => RACE_KINDS[id]) && <p className="iw-note game-shelf__note">{online ? "Der erste Start lädt ca. 18 MB." : "Die Rennspiele brauchen eine Internetverbindung."}</p>}
           {group.ids.some(isTableGame) && <p className="iw-note game-shelf__note">Ihr spielt gemeinsam und reicht dieses Handy herum.</p>}
           {group.ids.map(id => {
             const entry = getGame(id), race = RELEASED_UNITY_GAMES.find(game => game.id === SOLO_RACES[id]);

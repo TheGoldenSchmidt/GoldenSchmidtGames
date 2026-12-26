@@ -64,7 +64,9 @@ namespace GSG.Kombat
         public double x, y, vx, vy; public int face;
         public bool ground, crouch, guard, airUsed;
         public double hp, meter, dealt; public int rounds; public bool fatality;
-        /// <summary>The comeback has pushed the meter in this fight.</summary>
+        /// <summary>A dodge that counts at this moment unless the blow still lands (−1: none), and when the last one began.</summary>
+        public double dodgeAt = -1, dodgedAt = -1e9;
+        /// <summary>The comeback was announced in this fight.</summary>
         public bool comeback;
         /// <summary>Combo scaling of the running ulti, fixed at its first blow.</summary>
         public double force = 1;
@@ -99,7 +101,8 @@ namespace GSG.Kombat
         public sealed class FatalityDef { public string id, name; public int[] seq; public string button, range; public double min, max, ms = FatalityMs; }
         public static string ActFor(string faction, string slot) => ActBySlot[faction == "" ? "garde" : faction][slot];
         /// <summary>Double tap of a side: dash forward or evade step back.</summary>
-        public static bool IsStep(string act) => IsDash(act) || act == "gEvade" || act == "sEvade" || act == "fEvade";
+        public static bool IsStep(string act) => IsDash(act) || IsEvade(act);
+        static bool IsEvade(string act) => act == "gEvade" || act == "sEvade" || act == "fEvade";
         static bool IsDash(string act) => act == "gDash" || act == "sDash" || act == "fDash";
         public static bool IsUlti(string act) => act == "gUlti" || act == "sUlti" || act == "fUlti";
         static bool IsSuper(string act) => IsUlti(act) || act == "gSuper" || act == "sSuper" || act == "fSuper";
@@ -236,9 +239,10 @@ namespace GSG.Kombat
         }
         public static bool Ducking(Kombatant me) => me.ground && (me.crouch || (DefOf(me)?.low ?? false));
         static double HurtHeight(Kombatant me) => Ducking(me) ? Crouch : Height;
-        static bool Touches(Kombatant o, double cx, double cy, double r)
+        static bool Touches(Kombatant o, double cx, double cy, double r) => Touches(o.x, o.y, HurtHeight(o), cx, cy, r);
+        static bool Touches(double x, double y, double height, double cx, double cy, double r)
         {
-            double nx = Math.Max(o.x - HalfW, Math.Min(cx, o.x + HalfW)), ny = Math.Max(o.y, Math.Min(cy, o.y + HurtHeight(o)));
+            double nx = Math.Max(x - HalfW, Math.Min(cx, x + HalfW)), ny = Math.Max(y, Math.Min(cy, y + height));
             return (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny) <= r * r;
         }
 
@@ -648,12 +652,36 @@ namespace GSG.Kombat
             }
         }
 
-        /// <summary>Falling below <see cref="ComebackHp"/> pushes the meter, once per fight.</summary>
+        /// <summary>Says once per fight that <see cref="ComebackGain"/> counts from here.</summary>
         void Comeback(Kombatant me)
         {
             if (me.comeback || me.hp <= 0 || me.hp >= ComebackHp) return;
-            me.comeback = true; me.meter = Math.Min(MeterMax, me.meter + ComebackMeter);
+            me.comeback = true;
             Emit("comeback", "Comeback", me.id);
+        }
+
+        /// <summary>The dodged blow is past.</summary>
+        void Dodge(Kombatant me, double now)
+        {
+            if (me.dodgeAt < 0 || now < me.dodgeAt) return;
+            me.dodgeAt = -1;
+            Charge(me, GainDodge);
+            Emit("dodge", "Ausgewichen", me.id);
+        }
+
+        /// <summary>Fills the meter for a good action of one's own, faster in the comeback.</summary>
+        static void Charge(Kombatant me, double amount) => me.meter = Math.Min(MeterMax, me.meter + amount * (me.hp < ComebackHp ? ComebackGain : 1));
+
+        /// <summary>Out of the way by one's own doing: in the air, ducked, or in the untouchable part of an evade step or teleport nobody paid for.</summary>
+        static bool Evading(Kombatant me, double now) => me.stun == "" && !me.boost && !IsSuper(me.act)
+            && (!me.ground || Ducking(me) || ((IsEvade(me.act) || IsWarp(me.act)) && Invulnerable(me, now)));
+
+        /// <summary>A blow that would have touched the fighter standing there is on its way past; it counts as dodged at <paramref name="until"/>.</summary>
+        static void Evade(Kombatant me, double cx, double cy, double r, double now, double until)
+        {
+            if (me.dodgeAt >= 0 || now - me.dodgedAt < DodgeEvery || !Evading(me, now)) return;
+            if (!Touches(me.x, 0, Height, cx, cy, r)) return;
+            me.dodgedAt = now; me.dodgeAt = until;
         }
 
         void Damage(Kombatant by, Kombatant o, double amount, double now, string act = null, bool paid = false)
@@ -663,8 +691,7 @@ namespace GSG.Kombat
             o.hp = Math.Max(0, o.hp - amount); o.hurtAt = now;
             by.dealt += dealt;
             // What the meter paid for does not refill it: the super (act: the move that hit) and boosted specials (paid).
-            if (!IsSuper(act) && !paid) by.meter = Math.Min(MeterMax, by.meter + amount * .9);
-            o.meter = Math.Min(MeterMax, o.meter + amount * .6);
+            if (!IsSuper(act) && !paid) Charge(by, amount * GainDamage);
         }
 
         /// <summary>Combo scaling: full damage for two hits, then −10 % per hit down to half.</summary>
@@ -703,7 +730,7 @@ namespace GSG.Kombat
             {
                 bool mutual = grabs.Any(other => other.me == opp);
                 if (mutual && string.CompareOrdinal(me.id, opp.id) > 0) continue;
-                if (mutual || (IsThrow(opp.act) && !opp.fired) || opp.queue.Any(q => q.k == "th")) EscapeThrow(me, opp, now);
+                if (mutual || (IsThrow(opp.act) && !opp.fired) || opp.queue.Any(q => q.k == "th")) EscapeThrow(me, opp, now, mutual);
                 else Grip(me, opp, now);
             }
         }
@@ -711,7 +738,7 @@ namespace GSG.Kombat
         /// <summary>The grip: the grabbed fighter is held, nothing else touches either of them until the throw lands or is escaped.</summary>
         void Grip(Kombatant me, Kombatant opp, double now)
         {
-            EndAct(opp); opp.queue = new List<KombatQueued>(); opp.guard = false; opp.crouch = false; opp.vx = 0; me.vx = 0;
+            EndAct(opp); opp.queue = new List<KombatQueued>(); opp.guard = false; opp.crouch = false; opp.vx = 0; me.vx = 0; opp.dodgeAt = -1;
             opp.stun = "held"; opp.stunUntil = now + GrabMs;
             me.invUntil = opp.invUntil = now + GrabMs;
             Emit("grab", "", opp.id, me.id);
@@ -776,7 +803,7 @@ namespace GSG.Kombat
         }
 
         /// <summary>An escaped throw: both let go and slide apart; <paramref name="me"/> threw, <paramref name="opp"/> was grabbed.</summary>
-        void EscapeThrow(Kombatant me, Kombatant opp, double now)
+        void EscapeThrow(Kombatant me, Kombatant opp, double now, bool mutual = false)
         {
             var hit = Impact(me, opp, me.act, "break", me.x, me.y + 1.15); int face = me.face;
             foreach (var f in new[] { me, opp })
@@ -785,6 +812,7 @@ namespace GSG.Kombat
                 f.stun = "block"; f.stunUntil = now + EscapeMs; f.invUntil = now;
             }
             me.vx = -face * 6; opp.vx = face * 6;
+            if (!mutual) Charge(opp, GainDodge);
             Emit("escape", "Wurf gelöst", hit, opp.id, me.id);
         }
 
@@ -798,16 +826,18 @@ namespace GSG.Kombat
             foreach (var me in new[] { a, b })
             {
                 var o = me == a ? b : a; var def = DefOf(me); double t = now - me.actAt;
-                if (def?.hits == null || def.ulti || me.stun != "" || Invulnerable(o, now) || (phase == "finish" && o.stun != "dizzy")) continue;
+                if (def?.hits == null || def.ulti || me.stun != "" || (phase == "finish" && o.stun != "dizzy")) continue;
                 if (o.stun == "ko" || o.stun == "fatal") continue;
+                bool safe = Invulnerable(o, now);
                 for (int i = 0; i < def.hits.Length; i++)
                 {
                     var box = def.hits[i]; string key = o.id + ":" + i;
                     if (!CombatKit.InWindow(t, box.from, box.to) || me.hitIds.Contains(key)) continue;
                     if (box.link && me.landed == 0) continue;
-                    if (!Touches(o, me.x + me.face * box.x, me.y + box.y, box.r)) continue;
+                    double cx = me.x + me.face * box.x, cy = me.y + box.y;
+                    if (safe || !Touches(o, cx, cy, box.r)) { Evade(o, cx, cy, box.r, now, me.actAt + box.to); continue; }
                     me.hitIds.Add(key);
-                    contacts.Add(new Contact { by = me, o = o, h = box, dirX = me.face, boost = me.boost, act = me.act, name = def.name, x = me.x + me.face * box.x, y = me.y + box.y });
+                    contacts.Add(new Contact { by = me, o = o, h = box, dirX = me.face, boost = me.boost, act = me.act, name = def.name, x = cx, y = cy });
                 }
             }
         }
@@ -833,7 +863,9 @@ namespace GSG.Kombat
                     if (!wins) continue;
                 }
                 var owner = ById(shot.owner); var o = OpponentOf(shot.owner);
-                if (o != null && owner != null && Fighting && !Invulnerable(o, now) && o.stun != "ko" && o.stun != "fatal" && !(phase == "finish" && o.stun != "dizzy") && Touches(o, shot.x, shot.y, def.r))
+                if (o == null || owner == null || !Fighting || o.stun == "ko" || o.stun == "fatal" || (phase == "finish" && o.stun != "dizzy")) continue;
+                if (Invulnerable(o, now) || !Touches(o, shot.x, shot.y, def.r)) Evade(o, shot.x, shot.y, def.r, now, now + DodgeShot);
+                else
                 {
                     removed.Add(shot);
                     // A standing shot pushes away from where it stands.
@@ -858,6 +890,8 @@ namespace GSG.Kombat
                 var c = list[i];
                 if (c.o == null) { outcome[i] = ""; continue; }
                 var o = c.o; var h = c.h;
+                // Touched after all: nothing was dodged.
+                o.dodgeAt = -1;
                 if (Shielded(o, now)) outcome[i] = "parry";
                 else if (o.stun == "dizzy") outcome[i] = "finish";
                 else
@@ -895,7 +929,7 @@ namespace GSG.Kombat
                     bool boost = o.boost;
                     StartAct(o, "gKonter", now);
                     o.boost = boost;
-                    if (!boost) o.meter = Math.Min(MeterMax, o.meter + 5);
+                    if (!boost) Charge(o, GainParry);
                     Emit("parry", "", c.impact, o.id);
                     if (!c.projectile)
                     {
@@ -920,8 +954,15 @@ namespace GSG.Kombat
                 {
                     o.stun = "block"; o.stunUntil = now + h.block; o.vx = dirX * h.push * .7;
                     if (h.chip > 0) { double chip = Math.Max(1, Round(h.dmg * h.chip)); o.hp = Math.Max(1, o.hp - chip); o.hurtAt = now; }
-                    o.meter = Math.Min(MeterMax, o.meter + 3); if (!c.boost) by.meter = Math.Min(MeterMax, by.meter + 2);
+                    Charge(o, GainBlock);
                     Emit("block", "", c.impact, o.id);
+                    // A blocked first blow is the end of the ulti: the attacker bounces off and stands open.
+                    if (h.seize && by.stun == "")
+                    {
+                        EndAct(by); by.queue = new List<KombatQueued>();
+                        by.stun = "hit"; by.stunUntil = now + UltiRecoil; by.noBreak = true; by.vx = -dirX * 6;
+                        Emit("ultistop", "Ulti geblockt", by.id, o.id);
+                    }
                     continue;
                 }
                 double dmg = Math.Max(1, Round(h.dmg * ScaleOf(o.combo)));
@@ -1024,7 +1065,8 @@ namespace GSG.Kombat
                 // Hits of this sub-step: first all contacts, then all at once.
                 if (Fighting) { contacts.Clear(); CollectMelee(ids[0], ids[1], now); MoveShots(now, h); ResolveContacts(now); }
                 else shots = new List<KombatShot>();
-                if (phase == "fight") foreach (var me in ids) Comeback(me);
+                if (phase == "fight") foreach (var me in ids) { Dodge(me, now); Comeback(me); }
+                else foreach (var me in ids) me.dodgeAt = -1;
             }
         }
 

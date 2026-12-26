@@ -19,6 +19,9 @@ namespace GSG.Racing
         /// <summary>A Grand Prix instead of a single race, with this many races.</summary>
         public bool Cup { get; private set; }
         public int Races { get; private set; } = RaceCup.Sizes[0];
+        /// <summary>GoldenSchmidts Tricky Tracks: this many people take turns on one device (<see cref="TrickyDuel"/>), 0 = no Versus.</summary>
+        public int Versus { get; private set; }
+        public void SetVersus(int people) { if (people > 0) SetCup(false, Races, (int)draw); Versus = people; }
         /// <summary>The drawn Grand Prix; it runs from <see cref="Begin"/> on.</summary>
         public RaceCup Plan { get; private set; }
         public bool Running { get; private set; }
@@ -62,7 +65,7 @@ namespace GSG.Racing
 
         // ---- Grand Prix --------------------------------------------------------------------------
 
-        public void SetCup(bool on, int races, int luck) { Cup = on; Races = System.Array.IndexOf(RaceCup.Sizes, races) < 0 ? RaceCup.Sizes[0] : races; Redraw(luck); }
+        public void SetCup(bool on, int races, int luck) { Cup = on; Versus = 0; Races = System.Array.IndexOf(RaceCup.Sizes, races) < 0 ? RaceCup.Sizes[0] : races; Redraw(luck); }
         /// <summary>Other tracks for the Grand Prix.</summary>
         public void Redraw(int luck) { draw = (uint)luck; if (!Running) Plan = Cup ? RaceCup.Draw(kart, Races, Size, draw) : null; }
 

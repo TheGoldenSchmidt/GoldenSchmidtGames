@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { CHARACTERS } from "../../shared/characters";
 import { loginTestOwner } from "./account-session";
 
 test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Animationen und Rückkehr", async ({ page }, info) => {
@@ -31,13 +32,10 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await expect(stage).toHaveAttribute("data-loop", "idle");
   await expect.poll(async () => Number(await stage.getAttribute("data-frames"))).toBeGreaterThan(5);
   const picks = page.getByRole("group", { name: "Figur wählen" }).getByRole("button");
-  // The test owner is an admin: the drafts include The Hot Mili (developers do not see her, see below).
   await expect(picks).toHaveCount(14);
-  await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").first()).toHaveAccessibleName("MC Goldie");
-  await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button").nth(1)).toHaveAccessibleName("Lil Schmidt");
-  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["TheGoldenSchmidt (neu)", "Wikinger Max (neu)", "Krösus", "MC Goldie (neu)", "Lil Schmidt (Claude)", "Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)", "The Hot Mili"]);
-  await expect(page.getByRole("group", { name: "Eigene Figuren" }).getByRole("button")).toHaveCount(6);
-  await expect(page.getByRole("button", { name: "MC Goldie", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "Figuren der Spiele" }).getByRole("button")).toHaveText(CHARACTERS.map(c => c.name));
+  await expect(page.getByRole("group", { name: "Ersatzfiguren und Entwürfe" }).getByRole("button")).toHaveText(["MC Goldie (alt)", "Lil Schmidt (alt)", "Kiki Komet", "Malik", "Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
+  await expect(page.getByRole("button", { name: "MC Goldie (alt)", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", {name: "TheGoldenSchmidt", exact: true}).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_sonnenschmied");
   await expect(page.locator(".figure-clip")).toHaveCount(14);
@@ -51,7 +49,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   }
   await page.getByRole("button", {name: /^Sonnenwürfel zeigen/}).tap();
   await expect(stage).toHaveAttribute("data-shot", "present");
-  await page.getByRole("button", {name: "MC Goldie",exact:true}).tap();
+  await page.getByRole("button", {name: "MC Goldie (alt)",exact:true}).tap();
   await expect(stage).toHaveAttribute("data-character","rig_mc_goldie");
   // Zoom: buttons step towards the face, two fingers pinch.
   const zoomIn = page.getByRole("button", { name: "Heranzoomen" }), zoomOut = page.getByRole("button", { name: "Herauszoomen" });
@@ -79,7 +77,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: info.outputPath("galerie-mc-goldie.png") });
 
-  await page.getByRole("button", { name: "Lil Schmidt", exact: true }).tap();
+  await page.getByRole("button", { name: "Lil Schmidt (alt)", exact: true }).tap();
   await expect(stage).toHaveAttribute("data-character", "rig_lil_schmidt");
   await expect(page.locator(".figure-facts")).toContainText("Goldkette mit £");
   await page.getByRole("button", { name: /^Tanzen/ }).tap();
@@ -207,7 +205,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await page.screenshot({ path: info.outputPath("galerie-zoom-gesicht.png") });
   for (let tap = 0; tap < 3; tap++) await zoomOut.tap();
   await expect(stage).toHaveAttribute("data-zoom", "1.00");
-  // The Hot Mili (admins only): Codex' body on the prototype skeleton with breast bones, Claude's clips, Quaternius transferred.
+  // The Hot Mili: Codex' body on the prototype skeleton with breast bones, Claude's clips, Quaternius transferred.
   // Files with embedded images must load without blob: URLs (the CSP blocks them, the figure would stay white).
   const blocked: string[] = [];
   page.on("console", message => { if (/Content Security Policy/i.test(message.text())) blocked.push(message.text()); });
@@ -218,7 +216,7 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await miliStyle;
   await expect(stage).toHaveAttribute("data-style", "quaternius", { timeout: 20000 });
   await expect(page.locator(".figure-clip")).toHaveCount(23);
-  await expect(page.locator(".figure-facts")).toContainText("Nur für Admins: in dieser Galerie und in der Figurenwahl der Spiele, auch in Unity");
+  await expect(page.locator(".figure-facts")).toContainText("In der Figurenwahl aller Spiele, auch in Unity");
   await expect(page.locator(".figure-facts")).toContainText("Codex’ Fassung");
   await expect(page.locator(".figure-facts")).toContainText("31 Knochen");
   for (const bone of ["Root", "BreastL", "BreastR", "GluteL", "GluteR"]) await expect(page.locator(".figure-bones")).toContainText(bone);
@@ -283,33 +281,12 @@ test("Figurengalerie: nur über die Schatztruhe für Entwicklung, Figuren, Anima
   await stage.locator("canvas").evaluate(canvas => (canvas as HTMLCanvasElement).getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
   await expect(page.getByRole("img", { name: "Wikinger Max", exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toContainText("nicht verfügbar");
-  await page.getByRole("button", { name: "MC Goldie", exact: true }).tap();
+  await page.getByRole("button", { name: "MC Goldie (alt)", exact: true }).tap();
   await expect(page.getByRole("img", { name: "MC Goldie" })).toBeVisible();
 
   await page.getByRole("button", { name: "Zurück", exact: true }).tap();
   await expect(chest).toBeVisible();
   expect(errors).toEqual([]);
-});
-
-test("Figurengalerie: Entwickler sehen keine Admin-Entwürfe", async ({ page }, info) => {
-  test.skip(info.project.name !== "phone", "Nur Smartphone");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  // A developer invited by the owner (admin), then logged in on this phone.
-  await loginTestOwner(page.request);
-  const invite = await page.request.post("/api/account/invitations", { data: { role: "developer" } });
-  expect(invite.ok(), await invite.text()).toBe(true);
-  const { invitation } = await invite.json();
-  expect((await page.request.post("/api/account/logout", { data: {} })).ok()).toBe(true);
-  const register = await page.request.post("/api/account/register", { data: { username: `Dev_${Date.now()}`, password: "a good browser test password", invitation } });
-  expect(register.ok(), await register.text()).toBe(true);
-  expect((await register.json()).account.role).toBe("developer");
-  await page.goto("/");
-  await page.getByRole("button", { name: "Figurengalerie öffnen" }).tap();
-  await expect(page.getByRole("heading", { name: "Figurengalerie", exact: true })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Figur wählen" }).getByRole("button")).toHaveCount(13);
-  await expect(page.getByRole("button", { name: "TheGoldenSchmidt", exact: true })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Entwürfe" }).getByRole("button")).toHaveText(["TheGoldenSchmidt (neu)", "Wikinger Max (neu)", "Krösus", "MC Goldie (neu)", "Lil Schmidt (Claude)", "Wikinger Max (Claude)", "Wikinger Max (Q-Kopf)"]);
-  await expect(page.getByRole("button", { name: /Hot Mili/ })).toHaveCount(0);
 });
 
 test("Kampfanimationen laden erst bei Auswahl und bleiben beim Wechsel des Skeletts aktiv", async ({ page }, info) => {
@@ -451,6 +428,7 @@ test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern
 
 test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit Effekten und Gegner über die ganze Zeitleiste, beides abschaltbar", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(180000); // Dutzende Standbilder nacheinander, ohne Grafikkarte langsam.
   const { errors, packs, button, stage, slider, tab, group, choose, figure, contacts, phase, at } = await openPilot(page);
   const all = [["Garde", "Goldtaler", "goldCoin"], ["Garde", "Goldbann", "goldBind"], ["Garde", "Goldschild", "goldShield"], ["Garde", "Kronensturz", "goldCrown"], ["Garde", "Goldsturz", "goldDive"], ["Garde", "Goldstatue", "goldStatue"],
     ["Schatten", "Schattenklinge", "shadowBlade"], ["Schatten", "Schattenkette", "chainHook"], ["Schatten", "Schattenschritt", "shadowStep"], ["Schatten", "Schattensprung", "portKick"], ["Schatten", "Sichelrutsch", "shadowSlide"], ["Schatten", "Schattenfontäne", "shadowGeyser"],
@@ -509,7 +487,7 @@ test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit E
 
   // The Sichelmond has two blows and its effect on every skeleton, the one of The Hot Mili included; the clip it borrowed before is the old one.
   await choose("Schatten", "Sichelmond");
-  for (const [name, id] of [["The Hot Mili", "lab_mili"], ["Wikinger Max", "rig_max"], ["MC Goldie", "rig_mc_goldie"]]) {
+  for (const [name, id] of [["The Hot Mili", "lab_mili"], ["Wikinger Max", "rig_max"], ["MC Goldie", "lab_goldie_forge"]]) {
     await figure(name);
     await expect(stage).toHaveAttribute("data-figures", `${id}:spiel:shadowMoon rig_malik:ziel`, { timeout: 30000 });
     await expect(stage).toHaveAttribute("data-effect", "Effekt shadowMoon");
@@ -525,7 +503,7 @@ test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit E
   await expect(group("Fassung").getByRole("button")).toHaveText([/^Im Spiel/, /^Vorher/]);
   await expect(page.getByText("wartet auf Abnahme")).toHaveCount(0);
   await group("Fassung").getByRole("button", { name: /^Vorher/ }).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_mc_goldie:vorher:meteorHammer");
+  await expect(stage).toHaveAttribute("data-figures", "lab_goldie_forge:vorher:meteorHammer");
   expect(errors).toEqual([]);
 });
 
@@ -737,6 +715,7 @@ test("Kampf-Pilot: Würfe und Fatality zu zweit, Entwürfe laden erst auf Wahl a
 
 test("Kampf-Pilot: The Hot Mili mit den Flammen ihrer Fraktion, Gegnern, die darauf antworten, und ihrer Fatality, dazu dieselben Themen aus ihrem eigenen Paket", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(180000); // Dutzende Standbilder nacheinander, ohne Grafikkarte langsam.
   const { errors, packs, button, stage, pilot, tab, clips, group, choose, figure, at } = await openPilot(page);
   expect(packs).not.toContain("mili.fight.glb");
   await figure("The Hot Mili");

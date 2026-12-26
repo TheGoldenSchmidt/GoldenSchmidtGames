@@ -4,18 +4,17 @@ Register: `shared/characters.ts`. Neue Modelle nur nach ausdrücklicher Freigabe
 
 | Gruppe | Freigabe |
 | --- | --- |
-| Animiert | Malik; MC Goldie, Lil Schmidt, Kiki Komet; Wikinger Max; TheGoldenSchmidt (Sonnenschmied) |
-| Klassisch | Die 13 ausgewählten `alpha_*`-Modelle; The Coon einmal. Originale aus PC_Fighters unverändert, Kopien mit Herkunfts-Hashes. |
-| Nur Admins | The Hot Mili, TheGoldenSchmidt (neu), Wikinger Max (neu), Krösus und MC Goldie (neu): Entwürfe aus der Figurengalerie (`ADMIN_CHARACTERS`). Nur Admins sehen sie in der Figurenwahl; Mitspieler sehen sie im Raum. Nie Bot, Zufallswahl oder Ersatzfigur. Unity lädt sie aus der Datei der App, Mili immer im Kleid in Mandarine. |
-| GSG Console | Für alle: Wikinger Max, TheGoldenSchmidt, TheGoldenSchmidt (neu), Wikinger Max (neu) und Krösus, auch als Bot, sowie The Hot Mili, nie als Bot. |
+| Wählbar (`CHARACTERS`) | TheGoldenSchmidt, TheGoldenSchmidt (neu), Wikinger Max, Wikinger Max (neu), MC Goldie, Lil Schmidt, Krösus und The Hot Mili. In App, Räumen und Konsole dieselben acht für alle. The Hot Mili trägt immer das Kleid in Mandarine und ist nie Bot oder Zufallswahl. |
+| Fraktionen der Kampfspiele | Goldene Garde: TheGoldenSchmidt und Wikinger Max, je alt und neu. Schattenklan: MC Goldie und Lil Schmidt. Flammenteufel: Krösus und The Hot Mili (`FIGURE_FACTION` in `shared/matches/goldenKombat.ts`). |
+| Nicht wählbar | Malik, Kiki Komet und die früheren Fassungen von MC Goldie und Lil Schmidt: Ersatzfiguren, bis eine Datei geladen ist oder wenn sie fehlt, und in der Figurengalerie. Die klassischen `alpha_*`-Modelle liegen noch im Repo. |
 
 Der Basismensch Malik bleibt in Unterwäsche in Spielerfarbe. MC Goldie: Oversize-Hoodie in Spielerfarbe, dunkle weite Jeans, Sneaker, Cap, Sonnenbrille, schwere Goldkette mit G. Lil Schmidt: heller Oversize-Hoodie, weite Trainingshose in Spielerfarbe, Beanie, Sneaker, feine Goldkette mit £. Kleidung als Stoffschicht. Kiki Komet: Comic-Proportionen, Kontur, Stern/Maske. Wikinger Max: eigenes Modell mit eigenem Skelett, Hornhelm, lila Jacke, Gürteltasche und festen Farben (keine Spielerfarbe). Quellen CC0 bzw. eigene Gestaltung; keine neuen Nachbildungen geschützter Figuren.
 
-Langfristig nur animierte Figuren; neue kommen nach Freigabe dazu. Klassische bleiben bis Umstellung aller Spiele wählbar. In Sumo, Bumper Mayhem, Chaos Run und Parcours verwenden klassische Wahlen eine animierte Figur nach Farbplatz (`STAND_INS`), weil Skelettaktionen erforderlich sind. Andere Szenen zeigen die gewählte klassische Figur.
+Eine gespeicherte Wahl früherer Fassungen wird zur heutigen Figur (`savedCharacter`), alle anderen früheren Figuren wählt man neu.
 
 ## Auswahl und Darstellung
 
-Vor Raumzugang/Solo-Test Figur wählen, ohne Wahl Aktionen sperren. Admin-Entwürfe stehen hinter allen freigegebenen Figuren. Der Server prüft die Rolle nicht: Räume nehmen die Entwürfe von jedem Gerät an, nur die Wahl zeigt sie allein Admins. In Lobby vor Start wechselbar, lokale Plätze im Setup. Animierte Gruppe zuerst. Eine gemeinsame drehbare 3D-Vorschau, statische Portraits in Listen; keine weiteren WebGL-Kontexte. Name, Auswahlrahmen, Häkchen und Modell stimmen überein. Lobby-Galerie zunächst zu, Bereitschaft erreichbar.
+Vor Raumzugang/Solo-Test Figur wählen, ohne Wahl Aktionen sperren. In Lobby vor Start wechselbar, lokale Plätze im Setup. Eine gemeinsame drehbare 3D-Vorschau, statische Portraits in Listen; keine weiteren WebGL-Kontexte. Name, Auswahlrahmen, Häkchen und Modell stimmen überein. Lobby-Galerie zunächst zu, Bereitschaft erreichbar.
 
 Menüs nach [Designregeln](../designregeln.md); bestehende Spiele behalten Palette/Schrift bis beauftragter Umstellung. Portraits unverzerrt, auf Handybreite unterscheidbar; Spielerfarbe zusätzlich markieren.
 

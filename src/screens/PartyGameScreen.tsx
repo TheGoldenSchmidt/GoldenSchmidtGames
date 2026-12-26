@@ -24,6 +24,7 @@ import { canWarmUnity, prefetchUnityBuild } from "../unityPrefetch";
 import { miniPool } from "../../shared/minigameCatalog";
 import { defaultLook } from "../../shared/minigameLooks";
 import { preloadMatchWorld } from "../matches/registry";
+import { playSfx, prepareSfx } from "../matches/sfx";
 import { useUnityLoading } from "../components/useUnityLoading";
 import { webglAvailable } from "../lib/webgl";
 import { PartyPanel } from "../components/PartyPanel";
@@ -105,7 +106,7 @@ export function PartyGameScreen({profile,initialRoom,onExit,onLobby,developer=fa
 
   function feedback() {
     if(haptics){try{navigator.vibrate?.(18);}catch{ /* optional */ }}
-    if(sound){try{const AudioCtx=window.AudioContext;if(AudioCtx){const context=new AudioCtx(),osc=context.createOscillator(),gain=context.createGain();osc.frequency.value=520;gain.gain.value=.025;osc.connect(gain);gain.connect(context.destination);osc.start();osc.stop(context.currentTime+.07);osc.onended=()=>{void context.close();};}}catch{ /* optional */ }}
+    if(sound){prepareSfx();playSfx("tap");}
   }
   if(!game)return <main className="page"><p>{getGame(room.config.gameId).name} wird geladen …</p><button onClick={onExit}>Zurück</button></main>;
   const g=game,p=activePartyPlayer(g),viewer=profile.id;

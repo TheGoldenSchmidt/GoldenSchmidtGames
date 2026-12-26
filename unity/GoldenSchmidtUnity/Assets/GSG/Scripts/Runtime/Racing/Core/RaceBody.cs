@@ -9,7 +9,7 @@ namespace GSG.Racing
         /// <summary>−1 left … 1 right.</summary>
         public float steer;
         public bool gas, brake;
-        /// <summary>Kart: hop and drift button held; Tricky Tracks uses the brake.</summary>
+        /// <summary>Kart: hop and drift button held; GoldenSchmidts Tricky Tracks uses the brake.</summary>
         public bool drift;
         /// <summary>Kart: item button went down in this step; <c>back</c> aims behind.</summary>
         public bool item, back;

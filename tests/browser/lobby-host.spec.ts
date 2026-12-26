@@ -16,7 +16,7 @@ async function enterRoom(page: Page, name: string, code?: string) {
   await page.addInitScript(profile => { if (!localStorage.getItem("spielraum.profile.v1")) localStorage.setItem("spielraum.profile.v1", JSON.stringify(profile)); }, { id: randomUUID(), username: name });
   await page.goto("/");
   await openRoomForm(page, Boolean(code));
-  await selectEntryCharacter(page, code ? "Morty Smith" : "Prime Rick");
+  await selectEntryCharacter(page, code ? "TheGoldenSchmidt" : "Wikinger Max");
   if (code) await page.getByRole("textbox", { name: "Raumcode" }).fill(code);
   await page.getByRole("button", { name: code ? "Raum beitreten" : "Neuen Raum erstellen", exact: true }).tap();
   await expect(page.getByRole("heading", { name: "Mitspieler", exact: true })).toBeVisible();
@@ -75,7 +75,7 @@ test("Vorauswahl: Minispiele kommen samt Minispiel zurück, Unbekanntes führt z
   }
   await start({ gameId: "free-minigame", miniId: "crates" });
   await expect(gameChoice(page)).toContainText(MINIS.crates.name);
-  await selectEntryCharacter(page, "Prime Rick");
+  await selectEntryCharacter(page, "Wikinger Max");
   await page.getByRole("button", { name: "Neuen Raum erstellen", exact: true }).tap();
   await expect(page.getByRole("heading", { name: "Mitspieler", exact: true })).toBeVisible();
   await expect(gameChoice(page)).toContainText(MINIS.crates.name);

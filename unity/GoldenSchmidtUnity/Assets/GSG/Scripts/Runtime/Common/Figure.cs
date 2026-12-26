@@ -15,17 +15,16 @@ namespace GSG
     /// </summary>
     public class Figure : MonoBehaviour
     {
+        /// <summary>Only a stand-in and the golden statue; nobody plays it.</summary>
         public static readonly string[] BaseIds = { "rig_malik" };
         /// <summary>Own figures with a prefab of their own (GSGSetup.OwnFigures).</summary>
         public static readonly string[] OwnIds = { "rig_max", "rig_sonnenschmied" };
-        /// <summary>Every figure of the build, for bots.</summary>
-        public static readonly string[] CastIds = BaseIds.Concat(OwnIds).ToArray();
 
-        /// <summary>Whether a figure id can be shown here (base human, own figure, or admin figure loaded at runtime).</summary>
+        /// <summary>Whether a figure id can be shown here (base human, own figure, or one loaded at runtime).</summary>
         public static bool Known(string id) => System.Array.IndexOf(BaseIds, id) >= 0 || System.Array.IndexOf(OwnIds, id) >= 0 || LabFigures.Known(id);
 
         /// <summary>
-        /// Game state → clip of an admin figure (lower case, as in the app's OWN_LOOPS/OWN_SHOTS) and its speed, for
+        /// Game state → clip of a loaded figure (lower case, as in the app's OWN_LOOPS/OWN_SHOTS) and its speed, for
         /// states the file has no clip of the same name for (Codex' Mili names hers after the states, as in the app);
         /// every other state, and a clip the file lacks, stands (idle).
         /// </summary>
@@ -37,10 +36,10 @@ namespace GSG
         };
 
         public Animator animator;
-        /// <summary>Clips of an admin figure (legacy Animation of its loaded file) instead of the animator.</summary>
+        /// <summary>Clips of a loaded figure (legacy Animation of its loaded file) instead of the animator.</summary>
         public Animation legacy;
         public Transform visual;
-        /// <summary>The loaded model of an admin figure has replaced the stand-in: bones looked up before are gone.</summary>
+        /// <summary>The loaded model of a loaded figure has replaced the stand-in: bones looked up before are gone.</summary>
         public event System.Action Changed;
         Renderer[] bodies;
         Color outfit = Color.white;
@@ -49,11 +48,11 @@ namespace GSG
         float shotUntil, squashT = 1f, leanX, leanZ;
         Vector3 lastVelocity;
 
-        /// <summary>Spawns a figure; any other choice falls back to a base human by colour slot (as in the app).</summary>
+        /// <summary>Spawns a figure; until the file of a loaded one is there (or without it) Wikinger Max stands in.</summary>
         public static Figure Spawn(string characterId, int slot, Transform parent)
         {
             bool lab = LabFigures.Known(characterId);
-            string id = Known(characterId) && !lab ? characterId : BaseIds[((slot % BaseIds.Length) + BaseIds.Length) % BaseIds.Length];
+            string id = Known(characterId) && !lab ? characterId : GameCast.Max;
             var prefab = Resources.Load<GameObject>("GSG/Figures/" + id);
             GameObject go;
             if (prefab) go = Instantiate(prefab, parent, false);
@@ -77,7 +76,7 @@ namespace GSG
         public Transform SpellHand => spellHand ? spellHand : spellHand = GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "hand_l" || t.name == "HandL" || t.name == "Hand.L");
         Transform hand, spellHand;
 
-        /// <summary>Swaps the stand-in base human for a loaded admin figure; keeps the base human if loading failed.</summary>
+        /// <summary>Swaps the stand-in for the loaded figure; keeps it if loading failed.</summary>
         void Become(GameObject template)
         {
             if (!this || !template) return;
@@ -106,7 +105,7 @@ namespace GSG
             Changed?.Invoke();
         }
 
-        /// <summary>The clip of a state of an admin figure: of the same name, else by <see cref="LabStates"/>, else standing.</summary>
+        /// <summary>The clip of a state of a loaded figure: of the same name, else by <see cref="LabStates"/>, else standing.</summary>
         AnimationState LegacyClip(string state, out float rate, out bool stands)
         {
             var (name, speed) = LabStates.TryGetValue(state, out var m) ? m : ("idle", 1f);
@@ -133,7 +132,7 @@ namespace GSG
             return false;
         }
 
-        /// <summary>Plays a state's clip of an admin figure (legacy): loops wrap, one-shots hold their last frame.</summary>
+        /// <summary>Plays a state's clip of a loaded figure (legacy): loops wrap, one-shots hold their last frame.</summary>
         void PlayLegacy(string state, float fade, float speed, bool once, float offset = 0f)
         {
             var clip = LegacyClip(state, out float rate, out bool stands);

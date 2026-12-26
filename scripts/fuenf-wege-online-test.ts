@@ -27,10 +27,10 @@ const priorities = [1, 2, 3, 4, 5];
 try {
   const host = await connect(), guest = await connect();
   const [anna, ben] = [randomUUID(), randomUUID()];
-  let a = await request(host, "room:create", { playerId: anna, name: "Anna", characterId: "alpha_rick_prime", gameId: "fuenf-wege" });
+  let a = await request(host, "room:create", { playerId: anna, name: "Anna", characterId: "rig_max", gameId: "fuenf-wege" });
   assert.equal(a.config.gameId, "fuenf-wege");
   assert.equal(a.config.playerCount, 2);
-  let b = await request(guest, "room:join", { code: a.code, playerId: ben, name: "Ben", characterId: "alpha_morty_smith" });
+  let b = await request(guest, "room:join", { code: a.code, playerId: ben, name: "Ben", characterId: "rig_sonnenschmied" });
   await assert.rejects(request(host, "room:configure", { gameId: "fuenf-wege", wegeFormat: 2 }), /Best of 1, 3 oder 5/);
   await assert.rejects(request(guest, "room:configure", { gameId: "fuenf-wege", wegeFormat: 3 }), /Nur der Host/);
   a = await request(host, "room:configure", { gameId: "fuenf-wege", playerCount: 5, wegeFormat: 3 });

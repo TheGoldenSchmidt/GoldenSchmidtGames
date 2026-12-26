@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -35,7 +36,7 @@ namespace GSG.ConsoleEdition
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             Application.targetFrameRate = 60;
             window = new ConsoleWindow();
-            Fx.Reduced = Array.IndexOf(Environment.GetCommandLineArgs(), "-gsgReduced") >= 0;
+            Remembered();
             panel = Instantiate(Resources.Load<PanelSettings>("GSG/UI/Panel"));
             panel.referenceResolution = new Vector2Int(960, 540);
             panel.screenMatchMode = PanelScreenMatchMode.Expand;
@@ -47,9 +48,7 @@ namespace GSG.ConsoleEdition
             FightLayer.StretchToParentSize();
             root.Add(FightLayer);
             view = new ConsoleView(root);
-            // Read the forge figures behind the title, so the choice shows them at once.
-            foreach (var (id, _) in ConsoleFlow.Figures) LabFigures.Preload(id);
-            Racing.RaceMemory.Load(Racing.RaceChoice.Kart); Racing.RaceMemory.Load(Racing.RaceChoice.Tricky);
+            StartCoroutine(Warm());
             changes = new InputAction("Console", InputActionType.PassThrough);
             foreach (var binding in PadMap.Buttons) changes.AddBinding("<Gamepad>/" + binding.control);
             changes.AddBinding("<Gamepad>/leftStick");
@@ -68,6 +67,57 @@ namespace GSG.ConsoleEdition
                 StartCoroutine(Array.IndexOf(Environment.GetCommandLineArgs(), "-gsgMeasure") >= 0 ? check.Measure() : check.Run());
             }
 #endif
+        }
+
+        /// <summary>
+        /// The title stands first. Everything else follows behind it, one piece after the other: tracks, pictures and the
+        /// figures from files, so the choice shows them at once. Whoever is faster only waits for what they chose.
+        /// </summary>
+        IEnumerator Warm()
+        {
+            yield return null; yield return null;
+            Racing.RaceMemory.Load(Racing.RaceChoice.Kart); Racing.RaceMemory.Load(Racing.RaceChoice.Tricky);
+            for (var pictures = view.Preload(); pictures.MoveNext();) yield return null;
+            foreach (var (id, _) in ConsoleFlow.Figures)
+            {
+                if (!LabFigures.Known(id)) continue;
+                bool done = false;
+                LabFigures.Request(id, _ => done = true);
+                while (!done) yield return null;
+            }
+        }
+
+        // ---- options page ------------------------------------------------------------------------
+
+        const string Kept = "GSG.Console.";
+        (bool sound, bool music, bool calm) applied;
+        bool picture;
+
+        void Remembered()
+        {
+            Flow.Sound = PlayerPrefs.GetInt(Kept + "Geraeusche", 1) == 1; Flow.Music = PlayerPrefs.GetInt(Kept + "Musik", 1) == 1;
+            Flow.Calm = PlayerPrefs.GetInt(Kept + "Ruhig", 0) == 1 || Array.IndexOf(Environment.GetCommandLineArgs(), "-gsgReduced") >= 0;
+            Flow.Full = picture = window.Full;
+            Apply();
+        }
+
+        void Apply()
+        {
+            applied = (Flow.Sound, Flow.Music, Flow.Calm);
+            Sfx.SfxOn = Flow.Sound; Sfx.MusicOn = Flow.Music; Fx.Reduced = Flow.Calm;
+            if (Sfx.Instance) Sfx.Instance.ApplyGain();
+        }
+
+        void Options()
+        {
+            Flow.Board = Keyboard.current != null;
+            if (Flow.Pads.Length != Gamepad.all.Count || !Gamepad.all.Select(p => p.deviceId).SequenceEqual(Flow.Pads)) Flow.Pads = Gamepad.all.Select(p => p.deviceId).ToArray();
+            if (window.Update()) Flow.Full = picture = window.Full;
+            if (Flow.Full != picture) { picture = Flow.Full; window.Toggle(); }
+            if (applied == (Flow.Sound, Flow.Music, Flow.Calm)) return;
+            Apply();
+            PlayerPrefs.SetInt(Kept + "Geraeusche", Flow.Sound ? 1 : 0); PlayerPrefs.SetInt(Kept + "Musik", Flow.Music ? 1 : 0); PlayerPrefs.SetInt(Kept + "Ruhig", Flow.Calm ? 1 : 0);
+            PlayerPrefs.Save();
         }
 
         void Loaded(Scene scene, LoadSceneMode mode)
@@ -144,9 +194,12 @@ namespace GSG.ConsoleEdition
         void Press(int id, Key key, Kombat.KombatInput input)
         {
             if (!focused || key == Key.None || changedFrame == Time.frameCount) return;
-            var before = Flow.Screen;
+            var (before, focus) = (Flow.Screen, Flow.Focus);
             Flow.Press(id, key, input);
-            if (Flow.Screen != before) changedFrame = Time.frameCount;
+            if (Flow.Screen != before) { changedFrame = Time.frameCount; Sfx.Menu(key == Key.Circle ? "back" : "click"); }
+            else if (before is Page.Duel or Page.Loading) return;
+            else if (Flow.Focus != focus || key is Key.Left or Key.Right) Sfx.Menu("move");
+            else if (key == Key.Cross) Sfx.Menu("click");
         }
 
         void DeviceChanged(InputDevice device, InputDeviceChange change)
@@ -174,7 +227,7 @@ namespace GSG.ConsoleEdition
 
         void Update()
         {
-            window.Update();
+            Options();
             if (Keyboard.current?.f11Key.wasPressedThisFrame == true) window.Toggle();
             var request = Flow.TakeRequest();
             if (request == Request.Quit) { Application.Quit(); return; }

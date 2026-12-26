@@ -89,7 +89,8 @@ foreach (var trace in doc.RootElement.EnumerateArray())
     if (trace.TryGetProperty("kit", out var kit)) { CheckKit(kit); kitChecked = true; continue; }
     int count = trace.GetProperty("players").GetInt32();
     var ids = Enumerable.Range(0, count).Select(i => "p" + i).ToList();
-    var sim = new FightSim(ids, trace.GetProperty("lives").GetInt32(), trace.GetProperty("minutes").GetDouble(), trace.GetProperty("seed").GetUInt32());
+    var sim = new FightSim(ids, trace.GetProperty("lives").GetInt32(), trace.GetProperty("minutes").GetDouble(), trace.GetProperty("seed").GetUInt32(),
+        trace.TryGetProperty("factions", out var factions) ? factions.EnumerateArray().Select(f => f.GetString()).ToList() : null);
     string scenario = trace.TryGetProperty("scenario", out var name) ? name.GetString() : null;
     var puts = trace.TryGetProperty("puts", out var list) ? list.EnumerateArray().ToList() : new List<JsonElement>();
     int n = 0, hits = 0;

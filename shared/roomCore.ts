@@ -4,7 +4,7 @@ import { isPlayableMini, type PlayableMiniId } from "./minigameCatalog";
 import type { LavaHostGame } from "./matches/lavaHost";
 import { MATCH_MODULES, publicMatch, type MatchId } from "./matches/framework";
 import { applyPartyAction, applyPartyControl, applyPartyUnity, createPartyGame, neutralizePartyInputs, PARTY_DEFAULTS, partyOptions, publicParty, selectPartyTestMini, shiftPartyClock, startPartyTestDuel, tickParty, type PartyAction, type PartyGame, type PartyOptions, type PartyUnityReport } from "./party";
-import { CHARACTERS, characterId, isCharacterId } from "./characters";
+import { BOT_CHARACTERS, characterId, isCharacterId } from "./characters";
 import { PartyBotDriver } from "./partyBots";
 import { publicArena, type ArenaInput } from "./partyArena";
 import { createKribbelnGame, rollKribbeln, submitKribbeln } from "./kribbeln";
@@ -12,7 +12,7 @@ import { chooseReihenRps, continueReihen, createReihenGame, isReihenLevel, place
 import { createWegeGame, finishWegeTactic, isWegeFormat, moveWegeFigure, nextWegeGame, placeWege, publicWege, swapWegePriority, type WegeGame } from "./fuenfWege";
 import { answerQuiz, createQuizGame, isQuizLength, isQuizTopics, nextQuiz, publicQuiz, QUIZ_DEFAULT_LENGTH, QUIZ_DEFAULT_TOPICS, reportQuiz, revealQuiz, type QuizGame } from "./quiz";
 import { QUIZ_PACK } from "./quizPack";
-import { checkRaceReport, createRaceGame, endRace, goalRace, nextRace, noteRaceReport, publicRace, raceOptions, readyRace, tickRace, type RaceGame, type RaceOptions } from "./race";
+import { checkRaceReport, createRaceGame, endRace, goalRace, nextRace, noteRaceReport, publicRace, raceOptions, readyRace, tickRace, versusLap, type RaceGame, type RaceOptions } from "./race";
 import { accuseDurak, attackDurak, cheatDefendDurak, cheatThrowInDurak, createDurakGame, defendDurak, finishDurakBout, takeDurak, throwInDurak, transferDurak } from "./durak";
 import {
   QWIXX_COLORS,
@@ -399,7 +399,7 @@ hub.onPeer((socket) => {
     const id=cleanPlayerId(payload.playerId),code=createCode();
     if (!id) return callback({ok:false,error:"Ungültige Spieler-ID."});
     const players:Player[]=[{id,name:cleanName(payload.name,"Gast"),connected:true,ready:false,score:0,characterId:payload.characterId}];
-    for(let i=0;i<payload.bots!;i++)players.push({id:`bot-${randomUUID()}`,name:`Inselbot ${i+1}`,connected:true,ready:true,score:0,bot:true,characterId:CHARACTERS[randomInt(CHARACTERS.length)].id});
+    for(let i=0;i<payload.bots!;i++)players.push({id:`bot-${randomUUID()}`,name:`Inselbot ${i+1}`,connected:true,ready:true,score:0,bot:true,characterId:BOT_CHARACTERS[randomInt(BOT_CHARACTERS.length)].id});
     const room:RoomState={code,hostId:id,players,phase:"lobby",config:{gameId:mode,playerCount:players.length,party:partyOptions({rounds:PARTY_DEFAULTS.rounds})},partyTest:{seed:payload.seed!}};
     registerRoom(room);enterRoom(socket.id,room,id);callback({ok:true,data:publicRoom(room,id)});
   });
@@ -547,22 +547,24 @@ hub.onPeer((socket) => {
     runQuizAction(callback, (game, playerId) => reportQuiz(game, playerId, payload.index));
   });
   // Rennen: Jedes Handy fährt selbst. Der Raum prüft Meldungen und Zielzeiten und gibt Start, Ende und Punkte vor.
-  function runRaceAction(callback: (ack: Ack<{ accepted: boolean }>) => void, action: (game: RaceGame, playerId: string) => RaceGame, hostOnly = false) {
+  function runRaceAction(callback: (ack: Ack<{ accepted: boolean }>) => void, action: (game: RaceGame, playerId: string, connected: Set<string>) => RaceGame, hostOnly = false) {
     const member = socketMembership.get(socket.id);
     const room = member ? rooms.get(member.roomCode) : undefined;
     if (!member || !room?.raceGame || room.phase !== "playing") return callback({ ok: false, error: "Das Rennen ist nicht aktiv." });
     if (hostOnly && room.hostId !== member.playerId) return callback({ ok: false, error: "Das entscheidet der Host." });
     try {
-      const next = action(room.raceGame, member.playerId);
+      const next = action(room.raceGame, member.playerId, new Set(connectedPlayers(room).map(player => player.id)));
       if (next !== room.raceGame) { room.raceGame = next; broadcast(room); }
       callback({ ok: true, data: { accepted: true } });
     } catch (error) { callback({ ok: false, error: error instanceof Error ? error.message : "Aktion nicht möglich." }); }
   }
-  withPayload("race:ready", (payload: { race?: unknown }, callback: (ack: Ack<{ accepted: boolean }>) => void) => {
-    runRaceAction(callback, (game, playerId) => readyRace(game, playerId, payload.race));
+  withPayload("race:ready", (payload: { race?: unknown; lap?: unknown }, callback: (ack: Ack<{ accepted: boolean }>) => void) => {
+    runRaceAction(callback, (game, playerId) => readyRace(game, playerId, payload.race, payload.lap));
   });
-  withPayload("race:goal", (payload: { race?: unknown; seat?: unknown; time?: unknown }, callback: (ack: Ack<{ accepted: boolean }>) => void) => {
-    runRaceAction(callback, (game, playerId) => goalRace(game, playerId, payload.race, payload.seat, payload.time, Date.now()));
+  withPayload("race:goal", (payload: { race?: unknown; seat?: unknown; time?: unknown; fuel?: unknown }, callback: (ack: Ack<{ accepted: boolean }>) => void) => {
+    runRaceAction(callback, (game, playerId, connected) => game.versus
+      ? versusLap(game, playerId, payload.race, payload.seat, payload.time, payload.fuel, Date.now(), connected)
+      : goalRace(game, playerId, payload.race, payload.seat, payload.time, Date.now()));
   });
   withPayload("race:next", (payload: { race?: unknown }, callback: (ack: Ack<{ accepted: boolean }>) => void) => {
     runRaceAction(callback, game => nextRace(game, payload.race, Date.now()), true);

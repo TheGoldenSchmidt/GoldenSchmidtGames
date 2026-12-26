@@ -82,7 +82,7 @@ try {
   assert.equal((await request("/login", "POST", { username: "does-not-exist", password: "wrong" })).status, 401);
   const login = await request("/login", "POST", { username: "oWnEr", password: "a strong test password" });
   assert.equal(login.data.account.id, owner.account.id);
-  const settings = { displayName: "Die Entwicklerin", sound: false, characterId: "alpha_korvo" };
+  const settings = { displayName: "Die Entwicklerin", sound: false, characterId: "lab_kroesus" };
   assert.equal((await request("/settings", "PUT", settings, developer.cookie)).status, 200);
   assert.deepEqual((await request("/me", "GET", undefined, developer.cookie)).data.account.settings, settings);
   assert.equal((await request("/settings", "PUT", { ...settings, characterId: "invalid" }, developer.cookie)).status, 400);
@@ -103,10 +103,10 @@ try {
   assert.deepEqual(concurrent.map(result => result.status).sort(), [200, 400], "Einladung ist auch bei gleichzeitiger Einlösung einmalig");
 
   const guest = await connect(), a = await connect(developer.cookie), b = await connect(player.cookie);
-  const impersonation = await guest.timeout(5000).emitWithAck("room:create", { playerId: " " + developer.account.id + " ", characterId: "alpha_korvo" });
+  const impersonation = await guest.timeout(5000).emitWithAck("room:create", { playerId: " " + developer.account.id + " ", characterId: "lab_kroesus" });
   assert.equal(impersonation.ok, false);
-  const room = await emit(a, "room:create", { playerId: developer.account.id, characterId: "alpha_korvo", gameId: "kribbeln" });
-  const joined = await emit(b, "room:join", { playerId: player.account.id, code: room.code, characterId: "alpha_rick_prime" });
+  const room = await emit(a, "room:create", { playerId: developer.account.id, characterId: "lab_kroesus", gameId: "kribbeln" });
+  const joined = await emit(b, "room:join", { playerId: player.account.id, code: room.code, characterId: "rig_max" });
   await emit(a, "room:ready");
   let game = await emit(b, "room:ready");
   assert.ok(game.statisticsId);

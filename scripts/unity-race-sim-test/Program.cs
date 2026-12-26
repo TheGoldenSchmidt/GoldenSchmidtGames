@@ -11,6 +11,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using GSG.Racing;
 
@@ -92,6 +93,39 @@ foreach (bool kart in new[] { true, false })
     Check("shared/raceTracks.ts nennt dieselben Strecken", ts.Contains($"  kart: [\n{List(RaceTracks.KartNames, RaceTracks.KartSizes)}\n  ],\n  tricky: [\n{List(RaceTracks.TrickyNames, RaceTracks.TrickySizes)}\n  ]"));
     Check("shared/raceTracks.ts nennt dieselben Nummern", ts.Contains("{ " + string.Join(", ", words.Select((w, i) => { var (from, to) = TrackGenerator.Range(i); return $"{w}: [{from}, {to}]"; })) + " }"));
     Check("shared/race.ts: Punkte und Meldungsgrößen", rules.Contains($"RACE_POINTS = [{string.Join(", ", RaceCup.Points)}]") && rules.Contains($"RACE_ROW = {RaceGuest.Fields}, RACE_EVENT = {KartSim.EventFields}"));
+    Check("shared/race.ts: Tank im Versus", rules.Contains($"RACE_FUEL_LAPS = {TrickyDuel.FuelLaps};"));
+}
+
+// ---- Versus: dieselben Fälle wie in scripts/race-rules-test.ts, dann ein ganzes Duell auf der Strecke ---
+foreach (var c in JsonDocument.Parse(File.ReadAllText("scripts/race-versus-cases.json")).RootElement.GetProperty("cases").EnumerateArray())
+{
+    var duel = new TrickyDuel(c.GetProperty("players").GetInt32(), 50f, c.GetProperty("first").GetInt32());
+    var turns = new List<int>();
+    foreach (var drive in c.GetProperty("laps").EnumerateArray()) { duel.Burn(duel.fuel[duel.turn] - drive[1].GetSingle()); duel.Finish(drive[0].GetSingle()); turns.Add(duel.turn); }
+    int[] Numbers(string key) => c.GetProperty(key).EnumerateArray().Select(n => n.GetInt32()).ToArray();
+    Check($"Versus · {c.GetProperty("name").GetString()}", turns.SequenceEqual(Numbers("turns")) && duel.rank.SequenceEqual(Numbers("rank")), string.Join(" ", turns));
+}
+{
+    // Drei Testfahrer trödeln am Start, jeder Versuch gelingt etwas besser. Jeder dritte wird nach zehn Sekunden abgebrochen.
+    var t = canyon; float decent = new Medals(TrickyDriver.Lap(t).result).silver; const int People = 3;
+    var duel = new TrickyDuel(People, decent); var used = new float[People]; var tries = new int[People]; bool order = true, ended = false; int laps = 0, given = 0;
+    for (int guard = 0; guard < 400 && !(ended = duel.turn < 0); guard++)
+    {
+        int seat = duel.turn, dawdle = Math.Max(0, 900 - 130 * tries[seat] + 90 * seat); tries[seat]++;
+        order &= duel.rank.Skip(duel.rank.IndexOf(seat) + 1).All(s => duel.fuel[s] <= 0f);
+        var run = new TrickyRun(t); var driver = new TrickyDriver(); bool stop = tries[seat] % 3 == 0;
+        while (!run.finished)
+        {
+            run.Step(run.steps < dawdle ? default : driver.Drive(run)); run.events.Clear();
+            if (!run.finished) { if (duel.fuel[seat] > 0f) used[seat] += TrickyRun.Dt; duel.Burn(TrickyRun.Dt); }
+            if (!run.finished && duel.Hopeless(run.Time)) { run.Retire(); given++; }
+            if (!run.finished && stop && !duel.Empty && run.Time > 10f) { run.Restart(); stop = false; }
+        }
+        duel.Finish(run.result); laps++;
+    }
+    var final = duel.rank.Where(s => duel.best[s] > 0f).Select(s => duel.best[s]).ToArray();
+    Check("Versus · ganzes Duell zu dritt", ended && order && final.Length == People && final.SequenceEqual(final.OrderBy(x => x)) && used.All(u => u <= duel.tank + 0.02f),
+        $"{laps} Runden, davon {given} ohne Aussicht beendet, Zeiten {string.Join(" / ", final.Select(f => f.ToString("0.0")))}, Tank {duel.tank:0} s, verbraucht {string.Join(" / ", used.Select(u => u.ToString("0")))} s");
 }
 
 // ---- Online: drei Handys mit Verzögerung fahren dasselbe Kartrennen ------------------------------
@@ -290,7 +324,7 @@ static bool Beginner(RaceTrack t, uint seed, out int falls)
     return run.finished;
 }
 
-// ---- Tricky Tracks ----------------------------------------------------------------------------
+// ---- GoldenSchmidts Tricky Tracks ----------------------------------------------------------------------------
 var lap = TrickyDriver.Lap(canyon);
 Check("Tricky: Testfahrer im Ziel ohne Sturz", lap.finished && lap.falls == 0, $"{lap.result:0.000} s, {lap.topSpeed * 3.6f:0} km/h, {lap.events.Count(e => e == TrickyEvent.Drift)} Drifts, {lap.events.Count(e => e == TrickyEvent.Takeoff)} Sprünge");
 Check("Tricky: gleiche Fahrt, gleiche Zeit", TrickyDriver.Lap(RaceTracks.GoldenCanyon()).result == lap.result);
@@ -330,7 +364,7 @@ Check("Tricky: Rückkehr rollend am Kontrollpunkt", fall.car.Speed > 25f && Math
 fall.Restart();
 Check("Tricky: Neustart setzt alles zurück", fall.Time == 0f && fall.next == 0 && fall.splits.Count == 0 && fall.car.Speed == 0f);
 
-// ---- Kart Adventure ---------------------------------------------------------------------------
+// ---- GoldenSchmidts Kart Adventure ---------------------------------------------------------------------------
 KartSim Race(uint seed, int count = 6, int humans = 0) => new(island, count, humans, seed) { running = true };
 KartSim Whole(uint seed)
 {
@@ -368,7 +402,10 @@ KartItem Probe(int place, uint seed)
 }
 void Run((KartSim sim, Kart k, RaceInput[] input) t, float time, RaceInput input) { t.input[0] = input; for (int i = 0; i < time * 100; i++) t.sim.Step(t.input); }
 var solo = Solo();
-Run(solo, 4f, new RaceInput { gas = true });
+float Until(float share) { var t = Solo(); int n = 0; for (; n < 2000 && t.k.speed < Kart.TopSpeed * share; n++) Run(t, 0.01f, new RaceInput { gas = true }); return n * 0.01f; }
+float half = Until(0.5f), nearly = Until(0.95f);
+Check("Kart: zügig los, das Höchsttempo braucht Zeit", half < 1.4f && nearly > 5f && nearly < 7f, $"halbes Tempo nach {half:0.0} s, 95 % nach {nearly:0.0} s");
+Run(solo, 7f, new RaceInput { gas = true });
 Check("Kart: Höchsttempo", solo.k.speed > 22f && solo.k.speed < 27f, $"{solo.k.speed:0.0} m/s");
 float before = solo.k.speed;
 Run(solo, 0.6f, new RaceInput { gas = true, steer = 0.7f, drift = true });
@@ -380,18 +417,27 @@ Check("Kart: Loslassen zündet den Turbo", !solo.k.Drifting && solo.k.boost > 0.
 Run(solo, 0.4f, new RaceInput { gas = true });
 Check("Kart: Turbo ist spürbar schneller", solo.k.speed > Kart.TopSpeed * 1.25f, $"{solo.k.speed:0.0} m/s");
 // Schon ein kurzer Drift lohnt sich, und voll eingelenkt bleibt er ein Bogen statt einer Kehrtwende.
-var brief = Solo(); Run(brief, 4f, new RaceInput { gas = true });
+var brief = Solo(); Run(brief, 7f, new RaceInput { gas = true });
 Run(brief, 0.95f, new RaceInput { gas = true, steer = 1f, drift = true }); int small = brief.k.level;
 Run(brief, 0.35f, new RaceInput { gas = true });
 Check("Kart: kurzer Drift gibt schon einen kleinen Turbo", small == 1 && brief.k.speed > Kart.TopSpeed * 1.2f, $"{brief.k.speed:0.0} m/s");
 float Radius(bool drift)
 {
-    var bend = Solo(); Run(bend, 4f, new RaceInput { gas = true }); Run(bend, 0.8f, new RaceInput { gas = true, steer = 1f, drift = drift });
+    var bend = Solo(); Run(bend, 7f, new RaceInput { gas = true }); Run(bend, 0.8f, new RaceInput { gas = true, steer = 1f, drift = drift });
     var way = bend.k.fwd; Run(bend, 0.4f, new RaceInput { gas = true, steer = 1f, drift = drift });
     return bend.k.speed * 0.4f / MathF.Acos(Math.Clamp(Vector3.Dot(way, bend.k.fwd), -1f, 1f));
 }
 float swing = Radius(true), sweep = Radius(false);
-Check("Kart: Drift zieht enger als Lenken, aber nicht zu stark", swing < sweep * 0.85f && swing > 19f, $"{sweep:0} m → {swing:0} m");
+Check("Kart: Drift zieht enger als Lenken, aber nicht zu stark", swing < sweep * 0.93f && swing > 22f, $"{sweep:0} m → {swing:0} m");
+// Rucken: die Drehung ändert sich beim Einlenken, Halten, Gegenlenken und Loslassen nie sprunghaft.
+var soft = Solo(); Run(soft, 7f, new RaceInput { gas = true }); float jerk = 0f, rate = 0f, tallest = 0f; var nose = soft.k.fwd;
+foreach (var (time, input) in new[] { (0.9f, new RaceInput { gas = true, steer = 1f, drift = true }), (0.7f, new RaceInput { gas = true, drift = true }), (0.7f, new RaceInput { gas = true, steer = -1f, drift = true }), (0.8f, new RaceInput { gas = true }) })
+    for (int i = 0; i < time * 100; i++)
+    {
+        Run(soft, 0.01f, input); float now = MathF.Asin(Math.Clamp(Vector3.Cross(nose, soft.k.fwd).Y, -1f, 1f)) * 100f; nose = soft.k.fwd;
+        jerk = Math.Max(jerk, MathF.Abs(now - rate)); rate = now; tallest = Math.Max(tallest, soft.k.hop);
+    }
+Check("Kart: Drift setzt weich ein und aus", jerk < 0.12f && tallest < 0.2f, $"größter Sprung der Drehung {jerk:0.000} rad/s je Schritt, Hüpfer {tallest * 100f:0} cm");
 
 var hit = Solo(); hit.sim.karts[1].Place(flat, 230f, 0f); hit.sim.karts[1].coins = 5; hit.k.item = KartItem.Nugget; hit.k.itemLeft = 1;
 Run(hit, 0.02f, new RaceInput { gas = true, item = true }); Run(hit, 1.6f, new RaceInput { gas = true });
@@ -425,6 +471,10 @@ foreach (float side in new[] { -1f, 1f })
 var idle = new KartSim(island, 1, 1, 4) { running = true };
 for (int i = 0; i < 9000; i++) idle.Step(new[] { new RaceInput { gas = true } });
 Check("Kart: ohne Lenken geht es an der Bande entlang weiter", idle.karts[0].way > island.Length * 0.6f, $"{idle.karts[0].way:0} m in 90 s, Rettungen {idle.news.Count(n => n.kind == KartEvent.Fall)}");
+
+var bank = new GSG.SoundBank(File.ReadAllBytes("unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/Klaenge.bytes"));
+var loud = bank.clips.Values.SelectMany(list => list).Select(clip => (clip.name, peak: bank.Decode(clip).Max(v => Math.Abs(v)))).ToList();
+Check("Klangbank: jeder Klang lässt sich entpacken und übersteuert nicht", loud.Count > 100 && loud.All(c => c.peak > 0.1f && c.peak < 0.98f), $"{loud.Count} Klänge, am lautesten {loud.OrderBy(c => c.peak).Last()}");
 
 var watch = System.Diagnostics.Stopwatch.StartNew();
 Whole(3);

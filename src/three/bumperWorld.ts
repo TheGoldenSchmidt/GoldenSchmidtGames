@@ -101,7 +101,7 @@ export function createBumperWorld(host: HTMLElement, read: () => MatchWorldFrame
     const spark = kit.ball(group, COLOR.spark, 0, CAR_TOP, -.36, .07); spark.castShadow = false;
     spark.material = (spark.material as T.MeshStandardMaterial).clone(); (spark.material as T.MeshStandardMaterial).emissive = new T.Color(COLOR.spark);
     const flame = kit.cone(group, COLOR.turbo, 0, .32, -.62, .16, .45); flame.rotation.x = -Math.PI / 2; flame.castShadow = false;
-    const fig = riggedFigure(chars, chosen, style, color, FIGURE_H); fig.group.position.set(0, .22, -.08); group.add(fig.group); fig.setLoop("drive");
+    const fig = riggedFigure(chars, chosen, style, color, FIGURE_H, undefined, true); fig.group.position.set(0, .22, -.08); group.add(fig.group); fig.setLoop("drive");
     const lives = [0, 1, 2].map(i => kit.ball(group, COLOR.life, (i - 1) * .17, CAR_TOP + .3, 0, .07));
     const marker = own ? kit.cone(group, COLOR.own, 0, CAR_TOP + .65, 0, .17, .32) : undefined;
     if (marker) marker.rotation.x = Math.PI;

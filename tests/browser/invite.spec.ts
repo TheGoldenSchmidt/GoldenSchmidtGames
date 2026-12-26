@@ -12,7 +12,7 @@ async function otherRoom(hosts: Socket[]) {
   const host = io("http://127.0.0.1:4177", { transports: ["websocket"] });
   hosts.push(host);
   await expect.poll(() => host.connected).toBe(true);
-  return request<RoomState>(host, "room:create", { playerId: randomUUID(), characterId: "alpha_rick_prime", name: "Berta" });
+  return request<RoomState>(host, "room:create", { playerId: randomUUID(), characterId: "rig_max", name: "Berta" });
 }
 /** Replaces the share menu, which a headless browser does not have. */
 const withShareMenu = (page: Page, cancel = false) => page.addInitScript(cancelled => {
@@ -30,7 +30,7 @@ async function createRoom(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: /Online spielen/ }).tap();
   await page.getByRole("button", { name: /^Raum erstellen/ }).tap();
-  await selectEntryCharacter(page, "Prime Rick");
+  await selectEntryCharacter(page, "Wikinger Max");
   await page.getByRole("button", { name: "Neuen Raum erstellen", exact: true }).tap();
   const code = page.getByRole("button", { name: "Raumcode kopieren" }).locator("strong");
   await expect(code).toHaveText(/^[A-Z0-9]{5}$/);
@@ -60,7 +60,7 @@ test("Einladung teilen: Der Link enthält nur den Raumcode, und wer ihn öffnet,
     // A later reload must not open the invitation again.
     expect(new URL(friend.url()).search).toBe("");
     await friend.getByRole("textbox", { name: "Dein Name" }).fill("Clara");
-    await selectEntryCharacter(friend, "Morty Smith");
+    await selectEntryCharacter(friend, "TheGoldenSchmidt");
     expect(await noOverflow(friend)).toBe(true);
     await friend.screenshot({ path: info.outputPath("einladung.png"), fullPage: true });
     await join.tap();
@@ -131,7 +131,7 @@ test("Unvollständiger Link öffnet das Startmenü, ein geschlossener Raum nennt
   await page.goto("/?raum=AB1");
   await expect(page.getByRole("button", { name: /Online spielen/ })).toBeVisible();
   await page.goto("/?raum=ZZZZZ");
-  await selectEntryCharacter(page, "Morty Smith");
+  await selectEntryCharacter(page, "TheGoldenSchmidt");
   await page.getByRole("button", { name: "Raum beitreten", exact: true }).tap();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Raumcode" })).toHaveValue("ZZZZZ");

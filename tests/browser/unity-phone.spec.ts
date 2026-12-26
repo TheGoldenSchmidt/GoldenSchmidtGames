@@ -55,7 +55,7 @@ test("Notch und Home-Leiste: Das Unity-Bild endet davor, auch im gedrehten Rahme
   const insets = (top: number, right: number, bottom: number, left: number) => cdp.send("Emulation.setSafeAreaInsetsOverride" as never, { insets: { top, right, bottom, left } } as never);
   await page.goto("/");
   await page.getByRole("button", { name: /Lokal spielen/ }).tap();
-  await page.getByRole("button", { name: /^Tricky Tracks/ }).first().tap();
+  await page.getByRole("button", { name: /^GoldenSchmidts Tricky Tracks/ }).first().tap();
   const frame = ".unity-game__frame", exit = ".unity-game__exit";
   await expect(page.locator(frame)).toBeVisible();
   expect(await box(frame), "Ohne Aussparung das ganze Bild").toEqual([0, 0, 390, 844]);

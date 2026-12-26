@@ -3,17 +3,7 @@
  * the fight training. What the rules' own lists name (combos, specials, steps) comes from there.
  */
 import { ACT, FACTIONS, MOVE_LIST, MOVES as KOMBAT_MOVES, STEP_LIST, type Act as KombatAct, type Slot } from "../../shared/matches/goldenKombat";
-import type { Act as FightAct } from "../../shared/matches/schulterkampf";
-
-/** Super Schulterkampf: every move a press can start. */
-export const FIGHT_MOVE_NAMES: Partial<Record<FightAct, string>> = {
-  jab1: "Schlag", jabRun: "Laufschlag", jab2: "Gerade", jab3: "Haken", side: "Frontkick", up: "Kinnhaken", down: "Tiefer Kick", kickHigh: "Hoher Kick",
-  air: "Luftschlag", airUp: "Luft-Kinnhaken", airDown: "Luftschlag abwärts",
-  charge: "Aufladen", superPunch: "Superschlag", sunPulse: "Sonnenpuls", sunQuake: "Sonnenbeben", rempler: "Rempler", rakete: "Rakete", stampfer: "Stampfer",
-  roll: "Rolle", airDodge: "Luftausweichen", block: "Block", blockLow: "Tiefer Block", parry: "Parade", climb: "Hochklettern",
-  pickup: "Aufheben", throw: "Wurf", sword1: "Schwerthieb", sword2: "Zweiter Hieb", sword3: "Dritter Hieb", swordUp: "Hieb nach oben", swordDash: "Schwertstoß", swordAir: "Lufthieb", swordAirDown: "Lufthieb abwärts",
-  shoot: "Schuss", reload: "Nachladen", spell: "Zauber", drink: "Trank"
-};
+export { MOVE_NAMES as FIGHT_MOVE_NAMES } from "../../shared/matches/schulterkampf";
 
 /** Order of the specials and of what a full meter starts in `MOVE_LIST`. */
 const SPECIALS: readonly Slot[] = ["Shot", "Fwd", "Back", "Down", "Up", "Air", "AirDown"], ULTIS: readonly Slot[] = ["Super"];

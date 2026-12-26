@@ -28,7 +28,7 @@ const solve = (room: RoomState) => {
 try {
   const host = await connect(); let guest = await connect();
   const [anna, ben] = [randomUUID(), randomUUID()];
-  let a = await request(host, "room:create", { playerId: anna, name: "Anna", characterId: "alpha_rick_prime", gameId: "quiz" });
+  let a = await request(host, "room:create", { playerId: anna, name: "Anna", characterId: "rig_max", gameId: "quiz" });
   assert.equal(a.config.gameId, "quiz");
   await assert.rejects(request(host, "room:configure", { gameId: "quiz", quizLength: 10 }), /8, 12 oder 16/);
   a = await request(host, "room:configure", { gameId: "quiz", playerCount: 2, quizLength: 8 });
@@ -38,7 +38,7 @@ try {
   await assert.rejects(request(host, "room:configure", { gameId: "quiz", quizTopics: "raten" }), /Wissen, Logik oder beides/);
   a = await request(host, "room:configure", { gameId: "quiz", playerCount: 2, quizTopics: "beides" });
   assert.deepEqual([a.config.quizTopics, a.config.quizLength], ["beides", 8]);
-  let b = await request(guest, "room:join", { code: a.code, playerId: ben, name: "Ben", characterId: "alpha_morty_smith" });
+  let b = await request(guest, "room:join", { code: a.code, playerId: ben, name: "Ben", characterId: "rig_sonnenschmied" });
   await assert.rejects(request(guest, "room:configure", { gameId: "quiz", quizLength: 16 }), /Nur der Host/);
   const token = b.sessionToken, seen: RoomState[] = [];
   guest.on("room:updated", (room: RoomState) => seen.push(room));
@@ -66,7 +66,7 @@ try {
   a = await act(host, "quiz:reveal", { index: 0 });
   assert.deepEqual(a.quizGame?.scores, { [anna]: 2, [ben]: 0 });
   guest = await connect();
-  b = await request(guest, "room:join", { code: a.code, playerId: ben, name: "Ben", characterId: "alpha_morty_smith", sessionToken: token });
+  b = await request(guest, "room:join", { code: a.code, playerId: ben, name: "Ben", characterId: "rig_sonnenschmied", sessionToken: token });
   assert.equal(b.quizGame?.phase, "reveal");
   b = await act(guest, "quiz:report", { index: 0 });
   assert.equal(b.quizGame?.reported.length, 1);

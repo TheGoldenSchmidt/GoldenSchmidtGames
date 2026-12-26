@@ -25,7 +25,7 @@ test("Beide Minispielmodi sind in der Lobby konfigurierbar", async ({ page }, te
   await page.goto("/");
   await page.getByRole("button", { name: /Online spielen/ }).click();
   await page.getByRole("button", { name: /^Raum erstellen/ }).click();
-  await selectEntryCharacter(page, "Morty Smith");
+  await selectEntryCharacter(page, "TheGoldenSchmidt");
   await page.getByRole("button", { name: "Neuen Raum erstellen" }).click();
   await selectLobbyGame(page, "roll-it-up");
   // Roll It Up!: number of players and board (default Bauschale).
@@ -149,7 +149,7 @@ test("Lokal spielen: Gruppen und ein Minispiel aus „Noch in Bearbeitung“ geg
   await expect(page.getByRole("heading", { name: "Neon Pong", exact: true })).toBeVisible();
   // Neon Pong needs two or four players: one or three bots.
   await expect(page.getByLabel("Bot-Mitspieler").locator("option")).toHaveText(["1 Bot", "3 Bots"]);
-  await page.getByLabel("Deine Spielfigur").selectOption({ label: "Morty Smith" });
+  await page.getByLabel("Deine Spielfigur").selectOption({ label: "TheGoldenSchmidt" });
   await page.getByRole("button", { name: /mit Bots erstellen$/ }).click();
   await expect(selectedLobbyGame(page)).toHaveText("Neon Pong");
   await expect(page.getByRole("combobox", { name: "Minispiel", exact: true })).toHaveValue("pong");

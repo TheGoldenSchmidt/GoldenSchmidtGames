@@ -427,6 +427,17 @@
     margin-top: 6px;
 }
 
+/* More than four buttons: three in a row, or the panel gets higher than a phone held sideways. */
+.gsg-root--wide .gsg-overlay--many .gsg-button {
+    flex-basis: 30%;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+.gsg-root--wide .gsg-overlay--many .gsg-button__text {
+    font-size: 17px;
+}
+
 /* Fight controls (Super Schulterkampf, Golden Kombat): sizes and places come from FightControls in C#,
    the same numbers as the web view. Ring of neutral attacks in the joystick; direction keys as a cross. */
 .gsg-stick-ring {

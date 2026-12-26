@@ -1,4 +1,6 @@
-/** Match effects are synthesized. Menu navigation shares one short mouse sample. */
+import { readSoundBank } from "./soundBank";
+
+/** Match effects are recordings from the sound bank, loaded with the first match. Menu navigation shares one short mouse sample. */
 const KEY = "gsg.match.sound";
 let context: AudioContext | undefined;
 
@@ -12,6 +14,23 @@ export function setSoundEnabled(on: boolean, sync = true) {
 export function unlockSound() {
   try { context ??= new AudioContext(); if (context.state === "suspended") void context.resume(); } catch { context = undefined; }
 }
+
+let clips: Promise<Map<string, AudioBuffer[]>> | undefined, ready: Map<string, AudioBuffer[]> | undefined;
+
+/** Loads the effects once; until then (and without them) everything runs silently. */
+function loadClips(audio: AudioContext) {
+  clips ??= fetch(new URL("../assets/audio/klaenge.bin", import.meta.url))
+    .then(response => { if (!response.ok) throw Error("Klangbank fehlt"); return response.arrayBuffer(); })
+    .then(bytes => ready = new Map([...readSoundBank(bytes)].map(([name, list]) => [name, list.map(({ rate, samples }) => {
+      const buffer = audio.createBuffer(1, samples.length, rate);
+      buffer.getChannelData(0).set(samples);
+      return buffer;
+    })])));
+  clips.catch(() => { clips = undefined; });
+}
+
+/** Unlocks the audio and fetches the effects of the minigames. */
+export function prepareSfx() { unlockSound(); if (context) loadClips(context); }
 
 let clickBuffer: Promise<AudioBuffer> | undefined;
 
@@ -34,37 +53,35 @@ export async function playMenuClick(direction: "forward" | "back" = "forward") {
   } catch { clickBuffer = undefined; }
 }
 
-export type Sfx = "tick" | "go" | "shot" | "hit" | "score" | "fail" | "win" | "bounce" | "power" | "boom";
-const SHAPES: Record<Sfx, { f: number; to: number; d: number; type: OscillatorType; v: number; noise?: boolean }> = {
-  tick: { f: 660, to: 660, d: .06, type: "square", v: .03 },
-  go: { f: 880, to: 1320, d: .18, type: "square", v: .05 },
-  shot: { f: 220, to: 60, d: .16, type: "sawtooth", v: .07, noise: true },
-  hit: { f: 300, to: 120, d: .12, type: "triangle", v: .07 },
-  score: { f: 520, to: 1040, d: .2, type: "triangle", v: .05 },
-  fail: { f: 300, to: 110, d: .3, type: "sawtooth", v: .05 },
-  win: { f: 523, to: 1046, d: .45, type: "triangle", v: .06 },
-  bounce: { f: 440, to: 520, d: .05, type: "sine", v: .05 },
-  power: { f: 400, to: 1600, d: .25, type: "sine", v: .05 },
-  boom: { f: 120, to: 40, d: .35, type: "sawtooth", v: .08, noise: true }
+export type Sfx = "tick" | "go" | "shot" | "hit" | "score" | "fail" | "win" | "bounce" | "power" | "boom" | "tap" |
+  "slap" | "punch" | "smash" | "guard" | "parry" | "shatter" | "swing" | "splash" | "bump" | "gong";
+/** Recording, loudness and pitch of each effect; `even`: melodic, always at the same pitch. */
+export const SOUNDS: Record<Sfx, { clip: string; v: number; rate?: number; even?: boolean }> = {
+  tick: { clip: "tick", v: .5, even: true }, go: { clip: "go", v: .7, even: true }, tap: { clip: "blip", v: .3, even: true },
+  score: { clip: "chime", v: .6, even: true }, fail: { clip: "lose", v: .5, even: true }, win: { clip: "fanfare", v: .7, even: true },
+  gong: { clip: "gong", v: .7, even: true },
+  shot: { clip: "shot", v: .5 }, boom: { clip: "burst", v: .8 }, power: { clip: "boost", v: .6, rate: 1.1 }, bounce: { clip: "blip", v: .4, rate: .85 },
+  hit: { clip: "punch", v: .8 }, slap: { clip: "slap", v: .7 }, punch: { clip: "punch", v: .9 }, smash: { clip: "smash", v: 1 }, swing: { clip: "swing", v: .5 },
+  guard: { clip: "guard", v: .8 }, parry: { clip: "parry", v: .9 }, shatter: { clip: "shatter", v: .9 },
+  splash: { clip: "splash", v: .5 }, bump: { clip: "bump", v: .7 }
 };
+
+const variant = new Map<Sfx, number>();
 
 export function playSfx(kind: Sfx) {
   if (!context || !soundEnabled()) return;
   try {
-    const shape = SHAPES[kind], now = context.currentTime, gain = context.createGain();
-    gain.gain.setValueAtTime(shape.v, now);
-    gain.gain.exponentialRampToValueAtTime(.0001, now + shape.d);
-    gain.connect(context.destination);
-    const osc = context.createOscillator();
-    osc.type = shape.type;
-    osc.frequency.setValueAtTime(shape.f, now);
-    osc.frequency.exponentialRampToValueAtTime(shape.to, now + shape.d);
-    osc.connect(gain); osc.start(now); osc.stop(now + shape.d);
-    if (shape.noise) {
-      const buffer = context.createBuffer(1, Math.floor(context.sampleRate * shape.d), context.sampleRate), data = buffer.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-      const source = context.createBufferSource(); source.buffer = buffer; source.connect(gain); source.start(now);
-    }
+    loadClips(context);
+    const { clip, v, rate = 1, even } = SOUNDS[kind], list = ready?.get(clip);
+    if (!list) return;
+    const which = ((variant.get(kind) ?? Math.floor(Math.random() * list.length)) + 1) % list.length;
+    variant.set(kind, which);
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = list[which];
+    source.playbackRate.value = even ? rate : rate * (.95 + Math.random() * .1);
+    gain.gain.value = v * .7;
+    source.connect(gain).connect(context.destination);
+    source.start();
   } catch { /* audio is optional */ }
 }
 

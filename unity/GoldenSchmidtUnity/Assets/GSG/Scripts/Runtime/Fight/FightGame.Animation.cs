@@ -28,7 +28,7 @@ namespace GSG.Fight
         {
             // The simulation already gave the victim vertical velocity. Use the stance before contact.
             v.reaction = !v.wasGround ? "k_airHit" : heavy ? "k_hit"
-                : move is "up" or "airUp" or "kickHigh" or "rakete" ? "k_hitHead" : "k_hitLight";
+                : move is "up" or "airUp" or "kickHigh" or "rakete" or "sUp" or "sAirUp" or "sHigh" or "sSprung" or "fUp" or "fAirUp" or "fHigh" or "fHaken" ? "k_hitHead" : "k_hitLight";
             v.lastHitUntil = b.hitUntil;
             v.reactAt = now;
             v.takeOff = v.landing = -10000;
@@ -86,10 +86,11 @@ namespace GSG.Fight
                     if (Hud.DebugInput && v.seat.isPlayer)
                         Debug.Log($"[GSG] Kampf {b.act} → {motion?.clip ?? b.act}");
                     if (motion != null && FightSim.Moves[b.act].hits != null)
-                        Sfx.Play("shove", v.seat.isPlayer ? .5f : .2f, Random.Range(1.2f, 1.5f));
-                    if (b.act == "rakete" || b.act == "rempler") Fx.Dust(v.root.position, Palette.Door, 10);
-                    if (b.act == "stampfLand") { Fx.Dust(W(b.x, b.y), Palette.IsleSand, 22); Shake(.25f); Sfx.Play("thud", .8f, .8f); }
-                    if (b.act == "roll" || b.act == "airDodge") Sfx.Play("dive", .3f, 1.4f);
+                        Sfx.Play(b.act.StartsWith("sword") || b.act.StartsWith("sKling") ? "blade" : FightSim.Moves[b.act].weight == "heavy" ? "heave" : "swing", v.seat.isPlayer ? 1f : .5f);
+                    var def = FightSim.Moves[b.act];
+                    if (def.rise != null || def.dash != null) Fx.Dust(v.root.position, b.faction == "garde" ? Palette.Door : Smoke(b.faction), 10);
+                    if (b.act is "stampfLand" or "sSturzLand" or "fSturzLand") { Fx.Dust(W(b.x, b.y), Palette.IsleSand, 22); Shake(.25f); Sfx.Play(b.act == "fSturzLand" ? "burst" : "smash", .8f, .9f); }
+                    if (b.act == "roll" || b.act == "airDodge") Sfx.Play("dive", v.seat.isPlayer ? .8f : .4f, 1.1f);
                     v.yaw = b.face * 115f;
                     if (motion != null && b.actAt != v.contactAt && !trainingPaused)
                         v.blend.Begin(now, motion.BlendAt(age));
@@ -127,7 +128,7 @@ namespace GSG.Fight
             if (stunned || trainingPaused) v.blend.Cancel();
             v.blend.Sample(now);
             Pose(v, b, motion, now, age, ground, stunned);
-            v.blend.Fist(b.weapon == "" && b.act != "sunPulse" && b.act != "sunQuake" && sim.winner != b.id);
+            v.blend.Fist(b.weapon == "" && b.act is not ("sunPulse" or "sunQuake" or "sFontaene" or "fWalze" or "fBall") && sim.winner != b.id);
 
             float yaw = b.ledge != 0 ? b.face * 75f : b.face * 115f;
             v.yaw = trainingPaused ? yaw : Mathf.MoveTowardsAngle(v.yaw, yaw, 900f * dt);

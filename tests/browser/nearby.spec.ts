@@ -26,7 +26,7 @@ async function enter(page: Page, guest = false) {
   await page.goto("/");
   await page.getByRole("button",{name:/Online spielen/}).click();
   await page.getByRole("button", {name: guest ? /^Raum beitreten/ : /^Raum erstellen/}).click();
-  await selectEntryCharacter(page, "Morty Smith");
+  await selectEntryCharacter(page, "Wikinger Max");
   await page.getByRole("radio", {name: guest ? /QR vom Handy-Host/ : /Dieses Handy/}).check();
 }
 
@@ -183,7 +183,7 @@ test("Handy-Host setzt seinen Tisch fort und entfernt geschlossene Partien",asyn
   await page.goto("/");
   await page.getByRole("button",{name:/Lokal spielen/}).click();
   await page.getByRole("button",{name:/^Inselparty 1–5 Bots/}).click();
-  await page.getByLabel("Deine Spielfigur").selectOption({label:"Morty Smith"});
+  await page.getByLabel("Deine Spielfigur").selectOption({label:"TheGoldenSchmidt"});
   await page.getByLabel("Bot-Mitspieler").selectOption("1");
   await page.getByRole("button",{name:"Partie mit Bots erstellen"}).click();
   await page.getByRole("button",{name:"Ich bin bereit",exact:true}).click();

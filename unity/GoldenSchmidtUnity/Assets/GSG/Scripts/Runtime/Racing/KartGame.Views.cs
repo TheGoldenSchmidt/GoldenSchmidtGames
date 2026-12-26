@@ -161,7 +161,7 @@ namespace GSG.Racing
                 if (down && !struck[0])
                 {
                     float near = 0f; for (int i = 0; i < humans; i++) near = Mathf.Max(near, 1f - (views[i].car.transform.position - arm.position).magnitude / 45f);
-                    if (near > 0f) { Sfx.Play("thud", near, 0.7f); if (near > 0.4f) Fx.Shake(0.25f * near); Fx.Sparks(arm.position + Vector3.up * 0.3f, Palette.LavaGlow, 16); Fx.Dust(arm.position, Palette.Stone, 8); }
+                    if (near > 0f) { Sfx.Play("anvil", near, 0.95f); if (near > 0.4f) Fx.Shake(0.25f * near); Fx.Sparks(arm.position + Vector3.up * 0.3f, Palette.LavaGlow, 16); Fx.Dust(arm.position, Palette.Stone, 8); }
                 }
                 struck[0] = down;
             }

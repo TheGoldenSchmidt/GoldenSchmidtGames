@@ -6,8 +6,8 @@ const server=createSpielraumServer(),port=await server.listen(0),sockets:Socket[
 const connect=async()=>{const s=io(`http://127.0.0.1:${port}`,{transports:["websocket"],forceNew:true,reconnection:false});sockets.push(s);await new Promise<void>((r,j)=>{s.once("connect",r);s.once("connect_error",j);});return s;};
 const request=<T=RoomState>(s:Socket,event:string,payload?:unknown)=>new Promise<T>((r,j)=>{const done=(e:Error|null,a:{ok:boolean;error?:string;data?:T})=>e?j(e):!a.ok?j(new Error(a.error)):r(a.data!);if(payload===undefined)s.timeout(3000).emit(event,done);else s.timeout(3000).emit(event,payload,done);});
 try{
- const host=await connect(),guest=await connect(),watcher=await connect();let room=await request(host,"room:create",{playerId:"host",name:"Host",characterId:"alpha_rick_prime"});
- await request(guest,"room:join",{code:room.code,playerId:"guest",name:"Gast",characterId:"alpha_korvo"});await request(host,"room:configure",{gameId:"party",playerCount:2});await request(host,"room:ready");await request(guest,"room:ready");room=await request(host,"qwixx:state");const code=room.code,token=room.partyToken!,guestToken=(await request(guest,"qwixx:state")).partyToken!;
+ const host=await connect(),guest=await connect(),watcher=await connect();let room=await request(host,"room:create",{playerId:"host",name:"Host",characterId:"rig_max"});
+ await request(guest,"room:join",{code:room.code,playerId:"guest",name:"Gast",characterId:"lab_kroesus"});await request(host,"room:configure",{gameId:"party",playerCount:2});await request(host,"room:ready");await request(guest,"room:ready");room=await request(host,"qwixx:state");const code=room.code,token=room.partyToken!,guestToken=(await request(guest,"qwixx:state")).partyToken!;
  assert.equal((await request<{available:boolean}>(watcher,"party:session-status",{code,playerId:"host",partyToken:"wrong"})).available,false);
  assert.equal((await request<{available:boolean}>(watcher,"party:session-status",{code,playerId:"host",partyToken:token})).available,true);
  guest.disconnect();await new Promise(r=>setTimeout(r,70));room=await request(host,"qwixx:state");assert.ok(room.partyGame!.pausedAt);
@@ -31,14 +31,14 @@ try{
  await request(activeGuest,"room:leave");assert.deepEqual((await hostSeesLeave).players.map(p=>p.id),["host"],"Der Platz wird sofort frei");
  await assert.rejects(request(activeGuest,"qwixx:state"),/keinem Raum/);
  await assert.rejects(request(await connect(),"room:join",{code,playerId:"guest",partyToken:guestToken,resumeOnly:true}),/läuft bereits/,"Der alte Schlüssel öffnet den Platz nicht wieder");
- const third=await connect();await request(third,"room:join",{code,playerId:"third",name:"Dritte",characterId:"alpha_korvo"});
+ const third=await connect();await request(third,"room:join",{code,playerId:"third",name:"Dritte",characterId:"lab_kroesus"});
  await request(host,"room:leave");room=await request(third,"qwixx:state");assert.equal(room.hostId,"third","Verlässt der Host die Lobby, übernimmt ein Mitspieler");assert.deepEqual(room.players.map(p=>p.id),["third"]);
- const fourth=await connect();await request(fourth,"room:join",{code,playerId:"fourth",name:"Vierte",characterId:"alpha_korvo"});
+ const fourth=await connect();await request(fourth,"room:join",{code,playerId:"fourth",name:"Vierte",characterId:"lab_kroesus"});
  const closedFor=new Promise<{code:string;reason:string}>(r=>fourth.once("party:closed",r));
  await assert.rejects(request(fourth,"room:close"),/Nur der Host/);
  await request(third,"room:close");assert.deepEqual(await closedFor,{code,reason:"closed"});
  await assert.rejects(request(fourth,"qwixx:state"),/keinem Raum/);
- await assert.rejects(request(await connect(),"room:join",{code,playerId:"fifth",name:"Fünfte",characterId:"alpha_korvo"}),/geschlossen/);
+ await assert.rejects(request(await connect(),"room:join",{code,playerId:"fifth",name:"Fünfte",characterId:"lab_kroesus"}),/geschlossen/);
  assert.equal((await (await fetch(`http://127.0.0.1:${port}/api/health`)).json() as {rooms:number}).rooms,0,"Beendete Party ist für alle geschlossen");
  console.log("Raumlebenszyklus: Status ohne Beitritt, echte Wiederaufnahme, Host-Rechte, Schließen, Watcher und Token-Ungültigkeit geprüft.");
 }finally{sockets.forEach(s=>s.disconnect());await server.close();}

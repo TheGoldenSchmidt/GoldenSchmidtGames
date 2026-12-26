@@ -48,7 +48,7 @@ export function createSumoWorld(host: HTMLElement, read: () => MatchWorldFrame, 
   const viewFor = (id: string, style: number, viewer: string, chosen: string | undefined): View => {
     let v = views.get(id);
     if (v) return v;
-    const fig = riggedFigure(chars, chosen, style, PLAYER_COLORS[style % PLAYER_COLORS.length], FIGURE_H); world.add(fig.group);
+    const fig = riggedFigure(chars, chosen, style, PLAYER_COLORS[style % PLAYER_COLORS.length], FIGURE_H, undefined, true); world.add(fig.group);
     const lives = [0, 1, 2].map(i => kit.ball(fig.group, COLOR.life, (i - 1) * .17, FIGURE_H + .22, 0, .07));
     const marker = id === viewer ? kit.cone(fig.group, COLOR.own, 0, FIGURE_H + .55, 0, .17, .32) : undefined;
     if (marker) marker.rotation.x = Math.PI;

@@ -387,6 +387,11 @@ export const FOE_SUPPORT = ["fightIdle", "hitLight", "hit", "knockdown", "getUp"
 /** Against her own kind she needs the answers as well. */
 const set = [...GAME.map(e => MILI.find(m => m.id === e.id) ?? taken(e)), ...OWN_ONLY, KISS, ...FOE];
 export { set as GAME };
+/**
+ * The clips every Flammenteufel needs, for the pack of Max' skeleton (max_fight.glb): her casts, her half of the fatality
+ * and what they do to the other one, out of and back into the shared guard (Krösus fights in that one).
+ */
+export const FLAMES = [...OWN_ONLY.filter(e => e.id !== "gasCloud"), KISS].map(e => ({ ...e, keys: e.keys.map(([t, pose, ...ease]) => [t, pose === GUARD ? COMMON : pose, ...ease]) })).concat(FOE);
 /** Two figures on one clock: when she lets go, the kiss leaves the hand, the cloud goes up, only bones are left, and they fall. */
 export const PAIRS = [
   { id: "fireKiss", name: "Brennender Luftkuss", attacker: "kissStrike", victim: "kissVictim", distance: 2.05, puff: [16 * F, 28 * F], kiss: 62 * F, ignite: 76 * F, bones: 118 * F, collapse: 151 * F }

@@ -149,7 +149,7 @@ const localSetup=renderToString(<LocalSetupScreen onRace={exit} onTest={exit} on
 // Party modes appear only in the bot section: each human still plays on an own device, bots fill the other places.
 // The sections of the game selection in their order; every game that runs on one phone stands in its section.
 const sections=GAME_GROUPS.map(group=>localSetup.indexOf(`>${group.title}</h2>`));assert.ok(sections.every((at,i)=>at>(sections[i-1]??-1)),"Gruppen in fester Reihenfolge");
-for(const [name,title] of [["Golden Kombat","Kampfspiele"],["Super Schulterkampf","Kampfspiele"],["Kart Adventure","Rennspiele"],["Tricky Tracks","Rennspiele"],["Inselparty","Partyspiele"],["Roll It Up!","Partyspiele"],["Qwixx","Karten, Würfel und Taktik"],["Kribbeln","Karten, Würfel und Taktik"],["Durak","Karten, Würfel und Taktik"],["Schlag den GoldenSchmidt","Minispiele"],["Freies Minispiel","Minispiele"]]){
+for(const [name,title] of [["Golden Kombat","Kampfspiele"],["Super Schulterkampf","Kampfspiele"],["GoldenSchmidts Kart Adventure","Rennspiele"],["GoldenSchmidts Tricky Tracks","Rennspiele"],["Inselparty","Partyspiele"],["Roll It Up!","Partyspiele"],["Qwixx","Karten, Würfel und Taktik"],["Kribbeln","Karten, Würfel und Taktik"],["Durak","Karten, Würfel und Taktik"],["Schlag den GoldenSchmidt","Minispiele"],["Freies Minispiel","Minispiele"]]){
   const card=`<strong>${name}</strong>`,at=GAME_GROUPS.findIndex(group=>group.title===title);
   assert.ok(localSetup.indexOf(card)>sections[at]&&localSetup.indexOf(card)<(sections[at+1]??localSetup.length),`${name} steht unter ${title}`);assert.equal(localSetup.split(card).length,2,`${name} genau einmal`);
 }
@@ -159,7 +159,7 @@ for(const id of WORKSHOP_MINI_IDS)assert.ok(localSetup.indexOf(`>${miniName(id)}
 for(const id of READY_MINI_IDS)assert.ok(!localSetup.includes(`>${miniName(id)}</button>`),miniName(id));
 assert.equal((localSetup.match(/1–5 Bots/g)??[]).length,5);assert.equal((localSetup.match(/1 Bot(?!s)/g)??[]).length,1,"Golden Kombat ist ein Duell gegen einen Bot");assert.doesNotMatch(localSetup,/Minispiele testen/);
 // Freigegebene Unity-Rennspiele stehen ohne Entwicklerkonto im Menü, die übrigen Unity-Testspiele nicht.
-for(const name of ["Kart Adventure","Tricky Tracks"])assert.equal(localSetup.split(`<strong>${name}</strong>`).length,2,`${name} für alle sichtbar`);
+for(const name of ["GoldenSchmidts Kart Adventure","GoldenSchmidts Tricky Tracks"])assert.equal(localSetup.split(`<strong>${name}</strong>`).length,2,`${name} für alle sichtbar`);
 assert.doesNotMatch(localSetup,/Unity-Minispiele|Parcours-Probelevel/);
 assert.doesNotMatch(localSetup,/Das Reihen Spiel/,"Das Reihen Spiel für ein Handy liegt in Rich’s Universe");
 // Das Reihen Spiel online: Annas Sicht in jeder Phase, Bens Aufstellung bleibt verdeckt.
@@ -420,9 +420,11 @@ assert.equal(boardWalking(segment,1200,false,true),false);
   const breaker = { ...ev(5, 1000, "break", "a"), kind: "breaker" };
   assert.equal(poseStop([breaker], "b", 1010, true)?.cls, "break", "Befreiung hält beide Duellanten");
   assert.equal(poseStop([breaker], "b", 1010), undefined);
-  assert.equal(hitSound(ev(3, 0, "light"), "b"), "fail");
-  assert.equal(hitSound(ev(3, 0, "heavy"), "z"), "boom");
-  assert.equal(hitSound(ev(3, 0, "block"), "a"), "bounce");
+  assert.equal(hitSound(ev(3, 0, "light"), "b"), "slap", "auch Getroffene hören den Schlag");
+  assert.equal(hitSound(ev(3, 0, "medium"), "a"), "punch");
+  assert.equal(hitSound(ev(3, 0, "heavy"), "z"), "smash");
+  assert.equal(hitSound(ev(3, 0, "block"), "a"), "guard");
+  assert.equal(hitSound(ev(3, 0, "parry"), "b"), "parry");
   assert.equal(hitSound(ev(3, 0, "block"), "z"), undefined, "fremder Block bleibt leise");
   assert.equal(hitSound({ seq: 4, at: 0, kind: "hit", text: "", ids: ["b"] }, "b"), undefined, "ohne Trefferdetails: Ton wie bisher");
   let strokes = 0;

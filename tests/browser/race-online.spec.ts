@@ -9,7 +9,7 @@ async function enterRoom(page: Page, name: string, code?: string) {
   await page.goto("/");
   await page.getByRole("button", { name: /Online spielen/ }).click();
   await page.getByRole("button", { name: code ? /^Raum beitreten/ : /^Raum erstellen/ }).click();
-  await selectEntryCharacter(page, code ? "Morty Smith" : "Prime Rick");
+  await selectEntryCharacter(page, code ? "TheGoldenSchmidt" : "Wikinger Max");
   if (code) await page.getByRole("textbox", { name: "Raumcode" }).fill(code);
   await page.getByRole("button", { name: code ? "Raum beitreten" : "Neuen Raum erstellen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Mitspieler", exact: true })).toBeVisible();
@@ -19,16 +19,18 @@ const unity = (page: Page) => page.frames().find(frame => frame.url().includes("
 /** Zählt im Unity-Fenster, was die App hineinreicht. */
 const listen = (page: Page) => page.addInitScript(() => {
   if (!location.pathname.startsWith("/unity/")) return;
-  const heard: Record<string, number> = {}; (window as unknown as { heard: typeof heard }).heard = heard;
-  window.addEventListener("message", event => { const type = event.data?.payload?.type; if (type) heard[type] = (heard[type] ?? 0) + 1; });
+  const heard: Record<string, number> = {}, turns: number[] = []; Object.assign(window, { heard, turns });
+  window.addEventListener("message", event => { const { type, turn } = event.data?.payload ?? {}; if (type) heard[type] = (heard[type] ?? 0) + 1; if (type === "race-turn") turns.push(turn); });
 });
-/** Meldet eine Zielzeit wie der Unity-Build. */
-const goal = (device: Page, seat: number, time: number) => unity(device).evaluate(payload => window.parent.postMessage({ source: "gsg-unity", payload }, location.origin), { type: "race-goal", seat, time });
 /** Die Ladetafel ist weg und das Unity-Fenster da: Das Rennen läuft. */
 async function driving(page: Page) {
   await expect(page.locator("iframe.unity-game__frame")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".race-board")).toHaveCount(0, { timeout: 150_000 });
 }
+/** Versus: Plätze in der Reihenfolge, in der das Fenster sie fahren lässt. */
+const turns = (page: Page) => unity(page).evaluate(() => (window as unknown as { turns: number[] }).turns);
+// Ganze Rennen dauern in der Softwaregrafik zu lange: Der Test meldet die Zielzeit wie der Unity-Build.
+const goal = (page: Page, seat: number, time: number, fuel?: number) => unity(page).evaluate(payload => window.parent.postMessage({ source: "gsg-unity", payload }, location.origin), { type: "race-goal", seat, time, fuel });
 const heard = (page: Page, type: string) => unity(page).evaluate(name => (window as unknown as { heard: Record<string, number> }).heard[name] ?? 0, type);
 
 async function table(page: Page, guest: Page, game: "kart" | "tricky-tracks", options: Record<string, string>, shot: string) {
@@ -49,7 +51,7 @@ async function table(page: Page, guest: Page, game: "kart" | "tricky-tracks", op
   for (const device of [page, guest]) await device.getByRole("button", { name: "Ich bin bereit", exact: true }).click();
 }
 
-test("Kart Adventure auf zwei Handys: gemeinsamer Start, gegenseitige Meldungen, Wiederbeitritt", async ({ page, browser }, info) => {
+test("GoldenSchmidts Kart Adventure auf zwei Handys: gemeinsamer Start, gegenseitige Meldungen, Wiederbeitritt", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(300_000);
   const errors: string[] = [], context = await browser.newContext({ viewport: { width: 740, height: 360 }, isMobile: true, hasTouch: true }), guest = await context.newPage();
@@ -77,12 +79,11 @@ test("Kart Adventure auf zwei Handys: gemeinsamer Start, gegenseitige Meldungen,
   } finally { await context.close(); }
 });
 
-test("Tricky Tracks auf zwei Handys: Zielstand, Zwischenstand, Grand Prix beenden, Lobby", async ({ page, browser }, info) => {
+test("GoldenSchmidts Tricky Tracks auf zwei Handys: Zielstand, Zwischenstand, Grand Prix beenden, Lobby", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(300_000);
   const errors: string[] = [], context = await browser.newContext({ viewport: { width: 740, height: 360 }, isMobile: true, hasTouch: true }), guest = await context.newPage();
   for (const device of [page, guest]) device.on("pageerror", error => errors.push(error.message));
-  // Ganze Rennen dauern in der Softwaregrafik zu lange: Der Test meldet die Zielzeiten selbst.
   try {
     await table(page, guest, "tricky-tracks", { Rennen: "3", "Länge": "kurz", Strecken: "gemischt" }, info.outputPath("lobby.png"));
     for (const device of [page, guest]) await driving(device);
@@ -108,6 +109,35 @@ test("Tricky Tracks auf zwei Handys: Zielstand, Zwischenstand, Grand Prix beende
     await guest.screenshot({ path: info.outputPath("ergebnis.png") });
     await page.getByRole("button", { name: "Zurück zur Lobby" }).click();
     await expect(page.getByRole("heading", { name: "Mitspieler", exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
+
+test("GoldenSchmidts Tricky Tracks im Versus: Es fährt immer eine Person, wer keine Zeit schafft, verliert", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(300_000);
+  const errors: string[] = [], context = await browser.newContext({ viewport: { width: 740, height: 360 }, isMobile: true, hasTouch: true }), guest = await context.newPage();
+  for (const device of [page, guest]) device.on("pageerror", error => errors.push(error.message));
+  try {
+    await table(page, guest, "tricky-tracks", { Modus: "versus", Rennen: "1", "Länge": "kurz" }, info.outputPath("lobby.png"));
+    for (const device of [page, guest]) await expect(device.getByText(/^Versus: .* zuerst, die anderen schauen zu\.$/)).toBeVisible({ timeout: 30_000 });
+    await guest.screenshot({ path: info.outputPath("laden.png") });
+    for (const device of [page, guest]) await driving(device);
+    for (const device of [page, guest]) await expect.poll(() => turns(device)).toHaveLength(1);
+    const [first] = await turns(page), second = 1 - first, devices = [page, guest], names = ["Anna", "Ben"];
+    expect(await turns(guest)).toEqual([first]);
+    await page.waitForTimeout(20_000);
+    // Wer nicht dran ist, kann keine Zeit melden.
+    await goal(devices[second], second, 12, 60);
+    await expect(devices[second].getByRole("alert")).toBeVisible();
+    await goal(devices[first], first, 13, 90);
+    for (const device of devices) await expect.poll(() => turns(device), { timeout: 15_000 }).toEqual([first, second]);
+    await expect(page.locator(".race-goal, .race-ends")).toHaveCount(0);
+    await page.waitForTimeout(6_000);
+    await goal(devices[second], second, 0, 0);
+    for (const device of devices) await expect(device.getByRole("list", { name: "Ergebnis" }).getByRole("listitem")).toHaveText([new RegExp(`1.*${names[first]}.*0:13,00`), new RegExp(`2.*${names[second]}.*keine Zeit`)], { timeout: 20_000 });
+    await expect(devices[first].getByRole("heading", { name: "Du gewinnst!" })).toBeVisible();
+    await guest.screenshot({ path: info.outputPath("ergebnis.png") });
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });
