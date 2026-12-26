@@ -31,10 +31,10 @@ static class MotionTests
             .Deserialize<CombatClip[]>(new JsonSerializerOptions { IncludeFields = true }).ToDictionary(c => c.id);
         var all = KombatMotion.Bind(clips);
         Check(KombatSim.Moves.Keys.Except(all.Keys).SequenceEqual(new[] { "fatality" }), "Zugliste");
-        // High point in frame 8, off to the flight loop in frame 10 of the uppercut.
-        var rise = all["gSturz"][0];
+        // The shared stand-in of the Flammenhaken: high point in frame 8, off to the flight loop in frame 10 of the uppercut.
+        var rise = all["fHaken"][0];
         float frames = MathF.Round(clips["uppercut"].ms * .03f);
-        Check(rise.State == "k_uppercut" && Math.Abs(rise.Peak - 8 / frames) < .00001 && rise.AirAt == KombatSim.Moves["gSturz"].hits[0].to
+        Check(rise.State == "k_uppercut" && Math.Abs(rise.Peak - 8 / frames) < .00001 && rise.AirAt == KombatSim.Moves["fHaken"].hits[0].to
             && Math.Abs(rise.Phase(rise.AirAt, false, false) - 10 / frames) < .00001, "Aufwärtsschlag und Übergang in den Flug");
         var partial = new System.Collections.Generic.List<string> { "p:0", "p:2" };
         Check(all["gUlti"][0].Connected(partial) && !all["gUlti"][1].Connected(partial)
@@ -97,10 +97,10 @@ static class MotionTests
         Check(all["gDT"][0].State == clips["sweep"].State && all["gDT"][0].Peak == clips["sweep"].peak, "Fußfeger");
         foreach (var (act, clip) in new[] { ("gThrow", "throwOver"), ("sThrow", "throwPush"), ("fThrow", "throwPush") })
             Check(all[act][0].State == clips[clip].State && all[act][0].Phase(KombatSim.ThrowAt, false, false) == clips[clip].peak, act + " Griff");
-        // The specials play their own clips; the two falls run in real time and hold the last pose until they land.
-        foreach (var (act, clip) in new[] { ("gBann", "goldBind"), ("gStatue", "goldStatue"), ("sKette", "chainHook"), ("sFontaene", "shadowGeyser") })
+        // The specials play their own clips; falls, the rise and the slide run in real time and hold the last pose.
+        foreach (var (act, clip) in new[] { ("gTaler", "goldCoin"), ("sKlinge", "shadowBlade"), ("gBann", "goldBind"), ("gStatue", "goldStatue"), ("sKette", "chainHook"), ("sFontaene", "shadowGeyser") })
             Check(all[act][0].State == clips[clip].State && all[act][0].Phase(KombatSim.Moves[act].shotAt, false, false) == clips[clip].peak, act + " Auslösung");
-        foreach (var (act, clip) in new[] { ("gDive", "goldDive"), ("sPort", "portKick"), ("fDive", "goldDive") })
+        foreach (var (act, clip) in new[] { ("gDive", "goldDive"), ("sPort", "portKick"), ("fDive", "goldDive"), ("gSturz", "goldCrown"), ("sRutsch", "shadowSlide") })
         {
             var fall = all[act].Single(); float ms = clips[clip].ms;
             Check(fall.State == clips[clip].State, act + " Clip");
@@ -110,7 +110,19 @@ static class MotionTests
         foreach (var act in KombatSim.Moves.Keys.Where(KombatSim.IsStep))
             Check(all[act][0].State == clips[act.EndsWith("Dash") ? "dashStep" : "backStep"].State && all[act][0].Phase(KombatSim.Moves[act].ms, false, false) == 1, act + " Schritt");
         Check(all["breaker"][0].State == clips["sunPulse"].State && all["breaker"][0].Phase(0, false, false) == clips["sunPulse"].peak, "Ausbrecher");
-        Check(all["gSchild"][0].Phase(KombatSim.ParryTo, false, false) == clips["parry"].peak, "Parade");
+        // The shield stands with the parry and is still up when it ends; the counter begins with the blow, the teleport is one clip.
+        var shield = all["gSchild"][0];
+        Check(shield.State == clips["goldShield"].State && shield.Phase(KombatSim.ParryFrom, false, false) == clips["goldShield"].peak && shield.Phase(KombatSim.ParryTo, false, false) < .75f, "Goldschild");
+        Check(all["gKonter"][0].State == clips["goldCounter"].State && all["gKonter"][0].Phase(0, false, false) == clips["goldCounter"].peak, "Konter");
+        Check(all["sSchritt"][0].State == clips["shadowStep"].State && all["sSchritt"][0].Start == 0, "Schattenschritt");
+        // Clips only the Flammenteufel have: the blow falls into its window, and once over the last pose holds.
+        foreach (var (act, own) in KombatMotion.Own)
+        {
+            var def = KombatSim.Moves[act]; float last = -1;
+            Check(def.hits == null ? own.at == def.shotAt : own.at >= def.hits[0].from && own.at < def.hits[0].to, act + " eigener Clip");
+            for (double t = 0; t <= def.ms; t += 10) { float pose = KombatMotion.OwnPhase(own, t, def.ms); Check(pose >= last && pose >= 0 && pose <= 1, $"{act} eigener Clip bei {t} ms"); last = pose; }
+            Check(last == 1 && Math.Abs(KombatMotion.OwnPhase(own, own.at, def.ms) - own.peak) < 1e-5f && (own.over == 0 || KombatMotion.OwnPhase(own, own.over, def.ms) == 1), act + " Ende");
+        }
         Console.WriteLine($"ok  {all.Count} Züge vor dem Finisher, {contacts} Nahkampfkontakte und {chains} Übergänge");
     }
 }

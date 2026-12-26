@@ -13,6 +13,7 @@ import catalog from "../src/figures/combatPilotMili.json";
 import { MILI_PACK, combatFile } from "../src/three/animationStyles";
 import { burnScene, miliStage, pilotFile } from "../src/three/combatPilot";
 import { MILI_EFFECTS } from "../src/three/miliEffects";
+import { isFireClip } from "../src/three/miliFight";
 import { miliScene, type BurnSpec } from "../src/three/miliScene";
 import { FIGURE_SPECS, type FigureId } from "../src/three/riggedFigure";
 import { skeletonBody } from "../src/three/skeletonBody";
@@ -23,7 +24,7 @@ import { nodeClip, nodeFigure } from "./figure-kit";
 
 interface Mark { ms: number; phase: number }
 const ENTRIES = catalog.clips as unknown as { id: string; name: string; ms: number; loop: boolean; start: string; end: string; category: string; limb?: string; old: null; markers: Record<string, Mark | Mark[]>; chain?: { in: Mark; out: Mark } }[];
-const OWN = ["fightIdle", "charge", "cheer", "punch", "cross", "hook", "uppercut", "kickFront", "roundhouseKick", "shoulder", "superPunch", "sunPulse", "meteorHammer", "gasCloud", "gasThrow", "fireBall", "fireLeap", "throwPush"];
+const OWN = ["fightIdle", "charge", "cheer", "punch", "cross", "hook", "uppercut", "kickFront", "roundhouseKick", "shoulder", "superPunch", "sunPulse", "meteorHammer", "gasCloud", "gasThrow", "fireBall", "fireLeap", "throwPush", "fireHook", "fireStar"];
 const FRAME = 1 / catalog.fps, FLOOR = .02;
 const first = (m?: Mark | Mark[]) => Array.isArray(m) ? m[0] : m;
 
@@ -110,7 +111,8 @@ export async function checkMiliFight() {
 /** Her fire and her opponents: the preview's scenes hold what they promise, and the clips carry them. */
 async function checkFire(her: Map<string, T.AnimationClip>) {
   const FOE_CLIPS = ["fightIdle", "hitLight", "hit", "knockdown", "getUp", "dizzy", "gassed", "kissVictim", "thrownPush"], pair = catalog.pairs[0] as unknown as BurnSpec, S = (ms: number) => ms / 1000;
-  assert.deepEqual([...MILI_EFFECTS].sort(), ENTRIES.map(e => e.id).sort(), "Jeder eigene Clip hat sein Feuer");
+  // The fire of the last two is staged with their attacks (specialEffects.ts, combat-pilot8-test.ts) and lives in miliFight.ts.
+  assert.deepEqual([...MILI_EFFECTS, "fireHook", "fireStar"].sort(), ENTRIES.map(e => e.id).sort(), "Jeder eigene Clip hat sein Feuer"); for (const id of ["fireHook", "fireStar", "fireStar:land"]) assert.ok(isFireClip(id), id);
   // The fatality runs in order: cloud, kiss, blast, bones, heap.
   assert.equal(catalog.pairs.length, 1);
   const order = [...pair.puff, pair.kiss, pair.ignite, pair.bones, pair.collapse, her.get(pair.attacker)!.duration * 1000];

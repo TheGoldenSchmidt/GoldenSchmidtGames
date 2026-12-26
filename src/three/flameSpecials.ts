@@ -5,9 +5,9 @@ import { EMBER, HOT, burst, course, ease, glow, read, ring, spotOf, starShape, t
 import { flash, shock, smoke, type Part, type Stage } from "./specialParts";
 
 /**
- * Effects of the two special attacks of The Hot Mili whose own clips wait for approval (src/figures/combatPilot8Mili.json):
- * Flammenhaken and Sternschnuppe. Moments and ways come from specialScene.ts; like everything here they are functions of
- * the timeline position, and `calm` keeps the fire and drops flashes and sparks.
+ * Effects of two special attacks of the Flammenteufel, Flammenhaken and Sternschnuppe. Moments and ways come from
+ * specialScene.ts in the pilot's preview and from miliFight.ts in a match; like everything here they are functions of the
+ * timeline position, and `calm` keeps the fire and drops flashes and sparks.
  */
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), FORWARD = V(0, 0, 1), HIGH = V(0, 1, 0);
 const HIPS = ["Hips", "pelvis"];
@@ -40,18 +40,23 @@ export function fireHook(stage: Stage): Part[] {
   return parts;
 }
 
-/** Sternschnuppe: rolled up she is a ball of fire with a long tail, then she opens into a star; where it strikes the ground five tongues shoot out. */
-export function fireStar(stage: Stage): Part[] {
-  const { own, object, scene, calm } = stage, { hit, lands } = scene, end = lands!, at = read(stage, end + .12), random = randomFrom(421), opens = hit, spot = spotOf(at, "hips", end).setY(.05), parts: Part[] = [];
+/** Objects that lie behind the figure for the camera; a match mirrors them with her side (miliFight.ts). */
+export const BEHIND_HER = "Dahinter";
+/** The fall the numbers of the flames below are made for (s); a longer one gets as many more. */
+const FALL = .19;
+/** Sternschnuppe on its way down: rolled up she is a ball of fire with a long tail, then she opens into a star. */
+export function starFall(stage: Stage): Part[] {
+  const { own, object, scene, calm } = stage, { hit, lands } = scene, end = lands!, more = Math.max(1, end / FALL), many = (n: number) => Math.round(n * more), at = read(stage, end + .12), random = randomFrom(421), opens = hit, parts: Part[] = [];
   const [z0, y0] = scene.way!(0), [z1, y1] = scene.way!(.04), fall = V(0, (y1 - y0) / .04, (z1 - z0) / .04), back = fall.clone().normalize().negate();
   // The tail reaches back to where she came from; it leaves the body against its flight.
-  const tail: Puff[] = Array.from({ length: 150 }, (_, i) => { const t = -.06 + (end + .05) * i / 150, p = at("hips", Math.max(0, t), V()).clone(); if (t < 0) p.addScaledVector(fall, t); return { t, life: .16 + .16 * random(), at: p.add(V((random() - .5) * .34, (random() - .5) * .34, (random() - .5) * .34)), v: back.clone().multiplyScalar(1.2 + 1.8 * random()), size: .22 + .13 * random(), rise: .05, heat: .9, long: 1.9, grow: .9 }; });
+  const tail: Puff[] = Array.from({ length: many(150) }, (_, i) => { const t = -.06 + (end + .05) * i / many(150), p = at("hips", Math.max(0, t), V()).clone(); if (t < 0) p.addScaledVector(fall, t); return { t, life: .16 + .16 * random(), at: p.add(V((random() - .5) * .34, (random() - .5) * .34, (random() - .5) * .34)), v: back.clone().multiplyScalar(1.2 + 1.8 * random()), size: .22 + .13 * random(), rise: .05, heat: .9, long: 1.9, grow: .9 }; });
   const ball: Puff[] = Array.from({ length: 60 }, (_, i) => ({ t: -.04 + (opens + .06) * i / 60, life: .10 + .05 * random(), at: V((random() - .5) * .3, (random() - .5) * .3, (random() - .5) * .3), v: V(0, .5, 0), size: .24 + .08 * random(), heat: 1.05, long: 1.1, grow: 1, on: (t: number, out: T.Vector3) => at("hips", t, out) }));
   parts.push(puffs(stage, [...tail, ...ball], BEHIND));
   // Five points: hands, feet and head each draw a flame of their own as she opens.
-  parts.push(puffs(stage, (["palmL", "palmR", "footL", "footR", "head"] as const).flatMap((name, i) => trail(at, name, opens - .03, end, { n: name === "footL" ? 90 : 60, size: name === "footL" ? .13 : .08, life: .15, spread: .02, carry: .05, heat: 1.1, long: 1.8, grow: .9, seed: 422 + i })), FLAME));
+  parts.push(puffs(stage, (["palmL", "palmR", "footL", "footR", "head"] as const).flatMap((name, i) => trail(at, name, opens - .03, end, { n: many(name === "footL" ? 90 : 60), size: name === "footL" ? .13 : .08, life: .15, spread: .02, carry: .05, heat: 1.1, long: 1.8, grow: .9, seed: 422 + i })), FLAME));
   // The star itself: a flat light behind her that flares up as she opens and stays with her until the ground.
-  const shape = own.keep(starShape()), looks = [glow(own, 0xffa02e, .8), glow(own, 0xfff0b8, .9)], stars = looks.map(look => { const m = new T.Mesh(shape, look); m.rotation.y = -Math.PI / 2; m.renderOrder = -1; object.add(m); return m; });
+  const behind = new T.Group(); behind.name = BEHIND_HER; object.add(behind);
+  const shape = own.keep(starShape()), looks = [glow(own, 0xffa02e, .8), glow(own, 0xfff0b8, .9)], stars = looks.map(look => { const m = new T.Mesh(shape, look); m.rotation.y = -Math.PI / 2; m.renderOrder = -1; behind.add(m); return m; });
   parts.push(t => {
     const open = calm ? Number(t >= opens) : ease((t - opens + .02) / .07), gone = (t - end) / .16;
     stars.forEach((m, i) => {
@@ -60,14 +65,21 @@ export function fireStar(stage: Stage): Part[] {
       m.scale.set(1, 1, .02).multiplyScalar(Math.max(.001, open) * (i ? .62 : 1.02) * (1 + .5 * Math.max(0, gone))); looks[i].opacity = (i ? .9 : .7) * (1 - Math.max(0, gone)) ** 1.5;
     });
   });
-  // The ground: a low ring, five tongues to all sides, a glowing mark.
-  const tongues: Puff[] = [];
+  return parts;
+}
+/** Where the Sternschnuppe strikes the ground: a low ring, five tongues to all sides, a glowing mark. */
+export function starLanding(stage: Stage, end: number, spot: T.Vector3): Part[] {
+  const random = randomFrom(427), tongues: Puff[] = [];
   for (let k = 0; k < 5; k++) { const a = Math.PI / 2 + k * Math.PI * .4, d = V(Math.cos(a), 0, Math.sin(a)); for (let i = 0; i < 22; i++) { const u = i / 22; tongues.push({ t: end + .10 * u + .02 * random(), life: .20 + .14 * random(), at: spot.clone().addScaledVector(d, .2 + .9 * u), v: d.clone().multiplyScalar(1.1).setY(1.9 * (1 - u) + 1.1 * random()), size: (.15 - .07 * u) * (.8 + .5 * random()), rise: .14, heat: 1.05, long: 1.7, grow: 1.2 }); } }
   const pillar: Puff[] = Array.from({ length: 26 }, () => ({ t: end + .04 * random(), life: .22 + .16 * random(), at: spot.clone().add(V((random() - .5) * .4, .05, (random() - .5) * .4)), v: V((random() - .5) * 1.1, 2.2 + 3 * random(), (random() - .5) * 1.1), size: .15 + .08 * random(), rise: .2, heat: 1.05, long: 1.7, grow: 1.2 }));
-  parts.push(puffs(stage, pillar, BEHIND), puffs(stage, [...tongues, ...ring(end, spot, { n: 34, speed: 2.4, size: .14, life: .44, seed: 431 })], FLAME), scorch(stage, end, spot.x, spot.z, .62, 1.1), shock(stage, end, spot.z, 1.3, HOT, .34),
+  return [puffs(stage, pillar, BEHIND), puffs(stage, [...tongues, ...ring(end, spot, { n: 34, speed: 2.4, size: .14, life: .44, seed: 431 })], FLAME), scorch(stage, end, spot.x, spot.z, .62, 1.1), shock(stage, end, spot.z, 1.3, HOT, .34),
     puffs(stage, burst(end + .12, spot.clone().setY(.3), { n: 12, speed: 1, size: .26, life: .8, wide: 1, along: HIGH, rise: .5, grow: 2, over: .2, seed: 432 }), SMOKE),
-    embers(stage, { t: end, at: spot.clone().setY(.1), count: 70, speed: 2.2, up: 3.2, life: .8, seed: 433 }), flash(stage, end, spot.clone().setY(.3), 0xfff0c8, 2, .18));
+    embers(stage, { t: end, at: spot.clone().setY(.1), count: 70, speed: 2.2, up: 3.2, life: .8, seed: 433 }), flash(stage, end, spot.clone().setY(.3), 0xfff0c8, 2, .18)];
+}
+/** Sternschnuppe from the fall to the ground, as the preview shows it. */
+export function fireStar(stage: Stage): Part[] {
+  const { scene } = stage, { hit, lands } = scene, end = lands!, at = read(stage, end + .12), parts = [...starFall(stage), ...starLanding(stage, end, spotOf(at, "hips", end).setY(.05))];
   if (stage.foe) { const chest = V(0, 1.2, scene.foe!.at - .2); parts.push(puffs(stage, burst(hit, chest, { n: 26, speed: 3.2, size: .12, life: .24, wide: .9, along: FORWARD, over: .02, seed: 434 }), FLAME), embers(stage, { t: hit, at: chest, count: 34, speed: 2, up: .8, along: V(0, 0, 1.6), life: .55, seed: 435 }), flash(stage, hit, chest, 0xfff0c8, 1.1, .14)); }
-  parts.push(blaze(stage, EMBER, (t, out) => { at("hips", Math.min(t, end), out); if (t > end) out.setY(.5); return course([[-.1, .9], [opens, 1.3], [end, 2.1], [end + .5, 0]], t); }));
+  parts.push(blaze(stage, EMBER, (t, out) => { at("hips", Math.min(t, end), out); if (t > end) out.setY(.5); return course([[-.1, .9], [hit, 1.3], [end, 2.1], [end + .5, 0]], t); }));
   return parts;
 }

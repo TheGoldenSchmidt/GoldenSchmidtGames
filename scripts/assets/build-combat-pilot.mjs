@@ -20,7 +20,7 @@
  * Stage 7 (combat-pilot7-poses.mjs, --stage=7): combat-pilot7.{kit,max}.glb and combatPilot7.json, the
  * Sichelmond.
  * Stage 8 (combat-pilot8-poses.mjs, --stage=8): combat-pilot8.{kit,max}.glb and combatPilot8.json, the six older
- * specials of Golden Kombat that still borrow a clip (those of the Flammenteufel: build-mili-fight.mjs --waiting).
+ * specials of Golden Kombat (those of the Flammenteufel: build-mili-fight.mjs).
  *
  * --codex selects only the alternative poses and writes separate lab packs and catalogues.
  * Run from the repository root: node scripts/assets/build-combat-pilot.mjs [--stage=2|3|4|5|6|7|8] [--probe] [--only=id,id]

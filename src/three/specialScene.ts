@@ -28,7 +28,7 @@ export interface SpecialScene {
   lands?: number;
   /** What the attacker plays where the special borrows its clips from other moves. */
   act?: SceneClip[];
-  /** What it plays with the clip of its own that waits beside them (src/figures/combatPilot8.json). */
+  /** What it plays with its own clip (src/figures/combatPilot8.json, combatPilotMili.json); `act` is then what it borrowed before. */
   own?: SceneClip[];
   /** The fire the games light on The Hot Mili's borrowed clip (miliEffects.ts) and when it strikes. */
   fire?: { id: string; cast: number };
@@ -157,7 +157,7 @@ function answers(list: Seen[]): SceneClip[] {
 /** Phase of the blow in the clips the game borrows (CombatClips.json), of the throw and of the slide (KombatMotion.cs). */
 const CROSS = .294, HOOK = .353, PARRY = .286, THROW = [4 / 40, 11 / 40, 30 / 40], SLIDE = 13 / 25;
 /**
- * The clips of their own that wait for approval, with their length in frames: the scene leads them through the moments of the
+ * The clips of their own, with their length in frames: the scene leads them through the moments of the
  * rules, given as [time (s), frame] (scripts/combat-pilot8-test.ts holds both against the catalogues).
  */
 export const OWN_FRAMES = { goldCoin: 19, goldShield: 23, goldCounter: 17, goldCrown: 20, shadowBlade: 16, shadowStep: 25, shadowSlide: 20, fireHook: 20, fireStar: 12 } as const;
@@ -300,7 +300,7 @@ function shadowMaw(): SpecialScene {
     foe: { ...plan.foe, clips: [{ id: "dizzy", start: 0, loop: true, blend: 0 }] } };
 }
 
-/** By clip of the stages 6 and 7 (src/figures/combatPilot6.json, combatPilot7.json), then what borrows its clips from other moves: eight specials whose own clips wait beside them (combatPilot8.json, combatPilot8Mili.json), the former supers, the ultis and two fatalities. */
+/** By clip of the stages 6 and 7 (src/figures/combatPilot6.json, combatPilot7.json), then what borrows its clips from other moves: eight specials with the clips of their own beside what they borrowed before (combatPilot8.json, combatPilotMili.json), the former supers, the ultis and two fatalities. */
 export const SPECIAL_SCENES = { goldBind: goldBind(), goldStatue: goldStatue(), goldDive: goldDive(), chainHook: chainHook(), shadowGeyser: shadowGeyser(), portKick: portKick(), dashStep: stepping(MOVES.gDash.step), backStep: stepping(MOVES.gEvade.step), shadowMoon: shadowMoon(),
   goldCoin: thrown("gTaler", "goldCoin", 8), goldShield: goldShield(), goldCrown: riser("gSturz", "goldCrown", "Krone zerbricht"), shadowBlade: thrown("sKlinge", "shadowBlade", 5), shadowSlide: shadowSlide(), shadowStep: shadowStep(), fireHook: fireHook(), fireStar: fireStar(),
   goldFist: goldFist(), thousandShadows: thousandShadows(),

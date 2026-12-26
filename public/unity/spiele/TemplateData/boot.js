@@ -42,9 +42,7 @@
   // Render resolution steps (device pixels per CSS pixel), highest first; never above 1.5 (as in the web
   // worlds, sceneKit.ts) or the screen. Bloom, edge smoothing and light cost per pixel: at 2 a fast phone
   // still holds 60 frames per second, but draws 1.8 times the pixels all the time and gets hot.
-  // The app's power saving stops at 1.25; Unity then draws 30 pictures a second (AppLink.FrameRate).
-  var saving = /[?&]sparen=1(&|$)/.test(window.location.search);
-  var cap = Math.min(window.devicePixelRatio || 1, saving ? 1.25 : 1.5);
+  var cap = Math.min(window.devicePixelRatio || 1, 1.5);
   var levels = [cap];
   [1.25, 1].forEach(function (v) { if (v < cap - 0.05) levels.push(v); });
   // The last settled step of this device (shared with the app's origin): the next start begins

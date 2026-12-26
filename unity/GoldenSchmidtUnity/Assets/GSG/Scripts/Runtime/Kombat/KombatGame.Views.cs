@@ -71,14 +71,15 @@ namespace GSG.Kombat
                 var strike = steps[n];
                 // What breaks out of the ground after a slam hits while the fighter is already getting up.
                 var slam = KombatSim.MoveOf(move); bool late = slam.slam != null && b.hitIds.Any(h => !h.EndsWith(":0", System.StringComparison.Ordinal));
-                v.figure.Sample(strike.State, IsThrow(move) ? ThrowOf(move).release : late ? strike.Phase(slam.hits[1].from, false, false) : strike.Peak);
+                if (KombatMotion.Own.TryGetValue(move, out var own) && v.figure.Has(own.state)) v.figure.Sample(own.state, own.peak);
+                else v.figure.Sample(strike.State, IsThrow(move) ? ThrowOf(move).release : late ? strike.Phase(slam.hits[1].from, false, false) : strike.Peak);
                 var box = KombatSim.MoveOf(move).hits?[n];
                 if (box != null) v.blend.Contact(move, b.face, box.x, box.y, 0);
                 v.lastAct = move; v.lastActAt = b.actAt; v.superStep = n;
             }
             else
             {
-                if (cls == "parry") v.figure.Sample("k_parry", CombatClips.All["parry"].peak);
+                if (cls == "parry") v.figure.Sample("k_goldCounter", CombatClips.All["goldCounter"].peak);
                 else if (cls == "block") v.figure.Sample(b.crouch ? "k_blockLowHit" : "k_blockHit", .16f);
                 else if (b.stun == "air" && Thrown(index, b) is { } thrown) v.figure.Sample(thrown.State, thrown.release);
                 else v.figure.Sample(b.stun == "air" ? "k_airHit" : cls == "heavy" ? "k_hit" : "k_hitLight", .14f);
@@ -439,7 +440,7 @@ namespace GSG.Kombat
             else if (v.victoryAt < 0) v.victoryAt = now;
             if (!v.frozen)
             {
-                v.blend.Fist(!winnerPose && b.stun != "ko" && b.act != "fatality" && b.act != "gSchild");
+                v.blend.Fist(!winnerPose && b.stun != "ko" && b.act != "fatality" && b.act is not ("gSchild" or "gKonter" or "sSchritt"));
                 // A throw ends flat on the back: the fall continues where the back hits the ground.
                 bool flat = v.thrown != null && b.hurtAt == v.airSince;
                 if (b.gassed > 0 && (b.stun == "down" || b.stun == "air")) Tip(v, b, now);

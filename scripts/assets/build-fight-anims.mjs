@@ -13,7 +13,7 @@ import { bakeCombat } from "./bake-combat.mjs";
 import { pathOf } from "./combat-pilot-timeline.mjs";
 import { PAIRS as SCENES } from "./combat-pilot4-poses.mjs";
 import { PAIRS } from "./combat-pilot5-poses.mjs";
-import { GAME } from "./combat-pilot7-poses.mjs";
+import { GAME } from "./combat-pilot8-poses.mjs";
 import { FIGHT_CLIPS, keepFrames, libraryClips, thinKeys } from "./fight-cc0.mjs";
 import { FLAMES } from "./mili-fight-poses.mjs";
 import { solidClips } from "./solid-clips.ts";
@@ -48,7 +48,7 @@ const fight = libraryClips(libraries);
 const bones = new T.Group();
 libraries[0].scene.traverse(o => { if (o.isBone && !o.parent?.isBone) bones.add(o.clone(true)); });
 
-// The approved clips of all stages: the older ones in the guard of stage 5, the reworked ones in their place, then stages 6 and 7.
+// The approved clips of all stages: the older ones in the guard of stage 5, the reworked ones in their place, then stages 6 to 8.
 const entries = GAME;
 const max = await load("public/models/max_hornhelm.glb"), kit = await load("public/models/anims.glb");
 const sources = [...kit.animations.filter(c => c.name === "idle" || BASE_FOR_MAX.includes(c.name)), ...fight];
