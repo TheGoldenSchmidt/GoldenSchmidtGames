@@ -608,7 +608,7 @@ namespace GSG.EditorTools
                 urp.shadowDistance = ShadowReach.Far; // each scene fits it to its camera
                 urp.cascadeBorder = 0.1f;
                 urp.shadowCascadeCount = 1;
-                // The toon bands draw a crisp edge from a soft shadow too; the soft filter only cost four samples and more per pixel.
+                // GSG/Toon rounds the edges itself with four samples; the soft filter of the pipeline took nine and more.
                 urp.mainLightShadowmapResolution = 1024;
                 urp.renderScale = 1f;
                 // FXAA (Frame) smooths the edges on every phone; multisampling on top only cost memory bandwidth.

@@ -27,7 +27,9 @@ namespace GSG
         {
             Fixed = 0f; wait = 0;
             urp = UniversalRenderPipeline.asset;
-            if (urp) before = urp.shadowDistance;
+            if (!urp) return;
+            before = urp.shadowDistance;
+            Shader.SetGlobalFloat("_SunTexel", 0.5f / urp.mainLightShadowmapResolution);
         }
 
         // The pipeline asset outlives the scene (and Play Mode in the editor).

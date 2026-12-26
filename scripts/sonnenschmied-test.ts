@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { sourceOf } from "./assets/build-unity-sonnenschmied.mjs";
 import { ownLoopClip, ownShotClip, ownShown, riggedFigure, texturedModel, type CharacterKit } from "../src/three/riggedFigure";
 
 export async function checkSonnenschmied(id: "rig_sonnenschmied", file: string) {
   const bytes = await readFile(new URL(`../public/models/${file}.glb`, import.meta.url));
   const unity = await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Models/${file}.glb`, import.meta.url));
-  assert.ok(bytes.equals(unity), "Unity importiert die identische portable GLB");
   const loader = new GLTFLoader();
   // Node has no image decoder. The phone test exercises the embedded PNG in Chromium.
   loader.register(() => ({ name: "testTexture", loadTexture: async () => new T.Texture() }));
@@ -20,6 +20,13 @@ export async function checkSonnenschmied(id: "rig_sonnenschmied", file: string) 
     assert.ok(target, `${clip.name}: Kampfspur für ${bone}`);
     assert.equal(path(target), path(fight.scene.getObjectByName(bone)));
   }
+  // Unity imports the same figure with fewer, merged meshes: made from this very file, with the same skeleton, rest pose and clips.
+  const mobile = await loader.parseAsync(unity.buffer.slice(unity.byteOffset,unity.byteOffset+unity.byteLength), "");
+  assert.equal(mobile.parser.json.asset.extras.source, sourceOf(bytes), "Unity-Sonnenschmied veraltet: node scripts/assets/build-unity-sonnenschmied.mjs");
+  const bones = (scene: T.Object3D) => { const found: [string, number[]][] = []; scene.traverse(o => { if ((o as T.Bone).isBone) found.push([path(o), [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray()]]); }); return found; };
+  assert.ok(bones(gltf.scene).length > 20); assert.deepEqual(bones(mobile.scene), bones(gltf.scene), "gleiches Skelett in Ruhelage");
+  const clips = (set: T.AnimationClip[]) => set.map(c => [c.name, c.duration, c.tracks.map(t => [t.name, Array.from(t.times), Array.from(t.values)])]);
+  assert.deepEqual(clips(mobile.animations), clips(gltf.animations), "gleiche Bewegungen");
   const doc = gltf.parser.json;
   assert.equal(doc.images.length, 2);
   assert.ok(doc.images.every((im:{bufferView:number})=>Number.isInteger(im.bufferView)));

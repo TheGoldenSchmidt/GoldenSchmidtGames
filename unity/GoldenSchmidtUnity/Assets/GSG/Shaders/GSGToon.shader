@@ -132,6 +132,22 @@ Shader "GSG/Toon"
             }
 
             // Positions need full precision, colours and directions do not: phones calculate half as cheaply.
+            #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
+            float _SunTexel; // half a texel of the shadow map (ShadowReach)
+
+            // Four looks around the point round off the steps of the small map; the edge is drawn
+            // clearly where half of them are lit. The sun's shadow strength keeps some light in the dark.
+            half SunLit(float3 place)
+            {
+                float2 o = float2(_SunTexel, -_SunTexel);
+                half sum = SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, float3(place.xy + o.xx, place.z))
+                    + SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, float3(place.xy + o.xy, place.z))
+                    + SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, float3(place.xy + o.yx, place.z))
+                    + SAMPLE_TEXTURE2D_SHADOW(_MainLightShadowmapTexture, sampler_LinearClampCompare, float3(place.xy + o.yy, place.z));
+                return lerp(1.0 - _MainLightShadowParams.x, 1.0, smoothstep(1.7, 2.3, sum));
+            }
+            #endif
+
             half PatternMask(float3 p)
             {
                 float s = max(_PatternScale, 0.01);
@@ -161,19 +177,21 @@ Shader "GSG/Toon"
 
                 half3 n = normalize(i.normalWS);
                 n = IS_FRONT_VFACE(face, n, -n);
-                #if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
-                Light light = GetMainLight(i.shadowCoord);
-                #else
-                Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                #endif
+                Light light = GetMainLight();
                 half ndl = saturate(dot(n, light.direction));
-                // One clear edge halfway between lit and shaded texels hides the steps of the small map;
-                // past the reach of the map (ShadowReach) everything is lit.
-                half shade = smoothstep(0.4, 0.6, light.shadowAttenuation);
+                half lit = ndl;
                 #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
-                shade = lerp(shade, 1.0, GetMainLightShadowFade(i.positionWS));
+                // Sides turned away from the sun are in the dark band already and need no look at the map.
+                if (ndl > 0.08)
+                {
+                    #if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
+                    float3 place = i.shadowCoord.xyz;
+                    #else
+                    float3 place = TransformWorldToShadowCoord(i.positionWS).xyz;
+                    #endif
+                    lit *= lerp(SunLit(place), 1.0, GetMainLightShadowFade(i.positionWS));
+                }
                 #endif
-                half lit = ndl * shade;
                 half band = smoothstep(0.08, 0.13, lit) * 0.78 + smoothstep(0.62, 0.67, lit) * 0.22;
                 half3 lightCol = lerp(_ShadowTint.rgb, light.color.rgb, band);
                 half3 ambient = SampleSH(n) * 0.35;
