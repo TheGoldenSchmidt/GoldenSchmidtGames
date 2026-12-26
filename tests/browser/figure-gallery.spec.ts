@@ -422,6 +422,7 @@ test("Kampf-Pilot: zehn Themen auf einen Blick, jede Animation einmal, Blättern
 
 test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit Effekten und Gegner über die ganze Zeitleiste, beides abschaltbar", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(180000); // Dutzende Standbilder nacheinander, ohne Grafikkarte langsam.
   const { errors, packs, button, stage, slider, tab, group, choose, figure, contacts, phase, at } = await openPilot(page);
   const all = [["Garde", "Goldtaler", "goldCoin"], ["Garde", "Goldbann", "goldBind"], ["Garde", "Goldschild", "goldShield"], ["Garde", "Kronensturz", "goldCrown"], ["Garde", "Goldsturz", "goldDive"], ["Garde", "Goldstatue", "goldStatue"],
     ["Schatten", "Schattenklinge", "shadowBlade"], ["Schatten", "Schattenkette", "chainHook"], ["Schatten", "Schattenschritt", "shadowStep"], ["Schatten", "Schattensprung", "portKick"], ["Schatten", "Sichelrutsch", "shadowSlide"], ["Schatten", "Schattenfontäne", "shadowGeyser"],
@@ -660,6 +661,7 @@ test("Kampf-Pilot: Würfe und Fatality zu zweit, Entwürfe laden erst auf Wahl a
 
 test("Kampf-Pilot: The Hot Mili mit den Flammen ihrer Fraktion, Gegnern, die darauf antworten, und ihrer Fatality, dazu dieselben Themen aus ihrem eigenen Paket", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
+  test.setTimeout(180000); // Dutzende Standbilder nacheinander, ohne Grafikkarte langsam.
   const { errors, packs, button, stage, pilot, tab, clips, group, choose, figure, at } = await openPilot(page);
   expect(packs).not.toContain("mili.fight.glb");
   await figure("The Hot Mili");
