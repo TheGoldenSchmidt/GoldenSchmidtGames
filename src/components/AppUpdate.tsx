@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { whenIdle } from "../lib/lazyView";
+import { whenSettled } from "../lib/lazyView";
 import { applyPwaUpdate, checkPwaUpdate, type PwaUpdateProgress } from "../lib/pwaUpdate";
 
 type Status = "idle" | "checking" | "ready" | "applying" | "current" | "error" | "unsupported";
@@ -13,10 +13,8 @@ const progressMessage: Record<PwaUpdateProgress, string> = {
  * The first visit fills the offline store with several MB: only after the start screen is complete, so that both do not
  * compete for the connection. Not tied to the start screen: whoever moves on quickly gets the store as well.
  */
-function whenSettled(task: () => void) {
-  if (navigator.serviceWorker.controller) return task();
-  const later = () => { setTimeout(() => whenIdle(task), 1000); };
-  if (document.readyState === "complete") later(); else window.addEventListener("load", later, { once: true });
+function whenStoreMayFill(task: () => void) {
+  if (navigator.serviceWorker.controller) task(); else whenSettled(() => { setTimeout(task, 1000); });
 }
 
 export function AppUpdate() {
@@ -48,7 +46,7 @@ export function AppUpdate() {
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) { setStatus("unsupported"); return; }
     let active = true;
     let cleanup = () => {};
-    whenSettled(() => getRegistration().then(reg => {
+    whenStoreMayFill(() => getRegistration().then(reg => {
       if (!active) return;
       let worker: ServiceWorker | null;
       const inspect = () => {

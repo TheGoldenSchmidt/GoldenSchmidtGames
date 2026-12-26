@@ -46,3 +46,16 @@ export function whenIdle(task: () => void): () => void {
   const timer = setTimeout(task, 1200); // Safari
   return () => clearTimeout(timer);
 }
+
+/**
+ * Like `whenIdle`, but only once the pictures on screen have arrived. Until then the phone is idle too, waiting for the
+ * network: whatever loads now would slow them down. Not the `load` event: it comes before React has inserted a picture.
+ */
+export function whenSettled(task: () => void): () => void {
+  let stop = () => {}, stopped = false;
+  const pending = [...document.images].filter(image => !image.complete && image.loading !== "lazy");
+  void Promise.all(pending.map(image => new Promise<unknown>(done => {
+    image.addEventListener("load", done, { once: true }); image.addEventListener("error", done, { once: true });
+  }))).then(() => { if (!stopped) stop = whenIdle(task); });
+  return () => { stopped = true; stop(); };
+}

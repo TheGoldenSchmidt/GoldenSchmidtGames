@@ -12,7 +12,7 @@ import { HomeScreen } from "./screens/HomeScreen";
 import { IslandWorld } from "./components/IslandWorld";
 import type { LocalSection } from "./screens/LocalSetupScreen";
 import { PARTY_ONLINE_SAVE, readPartySave, type PartySavedSession } from "./lib/partySave";
-import { lazyView, whenIdle } from "./lib/lazyView";
+import { lazyView, whenSettled } from "./lib/lazyView";
 import { SittingOutScreen } from "./screens/SittingOutScreen";
 import { playMenuClick, setSoundEnabled } from "./matches/sfx";
 import { GameIntro } from "./components/GameIntro";
@@ -187,7 +187,7 @@ export default function App() {
 
   // First the menus one tap away, then the games, as soon as someone heads for one.
   const outsideMenus = view === "home";
-  useEffect(() => whenIdle(() => { for (const part of outsideMenus ? MENU_VIEWS : [...MENU_VIEWS, ...GAME_VIEWS]) part.preload(); }), [outsideMenus]);
+  useEffect(() => whenSettled(() => { for (const part of outsideMenus ? MENU_VIEWS : [...MENU_VIEWS, ...GAME_VIEWS]) part.preload(); }), [outsideMenus]);
 
   useEffect(()=>{
     const closed=({code,reason}:{code:string;reason?:string})=>{
