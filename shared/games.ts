@@ -16,8 +16,8 @@ export const GAMES: GameDefinition[] = [
   { id: "goldenschmidt", name: "Schlag den GoldenSchmidt", shortDescription: "Zufällige Minispiele, einmalige Einsätze und ein Gesamtsieg.", minPlayers: 2, maxPlayers: 6, status: "ready" },
   { id: "schulterkampf", name: "Super Schulterkampf", shortDescription: "Plattformkampf mit drei Leben: Schaden sammeln, rausrempeln, als Letzter stehen.", minPlayers: 2, maxPlayers: 6, status: "ready" },
   { id: "golden-kombat", name: "Golden Kombat", shortDescription: "1 gegen 1 mit drei Fraktionen: Kombos, Spezialangriffe und zum Schluss die Fatality.", minPlayers: 2, maxPlayers: 2, status: "ready" },
-  { id: "kart", name: "Kart Adventure", shortDescription: "Party-Kart mit Drift, Items und Glück: einzeln oder als Grand Prix.", minPlayers: 2, maxPlayers: 6, status: "ready", onlineOnly: true },
-  { id: "tricky-tracks", name: "Tricky Tracks", shortDescription: "Alle starten gleichzeitig, wer die schnellste Linie fährt, gewinnt.", minPlayers: 2, maxPlayers: 6, status: "ready", onlineOnly: true },
+  { id: "kart", name: "GoldenSchmidts Kart Adventure", shortDescription: "Party-Kart mit Drift, Items und Glück: einzeln oder als Grand Prix.", minPlayers: 2, maxPlayers: 6, status: "ready", onlineOnly: true },
+  { id: "tricky-tracks", name: "GoldenSchmidts Tricky Tracks", shortDescription: "Alle starten gleichzeitig, wer die schnellste Linie fährt, gewinnt.", minPlayers: 2, maxPlayers: 6, status: "ready", onlineOnly: true },
   {
     id: "qwixx",
     name: "Qwixx",

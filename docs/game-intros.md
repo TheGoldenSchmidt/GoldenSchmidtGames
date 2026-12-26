@@ -10,7 +10,7 @@ Hafen, Palmen und Spielfeldern zu.
 Freies Minispiel und Schlag den GoldenSchmidt öffnen unmittelbar die
 Minispielanleitung beziehungsweise die Einsatzauswahl. Das Reihen Spiel und Die
 Fünf Wege beginnen ohne Intro direkt mit der Aufstellung, Goldwissen mit der
-ersten Frage, Kart Adventure und Tricky Tracks mit der Ladetafel der Strecke. Nach der Bereitschaft beginnt die Arena mit ihrem gemeinsamen
+ersten Frage, GoldenSchmidts Kart Adventure und GoldenSchmidts Tricky Tracks mit der Ladetafel der Strecke. Nach der Bereitschaft beginnt die Arena mit ihrem gemeinsamen
 Drei-Sekunden-Countdown.
 
 ## Gestaltung

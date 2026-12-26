@@ -8,7 +8,7 @@ Im **Super Schulterkampf** verwenden die Web- und die Unity-Ansicht in beiden Sp
 
 ## Ersatzanimationen in Unity
 
-Alle 41 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeordnet. 20 Einträge in `FightMotion.json` verwenden den Pilot, 14 verwenden vorhandene Waffen-, Gegenstands- oder Kletterclips. Die übrigen sieben Aktionen steuern Landung, Aufstehen, Aufladen, Rolle, hohe und tiefe Deckung sowie Blockbruch. Für die beiden Schwerthiebe in der Luft bleiben vorerst die vorhandenen Ersatzclips auf beiden Skeletten im Einsatz. Eigene Choreografien sind zurückgestellt.
+Alle 78 Aktionen von Super Schulterkampf sind im gemeinsamen Unity-Spieler zugeordnet. 54 Einträge in `FightMotion.json` verwenden den Pilot, 17 vorhandene Waffen-, Gegenstands-, Kletter- oder Feuerclips. Die übrigen sieben Aktionen steuern Landung, Aufstehen, Aufladen, Rolle, hohe und tiefe Deckung sowie Blockbruch. Für die beiden Schwerthiebe in der Luft bleiben vorerst die vorhandenen Ersatzclips auf beiden Skeletten im Einsatz. Eigene Choreografien sind zurückgestellt.
 
 | Zug | Ersatz in Web und Unity | Befund |
 | --- | --- | --- |
@@ -64,7 +64,29 @@ Räume und Training zeigen Golden Kombat in Unity, wählbar ist auch diese Ansic
 
 Unter **Lokal spielen → Super Schulterkampf** eine Figur und ein bis fünf Bots auswählen. Auf **Kampf vorbereiten** tippen und in der Lobby sowie vor dem Kampf die Bereitschaft bestätigen. Das Handy rechnet den Kampf mit drei Leben. Die Webansicht ist vorausgewählt und nach dem ersten vollständigen Laden der App auch ohne Internet verfügbar. Für die kurze Variante unter **Freies Minispiel** gilt dieselbe Voreinstellung.
 
+### Angriffe je Fraktion
+
+Die Figur bestimmt die Fraktion wie in [Golden Kombat](konzept.md#angriffsarten-in-golden-kombat) (`figureFaction`) und damit alle Züge ohne Gegenstand. Die Eingaben sind für alle gleich, `ACTS` in `schulterkampf.ts` ordnet ihnen je Fraktion einen Zug zu. Die Goldene Garde schlägt hart und trifft auf der Stelle, der Schattenklan ist schnell und zieht mit vier Schlägen durch, die Flammenteufel wirken auf Abstand. Mit Schwert, Blaster und den übrigen Gegenständen kämpfen alle gleich.
+
+| Eingabe | Goldene Garde | Schattenklan | Flammenteufel |
+| --- | --- | --- | --- |
+| Angriff | Schlag, Gerade, Haken | Vier schnelle Schläge | Drei Feuerschläge |
+| Seitlich / im Laufen | Laufschlag | Huschschlag | Glutschlag |
+| Nach zwei Schlägen seitlich | Frontkick | Schulterstoß | Feuerramme |
+| ↑ · ↗ · ↓ | Kinnhaken · Hoher Kick · Tiefer Kick | Mondkick · Sichelkick · Rutschtritt | Stichflamme · Flammenrad · Glutfeger |
+| Luft neutral · ↑ · ↓ | Luftschlag · Luft-Kinnhaken · Luftschlag abwärts | Fersenkick · Stich nach oben · Fersenschlag | Feuerfaust · Funkenflug · Glutsturz |
+| Spezial getippt | Superschlag | Schattenkette (zieht heran) | Feuerball (Geschoss) |
+| Spezial ab 400 ms | Sonnenpuls | Schattenfontäne (aus dem Boden) | Feuerwalze (großes Geschoss) |
+| Spezial voll | Sonnenbeben (ringsum) | Schattenwelle (läuft nach vorn) | Glutmeteor (vor den Füßen) |
+| Spezial ←/→ | Rempler | Schattenschritt (durch den Gegner) | Glutsprung (verschwindet, landet mit Wucht) |
+| Spezial ↑ | Rakete | Schattensprung | Flammenhaken |
+| Spezial ↓ | Stampfer | Nachtsturz | Höllensturz |
+
+Schritt und Sprung durch Schatten oder Flamme sind kurz unverwundbar; so lange ist die Figur nicht zu sehen. Web und Unity zeichnen Treffer in der Fraktionsfarbe.
+
 ### Steuerung ohne Gegenstand
+
+Die Tabelle nennt die Züge der Goldenen Garde; die anderen Fraktionen haben an denselben Stellen ihre eigenen.
 
 | Stick | Angriff | Block | Spezial |
 | --- | --- | --- | --- |
@@ -75,19 +97,19 @@ Unter **Lokal spielen → Super Schulterkampf** eine Figur und ein bis fünf Bot
 | ↖ oder ↗ | Hoher Kick | Je nach Hauptrichtung | Je nach Hauptrichtung |
 | In der Luft | Sprungkick, mit ↑ Kinnhaken, mit ↓ Luftschlag | Ausweichen | Rempler, mit ↑ Rakete, mit ↓ Stampfer |
 
-**Faustkette.** Jeder weitere Angriff im Kettenfenster setzt die Kette fort: Schlag, Gerade, Haken. Der Stick wählt dabei den Abschluss: ↑ ergibt sofort den Kinnhaken, ↓ den tiefen Kick und seitlich nach der Geraden den Frontkick. Neutral oder seitlich davor läuft die Kette weiter; seitlich dreht die Figur zur Stickrichtung.
+**Faustkette.** Jeder weitere Angriff im Kettenfenster setzt die Kette fort: Schlag, Gerade, Haken. Der Stick wählt dabei den Abschluss: ↑ ergibt sofort den Kinnhaken, ↓ den tiefen Kick und seitlich nach der Geraden den Frontkick. Neutral oder seitlich davor läuft die Kette weiter; seitlich dreht die Figur zur Stickrichtung. Beim Schattenklan folgt ein vierter Schlag, der seitliche Abschluss geht nach dem zweiten und dritten.
 
 **Richtungen.** Unter 35 % Stickausschlag gilt der Stick als neutral. Darüber entscheidet die stärkere Achse. Den hohen Kick gibt es nur ab halbem Ausschlag im Schrägbereich zwischen 35° und 55°, damit ein beim Laufen leicht angehobener Daumen beim Schlag mit Schritt bleibt. Wer Sprung und Angriff gleichzeitig drückt, springt zuerst und greift in der Luft an.
 
-**Deckung.** Beide Höhen schützen 450 ms und lassen sich mit einem Sprung verlassen. Der tiefe Kick, der Aufprall des Stampfers und das Sonnenbeben gehen unter der hohen Deckung durch. Kinnhaken, hoher Kick, Luftangriffe und Schulterrakete überwinden die tiefe Deckung. Die übrigen Treffer fangen beide ab. Die Parade schützt in den ersten 160 von 520 ms auf beiden Höhen ohne Schildverlust. Auf dünnen Plattformen lässt ↓ nach 180 ms durchfallen. Die Zeit davor reicht für ↓ und eine Aktion zusammen.
+**Deckung.** Beide Höhen schützen 450 ms und lassen sich mit einem Sprung verlassen. Der tiefe Kick, der Aufprall des Stampfers und das Sonnenbeben gehen unter der hohen Deckung durch. Kinnhaken, hoher Kick, Luftangriffe und Schulterrakete überwinden die tiefe Deckung. Bei Schattenklan und Flammenteufeln gehen ebenso der tiefe Angriff, der Aufprall und das Spezial aus dem Boden unter der hohen Deckung durch; `guard` in `MOVES` nennt die nötige Höhe. Die übrigen Treffer fangen beide ab. Die Parade schützt in den ersten 160 von 520 ms auf beiden Höhen ohne Schildverlust. Auf dünnen Plattformen lässt ↓ nach 180 ms durchfallen. Die Zeit davor reicht für ↓ und eine Aktion zusammen.
 
 **Spezial.** Die Richtung beim Loslassen zählt. Am Boden mit neutralem Stick ergibt kurzes Tippen den Superschlag, Loslassen ab 400 ms den Sonnenpuls nach vorne. Nach 800 ms löst das Sonnenbeben automatisch aus und trifft auf beiden Seiten. Ein Treffer kann das Aufladen unterbrechen.
 
 ### Ladeanzeige und Kombos
 
-Beim Halten von Spezial zeigen Ladestand und Zugname, was beim Loslassen oder bei voller Ladung ausgelöst wird. Im Stand ohne Waffe wechselt die Anzeige nach 400 ms vom Superschlag zum Sonnenpuls. Bei 800 ms startet das Sonnenbeben. Die Richtung lässt sich bis zum Auslösen ändern. Mit einer Waffe oder in der Luft ergibt die neutrale Stellung einen Rempler in Blickrichtung. Bereits verbrauchte Luftrettungen sind gekennzeichnet.
+Beim Halten von Spezial zeigen Ladestand und Zugname, was beim Loslassen oder bei voller Ladung ausgelöst wird. Im Stand ohne Waffe wechselt die Anzeige nach 400 ms, bei der Garde vom Superschlag zum Sonnenpuls. Bei 800 ms startet das volle Spezial. Die Richtung lässt sich bis zum Auslösen ändern. Mit einer Waffe oder in der Luft ergibt die neutrale Stellung einen Rempler in Blickrichtung. Bereits verbrauchte Luftrettungen sind gekennzeichnet.
 
-Im Minispielmenü **Kombos** stehen die Folgen für Faust und Schwert, auch im Training. Die Liste liest die Verkettungen und Abschlüsse aus `MOVES`. Der Zähler wertet nur bestätigte Treffer auf dieselbe Figur im Abstand von höchstens 550 ms. Er erscheint ab zwei Treffern für 750 ms ab dem letzten Treffer. Block, Parade, K.o. und gegnerische Treffer unterbrechen die Folge. Ein Flächentreffer zählt pro Ziel einzeln. Die Anzeige verändert weder Schaden noch Eingabefenster.
+Im Minispielmenü **Kombos** stehen die Folgen für Faust und Schwert sowie die Spezials der eigenen Fraktion, auch im Training. Die Liste liest die Verkettungen und Abschlüsse aus `MOVES`. Der Zähler wertet nur bestätigte Treffer auf dieselbe Figur im Abstand von höchstens 550 ms. Er erscheint ab zwei Treffern für 750 ms ab dem letzten Treffer. Block, Parade, K.o. und gegnerische Treffer unterbrechen die Folge. Ein Flächentreffer zählt pro Ziel einzeln. Die Anzeige verändert weder Schaden noch Eingabefenster.
 
 ### Treffer und Darstellung
 
@@ -115,6 +137,48 @@ In Golden Kombat hat jeder Schlag einer Ulti sein eigenes Kontaktbild. Unity ord
 | `rakete` | 600 | 50–350 | `rocket` |
 | `stampfer` | bis 1.500 | 100–1.500 | `stomp` abstrecken und bis zum Bodenkontakt halten |
 | `stampfLand` | 350 | 0–100 | `stompLand` direkt ab Kontakt |
+
+Schattenklan und Flammenteufel:
+
+| Aktion | Zug | Dauer | Trefferfenster | Clip |
+| --- | --- | ---: | --- | --- |
+| `sJab1` | Stich | 250 | 80–150 | `punch` |
+| `sJab2` | Zweiter Stich | 250 | 80–150 | `cross` |
+| `sJab3` | Kurzer Haken | 280 | 90–170 | `hook` |
+| `sJab4` | Nachtritt | 430 | 120–220 | `kickFront` |
+| `sSide` | Schulterstoß | 430 | 130–240 | `bodyCheck` |
+| `sUp` | Mondkick | 430 | 110–230 | `kickHigh` |
+| `sDown` | Rutschtritt | 480 | 100–260 | `slideStart` |
+| `sRun` | Huschschlag | 260 | 90–170 | `jabRun` |
+| `sHigh` | Sichelkick | 540 | 200–310 | `roundhouseKick` |
+| `sAir` | Fersenkick | 360 | 80–220 | `portKick` |
+| `sAirUp` | Stich nach oben | 360 | 80–220 | `airUp` |
+| `sAirDown` | Fersenschlag | 460 | 130–280 | `stomp` |
+| `sKette` | Schattenkette | 520 | 160–260, 160–260, 160–260 | `chainHook` |
+| `sFontaene` | Schattenfontäne | 760 | 380–520 | `shadowGeyser` |
+| `sWelle` | Schattenwelle | 1.150 | 560–650, 650–740, 740–830 | `hammerFist` |
+| `sSchritt` | Schattenschritt | 520 | 190–320 | `cross` |
+| `sSprung` | Schattensprung | 560 | 180–320 | `airUp` |
+| `sSturz` | Nachtsturz | bis 1.500 | 60–1.500 | `goldDive` |
+| `sSturzLand` | Aufprall | 300 | 0–100 | `stompLand` |
+| `fJab1` | Funkenschlag | 310 | 105–180 | `punch` |
+| `fJab2` | Flammenstoß | 320 | 105–180 | `cross` |
+| `fJab3` | Gluthammer | 500 | 150–260 | `hammerFist` |
+| `fSide` | Feuerramme | 480 | 160–270 | `shoulder` |
+| `fUp` | Stichflamme | 480 | 130–260 | `uppercut` |
+| `fDown` | Glutfeger | 580 | 190–310 | `sweep` |
+| `fRun` | Glutschlag | 340 | 120–200 | `hook` |
+| `fHigh` | Flammenrad | 600 | 230–350 | `roundhouseKick` |
+| `fAir` | Feuerfaust | 420 | 110–260 | `airPunch` |
+| `fAirUp` | Funkenflug | 420 | 110–260 | `airUp` |
+| `fAirDown` | Glutsturz | 500 | 150–300 | `goldDive` |
+| `fBall` | Feuerball | 500 | Geschoss ab 190 | `fireBall` |
+| `fWalze` | Feuerwalze | 860 | Geschoss ab 440 | `sunPulse` |
+| `fMeteor` | Glutmeteor | 1.300 | 660–800 | `meteorHammer` |
+| `fSprung` | Glutsprung | 600 | 230–370 | `fireLeap` |
+| `fHaken` | Flammenhaken | 620 | 60–360 | `uppercut` |
+| `fSturz` | Höllensturz | bis 1.500 | 120–1.500 | `airSlam` |
+| `fSturzLand` | Aufprall | 400 | 0–110 | `stompLand` |
 
 Weitere Übergänge sind Aufladen bis 800 ms, Block 450 ms, Blockbruch 1.400 ms, Rolle 400 ms, Ausweichen in der Luft 350 ms, Hochziehen 400 ms, Landeverzögerung 120 ms und Aufstehen 500 ms.
 
@@ -151,7 +215,7 @@ Beide Kampfspiele arbeiten die Tasten einer Figur in der Reihenfolge ab, in der 
 | Jede andere laufende Bewegung | jede | Wartet auf ihr Ende | `sk-kette-gepuffert`, `sk-kette-ende-wartet`, `sk-puffer-verfaellt` |
 | Frei | Sprung und Angriff im selben Teilschritt | Erst Sprung, dann Luftangriff | `sk-sprung-vor-angriff` |
 | Frei | Angriff | Angriff nach Richtung, seitlich Schlag mit Schritt, in der Luft Luftangriff, mit Gegenstand dessen Aktion; ein leerer Blaster ohne Magazin fällt weg | `sk-jab`, `sk-laufschlag`, `sk-lauf-daumen`, `sk-kinnhaken`, `sk-luft`, `sk-blaster`, `sk-blaster-leer` |
-| Frei | Spezial | Aufladen; die Richtung beim Loslassen wählt die Attacke, die Rakete einmal je Flug | `sk-superschlag`, `sk-rempler`, `sk-rakete`, `sk-stampfer` |
+| Frei | Spezial | Aufladen; die Richtung beim Loslassen wählt die Attacke, die Rakete einmal je Flug | `sk-superschlag`, `sk-rempler`, `sk-rakete`, `sk-stampfer`, je Fraktion z. B. `sk-schattenkette`, `sk-feuerball` |
 | Frei | Sprung | Am Boden Sprung, in der Luft ein Luftsprung je Flug | `sk-luftsprung` |
 | Frei | Ausweichen | Bis 900 ms nach Rolle, Parade oder Luftausweichen verfällt es. Sonst am Boden seitlich Rolle, mit ↑ Parade, sonst Deckung (nur mit Schild); in der Luft einmal je Flug | `sk-rolle`, `sk-parade`, `sk-block`, `sk-rolle-abklingzeit`, `sk-luftausweichen` |
 | Frei | Gegenstand | Werfen; ohne Gegenstand in Reichweite aufheben | `sk-werfen`, `sk-aufheben` |

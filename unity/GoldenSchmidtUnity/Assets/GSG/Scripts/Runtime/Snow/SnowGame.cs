@@ -290,13 +290,13 @@ namespace GSG.Snow
             switch (e.kind)
             {
                 case "throw":
-                    Sfx.Play("whoosh", e.a == me ? 0.8f : 0.35f, 1.4f);
+                    Sfx.Play("heave", e.a == me ? 0.8f : 0.4f, 1.15f);
                     views[e.a].figure.Shot("punch", 0.35f, 0.05f, 1.4f);
                     break;
-                case "splat": Fx.Splash(World(e.x, e.y, 1f), Palette.Paper, 8); Sfx.Play("splash", 0.25f, 1.5f); break;
+                case "splat": Fx.Splash(World(e.x, e.y, 1f), Palette.Paper, 8); Sfx.Play("land", 0.5f, 1.3f); break;
                 case "hit":
                     Fx.Splash(World(e.x, e.y, 1.2f), Palette.Paper, 18);
-                    Sfx.Play("hit", mine ? 0.9f : 0.4f, 1.2f);
+                    Sfx.Play("slap", mine ? 1f : 0.45f, 0.9f);
                     views[e.a].figure.Shot("hitLight", 0.5f);
                     if (e.a == me) { hud.Toast($"Getroffen! {sim.players[me].hits * 10} % langsamer", Palette.Seesaw, 0.9f); Fx.Shake(0.3f); }
                     else if (me >= 0 && e.b == me) { hud.Toast("Treffer!", Palette.Accent, 0.6f); Sfx.Play("chime", 0.7f, 1.3f); }

@@ -338,7 +338,7 @@ namespace GSG.Parcours
             if (capsule.height < height) SetHeight(height);
             body.linearVelocity = velocity;
             pose = Pose.Stun; until = Time.time + stun; grounded = false; airDive = false;
-            Sfx.Play("hit", bot ? 0.35f : 1f);
+            Sfx.Play("punch", bot ? 0.35f : 1f);
             figure?.Shot("hit", stun, 0.04f, 1.2f);
             Fx.Sparks(transform.position + Vector3.up, Palette.Accent, big ? 14 : 8);
             if (!bot) { Fx.Shake(big ? 0.7f : 0.35f); if (big) Fx.HitStop(0.07f); }

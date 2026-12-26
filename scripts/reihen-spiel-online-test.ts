@@ -21,11 +21,11 @@ const move = (room: RoomState) => ({ code: room.code, moveSequence: (room.moveSe
 try {
   const host = await connect(), guest = await connect(), outsider = await connect();
   const [anna, ben] = [randomUUID(), randomUUID()];
-  let a = await request(host, "room:create", { playerId: anna, name: "Anna", characterId: "alpha_rick_prime", gameId: "reihen-spiel" });
+  let a = await request(host, "room:create", { playerId: anna, name: "Anna", characterId: "rig_max", gameId: "reihen-spiel" });
   assert.equal(a.config.gameId, "reihen-spiel");
   assert.equal(a.config.playerCount, 2);
-  let b = await request(guest, "room:join", { code: a.code, playerId: ben, name: "Ben", characterId: "alpha_morty_smith" });
-  await assert.rejects(request(outsider, "room:join", { code: a.code, playerId: randomUUID(), name: "Cleo", characterId: "alpha_rick_prime" })
+  let b = await request(guest, "room:join", { code: a.code, playerId: ben, name: "Ben", characterId: "rig_sonnenschmied" });
+  await assert.rejects(request(outsider, "room:join", { code: a.code, playerId: randomUUID(), name: "Cleo", characterId: "rig_max" })
     .then(() => request(outsider, "room:ready")).then(() => request(host, "room:start")), /genau 2/, "Ein dritter Platz startet keine Partie");
   await request(outsider, "room:leave");
   await assert.rejects(request(host, "room:configure", { gameId: "reihen-spiel", reihenLevel: 3 }), /Stufe 1 oder 2/);

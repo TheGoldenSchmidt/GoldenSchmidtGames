@@ -72,6 +72,9 @@ ${body.map(line => line ? `        ${line}` : "").join("\n")}
 }
 `;
 
+/** Directions in words where Unity shows them: its font lacks the arrows. */
+const plain = (input: string) => input.replace("←/→", "seitlich").replace("↑", "oben").replace("↓", "unten");
+
 // ---- Super Schulterkampf ---------------------------------------------------------------------
 
 function fightData() {
@@ -80,7 +83,7 @@ function fightData() {
     return `new HitBox(${nums([h.from, h.to, h.x, h.y, h.r, h.dmg, h.base, h.grow, h.angle], where)}${h.radial ? ", true" : ""})`;
   };
   const moves = Object.entries(sk.MOVES).map(([act, d]): [string, string] => {
-    only(act, d, ["ms", "hits", "air", "charged", "chain", "chainFrom", "finish", "step", "inv", "weight"]);
+    only(act, d, ["ms", "hits", "air", "charged", "chain", "chainFrom", "finish", "step", "inv", "weight", "guard", "dash", "rise", "fall", "shot"]);
     const f = [`ms = ${num(d.ms, `${act}.ms`)}`];
     if (d.hits) f.push(`hits = new[] { ${d.hits.map((h, i) => hit(h, `${act}.hits[${i}]`)).join(", ")} }`);
     if (d.air) f.push("air = true");
@@ -93,6 +96,11 @@ function fightData() {
     if (d.step) { only(`${act}.step`, d.step, ["from", "to", "vx"]); f.push(`step = new double[] { ${nums([d.step.from, d.step.to, d.step.vx], `${act}.step`)} }`); }
     if (d.inv) f.push(`inv = new double[] { ${nums(d.inv, `${act}.inv`)} }`);
     if (d.weight) f.push(`weight = ${str(d.weight)}`);
+    if (d.guard) f.push(`guard = ${str(d.guard)}`);
+    if (d.dash) { only(`${act}.dash`, d.dash, ["from", "to", "vx", "power", "exit"]); f.push(`dash = new double[] { ${nums([d.dash.from, d.dash.to, d.dash.vx, d.dash.power, d.dash.exit ?? -1], `${act}.dash`)} }`); }
+    if (d.rise) { only(`${act}.rise`, d.rise, ["to", "vy", "power"]); f.push(`rise = new double[] { ${nums([d.rise.to, d.rise.vy, d.rise.power], `${act}.rise`)} }`); }
+    if (d.fall) { only(`${act}.fall`, d.fall, ["from", "vy", "land"]); f.push(`fall = new double[] { ${nums([d.fall.from, d.fall.vy], `${act}.fall`)} }`, `land = ${str(d.fall.land)}`); }
+    if (d.shot) f.push(`shot = ${str(d.shot)}`);
     return [act, `new MoveDef { ${f.join(", ")} }`];
   });
   const shots = Object.entries(sk.SHOTS).map(([kind, d]): [string, string] => {
@@ -119,6 +127,12 @@ function fightData() {
     `public static readonly Dictionary<string, MoveDef> Moves = ${dictionary("MoveDef", moves)};`,
     "",
     `public static readonly Dictionary<string, ShotDef> Shots = ${dictionary("ShotDef", shots)};`,
+    "",
+    "/// <summary>Moves per faction and input (ACTS), their names and the help lists (FIGHT_COMBOS, FIGHT_SPECIALS).</summary>",
+    `public static readonly Dictionary<string, Dictionary<string, string>> Acts = ${dictionary("Dictionary<string, string>", gk.FACTIONS.map(f => [f, `new() { ${Object.entries(sk.ACTS[f]).map(([slot, act]) => `[${str(slot)}] = ${str(act)}`).join(", ")} }`]))};`,
+    `public static readonly Dictionary<string, string> MoveNames = ${dictionary("string", Object.entries(sk.MOVE_NAMES).map(([act, name]) => [act, str(name!)]))};`,
+    ...(["Combos", "Specials"] as const).map(list => `public static readonly Dictionary<string, (string name, string input)[]> ${list} = ${dictionary("(string name, string input)[]",
+      gk.FACTIONS.map(f => [f, `new[] { ${(list === "Combos" ? sk.FIGHT_COMBOS : sk.FIGHT_SPECIALS)[f].map(row => `(${str(row.name)}, ${str(plain(row.input))})`).join(", ")} }`]))};`),
     "",
     "/// <summary>Feedback per hit class (HIT_FEEL in shared/matches/combat/feedback.ts): pose stop in ms, sparks, camera impulse.</summary>",
     `public static readonly Dictionary<string, (double stop, int sparks, double shake)> HitFeel = ${dictionary("(double stop, int sparks, double shake)",
@@ -183,7 +197,6 @@ function kombatData() {
     only(`BOT_STRINGS.${f}[${i}]`, b, ["open", "dir", "rest"]);
     return `new BotString { open = ${str(b.open)}${b.dir ? `, dir = ${int(b.dir, `BOT_STRINGS.${f}[${i}].dir`)}` : ""}, rest = new[] { ${b.rest.map(str).join(", ")} } }`;
   }).join(", ")} }`]);
-  // The Unity font doesn't cover diagonal arrows.
   const label = (value: string) => value.replace(/[→←↓↑↗↖↘↙]/g, arrow =>
     ["vor", "zurück", "runter", "hoch", "vor-hoch", "zurück-hoch", "vor-runter", "zurück-runter"]["→←↓↑↗↖↘↙".indexOf(arrow)] + " ").replace(/ +/g, " ");
   const help = (name: string, list: typeof gk.MOVE_LIST, field: "strings" | "specials" | "ultis") => {
@@ -207,7 +220,7 @@ function kombatData() {
     help("Ultis", gk.MOVE_LIST, "ultis"),
     "/// <summary>Double taps of a direction (STEP_LIST), the same for all factions.</summary>",
     `public static readonly (string input, string name, string note)[] Steps = { ${gk.STEP_LIST.map(e => `(${[label(e.input).trim(), e.name, e.note].map(str).join(", ")})`).join(", ")} };`,
-    "/// <summary>What the meter pays for and what the comeback adds to it (METER_LIST), the same for all factions.</summary>",
+    "/// <summary>What the meter pays for, what the comeback changes and what fills it (METER_LIST), the same for all factions.</summary>",
     `public static readonly (string input, string name, string note)[] MeterUses = { ${gk.METER_LIST.map(e => `(${[e.input, e.name, e.note].map(str).join(", ")})`).join(", ")} };`,
     "/// <summary>What the block adds to each special, by its name (`boost` in the move list).</summary>",
     `public static readonly Dictionary<string, string> BoostNotes = ${dictionary("string", gk.FACTIONS.flatMap(f => gk.MOVE_LIST[f].specials.filter(e => e.boost).map((e): [string, string] => [e.name, str(e.boost!)])))};`,

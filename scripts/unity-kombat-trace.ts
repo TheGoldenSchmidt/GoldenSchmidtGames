@@ -50,7 +50,7 @@ function state(s: MatchState<unknown>) {
       b.combo, b.juggle, b.face, b.ground, b.crouch, b.guard, b.faction, b.fatality, b.landed, b.blocked, b.queue.length, b.hist.length, !!b.boost, !!b.comeback]; }),
     game: [g.phase, r(g.phaseAt), g.round, r(g.roundStart), g.winner ?? "", g.loser ?? "", g.finisher ?? "", g.roundWinner ?? "", g.decided, g.fatality ?? ""],
     shots: g.shots.map(x => [x.id, x.kind, r(x.x), !!x.boost]),
-    meter: s.events.filter(e => e.at === s.time && ["boost", "super", "clash"].includes(e.kind)).map(e => [e.kind, e.text, ...e.ids]),
+    meter: s.events.filter(e => e.at === s.time && ["boost", "super", "clash", "dodge", "ultistop"].includes(e.kind)).map(e => [e.kind, e.text, ...e.ids]),
     contacts: s.events.filter(e => e.at === s.time && e.hit).map(e => [e.kind, ...e.ids, e.hit!.by, e.hit!.move, e.hit!.cls, e.hit!.x, e.hit!.y]),
     done: s.done
   };

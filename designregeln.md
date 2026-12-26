@@ -59,7 +59,7 @@ Lokal: oben der Hinweis „Du gegen Bots auf diesem Handy, auch ohne Internet.�
 
 ## Smartphone-Layout
 
-Touch zuerst; ab 320 px kein horizontaler Überlauf. Lange Namen umbrechen/kürzen, ohne Aktionen/Portraits zu verdrängen. Hochkant untereinander; im Querformat ab 700 px passende Bereiche nebeneinander. Ausnahmen werden quer gespielt: Neon Racer – Kippen, Super Schulterkampf (Web und Unity) und Golden Kombat (Web) sowie die Unity-Rennspiele Kart Adventure und Tricky Tracks; im Hochformat dreht sich das ganze Spiel um 90°, oben rechts bleibt das App-Menü. Kulisse bildschirmfüllend; Abstände etwa 8/16/24/32 px. PC-Prüfungen ruhen.
+Touch zuerst; ab 320 px kein horizontaler Überlauf. Lange Namen umbrechen/kürzen, ohne Aktionen/Portraits zu verdrängen. Hochkant untereinander; im Querformat ab 700 px passende Bereiche nebeneinander. Ausnahmen werden quer gespielt: Neon Racer – Kippen, Super Schulterkampf (Web und Unity) und Golden Kombat (Web) sowie die Unity-Rennspiele GoldenSchmidts Kart Adventure und GoldenSchmidts Tricky Tracks; im Hochformat dreht sich das ganze Spiel um 90°, oben rechts bleibt das App-Menü. Kulisse bildschirmfüllend; Abstände etwa 8/16/24/32 px. PC-Prüfungen ruhen.
 
 Feste Aktionen brauchen Inhaltsabstand und Safe Areas; Bildschirmtastatur berücksichtigen. Dialoge passen in sichtbare Fläche, scrollen innen, haben erreichbare Schließen-Aktion und Fokus-Rückgabe. Die Zurück-Geste macht denselben Schritt wie die sichtbare Zurück-/Schließen-Aktion (`useBackStep`); im laufenden Spiel fragt sie „Partie verlassen?“ mit „Weiterspielen“ als Hauptaktion. Lobby und Spiele halten den Bildschirm wach (`useWakeLock`). Kamera-/Welteingaben unter Modals sperren. QR-Codes quadratisch, unverzerrt, mit weißem Rand.
 

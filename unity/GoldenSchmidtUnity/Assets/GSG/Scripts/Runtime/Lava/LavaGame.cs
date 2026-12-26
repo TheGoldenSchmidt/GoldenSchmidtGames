@@ -149,16 +149,15 @@ namespace GSG.Lava
 
         void Runners()
         {
-            var ids = new List<string>(Figure.CastIds);
-            string own = Figure.Known(AppLink.Figure) ? AppLink.Figure : Figure.BaseIds[0];
-            ids.Remove(own);
+            string own = AppLink.Figure;
+            var ids = GameCast.For(Bots, own);
             for (int i = 0; i <= Bots; i++)
             {
                 var go = new GameObject(i == 0 ? "Du" : "Bot " + i);
                 var r = go.AddComponent<LavaRunner>();
                 r.slot = i; r.isPlayer = i == 0; r.isBot = i != 0;
-                string figureId = i == 0 ? own : ids[(i - 1) % ids.Count];
-                r.displayName = i == 0 ? "Du" : char.ToUpperInvariant(figureId[4]) + figureId.Substring(5);
+                string figureId = i == 0 ? own : ids[i - 1];
+                r.displayName = i == 0 ? "Du" : GameCast.NameOf(figureId);
                 var holder = new GameObject("Halter").transform; holder.SetParent(go.transform, false);
                 r.figure = Figure.Spawn(figureId, i, holder);
                 r.figure.transform.SetParent(go.transform, true);
@@ -358,7 +357,7 @@ namespace GSG.Lava
                         HostEvent("shove", "Schubser!", victim, hitter);
                         hitter.shoveUntil = t;
                         hitter.Body.linearVelocity *= 0.3f;
-                        Sfx.Play("hit", hitter.isPlayer || victim.isPlayer ? 1f : 0.4f);
+                        Sfx.Play("punch", hitter.isPlayer || victim.isPlayer ? 1f : 0.4f);
                         Fx.Sparks((pa + pb) / 2f + Vector3.up, Palette.Accent, 10);
                         if (hitter.isPlayer || victim.isPlayer) { Fx.Shake(0.45f); Fx.HitStop(0.05f); hud.Toast("Schubser!", Palette.Rune, 0.5f); }
                         break;

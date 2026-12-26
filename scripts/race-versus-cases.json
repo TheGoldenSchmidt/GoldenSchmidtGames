@@ -1,0 +1,15 @@
+{
+  "Hinweis": "Versus in GoldenSchmidts Tricky Tracks: gleiche Fälle für shared/race.ts und TrickyDuel.cs. laps: [gefahrene Zeit oder 0, Restsprit danach], turns: wer danach fährt (-1 = entschieden).",
+  "cases": [
+    { "name": "Zu zweit: Ben fährt, bis er Annas Zeit schlägt, dann ist Anna dran", "players": 2, "first": 0,
+      "laps": [[40, 160], [44, 156], [42, 114], [39, 75], [38.5, 120], [38, 37], [0, 0]], "turns": [1, 1, 1, 0, 1, 0, -1], "rank": [1, 0] },
+    { "name": "Zu dritt: Die erste Zeit reicht, solange jemand noch keine hat", "players": 3, "first": 0,
+      "laps": [[50, 150], [60, 140], [55, 145], [54, 80], [49, 26]], "turns": [1, 2, 1, 2, 1], "rank": [2, 0, 1] },
+    { "name": "Leerer Tank: Die laufende Runde zählt noch, danach fährt der nächste mit Sprit", "players": 3, "first": 1,
+      "laps": [[50, 150], [48, 152], [0, 0], [47, 100], [46, 90], [45, 0], [0, 0]], "turns": [2, 0, 1, 2, 1, 2, -1], "rank": [1, 2, 0] },
+    { "name": "Gleiche Zeit überholt niemanden", "players": 2, "first": 0,
+      "laps": [[40, 160], [40, 160], [39.999, 100]], "turns": [1, 1, 0], "rank": [1, 0] },
+    { "name": "Niemand kommt an: Alle Tanks leer, keine Zeit", "players": 2, "first": 0,
+      "laps": [[0, 0], [0, 0]], "turns": [1, -1], "rank": [1, 0] }
+  ]
+}

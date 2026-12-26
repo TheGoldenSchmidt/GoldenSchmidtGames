@@ -32,8 +32,8 @@ async function act(s: Socket, room: RoomState, id: string, action: PartyAction) 
 /** A free Sumo Smash for two, already running. */
 async function sumoRoom(prefix: string) {
   const a = await connect(), b = await connect();
-  const host = await request(a, "room:create", { playerId: `${prefix}-host`, name: "Ada", characterId: "alpha_rick_prime" });
-  const guest = await request(b, "room:join", { code: host.code, playerId: `${prefix}-guest`, name: "Ben", characterId: "alpha_korvo" });
+  const host = await request(a, "room:create", { playerId: `${prefix}-host`, name: "Ada", characterId: "rig_max" });
+  const guest = await request(b, "room:join", { code: host.code, playerId: `${prefix}-guest`, name: "Ben", characterId: "lab_kroesus" });
   await request(a, "room:configure", { gameId: "free-minigame", playerCount: 2, minigames: { rounds: 1, miniId: "sumo" } });
   await request(a, "room:ready"); const started = await request(b, "room:ready");
   const seats = { a, b, code: host.code, host: { ...host, partyToken: (await request(a, "qwixx:state")).partyToken }, guest: { ...guest, partyToken: started.partyToken } };

@@ -15,6 +15,7 @@ import { PAIRS as SCENES } from "./combat-pilot4-poses.mjs";
 import { PAIRS } from "./combat-pilot5-poses.mjs";
 import { GAME } from "./combat-pilot7-poses.mjs";
 import { FIGHT_CLIPS, keepFrames, libraryClips, thinKeys } from "./fight-cc0.mjs";
+import { FLAMES } from "./mili-fight-poses.mjs";
 import { solidClips } from "./solid-clips.ts";
 import { chainOf, quaterniusClips } from "./max-animation-styles.mjs";
 
@@ -58,15 +59,17 @@ for (const clip of transferred) if (!keepFrames(clip.name)) clip.tracks = clip.t
 // Preserve clip order for existing sub-assets and append new states once.
 const combine = (base, poses) => {
   const clips = new Map([...base, ...poses].map(c => [c.name, c]));
-  for (const id of only ?? []) if (!clips.has(id)) throw Error(`Kein Clip: ${id}`);
   return [...clips.values()].filter(c => !only || only.includes(c.name));
 };
 const humans = await bakeCombat(kit.scene, true, entries, libraries[0].animations.find(c => c.name === "Punch_Cross"));
 const own = await bakeCombat(max.scene, false, entries);
+// The Flammenteufel on this skeleton (Krösus) and their opponents: last, so that existing sub-assets stay where they are.
+const flames = await solidClips(await bakeCombat(max.scene, false, FLAMES), ["rig_max", "rig_sonnenschmied", "lab_kroesus", "lab_lil_forge", "lab_goldie_forge"], new Set());
+for (const id of only ?? []) if (![...fight, ...humans, ...transferred, ...flames].some(c => c.name === id)) throw Error(`Kein Clip: ${id}`);
 const loops = new Set([...entries.filter(e => e.loop).map(e => e.id), "pistolIdle", "swordIdle", "spellIdle", "hang", "ninjaAir", "dizzy", "dance"]);
 const pack = await solidClips(combine(fight, humans), ["rig_malik", "rig_kiki_komet"], loops);
 // The rounder body last: what clears it clears the slim ones.
-const packMax = await solidClips(combine(transferred, own), ["rig_max", "lab_max_forge", "lab_schmidt_forge", "rig_sonnenschmied", "lab_kroesus"], loops);
+const packMax = combine(await solidClips(combine(transferred, own), ["rig_max", "lab_max_forge", "lab_schmidt_forge", "rig_sonnenschmied", "lab_kroesus"], loops), flames);
 await write("fight_anims.glb", bones, pack);
 await write("max_fight.glb", chainOf(max.scene), packMax);
 

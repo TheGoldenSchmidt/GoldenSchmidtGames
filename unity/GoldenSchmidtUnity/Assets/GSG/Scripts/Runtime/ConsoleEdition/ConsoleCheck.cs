@@ -148,10 +148,6 @@ namespace GSG.ConsoleEdition
             yield return Point(b, 1, ConsoleFlow.Max);
             yield return Tap(b, South);
             yield return AwaitPage(Page.Duel);
-            yield return Shot("04-Wahl");
-            yield return Tap(b, DpadLeft);
-            yield return Tap(b, South);
-            yield return Tap(a, South);
             for (int i = 0; i < 10; i++) yield return null;
             yield return Shot("05-VS");
             yield return Tap(b, Start);
@@ -159,6 +155,16 @@ namespace GSG.ConsoleEdition
             yield return Tap(b, DpadDown);
             yield return Tap(b, South);
             yield return Shot("06-Kombos");
+            yield return Tap(b, East);
+            yield return Tap(b, DpadDown);
+            yield return Tap(b, South);
+            Require(flow.Screen == Page.Options && flow.Settings.Length == 7, "Optionen in der Pause");
+            yield return Shot("06-Optionen");
+            int first = flow.Device(0);
+            yield return Tap(b, DpadRight);
+            Require(flow.Device(1) == first, "Controller tauschen die Plätze");
+            yield return Tap(a, DpadLeft);
+            Require(flow.Device(0) == first, "und wieder zurück");
             yield return Tap(b, East);
             yield return Tap(b, East);
             yield return Fight(1, "07");
@@ -174,11 +180,8 @@ namespace GSG.ConsoleEdition
             Require(flow.Screen == Page.Pause && flow.Device(0) == a.deviceId, "P2 neu belegt");
             yield return Tap(b, South);
             yield return Fight(0, "09");
-            yield return Tap(a, DpadDown);
             yield return Tap(a, South);
             yield return AwaitPage(Page.Duel);
-            // Every console figure has fixed skills: a new choice brings the same faction.
-            Require(flow.Match.players.All(p => p.faction == "garde" && p.rounds == 0), "Neues Duell mit festen Fraktionen");
             yield return Tap(a, Start);
             yield return Tap(a, DpadUp);
             yield return Tap(a, South);
@@ -204,8 +207,6 @@ namespace GSG.ConsoleEdition
                 yield return Shot(duel.name + "-Figuren");
                 yield return Tap(duel.duo ? b : a, South);
                 yield return AwaitPage(Page.Duel);
-                if (duel.duo) yield return Tap(b, South);
-                yield return Tap(a, South);
                 yield return Fight(0, duel.name);
                 if (duel.name == "10")
                 {
@@ -214,8 +215,7 @@ namespace GSG.ConsoleEdition
                     yield return Fight(1, "10b");
                 }
                 if (!duel.duo) { yield return Tap(a, East); yield return AwaitPage(Page.Games); continue; }
-                yield return Tap(a, DpadUp);
-                yield return Tap(a, DpadUp);
+                yield return Tap(a, DpadDown);
                 yield return Tap(a, South);
                 yield return AwaitPage(Page.Figures);
                 Require(flow.FigureId(0) == duel.first && flow.Device(1) == b.deviceId, "Figuren ändern");
@@ -226,8 +226,8 @@ namespace GSG.ConsoleEdition
             yield return Kart();
             yield return Typed();
             yield return TypedRaces();
-            yield return Type(Keys.Escape, Keys.S, Keys.Space, Keys.DownArrow);
-            Require(flow.Screen == Page.Confirm && flow.Focus == 1, $"PASS · {duels.Count + 5} Duelle, 3 Rennen und Rückkehr");
+            yield return Type(Keys.Escape, Keys.W, Keys.Space, Keys.DownArrow);
+            Require(flow.Screen == Page.Confirm && flow.Focus == 1, $"PASS · {duels.Count + 5} Duelle, 3 Rennen, Versus und Rückkehr");
             yield return Type(Keys.Enter);
         }
 
@@ -253,8 +253,7 @@ namespace GSG.ConsoleEdition
                 yield return Shot(prefix + "-Tastatur-Figuren");
                 yield return Type(Keys.Space, Keys.Enter);
                 yield return AwaitPage(Page.Duel);
-                yield return Shot(prefix + "-Tastatur-Wahl");
-                yield return Type(Keys.Space, Keys.Enter);
+                yield return Shot(prefix + "-Tastatur-VS");
                 var sim = flow.Match;
                 for (int i = 0; i < 180 && sim.phase != "fight"; i++) yield return null;
                 InputSystem.QueueStateEvent(board, two ? new KeyboardState(Keys.D, Keys.LeftArrow) : new KeyboardState(Keys.RightArrow));
@@ -269,12 +268,12 @@ namespace GSG.ConsoleEdition
                 yield return Type(Keys.Escape, Keys.S, Keys.Space);
                 Require(flow.Screen == Page.Help && flow.Owner == 0, "Hilfe mit der Tastatur");
                 yield return Shot(prefix + "-Tastatur-Hilfe");
-                yield return Type(Keys.Escape, Keys.S, Keys.S, Keys.Space, Keys.D, Keys.S, Keys.Space);
+                yield return Type(Keys.Escape, Keys.W, Keys.W, Keys.Space, Keys.S, Keys.Space);
                 yield return AwaitPage(Page.Games);
             }
         }
 
-        /// <summary>Kart Adventure on a split screen, both with figures from files.</summary>
+        /// <summary>GoldenSchmidts Kart Adventure on a split screen, both with figures from files.</summary>
         IEnumerator Kart()
         {
             yield return Tap(a, DpadRight);
@@ -306,7 +305,7 @@ namespace GSG.ConsoleEdition
             yield return AwaitPage(Page.Games);
         }
 
-        /// <summary>One player on the whole keyboard: Kart Adventure and Tricky Tracks.</summary>
+        /// <summary>One player on the whole keyboard: GoldenSchmidts Kart Adventure and GoldenSchmidts Tricky Tracks.</summary>
         IEnumerator TypedRaces()
         {
             foreach (string game in new[] { "kart", "trickytracks" })
@@ -316,6 +315,7 @@ namespace GSG.ConsoleEdition
                 Require(flow.Screen == Page.Track && flow.Target == game, "Strecke wählen mit der Tastatur");
                 yield return Shot(prefix + "-Tastatur-Strecken");
                 yield return Type(Keys.Space);
+                if (game == "trickytracks") yield return Type(Keys.Space); // alone against the clock
                 if (game == "kart")
                 {
                     if (flow.Two) yield return Type(Keys.W);
@@ -334,6 +334,36 @@ namespace GSG.ConsoleEdition
                 yield return Type(Keys.Escape, Keys.W, Keys.W, Keys.Space, Keys.S, Keys.Space);
                 yield return AwaitPage(Page.Games);
             }
+            yield return Versus();
+        }
+
+        /// <summary>GoldenSchmidts Tricky Tracks for two at one keyboard: a drive, the hand-over with an empty tank, the pause and the item page from the options.</summary>
+        IEnumerator Versus()
+        {
+            yield return Type(Keys.Space, Keys.Space);
+            Require(flow.Screen == Page.Mode && flow.Target == "trickytracks", "Modus wählen");
+            yield return Type(Keys.S);
+            yield return Shot("25-Versus-Modus");
+            yield return Type(Keys.Space);
+            yield return AwaitPage(Page.Duel); // P1 begins at once
+            Require(flow.Tracks.Versus == 2, "Versus zu zweit");
+            for (int i = 0; i < 160; i++) { InputSystem.QueueStateEvent(board, new KeyboardState(Keys.W)); yield return null; }
+            yield return Shot("25-Versus-Fahrt");
+            InputSystem.QueueStateEvent(board, new KeyboardState());
+            // With an empty tank the second press on restart gives the lap up, then it is the turn of P2.
+            var duel = Object.FindAnyObjectByType<Racing.TrickyGame>().Duel;
+            duel.fuel[0] = 0f;
+            yield return Type(Keys.K, Keys.K);
+            yield return AwaitPage(Page.Turn);
+            Require(duel.turn == 1, "Versus gibt an P2 weiter");
+            yield return Shot("25-Versus-Wechsel");
+            yield return Type(Keys.Space);
+            Require(flow.Screen == Page.Duel, "P2 fährt");
+            yield return Type(Keys.Escape, Keys.S, Keys.S, Keys.Space, Keys.W, Keys.Space);
+            Require(flow.Screen == Page.Items, "Items aus den Optionen");
+            yield return Shot("25-Items");
+            yield return Type(Keys.Escape, Keys.Escape, Keys.W, Keys.W, Keys.W, Keys.Space, Keys.S, Keys.Space);
+            yield return AwaitPage(Page.Games);
         }
 
         /// <summary>Holds the gas through the countdown and eight seconds of the race; every player's figure has to get somewhere.</summary>
@@ -460,7 +490,9 @@ namespace GSG.ConsoleEdition
         {
             var sim = flow.Match;
             var fighter = sim.players[seat];
-            var def = Kombat.KombatSim.Fatalities[fighter.Faction][which];
+            var fatalities = Kombat.KombatSim.Fatalities[fighter.Faction];
+            which = System.Math.Min(which, fatalities.Length - 1); // the Flammenteufel have one
+            var def = fatalities[which];
             Time.captureDeltaTime = .05f;
             yield return Stick(pad, Vector2.zero, 18);
             yield return Shot(prefix + "-Finish");

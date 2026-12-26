@@ -28,6 +28,7 @@ namespace GSG.Racing
             plate.style.flexDirection = FlexDirection.Row; plate.style.alignItems = Align.FlexEnd;
             clock = RaceUi.Label(plate, "0:00", 32f * k, Palette.Paper, true); clock.style.width = 74f * k; clock.style.unityTextAlign = TextAnchor.LowerRight;
             tenths = RaceUi.Label(plate, ".00", 21f * k, Palette.Accent, true); tenths.style.width = 38f * k; tenths.style.unityTextAlign = TextAnchor.LowerLeft; tenths.style.marginBottom = 3f * k;
+            if (duel != null) BuildDuelHud(top, k);
             split = new RaceUi.Pop(top, 24f * k); split.Element.style.marginTop = 3f;
 
             // Next goal: the medal above the own best time.
@@ -54,7 +55,7 @@ namespace GSG.Racing
             if (OnTV)
             {
                 var help = RaceUi.Box(face).Glass(12f).Pad(12f, 7f).At(22f, null, null, 20f);
-                RaceUi.Label(help, KeyMap.Reminder(console.Flow), 14f, Palette.Paper, false, TextAnchor.MiddleLeft);
+                ButtonSigns.Line(help, KeyMap.Reminder(console.Flow), 14f, Palette.Paper, true);
             }
             ResetHud();
         }
@@ -75,6 +76,7 @@ namespace GSG.Racing
         void ResetHud()
         {
             if (face == null) return;
+            if (duel != null) { DuelHud(); return; }
             int medal = medals.Of(best);
             if (medal < 4) { target.Set($"{Medals.Names[medal + 1].Split('-')[0]} {RaceUi.Time(medals.Time(medal + 1))}"); targetIcon.style.backgroundColor = MedalColors[medal + 1]; }
             else { target.Set($"Bestzeit {RaceUi.Time(best)}"); targetIcon.style.backgroundColor = MedalColors[4]; }
@@ -98,15 +100,17 @@ namespace GSG.Racing
         {
             bool title = !OnTV && phase == Phase.Title;
             face.Show(!title && !resultShown && (OnTV || !hud.HasOverlay));
-            var text = RaceUi.Time(run.Time);
+            var other = Shown; bool far = other != null && other.guest.known;
+            var text = RaceUi.Time(far ? other.guest.extra + ((other.guest.state & Done) != 0 ? 0f : Mathf.Min(other.guest.age, 0.4f)) : run.Time);
             clock.Set(text[..^3]); tenths.Set(text[^3..]);
-            float v = run.car.Speed * 3.6f * 1.2f;
+            float v = (far ? other.guest.vel.Length() : run.car.Speed) * 3.6f * 1.2f;
+            if (duel != null) TickTankHud();
             if (Mathf.Abs(v - shownSpeed) > 0.6f) { shownSpeed = v; speed.Set(Mathf.RoundToInt(v).ToString()); speedArc.MarkDirtyRepaint(); }
             string now = run.finished ? "" : run.EngineOff ? "Motor aus" : run.Pace < 1f ? "Zeitlupe" : run.car.body.grounded && (run.car.body.spot.effect & Effect.Magnet) != 0 ? "Magnetbahn" : run.car.body.grounded && run.car.body.spot.ground == Ground.Ice ? "Eis" : "";
             stateBox.Show(now != "");
             if (now != "" && state.text != now) { state.text = now; stateBox.style.backgroundColor = run.EngineOff ? Palette.PartEngine : now == "Magnetbahn" ? Palette.Hold : Palette.Ice; }
             note.Tick(Time.unscaledDeltaTime); split.Tick(Time.unscaledDeltaTime);
-            if (Online) { target.Set($"Platz {Place()} von {seats.Count}"); targetIcon.style.backgroundColor = seats[0].Color; }
+            if (Online && duel == null) { target.Set($"Platz {Place()} von {seats.Count}"); targetIcon.style.backgroundColor = seats[0].Color; }
             if (!OnTV) SetTimer(track.Ahead(track.start, run.car.body.s) / (track.finish - track.start));
         }
 
@@ -139,7 +143,7 @@ namespace GSG.Racing
             if (OnTV) { console.Flow.RaceResult(heading, body, rows.ConvertAll(r => (RaceUi.Rgb(r.Item1), r.Item2, r.Item3)).ToArray(), "Noch eine Fahrt"); return; }
             phase = Phase.Ended;
             hud.SetControlsVisible(false); hud.ReleaseAll();
-            panel = hud.Panel("Tricky Tracks · " + track.name, $"{heading} {RaceUi.Time(run.result, true)}", record ? "Neue Bestzeit! Ab jetzt fährt dein eigener Geist mit." : $"{RaceUi.Delta(run.result - best)[1..]} s hinter deiner Bestzeit.", new List<(string, Hud.Tone, System.Action)> { ("Andere Strecke", Hud.Tone.Stone, OtherTrack), ("Noch eine Fahrt", Hud.Tone.Gold, Again) });
+            panel = hud.Panel("GoldenSchmidts Tricky Tracks · " + track.name, $"{heading} {RaceUi.Time(run.result, true)}", record ? "Neue Bestzeit! Ab jetzt fährt dein eigener Geist mit." : $"{RaceUi.Delta(run.result - best)[1..]} s hinter deiner Bestzeit.", new List<(string, Hud.Tone, System.Action)> { ("Andere Strecke", Hud.Tone.Stone, OtherTrack), ("Noch eine Fahrt", Hud.Tone.Gold, Again) });
             foreach (var (color, name, value) in rows) hud.AddRow(panel, color, name, value);
         }
     }

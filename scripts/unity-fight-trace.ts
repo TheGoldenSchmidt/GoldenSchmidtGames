@@ -8,6 +8,7 @@
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import type { CharacterId } from "../shared/characters";
 import { byId, inWindow } from "../shared/matches/combat/contact";
 import { AIM_MEMORY, PRESS_MAX, TAP_GAP, TAP_HOLD, aimAtTap, clearSideTap, duelDir, newAim, newSideTap, platformDir, platformHigh, trackAim, trackSideTap } from "../shared/matches/combat/input";
 import { advanceMatch, botMatchInput, createMatch, setMatchControl, type MatchId } from "../shared/matches/framework";
@@ -19,9 +20,9 @@ import { SCHULTERKAMPF_SCENARIOS } from "./fight-scenarios/schulterkampf";
 const out = process.argv[2] ?? ".artifacts/fight-traces.json";
 const r = (v: number) => Math.round(v * 1e9) / 1e9;
 
-function trace(id: MatchId, players: number, seed: number, maxSteps: number) {
+function trace(id: MatchId, players: number, seed: number, maxSteps: number, figures: CharacterId[] = []) {
   const ids = Array.from({ length: players }, (_, i) => `p${i}`);
-  const s = createMatch(id, ids.map((pid, i) => ({ id: pid, style: i, bot: true })), seed);
+  const s = createMatch(id, ids.map((pid, i) => ({ id: pid, style: i, bot: true, characterId: figures[i] })), seed), factions = ids.map(pid => (s.game as FightGame).players[pid].faction);
   const steps: unknown[] = [];
   let seq = 0;
   for (let n = 0; n < maxSteps && !s.done; n++) {
@@ -38,7 +39,7 @@ function trace(id: MatchId, players: number, seed: number, maxSteps: number) {
     advanceMatch(s, s.time + 50);
     steps.push({ inputs, presses, ...state(s) });
   }
-  return { id, players, seed, lives: (s.game as FightGame).lives, minutes: id === "schulterkampf" ? 2.5 : 7, steps };
+  return { id, players, factions, seed, lives: (s.game as FightGame).lives, minutes: id === "schulterkampf" ? 2.5 : 7, steps };
 }
 
 /** The compared state after a step. */
@@ -92,7 +93,8 @@ function kit() {
   return { kit: { tapHold: TAP_HOLD, tapGap: TAP_GAP, taps, pressMax: PRESS_MAX, aimMemory: AIM_MEMORY, platform, duel, windows, orders, aims } };
 }
 
-const bots = [trace("schulterkampf", 2, 11, 3200), trace("schulterkampf", 4, 23, 3200), trace("schulterkampfvoll", 6, 37, 2400)];
+const bots = [trace("schulterkampf", 2, 11, 3200), trace("schulterkampf", 4, 23, 3200), trace("schulterkampfvoll", 6, 37, 2400),
+  trace("schulterkampf", 3, 41, 3200, ["lab_goldie_forge", "lab_mili", "rig_max"]), trace("schulterkampfvoll", 6, 43, 2400, ["lab_lil_forge", "lab_kroesus", "lab_mili", "lab_goldie_forge", "lab_max_forge", "lab_kroesus"])];
 const traces = [...bots, ...scenarios, kit()];
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(traces));

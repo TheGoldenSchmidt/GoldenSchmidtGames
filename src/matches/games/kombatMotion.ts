@@ -11,7 +11,7 @@ import { ultiPose, type UltiAct } from "./kombatUlti";
 export interface ClipInfo { id: string; ms: number; peak?: number; linkIn?: number; linkOut?: number; release?: number; ground?: number; grip?: number; path?: number[] }
 interface OwnClip { id: string; ms: number; markers: Record<string, { ms: number } | { ms: number }[]>; chain?: { in: { phase: number }; out: { phase: number } } }
 const first = (m: { ms: number } | { ms: number }[] | undefined) => Array.isArray(m) ? m[0] : m;
-/** Clips only The Hot Mili has; the shared ones keep the marks of the shared list. */
+/** Clips only the Flammenteufel have; the shared ones keep the marks of the shared list. */
 const OWN: ClipInfo[] = (MILI.clips as unknown as OwnClip[]).filter(c => !DATA.some(d => d.id === c.id)).map(c => ({ id: c.id, ms: c.ms, peak: first(c.markers.contact)!.ms / c.ms, linkIn: c.chain?.in.phase, linkOut: c.chain?.out.phase }));
 export const CLIPS: ReadonlyMap<string, ClipInfo> = new Map([...(DATA as ClipInfo[]), ...OWN].map(c => [c.id, c]));
 const clipOf = (id: string) => CLIPS.get(id)!;
@@ -27,7 +27,7 @@ const STRIKES: Partial<Record<Act, readonly string[]>> = {
 };
 /** Shots with a clip of their own; the others throw. */
 const CASTS: Partial<Record<Act, string>> = { gBann: "goldBind", gStatue: "goldStatue", sKette: "chainHook", sFontaene: "shadowGeyser", fBall: "fireBall", fGift: "gasThrow" };
-/** What a figure without The Hot Mili's own clips shows instead. */
+/** What a figure without the clips of the Flammenteufel shows instead. */
 export const STAND_IN: Readonly<Record<string, string>> = { fireLeap: "cross", fireBall: "throw", gasThrow: "throw", kissStrike: "spellShoot", kissVictim: "dizzy", gassed: "knockdown" };
 
 /** An interval of an attack, in ms since its start and phases of its clip. */

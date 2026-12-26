@@ -10,7 +10,7 @@ static void Check(bool value, string what)
     if (!value) throw new Exception(what);
     Console.WriteLine("OK " + what);
 }
-// Up to the figure choice. P1 stands on Max, the other seat on the Sonnenschmied.
+// Up to the figure choice. P1 stands on TheGoldenSchmidt, the other seat on Wikinger Max.
 static ConsoleFlow Choice(bool duo = true)
 {
     var f = new ConsoleFlow();
@@ -23,16 +23,16 @@ static ConsoleFlow Choice(bool duo = true)
         if (f.Screen != Page.Join || f.Device(1) >= 0) throw new Exception("Doppelbeitritt");
         f.Press(8, Cross);
     }
-    if (f.Screen != Page.Figures || f.FigureId(0) != ConsoleFlow.Max || f.FigureId(1) != ConsoleFlow.Sun) throw new Exception("Figurenwahl");
+    if (f.Screen != Page.Figures || f.FigureId(0) != ConsoleFlow.Sun || f.FigureId(1) != ConsoleFlow.Max) throw new Exception("Figurenwahl");
     return f;
 }
-static ConsoleFlow Start(bool duo = true, bool swap = false)
+static ConsoleFlow Start(bool duo = true, bool max = false)
 {
     var f = Choice(duo);
     int second = duo ? 8 : 31;
-    if (swap) f.Press(31, Right);
+    if (max) { f.Press(31, Right); f.Press(31, Right); }
     f.Press(31, Cross);
-    if (swap) while (f.FigureId(1) != ConsoleFlow.Max) f.Press(second, Right);
+    if (max) while (f.FigureId(1) != ConsoleFlow.Sun) f.Press(second, Right);
     f.Press(second, Cross);
     if (f.TakeRequest() != Request.Start) throw new Exception("Kein Start");
     f.Attach(new KombatSim(new[] { "p0", "p1" }, 45));
@@ -50,12 +50,12 @@ static void Until(ConsoleFlow f, Func<bool> done)
 Check(ConsoleFlow.Games.Length == 5 && ConsoleFlow.Playable == 3 && ConsoleFlow.Games.Take(3).Select(g => g.target)
     .SequenceEqual(new[] { "goldenkombat", "kart", "trickytracks" }) && ConsoleFlow.Games.Skip(3).All(g => g.target == null), "A11 Katalog");
 foreach (bool duo in new[] { false, true })
-foreach (bool swap in new[] { false, true })
+foreach (bool max in new[] { false, true })
 {
-    var f = Start(duo, swap);
+    var f = Start(duo, max);
     f.Press(7, Cross);
-    Check(f.Device(0) == 31 && f.Device(1) == (duo ? 8 : -1) && f.FigureId(0) == (swap ? ConsoleFlow.Sun : ConsoleFlow.Max)
-        && f.FigureId(1) != f.FigureId(0), $"A1/A9 Belegung duo={duo}, Tausch={swap}");
+    Check(f.Device(0) == 31 && f.Device(1) == (duo ? 8 : -1) && f.FigureId(0) == (max ? ConsoleFlow.Max : ConsoleFlow.Sun)
+        && f.FigureId(1) != f.FigureId(0), $"A1/A9 Belegung duo={duo}, Max={max}");
     f.Press(31, Cross);
     if (duo) { f.Press(8, Left); f.Press(8, Cross); }
     Until(f, () => f.Match.phase == "fight");
@@ -125,15 +125,17 @@ foreach (bool swap in new[] { false, true })
     Check(f.Match.players[0].queue.Count == 0, "A3 kein Schritt in der Pause");
 }
 {
-    var f = Start(true, true);
+    var f = Start();
     f.LostFocus();
     Check(f.Frozen && f.Match.time == 0 && f.Screen == Page.Pause, "A6 Fokusverlust während der Wahl");
     f.Press(31, Circle);
     f.Press(31, Right); f.Press(31, Cross); f.Press(8, Cross);
     Until(f, () => f.Match.phase == "fight");
-    f.Press(8, Options); f.Press(8, Down); f.Press(8, Down); f.Press(8, Cross);
-    f.Press(8, Cross);
-    Check(f.Screen == Page.Pause && f.Pending == Request.None && f.Focus == 2, "A6 Abbruch ist Standard");
+    f.Press(8, Options);
+    Check(f.PauseMenu.SequenceEqual(new[] { Entry.Resume, Entry.Controls, Entry.Options, Entry.Again, Entry.Games }), "A6 Einträge der Pause");
+    for (int i = 0; i < 3; i++) f.Press(8, Down);
+    f.Press(8, Cross); f.Press(8, Cross);
+    Check(f.Screen == Page.Pause && f.Pending == Request.None && f.Focus == 3, "A6 Abbruch ist Standard");
     f.Press(8, Cross); f.Press(8, Down); f.Press(8, Cross);
     Check(f.TakeRequest() == Request.Start && f.Match == null && !f.Frozen, "A6 bestätigter Neustart");
     f.Attach(new KombatSim(new[] { "p0", "p1" }, 11));
@@ -148,7 +150,7 @@ foreach (bool swap in new[] { false, true })
 foreach (int seat in new[] { 0, 1 })
 foreach (bool timeout in new[] { false, true })
 {
-    var f = Start(true, true);
+    var f = Start();
     var s = f.Match;
     f.Press(31, Cross); f.Press(8, Cross);
     Until(f, () => s.phase == "fight");
@@ -176,10 +178,7 @@ foreach (bool timeout in new[] { false, true })
     f.TakeRequest(); f.Attach(next);
     Check(next.players.All(p => p.rounds == 0 && p.faction == s.players[p.slot].faction)
         && f.FigureId(0) == ConsoleFlow.Sun && f.Device(1) == 8, "A6/A9 Revanche");
-    f.Result(); f.Press(31, Down); f.Press(31, Cross); f.TakeRequest();
-    f.Attach(new KombatSim(new[] { "p0", "p1" }, 15));
-    Check(f.Match.players.All(p => p.faction == "") && f.FigureId(0) == ConsoleFlow.Sun, "A6 Fraktionen ändern");
-    f.Result(); f.Press(31, Down); f.Press(31, Down); f.Press(31, Cross);
+    f.Result(); f.Press(31, Down); f.Press(31, Cross);
     Check(f.TakeRequest() == Request.Figures && f.Match == null && !f.Frozen, "A12 Figuren ändern verlässt das Duell");
     f.AtMenu();
     Check(f.Screen == Page.Figures && f.Device(1) == 8 && !f.Chosen(0) && !f.Chosen(1) && f.FigureId(0) == ConsoleFlow.Sun, "A12 Figuren ändern behält Plätze und letzte Wahl");
@@ -187,15 +186,14 @@ foreach (bool timeout in new[] { false, true })
 {
     // Two players: both cursors move at once, only a confirmed figure is taken.
     var f = Choice();
-    f.Press(31, Right);
-    Check(f.FigureId(0) == f.FigureId(1) && f.FigureId(0) == ConsoleFlow.Sun, "A12 Zeiger dürfen sich treffen");
+    f.Press(31, Right); f.Press(31, Right);
+    Check(f.FigureId(0) == f.FigureId(1) && f.FigureId(0) == ConsoleFlow.Max, "A12 Zeiger dürfen sich treffen");
     f.Press(31, Cross);
-    Check(f.Chosen(0) && f.FigureId(1) != ConsoleFlow.Sun && f.Screen == Page.Figures, "A12 bestätigte Figur ist vergeben");
+    Check(f.Chosen(0) && f.FigureId(1) != ConsoleFlow.Max && f.Screen == Page.Figures, "A12 bestätigte Figur ist vergeben");
     f.Press(31, Left); f.Press(31, Cross);
-    Check(f.FigureId(0) == ConsoleFlow.Sun && f.Pending == Request.None, "A12 nach der Bestätigung fest");
+    Check(f.FigureId(0) == ConsoleFlow.Max && f.Pending == Request.None, "A12 nach der Bestätigung fest");
     var seen = Enumerable.Range(0, 12).Select(_ => { f.Press(8, Left); return f.FigureId(1); }).Distinct().ToArray();
-    Check(seen.Length == 6 && !seen.Contains(ConsoleFlow.Sun)
-        && new[] { ConsoleFlow.Max, "lab_schmidt_forge", "lab_max_forge", "lab_kroesus", "lab_goldie_forge", ConsoleFlow.Mili }.All(seen.Contains), "A12 übrige Figuren im Kreis");
+    Check(ConsoleFlow.Figures.Length == 8 && seen.Length == 7 && !seen.Contains(ConsoleFlow.Max), "A12 übrige Figuren im Kreis");
     f.Press(8, Circle); f.Press(7, Cross);
     Check(f.Screen == Page.Figures && f.Device(1) == 8, "A12 nur P1 geht zurück, fremdes Pad ohne Wirkung");
     f.Press(31, Circle);
@@ -208,23 +206,23 @@ foreach (bool timeout in new[] { false, true })
 {
     var f = Choice(false);
     f.Press(31, Right); f.Press(31, Down);
-    Check(f.FigureId(0) == "lab_kroesus", "A12 Zeile tiefer");
+    Check(f.FigureId(0) == "lab_lil_forge", "A12 Zeile tiefer");
     f.Press(31, Down); f.Press(31, Right); f.Press(31, Right);
     Check(f.FigureId(0) == ConsoleFlow.Mili, "A12 letzte Zeile hält, weiter bis zur letzten Figur");
     f.Press(31, Right);
-    Check(f.FigureId(0) == ConsoleFlow.Max, "A12 danach von vorn");
+    Check(f.FigureId(0) == ConsoleFlow.Sun, "A12 danach von vorn");
     f.Press(31, Cross);
     Check(f.Chosen(0) && f.Choosing(0) == 1, "A12 allein: danach den Gegner wählen");
     f.Press(31, Circle);
     Check(!f.Chosen(0) && f.Choosing(0) == 0, "A12 allein: zurück zur eigenen Figur");
-    f.Press(31, Cross); f.Press(31, Left);
-    Check(f.FigureId(1) == "lab_goldie_forge", "A12 Max ist vergeben, The Hot Mili nie Bot: links vom Sonnenschmied steht MC Goldie");
-    f.Press(31, Left); f.Press(31, Cross);
-    Check(f.TakeRequest() == Request.Start && f.FigureId(1) == "lab_kroesus" && f.Name(1) == "Krösus", "A12 Bot als Krösus");
+    f.Press(31, Cross); f.Press(31, Left); f.Press(31, Left);
+    Check(f.FigureId(1) == "lab_kroesus", "A12 TheGoldenSchmidt ist vergeben, The Hot Mili nie Bot: links davon steht Krösus");
+    f.Press(31, Cross);
+    Check(f.TakeRequest() == Request.Start && f.Name(1) == "Krösus", "A12 Bot als Krösus");
 }
 {
     var f = Choice();
-    f.Press(8, Left); f.Press(8, Left);
+    for (int i = 0; i < 3; i++) f.Press(8, Left);
     Check(f.FigureId(1) == ConsoleFlow.Mili, "A13 The Hot Mili für Menschen");
     f.Press(31, Circle); f.Press(31, Up); f.Press(31, Cross);
     Check(!f.Two && f.FigureId(1) != ConsoleFlow.Mili, "A13 The Hot Mili nie als Bot, auch nicht aus der letzten Wahl");
@@ -266,13 +264,13 @@ foreach (bool timeout in new[] { false, true })
     Check(KeyMap.Controls.Count == 20 && !KeyMap.Controls.ContainsKey("y") && !KeyMap.Controls.ContainsKey("z")
         && PadMap.Buttons.Where(b => b.key != Options).All(b => KeyMap.Controls.Values.Count(c => c.key == b.key) == 2), "A14 jede Aktion auf beiden Tastaturhälften, ohne Y und Z");
     var f = new ConsoleFlow();
-    Check(KeyMap.Join(f) == "Kreuz am Controller oder Leertaste", "A14 Startbild nennt beide Wege");
+    Check(KeyMap.Join(f) == $"{Sign.Cross} am Controller oder {Sign.Cap("Leertaste")}", "A14 Startbild nennt beide Wege");
     Type(f, "enter");
-    Check(f.Screen == Page.Games && f.Device(0) == KeyMap.Left && KeyMap.Label(f, 0, Cross) == "Leertaste", "A14 Tastatur wird P1, gleich mit welcher Hälfte");
+    Check(f.Screen == Page.Games && f.Device(0) == KeyMap.Left && KeyMap.Label(f, 0, Cross) == Sign.Cap("Leertaste"), "A14 Tastatur wird P1, gleich mit welcher Hälfte");
     Type(f, "space"); Type(f, "enter");
     Check(f.Screen == Page.Figures && !f.Two && f.Device(1) < 0, "A14 allein ohne Controller bis zur Figurenwahl");
     Type(f, "rightArrow"); Type(f, "a"); Type(f, "s", "upArrow");
-    Check(f.FigureId(0) == ConsoleFlow.Max, "A14 WASD und Pfeile steuern dieselbe Wahl");
+    Check(f.FigureId(0) == ConsoleFlow.Sun, "A14 WASD und Pfeile steuern dieselbe Wahl");
     Type(f, "space", "enter"); Go(f);
     Check(f.Screen == Page.Duel && !f.Two, "A14 Duell gegen den Bot");
     Type(f, "d", "space");
@@ -288,7 +286,7 @@ foreach (bool timeout in new[] { false, true })
     Type(f, "f", "k");
     Check(f.Match.players[0].queue.Select(q => q.k).SequenceEqual(new[] { "attack", "sp2" }) && f.Match.players[0].queue[0].y == 1, "A14 Angriff und Spezial mit gehaltener Richtung");
     held.Clear();
-    Check(KeyMap.Label(f, 0, Square, true) == "F / J" && KeyMap.Label(f, 1, Square) == "F" && KeyMap.Label(f, 0, Options) == "Esc", "A14 Tasten in der Hilfe, auch auf der Seite des Bots");
+    Check(KeyMap.Label(f, 0, Square, true) == Sign.Cap("F") + " / " + Sign.Cap("J") && KeyMap.Label(f, 1, Square) == Sign.Cap("F") && KeyMap.Label(f, 0, Options) == Sign.Cap("Esc"), "A14 Tasten in der Hilfe, auch auf der Seite des Bots");
     Type(f, "escape");
     Check(f.Screen == Page.Pause && f.Owner == 0, "A14 Esc pausiert");
     Type(f, "escape");
@@ -299,12 +297,12 @@ foreach (bool timeout in new[] { false, true })
     // Two players on one keyboard.
     f = new ConsoleFlow();
     Type(f, "space", "space", "s", "space");
-    Check(f.Screen == Page.Join && KeyMap.Join(f) == "Kreuz am Controller oder Enter", "A14 zweiter Platz: Enter");
+    Check(f.Screen == Page.Join && KeyMap.Join(f) == $"{Sign.Cross} am Controller oder {Sign.Cap("Enter")}", "A14 zweiter Platz: Enter");
     Type(f, "space");
     Check(f.Screen == Page.Join, "A14 linke Hälfte tritt nicht doppelt bei");
     Type(f, "enter");
-    Check(f.Screen == Page.Figures && f.Device(0) == KeyMap.Left && f.Device(1) == KeyMap.Right && KeyMap.Label(f, 1, Square, true) == "J"
-        && KeyMap.Steering(f, 0) == "WASD" && KeyMap.Name(f, 1) == "Tastatur rechts", "A14 zwei Plätze auf einer Tastatur");
+    Check(f.Screen == Page.Figures && f.Device(0) == KeyMap.Left && f.Device(1) == KeyMap.Right && KeyMap.Label(f, 1, Square, true) == Sign.Cap("J")
+        && KeyMap.Steering(f, 0) == Sign.Cap("WASD") && KeyMap.Name(f, 1) == "Tastatur rechts", "A14 zwei Plätze auf einer Tastatur");
     Type(f, "space", "enter"); Go(f);
     Type(f, "space", "enter");
     Until(f, () => f.Match.phase == "fight");
@@ -321,15 +319,15 @@ foreach (bool timeout in new[] { false, true })
     f = new ConsoleFlow();
     f.Press(31, Cross); f.Press(31, Cross); f.Press(31, Down); f.Press(31, Cross);
     Type(f, "enter");
-    Check(f.Device(0) == 31 && f.Device(1) == KeyMap.Left && KeyMap.Label(f, 0, Square) == "Quadrat" && KeyMap.Label(f, 1, Square) == "F"
-        && KeyMap.Steering(f, 1) == "WASD / Pfeile", "A14 Controller gegen Tastatur");
+    Check(f.Device(0) == 31 && f.Device(1) == KeyMap.Left && KeyMap.Label(f, 0, Square) == Sign.Square && KeyMap.Label(f, 1, Square) == Sign.Cap("F")
+        && KeyMap.Steering(f, 1) == Sign.Cap("WASD") + " / " + Sign.Cap("Pfeile") && KeyMap.Steering(f, 0) == Sign.Pad, "A14 Controller gegen Tastatur");
     f.Press(31, Cross); Type(f, "enter"); Go(f);
     f.Press(31, Cross); Type(f, "enter");
     Until(f, () => f.Match.phase == "fight");
     Type(f, "escape");
     Check(f.Screen == Page.Pause && f.Owner == 1, "A14 Esc pausiert auch für P2");
     Type(f, "escape"); f.Disconnect(31);
-    Check(f.Screen == Page.Missing && KeyMap.Join(f) == "Kreuz am Controller oder Enter", "A14 Controller getrennt");
+    Check(f.Screen == Page.Missing && KeyMap.Join(f) == $"{Sign.Cross} am Controller oder {Sign.Cap("Enter")}", "A14 Controller getrennt");
     Type(f, "enter");
     Check(f.Screen == Page.Pause && f.Device(0) == KeyMap.Right && f.Device(1) == KeyMap.Left, "A14 freie Hälfte übernimmt den Platz");
     f = new ConsoleFlow();
@@ -366,7 +364,7 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
     Check(f.Screen == Page.Figures && f.Two && !f.Solo, "R1 Kart fragt beide nach der Figur");
     f.Press(31, Down); f.Press(31, Cross); f.Press(8, Cross);
     Check(f.TakeRequest() == Request.Start && f.Two && f.Match == null, "R1 Kart zu zweit");
-    Check(f.FigureId(0) == "lab_max_forge" && f.FigureId(1) == ConsoleFlow.Sun, "R1 gewählte Figuren fahren");
+    Check(f.FigureId(0) == "lab_goldie_forge" && f.FigureId(1) == ConsoleFlow.Max, "R1 gewählte Figuren fahren");
     f.HoldRace(0, new RacePad { gas = true }); Check(!f.Race[0].gas, "R2 vor dem Laden zählt keine Eingabe");
     f.AttachRace();
     f.HoldRace(0, new RacePad { gas = true, steer = 1f }); f.HoldRace(1, new RacePad { item = true });
@@ -391,7 +389,7 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
     Check(f.Screen == Page.Games && f.Focus == 1, "R5 Auswahl merkt sich das Spiel");
 
     f = Pick(2);
-    Check(f.Screen == Page.Track && f.Tracks == RaceChoice.Tricky, "R6 Tricky Tracks hat eigene Strecken");
+    Check(f.Screen == Page.Track && f.Tracks == RaceChoice.Tricky, "R6 GoldenSchmidts Tricky Tracks hat eigene Strecken");
     f.Press(31, Triangle); Check(f.Tracks.Random && f.Digit == 3 && !f.Tracks.Built, "R8 Nummer eingeben");
     f.Tracks.Dial(0); f.Press(31, Up); f.Press(31, Up); f.Press(31, Left); f.Press(31, Down); Check(f.Tracks.Number == 92, "R8 Ziffern drehen sich einzeln");
     f.Press(31, Down); f.Press(31, Left); f.Press(31, Left); f.Press(31, Left); f.Press(31, Up); Check(f.Digit == 0 && f.Tracks.Number == 1082, "R8 erste Stelle ist die Grenze");
@@ -400,13 +398,15 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
     Check(one.id != other.id && one.Length == f.Tracks.Current.Length && f.Tracks.Built, "R8 gleiche Nummer, gleiche Strecke");
     f.Press(31, Left); int number = f.Tracks.Number; f.Press(31, Square); Check(f.Tracks.Random && f.Focus == f.Tracks.Fixed && f.Tracks.Number != number, "R8 Würfeln springt auf die Zufallskarte");
     f.Press(31, Circle); Check(f.Screen == Page.Games && f.Focus == 2, "R8 zurück zu den Spielen"); f.Press(31, Cross); f.Press(31, Cross);
-    Check(f.TakeRequest() == Request.Start && f.Target == "trickytracks" && !f.Two, "R6 Tricky Tracks startet nach der Strecke");
+    Check(f.Screen == Page.Mode && f.Focus == 0, "R6 GoldenSchmidts Tricky Tracks fragt nach dem Modus"); f.Press(31, Circle);
+    Check(f.Screen == Page.Track, "R6 zurück zur Strecke"); f.Press(31, Cross); f.Press(31, Cross);
+    Check(f.Tracks.Versus == 0 && f.TakeRequest() == Request.Start && f.Target == "trickytracks" && !f.Two, "R6 GoldenSchmidts Tricky Tracks startet nach Strecke und Modus");
     f.AttachRace(); f.Press(31, Triangle); f.Press(31, Circle); f.HoldRace(0, new RacePad { gas = true });
     Check(f.Race[0].restart && f.Race[0].respawn && f.Race[0].gas, "R6 kurzer Druck bleibt bis zum nächsten Schritt");
     f.Race[0] = default; f.RaceResult("Gold", "", new (uint, string, string)[0], "Noch eine Fahrt"); f.Press(31, Cross);
     Check(f.Screen == Page.Duel && f.Race[0].restart && f.Pending == Request.None, "R6 nächste Fahrt ohne Laden");
     f.LostFocus(); Check(f.Screen == Page.Pause && f.Frozen, "R6 Fokusverlust pausiert");
-    f.Press(31, Down); f.Press(31, Down); f.Press(31, Cross); Check(f.Screen == Page.Confirm && f.Question.StartsWith("Rennen"), "R6 Nachfrage nennt das Rennen");
+    f.Press(31, Down); f.Press(31, Down); f.Press(31, Down); f.Press(31, Cross); Check(f.Screen == Page.Confirm && f.Question.StartsWith("Rennen"), "R6 Nachfrage nennt das Rennen");
     f.Press(31, Down); f.Press(31, Cross); Check(f.Screen == Page.Duel && f.Race[0].restart, "R6 Neustart aus der Pause");
     f.Press(31, Options); f.Press(31, Up); f.Press(31, Up); f.Press(31, Cross); f.Press(31, Down); f.Press(31, Cross); Check(f.TakeRequest() == Request.Tracks && !f.Running, "R6 andere Strecke aus der Pause");
 
@@ -414,8 +414,8 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
     f = Pick(1); f.Press(31, Cross); f.Press(31, Cross);
     Check(f.Screen == Page.Figures && f.Solo && f.Choosing(0) == 0, "R9 allein nur die eigene Figur");
     f.Press(31, Circle); Check(f.Screen == Page.Mode, "R9 zurück zur Spielerzahl"); f.Press(31, Cross);
-    f.Press(31, Right); f.Press(31, Cross);
-    Check(f.TakeRequest() == Request.Start && f.FigureId(0) == ConsoleFlow.Sun && f.FigureId(1) != ConsoleFlow.Sun, "R9 startet ohne Gegnerwahl, keine doppelte Figur");
+    f.Press(31, Right); f.Press(31, Right); f.Press(31, Cross);
+    Check(f.TakeRequest() == Request.Start && f.FigureId(0) == ConsoleFlow.Max && f.FigureId(1) != ConsoleFlow.Max, "R9 startet ohne Gegnerwahl, keine doppelte Figur");
     f = new ConsoleFlow(); f.Press(31, Cross); f.Press(31, Right); f.Press(31, Cross); f.Press(31, Cross); f.Press(31, Down); f.Press(31, Cross); f.Press(8, Cross);
     while (f.FigureId(1) != ConsoleFlow.Mili) f.Press(8, Right);
     f.Press(31, Circle); f.Press(31, Up); f.Press(31, Cross); f.Press(31, Cross);
@@ -452,7 +452,7 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
 
     // Keyboard at the wheel.
     f = new ConsoleFlow(); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Right); f.Press(KeyMap.Left, Cross);
-    Check(f.Screen == Page.Track && KeyMap.Label(f, 0, Square) == "F" && KeyMap.Back(f) == (KeyMap.Left, Circle), "R11 Streckenwahl mit der Tastatur");
+    Check(f.Screen == Page.Track && KeyMap.Label(f, 0, Square) == Sign.Cap("F") && KeyMap.Back(f) == (KeyMap.Left, Circle), "R11 Streckenwahl mit der Tastatur");
     f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Cross); f.TakeRequest(); f.AttachRace();
     var keys = new System.Collections.Generic.HashSet<string> { "w", "rightArrow", "space" };
     var drive = KeyMap.ReadRace(f, KeyMap.Left, keys.Contains);
@@ -461,16 +461,16 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
     Check(!drive.gas && drive.brake && drive.steer == -1f && drive.item && !drive.back, "R11 Bremse wirft nicht nach hinten");
     keys = new() { "g" }; drive = KeyMap.ReadRace(f, KeyMap.Left, keys.Contains);
     Check(drive.item && drive.back, "R11 eigene Taste nach hinten");
-    Check(KeyMap.Race(f, 0)[2] == ("F / J", "Item einsetzen") && KeyMap.Back(f) == (KeyMap.Left, Options), "R11 Hilfe und Pause");
+    Check(KeyMap.Race(f, 0)[2] == (Sign.Cap("F") + " / " + Sign.Cap("J"), "Item einsetzen") && KeyMap.Back(f) == (KeyMap.Left, Options), "R11 Hilfe und Pause");
     f = new ConsoleFlow(); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Right); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Cross);
     f.Press(KeyMap.Left, Down); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Right, Cross); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Right, Cross); f.TakeRequest(); f.AttachRace();
     keys = new() { "w", "leftArrow" };
     var one2 = KeyMap.ReadRace(f, KeyMap.Left, keys.Contains); var two2 = KeyMap.ReadRace(f, KeyMap.Right, keys.Contains);
     Check(one2.gas && one2.steer == 0f && !two2.gas && two2.steer == -1f, "R11 zu zweit getrennte Hälften");
-    f = new ConsoleFlow(); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Left); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Cross); f.TakeRequest(); f.AttachRace();
+    f = new ConsoleFlow(); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Left); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Cross); f.TakeRequest(); f.AttachRace();
     f.Press(KeyMap.Left, Triangle); f.Press(KeyMap.Left, Circle);
-    Check(f.Race[0].restart && f.Race[0].respawn && KeyMap.Reminder(f).Contains("G Neustart · H Kontrollpunkt"), "R11 Tricky Tracks mit der Tastatur");
-    f = Pick(2); f.Press(31, Cross); Check(KeyMap.Reminder(f).StartsWith("R2 Gas · L2 Bremse · Quadrat Drift"), "R11 Controller behält seine Hinweise");
+    Check(f.Race[0].restart && f.Race[0].respawn && KeyMap.Reminder(f).Contains($"{Sign.Cap("G")} Neustart   {Sign.Cap("H")} Kontrollpunkt"), "R11 GoldenSchmidts Tricky Tracks mit der Tastatur");
+    f = Pick(2); f.Press(31, Cross); f.Press(31, Cross); Check(KeyMap.Reminder(f).StartsWith($"{Sign.R2} Gas   {Sign.L2} Bremse   {Sign.Square} Drift"), "R11 Controller behält seine Hinweise");
 
     var pad = PadMap.ReadRace(.1f, 0, 0, 0, .1f, 0, false, false, false, false, false);
     Check(pad.steer == 0f && !pad.gas, "R7 Totzone von Stick und Trigger");
@@ -478,4 +478,64 @@ foreach (string problem in new[] { "unknown", "duplicate", "prefab", "animator" 
     Check(pad.steer == -1f && pad.gas && pad.brake && pad.drift && pad.item && pad.back, "R7 alle Befehle zugleich");
     float half = PadMap.ReadRace(.5f, 0, 0, 0, 0, 0, false, false, false, false, false).steer;
     Check(half > .2f && half < .5f && PadMap.ReadRace(0, 0, 1, 0, 0, 0, false, false, false, false, false).steer == 1f, "R7 feine Mitte, Kreuz lenkt voll");
+}
+
+// Optionen: vom Titel und aus der Pause, Geräte tauschen, Schalter, Items.
+{
+    static ConsoleFlow Title(params int[] pads) => new ConsoleFlow { Pads = pads };
+    static void To(ConsoleFlow f, int device, Setting line) { for (int i = 0; i < 9 && f.Settings[f.Focus] != line; i++) f.Press(device, Down); }
+    var f = Title(31, 8);
+    f.Press(31, Cross); f.Press(31, Circle);
+    Check(f.Screen == Page.Home, "O1 Titel");
+    f.Press(31, Down); f.Press(31, Cross);
+    Check(f.Screen == Page.Options && !f.Settings.Contains(Setting.Second) && f.Settings[0] == Setting.First, "O1 Optionen vom Titel, ohne zweiten Platz");
+    f.Press(31, Right); Check(f.Device(0) == 8, "O2 nächster Controller");
+    f.Press(31, Circle); Check(f.Screen == Page.Options, "O2 nur wer einen Platz hat, geht zurück");
+    f.Press(31, Right); Check(f.Device(0) == KeyMap.Left, "O2 jedes Gerät darf weiter umstellen, dann folgt die Tastatur");
+    f.Press(KeyMap.Left, Right); Check(f.Device(0) == 31, "O2 im Kreis zurück zum ersten Controller");
+    To(f, 31, Setting.Sound); f.Press(31, Cross); f.Press(31, Down); f.Press(31, Left);
+    Check(!f.Sound && !f.Music && f.IsOn(Setting.Picture) && !f.IsOn(Setting.Calm), "O3 Geräusche und Musik getrennt aus");
+    To(f, 31, Setting.Items); f.Press(31, Cross); Check(f.Screen == Page.Items, "O4 Items ansehen");
+    f.Press(31, Circle); Check(f.Screen == Page.Options && f.Settings[f.Focus] == Setting.Items, "O4 zurück auf dieselbe Zeile");
+    f.Press(31, Circle); Check(f.Screen == Page.Home && f.Focus == 1, "O4 zurück zum Titel");
+    f.Press(8, Cross); Check(f.Device(0) == 8 && f.Screen == Page.Home, "O5 am Titel übernimmt, wer drückt");
+
+    f = Title(31, 8); f.Press(31, Cross); f.Press(31, Right); f.Press(31, Cross); f.Press(31, Cross); f.Press(31, Down); f.Press(31, Cross); f.Press(8, Cross); f.Press(31, Cross); f.Press(8, Cross);
+    f.TakeRequest(); f.AttachRace(); f.Press(8, Options); f.Press(8, Down); f.Press(8, Down); f.Press(8, Cross);
+    Check(f.Screen == Page.Options && f.Settings.Contains(Setting.Second) && f.Frozen && f.Lead == 1, "O6 Optionen in der Pause, das Rennen steht");
+    f.Press(8, Right); Check(f.Device(0) == 8 && f.Device(1) == 31, "O6 beide Controller tauschen die Plätze");
+    f.Press(8, Right); Check(f.Device(0) == KeyMap.Left && f.Device(1) == 31, "O6 P1 an der Tastatur");
+    f.Press(8, Down); f.Press(8, Left); Check(f.Device(0) == KeyMap.Left && f.Device(1) == KeyMap.Right, "O6 zwei an einer Tastatur bekommen je eine Hälfte");
+    f.Press(8, Right); Check(f.Device(1) == 31 && f.Device(0) == KeyMap.Left, "O6 P2 wieder am Controller");
+    f.Press(31, Options); Check(f.Screen == Page.Pause && f.PauseMenu[f.Focus] == Entry.Options, "O6 zurück zur Pause");
+    f.Press(31, Circle); Check(f.Screen == Page.Duel && !f.Frozen, "O6 weiter im Rennen");
+
+    f = new ConsoleFlow(); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Circle); f.Press(KeyMap.Left, Down); f.Press(KeyMap.Left, Cross); f.Press(KeyMap.Left, Right);
+    Check(f.Device(0) == KeyMap.Left, "O7 ohne Controller bleibt die Tastatur");
+
+    var parts = Sign.Split($"{Sign.R2} Gas {Sign.Cap("Esc")}!");
+    Check(parts.Count == 4 && parts[0].sign == Sign.R2[0] && parts[1].text == " Gas " && Sign.IsCap(parts[2].sign) && parts[2].text == "Esc" && parts[3].text == "!", "O8 Zeichen und Tasten im Text");
+    Check(PadMap.Buttons.Select(b => b.label).Concat(PadMap.Kart.Concat(PadMap.Tricky).Select(b => b.label))
+        .All(label => !new[] { "Kreuz", "Kreis", "Quadrat", "Dreieck", "R1", "R2", "L1", "L2", "Options", "Stick" }.Any(label.Contains)), "O8 kein Knopf ist ausgeschrieben");
+}
+
+// GoldenSchmidts Tricky Tracks im Versus an einem Bildschirm: wechseln, pausieren, trennen.
+{
+    var f = new ConsoleFlow { Pads = new[] { 31, 8 } }; f.Press(31, Cross); f.Press(31, Left); f.Press(31, Cross); f.Press(31, Cross);
+    f.Press(31, Down); f.Press(31, Down); f.Press(31, Cross);
+    Check(f.TakeRequest() == Request.Start && f.Tracks.Versus == 3 && !f.Two, "V1 Versus zu dritt");
+    f.AttachRace(); f.HandOver("P1 beginnt", "", new (uint, string, string)[0]);
+    Check(f.Screen == Page.Turn && !f.Frozen, "V2 Übergabe");
+    f.Press(31, Options); Check(f.Screen == Page.Pause, "V2 Pause in der Übergabe");
+    f.Press(31, Circle); Check(f.Screen == Page.Turn, "V2 danach wieder die Übergabe");
+    f.Press(8, Cross); Check(f.Screen == Page.Duel && f.Device(0) == 8, "V3 jedes Gerät darf übernehmen");
+    f.HoldRace(f.Slot(31), new RacePad { gas = true }); f.HoldRace(0, new RacePad { steer = 1f });
+    Check(!f.Race[0].gas && f.Race[0].steer == 1f, "V3 nur wer übernommen hat, fährt");
+    f.Press(8, Options); f.Press(8, Circle); Check(f.Screen == Page.Duel, "V3 Pause während der Fahrt kehrt zur Fahrt zurück");
+    f.HandOver("P2 ist dran", "", new (uint, string, string)[0]); Check(!f.Race[0].gas && f.Race[0].steer == 0f, "V4 Eingaben sind leer");
+    f.Disconnect(8); Check(f.Screen == Page.Turn, "V4 Trennung in der Übergabe stört nicht");
+    f.Press(31, Cross); Check(f.Screen == Page.Duel && f.Device(0) == 31, "V4 der andere Controller fährt weiter");
+    f.RaceResult("P2 gewinnt!", "", new (uint, string, string)[0], "Revanche"); f.Press(31, Cross);
+    Check(f.TakeRequest() == Request.Start && f.Tracks.Versus == 3, "V5 Revanche baut das Duell neu auf");
+    f.Tracks.SetVersus(0);
 }

@@ -189,7 +189,7 @@ namespace GSG.Parcours
                     case "hit": case "shove":
                         if (a == null) break;
                         a.figure?.Shot("hit", 0.6f, 0.04f, 1.2f);
-                        Sfx.Play("hit", mine ? 1f : Near(at) ? 0.35f : 0f);
+                        Sfx.Play("punch", mine ? 1f : Near(at) ? 0.35f : 0f);
                         Fx.Sparks(at + Vector3.up, Palette.Accent, e.kind == "hit" ? 12 : 8);
                         if (mine) { Fx.Shake(e.kind == "hit" ? 0.6f : 0.35f); if (e.kind == "hit") Fx.HitStop(0.07f); }
                         break;

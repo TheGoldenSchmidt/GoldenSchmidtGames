@@ -1,4 +1,4 @@
-import { MOVES, SK, type Brawler } from "../../../shared/matches/schulterkampf";
+import { MOVES, SHOTS, SK, type Brawler, type ShotKind } from "../../../shared/matches/schulterkampf";
 import type { MatchEvent } from "../../../shared/matches/types";
 import { clips } from "../../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
 import { items, moves } from "../../../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
@@ -6,8 +6,11 @@ import { items, moves } from "../../../unity/GoldenSchmidtUnity/Assets/GSG/Resou
 // The same contact markers as FightGame.Views. Play the wind-up, contact and recovery
 // relative to the authority clock, even when the first snapshot arrives mid-attack.
 const markers = new Map(clips.map(c => [c.id, c]));
-const byAction = new Map(moves.map(m => [m.act, m]));
-const itemClips = new Map(items.map(m => [m.act, m.clip]));
+interface Motion { act: string; clip: string; shot?: string; hold?: boolean; end?: number; first?: number; contact?: number; last?: number; frames?: number }
+const byAction = new Map((moves as Motion[]).map(m => [m.act, m]));
+/** Excerpts of longer clips by source frames, with the moment of their contact as in FightMotion.cs. */
+const excerpts = new Map((items as Motion[]).map(m => [m.act, m]));
+const CONTACTS: Record<string, number> = { drink: 800, pickup: 85 };
 const clamp = (x: number) => Math.min(.999, Math.max(0, x));
 
 export function fightPose(b: Brawler, now: number, blockedAt: number, won: boolean, hitEvent?: MatchEvent) {
@@ -22,17 +25,23 @@ export function fightPose(b: Brawler, now: number, blockedAt: number, won: boole
   }
   const motion = byAction.get(b.act);
   if (motion && b.act) {
-    const { clip, hold } = motion;
+    const { clip, hold, shot, end = 1 } = motion;
     const { start = 0, peak } = markers.get(clip)!;
     const def = MOVES[b.act], hit = def.hits?.[0];
-    if (!hit || peak === undefined) return { clip, phase: clamp(start + (1 - start) * age / def.ms) };
-    const contact = hold ? hit.from : (hit.from + hit.to) / 2;
+    if (!hit && !shot || peak === undefined) return { clip, phase: clamp(start + (1 - start) * age / def.ms) };
+    const contact = shot ? SHOTS[shot as ShotKind].at : hold ? hit!.from : (hit!.from + hit!.to) / 2;
     const phase = age <= contact ? start + (peak - start) * age / contact
-      : hold ? peak : peak + (1 - peak) * (age - contact) / (def.ms - contact);
+      : hold ? peak : peak + (end - peak) * (age - contact) / (def.ms - contact);
     return { clip, phase: clamp(phase) };
   }
-  const item = itemClips.get(b.act);
-  if (item && b.act) return { clip: item, phase: clamp(age / MOVES[b.act].ms) };
+  const item = excerpts.get(b.act);
+  if (item && b.act) {
+    const { clip, frames, first = 0, contact = 0, last = 0, shot } = item, { ms, hits } = MOVES[b.act], hit = hits?.[0];
+    if (!frames) return { clip, phase: clamp(age / ms) };
+    const at = hit ? (hit.from + hit.to) / 2 : shot ? SHOTS[shot as ShotKind].at : CONTACTS[b.act];
+    const frame = at === undefined ? first + (last - first) * age / ms : age <= at ? first + (contact - first) * age / at : contact + (last - contact) * (age - at) / (ms - at);
+    return { clip, phase: clamp(frame / frames) };
+  }
   switch (b.act) {
     case "block": return blockedAt >= b.actAt && now - blockedAt < 260
       ? { clip: "blockHit", phase: clamp((now - blockedAt) / 260) } : { clip: "blockHigh" };

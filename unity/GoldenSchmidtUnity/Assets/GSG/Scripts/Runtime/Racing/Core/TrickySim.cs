@@ -7,7 +7,7 @@ namespace GSG.Racing
     public enum TrickyEvent { Checkpoint, Finish, Boost, SuperBoost, Wall, Land, Takeoff, Drift, DriftEnd, Fall, Respawn, EngineOff, EngineOn, CockpitOn, CockpitOff, SlowOn, SlowOff }
 
     /// <summary>
-    /// The car of Tricky Tracks. Two states on the ground: <b>grip</b> (the car goes where the nose points, the
+    /// The car of GoldenSchmidts Tricky Tracks. Two states on the ground: <b>grip</b> (the car goes where the nose points, the
     /// possible radius grows with the square of the speed) and <b>drift</b> (a tap on the brake while steering).
     /// In the drift the steering sets the slip angle; the more angle, the tighter the turn and the more speed it
     /// costs. Straighten up and the car grips again in the direction it slides out. In the air only gravity counts.
@@ -206,6 +206,9 @@ namespace GSG.Racing
 
         /// <summary>Online: the phone hung for a moment, the clock did not.</summary>
         public void Skip(int missed) { if (!finished) steps += missed; }
+
+        /// <summary>Versus: the lap is given up, the car rolls out.</summary>
+        public void Retire() { if (finished) return; result = steps * Dt; finished = true; }
 
         /// <summary>Back to the last checkpoint with a rolling start.</summary>
         public void Respawn()

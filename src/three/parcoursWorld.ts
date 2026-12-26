@@ -154,7 +154,7 @@ export function createParcoursWorld(host: HTMLElement, read: () => MatchWorldFra
   const viewFor = (id: string, style: number, chosen: string | undefined, own: boolean): RacerView => {
     let v = views.get(id);
     if (v) return v;
-    const fig = riggedFigure(chars, chosen, style, PLAYER_COLORS[style % PLAYER_COLORS.length], FIGURE_H);
+    const fig = riggedFigure(chars, chosen, style, PLAYER_COLORS[style % PLAYER_COLORS.length], FIGURE_H, undefined, true);
     world.add(fig.group);
     const ring = kit.mesh(world, new T.TorusGeometry(.42, own ? .06 : .04, 6, 28), own ? COLOR.own : PLAYER_COLORS[style % PLAYER_COLORS.length], 0, 0, 0);
     ring.rotation.x = Math.PI / 2; ring.castShadow = false;

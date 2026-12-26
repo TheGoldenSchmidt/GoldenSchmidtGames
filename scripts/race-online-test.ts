@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { io, type Socket } from "socket.io-client";
 import { createSpielraumServer } from "../server/index";
-import { RACE_ROW } from "../shared/race";
+import { RACE_FUEL_LAPS, RACE_ROW } from "../shared/race";
 import type { RoomState } from "../shared/types";
 
 /** Online-Rennen über echte Sockets: Einstellungen, gemeinsamer Start, Weitergabe der Fahrmeldungen, Wiederbeitritt, Ende und Lobby. */
@@ -27,11 +27,11 @@ const row = (seat: number, way: number) => { const values = Array<number>(RACE_R
 try {
   const host = await connect(); let guest = await connect();
   const [anna, ben] = [randomUUID(), randomUUID()];
-  let a = await request(host, "room:create", { playerId: anna, name: "Anna", characterId: "rig_malik", gameId: "kart" });
+  let a = await request(host, "room:create", { playerId: anna, name: "Anna", characterId: "rig_max", gameId: "kart" });
   await assert.rejects(request(host, "room:configure", { gameId: "kart", race: { races: 4 } }), /Ungültige Rennen/);
   a = await request(host, "room:configure", { gameId: "kart", playerCount: 2, race: { size: "kurz" } });
   a = await request(host, "room:configure", { gameId: "kart", playerCount: 2, race: { races: 3 } });
-  assert.deepEqual(a.config.race, { races: 3, pool: "gemischt", size: "kurz", bots: true }, "Einzelne Einstellungen ändern nur sich");
+  assert.deepEqual(a.config.race, { races: 3, pool: "gemischt", size: "kurz", bots: true, versus: false }, "Einzelne Einstellungen ändern nur sich");
   let b = await request(guest, "room:join", { code: a.code, playerId: ben, name: "Ben", characterId: "rig_max" });
   const token = b.sessionToken;
   await request(host, "room:ready"); b = await request(guest, "room:ready");
@@ -81,6 +81,31 @@ try {
   await request(host, "room:configure", { gameId: "tricky-tracks", playerCount: 2, race: { races: 1, pool: "fest", size: "lang" } });
   await request(host, "room:ready"); b = await request(guest, "room:ready");
   assert.deepEqual([b.raceGame?.kind, b.raceGame?.seats.length, b.raceGame?.stops], ["tricky", 2, [{ track: 3, number: 0 }]]);
+  await request(host, "race:end"); await request(host, "room:lobby");
+
+  // Versus: Der Tank richtet sich nach der gemessenen Runde, es fährt nur eine Person, danach wechselt der Raum.
+  await request(host, "room:configure", { gameId: "tricky-tracks", playerCount: 2, race: { races: 1, versus: true } });
+  await request(host, "room:ready"); await request(guest, "room:ready");
+  await request(host, "race:ready", { race: 0, lap: 14 });
+  const duel = next<RoomState>(guest, "room:updated", room => room.raceGame?.phase === "racing");
+  await request(guest, "race:ready", { race: 0, lap: 14 });
+  b = await duel;
+  const first = b.raceGame!.versus!, driver = first.turn === 0 ? host : guest, watcher = first.turn === 0 ? guest : host;
+  assert.deepEqual([first.lap, first.tank, first.fuel, first.measured], [14, 14 * RACE_FUEL_LAPS, [56, 56], []]);
+  assert.ok(first.turnIn! > 3000 && first.turnIn! <= 4000);
+  const seen = next<{ rows: number[] }>(watcher, "race:state"); let extra = 0; driver.on("race:state", () => extra++);
+  watcher.emit("race:state", { race: 0, clock: 1, rows: row(1 - first.turn, 5), events: [] });
+  driver.emit("race:state", { race: 0, clock: 1, rows: row(first.turn, 7), events: [] });
+  assert.equal((await seen).rows[13], 7);
+  await assert.rejects(request(watcher, "race:goal", { race: 0, seat: 1 - first.turn, time: 13, fuel: 40 }), /jemand anderes/);
+  await assert.rejects(request(driver, "race:goal", { race: 0, seat: first.turn, time: 13, fuel: 40 }), /Ungültige Zielzeit/, "So schnell war niemand im Ziel");
+  await pause(b.raceGame!.startIn! + 11_500);
+  const passed = next<RoomState>(watcher, "room:updated", room => room.raceGame?.versus?.step === 1);
+  await request(driver, "race:goal", { race: 0, seat: first.turn, time: 13, fuel: 40 });
+  const after = (await passed).raceGame!;
+  assert.deepEqual([after.versus!.turn, after.times[first.turn], after.versus!.rank], [1 - first.turn, 13, [first.turn, 1 - first.turn]]);
+  assert.ok(after.versus!.turnIn! > 4000);
+  assert.equal(extra, 0, "Wer zuschaut, meldet nichts");
   console.log("Online-Rennen geprüft");
 } finally {
   sockets.forEach(s => s.disconnect());

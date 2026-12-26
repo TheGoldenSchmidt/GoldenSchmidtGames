@@ -10,7 +10,7 @@ export const fightPack = (id: FigureId) => id === "lab_mili" ? "mili" : BROAD_PA
 
 /** The fight clips of a figure as the games play them. */
 export async function loadFightClips(id: FigureId): Promise<ClipSet> {
-  const pack = fightPack(id); if (pack === "mili") return loadClips(MILI_PACK);
+  const pack = fightPack(id); if (pack === "mili") return loadClips(MILI_PACK).catch(() => loadClipUrl(maxUrl)); // offline before the first download: see loadCharacterKit
   const [set, broad] = await Promise.all([loadClipUrl(FIGURE_SPECS[id].kind === "own" ? maxUrl : kitUrl),
     // Without its corrections a broad figure still fights: the arms only stand closer to the body.
     BROAD_PACKS[id] ? loadClips(BROAD_PACKS[id]!).catch(() => undefined) : undefined]);

@@ -101,7 +101,7 @@ export interface RoomConfig {
   quizLength?: import("./quiz").QuizLength;
   /** Goldwissen: Wissensfragen, Logikrätsel oder beides. */
   quizTopics?: import("./quiz").QuizTopics;
-  /** Kart Adventure und Tricky Tracks: Rennen, Strecken und Bots. */
+  /** GoldenSchmidts Kart Adventure und GoldenSchmidts Tricky Tracks: Rennen, Strecken und Bots. */
   race?: import("./race").RaceOptions;
   party?: import("./party").PartyOptions;
   minigames?: import("./minigameModes").MinigameOptions;

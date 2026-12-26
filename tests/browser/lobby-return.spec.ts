@@ -13,7 +13,7 @@ async function enterRoom(page: Page, name: string, code?: string) {
 async function joinOrCreate(page: Page, code?: string) {
   await page.getByRole("button", { name: /Online spielen/ }).click();
   await page.getByRole("button", { name: code ? /^Raum beitreten/ : /^Raum erstellen/ }).click();
-  await selectEntryCharacter(page, code ? "Morty Smith" : "Prime Rick");
+  await selectEntryCharacter(page, code ? "TheGoldenSchmidt" : "Wikinger Max");
   if (code) await page.getByRole("textbox", { name: "Raumcode" }).fill(code);
   await page.getByRole("button", { name: code ? "Raum beitreten" : "Neuen Raum erstellen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Mitspieler", exact: true })).toBeVisible();

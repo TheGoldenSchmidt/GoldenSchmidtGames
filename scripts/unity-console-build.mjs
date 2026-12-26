@@ -30,9 +30,9 @@ for (const path of ["Scenes/ConsoleStart.unity", "Scenes/GoldenKombat.unity",
 const figures = [
   ["characters/rig_max.png", "portraits/rig_max.png"],
   ["characters/rig_sonnenschmied.png", "portraits/rig_sonnenschmied.png"],
-  ...["lab_schmidt_forge", "lab_max_forge", "lab_kroesus", "lab_goldie_forge", "lab_mili"]
+  ...["lab_schmidt_forge", "lab_max_forge", "lab_kroesus", "lab_goldie_forge", "lab_lil_forge", "lab_mili"]
     .map(id => [`characters/lab/${id}.png`, `portraits/${id}.png`]),
-  ...["schmidt_forge", "wikinger_forge", "kroesus", "goldie_forge", "mili", "mili.fight"]
+  ...["schmidt_forge", "wikinger_forge", "kroesus", "goldie_forge", "lil_forge", "mili", "mili.fight"]
     .map(file => [`models/lab/${file}.glb`, `models/lab/${file}.glb`]),
 ];
 for (const [source] of figures) requireFile(resolve("public", source));
@@ -72,14 +72,14 @@ if (web) requireFile(join(out, "WebCheck/index.html"));
 else {
   const player = join(out, "Player");
   for (const file of [...linuxPlayer ? ["GSGConsole.x86_64", "UnityPlayer.so"] : ["GSGConsole.exe", "UnityPlayer.dll"],
-    "GSGConsole_Data/globalgamemanagers", ...[0, 1, 2, 3].map(level => "GSGConsole_Data/level" + level)])
+    "GSGConsole_Data/data.unity3d"]) // Scenes and assets in one packed file (LZ4, see GSGConsoleBuild).
     requireFile(join(player, file));
   for (const [source, file] of figures) {
     const copy = join(player, "GSGConsole_Data/StreamingAssets/Console", file);
     mkdirSync(dirname(copy), { recursive: true });
     copyFileSync(resolve("public", source), copy);
   }
-  const name = `GSGConsole-0.5-${linuxPlayer ? "Linux64" : "Win64"}`;
+  const name = `GSGConsole-0.6-${linuxPlayer ? "Linux64" : "Win64"}`;
   if (windows) run("powershell.exe", ["-NoProfile", "-File", resolve("scripts/console-package.ps1"), "-Player", player, "-Name", name]);
   else run("python3", [resolve("scripts/console-package.py"), player, name]);
 }

@@ -18,7 +18,7 @@ namespace GSG.Kombat
             public VisualElement root, fill, trail, meter, emblem, dots;
             public Label name, state;
             public float shownHp = 1f, trailHp = 1f;
-            /// <summary>When the comeback pushed the meter.</summary>
+            /// <summary>When a dodge last filled the meter.</summary>
             public float pushed = -9f;
             public string faction = "-";
             public int rounds = -1;
@@ -241,7 +241,7 @@ namespace GSG.Kombat
                 float meter = Mathf.Clamp01((float)(b.meter / KombatSim.MeterMax));
                 plate.meter.style.width = Length.Percent(meter * 100f);
                 float push = Mathf.Clamp01(1f - (Time.unscaledTime - plate.pushed) / 0.9f);
-                plate.meter.style.backgroundColor = Color.Lerp(meter >= 1f ? Palette.Gold : Amethyst, Ember, push);
+                plate.meter.style.backgroundColor = Color.Lerp(meter >= 1f ? Palette.Gold : b.hp < KombatSim.ComebackHp ? Ember : Amethyst, Palette.Paper, push);
                 string state = meter >= 1f ? "Ulti" : "";
                 if (plate.state.text != state) plate.state.text = state;
                 if (plate.rounds != b.rounds)
@@ -673,7 +673,8 @@ namespace GSG.Kombat
                     key.generateVisualContent += ctx => DrawArrow(ctx, key.contentRect, angle, key.userData is bool done && done ? Palette.Ink : Palette.Gold);
                 }
                 var label = OnTV ? ConsoleEdition.KeyMap.Label(console.Flow, b.slot, def.button == "a" ? ConsoleEdition.Key.Square : ConsoleEdition.Key.Triangle) : FinishButton(def.button);
-                Text(line, "+ " + label, 15, Palette.Paper, true).style.marginLeft = 8;
+                if (OnTV) ConsoleEdition.ButtonSigns.Line(line, "+ " + label, 17, Palette.Paper).style.marginLeft = 8;
+                else Text(line, "+ " + label, 15, Palette.Paper, true).style.marginLeft = 8;
             }
             finishFaction = b.Faction;
             lastFace = b.face;

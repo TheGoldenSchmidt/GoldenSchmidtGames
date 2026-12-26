@@ -144,8 +144,14 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
     check: r => { assert.equal(eventsOf(r, "breaker").length + eventsOf(r, "escape").length, 0); assert.deepEqual(actsOf(r, 1).filter(a => a !== "getup"), []); assert.equal(hp(r, 1), 100 - ULTI_DAMAGE.garde); assert.equal(hp(r, 0), 100); } }),
   gk({ id: "gk-ulti-schatten", family: "super", title: "Die Ulti des Schattenklans läuft bis zum letzten Schlag", factions: SG, put: at(0, 1.5, { meter: 100 }, { meter: 60 }), cues: [command(0, 0, SUPER), command(3400, 1, BLOCK)], ms: 4600,
     check: r => { assert.deepEqual(actsOf(r, 0), ["sSuper", "sUlti"]); assert.equal(eventsOf(r, "breaker").length, 0); assert.equal(hp(r, 1), 100 - ULTI_DAMAGE.schatten); assert.ok(most(r, 1, "y") > .5); } }),
-  gk({ id: "gk-ulti-geblockt", family: "super", title: "Geblockt verpufft die Ulti", put: at(0, 1, { meter: 100 }), cues: [hold(0, 1, { ha: true }), command(0, 0, SUPER)], ms: 1400,
-    check: r => { assert.deepEqual(actsOf(r, 0), ["gSuper"]); assert.equal(eventsOf(r, "ulti").length, 0); assert.equal(hp(r, 1), 98); } }),
+  ...(["garde", "schatten", "flammen"] as const).map(f => gk({ id: `gk-ulti-geblockt${f === "garde" ? "" : `-${f}`}`, family: "super", title: `Geblockt bricht die Ulti sofort ab, der Angreifer taumelt und ist offen (${f})`, factions: [f, "schatten"], put: at(0, 1.4, { meter: 100 }),
+    cues: [hold(0, 1, { ha: true }), command(0, 0, SUPER), hold(600, 1, NEUTRAL), command(700, 1, SPECIAL_V2, LEFT)], ms: 1400,
+    check: r => {
+      const steps = series(r, 0), blocked = steps.findIndex(me => me.stun === "hit"), stop = eventsOf(r, "ultistop", 0);
+      assert.deepEqual(actsOf(r, 0), [`${f[0]}Super`]); assert.equal(eventsOf(r, "ulti").length, 0); assert.deepEqual(stop.map(e => e.text), ["Ulti geblockt"]);
+      assert.ok(steps.slice(blocked).every(me => me.act !== `${f[0]}Super`), "nach dem Block läuft nichts weiter"); assert.equal(eventsOf(r, "block", 1)[0].at, stop[0].at);
+      assert.ok(hp(r, 1) >= 98); assert.ok(hp(r, 0) < 100, "der Konter kommt durch"); assert.equal(final(r, 0).meter, 0);
+    } })),
   gk({ id: "gk-ulti-pariert", family: "super", title: "Der Goldschild fängt den ersten Schlag der Ulti", factions: SG, put: at(0, 1.4, { meter: 100 }), cues: [command(0, 1, SPECIAL_V2, { ...RIGHT, hb: true }), command(0, 0, SUPER)], ms: 1400,
     check: r => { assert.equal(eventsOf(r, "parry", 1).length, 1); assert.equal(eventsOf(r, "ulti").length, 0); assert.equal(hp(r, 1), 100); assert.equal(hp(r, 0), 88); } }),
   gk({ id: "gk-ulti-wand", family: "super", title: "An der Wand macht der Angreifer Platz", put: at(5.6, 6.6, { meter: 100 }), cues: [command(0, 0, SUPER)], ms: 2000,
@@ -172,7 +178,7 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
     cues: [tapA(0, 0), tapA(150, 0)], ms: 1200,
     check: r => { assert.equal(most(r, 1, "juggle"), 3); assert.equal(hp(r, 1), 91); } }),
 
-  // ---- Verstärkte Spezialangriffe (Block + Spezial, ein Drittel der Leiste) und der Schub des Comebacks
+  // ---- Verstärkte Spezialangriffe (Block + Spezial, ein Drittel der Leiste) und das Comeback
   gk({ id: "gk-verstaerkt-taler", family: "verstaerkt", title: "Mit Block: der Goldtaler trifft härter, kostet ein Drittel und füllt die Leiste nicht", put: at(-2, 2, { meter: 50 }),
     cues: [hold(0, 0, { ha: true }), command(50, 0, SPECIAL_V2, { ha: true }), hold(100, 0, { ha: false })], ms: 1000,
     check: r => { assert.deepEqual(actsOf(r, 0), ["gTaler"]); assert.equal(eventsOf(r, "boost", 0).length, 1); assert.equal(hp(r, 1), 88); assert.equal(final(r, 0).meter, 50 - GK.boostCost); } }),
@@ -215,17 +221,34 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
   gk({ id: "gk-verstaerkt-klassisch", family: "verstaerkt", title: "Die klassische Belegung verstärkt nicht", put: at(-2, 2, { meter: 80 }),
     cues: [command(0, 0, SPECIAL, { ha: true })], ms: 1000,
     check: r => { assert.equal(eventsOf(r, "boost").length, 0); assert.equal(hp(r, 1), 92); } }),
-  gk({ id: "gk-comeback", family: "comeback", title: "Fällt die Energie unter 30 %, steigt die Leiste um ein Drittel; die Ulti geht deshalb noch nicht", put: at(0, 1, { hp: 32, meter: 20 }),
-    cues: [tapA(0, 1), command(600, 0, SUPER)], ms: 1200,
-    check: r => { const events = eventsOf(r, "comeback", 0); assert.deepEqual(events.map(e => e.text), ["Comeback"]); assert.ok(hp(r, 0) < GK.comebackHp); assert.ok(Math.abs(final(r, 0).meter - 20 - GK.comebackMeter - 3 * .6) < 1e-6); assert.deepEqual(actsOf(r, 0), []); assert.equal(final(r, 0).comeback, true); } }),
-  gk({ id: "gk-comeback-grenze", family: "comeback", title: "Bei genau 30 % noch nicht", put: at(0, 3, { hp: 30, meter: 20 }), cues: [], ms: 200,
-    check: r => { assert.equal(eventsOf(r, "comeback").length, 0); assert.equal(final(r, 0).meter, 20); } }),
-  gk({ id: "gk-comeback-voll", family: "comeback", title: "Der Schub füllt die Leiste höchstens ganz, dann geht die Ulti", factions: SG, put: at(0, 1, { hp: 20, meter: 80 }),
-    cues: [command(100, 0, SUPER)], ms: 600,
-    check: r => { assert.equal(most(r, 0, "meter"), GK.meterMax); assert.deepEqual(actsOf(r, 0), ["sSuper", "sUlti"]); } }),
-  gk({ id: "gk-comeback-runde", family: "comeback", title: "Der Schub kommt einmal pro Kampf, in der nächsten Runde nicht noch einmal", put: at(0, 1, { hp: 10 }, { hp: 4 }),
+  gk({ id: "gk-comeback", family: "comeback", title: "Unter 30 % Energie füllen eigene Treffer die Leiste anderthalbmal so schnell, einstecken gibt nichts", put: at(0, 1, { hp: 32, meter: 20 }),
+    cues: [tapA(0, 1), tapA(900, 0)], ms: 1500,
+    check: r => { const events = eventsOf(r, "comeback", 0); assert.deepEqual(events.map(e => e.text), ["Comeback"]); assert.ok(hp(r, 0) < GK.comebackHp); assert.equal(final(r, 0).comeback, true);
+      assert.deepEqual([...new Set(series(r, 0).map(me => me.meter))], [20, 20 + (100 - hp(r, 1)) * GK.comebackGain]); assert.equal(final(r, 1).meter, 32 - hp(r, 0)); } }),
+  gk({ id: "gk-comeback-grenze", family: "comeback", title: "Bei genau 30 % noch nicht", put: at(0, 1, { hp: 30, meter: 20 }), cues: [tapA(0, 0)], ms: 500,
+    check: r => { assert.equal(eventsOf(r, "comeback").length, 0); assert.equal(final(r, 0).meter, 20 + 100 - hp(r, 1)); } }),
+  gk({ id: "gk-comeback-runde", family: "comeback", title: "Angesagt wird das Comeback einmal pro Kampf, in der nächsten Runde nicht noch einmal", put: at(0, 1, { hp: 10 }, { hp: 4 }),
     cues: [tapA(0, 0), tapA(6500, 1)], ms: 7200,
     check: r => { assert.equal(r.s.game.round, 2); assert.equal(eventsOf(r, "comeback", 0).length, 1); assert.equal(final(r, 0).comeback, true); } }),
+
+  // ---- Die Leiste füllen nur eigene gute Aktionen: treffen, blocken, ausweichen
+  gk({ id: "gk-leiste-treffer", family: "leiste", title: "Ein Treffer füllt die Leiste des Angreifers um seinen Schaden, die des Getroffenen nicht", put: at(0, 1), cues: [tapA(0, 0)], ms: 700,
+    check: r => { assert.ok(hp(r, 1) < 100); assert.equal(final(r, 0).meter, 100 - hp(r, 1)); assert.equal(final(r, 1).meter, 0); } }),
+  gk({ id: "gk-leiste-block", family: "leiste", title: "Ein Block füllt die Leiste des Blockenden, die des Angreifers nicht", put: at(0, 1), cues: [hold(0, 1, { ha: true }), tapA(100, 0)], ms: 700,
+    check: r => { assert.equal(eventsOf(r, "block", 1).length, 1); assert.equal(final(r, 1).meter, GK.gain.block); assert.equal(final(r, 0).meter, 0); } }),
+  gk({ id: "gk-leiste-luftschlag", family: "leiste", title: "Schläge ins Leere füllen nichts", put: at(-3, 3), cues: [tapA(0, 0), tapA(150, 0), tapA(300, 0)], ms: 1200,
+    check: r => { assert.deepEqual([final(r, 0).meter, final(r, 1).meter], [0, 0]); assert.equal(eventsOf(r, "dodge").length, 0); } }),
+  gk({ id: "gk-leiste-schritt", family: "leiste", title: "Der Ausweichschritt durch einen Schlag füllt die Leiste, einmal", put: at(0, 1),
+    cues: [tapA(0, 1, { hb: true }), command(50, 0, DASH, LEFT), hold(100, 0, NEUTRAL)], ms: 900,
+    check: r => { assert.equal(hp(r, 0), 100); assert.deepEqual(eventsOf(r, "dodge", 0).map(e => e.text), ["Ausgewichen"]); assert.equal(final(r, 0).meter, GK.gain.dodge); assert.equal(final(r, 1).meter, 0); } }),
+  gk({ id: "gk-leiste-ohne-angriff", family: "leiste", title: "Ausweichen, springen und ducken ohne Angriff füllen nichts", put: at(0, 1),
+    cues: [command(0, 0, DASH, LEFT), hold(50, 0, NEUTRAL), command(500, 0, GK_CMD.jump), hold(1400, 0, DOWN)], ms: 1800,
+    check: r => { assert.equal(eventsOf(r, "dodge").length, 0); assert.equal(final(r, 0).meter, 0); } }),
+  gk({ id: "gk-leiste-sprung", family: "leiste", title: "Über ein Geschoss gesprungen zählt als ausgewichen", put: at(-2.5, 2.5),
+    cues: [command(0, 0, SPECIAL_V2), command(450, 1, GK_CMD.jump)], ms: 1600,
+    check: r => { assert.equal(hp(r, 1), 100); assert.equal(eventsOf(r, "dodge", 1).length, 1); assert.equal(final(r, 1).meter, GK.gain.dodge); } }),
+  gk({ id: "gk-leiste-wurf", family: "leiste", title: "Wer sich aus einem Wurf löst, füllt seine Leiste", put: at(0, 1), cues: [command(0, 0, THROW), command(200, 1, THROW)], ms: 900,
+    check: r => { assert.equal(eventsOf(r, "escape", 1).length, 1); assert.deepEqual([final(r, 0).meter, final(r, 1).meter], [0, GK.gain.dodge]); } }),
 
   // ---- Runden und Zeit
   gk({ id: "gk-runde-ko", family: "runde", title: "K.o. beendet die Runde, danach Runde 2", put: at(0, 1, {}, { hp: 4 }), cues: [tapA(0, 0)], ms: 3500,

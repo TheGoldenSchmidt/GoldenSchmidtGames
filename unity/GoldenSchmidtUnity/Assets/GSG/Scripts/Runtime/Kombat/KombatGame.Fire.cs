@@ -73,7 +73,7 @@ namespace GSG.Kombat
                 return true;
             }
             var at = new Vector3(s.x, s.y, 0f); float flown = s.flown;
-            if (Cue(s, 0, Sec(now - s.cast))) Sfx.Play("whoosh", .9f, .8f);
+            if (Cue(s, 0, Sec(now - s.cast))) Sfx.Play("fire", .9f, .8f);
             if (double.IsNaN(s.gone))
             {
                 float size = (.45f + .55f * Mathf.Clamp01(flown / .13f)) * more; s.body.Add(now, at);
@@ -82,7 +82,7 @@ namespace GSG.Kombat
                 brush.Flat(new Vector3(at.x, .02f, 0f), 1.6f * size, .7f, FireInk, .30f, EffectBrush.Form.Light);
                 return true;
             }
-            float rest = Sec(now - s.gone); if (Cue(s, 1, rest)) Sfx.Play("break", .6f, .7f);
+            float rest = Sec(now - s.gone); if (Cue(s, 1, rest)) Sfx.Play("burst", .7f, 1.1f);
             Boom(s, rest, at + Vector3.right * (s.face * .1f), more); return rest < .8f;
         }
 
@@ -90,7 +90,7 @@ namespace GSG.Kombat
         {
             float t = Sec(now - s.at), more = s.boost ? 1.25f : 1f; var v = views[s.by]; var j = JointsOf(v); var act = sim.players[s.by].act; const float puff = .187f;
             // The small cloud in the hand, before it is thrown.
-            if (Cue(s, 0, t - puff)) Sfx.Play("splash", .7f, .55f);
+            if (Cue(s, 0, t - puff)) Sfx.Play("ink", .8f, .8f);
             if (double.IsNaN(s.cast))
             {
                 if (act != "fGift") return false;
@@ -99,7 +99,7 @@ namespace GSG.Kombat
                 return true;
             }
             var at = new Vector3(s.x, s.y, 0f); float over = double.IsNaN(s.gone) ? 0f : Sec(now - s.gone), size = (.55f + .55f * Mathf.Min(1f, s.flown / .42f)) * more, left = s.life - s.flown, fade = double.IsNaN(s.gone) ? Mathf.Clamp01(left / .26f + .25f) : Mathf.Clamp01(1f - over / .45f) * (s.struck ? 1f : .25f);
-            if (Cue(s, 1, Sec(now - s.cast))) Sfx.Play("whoosh", .6f, .5f);
+            if (Cue(s, 1, Sec(now - s.cast))) Sfx.Play("sizzle", .8f, .8f);
             if (fade <= 0f) return false;
             flames.Draw(cloudGas, Time.time, PuffLook.Cloud.Fading(fade), Matrix4x4.TRS(at, Quaternion.identity, new Vector3(s.face * size, size, size)), default, 1.2f, size * (1f + over)); brush.Spot(at + Vector3.forward * .4f, 1.9f * size, 1.7f * size, GasInk, .22f * fade, EffectBrush.Form.Light);
             return true;
@@ -122,7 +122,7 @@ namespace GSG.Kombat
             if (on && t > .275f) { s.to = v.root.position; s.limb.Add(now, JointsOf(v).Palm(1)); s.end = now; }
             // She winds herself into the flames, is gone, and steps out of the fire on the other side.
             s.fire ??= Swirl(s.seed); if (t < .7f) flames.Draw(s.fire, t, PuffLook.Flame, Matrix4x4.Translate(foot)); if (t > .2f && t < .9f) flames.Draw(s.fire, .62f - Mathf.Min(.62f, (t - .27f) * 1.5f), PuffLook.Flame.Fading(Mathf.Clamp01(1f - (t - .27f) / .42f) * Mathf.Clamp01((t - .24f) / .04f)), Matrix4x4.Translate(new Vector3(s.to.x, .05f, 0f)));
-            if (Cue(s, 0, t - .02f)) Sfx.Play("whoosh", .8f, .7f); if (Cue(s, 1, t - .26f)) Sfx.Play("break", .5f, 1.2f);
+            if (Cue(s, 0, t - .02f)) Sfx.Play("fire", .8f, .7f); if (Cue(s, 1, t - .26f)) Sfx.Play("burst", .5f, 1.2f);
             Flash(t - .235f, s.from, FireInk, 1.8f); Flash(t - .275f, s.to, FireLight, 1.9f); Splinters(s.seed + 1, t - .24f, s.from, FireLight, 30, 2.6f, 1.4f, .5f, .024f);
             if (!double.IsNaN(s.end)) Shed(s.limb, now, s.at + 330, System.Math.Min(s.end, s.at + 500), .26f, 6f, 1.2f);
             return t < 1.1f;
@@ -146,14 +146,14 @@ namespace GSG.Kombat
             }
             if (!on && Sec(s.end - s.at) < .29f) return false; // Knocked out of it.
             s.fire ??= All(Puffs.Burst(0f, Vector3.zero, 90, 5.4f, .24f, .4f, 1f, s.seed, default, .04f, .25f, .95f, 1.6f, 1.35f, .3f), Puffs.Ring(0f, new Vector3(0f, -.86f, 0f), 54, 4.4f, .20f, .5f, s.seed + 1, .3f, .5f)); flames.Draw(s.fire, t, PuffLook.Flame, Matrix4x4.TRS(s.from, Quaternion.identity, Vector3.one * more), default, 0f, more);
-            if (Cue(s, 0, t)) { Sfx.Play("rumble", .8f, 1f); Sfx.Play("whoosh", .9f, .6f); Shake(.35f); } Flash(t, s.from, FireLight, 3f * more, .2f); Shock(t, s.from.x, 2f * more, FireInk, .36f); Splinters(s.seed + 2, t, s.from, FireLight, 44, 3.6f, 1.2f, .6f, .026f); return t < 1f;
+            if (Cue(s, 0, t)) { Sfx.Play("burst"); Sfx.Play("fire", .9f, .8f); Shake(.35f); } Flash(t, s.from, FireLight, 3f * more, .2f); Shock(t, s.from.x, 2f * more, FireInk, .36f); Splinters(s.seed + 2, t, s.from, FireLight, 44, 3.6f, 1.2f, .6f, .026f); return t < 1f;
         }
 
         bool DrawFireWheel(Special s, double now)
         {
             float t = Sec(now - s.at), more = s.boost ? 1.25f : 1f; var v = views[s.by]; bool on = sim.players[s.by].act == "fHaken"; if (on) { s.body.Add(now, v.root.position); var j = JointsOf(v); Vector3 l = j.Palm(0), r = j.Palm(1); s.limb.Add(now, l.y > r.y ? l : r); s.end = now; }
             s.fire ??= Puffs.Column(0f, Vector3.zero, 46, 4.6f, .28f, s.seed, .22f); flames.Draw(s.fire, t - .08f, PuffLook.Flame.Pushed(-.3f), Matrix4x4.Translate(new Vector3(s.from.x, .05f, 0f)));
-            if (Cue(s, 0, t - .08f)) Sfx.Play("whoosh", .9f, .7f); if (double.IsNaN(s.end)) return t < .3f;
+            if (Cue(s, 0, t - .08f)) Sfx.Play("fire", .9f, .7f); if (double.IsNaN(s.end)) return t < .3f;
             Shed(s.limb, now, s.at + 70, System.Math.Min(s.end, s.at + 470), .30f * more, 6f, 1.3f); Shed(s.body, now, s.at + 100, System.Math.Min(s.end, s.at + 430), .26f * more, 10f, 1.1f); Shock(t - .1f, s.from.x, 1.2f, FireInk); return t < 1.2f;
         }
 
@@ -163,7 +163,7 @@ namespace GSG.Kombat
             if (double.IsNaN(s.end)) return t < .3f;
             Shed(s.body, now, s.at + 30, s.end, .40f * more, 6f, 1.4f); if (double.IsNaN(s.gone) && now > s.end + 1 && v.root.position.y < Half + .5f) { s.gone = now; s.to = new Vector3(s.body.At(now).x, .06f, 0f); }
             if (double.IsNaN(s.gone)) return now < s.end + 600;
-            float land = Sec(now - s.gone); if (Cue(s, 0, land)) { Sfx.Play("rumble", .7f, 1.1f); Shake(.4f); } s.fire ??= All(Puffs.Ring(0f, Vector3.zero, 44, 3.6f, .20f, .5f, s.seed, .2f, .5f), Puffs.Column(0f, Vector3.zero, 26, 3.6f, .4f, s.seed + 1, .08f)); flames.Draw(s.fire, land, PuffLook.Flame, Matrix4x4.TRS(s.to, Quaternion.identity, Vector3.one * more), default, 0f, more);
+            float land = Sec(now - s.gone); if (Cue(s, 0, land)) { Sfx.Play("burst", .9f, .95f); Shake(.4f); } s.fire ??= All(Puffs.Ring(0f, Vector3.zero, 44, 3.6f, .20f, .5f, s.seed, .2f, .5f), Puffs.Column(0f, Vector3.zero, 26, 3.6f, .4f, s.seed + 1, .08f)); flames.Draw(s.fire, land, PuffLook.Flame, Matrix4x4.TRS(s.to, Quaternion.identity, Vector3.one * more), default, 0f, more);
             Flash(land, s.to + Vector3.up * .3f, FireLight, 2.2f * more); Shock(land, s.to.x, 1.7f * more, FireInk); return land < 1f;
         }
 
@@ -172,7 +172,7 @@ namespace GSG.Kombat
         {
             float t = Sec(now - s.at); var v = views[s.by]; var b = sim.players[s.by]; bool on = b.act == "fMeteor"; float hit = Sec(KombatSim.Moves["fMeteor"].slam[1]), size = s.boost ? 1.25f : 1f; var j = JointsOf(v); if (on) { s.body.Add(now, j.hips ? j.hips.position : v.root.position); s.limb.Add(now, (j.Palm(0) + j.Palm(1)) / 2f); s.end = now; if (t < hit) s.to = new Vector3(v.root.position.x + b.face * .4f, .05f, 0f); }
             double end = double.IsNaN(s.end) ? s.at : s.end; if (!on && Sec(end - s.at) < hit - .03f) return Sec(now - end) < .4f;
-            if (Cue(s, 0, t)) Sfx.Play("whoosh", 1f, .5f); Shed(s.limb, now, s.at, s.at + hit * 1000, .30f * size, 6f, 1.4f); Shed(s.body, now, s.at, s.at + hit * 1000, .52f * size, 7f, 1.3f);
+            if (Cue(s, 0, t)) Sfx.Play("fire", 1f, .5f); Shed(s.limb, now, s.at, s.at + hit * 1000, .30f * size, 6f, 1.4f); Shed(s.body, now, s.at, s.at + hit * 1000, .52f * size, 7f, 1.3f);
             if (t < hit) brush.Spot(s.body.At(now), 2.6f * size, 2.6f * size, FireInk, .55f * Smooth(t / .1f), EffectBrush.Form.Light);
             float age = t - hit; if (age < 0f) return true;
             s.fire ??= All(Puffs.Burst(0f, new Vector3(0f, .2f, 0f), 70, 5.6f, .30f, .5f, .9f, s.seed, Vector3.up, .05f, .4f), Puffs.Ring(0f, Vector3.zero, 70, 5f, .25f, .6f, s.seed + 1, .3f, .6f), Puffs.Column(0f, Vector3.zero, 60, 7f, .3f, s.seed + 2, .25f)); flames.Draw(s.fire, age, PuffLook.Flame, Matrix4x4.Translate(s.to));
@@ -182,7 +182,7 @@ namespace GSG.Kombat
             if (!Fx.Reduced) for (int i = 0; i < 5; i++)
             {
                 float land = .30f + .13f * i, u = (age - land + .32f) / .32f; var to = new Vector3(s.to.x + (i % 2 == 0 ? 1f : -1f) * (.7f + .32f * i), .06f, .5f * Rnd(s.seed, i, 1)); if (u < 0f) continue;
-                if (Cue(s, 1 + i, age - land)) Sfx.Play("thud", .5f, 1.1f + .1f * i);
+                if (Cue(s, 1 + i, age - land)) Sfx.Play("burst", .45f, 1.3f + .1f * i);
                 if (u < 1f) { var sky = to + new Vector3(-s.face * 1.5f, 3.4f, 0f); for (int k = 0; k < 12; k++) { float w = u - k * .035f; if (w > 0f) flames.One(Vector3.Lerp(sky, to, w), to - sky, .19f - .010f * k, .06f + .07f * k, Rnd(s.seed, i * 13 + k, 2), 1.8f, 1.05f, Time.time, PuffLook.Flame); } brush.Spot(Vector3.Lerp(sky, to, u), .8f, .8f, FireInk, .5f, EffectBrush.Form.Light); }
                 else { Flash(age - land, to + Vector3.up * .15f, FireInk, 1.1f); Splinters(s.seed + 9 + i, age - land, to, FireLight, 14, 2f, 1.6f, .5f, .022f); Smoke(s.seed + 19 + i, age - land, to, Palette.Hex("#4a3a30").linear, 5, .22f, .3f, .5f, .5f, 0f, .5f); }
             }

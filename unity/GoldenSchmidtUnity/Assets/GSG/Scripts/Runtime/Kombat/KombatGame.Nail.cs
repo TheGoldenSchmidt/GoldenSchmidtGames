@@ -193,16 +193,16 @@ namespace GSG.Kombat
                 // A late first picture (rejoining, reduced motion) starts without the noise of the past.
                 if (ms > NailStrike.blows[i] + 300f) continue;
                 var head = n.headBone.position;
-                if (i == 0) { Sfx.Play("hit", 0.9f, 0.8f); Fx.Sparks(head + Vector3.down * 0.3f, Palette.Paper, 10); Shake(0.25f); }
+                if (i == 0) { Sfx.Play("punch", 1f, 0.9f); Fx.Sparks(head + Vector3.down * 0.3f, Palette.Paper, 10); Shake(0.25f); }
                 else if (i < 3)
                 {
-                    Sfx.Play("thud", 1f, 0.7f); Sfx.Play("crack", 0.9f, 0.8f); Sfx.Play("rumble", 0.8f, i == 1 ? 1.2f : 0.9f);
+                    Sfx.Play("smash", 1f, i == 1 ? 1f : 0.85f); Sfx.Play("crack", 0.9f, 0.85f);
                     Fx.Dust(new Vector3(n.x, 0.12f, -0.2f), Palette.StoneShadow, 14 + 6 * i); Fx.Drops(head + Vector3.up * 0.1f, n.fluid, 6);
                     Shake(i == 1 ? 0.6f : 0.85f);
                 }
-                else { Sfx.Play("whoosh", 0.9f, 1.2f); Sfx.Play("splash", 0.9f, 0.7f); Sfx.Play("hit", 1f, 0.6f); Shake(0.6f); }
+                else { Sfx.Play("heave", 0.8f); Sfx.Play("gore", 1f, 0.9f); Sfx.Play("punch", 1f, 0.8f); Shake(0.6f); }
             }
-            if (!n.caught && ms >= NailStrike.caught) { n.caught = true; if (ms < NailStrike.caught + 300f) Sfx.Play("shove", 0.8f, 0.7f); }
+            if (!n.caught && ms >= NailStrike.caught) { n.caught = true; if (ms < NailStrike.caught + 300f) Sfx.Play("grab", 1f, 0.9f); }
         }
 
         void LateNail(float dt)
@@ -325,7 +325,7 @@ namespace GSG.Kombat
             if (t > box.to + 250) return;
             var at = new Vector3(meteors[index].x, 0.1f, -0.1f);
             Fx.Dust(at, Palette.StoneShadow, 22); Fx.Glow(at, Palette.Hot, 18); Fx.Sparks(at, Palette.LavaGlow, 16);
-            Sfx.Play("rumble", 0.9f, 1f); Sfx.Play("break", 0.8f, 0.7f); Sfx.Play("thud", 1f, 0.8f);
+            Sfx.Play("ko", 1f, 0.95f); Sfx.Play("break", 0.8f, 0.8f);
             Shake(0.8f);
         }
 

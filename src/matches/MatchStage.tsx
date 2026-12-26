@@ -9,7 +9,7 @@ import { onFightControls, usesKombatV2 } from "./fightControls";
 import { playerColor, type MatchIO, type MatchWorld } from "./client";
 import { browserTimers, createPacer, keepReliable, releaseCommands, type Pacer } from "./controlSend";
 import { preloadFigures } from "../figures/catalog";
-import { playSfx, setSoundEnabled, soundEnabled, unlockSound, vibrate } from "./sfx";
+import { playSfx, prepareSfx, setSoundEnabled, soundEnabled, unlockSound, vibrate } from "./sfx";
 import { measureEnabled, MeasurePanel } from "./MeasurePanel";
 import { hasUnityMatch, isUnityHost, unityStage } from "../unityMatch";
 import { webglAvailable } from "../lib/webgl";
@@ -83,13 +83,15 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
   }, false, keepReliable);
   const io = useMemo<MatchIO>(() => {
     const send = pacer.current!.send;
+    // Unity brings its own sounds; the bank of the web view is only fetched where it is heard.
+    const wake = () => unityUiRef.current ? unlockSound() : prepareSfx();
     const tap = (command?: number) => { const now = performance.now(), aim = duel!.tap(input.current, command, now); ahead?.tap(input.current, aim, command, now); };
     return {
       get input() { return input.current; },
       local: local.current,
       set(values, now = false) { Object.assign(input.current, values); duel?.track(input.current); ahead?.stick(input.current, performance.now()); if (now) send(false); },
       press(kind) {
-        unlockSound();
+        wake();
         if (!activeRef.current) return;
         if (duel && kind === "a") tap();
         else if (kind === "a") input.current.ca++;
@@ -97,7 +99,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
         send(true);
       },
       command(value) {
-        unlockSound();
+        wake();
         if (!activeRef.current) return;
         if (duel) { tap(value); send(true); return; }
         held.current.push(value);
@@ -274,7 +276,7 @@ export function MatchStage({ game, id, now, control, busy = false, menu, doneAct
         <strong className="match-score"><b>{score}</b><small>{client.unit ?? "Punkte"}</small></strong>
         <button type="button" className="match-sound" aria-pressed={sound} aria-label={sound ? "Ton ausschalten" : "Ton einschalten"} onClick={() => { const next = !sound; setSound(next); setSoundEnabled(next); if (next) unlockSound(); }}>{sound ? "♪" : "×"}</button>
         {(menu || client.Settings) && <details className="match-menu" onToggle={event => { if (event.currentTarget.open) { neutral(); pacer.current!.send(false); } }}>
-          <summary aria-label="Minispielmenü">⋯</summary><div className="match-menu__panel">{client.Settings && <client.Settings />}{menu}</div></details>}
+          <summary aria-label="Minispielmenü">⋯</summary><div className="match-menu__panel">{client.Settings && <client.Settings characterId={match.players.find(p => p.id === id)?.characterId} />}{menu}</div></details>}
       </div>
     </div>
   </section>;

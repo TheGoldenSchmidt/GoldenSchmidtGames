@@ -2,13 +2,14 @@ import { settledBoardCamera } from "./board-view";
 import { test, expect, type Locator } from "@playwright/test";
 import { onlineSession } from "./party-session";
 
-const characters = ["alpha_rick_prime", "alpha_summer_smith", "alpha_scary_terry", "alpha_mr_nimbus", "alpha_doctor_timothy", "alpha_pupa"] as const;
+const characters = ["rig_max", "lab_goldie_forge", "lab_kroesus", "lab_lil_forge", "lab_schmidt_forge", "lab_mili"] as const;
 const camera = (world: Locator) => world.getAttribute("data-camera").then(value => JSON.parse(value ?? "[]") as number[]);
 const distance = (a: number[], b: number[]) => Math.hypot(...a.map((value, i) => value - b[i]));
 
 for (const mode of ["party", "roll-it-up"] as const) {
   for (const motion of ["no-preference", "reduce"] as const) {
     test(`${mode}: Figurenfokus, Kameratasten und Feldsuche (${motion})`, async ({ page }, info) => {
+      test.setTimeout(120000); // Many camera moves, about a second each without a graphics card.
       await page.emulateMedia({ reducedMotion: motion });
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));

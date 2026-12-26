@@ -5,7 +5,7 @@ import { clips } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/Comb
 import { advanceMatch, botMatchInput, createMatch, matchStandings, publicMatch, removeMatchPlayer, setMatchControl } from "../shared/matches/framework";
 import { fightCombo } from "../src/matches/games/hitFeedback";
 import { unitySchulterkampfSnapshot } from "../src/unityMatch";
-import { chargedMove, FIGHT_COMBOS, MOVES, SK, schulterkampf, schulterkampfVoll, type Brawler, type FightGame } from "../shared/matches/schulterkampf";
+import { chargedMove, FIGHT_COMBOS, MOVES, SHOTS, SK, schulterkampf, schulterkampfVoll, type Brawler, type FightGame } from "../shared/matches/schulterkampf";
 import { emit, NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 import { isPlayableMini, miniFamily, miniPool, NEW_MATCH_IDS } from "../shared/minigameCatalog";
 import { createPartyGame } from "../shared/party";
@@ -99,7 +99,7 @@ for (const id of ["schulterkampf", "schulterkampfvoll"] as const) {
   b.weapon = "sword"; assert.equal(chargedMove(b, 0, 1), "rempler");
   b.ground = -1; b.sideUsed = b.upUsed = true;
   assert.equal(chargedMove(b, 1, 1), ""); assert.equal(chargedMove(b, 2, 1), "");
-  assert.deepEqual(FIGHT_COMBOS.map(row => row.input), ["3× Angriff", "1 oder 2× Angriff, dann ↑ + Angriff", "1 oder 2× Angriff, dann ↓ + Angriff", "2× Angriff, dann ←/→ + Angriff", "3× Angriff"]);
+  assert.deepEqual(FIGHT_COMBOS.garde.map(row => row.input), ["3× Angriff", "1 oder 2× Angriff, dann ↑ + Angriff", "1 oder 2× Angriff, dann ↓ + Angriff", "2× Angriff, dann ←/→ + Angriff", "3× Angriff"]);
   const contact = (at: number, target = "p1", kind = "hit", by = "p0") =>
     ({ seq: s.events.length + 1, kind, at, ids: [target], text: "", hit: { by, x: 0, y: 1, move: "jab1", cls: "light" } });
   s.events.push(contact(100)); s.events.push(contact(100, "p2")); s.events.push(contact(100, "p2"));
@@ -214,15 +214,22 @@ for (const id of ["schulterkampf", "schulterkampfvoll"] as const) {
     assert.ok(catalog.has(move.clip) && MOVES[key], move.act);
     b.act = key;
     const hit = MOVES[key].hits?.[0];
-    if (!hit) continue;
-    const contact = move.hold ? hit.from : (hit.from + hit.to) / 2;
+    const shot = "shot" in move ? SHOTS[move.shot as keyof typeof SHOTS] : undefined;
+    if (!hit && !shot) continue;
+    const contact = shot ? shot.at : move.hold ? hit!.from : (hit!.from + hit!.to) / 2;
     const pose = fightPose(b, b.actAt + contact, -1, false);
     assert.equal(pose.clip, move.clip);
     assert.ok(Math.abs(pose.phase! - catalog.get(move.clip)!.peak!) < 1e-6, move.act);
   }
-  for (const { act, clip } of items) {
+  for (const m of items) {
+    const { act, clip } = m;
     b.act = act as keyof typeof MOVES;
-    assert.deepEqual(fightPose(b, b.actAt + MOVES[b.act].ms / 2, -1, false), { clip, phase: .5 });
+    const { ms, hits } = MOVES[b.act], at = "shot" in m ? SHOTS[m.shot as keyof typeof SHOTS].at : hits ? (hits[0].from + hits[0].to) / 2 : act === "drink" ? 800 : 85;
+    const phases = (m.contact !== undefined ? [[0, m.first], [at, m.contact], [ms, m.last]] : m.frames ? [[0, m.first], [ms, m.last]] : [[0, 0], [ms, 1]]) as number[][];
+    for (const [t, frame] of phases) {
+      const pose = fightPose(b, b.actAt + t, -1, false);
+      assert.equal(pose.clip, clip); assert.ok(Math.abs(pose.phase! - frame / (m.frames ?? 1)) < .002, `${act} bei ${t} ms: ${pose.phase}`);
+    }
   }
   b.act = "blockLow";
   assert.equal(fightPose(b, b.actAt + 80, b.actAt, false).clip, "blockLowHit");

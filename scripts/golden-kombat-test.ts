@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { advanceMatch, botMatchInput, createMatch, matchStandings, publicMatch, removeMatchPlayer, setMatchControl } from "../shared/matches/framework";
-import { ACT, FATALITIES, fatalityArrows, fatalityOf, figureFaction, GK, GK_CMD, goldenKombat, MOVES, type Faction, type KombatGame, type Kombatant } from "../shared/matches/goldenKombat";
-import type { CharacterId } from "../shared/characters";
+import { ACT, FACTIONS, FATALITIES, fatalityArrows, fatalityOf, figureFaction, GK, GK_CMD, goldenKombat, MOVES, type Faction, type KombatGame, type Kombatant } from "../shared/matches/goldenKombat";
+import { CHARACTERS, type CharacterId } from "../shared/characters";
 import { NEUTRAL_MATCH_INPUT, type MatchInput, type MatchState } from "../shared/matches/types";
 import { isPlayableMini, miniPool, NEW_MATCH_IDS, PLAYABLE_MINI_IDS } from "../shared/minigameCatalog";
 import { fixedMini, isTileMode, MINIGAME_DEFAULTS } from "../shared/minigameModes";
@@ -405,12 +405,14 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
 
 // Feste Fraktionen: Die Figur bestimmt sie; wer eine freie Figur spielt, wählt Garde oder Schattenklan.
 {
-  const own = createMatch("goldenkombat", [{ id: "p0", style: 0, characterId: "lab_mili" }, { id: "p1", style: 1, characterId: "lab_kroesus" }], 4) as KS;
+  const own = createMatch("goldenkombat", [{ id: "p0", style: 0, characterId: "lab_mili" }, { id: "p1", style: 1, characterId: "lab_goldie_forge" }], 4) as KS;
   tick(own);
   assert.equal(own.game.phase, "vs", "ohne Wahl weiter");
   assert.deepEqual([me(own).faction, me(own, "p1").faction], ["flammen", "schatten"]);
-  for (const [figure, faction] of [["rig_sonnenschmied", "garde"], ["lab_schmidt_forge", "garde"], ["rig_max", "garde"], ["lab_max_forge", "garde"], ["rig_lil_schmidt", "schatten"], ["rig_mc_goldie", "schatten"], ["lab_goldie_forge", "schatten"]] as const)
+  for (const [figure, faction] of [["rig_sonnenschmied", "garde"], ["lab_schmidt_forge", "garde"], ["rig_max", "garde"], ["lab_max_forge", "garde"], ["lab_goldie_forge", "schatten"], ["lab_lil_forge", "schatten"], ["lab_kroesus", "flammen"], ["lab_mili", "flammen"]] as const)
     assert.equal(figureFaction(figure), faction, figure);
+  assert.ok(CHARACTERS.every(c => figureFaction(c.id)), "jede wählbare Figur gehört zu einer Fraktion");
+  for (const faction of FACTIONS) assert.ok(CHARACTERS.filter(c => figureFaction(c.id) === faction).length >= 2, `${faction}: mindestens zwei Figuren`);
   const free = createMatch("goldenkombat", [{ id: "p0", style: 0, characterId: "rig_max" }, { id: "p1", style: 1, characterId: "rig_malik" }], 4) as KS;
   send(free, "p0", {}, { cmd: GK_CMD.schatten }); send(free, "p1", {}, { cmd: GK_CMD.flammen }); tick(free);
   assert.deepEqual([me(free).faction, me(free, "p1").faction, free.game.phase], ["garde", "", "select"], "feste Figur bleibt, Flammenteufel sind nicht wählbar");
@@ -470,20 +472,23 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
   assert.ok(fatalities >= 2, `Bots zeigen Fatalities (${fatalities})`);
   assert.ok(meteors >= 1, "Bots schlagen auch mit dem Meteorhammer zu");
   assert.ok(dashes >= 4 && evades >= 4, `Bots stoßen vor und weichen aus (${dashes}, ${evades})`);
-  assert.ok(boosts >= 4 && comebacks >= 4, `Bots verstärken Spezialangriffe und bekommen den Schub des Comebacks (${boosts}, ${comebacks})`);
+  assert.ok(boosts >= 4 && comebacks >= 4, `Bots verstärken Spezialangriffe und erreichen das Comeback (${boosts}, ${comebacks})`);
   assert.equal(winners.size, 2, "beide Fraktionen gewinnen");
   // Flammenteufel gegen beide anderen Fraktionen: Die Bots nutzen alle eigenen Züge, und das Kräfteverhältnis stimmt.
   const used = new Set<string>(), won = { flammen: 0, garde: 0, schatten: 0 };
   let kisses = 0;
   for (let i = 0; i < 24; i++) {
-    const rival = i % 2 ? "rig_max" as const : "lab_kroesus" as const, first = i % 4 < 2;
+    const rival = i % 2 ? "rig_max" as const : "lab_goldie_forge" as const, first = i % 4 < 2;
     const s = play([`f${i}`, `r${i}`], 500 + i, i === 0 ? 30000 : undefined, first ? ["lab_mili", rival] : [rival, "lab_mili"]);
     assert.ok(s.done && s.game.winner, `Flammen-Partie ${i}`);
     won[s.game.players[s.game.winner!].faction as Faction]++;
     if (s.game.fatality === "luftkuss") kisses++;
     for (const act of seen) used.add(act);
   }
-  for (const act of ["fBall", "fGift", "fSprung", "fPuls", "fHaken", "fDive", "fSuper", "fMeteor", "fThrow", "fDash", "fEvade", "fR4", "fS3", "fFS2"]) assert.ok(used.has(act), `Bots nutzen ${act}`);
+  // Rare moves (the dive comes in about one round of forty) may need more matches than the balance does.
+  const moves = ["fBall", "fGift", "fSprung", "fPuls", "fHaken", "fDive", "fSuper", "fMeteor", "fThrow", "fDash", "fEvade", "fR4", "fS3", "fFS2"];
+  for (let i = 24; i < 96 && moves.some(act => !used.has(act)); i++) { play([`f${i}`, `r${i}`], 500 + i, undefined, ["lab_mili", "rig_max"]); for (const act of seen) used.add(act); }
+  for (const act of moves) assert.ok(used.has(act), `Bots nutzen ${act}`);
   assert.ok(kisses >= 1, "Bots zeigen den Brennenden Luftkuss");
   assert.ok(won.flammen >= 7 && won.flammen <= 17, `Flammenteufel gewinnen ${won.flammen} von 24 (Garde ${won.garde}, Schattenklan ${won.schatten})`);
 }

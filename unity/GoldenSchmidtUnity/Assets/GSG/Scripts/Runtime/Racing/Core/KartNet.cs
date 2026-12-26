@@ -189,6 +189,7 @@ namespace GSG.Racing
             b.spot = track.Locate(b.pos, ref b.s); b.lat = b.spot.lat; b.height = b.spot.height; b.grounded = Is(Down);
             k.speed = Vector3.Dot(b.vel, k.fwd); k.steer = g.steer; k.lean = g.lean;
             k.drift = Is(Left) ? -1 : Is(Right) ? 1 : 0; k.level = (g.state / Level) & 3;
+            if (k.Drifting) k.swing = k.drift; k.sway = Damp(k.sway, k.Drifting ? 1f : 0f, Dt / 0.28f);
             k.boost = Is(Turbo) ? 0.2f : 0f; k.boostSpeed = Is(Turbo) ? Is(Strong) ? Kart.BoostSpeed : Kart.BoostSpeed - 3f : 0f;
             k.armor = Is(Armored) ? 1f : 0f; k.shrink = Is(Small) ? 1f : 0f; k.squash = Is(Flat) ? 0.3f : 0f;
             k.gliding = Is(Sails); k.cannon = Is(Barrel) ? CannonWait + 0.1f : 0f;

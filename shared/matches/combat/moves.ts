@@ -47,6 +47,8 @@ export interface CombatMove {
   slam?: { vx: number; lands: number };
   /** Air special: appears above the opponent at this ms and drops. */
   port?: number;
+  /** Super Schulterkampf: only this block stops it; special to the side (forward from…to ms), special down (falls with vy into the move `land`). */
+  guard?: "low" | "high"; dash?: { from: number; to: number; vx: number; power: number }; fall?: { vy: number; land: MoveId };
   /** Dash: from this ms on any press or the held block ends the move early. */
   cancel?: number;
   /** Fires a projectile of `kind` at `at` ms. */

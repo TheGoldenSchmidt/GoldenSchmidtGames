@@ -119,7 +119,7 @@ namespace GSG
         public static readonly Color Molten = Hex("#ff7a10");
         public static readonly Color Glass = new Color(0.12f, 0.11f, 0.33f, 0.74f);
 
-        // Racing: the golden canyon at dusk (Tricky Tracks) and the road of both games.
+        // Racing: the golden canyon at dusk (GoldenSchmidts Tricky Tracks) and the road of both games.
         public static readonly Color CanyonRed = Hex("#c4523f");
         public static readonly Color CanyonOrange = Hex("#e8834a");
         public static readonly Color CanyonCream = Hex("#f6c98c");

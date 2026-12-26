@@ -18,7 +18,7 @@ interface Phone { id: string; s: Socket; token: string; code: string }
 async function lobby(names: string[], gameId: GameId): Promise<Phone[]> {
   const phones: Phone[] = [];
   for (const id of names) {
-    const s = await connect(), who = { playerId: id, name: id, characterId: "alpha_korvo" };
+    const s = await connect(), who = { playerId: id, name: id, characterId: "rig_max" };
     const room = phones.length ? await request(s, "room:join", { ...who, code: phones[0].code }) : await request(s, "room:create", { ...who, gameId });
     phones.push({ id, s, token: room.sessionToken!, code: room.code });
   }

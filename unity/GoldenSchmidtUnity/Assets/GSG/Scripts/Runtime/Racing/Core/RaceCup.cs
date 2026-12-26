@@ -27,7 +27,7 @@ namespace GSG.Racing
         public int race;
         /// <summary>Points by seat, and what the last race brought.</summary>
         public readonly int[] total = new int[6], last = new int[6];
-        /// <summary>Tricky Tracks: time and medal of every run so far.</summary>
+        /// <summary>GoldenSchmidts Tricky Tracks: time and medal of every run so far.</summary>
         public readonly List<(string track, float time, int medal)> runs = new();
         bool scored;
 
@@ -64,7 +64,7 @@ namespace GSG.Racing
             for (int i = 0; i < order.Count && i < Points.Length; i++) { last[order[i]] = Points[i]; total[order[i]] += Points[i]; }
         }
 
-        /// <summary>Tricky Tracks alone: a medal is worth one to four points.</summary>
+        /// <summary>GoldenSchmidts Tricky Tracks alone: a medal is worth one to four points.</summary>
         public void Score(string track, float time, int medal)
         {
             if (scored) return;

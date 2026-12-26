@@ -72,7 +72,7 @@ export function createChaosWorld(host: HTMLElement, read: () => MatchWorldFrame,
   const viewFor = (id: string, style: number, viewer: string, chosen: string | undefined): View => {
     let v = views.get(id);
     if (v) return v;
-    const lane = Math.max(0, g0.order.indexOf(id)), fig = riggedFigure(chars, chosen, style, PLAYER_COLORS[style % PLAYER_COLORS.length], FIGURE_H);
+    const lane = Math.max(0, g0.order.indexOf(id)), fig = riggedFigure(chars, chosen, style, PLAYER_COLORS[style % PLAYER_COLORS.length], FIGURE_H, undefined, true);
     world.add(fig.group);
     const own = id === viewer, ring = kit.mesh(world, new T.TorusGeometry(.42, own ? .06 : .04, 6, 28), own ? COLOR.own : PLAYER_COLORS[style % PLAYER_COLORS.length], 0, .02, laneZ(lane));
     ring.rotation.x = Math.PI / 2; ring.castShadow = false;

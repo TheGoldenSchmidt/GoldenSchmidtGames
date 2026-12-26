@@ -36,7 +36,7 @@ test("Kampftraining im Web: Trainingspartner, Trefferbild, Werte, Pause, Einzels
   const menu = await openMenu(page);
   const combos = page.getByRole("button", { name: "Kombos", exact: true });
   await combos.tap();
-  const list = page.getByRole("region", { name: "Kombos am Boden" });
+  const list = page.getByRole("region", { name: /^Kombos und Spezials/ });
   await expect(list).toContainText("Frontkick2× Angriff, dann ←/→ + Angriff");
   await expect(list).toContainText("Schwert3× Angriff");
   await page.screenshot({ path: info.outputPath("schulterkampf-kombos.png") });
@@ -63,15 +63,11 @@ test("Kampftraining im Web: Trainingspartner, Trefferbild, Werte, Pause, Einzels
   await expect.poll(() => time(page)).toBeLessThan(paused);
   await (await openMenu(page)).getByRole("button", { name: "Training beenden" }).tap();
 
-  // Golden Kombat, straight into the fight: a figure with fixed skills brings its faction, any other may choose.
+  // Golden Kombat, straight into the fight: the figure brings its faction.
   await page.getByRole("radio", { name: "Golden Kombat" }).check();
-  const faction = page.getByRole("combobox", { name: "Deine Fraktion" });
-  await page.getByRole("combobox", { name: "Deine Figur" }).selectOption("rig_mc_goldie");
-  await expect(faction).toBeDisabled(); await expect(faction).toHaveValue("schatten");
-  await page.getByRole("combobox", { name: "Deine Figur" }).selectOption("rig_max");
-  await expect(faction).toBeDisabled(); await expect(faction).toHaveValue("garde");
-  await page.getByRole("combobox", { name: "Deine Figur" }).selectOption("rig_malik");
-  await expect(faction).toBeEnabled(); await faction.selectOption("schatten");
+  const figure = page.getByRole("combobox", { name: "Deine Figur" });
+  await expect(figure.locator("option", { hasText: "Flammenteufel" })).toHaveText(["Krösus · Flammenteufel", "The Hot Mili · Flammenteufel"]);
+  await figure.selectOption("lab_goldie_forge");
   await page.getByRole("radio", { name: "Greift an" }).check();
   await expect(page.getByRole("radio", { name: /^Web/ })).toBeChecked();
   await page.getByRole("button", { name: "Training starten" }).tap();
@@ -118,10 +114,10 @@ test("Kampftraining im Web: Trainingspartner, Trefferbild, Werte, Pause, Einzels
   expect(errors).toEqual([]);
 });
 
-// The web view draws every special of both free factions with the effect of the Kampf-Pilot (kombatWorld.ts names what runs).
-for (const [faction, name, specials] of [
-  ["garde", "Goldene Garde", { "": "goldCoin", rechts: "goldBind", links: "goldShield", unten: "goldCrown", oben: "goldStatue", "Luft": "goldDive", "Luft unten": "goldHammer" }],
-  ["schatten", "Schattenklan", { "": "shadowBlade", rechts: "chainHook", links: "shadowSlide", unten: "shadowStep", oben: "shadowGeyser", "Luft": "portKick", "Luft unten": "shadowMoon" }]
+// The web view draws every special of Garde and Schattenklan with the effect of the Kampf-Pilot (kombatWorld.ts names what runs).
+for (const [figure, name, specials] of [
+  ["rig_max", "Goldene Garde", { "": "goldCoin", rechts: "goldBind", links: "goldShield", unten: "goldCrown", oben: "goldStatue", "Luft": "goldDive", "Luft unten": "goldHammer" }],
+  ["lab_lil_forge", "Schattenklan", { "": "shadowBlade", rechts: "chainHook", links: "shadowSlide", unten: "shadowStep", oben: "shadowGeyser", "Luft": "portKick", "Luft unten": "shadowMoon" }]
 ] as const) test(`Golden Kombat im Web: Effekte aller Spezialangriffe, ${name}`, async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -130,7 +126,7 @@ for (const [faction, name, specials] of [
   await page.goto("/"); await page.getByRole("button", { name: /Lokal spielen/ }).tap();
   await page.getByRole("button", { name: /^Unity-Minispiele/ }).tap(); await page.getByRole("button", { name: /Kampftraining/ }).tap();
   await page.getByRole("radio", { name: "Golden Kombat" }).check(); await page.getByRole("radio", { name: /^Web/ }).check(); await page.getByRole("radio", { name: "Steht" }).check();
-  await page.getByRole("combobox", { name: "Deine Fraktion" }).selectOption(faction);
+  await page.getByRole("combobox", { name: "Deine Figur" }).selectOption(figure);
   await page.getByRole("button", { name: "Training starten" }).tap();
   const world = page.locator("[data-fighters]"); await expect(world).toBeVisible({ timeout: 40000 });
   // Everything that ever ran: an effect lasts for about a second.
@@ -152,7 +148,7 @@ for (const [faction, name, specials] of [
   }).toPass({ timeout: 25000 });
   // Nothing stays behind.
   await expect(world).toHaveAttribute("data-specials", "", { timeout: 10000 });
-  await page.screenshot({ path: info.outputPath(`spezialangriffe-${faction}.png`) });
+  await page.screenshot({ path: info.outputPath(`spezialangriffe-${figure}.png`) });
   expect(errors).toEqual([]);
 });
 

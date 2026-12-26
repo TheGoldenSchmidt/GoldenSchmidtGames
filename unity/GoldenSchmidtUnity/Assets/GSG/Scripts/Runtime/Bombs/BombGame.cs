@@ -213,7 +213,7 @@ namespace GSG.Bombs
                 case "bomb": Sfx.Play("click", e.a == me ? 0.9f : 0.4f, 0.8f); break;
                 case "boom":
                     var at = World(e.x, e.y) + Vector3.up * 0.5f;
-                    Sfx.Play("break", 0.9f, Random.Range(0.75f, 0.95f));
+                    Sfx.Play("burst", 0.9f);
                     Fx.Sparks(at, Palette.Accent, 16);
                     Fx.Glow(at, Palette.Warn, 10);
                     Fx.Shake(e.a == me ? 0.35f : 0.2f);
@@ -229,7 +229,7 @@ namespace GSG.Bombs
                 case "shrink": hud.Toast("Die Arena schließt sich!", Palette.Warn, 1.2f); Sfx.Play("warn"); break;
                 case "hit":
                     views[e.a].figure.Shot("hit", 0.6f, 0.05f, 1.2f);
-                    if (e.a == me) { hud.Toast("Getroffen!", Palette.Warn, 0.8f); Sfx.Play("hit"); Fx.HitStop(0.06f); }
+                    if (e.a == me) { hud.Toast("Getroffen!", Palette.Warn, 0.8f); Sfx.Play("punch"); Fx.HitStop(0.06f); }
                     break;
                 case "out":
                     var view = views[e.a];

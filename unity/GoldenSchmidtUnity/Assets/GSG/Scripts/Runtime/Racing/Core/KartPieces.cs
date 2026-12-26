@@ -18,7 +18,7 @@ namespace GSG.Racing
         { this.need = need; this.low = low; this.high = high; this.lay = lay; this.parts = parts; }
     }
 
-    /// <summary>The straights of Kart Adventure, for hand-made and generated circuits alike.</summary>
+    /// <summary>The straights of GoldenSchmidts Kart Adventure, for hand-made and generated circuits alike.</summary>
     public static class KartPieces
     {
         public const float Half = 7f, Wide = 9.6f;

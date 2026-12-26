@@ -92,7 +92,7 @@ namespace GSG.Racing
 
         static void Shuffle<T>(List<T> list, RaceRandom r) { for (int i = list.Count - 1; i > 0; i--) { int j = r.Range(0, i + 1); (list[i], list[j]) = (list[j], list[i]); } }
 
-        // ---- Tricky Tracks: a chain from start to finish -----------------------------------------
+        // ---- GoldenSchmidts Tricky Tracks: a chain from start to finish -----------------------------------------
 
         /// <summary>One try: null and a reason when the pieces found no room.</summary>
         static RaceTrack TrickyPlan(RaceRandom r, RaceLength size, out string wrong)
@@ -209,7 +209,7 @@ namespace GSG.Racing
             return t;
         }
 
-        // ---- Kart Adventure: a closed ring of corners --------------------------------------------
+        // ---- GoldenSchmidts Kart Adventure: a closed ring of corners --------------------------------------------
 
         static RaceTrack KartPlan(RaceRandom r, RaceLength length, out string wrong)
         {

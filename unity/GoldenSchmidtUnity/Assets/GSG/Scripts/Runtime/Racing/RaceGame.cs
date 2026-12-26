@@ -27,17 +27,33 @@ namespace GSG.Racing
             if (card.Busy) return false;
             RaceMemory.Save(Choice);
             Choice.Begin();
-            if (Choice.Current == track) return true;
-            go = true;
-            base.Restart();
+            if (Choice.Versus > 0) { AskCrew(); return false; }
+            if (Fits) return true;
+            Rematch();
             return false;
         }
+
+        /// <summary>The scene was built for what is chosen now.</summary>
+        protected virtual bool Fits => Choice.Current == track;
+
+        /// <summary>Versus on one phone: the rules in short and how many take turns.</summary>
+        void AskCrew()
+        {
+            VisualElement ask = null;
+            var buttons = new List<(string, Hud.Tone, System.Action)>();
+            for (int n = 2; n <= TrickyDuel.MostPlayers; n++) { int people = n; buttons.Add(($"Zu {new[] { "zweit", "dritt", "viert" }[n - 2]}", Hud.Tone.Gold, () => { Choice.SetVersus(people); Rematch(); })); }
+            buttons.Add(("Zurück", Hud.Tone.Stone, () => hud.Close(ask)));
+            ask = hud.Panel(null, "Versus", $"Ihr gebt das Handy weiter. Ein Tank reicht für etwa {TrickyDuel.FuelLaps} Runden. Es fährt immer die schlechteste Zeit, bis sie jemanden überholt oder ihr Tank leer ist. Die laufende Runde zählt noch.", buttons);
+        }
+
+        /// <summary>The same track once more from the beginning, without the title card.</summary>
+        protected void Rematch() { go = true; base.Restart(); }
 
         /// <summary>Back to the title card with its choice of tracks; a Grand Prix ends here.</summary>
         protected void OtherTrack() { Choice.End(RaceMemory.Luck()); base.Restart(); }
 
         /// <summary>The next track of the Grand Prix.</summary>
-        protected void NextRace() { Choice.Next(); go = true; base.Restart(); }
+        protected void NextRace() { Choice.Next(); Rematch(); }
 
         protected override string RestartLabel => Cup != null ? "Grand Prix beenden" : base.RestartLabel;
 

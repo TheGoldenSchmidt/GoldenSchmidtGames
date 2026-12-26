@@ -133,10 +133,10 @@ namespace GSG.Lava
                 if (Time.realtimeSinceStartup > at) continue;
                 yield return new WaitForSecondsRealtime(at - Time.realtimeSinceStartup);
                 hud.Toast(n.ToString(), Palette.Paper, 0.45f);
-                Sfx.Play("tick");
+                Sfx.Play("count");
             }
             if (Time.realtimeSinceStartup < start) yield return new WaitForSecondsRealtime(start - Time.realtimeSinceStartup);
-            if (seconds > -1f) { hud.Toast("Los!", Palette.Accent, 0.5f); Sfx.Play("sting"); }
+            if (seconds > -1f) { hud.Toast("Los!", Palette.Accent, 0.5f); Sfx.Play("go"); }
             started = true;
             state = State.Play;
         }
@@ -288,7 +288,7 @@ namespace GSG.Lava
                         if (a == null || b == null) break;
                         bool mine = a.isPlayer || b.isPlayer;
                         a.figure?.Shot("hit", 0.4f, 0.04f, 1.3f);
-                        Sfx.Play("hit", mine ? 1f : 0.4f);
+                        Sfx.Play("punch", mine ? 1f : 0.4f);
                         Fx.Sparks((a.transform.position + b.transform.position) / 2f + Vector3.up, Palette.Accent, 10);
                         if (mine) { Fx.Shake(0.45f); Fx.HitStop(0.05f); hud.Toast("Schubser!", Palette.Rune, 0.5f); }
                         break;

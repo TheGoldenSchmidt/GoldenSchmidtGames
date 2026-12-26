@@ -1,5 +1,6 @@
-import {CHARACTERS,isRiggedCharacter} from "../shared/characters";
+import {CHARACTERS,CLASSIC_CHARACTERS,RIGGED_CHARACTERS,characterPortrait,type CharacterId} from "../shared/characters";
 import assert from "node:assert/strict";
+import { readdir } from "node:fs/promises";
 import { createSpielraumServer } from "../server/index";
 import { UNITY_BUILD, UNITY_GAMES } from "../src/unityGames";
 
@@ -61,17 +62,20 @@ try {
     assert.equal(response.status, 200);
     assert.equal(Buffer.from(await response.arrayBuffer()).toString("ascii", 0, 4), "glTF");
   }
-  // Only the lab variants stay outside the precache. Both combat packs ship with the game.
-  for(const folder of ["models/lab/","models/tex/lab/","characters/lab/"])assert.ok(!workerSource.includes(folder),`${folder} gehört nicht in den PWA-Cache`);
+  // The larger figures and the drafts stay outside the precache; a figure once played is kept (runtime cache). Both combat packs ship with the game.
+  const figureFiles=await readdir("dist/models/lab"),drafts=(await readdir("dist/characters/lab")).filter(file=>!CHARACTERS.some(entry=>file===`${entry.id}.png`));
+  for(const file of [...figureFiles.map(name=>`models/lab/${name}`),"models/tex/lab/",...drafts.map(name=>`characters/lab/${name}`)])assert.ok(!workerSource.includes(file),`${file} gehört nicht in den PWA-Cache`);
+  assert.match(workerSource,/gsg-figuren/,"gespielte Figuren bleiben für Offline-Spiele erhalten");
   for(const file of ["models/lab/max_hornhelm.claude.glb","models/lab/max_hornhelm.quaternius.glb","models/lab/max_claude.glb","models/tex/lab/max_claude.png","characters/lab/lab_max_claude.png","models/lab/max_claude_q.glb","models/tex/lab/max_claude_q.png","characters/lab/lab_max_q.png","models/lab/mili.glb","models/lab/mili.quaternius.glb","characters/lab/lab_mili.png",...["schmidt_forge","wikinger_forge","lil_forge","kroesus","goldie_forge","combat-pilot4.kit","combat-pilot4.max"].map(f=>`models/lab/${f}.glb`),...["schmidt_forge","max_forge","lil_forge","kroesus","goldie_forge"].map(f=>`characters/lab/lab_${f}.png`)]){const response=await fetch(`${origin}/${file}`);assert.equal(response.status,200,`${file} wird ausgeliefert`);assert.ok((await response.arrayBuffer()).byteLength>100);}
   for(const response of await Promise.all(worldModules.map(module=>fetch(`${origin}/${module}`)))){
     assert.equal(response.status,200);assert.match(response.headers.get("content-type")??"",/javascript/);assert.ok((await response.text()).length>1000);
   }
-  for(const entry of CHARACTERS){
-    assert.ok(workerSource.includes(`characters/${entry.id}.png`),`${entry.name}: portrait in offline cache`);
-    // Classic figures ship one data module each; rigged ones share the files in models/ (checked above).
-    if(!isRiggedCharacter(entry.id))assert.match(workerSource,new RegExp(`assets/${entry.id}-[A-Za-z0-9_-]+\\.js`),`${entry.name}: model in offline cache`);
-    const portrait=await fetch(`${origin}/characters/${entry.id}.png`);assert.equal(portrait.status,200);assert.match(portrait.headers.get("content-type")??"",/image\/png/);
+  for(const entry of [...CHARACTERS,...RIGGED_CHARACTERS,...CLASSIC_CHARACTERS]){
+    const file=characterPortrait(entry.id as CharacterId).slice(1);
+    assert.ok(workerSource.includes(file),`${entry.name}: portrait in offline cache`);
+    // Classic figures ship one data module each; rigged ones share the files in models/, the others load theirs from models/lab/ (checked above).
+    if(entry.id.startsWith("alpha_"))assert.match(workerSource,new RegExp(`assets/${entry.id}-[A-Za-z0-9_-]+\\.js`),`${entry.name}: model in offline cache`);
+    const portrait=await fetch(`${origin}/${file}`);assert.equal(portrait.status,200);assert.match(portrait.headers.get("content-type")??"",/image\/png/);
   }
   assert.equal(health.status, 200);
   assert.equal((await health.json() as { ok?: boolean }).ok, true);

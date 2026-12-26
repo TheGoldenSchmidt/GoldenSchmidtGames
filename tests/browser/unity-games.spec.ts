@@ -61,8 +61,8 @@ for (const game of UNITY_GAMES) test(`Unity ${game.name}: Eintrag, Start im App-
   expect(errors).toEqual([]);
 });
 
-// Admin figures are not in the build: Unity loads the app's own file (public/models/lab) when one plays (LabFigures.cs).
-for (const figure of [{ id: "lab_mili", file: "mili" }]) test(`Unity zeigt die Admin-Figur ${figure.id}: lädt die Datei der App unter der CSP`, async ({ page }, info) => {
+// Most figures are not in the build: Unity loads the app's own file (public/models/lab) when one plays (LabFigures.cs).
+for (const figure of [{ id: "lab_mili", file: "mili", motion: /→ 1\.6 m, \d+ Clips/ }, { id: "lab_lil_forge", file: "lil_forge", motion: /→ 1\.6 m, Zustände von rig_max/ }]) test(`Unity zeigt ${figure.id}: lädt die Datei der App unter der CSP`, async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(180000);
   const errors: string[] = [];
@@ -73,7 +73,7 @@ for (const figure of [{ id: "lab_mili", file: "mili" }]) test(`Unity zeigt die A
   const file = page.waitForResponse(r => r.url().endsWith(`/models/lab/${figure.file}.glb`), { timeout: 150000 });
   await page.goto(`/unity/spiele/index.html?spiel=sumo&figur=${figure.id}`);
   expect((await file).status()).toBe(200);
-  expect((await loaded).text()).toMatch(/→ 1\.6 m, \d+ Clips/);
+  expect((await loaded).text()).toMatch(figure.motion);
   // Start the round (Unity UI: "Los geht's" sits at the bottom of the intro card) so the screenshot shows the figure.
   await page.touchscreen.tap(195, 540);
   await page.waitForTimeout(2500);

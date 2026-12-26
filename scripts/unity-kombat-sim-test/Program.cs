@@ -64,7 +64,7 @@ foreach (var trace in doc.RootElement.EnumerateArray())
         var expectedContacts = step.GetProperty("contacts").GetRawText();
         if (JsonSerializer.Serialize(contacts) != expectedContacts)
             throw new InvalidOperationException($"{scenario} Schritt {n}: {JsonSerializer.Serialize(contacts)} statt {expectedContacts}");
-        var spent = JsonSerializer.Serialize(sim.events.Where(e => e.kind is "boost" or "super" or "clash").Select(e => new[] { e.kind, e.text }.Concat(e.ids)));
+        var spent = JsonSerializer.Serialize(sim.events.Where(e => e.kind is "boost" or "super" or "clash" or "dodge" or "ultistop").Select(e => new[] { e.kind, e.text }.Concat(e.ids)));
         if (spent != step.GetProperty("meter").GetRawText())
             throw new InvalidOperationException($"{scenario} Schritt {n}: {spent} statt {step.GetProperty("meter").GetRawText()}");
         sim.events.Clear();
@@ -167,9 +167,9 @@ foreach (uint seed in new uint[] { 1, 2, 3, 4 })
     sim.inputs[0] = new KombatInput { ha = true };
     sim.Press(0, "n", KombatSim.CmdSpecialV2);
     sim.Advance();
-    Check(a.boost && a.meter == 50 - KombatSim.BoostCost + KombatSim.ComebackMeter && KombatSim.DefOf(a) == KombatSim.MoveOf("gTaler"), "Block und Spezial: verstärkter Goldtaler für ein Drittel der Leiste");
-    Check(a.comeback && !b.comeback && !KombatSim.SuperReady(a), "Unter 30 % Energie steigt die Leiste, die Ulti braucht sie weiterhin voll");
-    Check(KombatSim.BoostNotes.Count == 21 && KombatSim.MeterUses.Length == 2, "Hilfe nennt die Verstärkung jedes Spezialangriffs");
+    Check(a.boost && a.meter == 50 - KombatSim.BoostCost && KombatSim.DefOf(a) == KombatSim.MoveOf("gTaler"), "Block und Spezial: verstärkter Goldtaler für ein Drittel der Leiste");
+    Check(a.comeback && !b.comeback, "Unter 30 % Energie beginnt das Comeback, ohne die Leiste selbst zu füllen");
+    Check(KombatSim.BoostNotes.Count == 21 && KombatSim.MeterUses.Length == 3, "Hilfe nennt die Verstärkung jedes Spezialangriffs");
 }
 MotionTests.Run();
 Console.WriteLine("Alle C#-Prüfungen bestanden.");

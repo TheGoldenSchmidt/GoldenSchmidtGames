@@ -3,8 +3,8 @@ import {createHash} from "node:crypto";
 import sources from "../src/figures/data/approved-sources.json";
 import assert from "node:assert/strict";
 import * as T from "three";
-import { ADMIN_CHARACTERS, CHARACTERS as ALL_CHARACTERS, CLASSIC_CHARACTERS as CHARACTERS, RIGGED_CHARACTERS, characterEntry, characterId, characterName, characterPortrait, isAdminCharacter, isCharacterId, isRiggedCharacter, isSelectableCharacter, randomCharacter, savedCharacter, selectableCharacters } from "../shared/characters";
-import { ADMIN_ONLY, BREAST_SPRING, FIGURE_SPECS, FORGE_FIGURES, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, riggedFigure, riggedIdFor, STAND_INS, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
+import { BOT_CHARACTERS, CHARACTERS, CLASSIC_CHARACTERS, RIGGED_CHARACTERS, characterEntry, characterId, characterName, characterPortrait, isCharacterId, isLabCharacter, isRiggedCharacter, randomCharacter, savedCharacter } from "../shared/characters";
+import { BREAST_SPRING, FIGURE_SPECS, FORGE_FIGURES, texturedModel, LAB_FIGURES, OWN_LOOPS, OWN_SHOTS, OWN_SHOWN, RIGGED_SPECS, breastSprings, isLabFigure, looksOf, ownModel, playedIdFor, riggedFigure, STAND_INS, withStand, type CharacterKit, type LoopState, type OneShot } from "../src/three/riggedFigure";
 import { ANIMATION_STYLES, MILI_PACK } from "../src/three/animationStyles";
 import { RIGGED_LOOPS, RIGGED_SHOTS } from "../src/figures/riggedAnimations";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -23,7 +23,7 @@ import { checkMiliFight } from "./mili-fight-test";
 import { checkCombatSolid } from "./combat-solid-test";
 import { checkSonnenschmied } from "./sonnenschmied-test";
 import { access } from "node:fs/promises";
-import { getFigure,preloadFigures } from "../src/figures/catalog";
+import { getFigure,loadFigure } from "../src/figures/catalog";
 import {buildOptimizedFigure} from "../src/figures/optimizedFigure";
 import {figureCharacter} from "../src/figures/character";
 import { buildFigure } from "../src/figures/CardFigure";
@@ -31,47 +31,29 @@ import { createAnimationPlayer } from "../src/figures/AnimationPlayer";
 import { resolveFigure, validateFigure } from "../src/figures/resolve";
 import type { FigureBase, FigureVariant } from "../src/figures/types";
 
-assert.equal(isCharacterId("../../secret"),false);
-assert.equal(characterId("unknown",1),"alpha_morty_smith");
-await preloadFigures(CHARACTERS.map(c=>c.id));
-assert.equal(CHARACTERS.length,13);
-assert.deepEqual(CHARACTERS.map(c=>c.id),sources.map(s=>s.id));
-assert.deepEqual((await readdir(new URL("../src/figures/data/figures/",import.meta.url))).sort(),CHARACTERS.map(c=>c.id+".json").sort());
-for(const source of sources){const bytes=await readFile(new URL(`../src/figures/data/figures/${source.id}.json`,import.meta.url));assert.equal(createHash("sha256").update(bytes).digest("hex"),source.sha256);}
-
-assert.equal(isCharacterId("kenny_mccormick"),false);
-// Animierte Figuren: eigenes Register hinter den klassischen, je ein Aussehen und ein Vorschaubild.
-assert.equal(RIGGED_CHARACTERS.length,6);assert.equal(ALL_CHARACTERS.length,19);
-assert.deepEqual(ALL_CHARACTERS.slice(0,13).map(c=>c.id),CHARACTERS.map(c=>c.id),"Klassische Figuren behalten ihre Reihenfolge (Standardfigur je Platz)");
-assert.deepEqual(Object.keys(RIGGED_SPECS).sort(),RIGGED_CHARACTERS.map(c=>c.id).sort());
-for(const entry of RIGGED_CHARACTERS){
-  assert.match(entry.id,/^rig_[a-z_]+$/);assert.ok(isCharacterId(entry.id)&&isRiggedCharacter(entry.id));assert.ok(!isRiggedCharacter("alpha_morty_smith"));
-  await access(new URL(`../public${characterPortrait(entry.id)}`,import.meta.url));
-}
-assert.equal(new Set(ALL_CHARACTERS.map(c=>c.name)).size,19,"Namen sind eindeutig");
-// Gewählte animierte Figur bleibt; klassische Wahl bekommt in Skelett-Szenen eine Ersatzfigur je Farbplatz.
-assert.equal(riggedIdFor("rig_max",3),"rig_max");assert.equal(riggedIdFor("alpha_morty_smith",1),"rig_kiki_komet");assert.equal(riggedIdFor(undefined,7),"rig_mc_goldie");
-assert.ok(STAND_INS.every(id=>FIGURE_SPECS[id].kind==="human"),"Ersatzfiguren kommen ohne eigene Datei aus");
-
-// Entwürfe: in der Galerie. Admins wählen einige davon auch im Spiel (ADMIN_CHARACTERS: The Hot Mili und die Schmiede-
-// Figuren), Spiele laden dann ihre Datei, Unity dieselbe Datei zur Laufzeit (LabFigures.cs, nicht im Build). Die
-// übrigen sind nicht wählbar (im Spiel ein Basismensch, nicht in Unity). Nicht im allgemeinen Register.
-const PLAYED_DRAFTS=["lab_mili","lab_schmidt_forge","lab_max_forge","lab_kroesus","lab_goldie_forge"];
+// Die acht Figuren der Spiele, für alle wählbar, in der Reihenfolge der Auswahl.
+assert.deepEqual(CHARACTERS.map(c=>c.name),["TheGoldenSchmidt","TheGoldenSchmidt (neu)","Wikinger Max","Wikinger Max (neu)","MC Goldie","Lil Schmidt","Krösus","The Hot Mili"]);
+assert.equal(new Set(CHARACTERS.map(c=>c.id)).size,8);
 const figureJs=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/Figure.cs`,import.meta.url),"utf8");
 // Nachgeladene Figuren ersetzen in Unity ihren Platzhalter und brauchen die Spielerfarbe danach noch einmal.
 assert.match(figureJs,/void Become\(GameObject template\)[\s\S]*?bodies = model[^\n]*\n\s*Tint\(\);[\s\S]*?Changed\?\.Invoke/,"Unity: nachgeladene Figuren tragen die Spielerfarbe");
 const labUnity=await readFile(new URL(`../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/LabFigures.cs`,import.meta.url),"utf8");
-for(const {id} of LAB_FIGURES){
-  const admin=PLAYED_DRAFTS.includes(id);
-  assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isRiggedCharacter(id)&&!ALL_CHARACTERS.some(c=>c.id===id),`${id}: nicht im allgemeinen Register`);
-  assert.equal(isCharacterId(id),admin,`${id}: ${admin?"für Admins wählbar":"nicht wählbar"}`);
-  assert.equal(isSelectableCharacter(id,true),admin,`${id}: Wahl der Admins`);assert.equal(isSelectableCharacter(id,false),false,`${id}: nicht für Spieler und Entwickler`);
-  assert.equal(riggedIdFor(id,1),"rig_kiki_komet",`${id}: Skelettwahl ohne Entwurf bleibt eine Ersatzfigur`);
+for(const entry of CHARACTERS){
+  assert.ok(isCharacterId(entry.id)&&isRiggedCharacter(entry.id)!==isLabCharacter(entry.id),`${entry.id}: Grundbestand oder nachgeladen`);
+  assert.equal(characterEntry(entry.id),entry);assert.equal(characterName(entry.id),entry.name);assert.equal(characterId(entry.id,3),entry.id);assert.equal(savedCharacter(entry.id),entry.id);
+  assert.equal(playedIdFor(entry.id,3),entry.id,`${entry.id}: steht selbst im Spiel`);
+  await access(new URL(`../public${characterPortrait(entry.id)}`,import.meta.url));
+}
+// Entwürfe: in der Galerie. Wählbar sind davon die in CHARACTERS; Spiele laden ihre Datei, Unity dieselbe zur Laufzeit (LabFigures.cs, nicht im Build).
+for(const {id,name} of LAB_FIGURES){
+  const played=isLabCharacter(id);
+  assert.match(id,/^lab_[a-z_]+$/);assert.ok(isLabFigure(id)&&!isRiggedCharacter(id));assert.equal(isCharacterId(id),played);
+  if(played)assert.equal(name,characterName(id),`${id}: Galerie und Figurenwahl mit demselben Namen`);
   await access(new URL(`../public/characters/lab/${id}.png`,import.meta.url));
   const spec=FIGURE_SPECS[id];assert.ok(spec.kind==="own"&&spec.file.startsWith("lab/"),`${id}: Dateien in models/lab/ (nicht vorgeladen)`);
   assert.ok(!figureJs.includes(id),`${id}: kein Prefab in Unity`);
   const unity=labUnity.match(new RegExp(`new Spec \\{ id = "${id}", file = "([^"]+)"(?:, rig = "([a-z_]+)")?(?:, fight = "([^"]+)")? \\}`));
-  assert.equal(!!unity,admin,`${id}: ${admin?"Unity lädt die Datei der App":"nicht in Unity"}`);
+  assert.equal(!!unity,played,`${id}: ${played?"Unity lädt die Datei der App":"nicht in Unity"}`);
   if(unity){
     assert.equal(unity[1],spec.file,`${id}: Unity lädt dieselbe Datei wie die App`);
     // Kampfclips: über das Max-Skelett aus dem Build oder aus einer eigenen Datei der App.
@@ -79,28 +61,27 @@ for(const {id} of LAB_FIGURES){
     assert.equal(unity[3]&&`${unity[3]}.glb`,id==="lab_mili"?MILI_PACK:undefined,`${id}: eigene Kampfclips in Unity`);
   }
 }
+assert.ok(CHARACTERS.filter(c=>isLabCharacter(c.id)).every(c=>LAB_FIGURES.some(f=>f.id===c.id)));
+// The Hot Mili spielt nur, wer sie selbst wählt: nie Bot, Zufallswahl oder Ersatz.
+assert.deepEqual(BOT_CHARACTERS.map(c=>c.id),CHARACTERS.map(c=>c.id).filter(id=>id!=="lab_mili"));
+for(let i=0;i<60;i++){assert.notEqual(characterId(undefined,i),"lab_mili");assert.notEqual(randomCharacter(()=>i/60),"lab_mili");}
+assert.ok(isCharacterId(randomCharacter(()=>1)));
+// Frühere Figuren sind nirgends mehr wählbar. Hat eine heutige Fassung ihren Platz, wird eine gespeicherte Wahl zu ihr, sonst wählt man neu.
+for(const [id,now] of [["lab_mili_codex","lab_mili"],["rig_mc_goldie","lab_goldie_forge"],["rig_lil_schmidt","lab_lil_forge"],["rig_bolt","rig_max"]] as const){assert.ok(!isCharacterId(id)&&!characterEntry(id));assert.equal(savedCharacter(id),now);assert.equal(characterId(id,3),now);}
+for(const id of ["rig_malik","rig_kiki_komet","rig_jonas","lab_max_claude","kenny_mccormick","../../secret","toString",...CLASSIC_CHARACTERS.map(c=>c.id),undefined,null,12]){assert.ok(!isCharacterId(id));assert.equal(savedCharacter(id),undefined);assert.ok(isCharacterId(characterId(id,2)),`${id}: Figur nach Platz`);}
+
+// Klassische Figuren: nicht mehr wählbar, ihre Daten bleiben geprüft.
+await Promise.all(CLASSIC_CHARACTERS.map(c=>loadFigure(c.id)));
+assert.equal(CLASSIC_CHARACTERS.length,13);
+assert.deepEqual(CLASSIC_CHARACTERS.map(c=>c.id),sources.map(s=>s.id));
+assert.deepEqual((await readdir(new URL("../src/figures/data/figures/",import.meta.url))).sort(),CLASSIC_CHARACTERS.map(c=>c.id+".json").sort());
+for(const source of sources){const bytes=await readFile(new URL(`../src/figures/data/figures/${source.id}.json`,import.meta.url));assert.equal(createHash("sha256").update(bytes).digest("hex"),source.sha256);}
+// Grundbestand: zwei Figuren der Spiele, dazu die Ersatzfiguren, falls eine Datei fehlt.
+assert.equal(RIGGED_CHARACTERS.length,6);
+assert.deepEqual(Object.keys(RIGGED_SPECS).sort(),RIGGED_CHARACTERS.map(c=>c.id).sort());
+for(const entry of RIGGED_CHARACTERS){assert.match(entry.id,/^rig_[a-z_]+$/);assert.ok(isRiggedCharacter(entry.id));await access(new URL(`../public${characterPortrait(entry.id)}`,import.meta.url));}
+assert.ok(STAND_INS.every(id=>FIGURE_SPECS[id].kind==="human"),"Ersatzfiguren kommen ohne eigene Datei aus");
 assert.ok(!Object.keys(RIGGED_SPECS).some(isLabFigure));
-// The Hot Mili sehen auch in der Galerie nur Admins (ADMIN_ONLY). Figurenwahl (ADMIN_CHARACTERS) mit Porträt aus
-// characters/lab/. Bots, Zufallswahl und Ersatzfiguren nehmen sie nie.
-assert.deepEqual(ADMIN_ONLY,["lab_mili"]);assert.equal(characterName("lab_mili"),"The Hot Mili");assert.ok(ADMIN_ONLY.every(isLabFigure));
-assert.deepEqual(ADMIN_CHARACTERS.map(c=>c.id),PLAYED_DRAFTS);
-for(const entry of ADMIN_CHARACTERS){
-  assert.ok(isAdminCharacter(entry.id)&&!isAdminCharacter("rig_max"));
-  assert.equal(LAB_FIGURES.find(f=>f.id===entry.id)?.name,entry.name,`${entry.id}: Galerie und Figurenwahl mit demselben Namen`);
-  assert.equal(characterName(entry.id),entry.name);assert.equal(characterEntry(entry.id),entry);assert.equal(characterId(entry.id,3),entry.id);
-  assert.equal(characterPortrait(entry.id),`/characters/lab/${entry.id}.png`);
-}
-// Die frühere zweite Fassung gibt es nicht mehr: Eine gespeicherte Wahl (Konto, laufender Raum) wird zu The Hot Mili.
-assert.ok(!isCharacterId("lab_mili_codex"));assert.equal(savedCharacter("lab_mili_codex"),"lab_mili");assert.equal(characterId("lab_mili_codex",3),"lab_mili");
-assert.equal(savedCharacter("rig_max"),"rig_max");
-// Entfernte Figuren: nirgends mehr wählbar, eine gespeicherte Wahl bekommt eine vorhandene Figur.
-for(const id of ["rig_jonas","rig_amara","rig_erik","rig_lena","rig_zoe","rig_bolt","rig_glubschi"]){assert.ok(!isCharacterId(id)&&!characterEntry(id),`${id}: entfernt`);assert.ok(isRiggedCharacter(savedCharacter(id)),`${id}: Nachfolge`);assert.equal(riggedIdFor(id,2),savedCharacter(id));}
-assert.equal(savedCharacter("gibt_es_nicht"),undefined);assert.equal(savedCharacter(undefined),undefined);
-assert.deepEqual(selectableCharacters(false),ALL_CHARACTERS);
-assert.deepEqual(selectableCharacters(true).map(c=>c.id),[...ALL_CHARACTERS,...ADMIN_CHARACTERS].map(c=>c.id),"Admin-Entwürfe hinter allen freigegebenen Figuren");
-assert.equal(new Set(selectableCharacters(true).map(c=>c.name)).size,selectableCharacters(true).length,"Namen sind eindeutig");
-for(let i=0;i<60;i++){assert.ok(!isAdminCharacter(characterId(undefined,i)),"Ersatzfigur nie ein Admin-Entwurf");assert.ok(!isAdminCharacter(randomCharacter(()=>i/60)),"Zufallswahl nie ein Admin-Entwurf");}
-for(const id of ["rig_max","rig_sonnenschmied","alpha_korvo"])assert.ok(isSelectableCharacter(id,false)&&isSelectableCharacter(id,true));
 
 // Dateien mit eigenen Materialien und Texturen (The Hot Mili). Node lädt keine Bilder, daher ohne Texturen geprüft.
 const withoutTextures=(bytes:Buffer)=>{
@@ -355,7 +336,7 @@ function checkMiliSprings(id:string,kit:CharacterKit,scene:T.Object3D){
   assert.deepEqual(still.jog,[0,0],`${id}: reduzierte Bewegung ohne Feder`);
   assert.deepEqual(still.hips,live.hips,`${id}: Körperanimation unabhängig von der Feder`);
 }
-for(const entry of CHARACTERS){
+for(const entry of CLASSIC_CHARACTERS){
   const data=getFigure(entry.id),snapshot=JSON.stringify(data),built=buildFigure({...data.visual,height:.8},{useGeometryCache:false});
   const box=new T.Box3().setFromObject(built.root);
   assert.ok(Math.abs(box.getSize(new T.Vector3()).y-1.44)<1e-5,entry.id);
@@ -434,7 +415,7 @@ await checkCombatPilot8();
 await checkPilotThemes();
 await checkMiliFight();
 await checkCombatSolid();
-console.log(`Figuren: ${CHARACTERS.length} Modelle, Hierarchien, Größen, Animationen und Varianten geprüft.`);
+console.log(`Figuren: ${CLASSIC_CHARACTERS.length} Modelle, Hierarchien, Größen, Animationen und Varianten geprüft.`);
 
 // Clips whose last keyframe is non-neutral still blend back without snapping.
 const anchor=new T.Group(),parts=new Map([["root",anchor]]),transition=createAnimationPlayer(parts,{attack:{duration:1,tracks:[{part:"root",prop:"rot.x",keys:[[0,1],[1,1]]}]}});

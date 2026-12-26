@@ -33,7 +33,7 @@ print("\n".join(l for l in lines if re.search(r"\[Console\]|\[GSG\]|Exception|sh
 if code or not any("[Console] PASS" in l for l in lines) or any(
         re.search(r"Exception:|Missing Script|shader is not supported|Failed to load player", l) for l in lines):
     sys.exit(f"Player-Test fehlgeschlagen ({code}): {log}")
-for name in ("01-Start", "02-Spiele", "03-Modus", "03-Figuren", "04-Wahl", "05-VS", "06-Kombos", "07-Kampf", "10-Kampf", "12-Ergebnis"):
+for name in ("01-Start", "02-Spiele", "03-Modus", "03-Figuren", "05-VS", "06-Kombos", "06-Optionen", "07-Kampf", "10-Kampf", "12-Ergebnis", "25-Items", "25-Versus-Fahrt", "25-Versus-Wechsel"):
     with Image.open(out / f"Pruefung/{name}.png") as shot:
         if shot.size != (width, args.height):
             sys.exit(f"{name} {shot.size}")

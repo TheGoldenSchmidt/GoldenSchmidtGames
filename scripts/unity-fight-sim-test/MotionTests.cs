@@ -20,6 +20,12 @@ static class MotionTests
         fighter.weapon = "sword";
         Check(FightSim.ChargedMove(fighter, 0, 1) == "rempler" && FightSim.ChargedMove(fighter, 2, 0) == "rakete"
             && FightSim.ChargedMove(fighter, 3, 1) == "stampfer", "Richtung mit Waffe");
+        foreach (var (faction, acts) in FightSim.Acts)
+        {
+            var own = new Brawler { ground = 0, weapon = "", faction = faction };
+            Check(FightSim.ChargedMove(own, 0, 0) == acts["tap"] && FightSim.ChargedMove(own, 0, .5) == acts["half"] && FightSim.ChargedMove(own, 0, 1) == acts["full"]
+                && FightSim.ChargedMove(own, 1, 0) == acts["side"] && FightSim.ChargedMove(own, 2, 0) == acts["rise"] && FightSim.ChargedMove(own, 3, 0) == acts["fall"], faction + ": eigene Spezials");
+        }
         fighter.ground = -1; fighter.upUsed = fighter.sideUsed = true;
         Check(FightSim.ChargedMove(fighter, 0, 1) == "" && FightSim.ChargedMove(fighter, 2, 1) == "", "Luftrettung verbraucht");
 
@@ -52,7 +58,9 @@ static class MotionTests
             var def = FightSim.Moves[act];
             if (def.hits != null)
             {
-                var h = def.hits.Single();
+                // A chain or wave opens its circles one after the other: the pose belongs to the first.
+                var h = def.hits[0];
+                Check(def.hits.All(box => box.from >= h.from), act + " Reihenfolge der Kreise");
                 Check(h.from <= m.ContactMs && m.ContactMs <= h.to, act + " Trefferfenster");
                 Check(def.chain == null || m.ContactMs <= def.chainFrom, act + " frühester Wechsel");
                 hits++;
@@ -78,7 +86,7 @@ static class MotionTests
                 chains++;
             }
         }
-        foreach (var (act, shot) in new[] { ("throw", "thrown"), ("throw", "bomb"), ("shoot", "bullet"), ("spell", "fireball") })
+        foreach (var (act, shot) in new[] { ("throw", "thrown"), ("throw", "bomb"), ("shoot", "bullet"), ("spell", "fireball"), ("fBall", "glut"), ("fWalze", "walze") })
             Check(all[act].ContactMs == FightSim.Shots[shot].at, act + " Abwurf");
         var punch = all["superPunch"];
         Check(punch.Follows("charge", 100) && !punch.Follows("block", 100) && punch.Phase(0, false) == 0 &&
@@ -88,6 +96,6 @@ static class MotionTests
         Check(all["jabRun"].State == clips["jabRun"].State && all["jabRun"].Peak == clips["jabRun"].peak, "Laufschlag");
         Check(all["stampfer"].Phase(2000, false) == all["stampfer"].Peak && all["stampfLand"].ContactMs == 0, "Stampfer");
         Check(clips["knockdown"].ground > 0 && clips["knockdown"].ground < clips["knockdown"].linkOut, "Bodenkontakt");
-        Console.WriteLine($"ok  {all.Count + special.Length} Züge, {hits} Nahkampfkontakte, vier Geschosse und {chains} Übergänge");
+        Console.WriteLine($"ok  {all.Count + special.Length} Züge, {hits} Nahkampfkontakte, sechs Geschosse und {chains} Übergänge");
     }
 }

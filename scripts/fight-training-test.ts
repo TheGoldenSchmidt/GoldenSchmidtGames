@@ -300,7 +300,7 @@ const gkNear = (mode: TrainingMode) => { const run = session("goldenkombat", mod
 
   // Every move a press can start has a name; the rest happens to a fighter.
   // An ulti runs on its own once its first blow has landed; the display names it from that blow on.
-  const passive = { gk: ["gKonter", "gUlti", "sUlti", "fUlti", "land", "getup", "fatality"], sk: ["landLag", "getup", "stampfLand", "broken"] };
+  const passive = { gk: ["gKonter", "gUlti", "sUlti", "fUlti", "land", "getup", "fatality"], sk: ["landLag", "getup", "stampfLand", "sSturzLand", "fSturzLand", "broken"] };
   assert.deepEqual(Object.keys(KOMBAT_MOVES).filter(act => !KOMBAT_MOVE_NAMES[act as keyof typeof KOMBAT_MOVES]).sort(), passive.gk.sort(), "Golden Kombat: Züge ohne Namen");
   assert.deepEqual(Object.keys(MOVES).filter(act => !FIGHT_MOVE_NAMES[act as keyof typeof MOVES]).sort(), passive.sk.sort(), "Super Schulterkampf: Züge ohne Namen");
   checks += 2;

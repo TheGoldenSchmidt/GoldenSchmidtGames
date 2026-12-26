@@ -409,10 +409,16 @@ namespace GSG.Kombat
                 v.superStep = -1; v.blend.Cancel();
                 if (b.act == "fatality") v.figure.Shot(b.Faction == "garde" ? "k_aimUp" : "k_spellShoot", 4f, 0.1f, 0.8f);
                 else v.figure.EndShot();
-                if (KombatSim.MoveOf(b.act)?.hits != null || b.act.EndsWith("Throw")) Sfx.Play("shove", OnTV || index == me ? 0.45f : 0.25f, Random.Range(1.15f, 1.45f));
+                if (b.act.EndsWith("Throw")) Sfx.Play("shove", OnTV || index == me ? 1f : 0.6f);
+                else if (KombatSim.MoveOf(b.act)?.hits is { } blows)
+                {
+                    float loud = OnTV || index == me ? 1f : 0.6f;
+                    Sfx.Play(blows.Any(h => h.launch != null) ? "heave" : "swing", loud);
+                    if (b.Faction == "flammen") Sfx.Play("fire", 0.25f * loud, 1.3f);
+                }
                 if (KombatSim.IsStep(b.act))
                 {
-                    Sfx.Play("shove", OnTV || index == me ? 0.4f : 0.22f, Random.Range(1.6f, 1.8f));
+                    Sfx.Play("dive", OnTV || index == me ? 0.8f : 0.45f, 1.1f);
                 }
                 if (b.act == "land") { v.figure.Squash(); Fx.Dust(W(b.x, 0.05), Palette.StoneShadow, 6); }
             }

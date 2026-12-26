@@ -1,8 +1,8 @@
-import { RACE_ROW, type RaceGame } from "../shared/race";
+import { RACE_ROW, type RaceGame, type Versus } from "../shared/race";
 import { unityFigure } from "./unityGames";
 
 /** Nachrichten des Renn-Builds an die App (`Racing/RaceGame.Online.cs`). */
-export interface RaceFrameMessage { type: string; kind?: string; clock?: number; rows?: number[]; events?: number[]; seat?: number; time?: number; text?: string }
+export interface RaceFrameMessage { type: string; kind?: string; clock?: number; rows?: number[]; events?: number[]; seat?: number; time?: number; fuel?: number; text?: string }
 
 const short = (value: number) => Math.round(value * 1000) / 1000;
 
@@ -15,10 +15,16 @@ export function raceSetup(game: RaceGame, viewer: string, reduced: boolean) {
   return {
     type: "setup", game: game.kind === "kart" ? "kart" : "trickytracks", viewer, reduced, sound: true, startIn: 0,
     track: stop.track, number: stop.number, seed: (game.seed + game.race * 7919) % 1_000_000, pilot: game.pilot === viewer, times: game.times.map(time => time ?? 0),
-    resume: rows.length && (game.startIn ?? 0) < 0 ? JSON.stringify({ rows }) : "",
-    players: game.seats.map((seat, slot) => ({ id: seat.id, slot, name: seat.name, figure: unityFigure(seat.characterId), bot: !!seat.bot }))
+    // Im Versus beginnt nach einem Neuladen die laufende Runde neu, der Tank steht im Raum.
+    versus: !!game.versus, resume: !game.versus && rows.length && (game.startIn ?? 0) < 0 ? JSON.stringify({ rows }) : "",
+    players: game.seats.map((seat, slot) => ({ id: seat.id, slot, name: seat.name, figure: unityFigure(seat.characterId, slot), bot: !!seat.bot }))
   };
 }
+
+/** Versus: Wer fährt, mit Tank und Bestzeit aller Plätze (`RaceTurn` in `Racing/TrickyGame.Duel.cs`). */
+export const raceTurn = (duel: Versus, times: RaceGame["times"], waited: number) => ({
+  type: "race-turn", lap: duel.lap, tank: duel.tank, startIn: Math.round((duel.turnIn ?? 0) - waited), turn: duel.turn, rank: duel.rank, fuel: duel.fuel, times: times.map(time => time ?? 0)
+});
 
 /** 1:20,35 */
 export function raceTime(seconds: number) {

@@ -69,9 +69,9 @@ namespace GSG.Kombat
                 Fire(blaze, PuffLook.Sun);
                 Flash(0f, At(.2f), GoldInk, 1.6f, .25f); Flash(StatueStill, At(1.1f), GoldLight, 1.9f, .3f); Sparks(StatueStill, At(1f), 40, 1.6f, .5f, .6f, .02f);
                 Flash(StatueBurst, At(1f), GoldLight, 3.4f, .3f); Flash(StatueBurst, At(1f), GoldInk, 2.4f, .45f); Shock(StatueBurst, 2f, GoldLight, .5f); Sparks(StatueBurst, At(1f), 60, 3.6f, 1f, .55f, .022f);
-                Cue(0f, () => Sfx.Play("chime", .7f, .6f)); Cue(StatueRise, () => Sfx.Play("whoosh", .6f, .6f)); Cue(StatueStill, () => Sfx.Play("chime", .9f, .8f));
+                Cue(0f, () => Sfx.Play("gold", .7f, .6f)); Cue(StatueRise, () => Sfx.Play("whoosh", .6f, .6f)); Cue(StatueStill, () => Sfx.Play("gold", .9f, .8f));
                 Cue(StatueFull, () => Sfx.Play("crack", .6f, 1.1f)); Cue(StatueFull + .4f, () => Sfx.Play("crack", .8f, .9f));
-                Cue(StatueBurst, () => { Sfx.Play("break", 1f, .9f); Sfx.Play("chime", 1f, 1.4f); g.Shake(.6f); });
+                Cue(StatueBurst, () => { Sfx.Play("break", 1f, .9f); Sfx.Play("gold", 1f, 1.4f); g.Shake(.6f); });
             }
 
             static float Height(float t) => .04f + 1.98f * Over(t, StatueRise, StatueFull);
@@ -164,7 +164,7 @@ namespace GSG.Kombat
                 Fire(breath, PuffLook.Shade.Pushed(-.2f)); Fire(bite, PuffLook.Night);
                 Flash(0f, floor, Violet, 1.6f, .25f); Shock(0f, 1.5f, Violet, .5f); Flash(MawShut + .08f, floor + Vector3.up * .3f, Violet, 3f, .28f); Shock(MawShut + .1f, 1.9f, Violet, .45f); Sparks(MawShut + .08f, floor, 60, 1.6f, 3.4f, .8f, .02f);
                 Cue(0f, () => { Sfx.Play("rumble", .8f, .6f); Sfx.Play("whoosh", .8f, .45f); g.Shake(.2f); }); Cue(MawReach, () => Sfx.Play("whoosh", .7f, .7f)); Cue(MawSink, () => { Sfx.Play("rumble", .7f, .8f); Sfx.Play("crack", .5f, .8f); });
-                Cue(MawShut + .06f, () => { Sfx.Play("break", .9f, .6f); Sfx.Play("thud", 1f, .7f); Sfx.Play("whoosh", .9f, .5f); g.Shake(.8f); });
+                Cue(MawShut + .06f, () => { Sfx.Play("smash", 1f, .8f); Sfx.Play("gore", 1f, .8f); Sfx.Play("ink", .8f, .6f); g.Shake(.8f); });
             }
 
             public override void Suffer(float t) => Loser.sink = Over(t, MawSink, MawGone) * MawDeep;

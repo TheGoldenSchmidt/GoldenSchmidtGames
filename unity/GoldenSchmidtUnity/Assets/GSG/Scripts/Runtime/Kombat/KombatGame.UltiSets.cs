@@ -87,9 +87,9 @@ namespace GSG.Kombat
                 }
                 Flash(End, V(-.1f, .8f, Gap), pale, 4.4f, .22f); Sparks(End, top, 130, 5f, 3.4f, 1.1f, .018f); Shock(End, 3.4f, pale, .5f); Shock(End + .08f, 2.4f, Color.white, .4f);
                 Spray(0f, V(0f, 1.4f, Gap - .1f), 8, V(0f, .5f, .8f), 1.6f); Spray(.86f, V(0f, Top + .1f, Gap), 10, V(0f, .6f, 0f), 1.7f); Spray(1.5f, top, 24, V(0f, .9f, .1f), 2.6f); Spray(2.06f, top, 34, V(0f, 1f, .1f), 3f, .9f, .024f); Spray(End, top, 54, V(0f, 1.1f, .3f), 4.2f, 1f, .028f);
-                Cue(.02f, () => g.Shake(.35f)); Cue(.44f, () => { Sfx.Play("rumble", .9f, .8f); Sfx.Play("break", .8f, .6f); g.Shake(.5f); }); Cue(.86f, () => { Sfx.Play("thud", 1f, .6f); Sfx.Play("crack", .7f, .7f); g.Shake(.5f); }); Cue(1.05f, () => Sfx.Play("chime", .7f, .7f));
-                for (int i = 0; i < 2; i++) { int n = i; Cue(Blows[i], () => { Sfx.Play("break", 1f, .8f - .1f * n); Sfx.Play("thud", 1f, .6f); Sfx.Play("crack", .9f, .6f); g.Shake(.8f); }); }
-                Cue(2.5f, () => Sfx.Play("whoosh", .9f, .5f)); Cue(End, () => { Sfx.Play("rumble", 1f, .5f); Sfx.Play("break", 1f, .5f); Sfx.Play("sting", .8f, .5f); g.Shake(1.2f); });
+                Cue(.02f, () => g.Shake(.35f)); Cue(.44f, () => { Sfx.Play("rumble", .9f, .8f); Sfx.Play("break", .8f, .7f); g.Shake(.5f); }); Cue(.86f, () => { Sfx.Play("smash", .9f, .85f); g.Shake(.5f); }); Cue(1.05f, () => Sfx.Play("gold", .9f, .7f));
+                for (int i = 0; i < 2; i++) { int n = i; Cue(Blows[i], () => { Sfx.Play("anvil", 1f, 1f - .1f * n); Sfx.Play("smash", .9f, .8f); g.Shake(.8f); }); }
+                Cue(2.5f, () => Sfx.Play("heave", 1f, .55f)); Cue(End, () => { Sfx.Play("ko", 1f, .9f); Sfx.Play("anvil", 1f, .75f); Sfx.Play("gold", .8f, .6f); g.Shake(1.2f); });
             }
             /// <summary>Light of the sun; the grading of the arena would turn it to lemon.</summary>
             static Color Lit(string hex) => Palette.Hex(hex).linear * new Color(1.6f, .84f, .42f);
@@ -189,10 +189,10 @@ namespace GSG.Kombat
                 night.AddRange(Puffs.Burst(End, heart, 70, 5.6f, .24f, .45f, .8f, 531, V(0f, .2f, 1f))); Fire(night, PuffLook.Night);
                 Flash(Lift, heart, Lilac, 2.4f, .18f); Shock(Lift, 1.6f, Pale); Flash(End, heart, Pale, 3.4f, .2f); Shock(End, 3f, Pale, .45f); Sparks(End, heart, 60, 4.4f, 1.6f, .7f, .016f);
                 Spray(Lift, V(0f, 1.2f, Gap), 34, Vector3.up, 2.8f, .8f, .024f); Spray(2.35f, V(0f, 1.35f, Gap), 16, V(0f, -.2f, 0f), .5f, .6f); Spray(2.7f, V(0f, 1.35f, Gap), 16, V(0f, -.2f, 0f), .5f, .6f); Spray(End, middle, 60, V(0f, .5f, 1.1f), 4.4f, .8f, .028f);
-                Cue(.02f, () => g.Shake(.3f)); Cue(.2f, () => Sfx.Play("whoosh", .9f, .5f));
-                foreach (var c in Cuts) Cue(c.t, () => { Sfx.Play("whoosh", .8f, 1.6f); Sfx.Play("hit", .9f, 1.2f); g.Shake(.3f); });
-                Cue(Lift, () => { Sfx.Play("crack", 1f, .8f); Sfx.Play("break", .8f, .7f); Sfx.Play("splash", .7f, .7f); g.Shake(.7f); }); Cue(2.55f, () => Sfx.Play("whoosh", 1f, .45f));
-                Cue(End, () => { Sfx.Play("break", 1f, .6f); Sfx.Play("splash", 1f, .6f); Sfx.Play("rumble", 1f, .7f); g.Shake(1.1f); });
+                Cue(.02f, () => g.Shake(.3f)); Cue(.2f, () => Sfx.Play("vanish", 1f, .7f));
+                foreach (var c in Cuts) Cue(c.t, () => { Sfx.Play("blade", .8f); Sfx.Play("cut"); g.Shake(.3f); });
+                Cue(Lift, () => { Sfx.Play("smash", 1f, .9f); Sfx.Play("ink", .9f, .8f); Sfx.Play("gore", .7f); g.Shake(.7f); }); Cue(2.55f, () => Sfx.Play("heave", 1f, .5f));
+                Cue(End, () => { Sfx.Play("ko"); Sfx.Play("cut", 1f, .75f); Sfx.Play("gore", 1f, .8f); g.Shake(1.1f); });
             }
 
             /// <summary>A curved blade: dark steel with a glowing edge, tips along y.</summary>
@@ -314,9 +314,9 @@ namespace GSG.Kombat
                 Flash(End, V(-.1f, .9f, Gap), pale, 4.4f, .22f); Fire(All(Puffs.Column(End - .06f, foot, 170, 11f, .5f, 641, .4f), Puffs.Ring(End, foot, 70, 5f, .3f, .65f, 642, .4f, .6f), Puffs.Burst(End, V(0f, .7f, Gap), 60, 5f, .32f, .6f, 1f, 643, default, .06f, .5f)), flame);
                 Sparks(End, foot, 160, 3.6f, 7.5f, 1.4f, .022f); Shock(End, 3.4f, pale, .5f); Fire(Puffs.Burst(End + .45f, V(0f, 1.4f, Gap), 30, 1.7f, .5f, 1.1f, 1f, 645, default, .3f, 1.2f, .95f, 2f), PuffLook.Smoke.Pushed(-.6f));
                 Spray(Clap, heart, 16, V(-.3f, .6f, 0f), 2f, .9f); Spray(Squeeze, V(-.05f, 1.45f, Gap), 46, V(-.25f, 1.2f, 0f), 2.8f, .7f, .024f); Spray(Slam, V(0f, .5f, Gap), 24, up, 2.8f);
-                Cue(.02f, () => g.Shake(.3f)); Cue(.44f, () => { Sfx.Play("rumble", 1f, .6f); Sfx.Play("crack", .9f, .5f); g.Shake(.6f); }); Cue(Clap, () => { Sfx.Play("thud", 1f, .5f); Sfx.Play("break", .8f, .6f); g.Shake(.7f); });
-                Cue(Squeeze, () => { Sfx.Play("crack", 1f, .6f); Sfx.Play("splash", .9f, .7f); g.Shake(.6f); }); Cue(Slam, () => { Sfx.Play("rumble", 1f, .5f); Sfx.Play("thud", 1f, .5f); Sfx.Play("splash", .8f, .5f); g.Shake(1f); });
-                Cue(2.4f, () => Sfx.Play("whoosh", .8f, .4f)); Cue(End, () => { Sfx.Play("rumble", 1f, .45f); Sfx.Play("break", 1f, .5f); Sfx.Play("whoosh", 1f, .5f); g.Shake(1.2f); });
+                Cue(.02f, () => g.Shake(.3f)); Cue(.44f, () => { Sfx.Play("rumble", 1f, .7f); Sfx.Play("break", .9f, .7f); Sfx.Play("fire", .7f, .8f); g.Shake(.6f); }); Cue(Clap, () => { Sfx.Play("smash", 1f, .8f); Sfx.Play("fire", .8f); g.Shake(.7f); });
+                Cue(Squeeze, () => { Sfx.Play("crack", 1f, .7f); Sfx.Play("gore", 1f, .85f); g.Shake(.6f); }); Cue(Slam, () => { Sfx.Play("burst"); Sfx.Play("smash", 1f, .75f); Sfx.Play("gore", .7f, .7f); g.Shake(1f); });
+                Cue(2.4f, () => Sfx.Play("fire", 1f, .6f)); Cue(End, () => { Sfx.Play("ko", 1f, .85f); Sfx.Play("burst", 1f, .8f); Sfx.Play("fire", 1f, .7f); g.Shake(1.2f); });
             }
 
             static float Open(float t) => Course(new[] { .22f, 0f, .55f, .55f, Clap, .62f, Slam - .02f, .62f, Slam + .05f, .92f, End - .1f, .95f, End, 1.15f, 4.1f, 1.05f, 4.7f, 0f }, t);

@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Racing/Core/*.cs" />
+    <Compile Include="../../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Common/SoundBank.cs" />
   </ItemGroup>
 </Project>
