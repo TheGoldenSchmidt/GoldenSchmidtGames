@@ -1,4 +1,4 @@
-import { lazy, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode, type RefObject } from "react";
 
 /** Shown instead of a view whose files did not arrive (connection lost, or the server already delivers a newer version). */
 function ViewMissing() {
@@ -8,20 +8,33 @@ function ViewMissing() {
   </section>;
 }
 
+/** Rendered after a view: `open` holds as long as that view is on screen. */
+function Opened({ open }: { open: RefObject<boolean> }) {
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, [open]);
+  return null;
+}
+
 /**
  * A view in a file of its own, so that the start does not wait for it. `preload` fetches it ahead of time; the view
- * then opens at once. Needs a <Suspense> around it.
+ * then opens at once, otherwise `waiting` stands in. `open.current` says whether the view itself is on screen.
+ * Not React.lazy: <Suspense> keeps its stand-in for 300 ms even if the file arrives at once.
  */
-export function lazyView<P extends object>(load: () => Promise<ComponentType<P>>) {
+export function lazyView<P extends object>(load: () => Promise<ComponentType<P>>, waiting: ReactNode | ((props: P) => ReactNode) = null) {
   let ready: ComponentType<P> | undefined, request: Promise<ComponentType<P>> | undefined;
+  const open: RefObject<boolean> = { current: false };
   const preload = () => request ??= load().then(view => ready = view, error => { request = undefined; throw error; });
-  const Late = lazy(() => preload().then(view => ({ default: view }), () => ({ default: ViewMissing as ComponentType<P> })));
   function View(props: P) {
-    // Chosen once per opening: switching from the late to the ready view would rebuild a running game.
-    const [Chosen] = useState<ComponentType<P>>(() => ready ?? (Late as unknown as ComponentType<P>));
-    return <Chosen {...props} />;
+    // Chosen once per opening, so that a file arriving later does not rebuild a running game.
+    const [Chosen, setChosen] = useState<ComponentType<P> | undefined>(() => ready);
+    useEffect(() => {
+      if (Chosen) return;
+      let here = true;
+      preload().then(view => { if (here) setChosen(() => view); }, () => { if (here) setChosen(() => ViewMissing as ComponentType<P>); });
+      return () => { here = false; };
+    }, [Chosen]);
+    return Chosen ? <><Chosen {...props} /><Opened open={open} /></> : <>{typeof waiting === "function" ? waiting(props) : waiting}</>;
   }
-  return Object.assign(View, { preload: () => { void preload().catch(() => {}); } });
+  return Object.assign(View, { open, preload: () => { void preload().catch(() => {}); } });
 }
 
 /** Runs `task` once the phone has nothing more urgent to do; returns the cancellation. */

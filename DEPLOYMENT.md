@@ -22,7 +22,7 @@ Rücknahme: voriges Deployment im Render-Dashboard wiederherstellen oder einen `
 
 ## Handy-Hosting
 
-1. Die aktuelle PWA auf **jedem Gerät** über HTTPS vollständig laden, möglichst installieren. Spielmodule, Worker und QR-Leser werden offline gespeichert.
+1. Die aktuelle PWA auf **jedem Gerät** über HTTPS vollständig laden, möglichst installieren. Spielmodule, Worker und QR-Leser werden offline gespeichert: beim ersten Besuch erst, wenn die Startseite fertig ist, rund 9 MB im Hintergrund. Die App solange offen lassen.
 2. Host: **Dieses Handy → Gerät verbinden**. Gast: **Raum beitreten → QR vom Handy-Host**. Gast scannt Einladung, Host scannt Antwort; mehrteilige Codes vollständig übertragen. Textcodes ersetzen die Kamera.
 3. Host-Handy in der App lassen; die App hält den Bildschirm in Lobby und Spiel wach (Wake Lock, falls der Browser es erlaubt). Im Hintergrund pausiert die Simulation. Nach vollständigem Neustart stellt dasselbe Gerät den Tisch wieder her; Gäste koppeln sich bei verlorener Verbindung erneut.
 

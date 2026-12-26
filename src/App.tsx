@@ -1,6 +1,6 @@
 import { GAMES, getGame, isMinigameMode, isPartyMode, RACE_KINDS } from "../shared/games";
 import type { PlayableMiniId } from "../shared/minigameCatalog";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameId, GuestProfile, RoomState } from "../shared/types";
 import { displayName, loadGuestProfile, loadProfile, saveProfile } from "./lib/profile";
 import { accountProfile, accountRequest } from "./lib/account";
@@ -24,40 +24,39 @@ import { rememberLastGame } from "./lib/lastGame";
 import { useWakeLock } from "./lib/wakeLock";
 import { LeaveGameDialog } from "./components/LeaveGameDialog";
 
+/** Stands in while a menu loads; the island behind it stays. */
+const menuLoading=<main className="page iw-menu"><IslandWorld /><p className="iw-note" role="status">Wird geladen …</p></main>;
+const gameLoading=(id:GameId)=><p className="iw-note" role="status">{getGame(id).name} wird geladen …</p>;
 // Everything behind the start screen loads on its own; `preload` (below) fetches it before it is needed.
-const LocalSetupScreen=lazyView(()=>import("./screens/LocalSetupScreen").then(m=>m.LocalSetupScreen));
+const LocalSetupScreen=lazyView(()=>import("./screens/LocalSetupScreen").then(m=>m.LocalSetupScreen),menuLoading);
 const AccountDialog=lazyView(()=>import("./components/AccountDialog").then(m=>m.AccountDialog));
-const OnlineEntryScreen=lazyView(()=>import("./screens/OnlineEntryScreen").then(m=>m.OnlineEntryScreen));
-const RoomEntryForm=lazyView(()=>import("./screens/OnlineEntryScreen").then(m=>m.RoomEntryForm));
-const RoomScreen=lazyView(()=>import("./screens/RoomScreen").then(m=>m.RoomScreen));
-const RichsUniverseScreen=lazyView(()=>import("./richs-universe/RichsUniverseScreen").then(m=>m.RichsUniverseScreen));
-const QwixxGameScreen=lazyView(()=>import("./screens/QwixxGameScreen").then(m=>m.QwixxGameScreen));
-const DurakGameScreen=lazyView(()=>import("./screens/DurakGameScreen").then(m=>m.DurakGameScreen));
-const KribbelnGameScreen=lazyView(()=>import("./screens/KribbelnGameScreen").then(m=>m.KribbelnGameScreen));
-const PartyGameScreen=lazyView(()=>import("./screens/PartyGameScreen").then(m=>m.PartyGameScreen));
+const OnlineEntryScreen=lazyView(()=>import("./screens/OnlineEntryScreen").then(m=>m.OnlineEntryScreen),menuLoading);
+const RoomEntryForm=lazyView(()=>import("./screens/OnlineEntryScreen").then(m=>m.RoomEntryForm),menuLoading);
+const RoomScreen=lazyView(()=>import("./screens/RoomScreen").then(m=>m.RoomScreen),menuLoading);
+const RichsUniverseScreen=lazyView(()=>import("./richs-universe/RichsUniverseScreen").then(m=>m.RichsUniverseScreen),menuLoading);
+const QwixxGameScreen=lazyView(()=>import("./screens/QwixxGameScreen").then(m=>m.QwixxGameScreen),gameLoading("qwixx"));
+const DurakGameScreen=lazyView(()=>import("./screens/DurakGameScreen").then(m=>m.DurakGameScreen),gameLoading("durak"));
+const KribbelnGameScreen=lazyView(()=>import("./screens/KribbelnGameScreen").then(m=>m.KribbelnGameScreen),gameLoading("kribbeln"));
+const PartyGameScreen=lazyView(()=>import("./screens/PartyGameScreen").then(m=>m.PartyGameScreen),({initialRoom})=>gameLoading(initialRoom.config.gameId));
 const MENU_VIEWS=[LocalSetupScreen,OnlineEntryScreen,RoomEntryForm,AccountDialog,RoomScreen,RichsUniverseScreen],GAME_VIEWS=[QwixxGameScreen,DurakGameScreen,KribbelnGameScreen,PartyGameScreen];
 const PracticeWorldScreen=lazy(()=>import("./screens/PracticeWorldScreen").then(m=>({default:m.PracticeWorldScreen})));
 const FightTrainingScreen=lazy(()=>import("./screens/FightTrainingScreen").then(m=>({default:m.FightTrainingScreen})));
 const UnityGameScreen=lazy(()=>import("./screens/UnityGameScreen").then(m=>({default:m.UnityGameScreen})));
 const FigureGalleryScreen=lazy(()=>import("./screens/FigureGalleryScreen").then(m=>({default:m.FigureGalleryScreen})));
 // Das Reihen Spiel uses the Burgfeld and styles of its Rich’s Universe experiment; both load only with the game.
-const ReihenSpielGameScreen=lazy(()=>Promise.all([import("./screens/ReihenSpielGameScreen"),
-  import("./richs-universe/experiments/das-reihen-spiel/dasReihenSpiel.css"),import("./styles/reihenSpielOnline.css")]).then(([m])=>({default:m.ReihenSpielGameScreen})));
+const ReihenSpielGameScreen=lazyView(()=>Promise.all([import("./screens/ReihenSpielGameScreen"),
+  import("./richs-universe/experiments/das-reihen-spiel/dasReihenSpiel.css"),import("./styles/reihenSpielOnline.css")]).then(([m])=>m.ReihenSpielGameScreen),gameLoading("reihen-spiel"));
 // Die Fünf Wege likewise keeps the look of its experiment (Feldkarte, feldkarte.css).
-const FuenfWegeGameScreen=lazy(()=>Promise.all([import("./screens/FuenfWegeGameScreen"),
-  import("./richs-universe/experiments/die-fuenf-wege/feldkarte.css"),import("./styles/fuenfWegeOnline.css")]).then(([m])=>({default:m.FuenfWegeGameScreen})));
-const RaceGameScreen=lazy(()=>Promise.all([import("./screens/RaceGameScreen"),import("./styles/unityGame.css"),import("./styles/race.css")]).then(([m])=>({default:m.RaceGameScreen})));
-const QuizGameScreen=lazy(()=>Promise.all([import("./screens/QuizGameScreen"),import("./styles/quiz.css")]).then(([m])=>({default:m.QuizGameScreen})));
+const FuenfWegeGameScreen=lazyView(()=>Promise.all([import("./screens/FuenfWegeGameScreen"),
+  import("./richs-universe/experiments/die-fuenf-wege/feldkarte.css"),import("./styles/fuenfWegeOnline.css")]).then(([m])=>m.FuenfWegeGameScreen),gameLoading("fuenf-wege"));
+const RaceGameScreen=lazyView(()=>Promise.all([import("./screens/RaceGameScreen"),import("./styles/unityGame.css"),import("./styles/race.css")]).then(([m])=>m.RaceGameScreen),({initialRoom})=>gameLoading(initialRoom.config.gameId));
+const QuizGameScreen=lazyView(()=>Promise.all([import("./screens/QuizGameScreen"),import("./styles/quiz.css")]).then(([m])=>m.QuizGameScreen),gameLoading("quiz"));
+/** Views that take over the room's messages once they are on screen; until then the app does. */
+const ROOM_VIEWS=[RoomScreen,QwixxGameScreen,DurakGameScreen,KribbelnGameScreen,ReihenSpielGameScreen,FuenfWegeGameScreen,QuizGameScreen,RaceGameScreen,PartyGameScreen];
+const viewListens=()=>ROOM_VIEWS.some(view=>view.open.current);
 
 type View = "practice-world" | "fight-training" | "unity" | "figure-gallery" | "home" | "local-setup" | "online-entry" | "host" | "join" | "test" | "room" | "game-local" | "game-online" | "richs-universe";
 
-/** Stands in while a menu loads; the island behind it stays. */
-const MenuLoading=()=><main className="page iw-menu"><IslandWorld /><p className="iw-note" role="status">Wird geladen …</p></main>;
-/** Placed after a view: `flag` is set as long as that view is on screen and listens to the socket itself. */
-function Listening({flag}:{flag:RefObject<boolean>}) {
-  useEffect(()=>{flag.current=true;return()=>{flag.current=false;};},[flag]);
-  return null;
-}
 
 export default function App() {
   const [profile, setProfile] = useState<GuestProfile>(() => loadProfile());
@@ -84,7 +83,6 @@ export default function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const [room, setRoom] = useState<RoomState>();
   const roomReceivedAt = useMemo(() => Date.now(), [room]);
-  const viewListens = useRef(false);
   const [localNames, setLocalNames] = useState<string[]>([]);
   const [localCharacters,setLocalCharacters]=useState<CharacterId[]>([]);
   const [localGameId, setLocalGameId] = useState<GameId>("qwixx");
@@ -210,9 +208,9 @@ export default function App() {
       // Another player returned to the lobby: follow them.
       if(view==="game-online"&&next.phase==="lobby"){setRoom(next);setView("room");}
       // Neither the waiting screen nor a view that is still loading listens itself.
-      else if(!viewListens.current||next.sittingOut?.includes(profile.id)&&view==="game-online")setRoom(next);
+      else if(!viewListens()||next.sittingOut?.includes(profile.id)&&view==="game-online")setRoom(next);
     };
-    const start=(next:RoomState)=>{if(view==="room"&&!viewListens.current&&next.code===room?.code)openOnlineGame(next);};
+    const start=(next:RoomState)=>{if(view==="room"&&!viewListens()&&next.code===room?.code)openOnlineGame(next);};
     socket.on("room:updated",follow);socket.on("game:started",start);
     return()=>{socket.off("room:updated",follow);socket.off("game:started",start);};
   },[view,room?.code,profile.id,openOnlineGame]);
@@ -438,7 +436,7 @@ export default function App() {
       {view === "figure-gallery" && canDevelop(account?.role) && <Suspense fallback={<p className="iw-note" role="status">Figurengalerie wird geladen …</p>}><FigureGalleryScreen onBack={()=>setView("home")}/></Suspense>}
       {view === "unity" && (isReleasedUnityGame(unityGame) || canDevelop(account?.role)) && <Suspense fallback={<p role="status">Spiel wird geladen …</p>}><UnityGameScreen game={unityGame} characterId={profile.characterId} developer={canDevelop(account?.role)} onExit={()=>setView("local-setup")}/></Suspense>}
       {view === "local-setup" && (
-        <Suspense fallback={<MenuLoading/>}><LocalSetupScreen
+        <LocalSetupScreen
           section={localSection}
           onSection={setLocalSection}
           onPractice={canDevelop(account?.role) ? openPractice : undefined}
@@ -457,16 +455,16 @@ export default function App() {
             setPlayIntro(true);
             setView("game-local");
           }}
-        /></Suspense>
+        />
       )}
       {view === "richs-universe" && (
-        <Suspense fallback={<MenuLoading/>}><RichsUniverseScreen profile={profile} onBack={() => setView("home")} /></Suspense>
+        <RichsUniverseScreen profile={profile} onBack={() => setView("home")} />
       )}
       {view === "online-entry" && (
-        <Suspense fallback={<MenuLoading/>}><OnlineEntryScreen onBack={() => setView("home")} onSelect={setView} /></Suspense>
+        <OnlineEntryScreen onBack={() => setView("home")} onSelect={setView} />
       )}
       {(view === "host" || view === "join" || view === "test") && (
-        <Suspense fallback={<MenuLoading/>}><RoomEntryForm key={view} mode={view} testGameId={testGameId} testMiniId={testMiniId}
+        <RoomEntryForm key={view} mode={view} testGameId={testGameId} testMiniId={testMiniId}
           developer={canDevelop(account?.role)} invite={invite} ownRoom={otherSession?.code}
           profile={profile}
           onBack={closeEntry}
@@ -481,30 +479,30 @@ export default function App() {
             setPlayIntro(false);
             setView(nextRoom.phase==="playing"?"game-online":"room");
           }}
-        /></Suspense>
+        />
       )}
       {view === "room" && room && (
-        <Suspense fallback={<MenuLoading/>}><RoomScreen
+        <RoomScreen
           profile={profile}
           initialRoom={room}
           onBack={()=>leaveOnline()}
           onLeave={leaveLobby}
           onClose={closeParty}
           onGameStart={openOnlineGame}
-        /><Listening flag={viewListens}/></Suspense>
+        />
       )}
       {view === "game-local" && (
         <GameIntro gameId={localGameId} players={localNames.map((name, index) => ({ id: `local-${index}`, name, characterId:localCharacters[index] }))} enabled={playIntro}>
-          <Suspense fallback={<p className="iw-note" role="status">{getGame(localGameId).name} wird geladen …</p>}>{localGameId === "qwixx"
+          {localGameId === "qwixx"
             ? <QwixxGameScreen profile={profile} localNames={localNames} localCharacters={localCharacters} onExit={() => setView("home")} />
             : localGameId === "durak" ? <DurakGameScreen profile={profile} localNames={localNames} localCharacters={localCharacters} cheatMode={localDurakCheatMode} onExit={() => setView("home")} />
-            : localGameId === "kribbeln" && <KribbelnGameScreen profile={profile} localNames={localNames} localCharacters={localCharacters} onExit={() => setView("home")} />}</Suspense>
+            : localGameId === "kribbeln" && <KribbelnGameScreen profile={profile} localNames={localNames} localCharacters={localCharacters} onExit={() => setView("home")} />}
         </GameIntro>
       )}
       {view === "game-online" && room && sittingOut && <SittingOutScreen room={room} onBack={()=>leaveOnline()} onLobby={()=>backToLobby()} />}
       {view === "game-online" && room && !sittingOut && (
         <GameIntro gameId={room.config.gameId} players={room.players.filter(player => player.connected && !room.sittingOut?.includes(player.id))} enabled={playIntro&&!isMinigameMode(room.config.gameId)&&room.config.gameId!=="reihen-spiel"&&room.config.gameId!=="fuenf-wege"&&room.config.gameId!=="quiz"&&!RACE_KINDS[room.config.gameId]}>
-          <Suspense fallback={<p className="iw-note" role="status">{getGame(room.config.gameId).name} wird geladen …</p>}>{room.config.gameId === "qwixx"
+          {room.config.gameId === "qwixx"
             ? <QwixxGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
             : room.config.gameId === "durak" ? <DurakGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
             : room.config.gameId === "kribbeln" ? <KribbelnGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
@@ -512,14 +510,14 @@ export default function App() {
             : room.config.gameId === "fuenf-wege" ? <FuenfWegeGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} />
             : room.config.gameId === "quiz" ? <QuizGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} />
             : RACE_KINDS[room.config.gameId] ? <RaceGameScreen profile={profile} initialRoom={room} connected={!reconnecting} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} />
-            : isPartyMode(room.config.gameId) && <PartyGameScreen profile={profile} initialRoom={room} receivedAt={roomReceivedAt} onExit={()=>leaveOnline()} onLobby={room.partyTest ? undefined : ()=>backToLobby()} developer={canDevelop(account?.role)} unityBoard={unityBoard && Boolean(room.partyTest) && room.config.gameId === "roll-it-up" && canDevelop(account?.role)}/>}<Listening flag={viewListens}/></Suspense>
+            : isPartyMode(room.config.gameId) && <PartyGameScreen profile={profile} initialRoom={room} receivedAt={roomReceivedAt} onExit={()=>leaveOnline()} onLobby={room.partyTest ? undefined : ()=>backToLobby()} developer={canDevelop(account?.role)} unityBoard={unityBoard && Boolean(room.partyTest) && room.config.gameId === "roll-it-up" && canDevelop(account?.role)}/>}
         </GameIntro>
       )}
       {view==="game-online" && room && !room.partyTest && session?.nearby?.role==="host" && <HostInvite code={room.code}/>}
       {connection && session?.nearby && <div className="iw-menu connection-cover">{connection}</div>}
       {view==="game-online" && lobbyError && <p className="error-message lobby-return-error" role="alert">{lobbyError}</p>}
       {showProfile && (
-        <Suspense fallback={null}><AccountDialog account={account} profile={profile} onAccount={acceptAccount} onGuestSave={updateProfile} onClose={() => setShowProfile(false)} /></Suspense>
+        <AccountDialog account={account} profile={profile} onAccount={acceptAccount} onGuestSave={updateProfile} onClose={() => setShowProfile(false)} />
       )}
       {accountError && <p className="error-message account-sync-error" role="alert">{accountError}</p>}
       {leaveAsk && inGame && <LeaveGameDialog online={view === "game-online"} onStay={() => setLeaveAsk(false)} onLeave={leaveGame} />}
