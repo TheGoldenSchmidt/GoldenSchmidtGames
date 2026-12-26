@@ -78,7 +78,6 @@ Shader "GSG/Toon"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -104,6 +103,10 @@ Shader "GSG/Toon"
                 float3 patternPos : TEXCOORD3;
                 float fog : TEXCOORD4;
                 half3 vertexColor : TEXCOORD5;
+                // One cascade: the place in the shadow map is straight across a triangle, so the corners are enough.
+                #if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
+                float4 shadowCoord : TEXCOORD6;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -122,10 +125,14 @@ Shader "GSG/Toon"
                 float3 scale = float3(length(UNITY_MATRIX_M._m00_m10_m20), length(UNITY_MATRIX_M._m01_m11_m21), length(UNITY_MATRIX_M._m02_m12_m22));
                 o.patternPos = input.positionOS.xyz * scale;
                 o.fog = ComputeFogFactor(p.positionCS.z);
+                #if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
+                o.shadowCoord = TransformWorldToShadowCoord(p.positionWS);
+                #endif
                 return o;
             }
 
-            float PatternMask(float3 p)
+            // Positions need full precision, colours and directions do not: phones calculate half as cheaply.
+            half PatternMask(float3 p)
             {
                 float s = max(_PatternScale, 0.01);
                 if (_Pattern < 0.5) return 0;
@@ -143,25 +150,39 @@ Shader "GSG/Toon"
                 half3 albedo = tex.rgb * _BaseColor.rgb * i.vertexColor;
 
                 // Outfit mask: masked areas take the player colour, keeping the fabric's shading.
-                half shade = dot(albedo, half3(0.299, 0.587, 0.114));
-                half mask = SAMPLE_TEXTURE2D(_OutfitMap, sampler_OutfitMap, i.uv).r * _OutfitOn;
-                albedo = lerp(albedo, _OutfitColor.rgb * (0.55 + 0.9 * shade), mask);
+                if (_OutfitOn > 0)
+                {
+                    half shade = dot(albedo, half3(0.299, 0.587, 0.114));
+                    half mask = SAMPLE_TEXTURE2D(_OutfitMap, sampler_OutfitMap, i.uv).r * _OutfitOn;
+                    albedo = lerp(albedo, _OutfitColor.rgb * (0.55 + 0.9 * shade), mask);
+                }
 
-                albedo = lerp(albedo, _PatternColor.rgb, PatternMask(i.patternPos) * _PatternColor.a);
+                if (_Pattern > 0.5) albedo = lerp(albedo, _PatternColor.rgb, PatternMask(i.patternPos) * _PatternColor.a);
 
-                float3 n = normalize(i.normalWS);
+                half3 n = normalize(i.normalWS);
                 n = IS_FRONT_VFACE(face, n, -n);
+                #if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
+                Light light = GetMainLight(i.shadowCoord);
+                #else
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                float ndl = saturate(dot(n, light.direction));
-                float lit = ndl * light.shadowAttenuation;
-                float band = smoothstep(0.08, 0.13, lit) * 0.78 + smoothstep(0.62, 0.67, lit) * 0.22;
+                #endif
+                half ndl = saturate(dot(n, light.direction));
+                // One clear edge halfway between lit and shaded texels hides the steps of the small map;
+                // past the reach of the map (ShadowReach) everything is lit.
+                half shade = smoothstep(0.4, 0.6, light.shadowAttenuation);
+                #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
+                shade = lerp(shade, 1.0, GetMainLightShadowFade(i.positionWS));
+                #endif
+                half lit = ndl * shade;
+                half band = smoothstep(0.08, 0.13, lit) * 0.78 + smoothstep(0.62, 0.67, lit) * 0.22;
                 half3 lightCol = lerp(_ShadowTint.rgb, light.color.rgb, band);
                 half3 ambient = SampleSH(n) * 0.35;
                 half3 color = albedo * (lightCol + ambient);
 
-                float3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
-                float rim = pow(1.0 - saturate(dot(n, viewDir)), 4.0) * _RimPower * (0.35 + 0.65 * band);
-                color += _RimColor.rgb * rim;
+                half3 viewDir = normalize(GetWorldSpaceViewDir(i.positionWS));
+                half away = 1.0 - saturate(dot(n, viewDir));
+                away *= away;
+                color += _RimColor.rgb * (away * away * _RimPower * (0.35 + 0.65 * band));
 
                 // Comic border along the face edges of box meshes, constant width on screen.
                 if (_EdgeWidth > 0.01)

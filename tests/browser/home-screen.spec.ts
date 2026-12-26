@@ -121,6 +121,18 @@ test("Startbildschirm: Profil, Installationshilfe und schmale Ansicht", async ({
   }
 });
 
+test("Profil: „Energie sparen“ ist anfangs aus, wirkt sofort und bleibt auf dem Handy", async ({ page }) => {
+  await page.goto("/");
+  const open = async () => { await page.getByRole("button", { name: /^Gastprofil:/ }).click(); return page.getByRole("checkbox", { name: "Energie sparen" }); };
+  await expect(await open()).not.toBeChecked();
+  await page.getByText("Energie sparen", { exact: true }).tap();
+  await expect(page.getByRole("checkbox", { name: "Energie sparen" })).toBeChecked();
+  await page.reload();
+  await expect(await open()).toBeChecked();
+  await page.getByText("Energie sparen", { exact: true }).tap();
+  expect(await page.evaluate(() => localStorage.getItem("gsg-energy"))).toBeNull();
+});
+
 test("Startbildschirm: Fortsetzen und Updates teilen sich eine Zeile", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");

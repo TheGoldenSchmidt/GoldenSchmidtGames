@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { saveEnergySaving } from "../src/lib/energy";
 import { untilStep } from "../src/lib/steadyClock";
 import { pacedFrames } from "../src/pacedFrames";
+import { unityGameUrl } from "../src/unityGames";
+import { unityMatchUrl } from "../src/unityMatch";
+import { unityRollItUpUrl } from "../src/unityRollItUp";
 
 /** Drawing loops of the web views on simulated screens: 120 and 144 Hz must not draw every refresh. */
 let queue = new Map<number, FrameRequestCallback>(), ids = 0;
@@ -28,7 +31,10 @@ for (const [hz, drawn, saving] of [[30, 30], [60, 60], [90, 90], [120, 60], [144
   screen(hz, 1 / hz, 2000); frames.cancel(); const count = times.length; screen(hz, 1, 3000);
   assert.equal(times.length, count, `${hz} Hz: angehalten`); assert.equal(queue.size, 0);
 }
-saveEnergySaving(false);
+// Every address of the Unity build carries the choice, but only when it is on.
+const addresses = () => [unityGameUrl("kart", "rig_max", false), unityMatchUrl(true), unityRollItUpUrl(false)].map(url => new URL(url, "http://localhost").searchParams.get("sparen"));
+saveEnergySaving(true); assert.deepEqual(addresses(), ["1", "1", "1"]);
+saveEnergySaving(false); assert.deepEqual(addresses(), [null, null, null]);
 
 // Clock of the party screen: every step lands on a quarter second before the start or the end, never behind it.
 for (const [now, target, wait] of [[1000, 2000, 250], [1010, 2000, 240], [1990, 2000, 10], [2000, 2000, 250], [1999.5, 2000, 250], [5100, 2000, 150]]) assert.equal(untilStep(now, target), wait, `${now} → ${target}`);

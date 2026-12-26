@@ -114,7 +114,7 @@ namespace GSG.RollItUp
             visible = on;
             ui.SetVisible(on);
             if (view) view.enabled = on;
-            Application.targetFrameRate = on ? 60 : 4;
+            Application.targetFrameRate = on ? AppLink.FrameRate : 4;
             AudioListener.pause = !on;
             if (on) rig.cam.PreviousStateIsValid = false;
         }

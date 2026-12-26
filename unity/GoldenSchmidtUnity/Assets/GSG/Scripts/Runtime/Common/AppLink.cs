@@ -36,6 +36,8 @@ namespace GSG
 
         public static string Figure => GameCast.Has(Param("figur", "")) ? Param("figur", "") : GameCast.Max;
         public static bool ReducedMotion => Param("ruhig") == "1";
+        /// <summary>Pictures a second while playing: half with the app's power saving (boot.js lowers the resolution, too).</summary>
+        public static int FrameRate => Param("sparen") == "1" ? 30 : 60;
 
         /// <summary>
         /// Title, pause and result show an almost still picture: half the frames, so the phone cools down.
@@ -43,7 +45,7 @@ namespace GSG
         /// </summary>
         public static void Rest(bool on)
         {
-            if (!MatchBridge.Online && !ConsoleEdition.ConsoleStart.Current) Application.targetFrameRate = on ? 30 : 60;
+            if (!MatchBridge.Online && !ConsoleEdition.ConsoleStart.Current) Application.targetFrameRate = on ? 30 : FrameRate;
         }
 
         public static void Apply()
@@ -53,7 +55,7 @@ namespace GSG
             // The embedded match already received this phone's controls in "setup".
             // Only a stand-alone test scene takes them from its own address.
             if (!MatchBridge.Online) FightControls.FromLink();
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = FrameRate;
             // An admin figure is loaded from the app's file: start now, the game's figures swap in when it is there.
             LabFigures.Preload(Figure);
         }
