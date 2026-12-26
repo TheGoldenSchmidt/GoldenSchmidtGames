@@ -556,9 +556,9 @@ test("Kampf-Pilot: acht Spezialangriffe mit eigener Bewegung neben der geliehene
       await beside.getByRole("button", { name: /^Im Spiel/ }).tap();
       await expect(stage).toHaveAttribute("data-figures", `${id}:spiel:${key} ${id}:neu:${key} rig_malik:ziel`);
       await button("Pause").tap();
-      const last = Number(await slider.getAttribute("max"));
-      for (const part of [.1, .25, .5, 1]) await at(Math.round(last * part));
-      await at(7);
+      const last = Number(await slider.getAttribute("max")), heights = new Set<number>();
+      for (const frame of [...[.1, .25, .5, 1].map(part => Math.round(last * part)), 5, 7]) { await at(frame); heights.add(Math.round((await stage.boundingBox())!.height)); }
+      expect([...heights], "Die Bühne behält ihre Höhe, auch bei langen Marken").toHaveLength(1);
       await page.screenshot({ path: info.outputPath(`pilot-eigene-${key}.png`) });
       await beside.getByRole("button", { name: "Nichts", exact: true }).tap();
     }

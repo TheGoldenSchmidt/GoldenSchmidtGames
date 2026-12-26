@@ -166,11 +166,11 @@ const led = (id: keyof typeof OWN_FRAMES, moments: [number, number][], blend = 0
 const landing = (lands: number): SceneClip[] => [borrowed("land", lands, [[lands, .15], [lands + ms(GK.landMs), .69]], .03), idle(lands + ms(GK.landMs), .15)];
 const ms = (x: number) => x / 1000, borrowed = (id: string, start: number, keys: [number, number][], blend = .05): SceneClip => ({ id, start, blend, keys });
 /** Goldtaler and Schattenklinge: thrown out of the hand, they reach the opponent and are gone. */
-function thrown(act: "gTaler" | "sKlinge", name: string, own: "goldCoin" | "shadowBlade", leaves: number): SpecialScene {
+function thrown(act: "gTaler" | "sKlinge", own: "goldCoin" | "shadowBlade", leaves: number): SpecialScene {
   const at = 2.7, move = MOVES[act], cast = ms(move.shot.at), end = ms(move.ms), length = 1.25, run = play(act, at, length);
   return { cast, hit: run.hit, end, length, from: -.85, to: at + .6, act: [idle(0, 0), borrowed("throw", 0, [[0, THROW[0]], [cast, THROW[1]], [end, THROW[2]]]), idle(end, .12)],
     own: [led(own, [[0, 0], [cast, leaves], [end, OWN_FRAMES[own]]]), idle(end, .12)],
-    marks: [{ t: cast, kind: "anticipation", label: `${name} verlässt die Hand` }, { t: run.hit, kind: "contact", label: "Treffer" }, { t: end, kind: "recovery", label: "Zug endet" }],
+    marks: [{ t: cast, kind: "anticipation", label: "Verlässt die Hand" }, { t: run.hit, kind: "contact", label: "Treffer" }, { t: end, kind: "recovery", label: "Zug endet" }],
     foe: { at, way: run.foeWay, clips: answers(run.foe) } };
 }
 /** Goldschild: the opponent strikes into the raised shield; the caught blow turns into the counter that throws it back. */
@@ -197,7 +197,7 @@ const fireHook = (): SpecialScene => { const { from, to } = MOVES.fHaken.hits[0]
 /** Sternschnuppe: from the top of a jump down on the opponent, who falls back. */
 function fireStar(): SpecialScene {
   const high = 2.25, length = 1.45, falls = MOVES.fDive.dive, fell = (Math.sqrt(falls[1] ** 2 + 2 * GK.gravity * high) + falls[1]) / GK.gravity, at = falls[0] * fell + .5, run = play("fDive", at, length, undefined, 0, high), lands = run.when(run.me, x => x.y <= 0)!;
-  return { cast: 0, hit: run.hit, end: lands, lands, length, way: run.way, from: -.4, to: at + run.foeWay(length)[0] + .85, top: [[0, 4.5], [lands, 3.3], [lands + .3, 2.6]], fire: { id: "goldDive", cast: ms(MOVES.fDive.hits[0].from) },
+  return { cast: 0, hit: run.hit, end: lands, lands, length, way: run.way, from: -.4, to: at + run.foeWay(length)[0] + .85, top: [[lands + .06, 4.7], [lands + .5, 2.7]], fire: { id: "goldDive", cast: ms(MOVES.fDive.hits[0].from) },
     act: [{ id: "goldDive", start: 0, blend: 0 }, idle(lands + .06, .22)], own: [led("fireStar", [[0, 0], [run.hit + .02, 4], [lands, 7]]), ...landing(lands)],
     marks: [{ t: run.hit, kind: "contact", label: "Treffer" }, { t: lands, kind: "footDown", label: "Aufschlag" }],
     foe: { at, way: run.foeWay, clips: answers(run.foe) } };
@@ -274,7 +274,7 @@ function ulti(opener: "gSuper" | "sSuper" | "fSuper", act: UltiAct, blow: (i: nu
     // The camera comes as near as in the game, and goes along with the last blow.
     view: [[0, at / 2, at + 1.5], [start, middle, 3.9], ...plan.zoom.filter(([t]) => t > 0 && t < plan.last).map(([t]) => [start + ms(t), middle, 4.4 / valueAt(plan.zoom, t)] as [number, number, number]), [last, middle + .15, 4], [last + .55, (base + far) / 2, far - base + 1.9]],
     top: tall.map(([t, high]) => [start + ms(t), high]),
-    marks: [{ t: start, kind: "anticipation", label: "Eröffnung trifft, kein Entkommen" }, ...hits.map((t, i) => ({ t, kind: "contact" as const, label: i === hits.length - 1 ? "Letzter Schlag" : blow(i) })), { t: over, kind: "recovery", label: "Zug endet" }],
+    marks: [{ t: start, kind: "anticipation", label: "Sitzt, kein Entkommen" }, ...hits.map((t, i) => ({ t, kind: "contact" as const, label: i === hits.length - 1 ? "Letzter Schlag" : blow(i) })), { t: over, kind: "recovery", label: "Zug endet" }],
     foe: { at, way: t => { if (t < start || t >= last) return run.foeWay(t); const [z, y] = staged("on", t); return [z - at, y]; }, clips: [idle(0, 0), ...course("on", plan.last), ...flown] }, blows: hits, ulti: { act, start, base } };
 }
 /** Both fatalities begin after this short look at the winner and the dizzy loser (s). */
@@ -302,7 +302,7 @@ function shadowMaw(): SpecialScene {
 
 /** By clip of the stages 6 and 7 (src/figures/combatPilot6.json, combatPilot7.json), then what borrows its clips from other moves: eight specials whose own clips wait beside them (combatPilot8.json, combatPilot8Mili.json), the former supers, the ultis and two fatalities. */
 export const SPECIAL_SCENES = { goldBind: goldBind(), goldStatue: goldStatue(), goldDive: goldDive(), chainHook: chainHook(), shadowGeyser: shadowGeyser(), portKick: portKick(), dashStep: stepping(MOVES.gDash.step), backStep: stepping(MOVES.gEvade.step), shadowMoon: shadowMoon(),
-  goldCoin: thrown("gTaler", "Goldtaler", "goldCoin", 8), goldShield: goldShield(), goldCrown: riser("gSturz", "goldCrown", "Krone zerbricht"), shadowBlade: thrown("sKlinge", "Schattenklinge", "shadowBlade", 5), shadowSlide: shadowSlide(), shadowStep: shadowStep(), fireHook: fireHook(), fireStar: fireStar(),
+  goldCoin: thrown("gTaler", "goldCoin", 8), goldShield: goldShield(), goldCrown: riser("gSturz", "goldCrown", "Krone zerbricht"), shadowBlade: thrown("sKlinge", "shadowBlade", 5), shadowSlide: shadowSlide(), shadowStep: shadowStep(), fireHook: fireHook(), fireStar: fireStar(),
   goldFist: goldFist(), thousandShadows: thousandShadows(),
   sunAnvil: ulti("gSuper", "gUlti", i => i ? `Hammerschlag ${i}` : "Auf den Amboss", [[0, 2.3], [400, 2.6], [860, 2.4], [2200, 2.4], [2750, 3.3], [3200, 3.3], [3500, 3.1]]),
   thousandBlades: ulti("sSuper", "sUlti", i => i < 5 ? `Schatten ${i + 1}` : "Klingen aus dem Boden", [[0, 2.3], [2000, 2.3], [2400, 4.9], [3040, 4.9], [3500, 3.1]]), hellEmbrace: ulti("fSuper", "fUlti", i => ["Klauen packen zu", "Zerquetscht", "Zu Boden geschlagen"][i], [[0, 2.3], [500, 2.75], [1600, 2.75], [1950, 3.3], [2240, 2.6], [3180, 2.6], [3320, 3.5], [3600, 4.2]]),
