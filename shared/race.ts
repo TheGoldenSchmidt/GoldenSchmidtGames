@@ -227,12 +227,12 @@ function passOn(game: RaceGame, connected: ReadonlySet<string>, now: number, exc
   return { ...game, endsAt: turn < 0 ? now + RACE_TIMES.cheering : 0, versus: { ...duel, turn, turnAt: now + (turn === duel.turn ? RACE_TIMES.again : RACE_TIMES.handover), step: duel.step + 1 } };
 }
 
-/** Ein stummes oder endlos fahrendes Handy hält die anderen nicht auf. Wer zurückkommt, ist mit dem Rest im Tank wieder dabei. */
+/** Ein stummes oder endlos fahrendes Handy hält die anderen nicht auf; eines, das noch lädt, bekommt länger Zeit. Wer zurückkommt, ist mit dem Rest im Tank wieder dabei. */
 function tickVersus(game: RaceGame, connected: ReadonlySet<string>, now: number): RaceGame {
   const duel = game.versus!;
   if (duel.turn < 0) return now >= game.endsAt ? score(game, now) : game;
-  const { id } = game.seats[duel.turn];
-  if (now - Math.max(duel.turnAt, connected.has(id) ? game.heard[id] ?? 0 : 0) > RACE_TIMES.absent) return passOn(game, connected, now, duel.turn);
+  const { id } = game.seats[duel.turn], here = connected.has(id), loading = here && !game.ready[id] && game.heard[id] === undefined;
+  if (now - Math.max(duel.turnAt, here ? game.heard[id] ?? 0 : 0) > (loading ? RACE_TIMES.loading : RACE_TIMES.absent)) return passOn(game, connected, now, duel.turn);
   // Zeitlupe streckt die Fahrt, deshalb reichlich Zeit.
   if (now - duel.turnAt <= (duel.tank + 3 * duel.lap) * 2_500) return game;
   return passOn({ ...game, versus: { ...duel, fuel: duel.fuel.map((left, seat) => seat === duel.turn ? 0 : left) } }, connected, now);

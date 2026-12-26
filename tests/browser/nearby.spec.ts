@@ -26,7 +26,7 @@ async function enter(page: Page, guest = false) {
   await page.goto("/");
   await page.getByRole("button",{name:/Online spielen/}).click();
   await page.getByRole("button", {name: guest ? /^Raum beitreten/ : /^Raum erstellen/}).click();
-  await selectEntryCharacter(page, "TheGoldenSchmidt");
+  await selectEntryCharacter(page, "Wikinger Max");
   await page.getByRole("radio", {name: guest ? /QR vom Handy-Host/ : /Dieses Handy/}).check();
 }
 

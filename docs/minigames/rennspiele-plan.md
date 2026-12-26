@@ -39,7 +39,7 @@ Zweite Spielart von GoldenSchmidts Tricky Tracks auf einer einzelnen Strecke. Es
 - **Tank:** reicht für vier Runden in der Zeit der Silbermedaille und leert sich nur beim Fahren. Neustart und Rückkehr zum Kontrollpunkt kosten nur die gefahrene Zeit. Ist er leer, darf die laufende Runde zu Ende gefahren werden; ist damit keine bessere Zeit mehr möglich, endet sie von selbst. Ein Neustart mit leerem Tank gibt auf und fragt deshalb nach.
 - **Ende:** wenn niemand mit Sprit mehr eine schlechtere Zeit als die beste hat. Wer keine Runde schafft, steht hinten.
 - **An einem Gerät:** zu zweit bis zu viert, das Handy oder der Controller geht reihum; eine Tafel nennt vor jedem Wechsel, wer dran ist.
-- **Im Raum:** jedes Handy steuert nur das eigene Auto, die anderen schauen der Fahrt zu. Der Raum führt Tank, Reihenfolge und Zeiten; meldet sich ein Handy 30 s nicht, ist die nächste Person dran.
+- **Im Raum:** jedes Handy steuert nur das eigene Auto, die anderen schauen der Fahrt zu. Der Raum führt Tank, Reihenfolge und Zeiten; meldet sich ein Handy 30 s nicht (solange es noch lädt: 60 s), ist die nächste Person dran.
 
 `Core/TrickyDuel.cs` und `shared/race.ts` rechnen dasselbe; beide Tests lesen `scripts/race-versus-cases.json`. Ansicht: `TrickyGame.Duel.cs`.
 

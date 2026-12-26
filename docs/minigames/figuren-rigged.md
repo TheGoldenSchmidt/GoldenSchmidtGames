@@ -162,7 +162,7 @@ Fünf Figuren von Claude (`FORGE_FIGURES` in `riggedFigure.ts`), alle in den Spi
 | `lab_max_forge` | Wikinger Max: gesteppte Jacke mit Fellkragen, Kapuze unter dem Hornhelm, Wadenwickel | 41.221 | 3,1 MB | 27 |
 | `lab_lil_forge` | Lil Schmidt: Strickmütze, Kapuzenpullover, Goldkette; Mütze und Hose in Spielerfarbe | 43.407 | 2,9 MB | 27 |
 | `lab_kroesus` | Krösus, neue Figur: König aus erkaltender Lava, dessen Berührung zu Gold wird; glühende Risse, Krone, versengter Umhang | 44.251 | 4,3 MB | 40 |
-| `lab_goldie_forge` | MC Goldie: offene Collegejacke mit Lederärmeln, Schirmmütze, Goldrandbrille, Gliederkette mit G-Medaillon und goldenes Mikrofon; Jacke und Mützenschirm in Spielerfarbe | 50.409 | 3,2 MB | 27 |
+| `lab_goldie_forge` | MC Goldie: offene Collegejacke mit Lederärmeln, Schirmmütze, Goldrandbrille, Gliederkette mit G-Medaillon und goldenes Mikrofon; Jacke und Mützenschirm in Spielerfarbe | 43.825 | 3,0 MB | 27 |
 
 - **MC Goldie** entsteht ohne Python und Blender mit `node scripts/assets/build-goldie.mjs` (rund 80 Sekunden, `--grob` für eine schnelle Vorschau): Formen als Abstandsfelder (`sdf-model.mjs`), Farbe, Relief und Material malt `atlas-paint.mjs` auf eine Textur. Kopf und Fäuste stammen von `lil_forge`, umgeformt und neu bemalt.
 - **Entstehung der übrigen:** `scripts/assets/forge/` baut jede Figur in Python: Formen als Abstandsfelder und Flächen (`shapes.py`, `anatomy.py`, `garments.py`), ein feines Modell mit bis zu 1,5 Mio. Dreiecken, daraus ein vereinfachtes mit gebackener Normal- und Verdeckungskarte (`forge.py`, Blender als `bpy`), Farbe, Rauheit und Metall gemalt auf die gebackenen Karten (`paint.py`). Der Kopf geht auf die CC0-Grundfigur von Quaternius zurück und ist je Figur umgeformt.
@@ -218,21 +218,20 @@ Mitspieler sie im Spiel sehen und sie im Schulterkampf ihre eigenen Clips spielt
 `party-test-online-test.ts`, dass Räume sie annehmen und Bots sie nie bekommen; `unity-games.spec.ts`, dass Unity sie unter der CSP lädt.
 Produktionsprüfung: Figurendateien im PWA-Cache und ausgeliefert, Labordateien ausgeliefert, aber nicht im Cache.
 
-## Gewählte klassische Figuren in Skelett-Szenen
+## Leichtere Fassung für Bretter und Arenen
 
-Sumo Smash, Bumper Mayhem, Chaos Run und der Hindernis-Parcours brauchen
-Körperaktionen (Schieben, Klettern, Hechten, Fahren), die es nur als
-Skelettanimationen gibt. Die 13 klassischen Figuren (`alpha_*`) sind starre
-Einzelteil-Modelle ohne Skelett mit wenigen eigenen Clips (Angriff, Treffer,
-Niederlage, Sprung) und berechneter Beinbewegung. Wer eine klassische Figur
-gewählt hat, erscheint dort deshalb je nach Platz als Malik, Kiki Komet, Lil
-Schmidt oder MC Goldie in der Spielerfarbe (`STAND_INS`); ab der fünften Person
-wiederholen sich die Körper, nicht die Farben. Die übrigen 3D-Szenen zeigen klassische Figuren über den Adapter.
+Wo Figuren klein und zu mehreren stehen (Bretter, Intros, Arenen, Match-Spiele außer den Kämpfen), zeichnet `riggedFigure(…, light)` die acht wählbaren Figuren mit rund einem Viertel ihrer Dreiecke (8.000 bis 12.600). Neben jedem Modell liegt dafür `<Datei>.light.bin` (rund 60 KB): eine kürzere Dreiecksliste über denselben Eckpunkten, deshalb passen Texturen, Knochen und Clips unverändert. Fehlt die Liste oder gehört sie zu einem anderen Stand des Modells, erscheint die volle Fassung. Kampfbühnen, Vorschau und Galerie zeigen immer die volle.
+
+Nach jeder Änderung an einem wählbaren Modell neu erzeugen, sonst schlägt `scripts/light-figures-test.ts` fehl:
+
+```bash
+npx tsx scripts/assets/build-light-figures.ts
+```
+
+Gemessen mit Software-Rendering in Testauflösung: Sechs Figuren auf der Insel kosten damit rund 80 von 170 ms je Bild, die übrige Zeit braucht die Insel selbst. Werte auf echten Handys fehlen noch.
 
 ## Offen
 
-- Gerätetest: Bildrate mit sechs gehäuteten Figuren, Ladezeit beim ersten Mal, Lesbarkeit der Hindernisse in Chaos Run; Wikinger Max (33 000 Dreiecke) mit mehreren Spielern.
-- Zwei weitere Vertreter klassischer Figuren aus dem gemeinsamen Baukasten, damit
-  auch bei sechs Personen jede anders aussieht.
+- Gerätetest: Bildrate mit sechs gehäuteten Figuren, Ladezeit beim ersten Mal, Lesbarkeit der Hindernisse in Chaos Run.
 - Umstellung der übrigen Minispiele auf eigene Skelett-Szenen (Animationen
   über den Adapter laufen dort bereits).

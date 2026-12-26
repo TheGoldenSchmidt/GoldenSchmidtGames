@@ -151,6 +151,10 @@ assert.equal(tickRace(versus, everyone, quiet), versus);
 assert.equal(tickRace(versus, everyone, quiet + 1).versus!.turn, -1);
 const three = versusLap(duel(3), "a", 0, 0, 40, 100, go + 60_000, everyone), silent = tickRace(three, everyone, go + 60_000 + RACE_TIMES.handover + RACE_TIMES.absent + 1);
 assert.deepEqual([three.versus!.turn, silent.versus!.turn, silent.versus!.fuel[1]], [1, 2, 200], "Der Tank bleibt für die Rückkehr voll");
+// Ein verbundenes Handy, das noch lädt, behält seinen Zug länger; sobald es bereit war oder gemeldet hat, gilt die kurze Geduld.
+const slow = { ...versus, ready: { a: true } }, loaded = go + 90_000 + RACE_TIMES.handover + RACE_TIMES.loading;
+assert.equal(tickRace(slow, everyone, loaded), slow); assert.equal(tickRace(slow, everyone, loaded + 1).versus!.turn, -1);
+assert.equal(tickRace(slow, new Set(["a"]), quiet + 1).versus!.turn, -1, "Getrennt: kurze Geduld");
 // Im Grand Prix beginnt jedes Mal jemand anderes; Kart kennt kein Versus.
 const second = nextRace(tickRace(tickRace(versus, everyone, quiet + 1), everyone, quiet + 1 + RACE_TIMES.cheering), 0, quiet + 9000);
 assert.deepEqual([second.versus!.turn, second.times, second.versus!.tank], [1, [null, null], 0]);

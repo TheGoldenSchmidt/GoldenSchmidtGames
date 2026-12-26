@@ -32,7 +32,8 @@ namespace GSG.Racing
         protected override bool Fits => base.Fits && duel == null;
         /// <summary>Online: the car of somebody else is on the track.</summary>
         bool Watching => duel != null && Online && duel.turn != roomSeats[0];
-        Rival Shown => Watching && duel.turn >= 0 ? rivals[Local(duel.turn) - 1] : null;
+        /// <summary>The car being watched. The others join with the start (<see cref="JoinRivals"/>), after the first picture.</summary>
+        Rival Shown => Watching && duel.turn >= 0 && rivals.Count > 0 ? rivals[Local(duel.turn) - 1] : null;
         int Local(int seat) => Online ? Array.IndexOf(roomSeats, seat) : seat;
         Seat SeatOf(int seat) => seats[Local(seat)];
 
