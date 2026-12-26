@@ -58,14 +58,14 @@ const coBack = { ...GUARD, "Hips.p": [.008, -.16, .05], "Hips.r": [1, -20, 0], "
 // Kronensturz: down to the floor with the fist at the ankle, then the legs throw the body up behind it. It turns once
 // around the raised arm, legs closed, and opens again before the feet reach the floor.
 const krDip = { ...GUARD, "Hips.p": [-.02, -.4, -.03], "Hips.r": [12, -36, 4], "Spine.r": [30, -20, 6], "Chest.r": [6, -6, 0], "Head.r": [-30, 54, -8], kneeOut: 32, ...lead(.22, { heel: .02 }), ...rear(-.2, { heel: .06, yaw: -20 }),
-  ...L(70, 60, 62, 4), ...R(8, 22, 84, 0) };
+  ...L(70, 60, 62, 4), ...R(8, 22, 66, -8) };
 const krPush = { ...GUARD, "Hips.p": [.01, -.06, .05], "Hips.r": [0, 2, 0], "Spine.r": [4, 2, 0], "Chest.r": [0, 0, 0], "Head.r": [-14, 0, 0], kneeOut: 10, ...lead(.2, { heel: .1 }), ...rear(-.18, { heel: .12, yaw: -4 }),
   ...L(60, 100, 72, 12), ...R(104, 62, 84, -10) };
-const krHit = { ...AIR, "Hips.p": [.01, .06, .04], "Hips.r": [-6, 44, 0], "Spine.r": [-8, 14, 6], "Chest.r": [-4, 6, 2], "Head.r": [-16, -44, -6], "ShoulderR.r": [0, 4, -24], ...legL(74, 6, 104, 30), ...legR(-8, 4, 10, 40),
-  ...L(8, 84, 74, 10), ...R(172, 4, 88, -10) };
+const krHit = { ...AIR, "Hips.p": [.01, .135, .04], "Hips.r": [-6, 44, 0], "Spine.r": [-8, 14, 6], "Chest.r": [-4, 6, 2], "Head.r": [-16, -44, 14], "ShoulderR.r": [0, 4, -10], ...legL(74, 6, 104, 30), ...legR(-8, 4, 10, 40),
+  ...L(8, 84, 64, 4), ...R(158, 4, 78, -14) };
 /** Turned round to the left by `yaw` with the fist held up; `open` lets the legs go for the landing. */
-const krTurn = (yaw, y, head, pose = {}) => ({ ...krHit, "Hips.p": [.0, y, .02], "Hips.r": [-3, yaw, 0], "Spine.r": [-4, 10, 4], "Head.r": [-10, head, -4], ...legL(20, 4, 46, 36), ...legR(4, 4, 30, 38), ...L(30, 118, 76, 34), ...R(174, 2, 88, -8), ...pose });
-const krSpin = krTurn(150, .07, 30), krRound = krTurn(262, .05, 44, { ...R(160, 22, 78, -8) });
+const krTurn = (yaw, y, head, pose = {}) => ({ ...krHit, "Hips.p": [.0, y, .02], "Hips.r": [-3, yaw, 0], "Spine.r": [-4, 10, 4], "Head.r": [-10, head, 12], ...legL(20, 4, 46, 36), ...legR(4, 4, 30, 38), ...L(30, 108, 66, 22), ...R(158, 2, 74, -20), ...pose });
+const krSpin = krTurn(150, .12, 30), krRound = krTurn(262, .085, 44, { ...R(150, 20, 70, -14) });
 export const CROWNFALL = { ...AIR, "Hips.p": [0, .02, 0], "Hips.r": [4, 346, 0], "Spine.r": [10, -4, 0], "Head.r": [6, 14, 0], ...legL(46, 10, 62, 16), ...legR(30, 10, 58, 22), ...L(58, 66, 46, -4), ...R(104, 58, 48, -6) };
 
 // ---- Schattenklan ---------------------------------------------------------------------------------
@@ -85,8 +85,8 @@ const skBack = { ...GUARD, "Hips.p": [0, -.15, .02], "Hips.r": [0, -18, 0], "Spi
 // out of a crouch and one long line from the rear foot to the finger tips goes into the back.
 /** Both feet carried round with the turning body. */
 const round = (turn, hips, lift = .03) => { const c = Math.cos(turn * RAD), s = Math.sin(turn * RAD), at = (x, z) => [x * c + z * s, lift, z * c - x * s]; return { footL: at(.047, .185), "FootL.r": [onBall(lift), turn - .35 * hips, 0], footR: at(-.05, -.2), "FootR.r": [onBall(lift), turn - 24 - .35 * hips, 0] }; };
-const ssWrap = { ...GUARD, "Hips.p": [0, -.26, -.01], "Hips.r": [8, 24, 0], "Spine.r": [22, 14, 0], "Chest.r": [6, 6, 0], "Head.r": [4, -30, 0], kneeOut: 24, ...round(18, 24), ...L(66, 108, 62, 40), ...R(52, 112, 66, 44) };
-const ssWhirl = { ...GUARD, "Hips.p": [0, -.42, 0], "Hips.r": [10, -120, 0], "Spine.r": [30, -16, 0], "Chest.r": [8, -4, 0], "Head.r": [16, -14, 0], kneeOut: 30, ...round(-112, -120, .05), ...L(60, 120, 60, 48), ...R(56, 122, 62, 50) };
+const ssWrap = { ...GUARD, "Hips.p": [0, -.26, -.01], "Hips.r": [8, 24, 0], "Spine.r": [22, 14, 0], "Chest.r": [6, 6, 0], "Head.r": [4, -30, 0], kneeOut: 24, ...round(18, 24), ...L(62, 100, 58, 30), ...R(46, 104, 62, 32) };
+const ssWhirl = { ...GUARD, "Hips.p": [0, -.42, 0], "Hips.r": [10, -120, 0], "Spine.r": [30, -16, 0], "Chest.r": [8, -4, 0], "Head.r": [16, -14, 0], kneeOut: 30, ...round(-112, -120, .05), ...L(54, 106, 56, 32), ...R(46, 108, 58, 32) };
 const ssLurk = { ...GUARD, "Hips.p": [-.02, -.46, -.1], "Hips.r": [14, -40, 0], "Spine.r": [30, -18, 4], "Chest.r": [6, -6, 0], "Head.r": [-34, 60, -6], kneeOut: 34, ...lead(.24, { heel: .02 }), ...rear(-.24, { heel: .06, yaw: -30 }), ...L(80, 40, 74, 4), ...R(-24, 98, 70, 4) };
 const ssRise = { ...GUARD, "Hips.p": [.01, -.32, .06], "Hips.r": [8, -4, 0], "Spine.r": [22, -8, 0], "Chest.r": [4, -4, 0], "Head.r": [-18, 14, 0], kneeOut: 22, ...lead(.36, { up: .02, pitch: -4 }), ...rear(-.26, { heel: .09, yaw: 0 }), ...L(40, 50, 60, -4), ...R(30, 92, 82, -10) };
 const ssStab = { ...GUARD, "Hips.p": [.05, -.24, .24], "Hips.r": [6, 34, 0], "Spine.r": [18, 20, -6], "Chest.r": [4, 8, -2], "Head.r": [-10, -58, 6], kneeOut: 10, ...lead(.4), ...rear(-.3, { heel: .115, yaw: 32 }), "HandR.r": [0, 0, 0],
