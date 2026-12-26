@@ -5,6 +5,7 @@ import { MILI_PACK, combatFile } from "./animationStyles";
 import { solveTrack, type Body, type SolvedTrack } from "./bodySolver";
 import { comboSpacing, type Hit, type Limb, type Spacing } from "./bodyContact";
 import { createFatality, createSlam, type PairSpec } from "./fatality";
+import { createFinish, goneSolids, planFinish, type FinishPlan, type FinishSpec } from "./finishers";
 import { createFireKiss } from "./fireKiss";
 import type { Effect } from "./impactEffects";
 import { createMiliEffects, type MiliStep } from "./miliEffects";
@@ -21,7 +22,7 @@ import { gripAim, pairAim, pairFit, type PairContact } from "./pairFit";
  */
 
 /** Stages of the pilot: 1 the attacks of the first round, 2 movement, reactions and round end, 3 the moves that still borrow a clip, 4 a second go at three attacks, a special attack and a fatality, 5 the reworked set the games play, 6 the specials of Golden Kombat that borrow a clip, 7 the Sichelmond, 8 the specials for which the games still borrow a clip; "mili" what the opponents of The Hot Mili play, whose own clips lie on her own skeleton. */
-export type PilotStage = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type PilotStage = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export type PilotTier = PilotStage | "mili";
 /** The pilot pack of a figure's skeleton and stage (next to the existing combat pack, outside the PWA cache). On Mili's stage her opponents have a pack of their own; she keeps hers on every stage. */
 export const pilotFile = (id: FigureId, tier: PilotTier = 1) => id === "lab_mili" ? MILI_PACK : combatFile(id)?.replace("combat.", tier === "mili" ? "lab/mili-foe." : `lab/combat-pilot${tier === 1 ? "" : tier}.`);
@@ -53,6 +54,8 @@ export interface PilotScene {
   length: number; loops: boolean; split: boolean;
   /** What the camera frames along the facing axis: middle and width in metres. */
   center: number; width: number;
+  /** Radius of the island (m) where things fly far; by default it is as wide as the picture. */
+  island?: number;
   /** Course of the camera along the facing axis as [time (s), middle, width], eased in between; the floor stays as wide as `width`. `steady`: with reduced motion the camera stays on `center` and `width`. */
   view?: readonly (readonly [t: number, center: number, width: number])[]; steady?: boolean;
   /**
@@ -63,9 +66,9 @@ export interface PilotScene {
   /** Height the camera keeps in view (m), or its course as [time (s), height]; default is a standing figure. */
   top?: number | [number, number][];
   /** Ground breaking, drops and the like: `pair` for a fatality of figures 0 and 1, `slam` for a blow into the ground at that time (s); `grip` for a throw: hands and arms hold each other; `special` for a special attack of figure `of` on figure `foe`, `guard` is the pose of the golden guardian, `clips` what the shadows of an ulti play; `mili` for the fire of The Hot Mili (figure 0, one attack or the steps of a combo; `foe` is whom it is meant for), `burn` for her fatality of figures 0 and 1. */
-  effects?: { pair: PairSpec } | { slam: number } | { grip: GripSpec } | { special: { id: SpecialId; scene: SpecialScene; of: number; foe?: number; guard?: T.AnimationClip; clips?: T.AnimationClip[] } } | { mili: MiliStep[]; foe?: number; grip?: GripSpec } | { burn: BurnSpec };
+  effects?: { pair: PairSpec } | { slam: number } | { grip: GripSpec } | { special: { id: SpecialId; scene: SpecialScene; of: number; foe?: number; guard?: T.AnimationClip; clips?: T.AnimationClip[] } } | { mili: MiliStep[]; foe?: number; grip?: GripSpec } | { burn: BurnSpec } | { finish: FinishSpec };
 }
-export type { GripSpec };
+export type { FinishSpec, GripSpec };
 export type PilotCamera = "side" | "mirror" | "angle" | "front";
 export interface PilotView { paused: boolean; speed: number; repeat: boolean; camera: PilotCamera; grid: boolean; effects: boolean; /** Bodies are solid: limbs stay out of the own and the other body (bodySolver.ts). */ solid: boolean }
 export type PilotLayout = "single" | "rows" | "cols";
@@ -242,6 +245,20 @@ export function burnScene(spec: BurnSpec, her: Player, it: Player): PilotScene {
     top: [[0, 2.3], [spec.puff[1] / 1000 + .1, 2.3], [spec.kiss / 1000 - .35, 1.85], [spec.kiss / 1000 + .1, 1.85], [spec.ignite / 1000, 2.4], [spec.bones / 1000, 2.4], [spec.collapse / 1000, 2.1], [spec.collapse / 1000 + .8, 1.95]], effects: { burn: spec } };
 }
 
+/** Course of the camera through the big fatalities: [frame, middle, width] and [frame, height]; both follow what happens where. */
+const SHOTS: Record<string, { view: [number, number, number][]; top: [number, number][] }> = {
+  gallows: { view: [[0, 1.55, 4.3], [40, 1.7, 4.2], [58, 1.7, 4.0], [76, 2.45, 2.9], [165, 2.45, 2.9], [175, 2.6, 3.9], [196, 2.6, 3.7], [212, 2.35, 3.0]], top: [[0, 2.75], [58, 2.75], [76, 2.6], [165, 2.6], [175, 2.75], [212, 2.6]] },
+  goldPour: { view: [[0, .30, 2.4], [22, .30, 2.4], [40, .35, 1.9], [78, .35, 1.9], [98, .25, 2.4], [138, .35, 2.7], [146, .55, 3.5], [162, .45, 3.1], [173, .20, 2.2], [186, .15, 2.3], [204, .10, 2.7]], top: [[0, 1.9], [22, 1.9], [40, 2.15], [78, 2.15], [98, 2.1], [130, 2.55], [146, 2.45], [162, 1.9], [173, 1.75], [204, 2.05]] }
+};
+/** Seconds the winner stands in his pose at the end. */
+const TROPHY = 1;
+/** One of the big fatalities (finishers.ts): both clips on one timeline, with the props and the body that comes apart. */
+export function finishScene(spec: FinishSpec, winner: Player & { path?: number[][] }, loser: Player & { path?: number[][] }): PilotScene {
+  const of = (p: Player, id: string) => { const clip = p.clips.find(c => c.name === id)!; return withFist(p.id, new T.AnimationClip(`neu:${id}`, clip.duration, clip.tracks)); }, clip = of(winner, spec.attacker), { view, top } = SHOTS[spec.id], all = view.reduce((a, b) => b[2] > a[2] ? b : a);
+  return { figures: [{ id: winner.id, color: winner.color, clip, path: winner.path }, { id: loser.id, color: loser.color, clip: of(loser, spec.victim), path: loser.path, z: spec.distance, facing: -1 }], length: clip.duration + TROPHY, loops: false, split: false,
+    center: all[1], width: all[2], island: 4.6, steady: true, view: view.map(([f, c, w]) => [f / 30, c, w] as const), top: top.map(([f, h]) => [f / 30, h] as [number, number]), effects: { finish: spec } };
+}
+
 /** The Sonnenschmied closes his right hand by a mesh morph; every pilot clip is a fighting clip. */
 export function withFist(id: FigureId, clip: T.AnimationClip) {
   if (id !== "rig_sonnenschmied") return clip;
@@ -268,6 +285,8 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
   let spacing: Spacing | undefined, effect: Effect | undefined, posed = 0, sink = 1;
   /** Way of the first figure of a pair, or of a combo's target (m), so that this pair of bodies fits; `raw`: the clips alone, while something is measured on them. */
   let fit: ((t: number) => number) | undefined, raw = false;
+  /** Who hangs where in a big fatality: moves the loser after the clips, and the winner on top of `fit`. */
+  let staging: FinishPlan | undefined;
   /** Two figures on one spot are solved together, over the whole scene; one alone solves its clip itself. */
   let solved: SolvedTrack | undefined;
   const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -292,14 +311,16 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       if (f.path) {
         // The way goes on where the clip already holds its last pose.
         const way = f.loop ? local : t, up = at(f.path, way, 1);
-        group.position.set(0, up < 0 ? up * sink : up, (f.z ?? 0) + (f.facing ?? 1) * at(f.path, way, 0) + (i === 0 && fit ? fit(t) : 0));
+        group.position.set(0, up < 0 ? up * sink : up, (f.z ?? 0) + (f.facing ?? 1) * at(f.path, way, 0) + (i === 0 ? staging ? staging.way(t, fit?.(t) ?? 0) : fit?.(t) ?? 0 : 0));
       }
       if (f.turn) group.rotation.y = (f.facing === -1 ? Math.PI : 0) + Math.PI * T.MathUtils.smoothstep(t, f.turn[0], f.turn[1]);
       entry.figure.pose(dt, Math.min(local, d - 1e-4) / d);
       if (spacing && i === scene!.spacing!.target) group.position.z = spacing.target(t) + (fit ? fit(t) : 0);
       if (spacing && i === scene!.spacing!.attacker) group.position.z = spacing.attacker(t);
     });
+    staging?.place(t);
     const effects = scene?.effects;
+    if (effects && "finish" in effects && read().effects && shown[1]?.body) goneSolids(effects.finish, t, shown[1].body.gone);
     if (effects && "pair" in effects && read().effects) { const gone = shown[1]?.body?.gone; if (t >= effects.pair.headOff / 1000) gone?.add("head"); else gone?.delete("head"); }
     if (!raw) { if (solved) solved.apply(t); else for (const e of shown) e.figure.free(); }
     for (const e of shown) e.figure.settle(dt);
@@ -336,6 +357,14 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
     if ("mili" in next.effects) { const own = of(0), { mili, foe, grip } = next.effects; if (grip) hold(next, grip); if (own && read().effects) effect = createMiliEffects(kit.scene, mili, own, foe === undefined ? undefined : of(foe), sample, calm); return; }
     if ("burn" in next.effects) { const [her, it] = [of(0), of(1)]; if (her && it && read().effects) effect = createFireKiss(kit.scene, her, it, FIGURE_HEIGHT, next.effects.burn, next.length, sample, calm); return; }
     if ("grip" in next.effects) { hold(next, next.effects.grip); return; }
+    if ("finish" in next.effects) {
+      const spec = next.effects.finish, [w, l] = [0, 1].map(i => ({ id: next.figures[i].id, group: of(i)! })), [a, b] = [0, 1].map(i => figures.get(keyOf(next.figures[i]))?.body); if (!w.group || !l.group) return;
+      // First where the first punch lands, then the rope or the hammer, last both bodies over the whole scene.
+      if (a && b && spec.contacts.length) fit = fitted(a, b, new T.Vector3(0, 0, 1), next.length, spec.contacts).at;
+      raw = true; staging = planFinish(spec, w, l, sample, calm); staging.fit(); raw = false;
+      together(next); if (read().effects) effect = createFinish(kit.scene, spec, w, l, staging, sample, calm);
+      return;
+    }
     const spec = next.effects.pair, attacker = of(0), victim = of(1);
     if (!attacker || !victim) return;
     // Depths in the loser's path are meant for one hip height; other legs sink as far in proportion.
@@ -460,8 +489,8 @@ export function createCombatPilotStage(host: HTMLElement, read: () => PilotView,
       for (const f of next.figures) { const entry = figures.get(keyOf(f))!; entry.body = entry.figure.setSolid(read().solid); }
       // The island lies under the middle of the action, and a wide one gets a wider island.
       for (const o of [floor, rim]) o.position.z = next.center;
-      floor.scale.setScalar(Math.max(1, (next.width / 2 + .9) / GROUND)); rim.scale.set(floor.scale.x, 1, floor.scale.x);
-      scene = next; time = 0; ended = false; sink = 1; fit = undefined; solved = undefined;
+      floor.scale.setScalar(Math.max(1, (next.island ?? next.width / 2 + .9) / GROUND)); rim.scale.set(floor.scale.x, 1, floor.scale.x);
+      scene = next; time = 0; ended = false; sink = 1; fit = undefined; staging = undefined; solved = undefined;
       space(next);
       if (next.effects) {
         for (const entry of figures.values()) entry.figure.group.userData.measuring = true;

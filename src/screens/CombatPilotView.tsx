@@ -11,7 +11,7 @@ import { FORGE_FIGURES, LAB_FIGURES, OWN_FIGURES, isLabFigure, loadCharacterKit,
 import { PLAYER_COLORS } from "../three/sceneKit";
 import { miliScene } from "../three/miliScene";
 import { framesOf, specialScene } from "../three/specialScene";
-import { acting, bakeSequence, burnScene, codexFile, comboSequence, createCombatPilotStage, gripScene, miliStage, pilotFile, specialFoe, withFist, withVariants, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotView } from "../three/combatPilot";
+import { acting, bakeSequence, burnScene, codexFile, comboSequence, createCombatPilotStage, finishScene, gripScene, miliStage, pilotFile, specialFoe, withFist, withVariants, type FinishSpec, type PilotCamera, type PilotFigure, type PilotLayout, type PilotScene, type PilotView } from "../three/combatPilot";
 import "../styles/combatPilot.css";
 
 /**
@@ -42,7 +42,7 @@ const MARKERS: Record<string, string> = {
 };
 const POSES: Record<string, string> = {
   GUARD: "Kampfhaltung", SHIELD: "Deckung", AIR: "Luft (gehockt)", Schrittstellung: "Schrittstellung", DUCK: "Ducken", SHIELD_LOW: "Tiefe Deckung",
-  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", FALL: "Fallen", CROWNFALL: "Fallen, Faust oben", HOOKFALL: "Fallen nach dem Salto", STARFALL: "Fallen als Stern", SCHILD: "Schildhaltung", DIZZY: "Benommen", CHARGE: "Ladepose", GRIP: "Im Griff", BACKFALL: "Rückenlage", STOMP: "Stampfhaltung", VICTORY: "Siegerpose", DIVE: "Sturzflug", KICKFALL: "Trittflug"
+  DOWN: "Am Boden", TUMBLE: "Taumel in der Luft", FALL: "Fallen", CROWNFALL: "Fallen, Faust oben", HOOKFALL: "Fallen nach dem Salto", STARFALL: "Fallen als Stern", SCHILD: "Schildhaltung", DIZZY: "Benommen", CHARGE: "Ladepose", GRIP: "Im Griff", BACKFALL: "Rückenlage", STOMP: "Stampfhaltung", VICTORY: "Siegerpose", TROPHY: "Siegerpose", HANGED: "Am Galgen", STATUE: "Erstarrt", DIVE: "Sturzflug", KICKFALL: "Trittflug"
 };
 const TABS = [["list", "Auswahl"], ["version", "Fassung"], ["figure", "Figur"], ["view", "Ansicht"], ["rate", "Bewerten"]] as const;
 type Tab = typeof TABS[number][0];
@@ -53,6 +53,13 @@ const HOLD = .35, COMBO_HOLD = .6, PAIR_HOLD = .9;
 /** Fallback distance of the combo target (figures without limb chains); otherwise the stage spaces it per hit. */
 const TARGET_Z = .86;
 
+/** Marks of a big fatality on the timeline. */
+const FINISH_MARKS: Record<string, [kind: string, label: string]> = {
+  stand: ["footDown", "Galgen steht"], noose: ["pull", "Schlinge zu"], emerge: ["vanish", "Taucht wieder auf"], club: ["anticipation", "Keule"],
+  knees: ["knee", "Auf den Knien"], pour: ["pull", "Gold fließt"], still: ["stable", "Erstarrt"], call: ["anticipation", "Hammer"]
+};
+const finishMarks = (f: FinishSpec): [string, number, string][] => [...Object.entries(f.moments).flatMap(([k, ms]): [string, number, string][] => FINISH_MARKS[k] ? [[FINISH_MARKS[k][0], ms, FINISH_MARKS[k][1]]] : []),
+  ...f.blows.map((ms, i): [string, number, string] => ["contact", ms, ms === f.moments.burst ? "Zerplatzt" : ms === f.moments.stomp ? "Kopf zertreten" : `Schlag ${i + 1}`])].sort((a, b) => a[1] - b[1]);
 const sec = (t: number) => `${t.toFixed(3).replace(".", ",")} s`;
 const list = (m: Marker | Marker[]) => Array.isArray(m) ? m : [m];
 interface Rating { score?: number; note?: string; speed?: number }
@@ -137,8 +144,8 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   const themes = figure === MILI ? MILI_THEMES : THEMES, items = itemsOf(themes), theme = themes.find(t => t.id === themeId) ?? themes[0];
   // Mili has her own theme and sequences: where an item does not exist, the first one of its theme takes its place.
   const item: Item = items.find(i => i.key === itemKey) ?? theme.groups[0].items[0], position = items.indexOf(item);
-  const { pair } = item, special = specialScene(item.special);
-  const version = item.versions.find(v => v.id === versionId) ?? item.versions[0], combo = version.combo;
+  const version = item.versions.find(v => v.id === versionId) ?? item.versions[0], { combo, finish } = version;
+  const { pair } = item, special = finish ? undefined : specialScene(item.special), title = version.name ?? item.name;
   const against = item.kind === "clip" ? item.versions.find(v => v.id === againstId && v !== version) : undefined;
   // In comparison the older version stands above or to the left; marks, effects and the opponent belong to the newer one.
   const [now, before] = against ? [version, against].sort((a, b) => item.versions.indexOf(a) - item.versions.indexOf(b)) : [version];
@@ -146,9 +153,9 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   const entry = now.entry, staged = now === item.versions[0] || Boolean(now.acts), stagedSpecial = staged ? special : undefined;
   // The Hot Mili plays her own clips with her fire; some of them have an opponent who answers. Her two specials with scenes of the rules play those.
   const fire = figure === MILI && item.kind === "clip" && !special ? miliScene(item.key) : undefined, burns = isBurn(pair) || Boolean(fire?.foe && target);
-  const rivalOf = pair || fire ? rival : other(figure);
+  const rivalOf = pair || fire || finish ? rival : other(figure);
   const needed = [...sourcesOf(now.pack, figure, Boolean(combo)), ...(before ? sourcesOf(before.pack, figure) : []),
-    ...(burns ? sourcesOf(BURNT, rival) : pair ? sourcesOf(now.pack, rival) : stagedSpecial ? sourcesOf(PLAYED, rivalOf) : combo && target ? sourcesOf(now.pack, rivalOf, true) : [])];
+    ...(burns ? sourcesOf(BURNT, rival) : pair || finish ? sourcesOf(now.pack, rival) : stagedSpecial ? sourcesOf(PLAYED, rivalOf) : combo && target ? sourcesOf(now.pack, rivalOf, true) : [])];
   const missing = needed.filter(s => !sets[s.key]);
 
   useEffect(() => {
@@ -182,6 +189,10 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
       const plan = comboPlan(now, own, target ? clipsOf(now, rivalOf) : undefined, figure);
       return { scene: { figures: plan.figures, length: plan.length, loops: false, split: false, center: target ? TARGET_Z / 2 : .3, width: target ? 2.7 : 2.1, spacing: plan.spacing,
         effects: figure === MILI ? { mili: combo.steps.flatMap((id, i) => { const own = miliScene(id); return own ? [{ id, scene: own, start: plan.starts[i], from: plan.entries[i] }] : []; }), foe: target ? 1 : undefined } : undefined } as PilotScene, plan, duration: plan.length };
+    }
+    if (finish) {
+      const next = finishScene(finish, { ...her, path: gameEntry(finish.attacker).path }, { id: rival, color: PLAYER_COLORS[1], clips: clipsOf(now, rival), path: gameEntry(finish.victim).path });
+      return { scene: next, duration: next.length };
     }
     if (isBurn(pair)) { const next = burnScene(pair, her, burnt!); return { scene: next, duration: next.length }; }
     if (fire) { const next = miliStage(item.key, `spiel:${item.key}`, her, burnt)!; return { scene: next, duration: next.length }; }
@@ -238,7 +249,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
     if (bottom > frame.bottom - 12) box.scrollTop += bottom - frame.bottom + 12; else if (top < frame.top + 8) box.scrollTop -= frame.top + 8 - top;
   }, [item, tab]);
 
-  const shows = Boolean(pair || entry?.ground || special || fire || (combo && figure === MILI));
+  const shows = Boolean(pair || entry?.ground || special || finish || fire || (combo && figure === MILI));
   const live = Boolean(scene), loops = Boolean(scene?.scene.loops);
   const length = scene?.duration ?? 1, t = loops ? clock.t % length : Math.min(clock.t, length);
   const seek = (to: number) => { setPaused(true); stage.current?.seek(Math.max(0, Math.min(length, to))); };
@@ -252,12 +263,13 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
   const ticks = useMemo((): Tick[] => {
     const at = (kind: string, ms: number, label: string) => ({ t: ms / 1000, kind, label });
     if (combo) return scene && "plan" in scene && scene.plan ? scene.plan.contacts.map((c, i) => ({ t: c.t, kind: "contact", label: `Kontakt ${i + 1}` })) : [];
+    if (finish) return finishMarks(finish).map(([kind, ms, label]) => at(kind, ms, label));
     if (isBurn(pair)) return [at("puff", pair.puff[0], "Pups"), at("anticipation", pair.kiss, "Luftkuss"), at("contact", pair.ignite, "Explosion"), at("stable", pair.bones, "Nur noch Knochen"), at("footDown", pair.collapse, "Fällt zusammen")];
     if (isGrip(pair)) return [at("contact", pair.from, "Griff"), at("footDown", pair.release, "Losgelassen")];
     if (pair) return [...list(gameEntry(pair.attacker).markers.contact).map((m, i) => at("contact", m.ms, `Kontakt ${i + 1}`)), at("footDown", pair.headCaught, "Gefangen")];
     if (special?.marks) return special.marks;
     return entry ? Object.entries(entry.markers).flatMap(([kind, m]) => list(m).map(x => at(kind, x.ms, MARKERS[kind] ?? kind))) : [];
-  }, [entry, combo, pair, scene, special]);
+  }, [entry, combo, pair, scene, special, finish]);
   const frames = Math.floor(length * FPS + 1e-6), frameNow = Math.min(frames, Math.round(t * FPS));
   // By frame, like the slider: marks are whole milliseconds and lie a hair beside their frame.
   const near = ticks.find(k => Math.min(frames, Math.round(k.t * FPS)) === frameNow);
@@ -292,21 +304,21 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
     navigator.clipboard?.writeText(text).then(() => setCopied("ok"), () => setCopied("failed")) ?? setCopied("failed");
   };
 
-  const lengthOf = (v: Version) => v.entry ? `${v.entry.ms} ms` : v.acts === "act" ? "geliehene Bewegung" : v.id === "vorher" ? "vor dem Pilot" : "";
+  const lengthOf = (v: Version) => v.finish ? `${gameEntry(v.finish.attacker).ms} ms` : v.entry ? `${v.entry.ms} ms` : v.acts === "act" ? "geliehene Bewegung" : v.id === "vorher" ? "vor dem Pilot" : "";
   const status = mode === "loading" ? "Figuren werden geladen …" : failed ? "Animationen ließen sich nicht laden. Verbindung prüfen und die Ansicht neu öffnen."
     : draft ? draft.failed ? `${nameOf(draft.id)} ließ sich nicht laden. Verbindung prüfen und erneut tippen.` : `${nameOf(draft.id)} wird geladen …`
-    : !scene ? "Animationen laden …" : pair ? `${nameOf(figure)} gegen ${nameOf(rival)}` : `${nameOf(figure)}${!before && now.id !== "spiel" ? `, ${VERSION_NAMES[now.id]}` : ""}`;
+    : !scene ? "Animationen laden …" : pair || finish ? `${nameOf(figure)} gegen ${nameOf(rival)}` : `${nameOf(figure)}${!before && now.id !== "spiel" ? `, ${VERSION_NAMES[now.id]}` : ""}`;
 
   return <main className="page iw-menu figure-gallery combat-pilot" data-mode={mode} data-theme={theme.id} data-item={item.key} data-version={now.id} data-against={before?.id ?? ""}>
     <IslandWorld/>
     <ScreenHeader title="Kampf-Pilot" onBack={onBack}/>
     <div className="figure-gallery__layout">
       <section className="figure-stage combat-pilot__stage" aria-label="Bühne">
-        <div className="figure-stage__canvas combat-pilot__canvas" ref={host} role="img" aria-label={`3D-Ansicht: ${item.name}, ${nameOf(figure)}`} hidden={mode === "flat"}/>
+        <div className="figure-stage__canvas combat-pilot__canvas" ref={host} role="img" aria-label={`3D-Ansicht: ${title}, ${nameOf(figure)}`} hidden={mode === "flat"}/>
         {mode === "flat" && <p className="combat-pilot__flat" role="alert">3D-Ansicht auf diesem Gerät nicht verfügbar.</p>}
         <div className="combat-pilot__bar">
           <button className="figure-tool" aria-label="Vorige Animation" onClick={() => choose(items[(position + items.length - 1) % items.length])}><Icon d="M15 5l-7 7 7 7" stroke/></button>
-          <p role="status" data-loading={!live || Boolean(failed)}><strong>{item.name}</strong><span>{status}</span></p>
+          <p role="status" data-loading={!live || Boolean(failed)}><strong>{title}</strong><span>{status}</span></p>
           <button className="figure-tool" aria-label="Nächste Animation" onClick={() => choose(items[(position + 1) % items.length])}><Icon d="M9 5l7 7-7 7" stroke/></button>
         </div>
         {live && before && <div className="combat-pilot__panes" data-layout={layout} aria-hidden="true"><span>{VERSION_NAMES[before.id]}</span><span>{VERSION_NAMES[now.id]}</span></div>}
@@ -351,10 +363,11 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
         {tab === "version" && <>
           <h3 id="pilot-version">Fassung</h3>
           <div className="figure-styles" role="group" aria-labelledby="pilot-version">
-            {item.versions.map(v => <Choice key={v.id} on={v === version} set={() => { setVersionId(v.id); if (v.id === againstId) setAgainstId(undefined); }}>{VERSION_NAMES[v.id]}<small>{lengthOf(v)}</small></Choice>)}
+            {item.versions.map(v => <Choice key={v.id} on={v === version} set={() => { setVersionId(v.id); if (v.id === againstId) setAgainstId(undefined); }}>{VERSION_NAMES[v.id]}{v.name && v.name !== item.name ? `: ${v.name}` : ""}<small>{lengthOf(v)}</small></Choice>)}
           </div>
           {item.versions[0].id !== "spiel" && <p className="figure-style__note">Die neue Fassung wartet auf Abnahme. Im Spiel läuft noch die bisherige.</p>}
-          {item.versions.length < 2 ? <p className="figure-style__note">{item.name} gibt es nur in dieser Fassung.</p> : combo ? <p className="figure-style__note">Eine Folge läuft ganz in der gewählten Fassung, auch das Ziel.</p> : <>
+          {item.versions.length < 2 ? <p className="figure-style__note">{item.name} gibt es nur in dieser Fassung.</p> : combo ? <p className="figure-style__note">Eine Folge läuft ganz in der gewählten Fassung, auch das Ziel.</p>
+            : item.versions[0].finish ? <p className="figure-style__note">Zum Vergleich oben zwischen beiden wechseln. Nebeneinander laufen sie nicht.</p> : <>
             <h3 id="pilot-against">Daneben zeigen</h3>
             <div className="figure-styles" role="group" aria-labelledby="pilot-against">
               <Choice on={!against} set={() => setAgainstId(undefined)}>Nichts</Choice>
@@ -371,7 +384,7 @@ export function CombatPilotView({ onBack, initial }: { onBack: () => void; initi
         </>}
 
         {tab === "figure" && <>
-          {(pair || fire?.foe) && <>
+          {(pair || finish || fire?.foe) && <>
             <h3 id="pilot-rival">Gegner</h3>
             <div className="figure-styles" role="group" aria-labelledby="pilot-rival">
               {VICTIMS.map(id => <Choice key={id} on={rival === id} set={() => pick(id, "rival")}>{nameOf(id)}</Choice>)}
@@ -435,6 +448,7 @@ const ms = (t: number) => `${Math.round(t * 1000)} ms`;
 function facts({ item, now, entry, figure, ticks, combo: plan, target }: { item: Item; now: Version; entry?: Entry; figure: FigureId; ticks: Tick[]; combo?: { starts: number[]; contacts: { t: number }[] }; target: boolean }): [string, ReactNode][] {
   const { pair, move } = item, { combo } = now, clipName = (id: string) => gameEntry(id).name, moments = (): [string, string][] => ticks.map(k => [k.label, ms(k.t)]);
   const skeleton: [string, string] = ["Skelett", familyOf(figure)];
+  if (now.finish) return [["Kennung", <span key="id"><code>{now.finish.attacker}</code> und <code>{now.finish.victim}</code></span>], ["Dauer", `${gameEntry(now.finish.attacker).ms} ms`], ["Abstand", `${now.finish.distance.toFixed(2).replace(".", ",")} m am Anfang`], ...moments(), skeleton, ["Quelle", `${gameEntry(now.finish.attacker).source}. ${gameEntry(now.finish.attacker).note}`]];
   if (move && now.acts !== "own") return [["Kennung", <code key="id">{item.key}</code>], ["Dauer", `${move.ms} ms`], ...moments(), skeleton, ["Quelle", `Ablauf nach den Spielregeln von Golden Kombat. ${move.note}`]];
   if (pair) return [["Kennung", <span key="id"><code>{pair.attacker}</code> und <code>{pair.victim}</code></span>], ["Abstand", `${pair.distance.toFixed(2).replace(".", ",")} m`], ...moments(),
     ...(isGrip(pair) ? [] : isBurn(pair) ? [["Gaswolke", `von ${pair.puff[0]} bis ${pair.puff[1]} ms`]] as [string, string][] : [["Boden bricht", pair.holes.map(x => `${x} ms`).join(", ")], ["Kopf", `löst sich bei ${pair.headOff} ms, gefangen bei ${pair.headCaught} ms`]] as [string, string][]), skeleton];

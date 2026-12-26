@@ -1,5 +1,5 @@
 import { GK, MOVES } from "../../shared/matches/goldenKombat";
-import type { ComboSpec, GripSpec, PilotStage, PilotTier } from "../three/combatPilot";
+import type { ComboSpec, FinishSpec, GripSpec, PilotStage, PilotTier } from "../three/combatPilot";
 import type { Limb } from "../three/bodyContact";
 import type { PairSpec } from "../three/fatality";
 import type { BurnSpec } from "../three/miliScene";
@@ -14,6 +14,7 @@ import catalog5 from "./combatPilot5.json";
 import catalog6 from "./combatPilot6.json";
 import catalog7 from "./combatPilot7.json";
 import catalog8 from "./combatPilot8.json";
+import catalog9 from "./combatPilot9.json";
 import catalogMili from "./combatPilotMili.json";
 
 /**
@@ -39,7 +40,7 @@ export type DuoSpec = PairSpec | GripSpec | BurnSpec;
 export const isGrip = (pair: DuoSpec | undefined): pair is GripSpec => Boolean(pair && "release" in pair);
 export const isBurn = (pair: DuoSpec | undefined): pair is BurnSpec => Boolean(pair && "ignite" in pair);
 
-const STAGES = [catalog1, catalog2, catalog3, catalog4, catalog5, catalog6, catalog7, catalog8] as unknown as { fps: number; clips: Entry[]; combos: Combo[]; pairs?: DuoSpec[] }[];
+const STAGES = [catalog1, catalog2, catalog3, catalog4, catalog5, catalog6, catalog7, catalog8, catalog9] as unknown as { fps: number; clips: Entry[]; combos: Combo[]; pairs?: DuoSpec[]; scenes?: FinishSpec[] }[];
 export const FPS = catalog1.fps;
 const MILI = catalogMili as unknown as { clips: Entry[]; combos: Combo[]; pairs: BurnSpec[] };
 
@@ -55,10 +56,11 @@ const SOURCES: { version: VersionId; pack: Pack & { tier: PilotStage }; clips: E
   ...([1, 2, 3] as const).map(tier => ({ version: "erste" as const, pack: { from: "stage" as const, tier }, clips: STAGES[tier - 1].clips, combos: STAGES[tier - 1].combos })),
   ...([[1, codex1], [2, codex2]] as const).map(([tier, c]) => ({ version: "codex" as const, pack: { from: "codex" as const, tier }, clips: c.clips as unknown as Entry[], combos: STAGES[tier - 1].combos })),
   { version: "zweite", pack: { from: "stage", tier: 4 }, clips: STAGES[3].clips, combos: STAGES[3].combos },
-  ...([5, 6, 7, 8] as const).map(tier => ({ version: "neu" as const, pack: { from: "stage" as const, tier }, clips: STAGES[tier - 1].clips, combos: STAGES[tier - 1].combos }))
+  ...([5, 6, 7, 8] as const).map(tier => ({ version: "neu" as const, pack: { from: "stage" as const, tier }, clips: STAGES[tier - 1].clips, combos: STAGES[tier - 1].combos })),
+  { version: "neu", pack: { from: "stage", tier: 9 }, clips: STAGES[8].clips, combos: STAGES[8].combos, waiting: true }
 ];
-/** Clips that are the second half of another one: they have no place of their own in the list. */
-export const PARTS: Readonly<Record<string, string>> = { goldCounter: "goldShield" };
+/** Clips that only show something together with another one: they have no place of their own in the list. */
+export const PARTS: Readonly<Record<string, string>> = { goldCounter: "goldShield", gallowsStrike: "shadowMaw", gallowsVictim: "shadowMaw", pourStrike: "statueFinish", pourVictim: "statueFinish" };
 
 /** Where the grade of a version is kept on this device; the first pilots had a store per stage. */
 export interface Grade { store: string; key: string }
@@ -68,6 +70,10 @@ const gradeOf = (pack: Pack, key: string): Grade | undefined => pack.from === "a
 
 export interface Version {
   id: VersionId; pack: Pack; grade?: Grade;
+  /** Where a version has another name than its item. */
+  name?: string;
+  /** A big fatality for two (src/three/finishers.ts) with the winner's and the loser's clip from this pack. */
+  finish?: FinishSpec;
   /** Name of the clip in the pack, its data; without data it is an old clip that never had marks. */
   clip?: string; entry?: Entry;
   /** A special attack: the scene plays its clips, borrowed ones (`act`) or those of its own (`own`, src/three/specialScene.ts). */
@@ -117,6 +123,8 @@ const MOVE_SCENES: Partial<Record<SpecialId, { name: string; ms: number; note: s
   statueFinish: { name: "Goldene Statue", ms: GK.fatalityMs, note: "Wie im Spiel: Das Gold wächst mit dem Ring, die Statue reißt und zerspringt in Münzen." },
   shadowMaw: { name: "Schattenschlund", ms: GK.fatalityMs, note: "Wie im Spiel: Fangarme ziehen den Verlierer hinab, dann schnappt der Schlund zu." }
 };
+/** Fatalities that got a new scene: it waits beside the one the games play. */
+const FINISHES: Partial<Record<SpecialId, string>> = { statueFinish: "goldPour", shadowMaw: "gallows" };
 /** Names where the catalogue's repeats the item for two or tells the version. */
 const NAMES: Record<string, string> = { throwOver: "Werfer, über die Schulter", throwPush: "Werfer, nach vorn", nailStrike: "Sieger allein", nailVictim: "Verlierer allein" };
 
@@ -137,13 +145,17 @@ const comboVersions = (id: string): Version[] => {
   return [{ id: "spiel", pack: { from: "spiel" }, combo: comboOf(id), step: gameEntry, grade: gradeOf(game?.pack ?? { from: "spiel" }, key) },
     ...rest.map(s => ({ id: s.version, pack: s.pack, combo: s.combos.find(c => c.id === id)!, step: step(s), grade: gradeOf(s.pack, key) }))];
 };
+function finished(key: string, move: NonNullable<typeof MOVE_SCENES[SpecialId]>): Item {
+  const special = key as SpecialId, played = { ...borrowed(key), name: move.name }, scene = STAGES[8].scenes!.find(s => s.id === FINISHES[special]), pack: Pack = { from: "stage", tier: 9 };
+  return { key, name: scene?.name ?? move.name, kind: "scene", special, move, versions: scene ? [{ id: "neu", pack, finish: scene, grade: gradeOf(pack, `paar:${scene.id}`) }, played] : [played] };
+}
 function item(key: string): Item {
   const [kind, id] = key.includes(":") ? key.split(":") : ["", key];
   if (kind === "kombo") return { key, name: comboOf(id).name, kind: "combo", versions: comboVersions(id) };
   if (kind === "paar") { const pair = PAIRS.find(p => p.id === id)!; return { key, name: pair.name, kind: "pair", pair, versions: [{ id: "spiel", pack: { from: "spiel" }, grade: gradeOf({ from: "stage", tier: isGrip(pair) ? 5 : 4 }, key) }] }; }
   const move = MOVE_SCENES[key as SpecialId], special = key in SPECIAL_SCENES ? key as SpecialId : undefined;
   // Beside a clip of its own the borrowed moves are the old version of the item; otherwise they are all there is.
-  if (move) return sourcesOf(key).length ? { key, name: move.name, kind: "clip", special, move, versions: versionsOf(key) } : { key, name: move.name, kind: "scene", special, move, versions: [borrowed(key)] };
+  if (move) return sourcesOf(key).length ? { key, name: move.name, kind: "clip", special, move, versions: versionsOf(key) } : finished(key, move);
   return { key, name: NAMES[key] ?? gameEntry(key).name, kind: "clip", special, versions: versionsOf(key) };
 }
 
@@ -175,7 +187,7 @@ export const MILI_THEMES: Theme[] = [FLAMES, ...ORDER].map(([id, name, groups]) 
     if (entry && move) return { key, name: move.name, kind: "clip", special: key as SpecialId, move, versions: [{ ...spiel, clip: key, entry, acts: "own", grade: gradeOf({ from: "stage", tier: 8 }, key) }, formerly] };
     if (entry) return { key, name: entry.name, kind: "clip", versions: [{ ...spiel, clip: key, entry, grade: grade(key) }] };
     if (pair) return { key, name: pair.name, kind: "pair", pair, versions: [{ ...spiel, grade: grade(key) }] };
-    const i = item(key), played = i.versions.find(v => v.id === "spiel")!; return { ...i, kind: played.acts === "act" ? "scene" : i.kind, versions: [{ ...played, grade: grade(key) }] };
+    const i = item(key), played = i.versions.find(v => v.id === "spiel")!; return { ...i, name: played.name ?? i.name, kind: played.acts === "act" ? "scene" : i.kind, versions: [{ ...played, grade: grade(key) }] };
   };
   const step = (x: string) => MILI.clips.find(c => c.id === x) ?? gameEntry(x);
   if (id === "kombos") return { id, name, groups: [{ name: "Milis Schlagfolgen", items: MILI.combos.map(combo => ({ key: `kombo:${combo.id}`, name: combo.name, kind: "combo" as const, versions: [{ ...spiel, combo, step, grade: grade(`kombo:${combo.id}`) }] })) }] };
