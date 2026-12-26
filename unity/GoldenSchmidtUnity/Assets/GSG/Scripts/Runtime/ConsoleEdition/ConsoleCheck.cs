@@ -337,7 +337,7 @@ namespace GSG.ConsoleEdition
             yield return Versus();
         }
 
-        /// <summary>GoldenSchmidts Tricky Tracks for two at one keyboard: the hand-over, a drive, the pause and the item page from the options.</summary>
+        /// <summary>GoldenSchmidts Tricky Tracks for two at one keyboard: a drive, the hand-over with an empty tank, the pause and the item page from the options.</summary>
         IEnumerator Versus()
         {
             yield return Type(Keys.Space, Keys.Space);
@@ -345,14 +345,20 @@ namespace GSG.ConsoleEdition
             yield return Type(Keys.S);
             yield return Shot("25-Versus-Modus");
             yield return Type(Keys.Space);
-            yield return AwaitPage(Page.Turn);
-            yield return Shot("25-Versus-Wechsel");
-            yield return Type(Keys.Space);
-            Require(flow.Screen == Page.Duel && flow.Tracks.Versus == 2, "Versus fährt");
+            yield return AwaitPage(Page.Duel); // P1 begins at once
+            Require(flow.Tracks.Versus == 2, "Versus zu zweit");
             for (int i = 0; i < 160; i++) { InputSystem.QueueStateEvent(board, new KeyboardState(Keys.W)); yield return null; }
             yield return Shot("25-Versus-Fahrt");
             InputSystem.QueueStateEvent(board, new KeyboardState());
-            yield return null;
+            // With an empty tank the second press on restart gives the lap up, then it is the turn of P2.
+            var duel = Object.FindAnyObjectByType<Racing.TrickyGame>().Duel;
+            duel.fuel[0] = 0f;
+            yield return Type(Keys.K, Keys.K);
+            yield return AwaitPage(Page.Turn);
+            Require(duel.turn == 1, "Versus gibt an P2 weiter");
+            yield return Shot("25-Versus-Wechsel");
+            yield return Type(Keys.Space);
+            Require(flow.Screen == Page.Duel, "P2 fährt");
             yield return Type(Keys.Escape, Keys.S, Keys.S, Keys.Space, Keys.W, Keys.Space);
             Require(flow.Screen == Page.Items, "Items aus den Optionen");
             yield return Shot("25-Items");

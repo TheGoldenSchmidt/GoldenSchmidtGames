@@ -132,7 +132,7 @@ export function LocalSetupScreen({
           <GameTile key={entry.id} game={entry} players={entry.id === "schulterkampf" ? `${botRange(entry.maxPlayers)} · Offline` : botRange(entry.maxPlayers)} onSelect={() => onTest(entry.id)}/>
         )}
         <h2 className="iw-plank game-shelf__group">Rennspiele</h2>
-        <p className="iw-note game-shelf__note">{online ? "Allein auf diesem Handy. Der erste Start lädt ca. 17 MB." : "Die Rennspiele brauchen eine Internetverbindung."}</p>
+        <p className="iw-note game-shelf__note">{online ? "Allein auf diesem Handy. Der erste Start lädt ca. 18 MB." : "Die Rennspiele brauchen eine Internetverbindung."}</p>
         {RELEASED_UNITY_GAMES.map(entry => <UnityGameTile key={entry.id} game={entry} disabled={!online} onSelect={() => onRace(entry.id)}/>)}
         <h2 className="iw-plank game-shelf__group">Ein Handy für alle</h2>
         {GAMES.filter(entry => entry.status === "ready" && !entry.onlineOnly && !isPartyMode(entry.id)).map(entry =>

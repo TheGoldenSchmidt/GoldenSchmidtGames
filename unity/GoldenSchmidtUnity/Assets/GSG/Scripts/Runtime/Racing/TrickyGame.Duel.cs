@@ -19,6 +19,7 @@ namespace GSG.Racing
     public partial class TrickyGame
     {
         TrickyDuel duel;
+        public TrickyDuel Duel => duel;
         /// <summary>One car per seat of this screen; online the own one and those of the others in <see cref="rivals"/>.</summary>
         RaceVehicle[] crew = Array.Empty<RaceVehicle>();
         float[][] splitsOf; List<GhostFrame>[] ghostOf;

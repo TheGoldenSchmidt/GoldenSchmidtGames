@@ -550,30 +550,30 @@ namespace GSG.ConsoleEdition
             string faction = flow.Choice(side);
             var card = Panel(flow.Label(side) + "   ·   " + KombatSim.FactionNames[faction], 926, 440);
             var cols = Row(card, 882, 366);
-            var left = Box(cols, 276, 366, Color.clear);
+            var left = Box(cols, 264, 366, Color.clear);
             var middle = Box(cols, 286, 366, Color.clear);
-            var right = Box(cols, 286, 366, Color.clear);
+            var right = Box(cols, 304, 366, Color.clear);
             left.style.justifyContent = middle.style.justifyContent = right.style.justifyContent = Justify.FlexStart;
             string Name(Key key) => KeyMap.Label(flow, side, key);
-            Line(left, 276, KeyMap.Steering(flow, side), "Bewegen und Richtung");
-            foreach (var key in PadMap.Buttons) Line(left, 276, KeyMap.Label(flow, side, key.key, true), key.action);
-            foreach (var step in KombatSim.Steps) Line(left, 276, step.input.Replace(" ", " · "), step.name);
+            Line(left, 264, KeyMap.Steering(flow, side), "Bewegen und Richtung");
+            foreach (var key in PadMap.Buttons) Line(left, 264, KeyMap.Label(flow, side, key.key, true), key.action);
+            foreach (var step in KombatSim.Steps) Line(left, 264, step.input.Replace(" ", " · "), step.name);
             Text(left, "Vor = zum Gegner", 14, Gold).style.marginTop = 6;
             Text(left, "Fatality bei „FINISH IT!“", 21, Gold, true).style.marginTop = 10;
             string[] dirs = { "", "vor", "zurück", "runter", "hoch" };
             foreach (var fat in KombatSim.Fatalities[faction])
             {
-                Line(left, 276, fat.name, fat.range).style.marginTop = 4;
-                Line(left, 276, "", string.Join(" · ", fat.seq.Select(d => dirs[d])) + " + " + Name(fat.button == "a" ? Key.Square : Key.Triangle));
+                Line(left, 264, fat.name, fat.range).style.marginTop = 4;
+                Line(left, 264, "", string.Join(" · ", fat.seq.Select(d => dirs[d])) + " + " + Name(fat.button == "a" ? Key.Square : Key.Triangle));
             }
             Text(middle, "Kombos", 21, Gold, true).style.marginBottom = 4;
             Text(right, "Spezial und Ulti", 21, Gold, true).style.marginBottom = 4;
             foreach (var (column, moves) in new[] { (middle, KombatSim.DirectionalStrings[faction]), (right, KombatSim.Specials[faction]), (right, KombatSim.Ultis[faction]) }) foreach (var move in moves)
-                Line(column, 286, move.name, Regex.Replace(move.input, @"\bA\b", Name(Key.Square)).Replace("Spezial", Name(Key.Triangle)).Replace("Ulti", Name(Key.R2)));
+                Line(column, column == right ? 304 : 286, move.name, Regex.Replace(move.input, @"\bA\b", Name(Key.Square)).Replace("Spezial", Name(Key.Triangle)).Replace("Ulti", Name(Key.R2)));
             for (int i = 0; i < KombatSim.MeterUses.Length; i++)
             {
                 var use = KombatSim.MeterUses[i];
-                var line = Line(right, 286, use.name, use.input.Replace("Block", Name(Key.R1)).Replace("Spezial", Name(Key.Triangle)).Replace("Ulti", Name(Key.R2)));
+                var line = Line(right, 304, use.name, use.input.Replace("Block", Name(Key.R1)).Replace("Spezial", Name(Key.Triangle)).Replace("Ulti", Name(Key.R2)));
                 if (i == 0) line.style.marginTop = 8;
             }
             Foot($"{Sign.Sides} Platz wechseln     ·     {Back} zurück");
