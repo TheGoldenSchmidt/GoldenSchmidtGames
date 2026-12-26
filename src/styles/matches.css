@@ -223,13 +223,23 @@ body:has(.match-game) { overflow:hidden; }
 .snow-form { position:absolute; left:12px; bottom:136px; pointer-events:auto; }
 .snow-form .match-action { width:72px; height:72px; }
 
+/* Notch, status bar and home indicator: Unity's HUD keeps only 10 px to the edges of its picture and does not know
+   these areas. The picture therefore ends before them, less those 10 px, so pause and controls stay visible and
+   tappable. A frame turned by 90° has its left side at the top of the phone. */
+:root {
+  --unity-top: max(0px, env(safe-area-inset-top) - 10px);
+  --unity-right: max(0px, env(safe-area-inset-right) - 10px);
+  --unity-bottom: max(0px, env(safe-area-inset-bottom) - 10px);
+  --unity-left: max(0px, env(safe-area-inset-left) - 10px);
+}
+
 /* Unity as the rendering of a room's match: loaded during the intro, shown under the match
    stage (z-index 30) while it draws; the app's controls and HUD stay on top and get every touch. */
 .unity-match {
   position: fixed;
   inset: 0;
   z-index: 29;
-  background: #2c2a1e;
+  background: #1d2466;
   visibility: hidden;
   pointer-events: none;
 }
@@ -240,9 +250,10 @@ body:has(.match-game) { overflow:hidden; }
 
 .unity-match iframe {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: var(--unity-top);
+  left: var(--unity-left);
+  width: calc(100% - var(--unity-left) - var(--unity-right));
+  height: calc(100% - var(--unity-top) - var(--unity-bottom));
   border: 0;
   display: block;
   pointer-events: none;
@@ -268,7 +279,7 @@ body:has(.match-game) { overflow:hidden; }
 /* Unity drawing a sideways match: the frame turns with the match stage above it, so Unity renders
    in landscape and touches land where its HUD is drawn. */
 @media (orientation:portrait) {
-  .unity-match.is-landscape iframe { inset:auto; top:0; left:100vw; width:100vh; width:100dvh; height:100vw; transform-origin:top left; transform:rotate(90deg); }
+  .unity-match.is-landscape iframe { inset:auto; top:var(--unity-top); left:calc(100vw - var(--unity-right)); width:calc(100vh - var(--unity-top) - var(--unity-bottom)); width:calc(100dvh - var(--unity-top) - var(--unity-bottom)); height:calc(100vw - var(--unity-left) - var(--unity-right)); transform-origin:top left; transform:rotate(90deg); }
 }
 
 /* Super Schulterkampf: held sideways. In portrait the whole game turns by 90° like Neon Racer – Kippen;

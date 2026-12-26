@@ -100,6 +100,35 @@
     lastDraw = now;
   };
 
+  // Leaving the app: Unity pauses a local game (and lets go of every finger) when its window loses the focus.
+  // But this frame never has the focus: Unity handles the touches itself, so the browser moves none. Without the
+  // events below a race simply went on after a call or an app switch, and the music kept playing in the pocket.
+  // Coming back, "focus" waits for two drawn frames: Unity must have seen the pause first.
+  // The audio context sleeps while nobody can hear it (hidden page or parked build); that also spares the battery.
+  var NativeAudio = window.AudioContext || window.webkitAudioContext, audio = [];
+  if (NativeAudio) window.AudioContext = function (options) {
+    var context = options === undefined ? new NativeAudio() : new NativeAudio(options);
+    audio.push(context);
+    return context;
+  };
+  function updateAudio() {
+    var quiet = parked || document.visibilityState === "hidden";
+    audio.forEach(function (context) {
+      if (context.state === "closed") return;
+      // Always ask, whatever the state says: a change asked for a moment ago may still be on its way.
+      // Refused without a touch (iOS after a call): Unity's own touch listener resumes it then.
+      var change = quiet ? context.suspend() : context.resume();
+      if (change && change.catch) change.catch(function () { /* see above */ });
+    });
+  }
+  document.addEventListener("visibilitychange", function () {
+    updateAudio();
+    if (document.visibilityState === "hidden") { window.dispatchEvent(new Event("blur")); return; }
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      if (document.visibilityState !== "hidden") window.dispatchEvent(new Event("focus"));
+    }); });
+  });
+
   var script = document.createElement("script");
   script.src = d.loader;
   script.onerror = function () { fail("Ladeprogramm nicht erreichbar."); };
@@ -129,11 +158,13 @@
         if (parked || !module || typeof module.pauseMainLoop !== "function") return;
         module.pauseMainLoop();
         parked = window.gsgParked = true;
+        updateAudio();
         if (debug) console.log("[GSG] Unity geparkt");
       }, 1500);
     } else if (parked && module && typeof module.resumeMainLoop === "function") {
       parked = window.gsgParked = false;
       module.resumeMainLoop();
+      updateAudio();
       resetSamples(1000);
       if (debug) console.log("[GSG] Unity läuft wieder");
     }
@@ -155,9 +186,14 @@
   // Power saving (iOS low power mode) caps the screen at 30 frames per second: no step is faster then.
   // If the lowest one still runs at a steady 30, one try goes back up to the highest; as long as that is
   // no slower than the lowest step, the sharper picture stays (`flat` = frame interval of the lowest step).
+  // The median is blind to judder: a chip that needs 20 ms misses every fourth or fifth refresh, and the picture
+  // stutters while the median still says 60. So the share of late frames (over 25 ms) counts as well: above 20 %
+  // in two windows in a row → one step lower. If that does not bring it down clearly, the processor is the
+  // brake: back to the sharper picture, and no further attempt for two minutes.
   // Only while visible and running; hitches over 250 ms (scene loads, tab switches) are skipped.
   var samples = [], windowStart = 0, last = 0, quietUntil = 0, good = 0, failures = {}, flat = 0, tried = false;
-  function resetSamples(quiet) { samples = []; drawTimes = []; lastDraw = 0; windowStart = 0; last = 0; good = 0; quietUntil = performance.now() + quiet; }
+  var LATE = 25, rough = 0, trial = null, noTrialUntil = 0;
+  function resetSamples(quiet) { samples = []; drawTimes = []; lastDraw = 0; windowStart = 0; last = 0; good = 0; rough = 0; quietUntil = performance.now() + quiet; }
   function setLevel(instance, next) {
     level = next;
     config.devicePixelRatio = levels[level];
@@ -187,9 +223,17 @@
       var sorted = (drawTimes.length ? drawTimes : samples).slice().sort(byLength);
       var median = sorted[sorted.length >> 1];
       var steady = sorted.filter(function (v) { return Math.abs(v - 1000 / 30) < 3; }).length >= sorted.length * 0.8;
+      var late = sorted.filter(function (v) { return v > LATE; }).length / sorted.length;
       samples = []; drawTimes = []; windowStart = now;
       if (flat && median < 24) { flat = 0; tried = false; failures = {}; } // power saving is off again
       var slow = flat ? flat * 1.15 : 24;
+      var test = trial;
+      trial = null;
+      if (test && late > test.late * 0.7) {
+        noTrialUntil = now + 120000;
+        if (median <= slow) { failures[test.level] -= 1; setLevel(instance, test.level); return; }
+      }
+      rough = !flat && median <= slow && late > 0.2 && level < levels.length - 1 && now >= noTrialUntil ? rough + 1 : 0;
       if (median > slow && level === levels.length - 1 && steady && !tried) {
         tried = true;
         flat = median;
@@ -198,7 +242,12 @@
         flat = 0;
         failures[level] = (failures[level] || 0) + 1;
         setLevel(instance, Math.min(levels.length - 1, level + (median > 40 ? 2 : 1)));
-      } else if (median < 18 && level > 0) {
+      } else if (rough >= 2) {
+        failures[level] = (failures[level] || 0) + 1;
+        var before = { level: level, late: late };
+        setLevel(instance, level + 1);
+        trial = before;
+      } else if (median < 18 && late < 0.05 && level > 0) {
         good += 1;
         if (good >= 3 && (failures[level - 1] || 0) < 2) setLevel(instance, level - 1);
       } else good = 0;
