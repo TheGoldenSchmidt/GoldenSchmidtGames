@@ -351,8 +351,9 @@ namespace GSG.Kombat
             {
                 bool popped = text != "" && text != announce.text;
                 announceKey = key;
-                // The head held up stands in the middle: the call moves over the crater beside it.
-                announce.parent.style.translate = nail != null && text == "FATALITY" ? new Translate(Length.Percent(nail.face * 24.5f), 12f) : new Translate(0f, 0f);
+                // The head held up stands in the middle, so does the one at the rope: the call moves over the crater beside it, or over the winner.
+                float aside = text != "FATALITY" ? 0f : nail != null ? nail.face : finishing is GallowsScene rope ? -rope.Side : 0f;
+                announce.parent.style.translate = aside != 0f ? new Translate(Length.Percent(aside * 24.5f), 12f) : new Translate(0f, 0f);
                 announce.text = text; announce.style.color = color;
                 announceSub.text = sub; announceSub.style.display = sub == "" ? DisplayStyle.None : DisplayStyle.Flex;
                 if (popped && !Fx.Reduced) StartCoroutine(Ease.Tween(0.3f, k => announce.style.scale = new Scale(Vector3.one * Mathf.LerpUnclamped(1.12f, 1f, k)), Ease.OutBack));

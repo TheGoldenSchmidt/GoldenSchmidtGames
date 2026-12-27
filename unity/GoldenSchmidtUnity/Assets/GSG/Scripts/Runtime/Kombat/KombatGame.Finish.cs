@@ -182,6 +182,8 @@ namespace GSG.Kombat
 
             /// <summary>Closer on the loser for the main part: share, distance of the middle to the loser towards the winner, height and width of the picture (m).</summary>
             public abstract (float from, float to, float near, float high, float wide) Shot { get; }
+            /// <summary>Where the loser stands from the winner: 1 to the right, -1 to the left.</summary>
+            public int Side => face;
             public (float k, float x, float high, float wide) Frame(double now)
             {
                 var (from, to, near, high, wide) = Shot; float k = calm ? 1f : Smooth((g.FinishMs(now) - from) / (to - from));

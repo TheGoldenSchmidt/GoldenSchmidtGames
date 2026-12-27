@@ -1266,8 +1266,9 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   // HUD and announcer (no shake).
   drawHud(ctx, f, g, list, top);
   const big = Math.min(32, h * .08), cy = hudBottom + big * .56 + 4, age = now - g.phaseAt;
-  // The head held up stands where the call usually goes: it moves over the crater beside it.
-  const cx = nailing ? Math.max(w * .24, Math.min(w * .76, v.X(nailing.at.x + nailing.face * .75))) : w / 2;
+  // The head held up stands where the call usually goes, so does the one at the rope: it moves over the crater beside it, or over the winner.
+  const aside = nailing ? nailing.at.x + nailing.face * .75 : scene?.def.id === "galgen" ? scene.at.x - scene.face * 2.1 : undefined;
+  const cx = aside === undefined ? w / 2 : Math.max(w * .24, Math.min(w * .76, v.X(aside)));
   const name = (id?: string) => id ? (id === f.viewer ? "Du" : (f.names[id] ?? "?").slice(0, 14)) : "";
   if (ulti && !scene) ultiFront(ctx, v, ulti, cy, big * .9);
   switch (g.phase) {
