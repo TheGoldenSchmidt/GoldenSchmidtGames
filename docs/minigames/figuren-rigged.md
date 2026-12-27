@@ -59,8 +59,9 @@ Knochennamen eindeutig.
 Sonnenschmied und The Hot Mili beim Erzeugen kompakt: gleiche Zeitreihen nur einmal,
 Drehungen als 16-Bit-Zahlen, bei Figuren mit `mesh: true` auch Normalen, Farben und
 Gewichte (`KHR_mesh_quantization`, ohne Decoder). Gemessen bleibt jede Ecke in Ruhe und
-Bewegung innerhalb von 0,05 % der Figurgröße. Nicht für `body_*` und `hair_*`:
-`riggedFigure.ts` verschmilzt sie mit erzeugten Teilen.
+Bewegung innerhalb von 0,05 % der Figurgröße. Eckpositionen bleiben exakt: schon
+0,02 mm Rundung lassen den Körperlöser anders greifen (`combat-solid-test.ts`).
+Nicht für `body_*` und `hair_*`: `riggedFigure.ts` verschmilzt sie mit erzeugten Teilen.
 
 ## Laufzeit (`src/three/riggedFigure.ts`)
 

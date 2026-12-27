@@ -4,8 +4,9 @@
  * - Identical key times, tracks and vertex data are stored once; the clip packs repeat most of theirs per bone.
  * - Rotations as 16-bit values (error below 0.003°).
  * - `mesh: true` also stores normals, texture coordinates, weights, joints and vertex colours in 8 or 16 bits
- *   (KHR_mesh_quantization, as the forge figures) and rounds positions to 1/32768 of the model's unit. Not for the kit
- *   bodies: riggedFigure.ts merges them with generated parts, whose data are floats.
+ *   (KHR_mesh_quantization, as the forge figures). Not for the kit bodies: riggedFigure.ts merges them with generated
+ *   parts, whose data are floats. Positions stay exact: the body solver picks its measuring points one after the other,
+ *   so hundredths of a millimetre already lead to other grips (scripts/combat-solid-test.ts).
  *
  * Compacting a compact file changes nothing.
  *
@@ -31,7 +32,10 @@ function valuesOf({ json, bin }, accessor) {
 const between = (values, min, max) => values.every(v => v >= min && v <= max);
 const scaled = (values, Type, factor) => Type.from(values, v => Math.round(v * factor));
 
-/** Weights of a vertex in steps of 1/255 that still add up to 1: the largest one takes the rounding error. */
+/**
+ * Weights of a vertex in steps of 1/255 that still add up to 1: the largest one takes the rounding error. It stays the
+ * largest, the first of equal ones: the body solver (src/three/bodySolver.ts) gives the vertex to that bone.
+ */
 function byteWeights(values, full) {
   const out = new Uint8Array(values.length);
   for (let i = 0; i < values.length; i += 4) {
@@ -39,6 +43,7 @@ function byteWeights(values, full) {
     let rest = 255, top = i;
     for (let k = i; k < i + 4; k++) { out[k] = Math.round(values[k] / sum * 255); rest -= out[k]; if (values[k] > values[top]) top = k; }
     out[top] += rest;
+    for (let k = i; k < i + 4; k++) while (k !== top && (out[k] > out[top] || k < top && out[k] === out[top])) { out[k]--; out[top]++; }
   }
   return out;
 }
@@ -51,7 +56,6 @@ function smallerAttribute(name, accessor, values) {
   if (/^COLOR_/.test(name) && float && between(values, 0, 1)) return { componentType: UINT16, normalized: true, values: scaled(values, Uint16Array, 65535) };
   if (/^WEIGHTS_/.test(name) && accessor.componentType !== UINT8) return { componentType: UINT8, normalized: true, values: byteWeights(values, float ? 1 : 65535) };
   if (/^JOINTS_/.test(name) && accessor.componentType === UINT16 && between(values, 0, 255)) return { componentType: UINT8, values: Uint8Array.from(values) };
-  if (name === "POSITION" && float) return { componentType: FLOAT, values: Float32Array.from(values, v => Math.round(v * 32768) / 32768) };
 }
 
 export function compactGlb(bytes, { mesh = false } = {}) {
@@ -105,7 +109,7 @@ export function compactGlb(bytes, { mesh = false } = {}) {
   for (const { primitives } of json.meshes ?? []) for (const primitive of primitives) {
     for (const [name, i] of Object.entries(primitive.attributes)) {
       const source = json.accessors[i], change = mesh ? smallerAttribute(name, source, valuesOf(glb, source)) : undefined;
-      quantized ||= !!change && change.componentType !== FLOAT;
+      quantized ||= !!change;
       primitive.attributes[name] = add(source, change, 34962, name === "POSITION");
     }
     for (const target of primitive.targets ?? []) for (const [name, i] of Object.entries(target)) target[name] = add(json.accessors[i], undefined, 34962, name === "POSITION");
