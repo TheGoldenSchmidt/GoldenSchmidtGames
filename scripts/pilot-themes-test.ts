@@ -26,7 +26,7 @@ import { codexFile, pilotFile } from "../src/three/combatPilot";
 import type { FigureId } from "../src/three/riggedFigure";
 import { MILI_SCENES } from "../src/three/miliScene";
 import { SPECIAL_SCENES, type SpecialScene } from "../src/three/specialScene";
-import { GAME as MADE } from "./assets/combat-pilot8-poses.mjs";
+import { GAME as MADE } from "./assets/combat-pilot9-poses.mjs";
 import { glb } from "./combat-pilot5-test";
 
 interface Catalog { clips: { id: string; ms: number }[]; combos?: { id: string }[]; pairs?: { id: string; attacker: string; victim: string }[] }
@@ -40,7 +40,7 @@ const FLAMES = ["fireHook", "fireStar", "hellEmbrace"];
 /** Specials that had borrowed moves before their own clips: these stay as the old version. */
 const FORMERLY = ["goldCoin", "goldShield", "goldCrown", "shadowBlade", "shadowStep", "shadowSlide"];
 
-/** Fatalities made anew: the new scene waits for its approval, the one the games play stands beside it. */
+/** Fatalities made anew: the one the games had before stays as the old version. */
 const REMADE = { statueFinish: "goldPour", shadowMaw: "gallows" };
 
 /** How far two clips are apart: mean angle (rad) of the bones both turn, over the whole length. */
@@ -92,12 +92,14 @@ export async function checkPilotThemes() {
   assert.deepEqual(itemsOf(MILI_THEMES.slice(0, 1)).filter(i => i.special).map(i => i.special), FLAMES);
   // The second half of a clip belongs to an item whose scene plays both.
   for (const [part, whole] of Object.entries(PARTS)) { const i = items.find(x => x.key === whole)!, { finish } = i.versions[0]; assert.ok(clips.includes(part) && (finish ? [finish.attacker, finish.victim] : (SPECIAL_SCENES[i.special!] as SpecialScene).own!.map(c => c.id)).includes(part), `${part}: gehört zu ${whole}`); }
-  // Both remade fatalities: first the new scene, then the one of the games under the name it has there.
+  // Both remade fatalities: first the scene of the games under its name there, then the one they had before.
   assert.deepEqual(Object.fromEntries(items.filter(i => i.versions.some(v => v.finish)).map(i => [i.key, i.versions[0].finish?.id])), REMADE);
   for (const [key, id] of Object.entries(REMADE)) {
-    const { name, versions: [fresh, played, ...more] } = items.find(i => i.key === key)!;
-    assert.equal(more.length, 0); assert.equal(fresh.name ?? name, fresh.finish!.name); assert.equal(played.finish, undefined); assert.ok(Object.values(FATALITIES).flat().some(f => f.name === (played.name ?? name)), `${key}: ${played.name} ist nicht im Spiel`);
-    assert.deepEqual(fresh.grade, { store: "gsg-combat-pilot9-ratings", key: `paar:${id}` }); assert.notDeepEqual(played.grade, fresh.grade);
+    const { name, versions: [played, before, ...more] } = items.find(i => i.key === key)!;
+    assert.equal(more.length, 0); assert.equal(name, played.finish!.name); assert.ok(Object.values(FATALITIES).flat().some(f => f.name === name), `${key}: ${name} ist nicht im Spiel`);
+    assert.deepEqual([before.id, before.finish, before.acts, before.grade], ["vorher", undefined, "act", undefined]);
+    // The grade given before the approval stays.
+    assert.deepEqual(played.grade, { store: "gsg-combat-pilot9-ratings", key: `paar:${id}` });
   }
 
   // The games' clips as their generator lists them: same names, same data as shown under "Im Spiel".
@@ -107,7 +109,7 @@ export async function checkPilotThemes() {
 
   // Versions: first the one of the games (or a new one that waits), never the same twice, the old one last; sequences and pairs only use known clips.
   for (const i of items) {
-    const waits = waiting.includes(i.key) || i.key in REMADE; assert.equal(i.versions[0].id, waits ? "neu" : "spiel", i.key); assert.equal(i.versions[0].pack.from, waits ? "stage" : "spiel", i.key);
+    const waits = waiting.includes(i.key); assert.equal(i.versions[0].id, waits ? "neu" : "spiel", i.key); assert.equal(i.versions[0].pack.from, waits ? "stage" : "spiel", i.key);
     if (FORMERLY.includes(i.key)) assert.deepEqual(i.versions.map(v => [v.id, v.pack.from, v.acts]), [["spiel", "spiel", "own"], ["vorher", "spiel", "act"]], i.key);
     else assert.ok(i.versions.every(v => !v.acts || i.kind === "scene"), `${i.key}: spielt seinen eigenen Clip`);
     assert.equal(new Set(i.versions.map(v => v.id)).size, i.versions.length, `${i.key}: Fassung doppelt`);

@@ -152,7 +152,7 @@ const table = (page: Page, put?: SavedRoom) => page.evaluate(async put => {
   } finally { db.close(); }
 }, put);
 
-test("Golden Kombat: Goldene Statue und Schattenschlund spielen in der 3D-Ansicht, auch nach dem Neuladen", async ({ page }, info) => {
+test("Golden Kombat: Goldene Statue und Galgen spielen in der 3D-Ansicht, auch nach dem Neuladen", async ({ page }, info) => {
   test.setTimeout(240000);
   const errors: string[] = [], warnings: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
@@ -171,7 +171,7 @@ test("Golden Kombat: Goldene Statue und Schattenschlund spielen in der 3D-Ansich
   const fight = page.locator(".match-game--goldenkombat"), world = fight.locator(".match-world");
   const match = async () => (await table(page)).room.partyGame?.mini?.match;
   await expect.poll(async () => (await match())?.time ?? 0, { timeout: 20000 }).toBeGreaterThan(0);
-  for (const [id, faction, gap] of [["statue", "garde", 1.4], ["schlund", "schatten", 3.6]] as const) {
+  for (const [id, faction, gap, late] of [["statue", "garde", 1.4, 5200], ["galgen", "schatten", 3.6, 4500]] as const) {
     // The end of a fight, set down before the scene: it starts once the figures are back.
     const saved = await table(page), s = saved.room.partyGame!.mini!.match!, g = s.game as KombatGame, [me, foe] = Object.values(g.players), at = s.time + 15000;
     Object.assign(g, { phase: "fatality", phaseAt: at, finisher: "fatality", fatality: id, winner: me.id, loser: foe.id, decided: true });
@@ -180,7 +180,7 @@ test("Golden Kombat: Goldene Statue und Schattenschlund spielen in der 3D-Ansich
     await table(page, saved); await page.reload();
     await expect(world).toHaveAttribute("data-fatality", id, { timeout: 60000 });
     const age = async () => ((await match())?.time ?? 1e9) - at;
-    for (const [ms, name] of [[1200, "mitte"], [2700, "ende"]] as const) { await expect.poll(age, { timeout: 60000, intervals: [100] }).toBeGreaterThan(ms); await page.screenshot({ path: info.outputPath(`${id}-${name}.png`) }); }
+    for (const [ms, name] of [[1700, "mitte"], [late, "ende"]] as const) { await expect.poll(age, { timeout: 60000, intervals: [100] }).toBeGreaterThan(ms); await page.screenshot({ path: info.outputPath(`${id}-${name}.png`) }); }
     await expect(world).toHaveAttribute("data-fighters", /rig_max/);
   }
   expect(warnings).toEqual([]);

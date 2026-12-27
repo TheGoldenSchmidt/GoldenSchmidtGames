@@ -43,6 +43,8 @@ export interface FinishPlan {
   /** Measures `way`; call once with `place` at work. */
   fit(): void;
   goals: { t: number; goal: T.Vector3 }[]; rope?: Rope;
+  /** In a fight the winner may start further off than the scene is laid out for (m, negative); he does until he goes down into his shadow. */
+  from: number;
 }
 
 /** `sample` poses both figures at a time (s), with `place` and `way` once these are at work. */
@@ -62,8 +64,8 @@ export function planFinish(spec: FinishSpec, winner: FinishBody, loser: FinishBo
     // The first blow leaves the resting body at full speed.
     const rope: Rope = { hook, neck: stand.clone(), turn: new T.Quaternion(), angle, long, at(t, out) { const w = angle(t); return out.set(0, hook.y - long * Math.cos(w), hook.z + long * Math.sin(w)); } };
     let shift = 0; const emerge = sec("emerge");
-    return {
-      goals, rope,
+    const plan: FinishPlan = {
+      goals, rope, from: 0,
       place(t) {
         const { group } = loser, lift = group.position.y; group.quaternion.copy(base); group.updateMatrixWorld(true);
         if (t < hoist) { rope.turn.identity(); rope.neck.copy(neckBone.localToWorld(a.copy(local))); return; }
@@ -72,18 +74,19 @@ export function planFinish(spec: FinishSpec, winner: FinishBody, loser: FinishBo
         neckBone.localToWorld(b.copy(local)); a.set(0, hook.y - far * Math.cos(w), hook.z + far * Math.sin(w)); group.position.addScaledVector(b.sub(a), -k); group.updateMatrixWorld(true);
         neckBone.localToWorld(rope.neck.copy(local));
       },
-      way: (t, own) => t < emerge ? own : shift,
+      way: (t, own) => t < emerge ? own + plan.from : shift,
       fit() {
         const parts = [.35, .15, .8, .45]; let sum = 0;
         spec.blows.forEach((ms, i) => { const t = ms / 1000; sample(t); const goal = hips().lerp(chest(), parts[i]); goals.push({ t, goal }); grip(held(t)); sum += goal.z - .10 - a.z - Math.sqrt(Math.max(.1, CLUB ** 2 - (goal.y - a.y) ** 2)); });
         shift = sum / spec.blows.length; for (const g of goals) g.goal.z -= .04;
       }
     };
+    return plan;
   }
   let pour = 0, blow = 0, mode: "clips" | "bare" | "placed" = "clips";
   const [forge, tilt, toss, call] = ["forge", "tilt", "toss", "call"].map(sec), wrists = [bone(loser.group, "HandL", "hand_l"), bone(loser.group, "HandR", "hand_r"), bone(loser.group, "LowerArmL", "lowerarm_l"), bone(loser.group, "LowerArmR", "lowerarm_r")];
   return {
-    goals, place() { /* The loser stays where the clip puts him. */ },
+    goals, from: 0, place() { /* The loser stays where the clip puts him. */ },
     way(t, own) { if (mode !== "placed") return mode === "bare" ? 0 : own; const to = lerp(own, pour, smooth(t, forge + .1, tilt)); return lerp(to, blow, smooth(t, toss + .1, call + .3)); },
     fit() {
       // The lip of the crucible stands over the head; the hammer reaches the raised arms and the body.

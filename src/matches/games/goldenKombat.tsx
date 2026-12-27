@@ -10,7 +10,6 @@ import { CATCH_UP_MS, drawHitSparks, hitClassOf, hitSound, poseStop } from "./hi
 import { hauled, shotSpecial, specialOf, type LiveId } from "./kombatSpecials";
 import { ULTIS, ultiPlace, ultiRun, valueAt, type UltiPlan, type UltiRun } from "./kombatUlti";
 import { drawCombatDebug } from "./combatDebug";
-import { STATUE as STATUE_SCENE } from "../../three/finishScene";
 import { clearSideTap, newSideTap, trackSideTap } from "../../../shared/matches/combat/input";
 import type { MatchEvent, MatchState } from "../../../shared/matches/types";
 import { FightControlSettings, FightControlsFrame } from "../fightPad";
@@ -721,10 +720,14 @@ function drawHud(ctx: CanvasRenderingContext2D, f: MatchFrame, g: KombatGame, li
 
 // ---- fatality scenes --------------------------------------------------------------------------------
 
-/** Garde: a beam of light turns the loser into a gold statue that bursts into coins. */
-const STATUE_AT = STATUE_SCENE.burst * 1000;
+/**
+ * "Goldene Statue" and "Galgen": moments in ms of the scene (the winner of the Garde slides in for `delay` first), as in
+ * the clips (combatPilot9.json). Without 3D both are only told: gold from above and the hammer, the rope and the club.
+ */
+const POUR = { delay: 380, knees: 947, pour: 1847, empty: 2847, still: 3113, blows: [4247, 5113, 6213], gap: 1.05 } as const;
+const GALLOWS = { rise: 300, stand: 1000, noose: 1200, hoist: 1267, sink: 1900, emerge: 2133, blows: [3367, 3933, 4433, 5700], gap: .98, lift: .45, hook: 2.62, back: 1.05 } as const;
 function coins(ctx: CanvasRenderingContext2D, v: View, x: number, age: number) {
-  const tau = (age - STATUE_AT) / 1000;
+  const tau = (age - POUR.blows[1]) / 1000;
   if (tau < 0) return;
   const grav = 14;
   for (let i = 0; i < 22; i++) {
@@ -755,11 +758,16 @@ const NAIL_POSES: readonly (readonly [number, Pose])[] = [
   [NAIL.off, pose({ lean: 34, hip: .62, hx: .1, fh: [.2, 1.0], bh: [.84, .86], ff: [.48, 0], bf: [-.36, 0] })],
   [NAIL.off + 220, pose({ lean: 18, hip: .74, fh: [.3, 1.3], bh: [.6, 1.5], ff: [.4, 0] })], [NAIL.caught - 160, S.raise]
 ];
-function nailPose(age: number): Pose {
+const HIT_LOW = pose({ hip: .7, lean: 40, fh: [.84, 1.12], bh: [.74, 1.08], ff: [.44, 0], bf: [-.36, 0] }), HIT_HIGH = pose({ hip: .84, lean: 16, fh: [.84, 1.5], bh: [.74, 1.46], ff: [.42, 0], bf: [-.34, 0] });
+/** Winds up for every blow and strikes through. */
+const swings = (blows: readonly number[], hit: Pose) => blows.flatMap(at => [[at - 190, S.hammerWind], [at, hit], [at + 190, hit]] as const);
+const POUR_POSES: readonly (readonly [number, Pose])[] = [[0, STANCE], [380, S.hookWind], [560, S.hookWind], [647, S.hook], [820, S.hook], [1500, S.raise], [2900, S.raise], ...swings(POUR.blows.slice(0, 2), HIT_HIGH), [5900, STANCE], [6120, S.kick], [6213, P.crouch], [6500, P.crouch], [6900, S.raise]];
+const GALLOWS_POSES: readonly (readonly [number, Pose])[] = [[0, STANCE], [300, S.cast], [900, S.raise], [1300, S.raise], [1900, P.crouch], [2133, P.crouch], [2600, STANCE], ...swings(GALLOWS.blows.slice(0, 3), HIT_HIGH), [4900, STANCE], ...swings(GALLOWS.blows.slice(3), HIT_LOW), [6700, S.raise]];
+function posesAt(list: readonly (readonly [number, Pose])[], age: number): Pose {
   let k = 0;
-  while (k < NAIL_POSES.length && NAIL_POSES[k][0] <= age) k++;
-  if (k === NAIL_POSES.length) return S.raise;
-  const [from, a] = NAIL_POSES[Math.max(0, k - 1)], [to, b] = NAIL_POSES[k];
+  while (k < list.length && list[k][0] <= age) k++;
+  if (k === list.length) return list[k - 1][1];
+  const [from, a] = list[Math.max(0, k - 1)], [to, b] = list[k];
   return mix(a, b, ease((age - from) / Math.max(1, to - from)));
 }
 /** How deep the loser stands in the floor (to the knees, then to the hips), and the pose above it. */
@@ -818,12 +826,11 @@ function moonBlades(ctx: CanvasRenderingContext2D, v: View, me: Kombatant, x: nu
 }
 
 /** Drops from the neck, a trail behind the head and the spots they leave; the end picture only keeps the spots. */
-function blood(ctx: CanvasRenderingContext2D, v: View, x: number, face: number, age: number) {
-  const since = age - NAIL.off;
+function blood(ctx: CanvasRenderingContext2D, v: View, x: number, face: number, since: number, y0 = .62) {
   if (since < 0) return;
   ctx.fillStyle = BLOOD;
   for (let i = 0; i < 46; i++) {
-    const tau = (since - i * 24) / 1000, vx = (rnd(i, 41) - .35) * 1.7 * face, vy = 1.4 + rnd(i, 42) * 2.4, y0 = .62;
+    const tau = (since - i * 24) / 1000, vx = (rnd(i, 41) - .35) * 1.7 * face, vy = 1.4 + rnd(i, 42) * 2.4;
     if (tau < 0) continue;
     const land = (vy + Math.sqrt(vy * vy + 19.6 * y0)) / 9.8, t = Math.min(tau, land), r = (.018 + .022 * rnd(i, 43)) * v.s, cx = v.X(x + vx * t);
     if (tau < land) { if (v.reduced) continue; ctx.beginPath(); ctx.arc(cx, v.Y(y0 + vy * t - 4.9 * t * t), r, 0, Math.PI * 2); ctx.fill(); }
@@ -834,8 +841,8 @@ function blood(ctx: CanvasRenderingContext2D, v: View, x: number, face: number, 
 /** "Brennender Luftkuss": moments of the scene in ms, as in the clips of The Hot Mili (combatPilotMili.json). */
 const KISS = { gap: 2.05, step: 160, cloud: 560, kiss: 2067, ignite: 2533, bones: 3933, collapse: 5033 } as const;
 /** From then on the loser is no longer (fully) there, and the moment the call appears. */
-const LOSER_GONE: Record<FatalityId, number> = { statue: STATUE_AT, nagel: NAIL.blows[0], schlund: 300, luftkuss: KISS.collapse };
-const CALL_AT: Record<FatalityId, number> = { statue: STATUE_AT - 200, nagel: NAIL.off + 250, schlund: 2700, luftkuss: KISS.bones };
+const LOSER_GONE: Record<FatalityId, number> = { statue: POUR.blows[1], nagel: NAIL.blows[0], galgen: GALLOWS.hoist, luftkuss: KISS.collapse };
+const CALL_AT: Record<FatalityId, number> = { statue: POUR.blows[2] + 200, nagel: NAIL.off + 250, galgen: GALLOWS.blows[3] + 350, luftkuss: KISS.bones };
 
 /** The cloud, the kiss, the fire on the loser and the embers of the heap, for the view without 3D. */
 function kissScene(ctx: CanvasRenderingContext2D, v: View, from: number, x: number, age: number) {
@@ -860,64 +867,43 @@ function kissScene(ctx: CanvasRenderingContext2D, v: View, from: number, x: numb
   if (age >= KISS.ignite && age < KISS.ignite + 260) sparkAt(ctx, v.X(x), v.Y(1.1), (age - KISS.ignite) * .85, 2 * s, [EMBER, PAPER], 14);
 }
 
-function fatalityBack(ctx: CanvasRenderingContext2D, v: View, id: FatalityId, x: number, age: number) {
+/** The body at the rope swings away from the winner after every blow (m). */
+function swung(age: number) {
+  const last = GALLOWS.blows.slice(0, 3).filter(at => age >= at).at(-1); if (last === undefined) return 0;
+  const t = (age - last) / 1000; return .42 * Math.exp(-t * .9) * Math.sin(t * 5.6);
+}
+function fatalityBack(ctx: CanvasRenderingContext2D, v: View, id: FatalityId, x: number, age: number, face: number) {
   const s = v.s;
-  if (id === "luftkuss") return;
   if (id === "nagel") NAIL.blows.forEach((at, i) => crater(ctx, v, x, .42 + i * .16, age - at, false));
-  else if (id === "statue") {
-    const a = ease(age / 400) * (1 - ease((age - 2500) / 500));
-    if (a <= 0) return;
-    const x0 = v.X(x) - .6 * s, grad = ctx.createLinearGradient(0, 0, 0, v.Y(0));
-    grad.addColorStop(0, "#ffd77700"); grad.addColorStop(1, `rgba(255,215,119,${.55 * a})`);
-    ctx.fillStyle = grad; ctx.fillRect(x0, 0, 1.2 * s, v.Y(0));
-    ctx.fillStyle = `rgba(255,241,184,${.5 * a})`; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0), .9 * s, .16 * s, 0, 0, Math.PI * 2); ctx.fill();
-  } else {
-    const r = ease(age / 700) * (1 - ease((age - 2800) / 500)) * 1.3;
-    if (r <= .01) return;
-    const cx = v.X(x), cy = v.Y(0), grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * s);
-    grad.addColorStop(0, "#07040d"); grad.addColorStop(.75, "#241638"); grad.addColorStop(1, "#4b2f7a");
-    ctx.fillStyle = grad; ctx.beginPath(); ctx.ellipse(cx, cy, r * s, r * .24 * s, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = AME_LO; ctx.lineWidth = 2; ctx.stroke();
+  if (id === "statue") crater(ctx, v, x, .5, age - POUR.blows[1], false);
+  if (id !== "galgen" || age < GALLOWS.rise) return;
+  // The gallows grows out of the floor behind the loser.
+  const sunk = (GALLOWS.hook + .4) * (1 - ease((age - GALLOWS.rise) / (GALLOWS.stand - GALLOWS.rise))), post = x + face * GALLOWS.back, high = GALLOWS.hook + .08 - sunk;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, v.w, v.Y(0)); ctx.clip(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const [wide, color] of [[.19, "#150b1c"], [.13, "#4b3436"]] as const) {
+    ctx.strokeStyle = color; ctx.lineWidth = wide * s; ctx.beginPath(); ctx.moveTo(v.X(post), v.Y(-sunk)); ctx.lineTo(v.X(post), v.Y(high)); ctx.lineTo(v.X(x - face * .3), v.Y(high)); ctx.moveTo(v.X(post), v.Y(high - .7)); ctx.lineTo(v.X(post - face * .6), v.Y(high)); ctx.stroke();
   }
+  ctx.restore();
 }
 
-function fatalityFront(ctx: CanvasRenderingContext2D, v: View, id: FatalityId, x: number, age: number, from: number) {
-  const s = v.s;
+function fatalityFront(ctx: CanvasRenderingContext2D, v: View, id: FatalityId, x: number, age: number, from: number, face: number) {
+  const s = v.s, burst = (at: number, y: number, colors: readonly [string, string], size: number) => { if (age >= at && age < at + 300) sparkAt(ctx, v.X(x), v.Y(y), (age - at) * .8, size * s, colors, 12); };
   if (id === "luftkuss") { kissScene(ctx, v, from, x, age); return; }
   if (id === "nagel") NAIL.blows.forEach((at, i) => crater(ctx, v, x, .42 + i * .16, age - at, true));
   else if (id === "statue") {
-    if (age >= 2100 && age < STATUE_AT) {
-      // Cracks run through the statue just before it bursts.
-      const k = ease((age - 2100) / 600);
-      ctx.strokeStyle = "#7a4a12"; ctx.lineWidth = 2;
-      for (let i = 0; i < 5; i++) {
-        ctx.beginPath();
-        let cx = x + (rnd(i, 7) - .5) * .3, cy = .2 + rnd(i, 8) * 1.5;
-        ctx.moveTo(v.X(cx), v.Y(cy));
-        for (let j = 0; j < 4; j++) { cx += (rnd(i * 4 + j, 9) - .5) * .3 * k; cy += (rnd(i * 4 + j, 10) - .3) * .3 * k; ctx.lineTo(v.X(cx), v.Y(cy)); }
-        ctx.stroke();
-      }
+    if (age >= POUR.pour && age < POUR.empty + 200) {
+      // The gold runs from the crucible over the head.
+      const top = v.Y(2.1), low = v.Y(Math.max(1.1, 2.1 - (age - POUR.pour) / 160)); ctx.strokeStyle = GOLD_HI; ctx.lineCap = "round"; ctx.lineWidth = .1 * s;
+      ctx.beginPath(); ctx.moveTo(v.X(x - face * .16), top); ctx.quadraticCurveTo(v.X(x), top, v.X(x), low); ctx.stroke();
     }
-    if (age >= STATUE_AT && age < STATUE_AT + 300) sparkAt(ctx, v.X(x), v.Y(1), (age - STATUE_AT) * .8, 1.8 * s, [GOLD_HI, PAPER], 12);
-    coins(ctx, v, x, age);
+    burst(POUR.blows[0], 1.3, [GOLD_HI, PAPER], 1.2); burst(POUR.blows[1], .8, [GOLD_HI, PAPER], 1.8); burst(POUR.blows[2], .1, [BLOOD, GOLD_HI], 1);
+    crater(ctx, v, x, .5, age - POUR.blows[1], true); coins(ctx, v, x, age); blood(ctx, v, x, face, age - POUR.blows[1], .8); blood(ctx, v, x - face * .4, -face, age - POUR.blows[2], .1);
   } else {
-    // Tendrils rise from the pool and pull the loser down; the pool closes in a puff of smoke.
-    const height = ease((age - 400) / 800) * (1 - ease((age - 2600) / 400)) * 2.2;
-    if (height > .02) for (let i = 0; i < 5; i++) {
-      const bx = x + (i - 2) * .24, tipX = bx + Math.sin(age / 180 + i * 1.7) * .28, tipY = height * (.65 + .35 * rnd(i, 11));
-      const pts: [number, number][] = [[v.X(bx), v.Y(0)], [v.X(bx + Math.sin(age / 240 + i) * .3), v.Y(tipY * .5)], [v.X(tipX), v.Y(tipY)]];
-      for (const [width, color] of [[.11, "#120c1f"], [.07, "#7b4bc4"]] as const) {
-        ctx.strokeStyle = color; ctx.lineWidth = width * s; ctx.lineCap = "round";
-        ctx.beginPath(); ctx.moveTo(...pts[0]); ctx.quadraticCurveTo(...pts[1], ...pts[2]); ctx.stroke();
-      }
-      ctx.fillStyle = AME_HI; ctx.beginPath(); ctx.arc(pts[2][0], pts[2][1], .04 * s, 0, Math.PI * 2); ctx.fill();
+    if (age >= GALLOWS.stand) {
+      const nx = x + face * swung(age), ny = age < GALLOWS.noose ? 1.75 : 1.4 + GALLOWS.lift * ease((age - GALLOWS.hoist) / 160);
+      ctx.strokeStyle = "#b08a56"; ctx.lineWidth = Math.max(2, .035 * s); ctx.beginPath(); ctx.moveTo(v.X(x), v.Y(GALLOWS.hook)); ctx.lineTo(v.X(nx), v.Y(ny)); ctx.ellipse(v.X(nx), v.Y(ny), .1 * s, .05 * s, 0, -Math.PI / 2, Math.PI * 1.5); ctx.stroke();
     }
-    const puff = (age - 2800) / 900;
-    if (puff > 0 && puff < 1) for (let i = 0; i < 7; i++) {
-      const a = i / 7 * Math.PI, r = (.25 + puff * .8) * s;
-      ctx.fillStyle = `rgba(58,42,92,${.75 * (1 - puff)})`;
-      ctx.beginPath(); ctx.arc(v.X(x) + Math.cos(a) * r * 1.4, v.Y(.2) - Math.sin(a) * r * .9, r * .55, 0, Math.PI * 2); ctx.fill();
-    }
+    GALLOWS.blows.forEach((at, i) => { burst(at, 1.35, [BLOOD, PAPER], i < 3 ? 1 : 2.2); blood(ctx, v, x, face, age - at, 1.3); }); blood(ctx, v, x, -face, age - GALLOWS.blows[3], 1.2);
   }
 }
 
@@ -1083,17 +1069,22 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   });
   // Schattenkette: the rules put the hooked fighter in front of the thrower at once, the chain hauls them there.
   if (world) list.forEach((me, i) => { at[i].x = hauled(me, list.find(o => o !== me), s0.events, now, at[i].x); });
+  // Fatality scene timing; reduced motion shows the end state at once. After its time the scene plays out.
+  const winner = g.winner ? g.players[g.winner] : undefined, loser = g.loser ? g.players[g.loser] : undefined, def = g.finisher === "fatality" && winner && loser && (g.phase === "fatality" || g.phase === "end") ? fatalityOf(g) : undefined;
+  const scene = def && winner && loser ? { def, age: f.reduced ? 99999 : now - g.phaseAt + (g.phase === "end" ? def.ms ?? GK.fatalityMs : 0), at: pos(loser), face: loser.x >= winner.x ? 1 as const : -1 as const } : undefined;
   // Camera: zooms out as the fighters part (like the genre), centred left of the middle so both stand
   // between the stick and the attack buttons; rises with high jumps; the HUD plates stay clear.
   const hudBottom = top + 60, floorY = h - Math.max(22, Math.round(h * .07));
   const sMax = Math.max(26, Math.min(w / 9.6, (floorY - hudBottom - 8) / 2.5)), sMin = Math.min(sMax, Math.max(24, w / 16));
   const gap = at.length === 2 ? Math.abs(at[0].x - at[1].x) : 0;
   const zoom = ulti && !f.reduced ? valueAt(ulti.plan.zoom, ulti.t) : 1;
-  const s = Math.max(sMin, Math.min(sMax, w * .6 / (gap + 2.2))) * zoom, ax = w * .46;
+  // The big fatalities: first both fighters, then close to what happens around the loser, as high as the scene needs.
+  const shot = scene && (def?.id === "statue" ? { from: 0, to: 600, near: .30, high: 2.75, wide: 5.6 } : def?.id === "galgen" ? { from: GALLOWS.sink, to: GALLOWS.emerge + 500, near: .10, high: 3, wide: 5.8 } : undefined), close = shot ? ease((scene.age - shot.from) / (shot.to - shot.from)) : 0;
+  const apart = Math.max(sMin, Math.min(sMax, w * .6 / (gap + 2.2))), s = (shot ? lerp(Math.min(apart, (floorY - hudBottom - 8) / shot.high), Math.min(w / shot.wide, (floorY - hudBottom - 8) / shot.high), close) : apart) * zoom, ax = w * .46;
   const x0 = GK.arena.x0 - 1.1, x1 = GK.arena.x1 + 1.1, left = ax / s, right = (w - ax) / s;
   const between = at.reduce((sum, p) => sum + p.x, 0) / at.length;
   // An ulti keeps the camera where it began until the opponent flies.
-  const mid = ulti ? lerp(between, ulti.run.base + ulti.run.face * GK.ultiGap * .62, valueAt([[0, 0], [260, 1], [ulti.plan.last + 60, 1], [ulti.plan.last + 520, 0]], ulti.t)) : between;
+  const mid = ulti ? lerp(between, ulti.run.base + ulti.run.face * GK.ultiGap * .62, valueAt([[0, 0], [260, 1], [ulti.plan.last + 60, 1], [ulti.plan.last + 520, 0]], ulti.t)) : shot ? lerp(between, scene.at.x - scene.face * shot.near, close) : between;
   const camX = left + right >= x1 - x0 ? (left - right) / 2 : Math.max(x0 + left, Math.min(x1 - right, mid));
   const room = (floorY - hudBottom - 8) / s, camY = Math.max(0, Math.max(...at.map((p, i) => staged(list[i]) ? 0 : p.y)) + 2.05 - room);
   // Screen shake for heavy hits (not with reduced motion).
@@ -1104,6 +1095,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     const age = (now - e.at) * (ours && last ? .55 : 1), amp = ours ? last ? 13 : 7 : cls ? (cls === "heavy" ? 5 : 0) : e.kind === "bighit" ? 5 : e.kind === "throw" || e.kind === "ko" ? 7 : e.kind === "finished" ? 8 : 0;
     if (amp && age >= 0 && age < 220) shake = Math.max(shake, amp * (1 - age / 220));
   }
+  if (shot && !f.reduced) (def!.id === "statue" ? POUR : GALLOWS).blows.forEach((at, i, all) => { const age = scene.age - at, amp = at === (def!.id === "statue" ? POUR.blows[1] : all[3]) ? 13 : 6; if (age >= 0 && age < 260) shake = Math.max(shake, amp * (1 - age / 260)); });
   const shakeX = shake ? Math.sin(f.t / 18) * shake : 0, shakeY = shake ? Math.cos(f.t / 23) * shake * .6 : 0;
   const v: View = { X: x => ax + (x - camX) * s + shakeX, Y: y => floorY - (y - camY) * s + shakeY, s, ax, w, h, reduced: f.reduced };
   // The banners of the fighting factions hang over their side; until the pick those of the two open ones.
@@ -1111,24 +1103,25 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   drawArena(ctx, v, camX, f.t, [flags[0] || "garde", flags[1] || "schatten"]);
   if (ulti) ultiBack(ctx, v, ulti);
 
-  // Fatality scene timing; reduced motion shows the end state at once.
-  const winner = g.winner ? g.players[g.winner] : undefined, loser = g.loser ? g.players[g.loser] : undefined;
-  const scene = g.finisher === "fatality" && winner && loser && (g.phase === "fatality" || g.phase === "end")
-    ? { def: fatalityOf(g), age: g.phase === "end" || f.reduced ? 99999 : now - g.phaseAt, at: pos(loser), face: loser.x >= winner.x ? 1 as const : -1 as const } : undefined;
-  const nailing = scene?.def?.id === "nagel" && scene;
+  const nailing = scene?.def.id === "nagel" && scene, pouring = scene?.def.id === "statue" && scene, hanging = scene?.def.id === "galgen" && scene;
   // The winner comes close enough for the hammer blows.
   // For the burning kiss she stands two metres away; from further off she comes through the fire.
-  if (scene?.def?.id === "luftkuss") for (const [i, me] of list.entries()) if (me === winner) {
+  if (scene?.def.id === "luftkuss") for (const [i, me] of list.entries()) if (me === winner) {
     const goal = scene.at.x - scene.face * KISS.gap, far = Math.abs(at[i].x - goal) > 1;
     at[i] = { ...at[i], x: far ? scene.age < KISS.step ? at[i].x : goal : lerp(at[i].x, goal, ease(scene.age / 420)) };
   }
   if (nailing) for (const [i, me] of list.entries()) if (me === winner) at[i] = { ...at[i], x: lerp(at[i].x, nailing.at.x - nailing.face * NAIL.gap, ease(nailing.age / 360)) };
-  if (scene?.def && !world) fatalityBack(ctx, v, scene.def.id, scene.at.x, scene.age);
+  if (pouring) for (const [i, me] of list.entries()) if (me === winner) at[i] = { ...at[i], x: lerp(at[i].x, pouring.at.x - pouring.face * POUR.gap, ease(pouring.age / 360)) };
+  // Down into its own shadow and up again beside the gallows.
+  if (hanging) for (const [i, me] of list.entries()) if (me === winner && hanging.age >= GALLOWS.emerge) at[i] = { ...at[i], x: hanging.at.x - hanging.face * GALLOWS.gap };
+  if (scene && !world) fatalityBack(ctx, v, scene.def.id, scene.at.x, scene.age, scene.face);
 
   // Shadows and player rings.
   list.forEach((me, i) => {
     const { x, y } = at[i], k = Math.max(.4, 1 - y / 4);
-    if (scene?.def && me === loser && scene.age > LOSER_GONE[scene.def.id]) return;
+    if (scene && me === loser && scene.age > LOSER_GONE[scene.def.id]) return;
+    // The big scenes move both off their marks and show everything on the ground themselves.
+    if (pouring ? pouring.age > 200 : hanging && hanging.age > (me === winner ? GALLOWS.sink - 100 : GALLOWS.hoist)) return;
     const role = staged(me), gone = role && ulti!.plan[role].gone; if (gone && ulti!.t >= gone[0] && ulti!.t < gone[1]) return;
     ctx.fillStyle = "#0b061466"; ctx.beginPath(); ctx.ellipse(v.X(x), v.Y(0) + 2, .5 * s * k, .1 * s * k, 0, 0, Math.PI * 2); ctx.fill();
     const player = s0.players.find(p => p.id === me.id);
@@ -1179,7 +1172,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
     list.forEach((me, i) => { if (!scene) aura(me, at[i].x, at[i].y, [0, 1.35]); });
     const heads = world({ frame: f, game: g, prev, shown, s, ax: ax + shakeX, camX, floor: v.Y(0),
       fighters: list.map((me, i) => ({ me, x: at[i].x, y: at[i].y, stop: at[i].stop, alpha: scene ? 1 : alphaOf(me, now - me.actAt) })),
-      ...(scene?.def && winner && loser && { scene: { id: scene.def.id, age: scene.age, winner: winner.id, loser: loser.id, x: scene.at.x, face: scene.face } }), ...(ulti && !scene && { ulti }) });
+      ...(scene && winner && loser && { scene: { id: scene.def.id, age: scene.age, winner: winner.id, loser: loser.id, x: scene.at.x, face: scene.face } }), ...(ulti && !scene && { ulti }) });
     if (!scene) list.forEach((me, i) => { if (staged(me)) return; const low = me.crouch || me.stun === "down" || me.stun === "ko"; const head = heads?.get(me.id); attachments(me, at[i].x, at[i].y, { head: head ? [(head[0] - at[i].x) * me.face, head[1] - at[i].y] : [.08, low ? 1.15 : 1.62], fh: [.5, 1.3] }, now - me.actAt); });
   }
 
@@ -1187,7 +1180,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
   const order = world ? [] : list.map((me, i) => ({ me, i })).sort((a, b) => (a.me.act ? 1 : 0) - (b.me.act ? 1 : 0));
   for (const { me, i } of order) {
     const { x, y } = at[i], faction = me.faction, look = lookOf(g, me), t = now - me.actAt;
-    const base = basePose(me, now, g.phaseAt), still = nailing ? me === winner ? nailPose(nailing.age) : nailedPose(nailing.age, base) : me.stun === "" || me.act === "getup" ? actPose(me, t, base) : base;
+    const base = basePose(me, now, g.phaseAt), still = nailing ? me === winner ? posesAt(NAIL_POSES, nailing.age) : nailedPose(nailing.age, base) : pouring ? me === winner ? posesAt(POUR_POSES, pouring.age) : mix(base, P.crouchHit, ease((pouring.age - 647) / 300)) : hanging ? me === winner ? posesAt(GALLOWS_POSES, hanging.age) : base : me.stun === "" || me.act === "getup" ? actPose(me, t, base) : base;
     // The slams turn over once on the way down.
     const lands = me.act ? (MOVES[me.act] as Move).slam?.[1] : undefined, p = lands && !f.reduced && t < lands * .8 ? { ...still, spin: -360 * ease(t / (lands * .8)) } : still;
     const drawn = at[i];
@@ -1198,7 +1191,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
       if (nailing) {
         const { age, face } = nailing, off = age >= NAIL.off, deep = nailDepth(age);
         ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, v.Y(0)); ctx.clip(); drawFighter(ctx, v, x, y - deep, me.face, sk, look, faction, now, off ? "body" : "all"); ctx.restore();
-        blood(ctx, v, x, face, age);
+        blood(ctx, v, x, face, age - NAIL.off);
         if (!off) continue;
         // The head flies in an arc from the neck into the winner's hand.
         const hand = skeleton(S.raise).fh, u = clamp01((age - NAIL.off) / (NAIL.caught - NAIL.off)), turn = -Math.PI * 2 * (1 - ease(u));
@@ -1206,25 +1199,25 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
         drawFighter(ctx, v, lerp(from[0], to[0], u), lerp(from[1], to[1], u) + 1.5 * u * (1 - u), me.face, { ...sk, head: [0, 0], hd: [Math.sin(turn), Math.cos(turn)] }, look, faction, now, "head");
         continue;
       }
-      if (scene.def?.id === "luftkuss") {
+      if (scene.def.id === "luftkuss") {
         // Burnt down to the bones, which stand for a moment and fall.
         const bare = scene.age >= KISS.bones - 500, heap = scene.age >= KISS.collapse;
         drawFighter(ctx, v, x, y, me.face, heap ? skeleton(mix(P.dizzy, P.lying, ease((scene.age - KISS.collapse) / 420))) : sk, bare ? BONES : scene.age >= KISS.ignite ? { ...look, cloth: "#2a1a14", cloth2: "#1c120e", metal: "#4a2a1c", metal2: "#33201a" } : look, bare ? "" : faction, now);
         continue;
       }
-      if (scene.def?.id === "statue") {
-        if (scene.age >= STATUE_AT) continue;
-        drawFighter(ctx, v, x, y, me.face, sk, look, faction, now);
-        const k = ease((scene.age - 500) / 1600);
-        if (k > 0) { ctx.save(); ctx.beginPath(); ctx.rect(0, v.Y(y + 2.2 * k), w, h); ctx.clip(); drawFighter(ctx, v, x, y, me.face, sk, STATUE, faction, now); ctx.restore(); }
-      } else {
-        const sink = ease((scene.age - 1300) / 1400) * 2.2;
-        if (sink >= 2.15) continue;
-        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, v.Y(0)); ctx.clip(); drawFighter(ctx, v, x, y - sink, me.face, sk, look, faction, now); ctx.restore();
+      if (hanging) {
+        // At the rope; in the end only the head is left in the noose.
+        const { age, face } = hanging, dead = age >= GALLOWS.blows[3], off = face * swung(age), up = GALLOWS.lift * ease((age - GALLOWS.hoist) / 160);
+        if (dead) drawFighter(ctx, v, x, 1.4 + GALLOWS.lift, me.face, { ...sk, head: [0, 0], hd: [0, 1] }, look, faction, now, "head"); else drawFighter(ctx, v, x + off, y + up, me.face, sk, look, faction, now);
+        continue;
       }
+      if (scene.age >= POUR.blows[1]) continue;
+      drawFighter(ctx, v, x, y, me.face, sk, look, faction, now);
+      const k = ease((scene.age - POUR.pour - 100) / 1100);
+      if (k > 0) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, v.Y(y + 1.7 * (1 - k))); ctx.clip(); drawFighter(ctx, v, x, y, me.face, sk, STATUE, faction, now); ctx.restore(); }
       continue;
     }
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = hanging && me === winner && hanging.age >= GALLOWS.sink && hanging.age < GALLOWS.emerge + 233 ? 0 : alpha;
     drawFighter(ctx, v, x, y, me.face, sk, look, faction, now);
     if (now - me.hurtAt >= 0 && now - me.hurtAt < 110) { ctx.globalAlpha = .45 * alpha; drawFighter(ctx, v, x, y, me.face, sk, FLASH, faction, now); }
     ctx.globalAlpha = 1;
@@ -1264,7 +1257,7 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
       for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(v.X(o.x + (k - 2) * .2), v.Y(o.y + .4 + (k % 2) * .5), (.25 + age / 600) * s, 0, Math.PI * 2); ctx.fill(); }
     }
   }
-  if (scene?.def && !world) fatalityFront(ctx, v, scene.def.id, scene.at.x, scene.age, winner ? pos(winner).x + winner.face * .4 : 0);
+  if (scene && !world) fatalityFront(ctx, v, scene.def.id, scene.at.x, scene.age, winner ? pos(winner).x + winner.face * .4 : 0, scene.face);
 
   if (f.debug) {
     drawCombatDebug(ctx, kombatDebug(s0 as KombatState, f.viewer), v, { x: 8, y: hudBottom + 4, names: f.names,
@@ -1302,8 +1295,8 @@ export function render(ctx: CanvasRenderingContext2D, f: MatchFrame, world?: (pi
       else if (age < 800 && g.winner !== f.viewer) callout(ctx, v, "FINISH IT!", w / 2, cy, big * .9, age, [PAPER, EMBER]);
       break;
     case "fatality": {
-      const show = scene?.def ? CALL_AT[scene.def.id] : 0;
-      if (scene?.def && (scene.age >= show || f.reduced)) {
+      const show = scene ? CALL_AT[scene.def.id] : 0;
+      if (scene && (scene.age >= show || f.reduced)) {
         callout(ctx, v, "FATALITY", cx, cy, big, scene.age - show, [GOLD_HI, EMBER]);
         pill(ctx, scene.def.name, cx, cy + big, 14);
       }

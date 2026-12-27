@@ -254,7 +254,7 @@ const SHOTS: Record<string, { view: [number, number, number][]; top: [number, nu
 const TROPHY = 1;
 /** One of the big fatalities (finishers.ts): both clips on one timeline, with the props and the body that comes apart. */
 export function finishScene(spec: FinishSpec, winner: Player & { path?: number[][] }, loser: Player & { path?: number[][] }): PilotScene {
-  const of = (p: Player, id: string) => { const clip = p.clips.find(c => c.name === id)!; return withFist(p.id, new T.AnimationClip(`neu:${id}`, clip.duration, clip.tracks)); }, clip = of(winner, spec.attacker), { view, top } = SHOTS[spec.id], all = view.reduce((a, b) => b[2] > a[2] ? b : a);
+  const of = (p: Player, id: string) => { const clip = p.clips.find(c => c.name === id)!; return withFist(p.id, new T.AnimationClip(`spiel:${id}`, clip.duration, clip.tracks)); }, clip = of(winner, spec.attacker), { view, top } = SHOTS[spec.id], all = view.reduce((a, b) => b[2] > a[2] ? b : a);
   return { figures: [{ id: winner.id, color: winner.color, clip, path: winner.path }, { id: loser.id, color: loser.color, clip: of(loser, spec.victim), path: loser.path, z: spec.distance, facing: -1 }], length: clip.duration + TROPHY, loops: false, split: false,
     center: all[1], width: all[2], island: 4.6, steady: true, view: view.map(([f, c, w]) => [f / 30, c, w] as const), top: top.map(([f, h]) => [f / 30, h] as [number, number]), effects: { finish: spec } };
 }

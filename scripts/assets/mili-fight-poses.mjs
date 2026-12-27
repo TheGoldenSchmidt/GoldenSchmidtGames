@@ -10,7 +10,7 @@
  */
 import { AIR } from "./combat-pilot-poses.mjs";
 import { GUARD as COMMON } from "./combat-pilot5-poses.mjs";
-import { GAME } from "./combat-pilot8-poses.mjs";
+import { GAME } from "./combat-pilot9-poses.mjs";
 
 const F = 1 / 30;
 const L = (swing, bend, down = 76, inward = 19, twist = 0) => ({ "UpperArmL.r": [-swing, -inward, -down], "LowerArmL.r": [twist, -bend, 0] });

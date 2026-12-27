@@ -709,7 +709,7 @@ test("Kampf-Pilot: Würfe und Fatality zu zweit, Entwürfe laden erst auf Wahl a
   expect(errors).toEqual([]);
 });
 
-test("Kampf-Pilot: Galgen und Goldene Statue als neue Szenen neben denen des Spiels, mit wählbarem Gegner, eigener Note und reduzierter Bewegung", async ({ page }, info) => {
+test("Kampf-Pilot: Galgen und Goldene Statue wie im Spiel, daneben die früheren Szenen, mit wählbarem Gegner, eigener Note und reduzierter Bewegung", async ({ page }, info) => {
   test.skip(info.project.name !== "phone", "Nur Smartphone");
   test.setTimeout(180000); // Zerlegen und Partikel ohne Grafikkarte.
   const { errors, packs, button, stage, slider, tab, group, choose, figure, contacts, phase, at } = await openPilot(page);
@@ -720,7 +720,7 @@ test("Kampf-Pilot: Galgen und Goldene Statue als neue Szenen neben denen des Spi
   ] as const;
   for (const { theme, name, scene, clips, old, blows, first, stops, marks } of scenes) {
     await choose(theme, name);
-    await expect(stage).toHaveAttribute("data-figures", `rig_mc_goldie:neu:${clips[0]} rig_malik:neu:${clips[1]}`, { timeout: 30000 });
+    await expect(stage).toHaveAttribute("data-figures", `rig_mc_goldie:spiel:${clips[0]} rig_malik:spiel:${clips[1]}`, { timeout: 30000 });
     await expect(stage).toHaveAttribute("data-effect", `Fatality ${scene}`);
     await expect(contacts).toHaveCount(blows);
     for (const mark of marks) await expect(ticks.filter({ hasText: mark })).toHaveCount(1);
@@ -728,20 +728,20 @@ test("Kampf-Pilot: Galgen und Goldene Statue als neue Szenen neben denen des Spi
     for (const [frame, shot] of stops) { await at(frame); await page.screenshot({ path: info.outputPath(`pilot-${scene}-${shot}.png`) }); }
     await at(Number(await slider.getAttribute("max"))); await at(first);
     await expect(phase).toHaveText("Schlag 1");
-    // The version says that it waits, and the one of the games keeps its name and its scene.
+    // The old version keeps its name and its scene.
     await tab("Fassung");
-    await expect(group("Fassung").getByRole("button")).toHaveText([/^Neu/, /^Im Spiel/]);
+    await expect(group("Fassung").getByRole("button")).toHaveText([/^Im Spiel/, /^Vorher/]);
     await expect(page.getByText("Nebeneinander laufen sie nicht")).toBeVisible();
-    await group("Fassung").getByRole("button", { name: /^Im Spiel/ }).tap();
+    await group("Fassung").getByRole("button", { name: /^Vorher/ }).tap();
     await expect(title).toHaveText(old[0]);
     await expect(stage).toHaveAttribute("data-effect", `Effekt ${old[1]}`);
-    await group("Fassung").getByRole("button", { name: /^Neu/ }).tap();
+    await group("Fassung").getByRole("button", { name: /^Im Spiel/ }).tap();
     await expect(title).toHaveText(name);
     await expect(stage).toHaveAttribute("data-effect", `Fatality ${scene}`);
     await tab("Bewerten");
     await button("Note 5 von 5").tap();
   }
-  expect(new Set(packs.filter(p => p.startsWith("combat-pilot")))).toEqual(new Set(["combat-pilot9.kit.glb"]));
+  expect(new Set(packs.filter(p => p.startsWith("combat-pilot")))).toEqual(new Set());
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("gsg-combat-pilot9-ratings") ?? "{}"))).toMatchObject({ "paar:goldPour": expect.anything(), "paar:gallows": expect.anything() });
 
   // Without effects both figures stay whole; with them the choice of the opponent holds for both scenes.
@@ -751,13 +751,13 @@ test("Kampf-Pilot: Galgen und Goldene Statue als neue Szenen neben denen des Spi
   await button("Effekte").tap();
   await figure("Wikinger Max");
   await group("Gegner").getByRole("button", { name: "Krösus", exact: true }).tap();
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:neu:gallowsStrike lab_kroesus:neu:gallowsVictim", { timeout: 30000 });
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:spiel:gallowsStrike lab_kroesus:spiel:gallowsVictim", { timeout: 30000 });
   await expect(stage).toHaveAttribute("data-effect", "Fatality gallows");
   await button("Pause").tap(); await at(178);
   await page.screenshot({ path: info.outputPath("pilot-gallows-kroesus.png") });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await choose("Garde", "Goldene Statue");
-  await expect(stage).toHaveAttribute("data-figures", "rig_max:neu:pourStrike lab_kroesus:neu:pourVictim");
+  await expect(stage).toHaveAttribute("data-figures", "rig_max:spiel:pourStrike lab_kroesus:spiel:pourVictim");
   await expect(stage).toHaveAttribute("data-effect", "Fatality goldPour");
   expect(errors).toEqual([]);
 });

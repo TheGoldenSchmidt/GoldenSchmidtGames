@@ -121,10 +121,10 @@ export function heldWeapon(figure: T.Object3D, object: T.Object3D, spec: WeaponS
     const ms = t * 1000, { keys } = spec; let i = 0; while (i + 2 < keys.length && keys[i + 1][0] <= ms) i++;
     const u = clamp((ms - keys[i][0]) / (keys[i + 1][0] - keys[i][0]), 0, 1), pitch = lerp(keys[i][1], keys[i + 1][1], u) * RAD, yaw = lerp(keys[i][2], keys[i + 1][2], u) * RAD;
     const both = Math.max(0, ...spec.both.map(([on, off]) => smooth(ms, on, on + 90) * (1 - smooth(ms, off - 90, off))));
-    right(a); left(b); a.lerp(b, .5 * both); d.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    right(a); left(b); a.lerp(b, .5 * both); d.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).applyQuaternion(figure.quaternion);
     let far = length; for (const blow of blows) { const near = 1 - Math.abs(t - blow.t) / .085; if (near <= 0) continue; const k = near * near * (3 - 2 * near); to.copy(blow.goal).sub(a); far = lerp(far, clamp(to.length(), length * .8, length * 1.25), k); d.lerp(to.normalize(), k).normalize(); }
     // Its face looks the way it is swung: ahead while it points up, down while it points ahead.
-    face.set(0, -Math.cos(pitch), Math.sin(pitch)); face.addScaledVector(d, -face.dot(d)).normalize(); side.crossVectors(d, face);
+    face.set(0, -Math.cos(pitch), Math.sin(pitch)).applyQuaternion(figure.quaternion); face.addScaledVector(d, -face.dot(d)).normalize(); side.crossVectors(d, face);
     object.position.copy(a); object.quaternion.setFromRotationMatrix(m.makeBasis(side, d, face)); object.scale.set(1, far / length, 1); return tip.copy(a).addScaledVector(d, far);
   };
 }

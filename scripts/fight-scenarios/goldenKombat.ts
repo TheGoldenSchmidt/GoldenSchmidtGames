@@ -36,14 +36,14 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
     cues: [tapA(0, 1, { x: .7, y: -.7, hb: true }), tapA(200, 1, { hb: true })], ms: 600,
     check: r => assert.deepEqual(actsOf(r, 1), ["sBT", "sBT2"]) }),
   gk({ id: "gk-v2-finale-garde", family: "finish", title: "Garde schließt mit Angriff ab", put: decider(),
-    cues: [tapA(0, 0, { hb: true }), hold(600, 0, RIGHT), hold(650, 0, NEUTRAL), hold(700, 0, RIGHT), hold(750, 0, DOWN), tapA(800, 0, { hb: true })], ms: 8000,
+    cues: [tapA(0, 0, { hb: true }), hold(600, 0, RIGHT), hold(650, 0, NEUTRAL), hold(700, 0, RIGHT), hold(750, 0, DOWN), tapA(800, 0, { hb: true })], ms: 11000,
     check: r => { assert.ok(final(r, 0).fatality); assert.ok(r.s.done); } }),
   gk({ id: "gk-v2-finale-nagel", family: "finish", title: "Garde treibt mit runter, vor, runter + Angriff den Nagel ein", put: decider(),
     cues: [tapA(0, 0, { hb: true }), hold(600, 0, DOWN), hold(650, 0, RIGHT), hold(700, 0, DOWN), tapA(750, 0, { hb: true })], ms: 8000,
     check: r => { assert.ok(final(r, 0).fatality); assert.equal(r.s.game.fatality, "nagel"); assert.ok(r.s.done); } }),
   gk({ id: "gk-v2-finale-schatten", family: "finish", title: "Schatten schließt mit Spezial ab", factions: SG, put: decider(),
-    cues: [tapA(0, 0, { hb: true }), hold(500, 0, LEFT), hold(1600, 0, DOWN), hold(1700, 0, LEFT), command(1800, 0, GK_CMD.specialV2)], ms: 2500,
-    check: r => { assert.ok(final(r, 0).fatality); assert.equal(r.s.game.phase, "fatality"); } }),
+    cues: [tapA(0, 0, { hb: true }), hold(500, 0, LEFT), hold(1600, 0, DOWN), hold(1700, 0, LEFT), command(1800, 0, GK_CMD.specialV2)], ms: 9500,
+    check: r => { assert.ok(final(r, 0).fatality); assert.equal(r.s.game.fatality, "galgen"); assert.equal(eventsOf(r, "win", 0)[0].at - eventsOf(r, "fatality", 0)[0].at, 7200); } }),
 
   // ---- Doppeltipp: Vorstoß und Ausweichschritt
   gk({ id: "gk-dash", family: "schritt", title: "Beide Fraktionen stoßen vor, der Klan weiter und schneller", put: at(-3, 3),
@@ -263,8 +263,8 @@ export const GOLDEN_KOMBAT_SCENARIOS: Scenario[] = [
 
   // ---- FINISH IT und Fatality
   gk({ id: "gk-fatality-garde", family: "finish", title: "Garde: vor, vor, runter + Schlag aus der Nähe", put: decider(),
-    cues: [tapA(0, 0), hold(600, 0, RIGHT), hold(650, 0, NEUTRAL), hold(700, 0, RIGHT), hold(750, 0, DOWN), tapA(800, 0)], ms: 8000,
-    check: r => { assert.equal(eventsOf(r, "finish", 0).length, 1); assert.ok(final(r, 0).fatality); assert.equal(r.s.game.finisher, "fatality"); assert.ok(r.s.done); } }),
+    cues: [tapA(0, 0), hold(600, 0, RIGHT), hold(650, 0, NEUTRAL), hold(700, 0, RIGHT), hold(750, 0, DOWN), tapA(800, 0)], ms: 11000,
+    check: r => { assert.equal(eventsOf(r, "finish", 0).length, 1); assert.ok(final(r, 0).fatality); assert.equal(r.s.game.finisher, "fatality"); assert.equal(eventsOf(r, "win", 0)[0].at - eventsOf(r, "fatality", 0)[0].at, 7500); assert.ok(r.s.done); } }),
   gk({ id: "gk-fatality-falsche-folge", family: "finish", title: "Falsche Folge: normaler Schlag beendet den Kampf", put: decider(),
     cues: [tapA(0, 0), hold(600, 0, RIGHT), hold(650, 0, DOWN), hold(700, 0, RIGHT), hold(750, 0, NEUTRAL), tapA(800, 0)], ms: 2000,
     check: r => { assert.ok(!final(r, 0).fatality); assert.equal(r.s.game.finisher, "hit"); assert.equal(eventsOf(r, "finished").length, 1); } }),
