@@ -45,9 +45,13 @@ docker build -t goldenschmidtgames .
 docker run --rm -p 3000:3000 -e PORT=3000 -v gsg-spielstaende:/app/.gsg-data goldenschmidtgames
 ```
 
+Das Image (auch bei Render) startet den vorab gebündelten Server `dist-server/index.js` statt `npm start`: Er muss den Quellcode nicht bei jedem Start übersetzen und wacht dadurch schneller auf. `npm run build:server` bündelt nur eigenen Code, die Pakete bleiben unverändert in `node_modules`.
+
+Beim Bauen des Images packt `scripts/compress-static.mjs` die Dateien aus `dist/` einmal mit Brotli und gzip. `server/staticFiles.ts` liefert die Fassung, die der Browser versteht, und kennzeichnet jede Datei nach ihrem Inhalt (ETag): Nach einer Auslieferung laden Handys nur geänderte Dateien neu. Das Packen von Unity und Modellen dauert gut eine Minute und läuft in einer eigenen Docker-Stufe, die nur bei Änderungen an `public/` oder am Packskript neu gebaut wird. `npm start` liefert ungepackt aus.
+
 Statisches Hosting unterstützt lokale Spiele und Handy-Räume; Serverräume brauchen einen erreichbaren Socket.IO-Server.
 
-Unity-Spiele (ein gemeinsamer Build in `public/unity/spiele/`, [Unity-Minispiele](UnityGames.md)): Der Node-Server setzt nur für `/unity/` eine gelockerte CSP (`'wasm-unsafe-eval'`, `blob:`, `frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`), liefert `.unityweb` mit `Content-Encoding: gzip` (Code als `application/wasm`) und cacht `Build/`-Dateien dauerhaft. Andere Hoster brauchen dieselben Header, sonst starten die Builds nicht. Die Builds werden mit Unity erzeugt und eingecheckt; Docker/Render bauen sie nicht.
+Unity-Spiele (ein gemeinsamer Build in `public/unity/spiele/`, [Unity-Minispiele](UnityGames.md)): Der Node-Server setzt nur für `/unity/` eine gelockerte CSP (`'wasm-unsafe-eval'`, `blob:`, `frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`), liefert `.unityweb` mit `Content-Encoding: gzip` oder im Image `br` (Code als `application/wasm`) und cacht `Build/`-Dateien dauerhaft. Andere Hoster brauchen dieselben Header, sonst starten die Builds nicht. Die Builds werden mit Unity erzeugt und eingecheckt; Docker/Render bauen sie nicht.
 
 ## Render und optional Turso
 
@@ -123,6 +127,8 @@ Noch einzurichten/zu bestätigen:
 - Render-Blueprint synchronisieren; Deploy-Branch `main` und CI-Abwarten im Dashboard bestätigen.
 
 ## Prüfgrenzen
+
+`npm run test:production` prüft den gebündelten Server samt gepackten Dateien, aber nicht das Docker-Image selbst; nach Änderungen am `Dockerfile` das Image lokal bauen und starten.
 
 `npm run test:restart` (Teil von `test:online`) prüft Neustart/Speicherfehler am echten Server, auch `RENDER=true` ohne Turso. Das beweist keine Haltbarkeit des Render-Free-Dateisystems.
 

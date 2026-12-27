@@ -10,6 +10,7 @@ import path from "node:path";
 import { Server } from "socket.io";
 import { accountRoutes, sessionCookie } from "./accountRoutes";
 import { hashToken } from "./accountStore";
+import { fileHeaders, packedFiles } from "./staticFiles";
 import { buildVersion, stampIndexHtml, stampServiceWorker, type BuildVersion } from "./version";
 export function createSpielraumServer(store = new RoomStore({ url: ":memory:" })) {
   const app = express();
@@ -92,23 +93,10 @@ if (existsSync(distDirectory)) {
   const sendWorker = stamped("sw.js", "js", stampServiceWorker);
   app.get(["/", "/index.html"], (_request, response, next) => { void sendIndex(response, next); });
   app.get("/sw.js", (_request, response, next) => { void sendWorker(response, next); });
-  app.use(express.static(distDirectory, {
-    maxAge: "1h",
-    setHeaders(response, filePath) {
-      if (filePath.endsWith("sw.js") || filePath.endsWith("manifest.webmanifest") || filePath.endsWith("index.html")) {
-        response.setHeader("Cache-Control", "no-cache");
-      } else if (filePath.includes(`${path.sep}assets${path.sep}`) || (filePath.includes(`${path.sep}unity${path.sep}`) && filePath.includes(`${path.sep}Build${path.sep}`))) {
-        // Vite assets and Unity build files carry content hashes in their names.
-        response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-      }
-      // Unity builds are gzip files (.unityweb): let the browser unpack them natively and compile
-      // WebAssembly while it streams in, instead of unpacking in JavaScript after the download.
-      if (filePath.includes(`${path.sep}unity${path.sep}`) && filePath.endsWith(".unityweb")) {
-        response.setHeader("Content-Encoding", "gzip");
-        response.setHeader("Content-Type", filePath.endsWith(".wasm.unityweb") ? "application/wasm" : filePath.endsWith(".js.unityweb") ? "application/javascript" : "application/octet-stream");
-      }
-    }
-  }));
+  // Only the container image has packed files, next to the bundled server.
+  const packed = packedFiles(path.join(path.dirname(fileURLToPath(import.meta.url)), "static"));
+  if (packed) app.use(packed);
+  app.use(express.static(distDirectory, { maxAge: "1h", lastModified: !packed, setHeaders: (response, file) => fileHeaders(response as express.Response, path.relative(distDirectory, file)) }));
   app.use((request, response, next) => {
     if (request.method !== "GET" || !request.accepts("html")) return next();
     void sendIndex(response, next);

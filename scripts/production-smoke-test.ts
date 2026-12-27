@@ -1,12 +1,27 @@
 import {CHARACTERS,CLASSIC_CHARACTERS,RIGGED_CHARACTERS,characterPortrait,type CharacterId} from "../shared/characters";
 import assert from "node:assert/strict";
-import { readdir } from "node:fs/promises";
-import { createSpielraumServer } from "../server/index";
+import { spawn } from "node:child_process";
+import { readdir, readFile } from "node:fs/promises";
+import { get, type IncomingMessage } from "node:http";
+import path from "node:path";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
+import { io } from "socket.io-client";
+import type { createSpielraumServer as CreateServer } from "../server/index";
 import { UNITY_BUILD, UNITY_GAMES } from "../src/unityGames";
 
+// What the container image runs (Dockerfile): the bundled server with packed files, built by pretest:production.
+const BUNDLE = "../dist-server/index.js";
+const { createSpielraumServer } = await import(BUNDLE) as { createSpielraumServer: typeof CreateServer };
 const server = createSpielraumServer();
 const port = await server.listen(0);
 const origin = `http://127.0.0.1:${port}`;
+/** The answer as it travels, without the unpacking of fetch. */
+const raw = (address: string, headers: Record<string, string> = {}, method = "GET") => new Promise<{ status: number; headers: IncomingMessage["headers"]; body: Buffer }>((resolve, reject) => {
+  get(origin + address, { headers, method }, answer => {
+    const parts: Buffer[] = []; answer.on("data", part => parts.push(part)); answer.on("error", reject);
+    answer.on("end", () => resolve({ status: answer.statusCode!, headers: answer.headers, body: Buffer.concat(parts) }));
+  }).on("error", reject);
+});
 
 try {
   const [page, manifest, serviceWorker, health] = await Promise.all([
@@ -110,7 +125,52 @@ try {
     if (file.includes(".framework.js")) assert.match(await (await fetch(`${origin}${folder}${file}`)).text(), /function MainLoop_runner\(/, "Unity: boot.js erkennt den Bildtakt der Engine nicht mehr");
     if (file.endsWith(".wasm.unityweb")) assert.equal(response.headers.get("content-type"), "application/wasm", `Unity: ${file} als WebAssembly`);
   }
-  console.log(`Produktionsprüfung erfolgreich: HTML, Manifest, Service Worker, 3D-Module im PWA-Cache, Unity-Tests und Health-Check auf Port ${port}`);
+  // Every file arrives with exactly its content, whatever the browser can unpack, and is named by its content.
+  const built = (await readdir("dist", { recursive: true, withFileTypes: true })).filter(entry => entry.isFile())
+    .map(entry => "/" + path.relative("dist", path.join(entry.parentPath, entry.name)).split(path.sep).join("/")).filter(file => !["/index.html", "/sw.js"].includes(file));
+  let packed = 0, unityPacked = 0;
+  for (const file of built) {
+    const content = await readFile(path.join("dist", file)), unityFile = file.endsWith(".unityweb"), plain = unityFile ? gunzipSync(content) : content, types = new Set<string>();
+    for (const accept of ["gzip, deflate, br, zstd", "gzip", "identity"]) {
+      const answer = await raw(encodeURI(file), { "accept-encoding": accept }), encoding = answer.headers["content-encoding"];
+      assert.equal(answer.status, 200, file); types.add(answer.headers["content-type"]!);
+      assert.ok(!encoding || accept.includes(encoding) || unityFile && encoding === "gzip", `${file}: ${encoding} nicht verlangt`);
+      const body = encoding === "br" ? brotliDecompressSync(answer.body) : encoding === "gzip" ? gunzipSync(answer.body) : answer.body;
+      assert.ok(body.equals(plain), `${file} (${accept}): anderer Inhalt`);
+      assert.ok(answer.body.length <= content.length, `${file} (${accept}): größer als die Datei`);
+      if (encoding === "br") { packed++; if (unityFile) unityPacked++; assert.match(answer.headers.vary ?? "", /accept-encoding/i, file); }
+      const tag = answer.headers.etag!; assert.match(tag, /^"[\w-]{22}(-br|-gzip)?"$/, `${file}: ETag nach Inhalt`);
+      assert.equal(answer.headers["last-modified"], undefined, `${file}: das Datum ändert sich mit jeder Auslieferung`);
+      if (accept.includes("br")) for (const known of [tag, `W/${tag}`]) assert.equal((await raw(encodeURI(file), { "accept-encoding": accept, "if-none-match": known })).status, 304, `${file}: unverändert`);
+    }
+    assert.equal(types.size, 1, `${file}: ein Dateityp für alle Fassungen`);
+  }
+  assert.ok(packed > 100 && unityPacked === 3, `${packed} gepackte Dateien, davon ${unityPacked} von Unity`);
+  const model = "/models/anims.glb", part = await raw(model, { "accept-encoding": "br", range: "bytes=0-3" });
+  assert.equal(part.status, 206); assert.equal(part.headers["content-encoding"], undefined); assert.equal(part.body.toString("ascii"), "glTF");
+  const head = await raw(model, { "accept-encoding": "br" }, "HEAD"); assert.equal(head.headers["content-encoding"], "br"); assert.equal(head.body.length, 0);
+  assert.equal((await raw("/models/%2e%2e/%2e%2e/package.json", { accept: "*/*" })).body.includes("devDependencies"), false);
+
+  // The image starts this file directly: ready within seconds, and it ends by itself when Render stops it.
+  const child = spawn(process.execPath, ["dist-server/index.js"], { stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, PORT: "0", GSG_DATABASE_FILE: ":memory:", TURSO_DATABASE_URL: "", TURSO_AUTH_TOKEN: "", GSG_ADMIN_INVITE: "" } });
+  try {
+    const address = await new Promise<string>((resolve, reject) => {
+      const late = setTimeout(() => reject(new Error("Gebündelter Server startet nicht")), 20000); let text = "";
+      child.stdout.on("data", data => { text += data; const found = /http:\/\/localhost:\d+/.exec(text); if (found) { clearTimeout(late); resolve(found[0]); } });
+      child.once("exit", code => { clearTimeout(late); reject(new Error(`Gebündelter Server endet mit ${code}`)); });
+    });
+    assert.equal((await fetch(`${address}/api/health`)).status, 200);
+    // A room over a real WebSocket: a bundled socket library once started fine and broke at the first longer message.
+    const socket = io(address.replace("localhost", "127.0.0.1"), { transports: ["websocket"], reconnection: false });
+    try {
+      const created = await socket.timeout(5000).emitWithAck("room:create", { playerId: "produktion-1", name: "Produktionsprüfung mit längerem Namen", characterId: CHARACTERS[0].id }) as { ok: boolean; error?: string; data?: { code?: string } };
+      assert.ok(created.ok, created.error); assert.match(created.data?.code ?? "", /^\w{5}$/);
+    } finally { socket.disconnect(); }
+    const ended = new Promise(resolve => child.once("exit", (code, signal) => resolve(code ?? signal)));
+    child.kill("SIGTERM"); assert.equal(await ended, 0, "Ende nach SIGTERM");
+  } finally { child.kill("SIGKILL"); }
+  console.log(`Produktionsprüfung erfolgreich: HTML, Manifest, Service Worker, 3D-Module im PWA-Cache, Unity-Tests, gepackte Dateien, Online-Raum am gebündelten Server, Health-Check auf Port ${port}`);
 } finally {
   await server.close();
 }
