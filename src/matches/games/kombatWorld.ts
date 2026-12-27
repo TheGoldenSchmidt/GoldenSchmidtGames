@@ -3,7 +3,6 @@ import { FATALITIES, FIGURE_FACTION, GK, isThrow, isUlti, type FatalityId, type 
 import { FIGURE_SPECS, loadCharacterKit, playedIdFor, riggedFigure, type CharacterKit, type FigureId } from "../../three/riggedFigure";
 import { loadClips } from "../../three/animationStyles";
 import { fightPack, loadFightClips } from "../../three/fightPacks";
-import { FINISHERS, isStaged, loserWay, stiffens } from "../../three/finishScene";
 import { createShield, type KombatShield } from "../../three/kombatShield";
 import { createBurst, createLiveSpecial, type LiveSpecial } from "../../three/liveSpecial";
 import { createUltiEffects, type UltiEffects } from "../../three/ultiEffects";
@@ -11,7 +10,7 @@ import { createMiliFire, createMiliShots, isFireClip, lightPool, type FireClip, 
 import { PLAYER_COLORS } from "../../three/sceneKit";
 import type { MatchWorldFactory } from "../client";
 import { render, type KombatPicture } from "./goldenKombat";
-import { createFinish, createStagedFinish, type Finish, type StagedFinish } from "./kombatFinish";
+import { createFinish, type Finish } from "./kombatFinish";
 import { hitClassOf } from "./hitFeedback";
 import { CLIPS, MOTIONS, STAND_IN, gripPlace, kombatPose, newMemory, phaseOf, stopPose, type KombatMemory, type KombatPose } from "./kombatMotion";
 import { ACT_OF, bareHit, LIVE_SPECIALS, sameHit, sunk, trackSpecials, type LiveId } from "./kombatSpecials";
@@ -87,13 +86,9 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
   }
   /** The fatalities two bodies play, built before the fight: `${winner}:${id}`; `undefined` for a pair that cannot. */
   const finishes = new Map<string, Finish | undefined>();
-  /** The other two, where both play on as in the fight: `${winner}:${id}`. */
-  const scenes = new Map<string, StagedFinish | undefined>();
-  const built = (by: string, id: FatalityId) => finishes.has(`${by}:${id}`) || scenes.has(`${by}:${id}`);
   function build(id: FatalityId, by: Actor, on: Actor) {
     const actor = (a: Actor) => ({ figure: a.figure, group: a.model.group, height: HEIGHT, show: (clip: string, phase: number) => show(a, clip, phase), has: (clip: string) => a.clips.has(clip), solid: (on: boolean) => a.model.setSolid(on) });
-    if (isStaged(id)) scenes.set(`${by.id}:${id}`, createStagedFinish(id, scene, actor(by), actor(on), calm));
-    else { const made = createFinish(id, scene, actor(by), actor(on), calm); made?.rest(); finishes.set(`${by.id}:${id}`, made); }
+    const made = createFinish(id, scene, actor(by), actor(on), calm); made?.rest(); finishes.set(`${by.id}:${id}`, made);
     compiled = false; for (const a of [by, on]) a.clip = undefined;
   }
   /** The special attacks of the Garde and the Schattenklan, one of each per fighter: `${fighter}:${id}`. `guard`: how the golden guardian stands. */
@@ -114,15 +109,16 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
     ultis.set(`${by.id}:${on.id}`, createUltiEffects(faction, scene, body(by), body(on), GK.ultiGap, double, calm)); compiled = false;
   }
   /** One piece of preparation per picture: her fire, the special attacks, the bodies, the fatalities, the ultis, the shaders, last a first drawing of what they bring. */
-  function prepare({ game: g, camX }: KombatPicture) {
+  function prepare(p: KombatPicture) {
+    const { game: g, camX } = p;
     for (const a of actors.values()) if (a.fire && !a.warm) { a.warm = !a.fire.warm(); a.clip = undefined; return; }
     for (const by of actors.values()) {
       const faction = g.players[by.id]?.faction, id = faction && faction !== "flammen" ? LIVE_SPECIALS[faction].find(id => !specials.has(`${by.id}:${id}`)) : undefined;
       if (id) { if (!bursts.has(by.id)) bursts.set(by.id, createBurst(faction as "garde" | "schatten", scene, calm)); equip(by, id); return; }
     }
     if (g.phase !== "select") for (const by of actors.values()) for (const on of actors.values()) {
-      const me = g.players[by.id], id = me?.faction ? FATALITIES[me.faction].map(f => f.id).find(id => !built(by.id, id)) : undefined; if (by === on || !id) continue;
-      if (id === "nagel") for (const a of [by, on]) if (!a.measured) { a.model.setSolid(true); a.model.setSolid(false); a.measured = true; return; }
+      const me = g.players[by.id], id = me?.faction ? FATALITIES[me.faction].map(f => f.id).find(id => !finishes.has(`${by.id}:${id}`)) : undefined; if (by === on || !id) continue;
+      if (id === "nagel" || id === "statue") for (const a of [by, on]) if (!a.measured) { a.model.setSolid(true); a.model.setSolid(false); a.measured = true; return; }
       build(id, by, on); return;
     }
     if (g.phase !== "select") for (const by of actors.values()) for (const on of actors.values()) {
@@ -132,7 +128,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
     if (!compiled) { compiled = true; shaders = false; void renderer.compileAsync(scene, camera).catch(() => {}).then(() => { shaders = true; }); return; }
     // Some drivers finish a shader only when it draws: every special, ulti and fatality is drawn once, under the picture that follows.
     if (shaders) for (const s of specials.values()) if (s.warm(camX, camera.position)) { renderer.render(scene, camera); s.rest(); return; }
-    if (shaders) for (const s of scenes.values()) if (s) { s.place(camX, 1); if (s.warm(camera.position)) { renderer.render(scene, camera); s.rest(); return; } }
+    if (shaders) for (const f of finishes.values()) if (f) { aim(p, -Math.PI / 2, new T.Vector3(0, 0, f.distance / 2)); if (f.warm(camera.position)) { for (const a of actors.values()) a.clip = undefined; renderer.render(scene, camera); f.rest(); return; } }
     if (shaders) for (const u of ultis.values()) { u.place(camX, 1); if (u.warm()) { renderer.render(scene, camera); u.rest(); return; } }
   }
   function endFinish() { finish?.rest(); finish = undefined; for (const a of actors.values()) { a.clip = undefined; a.model.group.rotation.set(0, a.yaw, 0); } }
@@ -144,7 +140,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
     const next = p.scene && finishes.get(`${p.scene.winner}:${p.scene.id}`); if (finish && finish !== next) endFinish(); finish = next;
     const pair = finish && p.scene;
     // Always one plane, below everything unless somebody goes through the floor: their number is part of the shaders.
-    ground.constant = p.scene && (p.scene.id === "schlund" || p.scene.id === "nagel") || p.ulti ? .004 : 50;
+    ground.constant = p.scene && p.scene.id !== "luftkuss" || p.ulti ? .004 : 50;
     const heads = new Map<string, [number, number]>(), bodies: LiveBody[] = [];
     if (p.scene) { track.clear(); for (const s of [...specials.values(), ...bursts.values()]) s.rest(); }
     const foeOf = (me: Kombatant) => p.fighters.find(o => o.me !== me)?.me;
@@ -153,25 +149,22 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
       const winner = p.fighters.find(o => o.me.id === pair.winner)!, base = pair.x - pair.face * finish.distance;
       for (const a of actors.values()) { a.model.group.visible = true; a.memory = undefined; if (a.shield) a.shield.group.visible = false; }
       for (const u of ultis.values()) u.rest();
-      finish.update(pair.age, pair.face);
       const by = actors.get(pair.winner)!, on = actors.get(pair.loser)!;
-      // The winner comes from wherever the fight ended; far away a Flammenteufel goes through the fire (see KISS_STEP in goldenKombat.tsx).
-      const from = (winner.x - base) * pair.face; by.model.group.position.z += from; by.model.group.visible = winner.alpha > .5;
+      aim(p, -pair.face * Math.PI / 2, new T.Vector3(0, 0, (p.camX - base) * pair.face));
+      // The winner comes from wherever the fight ended: the Garde slides in, a Flammenteufel goes through the fire (see KISS in goldenKombat.tsx), the Schattenklan through its shadow.
+      finish.update(pair.age, pair.face, ((finish.id === "galgen" || finish.id === "statue" ? winner.me.x : winner.x) - base) * pair.face, camera.position); by.model.group.visible = winner.alpha > .5;
       for (const a of [by, on]) { a.blend.apply(dt); a.model.settle(dt); a.model.group.updateMatrixWorld(true); }
       for (const l of finish.lights) lights.add(l, scene, pair.face > 0 ? -1 : 1);
       for (const a of actors.values()) a.fire?.clear(); shots.clear(); lights.show();
-      aim(p, -pair.face * Math.PI / 2, new T.Vector3(0, 0, (p.camX - base) * pair.face));
-      host.dataset.fightClip = by.clip ?? ""; paint(); return heads;
+      host.dataset.fightClip = by.clip ?? ""; host.dataset.fatality = finish.id; paint(); return heads;
     }
 
     aim(p, 0, new T.Vector3(p.camX, 0, 0));
     const stage = p.ulti && ultis.get(`${p.ulti.run.by}:${p.ulti.run.on}`), time = p.ulti ? p.ulti.t / 1000 : 0;
     for (const u of ultis.values()) if (u !== stage) u.rest(); if (stage && p.ulti) stage.place(p.ulti.run.base, p.ulti.run.face);
-    const over = p.scene && isStaged(p.scene.id) ? { ...FINISHERS[p.scene.id], id: p.scene.id, t: p.scene.age / 1000, face: p.scene.face } : undefined, around = over && scenes.get(`${p.scene!.winner}:${over.id}`);
-    for (const s of scenes.values()) if (s !== around) s?.rest(); if (over) around?.place(p.scene!.x, over.face);
     for (const { me, x, y, stop, alpha } of p.fighters) {
       const a = actors.get(me.id); if (!a) continue;
-      const foe = foeOf(me), m = a.memory ??= newMemory(me), { model } = a, group = model.group, lost = p.scene?.loser === me.id ? over : undefined, winning = p.scene?.winner === me.id ? p.scene : undefined;
+      const foe = foeOf(me), m = a.memory ??= newMemory(me), { model } = a, group = model.group, winning = p.scene?.winner === me.id ? p.scene : undefined;
       const role = isUlti(me.act) ? "by" as const : me.stun === "ulti" ? "on" as const : undefined, staged = role && stage;
       const bound = me.stun === "hit" && f.cur.events.some(e => e.hit?.move === "bann" && e.ids[0] === me.id && sameHit(e, me.hurtAt));
       let pose = kombatPose(me, foe, g, now, m, bound);
@@ -180,10 +173,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
         if (a.stop?.seq !== stop) { const e = f.cur.events.find(o => o.seq === stop); a.stop = { seq: stop, pose: e ? stopPose(me, foe, m, e.hit?.by === me.id, hitClassOf(e) ?? "light") : pose }; if (me.id === f.viewer && e) host.dataset.lastStop = `${hitClassOf(e)}:${stop}`; }
         pose = a.stop.pose;
       } else a.stop = undefined;
-      if (winning && over) { if (over.t < over.until) pose = { clip: over.clip, phase: Math.min(1, over.t / over.takes), blend: 100 }; }
-      else if (winning?.id === "luftkuss" && winning.age < 6800) pose = { clip: "kissStrike", phase: winning.age / 6800, blend: 80 };
-      // The gold holds the staggering loser fast.
-      if (lost?.id === "statue") pose = { clip: "dizzy", part: "gold", phase: stiffens(lost.t), blend: 140 };
+      if (winning?.id === "luftkuss" && winning.age < 6800) pose = { clip: "kissStrike", phase: winning.age / 6800, blend: 80 };
 
       // Place: in the rules, in the grip of a throw, or on the way out of it.
       let px = x, py = y;
@@ -196,13 +186,12 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
       drawn.set(me.id, { x: px, y: py });
       // Schattenschritt: into the floor and out of it again.
       if (me.act === "sSchritt" && specials.has(`${me.id}:shadowStep`)) py -= sunk((now - me.actAt) / 1000);
-      if (lost) { const [away, up] = loserWay(lost.id, lost.t); px += away * lost.face; py += up; }
 
       if (staged) a.held = true;
       const flying = me.stun === "air" && !!m.thrown, throwing = isThrow(me.act) && (m.gripped || foe?.stun === "held"), face = held ? -foe!.face : flying ? m.face : me.face, goal = face * (held || flying || throwing || staged ? STRAIGHT : SIDE);
       const jumped = Math.abs(px - group.position.x) > 1.6; a.yaw = jumped || pose.hidden ? goal : a.yaw + Math.max(-TURN * dt, Math.min(TURN * dt, goal - a.yaw));
       group.position.set(px, py, 0); group.rotation.set(0, a.yaw, 0);
-      group.visible = !pose.hidden && alpha > .02 && !(lost && lost.t >= lost.gone);
+      group.visible = !pose.hidden && alpha > .02;
       const action = `${pose.clip}:${pose.part ?? (pose.step ? `${me.actAt}:${pose.step.start}` : "")}`;
       if (a.key !== undefined && a.key !== action) a.blend.begin(jumped ? 0 : pose.blend);
       a.key = action;
@@ -238,7 +227,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
     const live: LiveShot[] = g.shots.map(s => { const b = p.prev.shots?.find(o => o.id === s.id); return { id: s.id, kind: s.kind, x: b ? b.x + (s.x - b.x) * f.alpha : s.x, y: s.y, dir: s.vx < 0 ? -1 as const : 1 as const, age: now - s.born, life: s.kind === "gift" ? s.boost ? 1250 : 1050 : undefined, strong: Boolean(s.boost) }; });
     for (const e of f.cur.events) if (e.seq > seen) { if (e.hit?.move === "feuerball" && now - e.at < 220) { const by = g.players[e.hit.by]; shots.hit(e.hit.x, e.hit.y, by && by.x > e.hit.x ? -1 : 1); } seen = Math.max(seen, e.seq); }
     if (stage) { stage.update(time, dt); for (const l of stage.lights) lights.add(l, stage.frame, -1); }
-    if (over) { around?.update(over.t, camera.position); host.dataset.fatality = around ? over.id : ""; } else delete host.dataset.fatality;
+    delete host.dataset.fatality;
     shots.update(p.scene ? [] : live, bodies, dt, lights); lights.show(); paint();
     return heads;
   }
@@ -285,7 +274,7 @@ export const kombatWorld: MatchWorldFactory = (host, read, fail) => {
   void load().catch(error => { if (!disposed) { console.warn("Golden Kombat: Figuren nicht geladen", error); fail(); } });
   return { dispose() {
     disposed = true; frames.cancel(); renderer.domElement.removeEventListener("webglcontextlost", fail);
-    for (const f of finishes.values()) f?.dispose(); for (const s of scenes.values()) s?.dispose(); for (const u of ultis.values()) u.dispose(); for (const s of [...specials.values(), ...bursts.values()]) s.dispose(); for (const d of doubles) d.dispose(); shots.dispose(); lights.dispose(); for (const a of actors.values()) { a.shield?.dispose(); a.fire?.dispose(); a.model.dispose(); }
+    for (const f of finishes.values()) f?.dispose(); for (const u of ultis.values()) u.dispose(); for (const s of [...specials.values(), ...bursts.values()]) s.dispose(); for (const d of doubles) d.dispose(); shots.dispose(); lights.dispose(); for (const a of actors.values()) { a.shield?.dispose(); a.fire?.dispose(); a.model.dispose(); }
     renderer.dispose(); canvas.remove(); delete host.dataset.fightClip; delete host.dataset.fatality; delete host.dataset.specials; delete host.dataset.fighters; delete host.dataset.lastStop;
   } };
 };

@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MOVES as duel } from "../shared/matches/goldenKombat";
 import { MOVES as platform } from "../shared/matches/schulterkampf";
 import { clips } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/CombatClips.json";
+import { scenes } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FinishScenes.json";
 import { items, moves } from "../unity/GoldenSchmidtUnity/Assets/GSG/Resources/GSG/FightMotion.json";
 
 const root = "unity/GoldenSchmidtUnity/Assets/GSG/";
@@ -22,7 +23,7 @@ export async function checkUnityCombatClips() {
   const mapped = [...moves, ...items].map(m => m.act).concat(special);
   assert.deepEqual(mapped.sort(), Object.keys(platform).sort(), "Alle Züge genau einmal zuordnen");
   const ids = new Set(clips.map(c => c.id));
-  assert.equal(ids.size, 69);
+  assert.equal(ids.size, 73);
   assert.equal(clips.length, ids.size);
   for (const [rig, file] of [["kit", "fight_anims"], ["max", "max_fight"]]) {
     const pack = await load(root + "Models/" + file + ".glb");
@@ -55,13 +56,13 @@ export async function checkUnityCombatClips() {
     }
     const visited = new Set<string>();
     let checked = 0;
-    // Stage 5 replaces its predecessors, stage 4 adds the Meteorhammer and "Nägel mit Köpfen", stage 6 the specials and steps of Golden Kombat, stage 7 the Sichelmond, stage 8 the specials that used to borrow a clip; stages 3 to 8 have no Codex variants. The packs hold the older clips in
+    // Stage 5 replaces its predecessors, stage 4 adds the Meteorhammer and "Nägel mit Köpfen", stage 6 the specials and steps of Golden Kombat, stage 7 the Sichelmond, stage 8 the specials that used to borrow a clip, stage 9 the gallows and the poured gold; stages 3 to 9 have no Codex variants. The packs hold the older clips in
     // the new guard and with the arms and legs out of the body: trunk and head move as in the pilot, limbs by their own keys.
     const trunk = /^(pelvis|spine_0\d|neck_01|Head|Hips|Spine|Chest|Neck)\./;
-    for (const stage of ["5", "", "2", "3", "4", "6", "7", "8"]) {
+    for (const stage of ["5", "", "2", "3", "4", "6", "7", "8", "9"]) {
       const prefix = "public/models/lab/combat-pilot" + stage;
       const pilot = await load(prefix + "." + rig + ".glb");
-      const alone = ["3", "4", "5", "6", "7", "8"].includes(stage);
+      const alone = ["3", "4", "5", "6", "7", "8", "9"].includes(stage);
       const variants = alone ? [] : await load(prefix + "-codex." + rig + ".glb");
       const catalog = JSON.parse(await readFile("src/figures/combatPilot" + stage + ".json", "utf8"));
       const codex = alone ? { clips: [] } : JSON.parse(await readFile("src/figures/combatPilot" + stage + "Codex.json", "utf8"));
@@ -106,6 +107,19 @@ export async function checkUnityCombatClips() {
     assert.equal(strike.caught, fatality.headCaught);
     assert.equal(victim.grip, fatality.distance);
     assert.ok(strike.path!.length && victim.path!.length && strike.ms === victim.ms, "Nägel mit Köpfen: Wege und gemeinsame Uhr");
+    // The big fatalities read what happens when from a file of their own: the same scenes as in the pilot.
+    const wanted = JSON.parse(await readFile("src/figures/combatPilot9.json", "utf8")).scenes;
+    assert.deepEqual(scenes.map(s => s.id), wanted.map((s: { id: string }) => s.id));
+    for (const [i, s] of scenes.entries()) {
+      const w = wanted[i], [by, on] = [s.attacker, s.victim].map(id => clips.find(c => c.id === id)!);
+      assert.deepEqual({ attacker: s.attacker, victim: s.victim, distance: s.distance, blows: s.blows }, { attacker: w.attacker, victim: w.victim, distance: w.distance, blows: w.blows }, s.id);
+      assert.deepEqual(Object.fromEntries(s.moments.map(m => [m.key, m.ms])), w.moments, s.id + " Ablauf");
+      assert.deepEqual(s.contacts, w.contacts.map((c: { ms: number }) => c.ms), s.id + " Berührungen");
+      assert.deepEqual(s.cuts.map(c => ({ at: c.ms, parts: c.parts })), w.cuts, s.id + " Schnitte");
+      assert.deepEqual(s.swing.map(k => [k.ms, k.deg, ...k.turn ? ["out"] : []]), w.swing ?? [], s.id + " Pendeln");
+      assert.deepEqual([s.both, s.keys], [w.weapon.both.flat(), w.weapon.keys.flat()], s.id + " Waffe");
+      assert.ok(by.path!.length && on.path!.length && by.ms === on.ms && by.ms === w.moments.end, s.id + ": Wege und gemeinsame Uhr");
+    }
     assert.ok(checked > 4 * ids.size, rig + ": Rumpfspuren verglichen");
   }
   for (const m of moves) {

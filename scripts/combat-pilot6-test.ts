@@ -14,7 +14,7 @@ import { GK, MOVES, SHOTS } from "../shared/matches/goldenKombat";
 import { bodyPoints } from "../src/three/bodyContact";
 import { pilotFile, type PilotTier } from "../src/three/combatPilot";
 import { RIGGED_SPECS, type FigureId } from "../src/three/riggedFigure";
-import { MAW, STATUE } from "../src/three/finishScene";
+import { MAW } from "../src/three/finishScene";
 import { FORMER_SUPERS, SPECIAL_SCENES as ALL_SCENES, type SpecialScene } from "../src/three/specialScene";
 import { ULTIS, ultiPlace, type UltiAct } from "../src/matches/games/kombatUlti";
 import { MeasuredBody, selfOverlap } from "./body-overlap";
@@ -91,14 +91,10 @@ function checkBorrowed() {
   }
   for (const id of FINISHERS) {
     const scene = SPECIAL_SCENES[id] as SpecialScene, [from, to] = scene.foe!.hidden!;
-    assert.ok(near(scene.length - scene.cast, GK.fatalityMs / 1000), `${id}: so lang wie im Spiel`);
+    assert.ok(near(scene.length - scene.cast, GK.fatalityMs / 1000), `${id}: so lang wie damals im Spiel`);
     assert.ok(scene.act![0].start === 0 && scene.foe!.clips.every(c => c.id === "dizzy") && scene.cast < scene.hit && scene.hit < scene.end, `${id}: Ablauf`);
     assert.ok(to > scene.length && (id === "statueFinish" ? from === scene.end : from < scene.end && scene.foe!.way(from)[1] === -MAW.deep), `${id}: Verlierer ist am Ende fort`);
   }
-  // The moments the game stages them with (KombatGame.Finish.cs).
-  const staged = readFileSync(new URL("../unity/GoldenSchmidtUnity/Assets/GSG/Scripts/Runtime/Kombat/KombatGame.Finish.cs", import.meta.url), "utf8"), game = (name: string) => Number(staged.match(new RegExp(`${name} = ([\\d.]+)f`))![1]);
-  assert.deepEqual([...STATUE.rise, STATUE.still, STATUE.crack, STATUE.burst], ["StatueRise", "StatueFull", "StatueStill", "StatueFull", "StatueBurst"].map(game), "Goldene Statue: Zeiten wie in Unity");
-  assert.deepEqual([MAW.reach[0], ...MAW.sink, MAW.deep, ...MAW.shut], ["MawReach", "MawSink", "MawGone", "MawDeep", "MawShut", "MawClosed"].map(game), "Schattenschlund: Zeiten wie in Unity");
   for (const [id, scene, move, shot] of [["goldCoin", goldCoin, MOVES.gTaler, SHOTS.taler], ["shadowBlade", shadowBlade, MOVES.sKlinge, SHOTS.klinge]] as const) {
     assert.ok(near(scene.cast * 1000, move.shot.at, .5), `${id}: verlässt die Hand mit der Regel`);
     // Flown from the hand to the near side of the opponent's body.

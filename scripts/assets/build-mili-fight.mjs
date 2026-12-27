@@ -4,7 +4,8 @@
  * and its gallery catalogue src/figures/combatPilotMili.json. Her opponents' clips for the gallery (poisoned,
  * burnt and the shared reactions) go to mili-foe.kit.glb and mili-foe.max.glb. Run after build-mili.mjs and after
  * changes to the shared poses, from the repository root:
- *   npx tsx scripts/assets/build-mili-fight.mjs        (--only=id,id --out=FILE: a few of her clips; --foe: the opponents alone)
+ *   npx tsx scripts/assets/build-mili-fight.mjs        (--only=id,id --out=FILE: a few of her clips; --foe: the opponents alone;
+ *   --add=id,id: put these into her pack and keep every other clip as it lies there)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { compactGlb } from "./compact-glb.mjs";
@@ -59,10 +60,11 @@ async function foePacks() {
 }
 if (process.argv.includes("--foe")) { await foePacks(); process.exit(); }
 
-const quick = process.argv.find(a => a.startsWith("--only="))?.slice(7).split(","), entries = quick ? MILI.GAME.filter(e => quick.includes(e.id)) : MILI.GAME;
+const add = process.argv.find(a => a.startsWith("--add="))?.slice(6).split(","), quick = add ?? process.argv.find(a => a.startsWith("--only="))?.slice(7).split(","), entries = quick ? MILI.GAME.filter(e => quick.includes(e.id)) : MILI.GAME;
 const own = await bakeCombat(tPose(mili.scene), false, entries, undefined, [mili]);
 let clips = own;
-if (!quick) {
+if (add) clips = [...(await load(OUT)).animations.filter(c => !add.includes(c.name)), ...await solidClips(own, ["lab_mili"], new Set())];
+else if (!quick) {
   // Weapon and locomotion extras of the CC0 library, as in the shared packs.
   const ROOT = "src/3DModels", kit = await load("public/models/anims.glb"), BASE = ["dash", "slideStart", "climb", "dance"];
   const fight = libraryClips([await load(`${ROOT}/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb`), await load(`${ROOT}/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb`)]);

@@ -9,6 +9,7 @@
  * swinging body, the gold and the parts that come off are drawn by src/three/finishers.ts from the same moments.
  */
 import { GAME as GAME5, GUARD } from "./combat-pilot5-poses.mjs";
+import { GAME as BEFORE } from "./combat-pilot8-poses.mjs";
 import { DIZZY } from "./combat-pilot2-poses.mjs";
 
 const F = 1 / 30;
@@ -172,6 +173,8 @@ export const STAGE9 = [
 export const SUPPORT = ["fightIdle"];
 export const CATEGORIES = ["Fatality"];
 export const SEQUENCES = [];
+/** Everything the fight packs of the games hold: the set up to stage 8, then these. */
+export const GAME = [...BEFORE, ...STAGE9];
 
 /**
  * Both scenes on one clock, frames of 1/30 s; metres at a figure height of 1.65 m. `cuts`: which parts of the loser come

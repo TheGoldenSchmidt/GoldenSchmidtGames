@@ -162,8 +162,8 @@ namespace GSG.Kombat
         };
         public static readonly Dictionary<string, FatalityDef[]> Fatalities = new Dictionary<string, FatalityDef[]>
         {
-            ["garde"] = new[] { new FatalityDef { id = "statue", name = "Goldene Statue", seq = new[] { 1, 1, 3 }, button = "a", range = "nah", min = 0, max = 1.9 }, new FatalityDef { id = "nagel", name = "Nägel mit Köpfen", seq = new[] { 3, 1, 3 }, button = "a", range = "nah", min = 0, max = 1.9 } },
-            ["schatten"] = new[] { new FatalityDef { id = "schlund", name = "Schattenschlund", seq = new[] { 2, 3, 2 }, button = "b", range = "weit", min = 3, max = 99 } },
+            ["garde"] = new[] { new FatalityDef { id = "statue", name = "Goldene Statue", seq = new[] { 1, 1, 3 }, button = "a", range = "nah", min = 0, max = 1.9, ms = 7500 }, new FatalityDef { id = "nagel", name = "Nägel mit Köpfen", seq = new[] { 3, 1, 3 }, button = "a", range = "nah", min = 0, max = 1.9 } },
+            ["schatten"] = new[] { new FatalityDef { id = "galgen", name = "Galgen", seq = new[] { 2, 3, 2 }, button = "b", range = "weit", min = 3, max = 99, ms = 7200 } },
             ["flammen"] = new[] { new FatalityDef { id = "luftkuss", name = "Brennender Luftkuss", seq = new[] { 2, 1, 2 }, button = "b", range = "weit", min = 1.8, max = 99, ms = 6800 } }
         };
 

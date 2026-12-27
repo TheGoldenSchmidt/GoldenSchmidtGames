@@ -93,6 +93,14 @@ static class MotionTests
         Check(strike.ms == victim.ms && strike.blows.Length == 4 && strike.blows.SequenceEqual(strike.blows.OrderBy(t => t)) && strike.blows[3] < strike.caught && strike.caught < strike.ms
             && strike.ms <= KombatSim.FatalityMs + KombatSim.EndMs - 400, "Nägel mit Köpfen: Ablauf");
         Check(victim.grip > .5f && victim.Way(1).up < -.7f && Math.Abs(strike.Way(1).up) < .001f && strike.Way(0).forward < -.4f, "Nägel mit Köpfen: Wege");
+        // The rules give both big scenes the time they take, and a moment to look at the end.
+        foreach (var (id, by, on) in new[] { ("galgen", "gallowsStrike", "gallowsVictim"), ("statue", "pourStrike", "pourVictim") })
+        {
+            var scene = KombatSim.Fatalities.Values.SelectMany(f => f).Single(f => f.id == id); var (one, two) = (clips[by], clips[on]);
+            // The poured gold starts late: the winner first steps up to the loser.
+            int late = id == "statue" ? 380 : 0;
+            Check(one.ms == two.ms && one.path.Length == two.path.Length && one.ms + late <= scene.ms && scene.ms <= one.ms + late + 100, scene.name + ": Ablauf");
+        }
         Check(all["gFS"][0].State == clips["hammerFist"].State && all["gFS"][0].Peak == clips["hammerFist"].peak, "Hammerfaust");
         Check(all["gDT"][0].State == clips["sweep"].State && all["gDT"][0].Peak == clips["sweep"].peak, "Fußfeger");
         foreach (var (act, clip) in new[] { ("gThrow", "throwOver"), ("sThrow", "throwPush"), ("fThrow", "throwPush") })

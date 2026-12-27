@@ -1,0 +1,96 @@
+{
+  "scenes": [
+    {
+      "id": "gallows",
+      "attacker": "gallowsStrike",
+      "victim": "gallowsVictim",
+      "distance": 2.6,
+      "contacts": [],
+      "moments": [
+        { "key": "rise", "ms": 300 },
+        { "key": "stand", "ms": 1000 },
+        { "key": "noose", "ms": 1200 },
+        { "key": "hoist", "ms": 1267 },
+        { "key": "sink", "ms": 1900 },
+        { "key": "emerge", "ms": 2133 },
+        { "key": "club", "ms": 2200 },
+        { "key": "burst", "ms": 5700 },
+        { "key": "end", "ms": 7133 }
+      ],
+      "blows": [ 3367, 3933, 4433, 5700 ],
+      "cuts": [
+        {
+          "ms": 3933,
+          "parts": [ "shinR" ]
+        },
+        {
+          "ms": 4433,
+          "parts": [ "forearmL" ]
+        },
+        {
+          "ms": 5700,
+          "parts": [ "rest" ]
+        }
+      ],
+      "swing": [
+        { "ms": 1433, "deg": 0, "turn": true },
+        { "ms": 1767, "deg": 5, "turn": true },
+        { "ms": 2100, "deg": -4, "turn": true },
+        { "ms": 2433, "deg": 4, "turn": true },
+        { "ms": 2800, "deg": -3, "turn": true },
+        { "ms": 3133, "deg": 2, "turn": true },
+        { "ms": 3367, "deg": 0, "turn": true },
+        { "ms": 3633, "deg": 27, "turn": true },
+        { "ms": 3933, "deg": 0, "turn": false },
+        { "ms": 4167, "deg": 33, "turn": true },
+        { "ms": 4433, "deg": 0, "turn": false },
+        { "ms": 4733, "deg": 40, "turn": true },
+        { "ms": 5133, "deg": -15, "turn": true },
+        { "ms": 5467, "deg": 9, "turn": true },
+        { "ms": 5700, "deg": 0, "turn": false },
+        { "ms": 5933, "deg": 46, "turn": true },
+        { "ms": 6267, "deg": -31, "turn": true },
+        { "ms": 6600, "deg": 20, "turn": true },
+        { "ms": 6900, "deg": -11, "turn": true },
+        { "ms": 7133, "deg": 5, "turn": true }
+      ],
+      "both": [ 4833, 6433 ],
+      "keys": [ 2200, 150, 0, 2600, 142, 0, 2767, 8, 0, 2833, 40, 0, 2933, 8, 0, 3033, 130, 0, 3233, 215, 0, 3300, 290, 0, 3367, 372, 0, 3467, 470, 0, 3667, 545, 0, 3833, 550, 0, 3933, 372, 0, 4033, 300, 0, 4300, 215, 0, 4367, 290, 0, 4433, 372, 0, 4533, 470, 0, 4833, 420, 0, 5067, 440, 0, 5367, 545, 0, 5567, 565, 0, 5633, 470, 0, 5700, 368, 0, 5800, 300, 0, 6133, 310, 0, 6433, 420, 0, 6733, 502, 0, 7133, 502, 0 ]
+    },
+    {
+      "id": "goldPour",
+      "attacker": "pourStrike",
+      "victim": "pourVictim",
+      "distance": 0.66,
+      "contacts": [ 267 ],
+      "moments": [
+        { "key": "knees", "ms": 567 },
+        { "key": "forge", "ms": 667 },
+        { "key": "tilt", "ms": 1333 },
+        { "key": "pour", "ms": 1467 },
+        { "key": "empty", "ms": 2467 },
+        { "key": "toss", "ms": 2600 },
+        { "key": "still", "ms": 2733 },
+        { "key": "crack", "ms": 2933 },
+        { "key": "call", "ms": 3167 },
+        { "key": "burst", "ms": 4733 },
+        { "key": "stomp", "ms": 5833 },
+        { "key": "end", "ms": 7100 }
+      ],
+      "blows": [ 3867, 4733, 5833 ],
+      "cuts": [
+        {
+          "ms": 3867,
+          "parts": [ "forearmL", "forearmR" ]
+        },
+        {
+          "ms": 4733,
+          "parts": [ "rest" ]
+        }
+      ],
+      "swing": [],
+      "both": [ 3167, 5400 ],
+      "keys": [ 3233, 90, 0, 3367, 84, 0, 3600, 205, 0, 3767, 212, 0, 3867, 375, 0, 3967, 470, 0, 4233, 520, 0, 4433, 560, 0, 4600, 575, 0, 4667, 470, 0, 4733, 350, 0, 4833, 338, 0, 5100, 340, 0, 5367, 440, 0, 5600, 500, 0, 7100, 502, 0 ]
+    }
+  ]
+}

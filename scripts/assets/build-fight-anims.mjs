@@ -3,7 +3,8 @@
  * Arms and legs that stand in the own body are moved out on the bodies that play the pack (solid-clips.ts).
  * Run from the repository root with npx tsx scripts/assets/build-fight-anims.mjs [--only=id,id]. With --only the packs
  * keep every other clip as it lies there and get just these anew: approved clips stay as they were approved, even if
- * the bodies they are cleared for (solidClips below) have changed since. CombatClips.json is always written in full.
+ * the bodies they are cleared for (solidClips below) have changed since. CombatClips.json and FinishScenes.json (what
+ * happens when in the big fatalities, for Unity) are always written in full.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { compactGlb } from "./compact-glb.mjs";
@@ -14,7 +15,7 @@ import { bakeCombat } from "./bake-combat.mjs";
 import { pathOf } from "./combat-pilot-timeline.mjs";
 import { PAIRS as SCENES } from "./combat-pilot4-poses.mjs";
 import { PAIRS } from "./combat-pilot5-poses.mjs";
-import { GAME } from "./combat-pilot8-poses.mjs";
+import { GAME, SCENES as FINISHES } from "./combat-pilot9-poses.mjs";
 import { FIGHT_CLIPS, keepFrames, libraryClips, thinKeys } from "./fight-cc0.mjs";
 import { FLAMES } from "./mili-fight-poses.mjs";
 import { solidClips } from "./solid-clips.ts";
@@ -49,7 +50,7 @@ const fight = libraryClips(libraries);
 const bones = new T.Group();
 libraries[0].scene.traverse(o => { if (o.isBone && !o.parent?.isBone) bones.add(o.clone(true)); });
 
-// The approved clips of all stages: the older ones in the guard of stage 5, the reworked ones in their place, then stages 6 to 8.
+// The approved clips of all stages: the older ones in the guard of stage 5, the reworked ones in their place, then stages 6 to 9.
 const entries = GAME;
 const max = await load("public/models/max_hornhelm.glb"), kit = await load("public/models/anims.glb");
 const sources = [...kit.animations.filter(c => c.name === "idle" || BASE_FOR_MAX.includes(c.name)), ...fight];
@@ -76,8 +77,8 @@ await write("max_fight.glb", chainOf(max.scene), packMax);
 
 /** Clips for two: the other one's distance (m) and way (m, forward and up per frame), the blows of a scene (ms). */
 function pair(e, seconds) {
-  const scene = SCENES.find(p => p.attacker === e.id || p.victim === e.id), held = PAIRS.find(p => p.victim === e.id);
-  return { ...((held || scene?.victim === e.id) && { grip: (held ?? scene).distance }), ...((held || scene) && { path: pathOf(e.path, seconds).flat() }),
+  const of = list => list.find(p => p.attacker === e.id || p.victim === e.id), scene = of(SCENES), finish = of(FINISHES), held = PAIRS.find(p => p.victim === e.id) ?? [scene, finish].find(p => p?.victim === e.id);
+  return { ...(held && { grip: held.distance }), ...((held || scene || finish) && { path: pathOf(e.path, seconds).flat() }),
     ...(scene?.attacker === e.id && { blows: scene.contacts.map(([t]) => Math.round(t * 1000)), caught: Math.round(scene.headCaught * 1000) }) };
 }
 // Time in the animation, never a rule time. Only superPunch starts from a held charge.
@@ -94,3 +95,9 @@ const clips = entries.map((e, i) => {
     ...(e.id === "superPunch" && { start: +(e.chain.in / seconds).toFixed(6) }) };
 });
 writeFileSync(`${OUT}/../Resources/GSG/CombatClips.json`, JSON.stringify({ clips }, null, 2).replace(/"(path|blows)": \[[^"]*?\]/g, block => block.replace(/\s+/g, " ")) + "\n");
+// The big fatalities on one clock, for KombatGame.Finish.cs: JsonUtility reads neither dictionaries nor lists of lists.
+const at = f => Math.round(f / 30 * 1000);
+const scenes = FINISHES.map(p => ({ id: p.id, attacker: p.attacker, victim: p.victim, distance: p.distance, contacts: p.contacts.map(([t]) => Math.round(t * 1000)),
+  moments: Object.entries(p.moments).map(([key, f]) => ({ key, ms: at(f) })), blows: p.blows.map(at), cuts: p.cuts.map(c => ({ ms: at(c.at), parts: c.parts })),
+  swing: (p.swing ?? []).map(([f, deg, out]) => ({ ms: at(f), deg, turn: out === "out" })), both: p.weapon.both.flat().map(at), keys: p.weapon.keys.flatMap(([f, pitch, yaw]) => [at(f), pitch, yaw]) }));
+writeFileSync(`${OUT}/../Resources/GSG/FinishScenes.json`, JSON.stringify({ scenes }, null, 2).replace(/"(contacts|blows|both|keys|parts)": \[[^\]]*?\]/g, block => block.replace(/\s+/g, " ")).replace(/\{[^{}[\]]*\}/g, block => block.replace(/\s+/g, " ")) + "\n");

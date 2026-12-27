@@ -154,7 +154,7 @@ foreach (uint seed in new uint[] { 1, 2, 3, 4 })
     }
     sim.Press(0, "b");
     for (int i = 0; i < 3; i++) sim.Advance();
-    Check(sim.phase == "fatality" && sim.finisher == "fatality" && a.fatality && sim.Finisher().id == "schlund", "Schattenschlund: zurück, runter, zurück + Tritt aus der Entfernung");
+    Check(sim.phase == "fatality" && sim.finisher == "fatality" && a.fatality && sim.Finisher().id == "galgen", "Galgen: zurück, runter, zurück + Tritt aus der Entfernung");
     while (!sim.done) sim.Advance();
     Check(sim.Standings()[0].id == "a", "Sieger vorn in der Wertung");
 }

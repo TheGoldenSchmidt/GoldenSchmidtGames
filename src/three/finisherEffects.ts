@@ -8,8 +8,9 @@ import { GOLD, GOLD_DEEP, GOLD_LIGHT, GOLD_WARM, SHADOW, SHADOW_MID, UP, VIOLET,
 import { MAW, STATUE } from "./finishScene";
 
 /**
- * Effects of what ends a fight in Golden Kombat: the supers Goldene Faust and Tausend Schatten, the fatalities Goldene
- * Statue and Schattenschlund. specialScene.ts has their moments; for the fatalities these are the ones the game stages.
+ * Effects of what used to end a fight in Golden Kombat: the supers Goldene Faust and Tausend Schatten, the fatalities
+ * Goldene Statue and Schattenschlund before finishers.ts took over. Only the Kampf-Pilot still shows them, for
+ * comparison; specialScene.ts has their moments.
  */
 const DUST = 0xd8c6a0, TURN = Math.PI * 2;
 const foeAt = (stage: Stage, t: number, up: number, out: T.Vector3) => { const foe = stage.scene.foe!, [z, y] = foe.way(t); return out.set(0, up + y, foe.at + z); };

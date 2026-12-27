@@ -39,7 +39,8 @@ test("Roll It Up! (Unity): nur für Admin/Entwicklung, Unity-Brett lädt und nim
   await attempt.tap();
   await page.getByRole("button", { name: /^(Jetzt aufgeben|Versuch beenden)$/ }).tap();
   const confirm = page.getByRole("button", { name: "Weiter zur Bauschale", exact: true });
-  await expect(confirm).toBeVisible({ timeout: 70000 });
+  // The bots play on: the longest opening (Super Schulterkampf) takes up to 122 s.
+  await expect(confirm).toBeVisible({ timeout: 140000 });
   await confirm.tap();
   await expect(board).toHaveAttribute("data-ready", "true", { timeout: 150000 });
   await expect(board).not.toHaveClass(/is-hidden/, { timeout: 20000 });

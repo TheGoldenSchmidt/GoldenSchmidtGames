@@ -1,6 +1,6 @@
 // Dark rock with glowing cracks (claws, anvil, shield of the Flammenteufel) and bodies that char and burn away: the
 // surface of GSG/Toon turned by _Char into charred rock, by _Burn eaten away with a glowing rim. It shares the names of
-// the toon properties, so a figure's own materials can be copied onto it. _Gild covers it with gold up to a height, _Split cracks it. _SrcBlend/_DstBlend/_ZWrite make it see-through.
+// the toon properties, so a figure's own materials can be copied onto it. _Pour lets molten gold run down it from the head (needs the marks of Dismember.Mark), _PourCrack breaks and bleeds it. _SrcBlend/_DstBlend/_ZWrite make it see-through.
 Shader "GSG/Ember"
 {
     Properties
@@ -23,9 +23,11 @@ Shader "GSG/Ember"
         _Char ("Verkohlt", Range(0,1)) = 1
         _Burn ("Weggebrannt", Range(0,1.2)) = 0
         _Cover ("Deckung", Range(0,1)) = 1
-        _Gild ("Vergoldet bis Höhe (Welt, m)", Float) = -100
+        _Pour ("Flüssiges Gold bis Höhe (m, 100 = keines)", Float) = 100
         _GildColor ("Gold", Color) = (1,0.62,0.13,1)
-        _Split ("Sprünge im Gold", Range(0,1)) = 0
+        [HDR] _PourBlood ("Was aus den Sprüngen quillt", Color) = (0.15,0.003,0.005,1)
+        _PourHeat ("Glut des Goldes", Range(0,1.5)) = 0
+        _PourCrack ("Sprünge im Gold", Range(0,1)) = 0
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Quelle", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Ziel", Float) = 0
         _ZWrite ("Tiefe schreiben", Float) = 1
@@ -56,8 +58,10 @@ Shader "GSG/Ember"
             float _Burn;
             float _Cover;
             float4 _GildColor;
-            float _Gild;
-            float _Split;
+            float4 _PourBlood;
+            float _Pour;
+            float _PourHeat;
+            float _PourCrack;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -103,8 +107,8 @@ Shader "GSG/Ember"
 
             TEXTURE2D(_OutfitMap); SAMPLER(sampler_OutfitMap);
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float2 uv : TEXCOORD2; float3 rock : TEXCOORD3; float fog : TEXCOORD4; half3 vertexColor : TEXCOORD5; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float4 mark : TEXCOORD3; float4 color : COLOR; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float2 uv : TEXCOORD2; float3 rock : TEXCOORD3; float fog : TEXCOORD4; half3 vertexColor : TEXCOORD5; float4 mark : TEXCOORD6; };
 
             Varyings Vert(Attributes i)
             {
@@ -112,7 +116,7 @@ Shader "GSG/Ember"
                 VertexPositionInputs p = GetVertexPositionInputs(i.positionOS.xyz);
                 o.positionCS = p.positionCS; o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
-                o.uv = i.uv; o.rock = i.positionOS.xyz;
+                o.uv = i.uv; o.rock = i.positionOS.xyz; o.mark = i.mark;
                 o.vertexColor = lerp(half3(1, 1, 1), i.color.rgb, _VertexColor);
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
@@ -129,8 +133,21 @@ Shader "GSG/Ember"
                 half shade = dot(albedo, half3(0.299, 0.587, 0.114));
                 albedo = lerp(albedo, _OutfitColor.rgb * (0.55 + 0.9 * shade), SAMPLE_TEXTURE2D(_OutfitMap, sampler_OutfitMap, i.uv).r * _OutfitOn);
 
-                float gilt = step(i.positionWS.y, _Gild);
-                albedo = lerp(albedo, _GildColor.rgb, gilt);
+                // Gold runs down in tongues; behind its front the body is covered.
+                float deep = -1., gap = 0.;
+                if (_Pour < 50.)
+                {
+                    float around = atan2(i.mark.x, i.mark.z);
+                    float runs = SAMPLE_TEXTURE2D_LOD(_GSGNoise, sampler_GSGNoise, float2(around * .32, i.mark.y * .16), 0).r * .7 + SAMPLE_TEXTURE2D_LOD(_GSGNoise, sampler_GSGNoise, float2(i.mark.x * 1.7 + .3, i.mark.z * 1.7 + i.mark.y * .1), 0).r * .3;
+                    deep = i.mark.w - _Pour + (runs - .5) * .55;
+                    if (deep > 0. && _PourCrack > 0.)
+                    {
+                        gap = 1. - smoothstep(.075 * _PourCrack, .075 * _PourCrack + .02, Gaps(i.mark.xyz * 6.));
+                        gap = max(gap, .85 * _PourCrack * smoothstep(.62, .8, SAMPLE_TEXTURE2D_LOD(_GSGNoise, sampler_GSGNoise, float2(around * .9, i.mark.y * .35), 0).r));
+                    }
+                }
+                float gilt = step(0., deep);
+                albedo = lerp(albedo, lerp(_GildColor.rgb * (1. - .35 * saturate(_PourHeat)), _PourBlood.rgb, gap), gilt);
 
                 float n = (rock.x + rock.y) * .5;
                 // Charred in patches first, everywhere at the end.
@@ -148,11 +165,10 @@ Shader "GSG/Ember"
                 color += glow * _Heat * coal;
                 if (gilt > 0)
                 {
-                    // Polished: a hard highlight and a bright rim; the climbing edge glows, light shines out of the cracks.
+                    // Polished: a hard highlight and a bright rim; the running edge glows, and everything while it is hot.
                     float3 view = normalize(GetWorldSpaceViewDir(i.positionWS)), middle = normalize(view + light.direction);
-                    color += float3(1.2, .85, .4) * smoothstep(.86, .93, dot(normal, middle)) * (.35 + .65 * light.shadowAttenuation) + _GildColor.rgb * (pow(1. - saturate(dot(normal, view)), 2.5) * .9 + .16 + _Heat);
-                    color += float3(1., .82, .42) * 2.2 * smoothstep(.09, 0., _Gild - i.positionWS.y);
-                    if (_Split > 0) color += float3(1., .8, .4) * 2.4 * (1. - smoothstep(.065 * _Split, .065 * _Split + .03, Gaps(i.positionWS * 5.5))) * smoothstep(0., .25, _Split);
+                    color += float3(1.2, .85, .4) * smoothstep(.86, .93, dot(normal, middle)) * (.35 + .65 * light.shadowAttenuation) * (1. - .6 * gap) + _GildColor.rgb * (pow(1. - saturate(dot(normal, view)), 2.5) * .9 + .16) * (1. - gap);
+                    color += float3(1., .42, .07) * 1.4 * smoothstep(.10, 0., deep) + float3(.8, .19, .01) * _PourHeat * (.35 + .65 * smoothstep(.75, 0., deep));
                 }
                 // The rim of the fire that eats the body.
                 if (_Burn > 0) color += float3(1., .32, .05) * 5. * (1. - smoothstep(0., .07, left)) + float3(1., .8, .4) * 4. * (1. - smoothstep(0., .02, left));

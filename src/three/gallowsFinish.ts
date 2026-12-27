@@ -4,10 +4,11 @@ import { throwPiece } from "./dismember";
 import { find } from "./fatality";
 import type { Finish } from "./finishers";
 import { CLUB, bone, heldWeapon, links, pool, recorder, scatter, splash, stream, wet, wounds } from "./gore";
+import type { Brush } from "./effectBrush";
 import { drops, ease, type Drop } from "./impactEffects";
 import { crackedLook } from "./plates";
 import { W, dice, painter, trail } from "./specialEffectsBase";
-import { SHADOW, SHADOW_MID, VIOLET, VIOLET_LIGHT, clamp, darkSteel, flash, lerp, smoke, smooth, type Own, type Part } from "./specialParts";
+import { SHADOW, SHADOW_MID, VIOLET, VIOLET_LIGHT, clamp, darkSteel, flash, lerp, smoke, smooth, type Own, type Part, type Stage } from "./specialParts";
 
 /**
  * "Galgen", fatality of the Schattenklan: a gallows grows out of the shadow behind the loser, the noose takes him by the
@@ -72,15 +73,17 @@ export function gallowsScene(f: Finish): Part[] {
 
   // ---- Shadow on the ground: from his hands over to the gallows, and the two pools he goes through.
   const sink = sec("sink"), emerge = sec("emerge"), feet = V(0, 0, 0), rootAt = (t: number) => { stage.sample(t); return winner.group.getWorldPosition(V(0, 0, 0)); }, start = rootAt(0), rose = rootAt(emerge + .4), rolls = dice(31, 16, 3);
-  parts.push(painter(stage, (t, brush) => {
-    const disc = (z: number, x: number, r: number, k: number) => { if (k <= .01) return; feet.set(x, .012, z); const wobble = calm ? 0 : .04 * Math.sin(t * 9); brush.ring(feet, W(r * k * (1 + wobble), 0), W(0, 0, r * k * (1 - wobble) * .8), 0, VIOLET, .55, .6); brush.ring(feet, W(r * k * .86, 0), W(0, 0, r * k * .7), 0, SHADOW, .97, .25); };
-    disc(hook.z + 1.02, .30, .62, smooth(t, rise - .05, rise + .25) * (1 - .35 * smooth(t, stand, stand + .6))); disc(hook.z, 0, .52, smooth(t, rise + .1, rise + .5) * (1 - smooth(t, 3.4, 4.2)));
-    disc(start.z, 0, .50, smooth(t, sink - .25, sink) * (1 - smooth(t, emerge - .02, emerge + .3))); disc(rose.z, 0, .52, smooth(t, emerge - .28, emerge) * (1 - smooth(t, emerge + .45, emerge + .9)));
+  // Where he goes down lies further off in a fight.
+  const there: Stage = { ...stage, object: new T.Group() }; object.add(there.object); parts.push(() => { there.object.position.z = f.plan.from; });
+  const disc = (brush: Brush, t: number, z: number, x: number, r: number, k: number) => { if (k <= .01) return; feet.set(x, .012, z); const wobble = calm ? 0 : .04 * Math.sin(t * 9); brush.ring(feet, W(r * k * (1 + wobble), 0), W(0, 0, r * k * (1 - wobble) * .8), 0, VIOLET, .55, .6); brush.ring(feet, W(r * k * .86, 0), W(0, 0, r * k * .7), 0, SHADOW, .97, .25); };
+  parts.push(painter(there, (t, brush) => disc(brush, t, start.z, 0, .50, smooth(t, sink - .25, sink) * (1 - smooth(t, emerge - .02, emerge + .3)))), painter(stage, (t, brush) => {
+    disc(brush, t, hook.z + 1.02, .30, .62, smooth(t, rise - .05, rise + .25) * (1 - .35 * smooth(t, stand, stand + .6))); disc(brush, t, hook.z, 0, .52, smooth(t, rise + .1, rise + .5) * (1 - smooth(t, 3.4, 4.2)));
+    disc(brush, t, rose.z, 0, .52, smooth(t, emerge - .28, emerge) * (1 - smooth(t, emerge + .45, emerge + .9)));
     // Cracks of shadow that run ahead over the floor.
-    const u = clamp((t - rise + .12) / .30, 0, 1), off = 1 - smooth(t, stand - .1, stand + .5); if (u > 0 && off > .01) for (const k of [-1, 0, 1]) brush.band(14, (row, s) => { const v = s * u, z = lerp(start.z + .35, hook.z + .9, v); row.p.set(k * .10 + .06 * Math.sin(v * 17 + k * 2) + .16 * v, .014, z); row.wide = (.05 + .035 * Math.sin(v * 31 + k)) * (k ? .6 : 1) * (1 - .5 * s); row.cover = Math.min(1, s * 6); }, k ? VIOLET : SHADOW, .9 * off, .4, V(0, 1, 0));
+    const u = clamp((t - rise + .12) / .30, 0, 1), off = 1 - smooth(t, stand - .1, stand + .5); if (u > 0 && off > .01) for (const k of [-1, 0, 1]) brush.band(14, (row, s) => { const v = s * u, z = lerp(start.z + f.plan.from + .35, hook.z + .9, v); row.p.set(k * .10 + .06 * Math.sin(v * 17 + k * 2) + .16 * v, .014, z); row.wide = (.05 + .035 * Math.sin(v * 31 + k)) * (k ? .6 : 1) * (1 - .5 * s); row.cover = Math.min(1, s * 6); }, k ? VIOLET : SHADOW, .9 * off, .4, V(0, 1, 0));
     // Wisps climb up the wood while it grows.
     const grow = smooth(t, rise, rise + .1) * (1 - smooth(t, stand, stand + .5)); if (grow > .01 && !calm) rolls.forEach(([late, x, long], i) => { const w = (t * 1.6 + late) % 1, z = hook.z + 1.0 + (x - .5) * .5; brush.band(6, (row, s) => { const y = 1.9 * w - .35 * s * (1 + long); row.p.set(.30 + .16 * Math.sin(i + w * 7 + s * 2), Math.max(.01, y), z + .06 * Math.sin(w * 9 + s * 3 + i)); row.wide = .035 * (1 - s) * (1 - w) + .002; row.cover = 1 - s; }, i % 3 ? SHADOW_MID : VIOLET_LIGHT, grow * (1 - w) * .9); });
-  }), smoke(stage, { t: rise, at: V(.3, .1, hook.z + 1), color: SHADOW_MID, count: 16, size: .5, out: .7, up: .5, life: .9, opacity: .8, seed: 32 }), smoke(stage, { t: sink + .1, at: V(0, .25, start.z), color: SHADOW_MID, count: 16, size: .42, out: .4, up: .8, life: .6, seed: 33 }), smoke(stage, { t: emerge, at: V(0, .2, rose.z), color: SHADOW_MID, count: 16, size: .44, out: .45, up: .9, life: .6, seed: 34 }), smoke(stage, { t: noose - .01, at: rope.at(noose, V(0, 0, 0)).clone().setY(hook.y - .3), color: SHADOW_MID, count: 7, size: .2, out: .3, up: .2, life: .4, seed: 35 }));
+  }), smoke(stage, { t: rise, at: V(.3, .1, hook.z + 1), color: SHADOW_MID, count: 16, size: .5, out: .7, up: .5, life: .9, opacity: .8, seed: 32 }), smoke(there, { t: sink + .1, at: V(0, .25, start.z), color: SHADOW_MID, count: 16, size: .42, out: .4, up: .8, life: .6, seed: 33 }), smoke(stage, { t: emerge, at: V(0, .2, rose.z), color: SHADOW_MID, count: 16, size: .44, out: .45, up: .9, life: .6, seed: 34 }), smoke(stage, { t: noose - .01, at: rope.at(noose, V(0, 0, 0)).clone().setY(hook.y - .3), color: SHADOW_MID, count: 7, size: .2, out: .3, up: .2, life: .4, seed: 35 }));
 
   // ---- Where he bleeds: taken once over the whole scene.
   const g = loser.group, spot = recorder(stage.sample, noose, burst, { knee: bone(g, "LowerLegR", "calf_r"), shin: bone(g, "FootR", "foot_r"), elbow: bone(g, "LowerArmL", "lowerarm_l"), wrist: bone(g, "HandL", "hand_l"), belly: bone(g, "Hips", "pelvis"), chest: bone(g, "UpperChest", "spine_03", "Chest"), head: bone(g, "Head") }), list: Drop[] = [], one = V(0, 0, 0), two = V(0, 0, 0), on = (name: string, t: number) => spot(name, t, V(0, 0, 0));

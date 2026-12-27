@@ -152,36 +152,40 @@ const table = (page: Page, put?: SavedRoom) => page.evaluate(async put => {
   } finally { db.close(); }
 }, put);
 
-test("Golden Kombat: Goldene Statue und Schattenschlund spielen in der 3D-Ansicht, auch nach dem Neuladen", async ({ page }, info) => {
-  test.setTimeout(240000);
+// Both big fatalities in a real fight, in the rooms' default (Unity) and in the web view.
+for (const look of ["Unity", "Web"] as const) test(`Golden Kombat (${look}): Goldene Statue und Galgen spielen im Kampf, auch nach dem Neuladen`, async ({ page }, info) => {
+  test.setTimeout(look === "Unity" ? 420000 : 240000);
   const errors: string[] = [], warnings: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  page.on("console", m => { if (m.text().includes("Golden Kombat")) warnings.push(m.text()); });
+  page.on("console", m => { if (/Golden Kombat|Exception|\[GSG\] Unbekanntes/.test(m.text())) warnings.push(m.text()); });
   await page.goto("/");
   await page.getByRole("button", { name: /Lokal spielen/ }).tap();
   await page.getByRole("button", { name: /^Golden Kombat 1 Bot/ }).tap();
   await page.getByLabel("Deine Spielfigur").selectOption("rig_max");
   await page.getByRole("button", { name: "Partie mit Bots erstellen" }).tap();
   await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
-  const intro = page.locator(".party-mini-intro");
-  // This case is about the web renderer; rooms start in Unity.
-  await intro.getByRole("button", { name: "Web", exact: true }).tap();
-  await expect(intro.getByRole("button", { name: "Web", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 20000 });
+  const intro = page.locator(".party-mini-intro"), choice = intro.getByRole("button", { name: look, exact: true });
+  // Rooms start in Unity.
+  if (look === "Web") await choice.tap();
+  await expect(choice).toHaveAttribute("aria-pressed", "true", { timeout: 20000 });
   await intro.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
   const fight = page.locator(".match-game--goldenkombat"), world = fight.locator(".match-world");
   const match = async () => (await table(page)).room.partyGame?.mini?.match;
-  await expect.poll(async () => (await match())?.time ?? 0, { timeout: 20000 }).toBeGreaterThan(0);
-  for (const [id, faction, gap] of [["statue", "garde", 1.4], ["schlund", "schatten", 3.6]] as const) {
+  await expect.poll(async () => (await match())?.time ?? 0, { timeout: look === "Unity" ? 150000 : 20000 }).toBeGreaterThan(0);
+  for (const [id, faction, gap, late] of [["statue", "garde", 1.4, 5200], ["galgen", "schatten", 3.6, 4500]] as const) {
     // The end of a fight, set down before the scene: it starts once the figures are back.
-    const saved = await table(page), s = saved.room.partyGame!.mini!.match!, g = s.game as KombatGame, [me, foe] = Object.values(g.players), at = s.time + 15000;
+    const saved = await table(page), s = saved.room.partyGame!.mini!.match!, g = s.game as KombatGame, [me, foe] = Object.values(g.players), at = s.time + (look === "Unity" ? 50000 : 15000);
     Object.assign(g, { phase: "fatality", phaseAt: at, finisher: "fatality", fatality: id, winner: me.id, loser: foe.id, decided: true });
     Object.assign(me, { faction, x: -gap / 2, y: 0, vx: 0, face: 1, ground: true, act: "fatality", actAt: at, stun: "" });
     Object.assign(foe, { faction: "flammen", x: gap / 2, y: 0, vx: 0, face: -1, ground: true, act: "", stun: "fatal", stunUntil: at + 60000 });
     await table(page, saved); await page.reload();
-    await expect(world).toHaveAttribute("data-fatality", id, { timeout: 60000 });
-    const age = async () => ((await match())?.time ?? 1e9) - at;
-    for (const [ms, name] of [[1200, "mitte"], [2700, "ende"]] as const) { await expect.poll(age, { timeout: 60000, intervals: [100] }).toBeGreaterThan(ms); await page.screenshot({ path: info.outputPath(`${id}-${name}.png`) }); }
-    await expect(world).toHaveAttribute("data-fighters", /rig_max/);
+    if (look === "Unity") await expect(fight).toHaveClass(/is-unity-hud/, { timeout: 120000 });
+    else await expect(world).toHaveAttribute("data-fatality", id, { timeout: 60000 });
+    const age = async () => ((await match())?.time ?? -1e9) - at;
+    if (look === "Unity") expect(await age(), "Unity steht vor der Szene").toBeLessThan(0);
+    for (const [ms, name] of [[1700, "mitte"], [late, "ende"]] as const) { await expect.poll(age, { timeout: 90000, intervals: [100] }).toBeGreaterThan(ms); await page.screenshot({ path: info.outputPath(`${id}-${name}.png`) }); }
+    if (look === "Unity") await expect(fight).toHaveClass(/is-unity-hud/);
+    else await expect(world).toHaveAttribute("data-fighters", /rig_max/);
   }
   expect(warnings).toEqual([]);
   expect(errors).toEqual([]);

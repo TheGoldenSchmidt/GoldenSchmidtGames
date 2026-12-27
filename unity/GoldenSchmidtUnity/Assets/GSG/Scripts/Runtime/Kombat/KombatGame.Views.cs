@@ -43,7 +43,7 @@ namespace GSG.Kombat
             public float yaw, sink, room;
             /// <summary>Where an ulti had this fighter last, to lead it back into the fight.</summary>
             public Vector3 staged; public bool wasStaged;
-            public bool wasGround = true, frozen, hidden, statueBurst;
+            public bool wasGround = true, hidden;
         }
 
 
@@ -162,7 +162,7 @@ namespace GSG.Kombat
 
         void LateUpdate()
         {
-            foreach (var v in views) if (!v.frozen) v.blend.Apply();
+            foreach (var v in views) v.blend.Apply();
             LateNail(Time.deltaTime);
             LateSpecials();
         }
@@ -216,7 +216,7 @@ namespace GSG.Kombat
                 v.yaw = b.face * 100f; v.lastAct = ""; v.lastActAt = -1; v.victoryAt = -1; v.lastStun = "";
                 v.stopUntil = -1; v.gripped = false;
                 v.wasGround = b.ground; v.takeOff = -10000;
-                v.sink = 0f; v.frozen = v.hidden = v.statueBurst = false; v.superStep = -1;
+                v.sink = 0f; v.hidden = false; v.superStep = -1;
                 v.figure.gameObject.SetActive(true);
                 v.figure.SetVisible(true);
                 v.root.position = W(b.x, b.y + Half);
@@ -347,8 +347,9 @@ namespace GSG.Kombat
             TrackSpecials(now);
             var scene = Nailing();
             var kissing = Kissing();
+            var big = Finishing();
             var run = UltiAt(now); ultiNow = now;
-            WarmUltis();
+            WarmUltis(); PrepareFinish();
             for (int i = 0; i < views.Count; i++)
             {
                 var v = views[i]; var b = sim.players[i];
@@ -356,6 +357,7 @@ namespace GSG.Kombat
                 if (sim.gone[i]) { v.root.gameObject.SetActive(false); v.ring.gameObject.SetActive(false); continue; }
                 if (scene != null) { v.blend.Restore(); DrawNail(scene, v, now, dt); continue; }
                 if (kissing != null) { DrawKiss(kissing, v, now, dt); continue; }
+                if (big != null) { big.Draw(v, now, dt); continue; }
                 if (Staged(run, i)) { DrawStaged(run, v, i, now, dt); v.prevX = v.curX; v.prevY = v.curY; continue; }
                 Unstage(v, b);
                 // Out of a teleport nobody slides from the old place to the new one.
@@ -383,11 +385,10 @@ namespace GSG.Kombat
                 v.ring.gameObject.SetActive(!v.hidden && v.sink < 0.3f);
                 v.blend.Restore();
                 if (since < 0f) continue;
-                if (!v.frozen) v.figure.Resume();
+                v.figure.Resume();
                 Animate(v, b, now, dt);
                 if (trainingPaused) v.figure.Pause();
             }
-            DrawFatality();
             DrawMeteors(now);
             DrawCamera(dt);
             specialsDue = true;
@@ -438,45 +439,42 @@ namespace GSG.Kombat
             bool winnerPose = (sim.phase == "end" || sim.phase == "fatality") && sim.winner == b.id && b.act == "";
             if (!winnerPose) v.victoryAt = -1;
             else if (v.victoryAt < 0) v.victoryAt = now;
-            if (!v.frozen)
+            v.blend.Fist(!winnerPose && b.stun != "ko" && b.act != "fatality" && b.act is not ("gSchild" or "gKonter" or "sSchritt"));
+            // A throw ends flat on the back: the fall continues where the back hits the ground.
+            bool flat = v.thrown != null && b.hurtAt == v.airSince;
+            if (b.gassed > 0 && (b.stun == "down" || b.stun == "air")) Tip(v, b, now);
+            else if (b.stun == "down") v.figure.Sample("k_knockdown", CombatClip.Between(flat ? CombatClips.All["knockdown"].ground : 0f, 1f, 1 - (b.stunUntil - now) / KombatSim.DownMs));
+            else if (b.stun == "ko" && flat) v.figure.Sample("k_knockdown", CombatClip.Between(CombatClips.All["knockdown"].ground, 1f, (now - v.stunAt) / 470));
+            else if (b.stun == "ko") v.figure.Sample("k_death", (float)((now - v.stunAt) / CombatClips.All["death"].ms));
+            else if (b.stun == "air")
             {
-                v.blend.Fist(!winnerPose && b.stun != "ko" && b.act != "fatality" && b.act is not ("gSchild" or "gKonter" or "sSchritt"));
-                // A throw ends flat on the back: the fall continues where the back hits the ground.
-                bool flat = v.thrown != null && b.hurtAt == v.airSince;
-                if (b.gassed > 0 && (b.stun == "down" || b.stun == "air")) Tip(v, b, now);
-                else if (b.stun == "down") v.figure.Sample("k_knockdown", CombatClip.Between(flat ? CombatClips.All["knockdown"].ground : 0f, 1f, 1 - (b.stunUntil - now) / KombatSim.DownMs));
-                else if (b.stun == "ko" && flat) v.figure.Sample("k_knockdown", CombatClip.Between(CombatClips.All["knockdown"].ground, 1f, (now - v.stunAt) / 470));
-                else if (b.stun == "ko") v.figure.Sample("k_death", (float)((now - v.stunAt) / CombatClips.All["death"].ms));
-                else if (b.stun == "air")
-                {
-                    if (Thrown(index, b) is { } thrown) v.figure.Sample(thrown.State, CombatClip.Between(thrown.release, 1f, (now - b.hurtAt) / FlightMs));
-                    else v.figure.Sample("k_airHit", (float)((now - b.hurtAt) / CombatClips.All["airHit"].ms));
-                }
-                else if (b.stun == "held" && IsThrow(foe.act))
-                {
-                    var thrown = ThrownBy(foe.act);
-                    v.figure.Sample(thrown.State, (float)GripAt(b, now) * thrown.release);
-                }
-                else if (b.stun == "block" || b.stun == "hit")
-                {
-                    bool block = b.stun == "block";
-                    double since = block || b.hurtAt < v.stunAt - 100 ? v.stunAt : b.hurtAt;
-                    var state = block ? (b.crouch ? "k_blockLowHit" : "k_blockHit") : (b.stunUntil - since > 350 ? "k_hit" : "k_hitLight");
-                    // The Goldbann holds the fighter in the flinch.
-                    if (Bound(index)) v.figure.Sample("k_hitLight", .14f);
-                    else v.figure.Sample(state, (float)((now - since) / System.Math.Max(1, b.stunUntil - since)));
-                }
-                else if (b.stun == "dizzy" || (b.stun == "fatal" && b.Faction != "garde") || (Dazed(b, now) && b.stun == "" && b.act == "" && !b.guard)) v.blend.Loop(trainingPaused ? now : -1, "k_dizzy");
-                else if (winnerPose) v.figure.Sample("k_victory", (float)((now - v.victoryAt) / CombatClips.All["cheer"].ms));
-                else if (IsThrow(b.act)) Throw(v, b, foe, now, t);
-                else if (KombatMotion.Own.TryGetValue(b.act, out var own) && v.figure.Has(own.state)) v.figure.Sample(own.state, KombatMotion.OwnPhase(own, t, KombatSim.MoveOf(b.act).ms));
-                else if (Motions.TryGetValue(b.act, out var steps)) Strike(v, b, steps, t);
-                else if (b.guard) v.blend.Loop(trainingPaused ? now : -1, b.crouch ? "k_blockLow" : "k_blockHigh", .045f);
-                else if (!ground) v.blend.Air(now - v.takeOff, false, trainingPaused ? now : -1);
-                else if (b.crouch && b.act == "") v.figure.Sample("k_crouch", 1);
-                else if (System.Math.Abs(b.vx) > .6 && b.act == "") v.blend.Loop(trainingPaused ? now : -1, b.face * b.vx > 0 ? "k_advance" : "k_retreat", .1f);
-                else v.blend.Loop(trainingPaused ? now : -1, "k_fightIdle", .1f);
+                if (Thrown(index, b) is { } thrown) v.figure.Sample(thrown.State, CombatClip.Between(thrown.release, 1f, (now - b.hurtAt) / FlightMs));
+                else v.figure.Sample("k_airHit", (float)((now - b.hurtAt) / CombatClips.All["airHit"].ms));
             }
+            else if (b.stun == "held" && IsThrow(foe.act))
+            {
+                var thrown = ThrownBy(foe.act);
+                v.figure.Sample(thrown.State, (float)GripAt(b, now) * thrown.release);
+            }
+            else if (b.stun == "block" || b.stun == "hit")
+            {
+                bool block = b.stun == "block";
+                double since = block || b.hurtAt < v.stunAt - 100 ? v.stunAt : b.hurtAt;
+                var state = block ? (b.crouch ? "k_blockLowHit" : "k_blockHit") : (b.stunUntil - since > 350 ? "k_hit" : "k_hitLight");
+                // The Goldbann holds the fighter in the flinch.
+                if (Bound(index)) v.figure.Sample("k_hitLight", .14f);
+                else v.figure.Sample(state, (float)((now - since) / System.Math.Max(1, b.stunUntil - since)));
+            }
+            else if (b.stun == "dizzy" || (b.stun == "fatal" && b.Faction != "garde") || (Dazed(b, now) && b.stun == "" && b.act == "" && !b.guard)) v.blend.Loop(trainingPaused ? now : -1, "k_dizzy");
+            else if (winnerPose) v.figure.Sample("k_victory", (float)((now - v.victoryAt) / CombatClips.All["cheer"].ms));
+            else if (IsThrow(b.act)) Throw(v, b, foe, now, t);
+            else if (KombatMotion.Own.TryGetValue(b.act, out var own) && v.figure.Has(own.state)) v.figure.Sample(own.state, KombatMotion.OwnPhase(own, t, KombatSim.MoveOf(b.act).ms));
+            else if (Motions.TryGetValue(b.act, out var steps)) Strike(v, b, steps, t);
+            else if (b.guard) v.blend.Loop(trainingPaused ? now : -1, b.crouch ? "k_blockLow" : "k_blockHigh", .045f);
+            else if (!ground) v.blend.Air(now - v.takeOff, false, trainingPaused ? now : -1);
+            else if (b.crouch && b.act == "") v.figure.Sample("k_crouch", 1);
+            else if (System.Math.Abs(b.vx) > .6 && b.act == "") v.blend.Loop(trainingPaused ? now : -1, b.face * b.vx > 0 ? "k_advance" : "k_retreat", .1f);
+            else v.blend.Loop(trainingPaused ? now : -1, "k_fightIdle", .1f);
 
             // In a grip and on the way out of it the thrown fighter keeps facing the thrower it was gripped by.
             int face = b.stun == "held" ? -foe.face : b.stun == "air" && Thrown(index, b) != null ? v.thrownFace : b.face;
@@ -488,7 +486,7 @@ namespace GSG.Kombat
 
             // Teleport: gone between leaving and arriving.
             bool vanished = (b.act == "sSchritt" && t >= 200 && (t < 300 || !b.fired)) || (b.act == "sPort" && t >= 100 && t < 170) || (b.act == "fSprung" && t >= 235 && (t < 275 || !b.fired));
-            SetHidden(v, vanished || v.sink > 2.1f || (v.frozen && v.statueBurst));
+            SetHidden(v, vanished || v.sink > 2.1f);
 
             // Guard, dizzy stars, the sparkle of the supers.
             Guard(v, b, now, dt);
@@ -577,6 +575,12 @@ namespace GSG.Kombat
             float centerY = height * (0.5f - CamFloor);
             // Both fighters sit a little left of the middle (the right thumb arc is the bigger one).
             float centerX = (minX + maxX) / 2f + (close || OnTV ? 0f : width * 0.04f);
+            // The gallows and the poured gold draw the camera in on their stage.
+            if (Finishing() is FinishScene stage)
+            {
+                var (k, x, high, wide) = stage.Frame(sim.time);
+                centerX = Mathf.Lerp(centerX, x, k); height = Mathf.Lerp(height, Mathf.Max(high, wide / aspect), k); centerY = height * (0.5f - CamFloor);
+            }
             float edge = 10.5f - height * aspect / 2f;
             centerX = edge > 0f ? Mathf.Clamp(centerX, -edge, edge) : 0f;
             if (ulti == null) return new Vector3(centerX, centerY, 0f);

@@ -314,17 +314,17 @@ export const ACT: Record<Faction, Record<Slot, Act>> = {
 /** Relative directions: 1 forward (towards the opponent), 2 back, 3 down, 4 up. */
 export type Dir = DuelDir;
 export const DIR_NAMES: Record<Exclude<Dir, 0>, string> = { 1: "vor", 2: "zurück", 3: "runter", 4: "hoch" };
-export type FatalityId = "statue" | "nagel" | "schlund" | "luftkuss";
+export type FatalityId = "statue" | "nagel" | "galgen" | "luftkuss";
 export interface FatalityDef { id: FatalityId; name: string; seq: readonly Exclude<Dir, 0>[]; button: "a" | "b"; range: "nah" | "weit"; min: number; max: number;
   /** Length of the scene if it is not `GK.fatalityMs`. */
   ms?: number }
 /** Entered during „FINISH IT!“: directions one after the other, then the button, at the right distance. */
 export const FATALITIES: Record<Faction, readonly FatalityDef[]> = {
   garde: [
-    { id: "statue", name: "Goldene Statue", seq: [1, 1, 3], button: "a", range: "nah", min: 0, max: 1.9 },
+    { id: "statue", name: "Goldene Statue", seq: [1, 1, 3], button: "a", range: "nah", min: 0, max: 1.9, ms: 7500 },
     { id: "nagel", name: "Nägel mit Köpfen", seq: [3, 1, 3], button: "a", range: "nah", min: 0, max: 1.9 }
   ],
-  schatten: [{ id: "schlund", name: "Schattenschlund", seq: [2, 3, 2], button: "b", range: "weit", min: 3, max: 99 }],
+  schatten: [{ id: "galgen", name: "Galgen", seq: [2, 3, 2], button: "b", range: "weit", min: 3, max: 99, ms: 7200 }],
   flammen: [{ id: "luftkuss", name: "Brennender Luftkuss", seq: [2, 1, 2], button: "b", range: "weit", min: 1.8, max: 99, ms: 6800 }]
 };
 

@@ -346,17 +346,17 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
 
 // Fatality: richtige Eingabe im richtigen Abstand; sonst beendet ein normaler Treffer den Kampf.
 {
-  const [statue, nail] = FATALITIES.garde, [maw] = FATALITIES.schatten;
+  const [statue, nail] = FATALITIES.garde, [gallows] = FATALITIES.schatten;
   assert.deepEqual(fatalityArrows(statue, 1), ["→", "→", "↓"]);
   assert.deepEqual(fatalityArrows(nail, 1), ["↓", "→", "↓"]);
-  assert.deepEqual(fatalityArrows(maw, -1), ["→", "↓", "→"]);
+  assert.deepEqual(fatalityArrows(gallows, -1), ["→", "↓", "→"]);
   const s = finishIt("garde", 1.4);
   assert.equal(fatalityOf(s.game), undefined);
   enter(s, statue.seq, statue.button);
   assert.equal(s.game.phase, "fatality"); assert.equal(s.game.finisher, "fatality"); assert.ok(me(s).fatality);
   assert.equal(fatalityOf(s.game), statue);
   assert.equal(me(s, "p1").stun, "fatal");
-  run(s, GK.fatalityMs + GK.endMs + 200, hold(s));
+  run(s, statue.ms! + GK.endMs + 200, hold(s));
   assert.ok(s.done);
   const top = matchStandings(s)[0];
   assert.equal(top.id, "p0"); assert.match(top.detail ?? "", /Fatality/); assert.equal(top.score, 2);
@@ -370,11 +370,11 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
   assert.notEqual(away.game.finisher, "fatality");
   // Schattenklan aus der Ferne.
   const far = finishIt("schatten", 3.6);
-  enter(far, maw.seq, maw.button);
-  assert.equal(far.game.finisher, "fatality"); assert.equal(fatalityOf(far.game), maw);
+  enter(far, gallows.seq, gallows.button);
+  assert.equal(far.game.finisher, "fatality"); assert.equal(fatalityOf(far.game), gallows);
   // Falscher Abstand: der Tritt ist ein normaler Treffer.
   const near = finishIt("schatten", .8);
-  enter(near, maw.seq, maw.button);
+  enter(near, gallows.seq, gallows.button);
   assert.equal(near.game.finisher, "hit"); assert.equal(near.game.phase, "end");
   // Falsche Folge.
   const wrong = finishIt("garde", 1.4);
@@ -427,7 +427,7 @@ function enter(s: KS, seq: readonly number[], button: "a" | "b") {
   enter(s, kiss.seq, kiss.button);
   assert.equal(s.game.phase, "fatality"); assert.equal(fatalityOf(s.game), kiss);
   run(s, GK.fatalityMs + 200, hold(s));
-  assert.equal(s.game.phase, "fatality", "die Szene dauert länger als die anderen");
+  assert.equal(s.game.phase, "fatality", "die Szene dauert länger als die Grundzeit");
   run(s, kiss.ms! - GK.fatalityMs, hold(s));
   assert.equal(s.game.phase, "end");
   const near = finishIt("flammen", 1.1);
