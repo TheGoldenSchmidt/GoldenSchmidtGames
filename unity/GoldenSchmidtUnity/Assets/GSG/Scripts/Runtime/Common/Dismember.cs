@@ -106,10 +106,21 @@ namespace GSG
 
         float When(Piece p) { foreach (var c in cuts) if (c.pieces.Contains(p)) return c.at; return float.PositiveInfinity; }
 
+        /// <summary>
+        /// The weights as the renderer counts them. glTFast scales the bones the quality level uses up to 1 and leaves the
+        /// others as they were, so the four of a loaded figure can add up to more: whatever goes beyond 1 is not in use.
+        /// </summary>
+        static BoneWeight Whole(BoneWeight w)
+        {
+            float left = 1f; float Take(float x) { x = Mathf.Min(x, left); left -= x; return x < 1e-4f ? 0f : x; }
+            w.weight0 = Take(w.weight0); w.weight1 = Take(w.weight1); w.weight2 = Take(w.weight2); w.weight3 = Take(w.weight3);
+            return w;
+        }
+
         void Split(SkinnedMeshRenderer skin)
         {
             var mesh = skin ? skin.sharedMesh : null; if (!mesh) return;
-            var pos = mesh.vertices; var weights = mesh.boneWeights; var bones = skin.bones; int n = pos.Length;
+            var pos = mesh.vertices; var weights = Array.ConvertAll(mesh.boneWeights, Whole); var bones = skin.bones; int n = pos.Length;
             if (weights.Length != n || bones.Length == 0) return;
             var of = bones.Select(b => (int)PieceOf(b)).ToArray(); var share = new float[n * Count];
             for (int v = 0; v < n; v++)

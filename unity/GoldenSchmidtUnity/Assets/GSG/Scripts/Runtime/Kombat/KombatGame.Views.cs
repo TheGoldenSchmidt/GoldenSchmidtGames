@@ -575,6 +575,12 @@ namespace GSG.Kombat
             float centerY = height * (0.5f - CamFloor);
             // Both fighters sit a little left of the middle (the right thumb arc is the bigger one).
             float centerX = (minX + maxX) / 2f + (close || OnTV ? 0f : width * 0.04f);
+            // The gallows and the poured gold draw the camera in on their stage.
+            if (Finishing() is FinishScene stage)
+            {
+                var (k, x, high, wide) = stage.Frame(sim.time);
+                centerX = Mathf.Lerp(centerX, x, k); height = Mathf.Lerp(height, Mathf.Max(high, wide / aspect), k); centerY = height * (0.5f - CamFloor);
+            }
             float edge = 10.5f - height * aspect / 2f;
             centerX = edge > 0f ? Mathf.Clamp(centerX, -edge, edge) : 0f;
             if (ulti == null) return new Vector3(centerX, centerY, 0f);

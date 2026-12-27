@@ -47,7 +47,7 @@ namespace GSG.Kombat
             {
                 noose = data.Sec("noose"); hoist = data.Sec("hoist"); sink = data.Sec("sink"); emerge = data.Sec("emerge"); burst = data.Sec("burst"); end = data.Sec("end");
             }
-            public override (float, float, float, float, float) Shot => (sink * 1000f, emerge * 1000f + 500f, .10f, 3f, 5.8f);
+            public override (float, float, float, float, float) Shot => (sink * 1000f, emerge * 1000f + 500f, .10f, 3.6f, 6.2f);
 
             // ---- the body at the rope -----------------------------------------------------------------------
 
@@ -90,7 +90,7 @@ namespace GSG.Kombat
             protected override void Build()
             {
                 body.Freeze(space, t => Sample(t, on)); float[] blows = data.blows.Select(b => b / 1000f).ToArray();
-                var red = Toon(molten ? Palette.Hex("#e0600c") : Palette.Hex("#7d0a10"), 0f, .5f, molten ? Palette.Hex("#8a2a00") : (Color?)null); var skull = body.fragments.Find(f => f.piece == Piece.Head);
+                var red = Toon(molten ? Palette.Hex("#e0600c") : Palette.Hex("#7d0a10"), 0f, 0f, molten ? Palette.Hex("#8a2a00") : (Color?)null); var skull = body.fragments.Find(f => f.piece == Piece.Head);
                 Frame(blows, skull); Shadow(); Weapon(blows); var record = Bleed(blows, red); Guts(blows, record); Flights(blows); Head(skull); Burst(red);
                 Sweep(Club, .13f, Violet, VioletLight, 13, .13f, .09f);
                 Sounds(blows);
@@ -158,7 +158,7 @@ namespace GSG.Kombat
             /// <summary>The club grows out of the shadow in his hand and does not stay clean.</summary>
             void Weapon(float[] blows)
             {
-                var club = Thing("Keule"); float at = data.Sec("club"); Color clean = Palette.Hex("#3a2836"), gore = Palette.Hex(molten ? "#c24a08" : "#6d0a0e"), bright = Palette.Hex("#4a4068"); var core = Mine(Toon(clean, 0f, .3f, Palette.Hex("#2a0d4a") * .5f)); var spikes = Mine(Toon(bright, 0f, .45f));
+                var club = Thing("Keule"); float at = data.Sec("club"); Color clean = Palette.Hex("#3a2836"), gore = Palette.Hex(molten ? "#c24a08" : "#6d0a0e"), bright = Palette.Hex("#4a4068"); var core = Mine(Toon(clean, 0f, .25f, Palette.Hex("#2a0d4a") * .2f)); var spikes = Mine(Toon(bright, 0f, .45f));
                 Add(club, Lathe(new[] { V2(0f, -.17f), V2(.030f, -.165f), V2(.034f, -.13f), V2(.021f, -.10f), V2(.021f, .20f), V2(.030f, .34f), V2(.058f, .44f), V2(.086f, .56f), V2(.098f, .68f), V2(.092f, .80f), V2(.066f, .88f), V2(0f, .90f) }, 18), core);
                 Add(club, Plates.Tube(.027f, .027f, .24f, V(0f, -.10f, 0f), 12, 1), Toon(Palette.Hex("#2c1c26"), 0f, .2f)); Add(club, Plates.Joined(Set(Torus(.068f, .012f, 22, 6), V(0f, .46f, 0f)), Set(Torus(.075f, .012f, 22, 6), V(0f, .86f, 0f))), Toon(Palette.Hex("#4a4068"), 0f, .45f));
                 var thorns = new List<Mesh>(); Mesh Thorn(Vector3 p, Vector3 d, float s) => Set(Cone(6), p - d * (.0475f * s), Quaternion.FromToRotation(Vector3.up, d), V(.019f, .095f, .019f) * s);
@@ -167,7 +167,7 @@ namespace GSG.Kombat
                 Part(t =>
                 {
                     club.gameObject.SetActive(t >= at); if (t < at) return; Wield(club, t, Club, calm ? 1f : Cube((t - at) / .22f));
-                    float dirt = new[] { 0f, .45f, .7f, .85f, 1f }[blows.Count(b => t >= b)]; core.SetColor("_BaseColor", Color.Lerp(clean, gore, dirt * .9f)); spikes.SetColor("_BaseColor", Color.Lerp(bright, gore, dirt * .7f));
+                    float dirt = new[] { 0f, .45f, .7f, .85f, 1f }[blows.Count(b => t >= b)]; core.SetColor("_BaseColor", Color.Lerp(clean, gore, dirt * .9f)); core.SetColor("_EmissionColor", Palette.Hex("#2a0d4a").linear * (.2f * (1f - dirt))); spikes.SetColor("_BaseColor", Color.Lerp(bright, gore, dirt * .7f));
                 });
             }
             static Vector2 V2(float x, float y) => new(x, y);

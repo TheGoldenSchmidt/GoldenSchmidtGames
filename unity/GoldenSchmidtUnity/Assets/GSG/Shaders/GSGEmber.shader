@@ -147,7 +147,7 @@ Shader "GSG/Ember"
                     }
                 }
                 float gilt = step(0., deep);
-                albedo = lerp(albedo, lerp(_GildColor.rgb, _PourBlood.rgb, gap), gilt);
+                albedo = lerp(albedo, lerp(_GildColor.rgb * (1. - .35 * saturate(_PourHeat)), _PourBlood.rgb, gap), gilt);
 
                 float n = (rock.x + rock.y) * .5;
                 // Charred in patches first, everywhere at the end.
@@ -168,7 +168,7 @@ Shader "GSG/Ember"
                     // Polished: a hard highlight and a bright rim; the running edge glows, and everything while it is hot.
                     float3 view = normalize(GetWorldSpaceViewDir(i.positionWS)), middle = normalize(view + light.direction);
                     color += float3(1.2, .85, .4) * smoothstep(.86, .93, dot(normal, middle)) * (.35 + .65 * light.shadowAttenuation) * (1. - .6 * gap) + _GildColor.rgb * (pow(1. - saturate(dot(normal, view)), 2.5) * .9 + .16) * (1. - gap);
-                    color += float3(1., .62, .16) * 1.5 * smoothstep(.10, 0., deep) + float3(1., .34, .03) * _PourHeat * (.35 + .65 * smoothstep(.75, 0., deep));
+                    color += float3(1., .42, .07) * 1.4 * smoothstep(.10, 0., deep) + float3(.8, .19, .01) * _PourHeat * (.35 + .65 * smoothstep(.75, 0., deep));
                 }
                 // The rim of the fire that eats the body.
                 if (_Burn > 0) color += float3(1., .32, .05) * 5. * (1. - smoothstep(0., .07, left)) + float3(1., .8, .4) * 4. * (1. - smoothstep(0., .02, left));

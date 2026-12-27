@@ -15,7 +15,7 @@ namespace GSG.Kombat
         sealed class GoldPourScene : FinishScene
         {
             const float G = 9.81f;
-            static readonly Color Hot = C("#ff8a14") * 1.6f, Glow = C("#ffe08a") * 1.5f;
+            static readonly Color Hot = C("#ff7a0a") * 1.3f, Glow = C("#ffc04a") * 1.4f;
             readonly float knees, forge, tilt, pour, empty, toss, still, crack, call, burst, stomp, end; readonly float[] blows; readonly Coat coat = new();
             float reachPour, reachBlow, crown = .12f; bool bare;
 
@@ -50,7 +50,7 @@ namespace GSG.Kombat
                     coat.Pour(on, t < pour + .06f ? NoGold : Lerp(top + .22f, -.45f, Mathf.Pow(u, .85f)), heat, .30f * Over(t, crack, crack + .5f) + (t >= blows[0] ? .7f : 0f), fluid);
                 });
                 var spot = Record(.2f, burst, ("head", loser.head), ("neck", loser.neck), ("chest", loser.chest), ("hips", loser.hips), ("elbowL", loser.lowerArm[0]), ("elbowR", loser.lowerArm[1]), ("handL", loser.hand[0]), ("handR", loser.hand[1]));
-                var red = Toon(molten ? Palette.Hex("#e0600c") : Palette.Hex("#7d0a10"), 0f, .5f, molten ? Palette.Hex("#8a2a00") : (Color?)null);
+                var red = Toon(molten ? Palette.Hex("#e0600c") : Palette.Hex("#7d0a10"), 0f, 0f, molten ? Palette.Hex("#8a2a00") : (Color?)null);
 
                 float punch = data.contacts[0] / 1000f; Splash(punch, spot("head", punch), 14f, V(0f, .6f, -1.2f), .7f, .010f); Flash(punch, Vector3.Lerp(spot("hips", punch), spot("chest", punch), .5f), Color.white, .9f, .14f);
                 Crucible(spot, hips, chest); HammerIn(); FirstBlow(blows[0], spot); SecondBlow(blows[1], hips, red, skull); Stomp(skull, red);
@@ -71,7 +71,7 @@ namespace GSG.Kombat
             /// <summary>Black iron with a glowing rim: brought up out of light, tipped, thrown away.</summary>
             void Crucible(System.Func<string, float, Vector3> spot, Vector3 hips, Vector3 chest)
             {
-                var pot = Thing("Tiegel"); var iron = Own(Glowing(Palette.Hex("#3b2f2a"), Palette.Hex("#ff8a14"), 4.5f, .12f, .8f, true)); var hoop = Toon(Palette.Hex("#ffa62e"), 0f, .4f, Palette.Hex("#ff6a08")); var gold = Toon(Palette.SpellGold, 0f, .5f, Palette.SpellGold * .35f);
+                var pot = Thing("Tiegel"); var iron = Own(Glowing(Palette.Hex("#3b2f2a"), Palette.Hex("#ff8a14"), 5f, .05f, .5f, true)); var hoop = Toon(Palette.Hex("#ffa62e"), 0f, .4f, Palette.Hex("#ff6a08")); var gold = Toon(Palette.SpellGold, 0f, .5f, Palette.SpellGold * .35f);
                 Vector2 P(float x, float y) => new(x, y);
                 Add(pot, Lathe(new[] { P(0f, -.15f), P(.09f, -.15f), P(.125f, -.12f), P(.150f, -.02f), P(.160f, .10f), P(.175f, .13f), P(.150f, .135f), P(.138f, .10f), P(.12f, 0f), P(0f, -.09f) }, 22), iron);
                 Add(pot, Plates.Joined(Set(Torus(.166f, .013f, 26, 6), V(0f, .128f, 0f)), Set(Torus(.055f, .015f, 14, 6), V(.195f, .03f, 0f), WebSpace.About(Mathf.PI / 2f, Vector3.right)), Set(Torus(.055f, .015f, 14, 6), V(-.195f, .03f, 0f), WebSpace.About(Mathf.PI / 2f, Vector3.right))), hoop);
@@ -81,7 +81,7 @@ namespace GSG.Kombat
                 Part(t =>
                 {
                     pot.gameObject.SetActive(t >= forge); if (t < forge) return;
-                    melt.localScale = Vector3.one * Lerp(1f, .5f, Over(t, pour, pour + .5f)); melt.gameObject.SetActive(t < empty); iron.SetFloat("_Heat", .4f + .8f * (1f - Over(t, empty, end)));
+                    melt.localScale = Vector3.one * Lerp(1f, .5f, Over(t, pour, pour + .5f)); melt.gameObject.SetActive(t < empty); iron.SetFloat("_Heat", .25f + .5f * (1f - Over(t, empty, end)));
                     if (t < toss) { WebSpace.Put(pot, Hold, WebSpace.About(Lean(t), Vector3.right), Vector3.one * Mathf.Max(.01f, calm ? 1f : Cube((t - forge) / .25f))); return; }
                     float u = t - toss, k = Mathf.Min(u, land), hop = Mathf.Clamp(u - land, 0f, .3f); var p = thrown + v * (k + .4f * hop); p.y = u < land ? thrown.y + v.y * k - G / 2f * k * k : .165f + 1.47f * hop - 4.9f * hop * hop;
                     WebSpace.Put(pot, p, WebSpace.Turn(Lean(toss) - 7f * k, 0f, 1.57f * Over(u, land - .1f, land + .3f)), Vector3.one);
@@ -91,7 +91,7 @@ namespace GSG.Kombat
                 // Light gathers where it appears.
                 if (!calm) Part(t =>
                 {
-                    float u = (t - forge) / (tilt - .2f - forge); if (u <= 0f || u >= 1f) return; var at = Hold; g.brush.Spot(space.World(at + V(0f, .1f, 0f)), .42f, .42f, GoldInk, .8f * Mathf.Sin(u * Mathf.PI), EffectBrush.Form.Soft);
+                    float u = (t - forge) / (tilt - .2f - forge); if (u <= 0f || u >= 1f) return; var at = Hold; g.brush.Spot(space.World(at + V(0f, .1f, 0f)), .42f, .42f, GoldInk, .8f * Mathf.Sin(u * Mathf.PI), EffectBrush.Form.Light);
                     for (int i = 0; i < 11; i++) { int n = i; float w = Mathf.Repeat(u * 1.7f + i * .09f, 1f); Band(8, s => { float r = .8f * (1f - w) * (1f - .3f * s) + .06f, a = n * 2.4f + w * 5f - s * .9f; return (at + V(Mathf.Cos(a) * r, Mathf.Sin(a * .7f + n) * r * .7f, Mathf.Sin(a) * r), .016f * (1f - s) + .002f, 1f - s); }, n % 2 == 0 ? GoldInk : GoldLight, Mathf.Sin(w * Mathf.PI) * (1f - u * .5f), .5f); }
                 });
                 // The gold falls from the lip onto the crown.
@@ -103,7 +103,7 @@ namespace GSG.Kombat
                 });
                 Stream(pour + .1f, empty + .1f, 230f, t => spot("head", t) + V(Wob(.1f), crown * .9f, Wob(.1f)), _ => { float a = Dice() * TurnRound, far = .5f + 1.1f * Dice(); return V(Mathf.Cos(a) * far, .7f + 1.1f * Dice(), Mathf.Sin(a) * far); }, .3f, .013f, 0f, true);
                 string[] drip = { "handL", "handR", "elbowL", "elbowR", "chest" }; Stream(pour + .35f, still + .2f, 90f, t => spot(drip[(int)(Dice() * 4.99f)], t) + V(Wob(.1f), -.04f, Wob(.1f)), _ => V(0f, -.1f, 0f), .3f, .012f, 0f, true);
-                var pool = Mine(Toon(Palette.Hex("#ffb42a"), 0f, .5f, Palette.Hex("#ff7a08"))); Pool(pool, V(hips.x - .04f, 0f, hips.z + .06f), new[] { (pour + .4f, .34f), (empty, .50f) }, .007f); Part(t => pool.SetColor("_EmissionColor", Palette.Hex("#ff7a08").linear * (1.6f - 1.45f * Over(t, empty, still + 1.2f))));
+                var pool = Mine(Toon(Palette.Hex("#f0921a"), 0f, 0f, Palette.Hex("#ff5a00"))); Pool(pool, V(hips.x - .04f, 0f, hips.z + .06f), new[] { (pour + .4f, .34f), (empty, .50f) }, .007f); Part(t => pool.SetColor("_EmissionColor", Palette.Hex("#ff5a00").linear * (.7f - .62f * Over(t, empty, still + 1.2f))));
                 for (int i = 0; i < 6; i++) { float t = Lerp(pour + .1f, still, i / 5f); Smoke(t, spot("chest", t) + V(0f, .2f, 0f), (i % 2 == 0 ? Palette.Hex("#d9d2c6") : Palette.Hex("#5a4a42")).linear, 6, .30f, .35f, .95f, 1f, 51 + i, .2f, .55f); }
                 Flash(still, chest, GoldLight, 1.3f, .24f); Smoke(still, chest, Color.Lerp(DustInk, GoldInk, .35f), 9, .4f, .7f, .4f, .7f, 58, .2f, .6f);
             }
@@ -134,7 +134,7 @@ namespace GSG.Kombat
 
             static SolidBrush.Part shard;
             static SolidBrush.Part Shard => shard ??= new SolidBrush.Part(Plates.Tube(.6f, .6f, .16f, Vector3.down * .08f, 5, 1));
-            static Material[] Gilt => new[] { "#ffb327", "#ffd65a", "#d98a14" }.Select(c => Toon(Palette.Hex(c), 0f, .5f, Palette.Hex(c) * .35f)).ToArray();
+            static Material[] Gilt => new[] { "#ffb327", "#ffc648", "#d98a14" }.Select(c => Toon(Palette.Hex(c), 0f, .3f, Palette.Hex(c) * .15f)).ToArray();
 
             /// <summary>The raised forearms come off, out of the gold it spurts.</summary>
             void FirstBlow(float t, System.Func<string, float, Vector3> spot)
@@ -162,7 +162,7 @@ namespace GSG.Kombat
                     Stream(from + .02f, Mathf.Min(lands, from + .8f), 20f, now => thrown.At(now - from), _ => V(0f, .3f, 0f), .9f, .010f); Cue(lands, () => Sfx.Play("thud", .5f, 1.1f)); if (early) Cue(lands, () => Sfx.Play("gold", .4f, .8f));
                 }
                 Part(now => { foreach (var f in flights) f.Set(now); });
-                var ground = new Crater(space.at, 5); var seat = space.World(V(hips.x, .012f, hips.z)); Part(now => { if (now < t) ground.Hide(); else ground.Draw(seat, .34f, calm ? 9f : now - t); });
+                float seat = space.World(hips).x; Part(now => g.Shock(now - t, seat, 1.3f, GoldLight, .3f)); Scatter(t, V(hips.x, .05f, hips.z), .3f, Mathf.RoundToInt(16f * many), Lump, new[] { Toon(Color.Lerp(Palette.StoneShadow, Palette.Stone, .22f), 0f, .1f) }, 1.6f, 2.2f, default, .07f, .6f);
                 Splash(t, goal, 280f, V(0f, 1.9f, .7f), 2.9f, .020f, .3f); Flash(t, goal, GoldLight, 2.8f, .2f); Smoke(t, goal, fluid.linear, 24, .55f, 1.15f, .3f, .7f, 62, .8f, .75f);
                 Scatter(t, goal, .4f, Mathf.RoundToInt(80f * many), Shard, Gilt, 2.7f, 2.4f, default, .075f, .7f, .14f, true); Scatter(t, goal, .3f, Mathf.RoundToInt(24f * (calm ? .6f : 1f)), g.coinPart, new[] { Gilt[0] }, 2.4f, 3f, default, .048f, .2f, .11f, true);
                 Scatter(t, goal, .3f, Mathf.RoundToInt(38f * many), Lump, Meat(molten), 2.3f, 2.2f, default, .056f, .7f); Scatter(t, goal, .2f, 9, Rib, new[] { Bone }, 2f, 2.3f, default, .115f, .3f, .12f);

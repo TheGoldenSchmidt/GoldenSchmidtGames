@@ -188,7 +188,7 @@ namespace GSG.Kombat
             /// <summary>Lets everything fall that has been collected.</summary>
             protected void Rain()
             {
-                foreach (var (list, look) in new[] { (rain, Toon(fluid, 0f, .5f, molten ? Palette.Molten * .5f : null)), (melt, Toon(Palette.Hex("#ffa51e"), 0f, .4f, Palette.Hex("#ff7a00"))) })
+                foreach (var (list, look) in new[] { (rain, Toon(fluid, 0f, .06f, molten ? Palette.Molten * .4f : null)), (melt, Toon(Palette.Hex("#ff9a14"), 0f, .1f, Palette.Hex("#ff5a00") * .5f)) })
                 {
                     if (list.Count == 0) continue;
                     var brush = Solid(look); var drops = list.ToArray();
