@@ -16,6 +16,7 @@ import { isWorkshopMini, miniPool } from "../../shared/minigameCatalog";
 import { defaultLook } from "../../shared/minigameLooks";
 import { hasUnityMatch } from "../unityMatch";
 import type { PartyOptions } from "../../shared/party";
+import { BLUFF_DEFAULT_LENGTH, BLUFF_LENGTHS, isBluffLength, type BluffLength } from "../../shared/bluff";
 import { isQuizLength, isQuizTopics, QUIZ_DEFAULT_LENGTH, QUIZ_DEFAULT_TOPICS, QUIZ_LENGTHS, QUIZ_TOPICS } from "../../shared/quiz";
 import { isWegeFormat, WEGE_FORMATS, winsNeeded, type WegeFormat } from "../../shared/fuenfWege";
 import { GameGallery, CharacterGallery } from "../components/RoomGalleries";
@@ -104,9 +105,9 @@ export function RoomScreen({
     });
   }
 
-  function configureRace(race: Partial<RaceOptions>) {
+  function configureSettings(settings: { race: Partial<RaceOptions> } | { bluffLength: BluffLength }) {
     setError("");
-    socket.emit("room:configure", { gameId: room.config.gameId, playerCount: room.config.playerCount, race }, (response: { ok: boolean; error?: string }) => {
+    socket.emit("room:configure", { gameId: room.config.gameId, playerCount: room.config.playerCount, ...settings }, (response: { ok: boolean; error?: string }) => {
       if (!response.ok) setError(response.error ?? "Einstellung konnte nicht gespeichert werden.");
     });
   }
@@ -239,7 +240,16 @@ export function RoomScreen({
               {QUIZ_LENGTHS.map(length => <option key={length} value={length}>{length} Fragen</option>)}
             </select>
           </label>}
-          {RACE_KINDS[room.config.gameId] && <RaceSettings kind={RACE_KINDS[room.config.gameId]!} value={room.config.race} disabled={!isHost} onChange={configureRace}/>}
+          {room.config.gameId === "bluff" && <label>
+            <span>Runden</span>
+            <select value={room.config.bluffLength ?? BLUFF_DEFAULT_LENGTH} disabled={!isHost} onChange={event => {
+              const length = Number(event.target.value);
+              if (isBluffLength(length)) configureSettings({ bluffLength: length });
+            }}>
+              {BLUFF_LENGTHS.map(length => <option key={length} value={length}>{length} Runden</option>)}
+            </select>
+          </label>}
+          {RACE_KINDS[room.config.gameId] && <RaceSettings kind={RACE_KINDS[room.config.gameId]!} value={room.config.race} disabled={!isHost} onChange={race => configureSettings({ race })}/>}
         </div>
 
         {isMinigameMode(room.config.gameId)

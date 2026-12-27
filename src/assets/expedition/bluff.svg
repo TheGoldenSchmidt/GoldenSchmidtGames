@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 198">
+  <defs>
+    <linearGradient id="gold" x2=".28" y2="1">
+      <stop stop-color="#fffdd5"/><stop offset=".21" stop-color="#ffe48e"/><stop offset=".45" stop-color="#ed9731"/>
+      <stop offset=".55" stop-color="#fff4ae"/><stop offset=".82" stop-color="#ffbf40"/><stop offset="1" stop-color="#d37521"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1=".2" y1="0" x2=".7" y2="1">
+      <stop stop-color="#fff2ff"/><stop offset=".12" stop-color="#dfa1fe"/><stop offset=".38" stop-color="#9753e1"/>
+      <stop offset=".7" stop-color="#5130a9"/><stop offset="1" stop-color="#231750"/>
+    </linearGradient>
+    <path id="wing" d="M160 71C121 42 73 66 23 32Q28 54 46 69L32 66Q38 85 61 96L48 95Q57 115 81 122Q110 154 144 132L160 155"/>
+    <g id="half">
+      <use xlink:href="#wing" fill="url(#enamel)" stroke="url(#gold)" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M36 47Q78 70 128 65L160 84L106 73Z" fill="#fff" opacity=".53"/>
+      <path d="M42 54L85 72L101 81L64 78ZM50 79L82 88L72 92Z" fill="#f3c1ff"/>
+      <path d="M66 103L118 122L140 107Q107 149 81 115Z" fill="#3c1465"/>
+      <path d="M75 82Q115 76 139 110Q102 126 75 82Z" fill="#160d31" stroke="url(#gold)" stroke-width="5"/>
+      <path d="M93 89Q118 89 130 106Q105 98 93 89Z" fill="#fff2c5"/>
+      <path d="M132 78L121 55L145 65L160 43L160 113Z" fill="url(#gold)"/>
+      <path d="M90 120Q114 136 141 117" fill="none" stroke="#dc8eff" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="69" cy="72" r="4" fill="url(#gold)"/>
+    </g>
+    <g id="star" fill="url(#gold)"><path d="M0 -21Q2 -3 13 0Q2 3 0 21Q-2 3 -13 0Q-2 -3 0 -21"/></g>
+  </defs>
+  <g transform="rotate(-8 160 99)">
+    <g fill="#70331c" stroke="#31143d" stroke-linejoin="round" stroke-width="9" transform="translate(0 6)">
+      <use xlink:href="#wing"/><use xlink:href="#wing" transform="translate(320 0) scale(-1 1)"/>
+    </g>
+    <use xlink:href="#half"/><use xlink:href="#half" transform="translate(320 0) scale(-1 1)"/>
+    <path d="M160 50L184 78L160 151L136 78Z" fill="url(#gold)"/>
+    <path d="M160 58L177 79L160 107L143 79Z" fill="#1e70ad" stroke="#7f3925" stroke-width="3"/>
+    <path d="M160 58L177 79L160 73L143 79Z" fill="#ddffff"/><path d="M160 73L160 107L143 79Z" fill="#27dcef"/>
+    <path d="M160 107L160 146L147 96Z" fill="#ffef91"/>
+  </g>
+  <use xlink:href="#star" x="85" y="33"/><use xlink:href="#star" x="255" y="137"/>
+  <use xlink:href="#star" transform="translate(44 145) scale(.6)"/><use xlink:href="#star" transform="translate(284 114) scale(.47)"/>
+  <use xlink:href="#star" transform="translate(199 30) scale(.46)"/><circle cx="85" cy="171" r="3" fill="#ffc740"/>
+</svg>

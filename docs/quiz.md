@@ -13,6 +13,18 @@ Quiz für 2–6 Personen, jede am eigenen Handy. **Spoilerregel: Fragen und Lös
 
 Regeln: [`shared/quiz.ts`](../shared/quiz.ts), Ansicht: `src/screens/QuizGameScreen.tsx`. Vor der Auflösung schickt der Raumkern weder Lösung, Kennung und Quelle noch fremde Antworten oder kommende Fragen (`publicQuiz`). Das Paket steckt nur im Server und im Host-Worker, nicht im übrigen App-Code. Wer gezielt die Dateien der App durchsucht, kann es trotzdem finden.
 
+## Bluffbande
+
+**Online spielen → Raum erstellen → Partyspiele → Bluffbande**. Für 2–6 Personen auf getrennten Handys. Die Regeln gelten für Internet- und Handy-Räume.
+
+1. Der Host wählt 3, 6 (Vorgabe) oder 9 Runden. Alle schreiben auf dem eigenen Handy eine kurze, glaubhafte Antwort mit höchstens 80 Zeichen.
+2. Sobald alle abgegeben haben, mischt der Raum die Antworten mit der Lösung. Alle sehen dieselben Tafeln ohne Namen. Wähle eine fremde Antwort und bestätige mit **Tipp abgeben**. Abgegebene Antworten und Tipps stehen fest. Bei einer Unterbrechung wartet das Spiel auf den Wiederbeitritt.
+3. Der letzte Tipp deckt die Lösung, die Urheber und die Tipps auf. Ein Treffer bringt 2 Punkte, jeder fremde Tipp auf den eigenen Bluff 1 Punkt. Beides zählt zusammen. Der Host startet die nächste Runde. Die höchste Summe gewinnt, bei Gleichstand gemeinsam.
+
+Gleiche Bluffs teilen sich eine Tafel. Jeder Urheber bekommt den Punkt pro fremdem Tipp und kann diese Tafel selbst nicht wählen. Wer die Lösung selbst eingibt, erhält 2 Punkte ohne Tipp. Dabei ignoriert das Spiel Groß- und Kleinschreibung, zusätzliche Leerzeichen sowie Punkt, Frage- und Ausrufezeichen am Ende. Synonyme erkennt es nicht.
+
+[Spielregeln und verdeckte Sicht](../shared/bluff.ts) und [Handyansicht](../src/screens/BluffGameScreen.tsx). Bluffbande nutzt die Wissensfragen aus dem [Fragenpaket](#fragenpaket) mit einem Filter für freie Antworten. Vergleichsfragen mit vorgegebenen Optionen, Schätzfragen und Logikrätsel entfallen. Gleiche Fragetexte zählen einmal und entfallen bei abweichenden Lösungen. Beide Spiele merken sich im selben Raum gemeinsam die gezogenen Fragen.
+
 ## Fragenpaket
 
 Fragen werden nie frei erfunden, auch nicht von Agenten.
@@ -48,6 +60,8 @@ Alle Skripte geben nur Anzahlen aus. Hinter einem Proxy `NODE_USE_ENV_PROXY=1` s
 ## Prüfungen
 
 `tsx scripts/quiz-rules-test.ts` (Regeln, Ziehung, Paketaufbau, jedes Logikrätsel neu gelöst), `tsx scripts/quiz-online-test.ts` (Verdeckung, Host-Tempo, Wiederbeitritt), Ansichten in `npm run test:screens`, zwei Handys in `tests/browser/quiz.spec.ts`. Ob ein Fakt einer Wissensfrage stimmt, prüft kein Test.
+
+Bluffbande wird über `scripts/bluff-rules-test.ts`, `scripts/bluff-online-test.ts`, die Ansichtstests und die Browserfälle in `bluff.spec.ts` und `nearby.spec.ts` geprüft.
 
 ## Offen
 

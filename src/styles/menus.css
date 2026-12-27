@@ -36,6 +36,7 @@
 .game-art--fuenf-wege {background-image:url("../richs-universe/experiments/die-fuenf-wege/burg.webp");background-size:cover;background-position:68% 40%}
 /* Goldwissen: die Krone im Scheinwerferlicht des Studios. */
 .game-art--quiz {background:url("../assets/expedition/crown.webp") 50% 50%/82% auto no-repeat,radial-gradient(circle at 50% 25%,#7b5ce0,#24133f 75%)}
+.game-art--bluff {background:url("../assets/expedition/bluff.svg") center/95% auto no-repeat,radial-gradient(ellipse at 50% 40%,#9753e1,#5130a9 48%,#231750 80%)}
 .iw-menu.local-setup .page__content {display:grid;gap:14px;}
 .iw-menu.local-setup {padding-bottom:98px;}
 .iw-menu .stepper {flex:none;display:flex;align-items:center;gap:0;background:#fff9ed;border:1px solid #ad947c;border-radius:8px;overflow:hidden;}

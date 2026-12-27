@@ -50,9 +50,10 @@ const ReihenSpielGameScreen=lazyView(()=>Promise.all([import("./screens/ReihenSp
 const FuenfWegeGameScreen=lazyView(()=>Promise.all([import("./screens/FuenfWegeGameScreen"),
   import("./richs-universe/experiments/die-fuenf-wege/feldkarte.css"),import("./styles/fuenfWegeOnline.css")]).then(([m])=>m.FuenfWegeGameScreen),gameLoading("fuenf-wege"));
 const RaceGameScreen=lazyView(()=>Promise.all([import("./screens/RaceGameScreen"),import("./styles/unityGame.css"),import("./styles/race.css")]).then(([m])=>m.RaceGameScreen),({initialRoom})=>gameLoading(initialRoom.config.gameId));
+const BluffGameScreen=lazyView(()=>Promise.all([import("./screens/BluffGameScreen"),import("./styles/bluff.css")]).then(([m])=>m.BluffGameScreen),gameLoading("bluff"));
 const QuizGameScreen=lazyView(()=>Promise.all([import("./screens/QuizGameScreen"),import("./styles/quiz.css")]).then(([m])=>m.QuizGameScreen),gameLoading("quiz"));
 /** Views that take over the room's messages once they are on screen; until then the app does. */
-const ROOM_VIEWS=[RoomScreen,QwixxGameScreen,DurakGameScreen,KribbelnGameScreen,ReihenSpielGameScreen,FuenfWegeGameScreen,QuizGameScreen,RaceGameScreen,PartyGameScreen];
+const ROOM_VIEWS=[RoomScreen,QwixxGameScreen,DurakGameScreen,KribbelnGameScreen,ReihenSpielGameScreen,FuenfWegeGameScreen,QuizGameScreen,BluffGameScreen,RaceGameScreen,PartyGameScreen];
 const viewListens=()=>ROOM_VIEWS.some(view=>view.open.current);
 
 type View = "practice-world" | "fight-training" | "unity" | "figure-gallery" | "home" | "local-setup" | "online-entry" | "host" | "join" | "test" | "room" | "game-local" | "game-online" | "richs-universe";
@@ -501,13 +502,14 @@ export default function App() {
       )}
       {view === "game-online" && room && sittingOut && <SittingOutScreen room={room} onBack={()=>leaveOnline()} onLobby={()=>backToLobby()} />}
       {view === "game-online" && room && !sittingOut && (
-        <GameIntro gameId={room.config.gameId} players={room.players.filter(player => player.connected && !room.sittingOut?.includes(player.id))} enabled={playIntro&&!isMinigameMode(room.config.gameId)&&room.config.gameId!=="reihen-spiel"&&room.config.gameId!=="fuenf-wege"&&room.config.gameId!=="quiz"&&!RACE_KINDS[room.config.gameId]}>
+        <GameIntro gameId={room.config.gameId} players={room.players.filter(player => player.connected && !room.sittingOut?.includes(player.id))} enabled={playIntro&&!isMinigameMode(room.config.gameId)&&room.config.gameId!=="reihen-spiel"&&room.config.gameId!=="fuenf-wege"&&room.config.gameId!=="quiz"&&room.config.gameId!=="bluff"&&!RACE_KINDS[room.config.gameId]}>
           {room.config.gameId === "qwixx"
             ? <QwixxGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
             : room.config.gameId === "durak" ? <DurakGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
             : room.config.gameId === "kribbeln" ? <KribbelnGameScreen profile={profile} initialRoom={room} onExit={()=>leaveOnline()} onLobby={()=>backToLobby()} />
             : room.config.gameId === "reihen-spiel" ? <ReihenSpielGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} />
             : room.config.gameId === "fuenf-wege" ? <FuenfWegeGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} />
+            : room.config.gameId === "bluff" ? <BluffGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} />
             : room.config.gameId === "quiz" ? <QuizGameScreen profile={profile} initialRoom={room} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} />
             : RACE_KINDS[room.config.gameId] ? <RaceGameScreen profile={profile} initialRoom={room} connected={!reconnecting} onExit={()=>setLeaveAsk(true)} onLobby={()=>backToLobby()} />
             : isPartyMode(room.config.gameId) && <PartyGameScreen profile={profile} initialRoom={room} receivedAt={roomReceivedAt} onExit={()=>leaveOnline()} onLobby={room.partyTest ? undefined : ()=>backToLobby()} developer={canDevelop(account?.role)} unityBoard={unityBoard && Boolean(room.partyTest) && room.config.gameId === "roll-it-up" && canDevelop(account?.role)}/>}

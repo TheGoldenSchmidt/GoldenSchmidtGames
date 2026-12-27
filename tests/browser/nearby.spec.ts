@@ -199,7 +199,7 @@ test("Handy-Host setzt seinen Tisch fort und entfernt geschlossene Partien",asyn
   expect(await page.evaluate(()=>localStorage.getItem("spielraum.last-host.v1"))).toBeNull();
 });
 
-for(const [game,marker] of [["qwixx",".qwixx-turn"],["kribbeln",".kribbel-score-strip"],["durak",".durak-players"],["quiz",".quiz-question"],["party",".party-mini-intro"],["roll-it-up",".roll-it-up .party-mini-intro"],["free-minigame",".party-mini-intro"],["goldenschmidt",".gs-betting"]]) {
+for(const [game,marker] of [["qwixx",".qwixx-turn"],["kribbeln",".kribbel-score-strip"],["durak",".durak-players"],["quiz",".quiz-question"],["bluff",".bluff-question"],["party",".party-mini-intro"],["roll-it-up",".roll-it-up .party-mini-intro"],["free-minigame",".party-mini-intro"],["goldenschmidt",".gs-betting"]]) {
   test(`Handy-Tisch spielt ${game} per direktem Datenkanal`,async({page,browser},info)=>{
     test.skip(!["qwixx","kribbeln","durak"].includes(game)&&info.project.name==="desktop","Party und Minispiele sind nur für Smartphones vorgesehen.");
     test.setTimeout(120000);
@@ -211,6 +211,12 @@ for(const [game,marker] of [["qwixx",".qwixx-turn"],["kribbeln",".kribbel-score-
       await pair(page,guest);
       for(const device of [guest,page])await device.getByRole("button",{name:"Ich bin bereit",exact:true}).click();
       for(const device of [page,guest])await expect(device.locator(marker)).toBeVisible();
+      if(game==="bluff") {
+        await guest.getByRole("textbox",{name:"Dein Bluff"}).fill("Testbluff");
+        await guest.getByRole("button",{name:"Bluff abgeben"}).click();
+        await expect(page.getByText("1 von 2",{exact:true})).toBeVisible();
+        await expect(page.getByText("Testbluff")).toHaveCount(0);
+      }
       if(game==="goldenschmidt") {
         await page.getByRole("button",{name:"5 Punkte setzen",exact:true}).click();
         await page.getByRole("button",{name:"Einsatz festlegen · 5",exact:true}).click();
@@ -232,6 +238,12 @@ for(const [game,marker] of [["qwixx",".qwixx-turn"],["kribbeln",".kribbel-score-
         await page.reload();await guest.reload();
         await pair(page,guest);
         for(const device of [page,guest])await expect(device.locator(marker)).toBeVisible();
+        if(game==="bluff") {
+          await expect(guest.getByText("Testbluff")).toBeVisible();
+          await page.getByRole("textbox",{name:"Dein Bluff"}).fill("Zweiter Bluff");
+          await page.getByRole("button",{name:"Bluff abgeben"}).click();
+          await expect(guest.getByRole("button",{name:/Testbluff/})).toBeDisabled();
+        }
         if(game==="goldenschmidt") {
           await expect(page.getByRole("status").filter({hasText:/Dein Einsatz/})).toContainText("5 Punkte");
           await guest.getByRole("button",{name:"2 Punkte setzen",exact:true}).click();

@@ -75,6 +75,15 @@ export const GAMES: GameDefinition[] = [
     onlineOnly: true
   },
   {
+    id: "bluff",
+    name: "Bluffbande",
+    shortDescription: "Erfinde eine glaubhafte Antwort und finde die Wahrheit unter den Bluffs.",
+    minPlayers: 2,
+    maxPlayers: 6,
+    status: "ready",
+    onlineOnly: true
+  },
+  {
     id: "binokel",
     name: "Binokel",
     shortDescription: "Reizen, melden und mit dem richtigen Trumpf Stiche sammeln.",
@@ -88,7 +97,7 @@ export const GAMES: GameDefinition[] = [
 export const GAME_GROUPS: readonly { title: string; ids: readonly GameId[] }[] = [
   { title: "Kampfspiele", ids: ["golden-kombat", "schulterkampf"] },
   { title: "Rennspiele", ids: ["kart", "tricky-tracks"] },
-  { title: "Partyspiele", ids: ["party", "roll-it-up", "quiz"] },
+  { title: "Partyspiele", ids: ["party", "roll-it-up", "quiz", "bluff"] },
   { title: "Karten, Würfel und Taktik", ids: ["qwixx", "kribbeln", "durak", "reihen-spiel", "fuenf-wege"] },
   { title: "Minispiele", ids: ["goldenschmidt", "free-minigame"] }
 ];

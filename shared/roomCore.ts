@@ -11,6 +11,7 @@ import { createKribbelnGame, rollKribbeln, submitKribbeln } from "./kribbeln";
 import { chooseReihenRps, continueReihen, createReihenGame, isReihenLevel, placeReihenLines, publicReihen, revealReihenLine, type ReihenGame } from "./reihenSpiel";
 import { createWegeGame, finishWegeTactic, isWegeFormat, moveWegeFigure, nextWegeGame, placeWege, publicWege, swapWegePriority, type WegeGame } from "./fuenfWege";
 import { answerQuiz, createQuizGame, isQuizLength, isQuizTopics, nextQuiz, publicQuiz, QUIZ_DEFAULT_LENGTH, QUIZ_DEFAULT_TOPICS, reportQuiz, revealQuiz, type QuizGame } from "./quiz";
+import { BLUFF_DEFAULT_LENGTH, createBluffGame, isBluffLength, nextBluff, publicBluff, voteBluff, writeBluff } from "./bluff";
 import { QUIZ_PACK } from "./quizPack";
 import { checkRaceReport, createRaceGame, endRace, goalRace, nextRace, noteRaceReport, publicRace, raceOptions, readyRace, tickRace, versusLap, type RaceGame, type RaceOptions } from "./race";
 import { accuseDurak, attackDurak, cheatDefendDurak, cheatThrowInDurak, createDurakGame, defendDurak, finishDurakBout, takeDurak, throwInDurak, transferDurak } from "./durak";
@@ -35,6 +36,7 @@ function randomInt(limit: number) {
   do { value = crypto.getRandomValues(new Uint32Array(1))[0]; } while (value >= ceiling);
   return value % limit;
 }
+const randomFraction = () => randomInt(0x100000000) / 0x100000000;
 export function createRoomCore(hub: RoomHub, store: RoomStorage, ownerPeer?: string) {
 const rooms = new Map<string, RoomState>();
 const socketMembership = new Map<string, { roomCode: string; playerId: string }>();
@@ -151,6 +153,7 @@ function publicRoom(room: RoomState, viewerId?: string): RoomState {
   if (room.reihenGame) result.reihenGame = publicReihen(room.reihenGame, viewerId ?? "");
   if (room.wegeGame) result.wegeGame = publicWege(room.wegeGame, viewerId ?? "");
   if (room.quizGame) result.quizGame = publicQuiz(room.quizGame, viewerId ?? "");
+  if (room.bluffGame) result.bluffGame = publicBluff(room.bluffGame, viewerId ?? "");
   delete result.quizSeen;
   if (room.raceGame) result.raceGame = publicRace(room.raceGame, Date.now());
   if (viewerId && sitsOut(room, viewerId)) {
@@ -255,12 +258,12 @@ function growSeats(room: RoomState) {
 }
 
 function clearGames(room: RoomState) {
-  delete room.game; delete room.durakGame; delete room.kribbelnGame; delete room.reihenGame; delete room.wegeGame; delete room.quizGame; delete room.raceGame; delete room.partyGame;
+  delete room.game; delete room.durakGame; delete room.kribbelnGame; delete room.reihenGame; delete room.wegeGame; delete room.quizGame; delete room.bluffGame; delete room.raceGame; delete room.partyGame;
 }
 
 /** Die Partie ist entschieden oder abgebrochen; der Raum kann zurück in die Lobby. */
 function roomOver(room: RoomState) {
-  return [room.game, room.durakGame, room.reihenGame, room.wegeGame, room.quizGame, room.raceGame].some(game => game?.phase === "finished")
+  return [room.game, room.durakGame, room.reihenGame, room.wegeGame, room.quizGame, room.bluffGame, room.raceGame].some(game => game?.phase === "finished")
     || Boolean(room.kribbelnGame?.finished) || ["finished", "aborted"].includes(room.partyGame?.phase ?? "");
 }
 
@@ -300,8 +303,12 @@ function startRoom(room: RoomState, players = connectedPlayers(room)) {
   else if (room.config.gameId === "reihen-spiel") room.reihenGame = createReihenGame(players, room.config.reihenLevel ?? 1);
   else if (room.config.gameId === "fuenf-wege") room.wegeGame = createWegeGame(players, room.config.wegeFormat ?? 1);
   else if (room.config.gameId === "quiz") {
-    room.quizGame = createQuizGame(players, room.config.quizLength ?? QUIZ_DEFAULT_LENGTH, QUIZ_PACK, room.quizSeen, () => randomInt(0x100000000) / 0x100000000, room.config.quizTopics ?? QUIZ_DEFAULT_TOPICS);
+    room.quizGame = createQuizGame(players, room.config.quizLength ?? QUIZ_DEFAULT_LENGTH, QUIZ_PACK, room.quizSeen, randomFraction, room.config.quizTopics ?? QUIZ_DEFAULT_TOPICS);
     room.quizSeen = [...new Set([...room.quizSeen ?? [], ...room.quizGame.rounds.map(round => round.id)])];
+  }
+  else if (room.config.gameId === "bluff") {
+    room.bluffGame = createBluffGame(players, room.config.bluffLength ?? BLUFF_DEFAULT_LENGTH, QUIZ_PACK, room.quizSeen, randomFraction);
+    room.quizSeen = [...new Set([...room.quizSeen ?? [], ...room.bluffGame.rounds.map(round => round.id)])];
   }
   else if (RACE_KINDS[room.config.gameId]) room.raceGame = createRaceGame(players, RACE_KINDS[room.config.gameId]!, raceOptions(room.config.race), () => randomInt(0x100000000) / 0x100000000, Date.now());
   else if (isPartyMode(room.config.gameId)) {
@@ -546,6 +553,23 @@ hub.onPeer((socket) => {
   withPayload("quiz:report", (payload: { index?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
     runQuizAction(callback, (game, playerId) => reportQuiz(game, playerId, payload.index));
   });
+  // Der Raum mischt die Tafeln einmal für alle. Die Nachrichten enthalten nie eine Spieler-ID.
+  withPayload("bluff:move", (payload: { action?: unknown; index?: unknown; value?: unknown }, callback: (ack: Ack<RoomState>) => void) => {
+    const member = socketMembership.get(socket.id);
+    const room = member && rooms.get(member.roomCode);
+    if (!member || !room?.bluffGame || room.phase !== "playing") return callback({ ok: false, error: "Die Partie ist nicht aktiv." });
+    const { playerId } = member, { action, index, value } = payload;
+    try {
+      if (action === "write") room.bluffGame = writeBluff(room.bluffGame, playerId, index, value, randomFraction);
+      else if (action === "vote") room.bluffGame = voteBluff(room.bluffGame, playerId, index, value);
+      else if (action === "next") {
+        if (room.hostId !== playerId) return callback({ ok: false, error: "Nur der Host startet die nächste Runde." });
+        room.bluffGame = nextBluff(room.bluffGame, playerId, index);
+      } else return callback({ ok: false, error: "Unbekannte Aktion." });
+      broadcast(room);
+      callback({ ok: true, data: publicRoom(room, playerId) });
+    } catch (error) { callback({ ok: false, error: error instanceof Error ? error.message : "Aktion nicht möglich." }); }
+  });
   // Rennen: Jedes Handy fährt selbst. Der Raum prüft Meldungen und Zielzeiten und gibt Start, Ende und Punkte vor.
   function runRaceAction(callback: (ack: Ack<{ accepted: boolean }>) => void, action: (game: RaceGame, playerId: string, connected: Set<string>) => RaceGame, hostOnly = false) {
     const member = socketMembership.get(socket.id);
@@ -737,7 +761,7 @@ hub.onPeer((socket) => {
   withPayload(
     "room:configure",
     (
-      payload: { gameId?: GameId; playerCount?: number; durakCheatMode?: boolean; reihenLevel?: unknown; wegeFormat?: unknown; quizLength?: unknown; quizTopics?: unknown; race?: Partial<Record<keyof RaceOptions, unknown>>; party?: Partial<PartyOptions>; minigames?: Partial<MinigameOptions> },
+      payload: { gameId?: GameId; playerCount?: number; durakCheatMode?: boolean; reihenLevel?: unknown; wegeFormat?: unknown; quizLength?: unknown; quizTopics?: unknown; bluffLength?: unknown; race?: Partial<Record<keyof RaceOptions, unknown>>; party?: Partial<PartyOptions>; minigames?: Partial<MinigameOptions> },
       callback: (ack: Ack<RoomState>) => void
     ) => {
       const membership = socketMembership.get(socket.id);
@@ -760,6 +784,8 @@ hub.onPeer((socket) => {
       if (game.id === "reihen-spiel" && !isReihenLevel(reihenLevel)) return callback({ ok: false, error: "Wähle Stufe 1 oder 2." });
       const wegeFormat = payload.wegeFormat ?? room.config.wegeFormat ?? 1;
       if (game.id === "fuenf-wege" && !isWegeFormat(wegeFormat)) return callback({ ok: false, error: "Wähle Best of 1, 3 oder 5." });
+      const bluffLength = payload.bluffLength ?? room.config.bluffLength ?? BLUFF_DEFAULT_LENGTH;
+      if (game.id === "bluff" && !isBluffLength(bluffLength)) return callback({ ok: false, error: "Wähle 3, 6 oder 9 Runden." });
       const quizLength = payload.quizLength ?? room.config.quizLength ?? QUIZ_DEFAULT_LENGTH;
       if (game.id === "quiz" && !isQuizLength(quizLength)) return callback({ ok: false, error: "Wähle 8, 12 oder 16 Fragen." });
       const quizTopics = payload.quizTopics ?? room.config.quizTopics ?? QUIZ_DEFAULT_TOPICS;
@@ -781,6 +807,7 @@ hub.onPeer((socket) => {
         ...(game.id === "fuenf-wege" && isWegeFormat(wegeFormat) ? { wegeFormat } : {}),
         ...(game.id === "quiz" && isQuizLength(quizLength) ? { quizLength } : {}),
         ...(game.id === "quiz" && isQuizTopics(quizTopics) ? { quizTopics } : {}),
+        ...(game.id === "bluff" && isBluffLength(bluffLength) ? { bluffLength } : {}),
         ...(race ? { race } : {}),
         party: options,
         minigames: minis

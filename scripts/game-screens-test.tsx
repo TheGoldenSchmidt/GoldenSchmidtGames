@@ -31,6 +31,8 @@ import { GameCardFace } from "../src/components/GameCardFace";
 import { RaceGameScreen } from "../src/screens/RaceGameScreen";
 import { RaceSettings } from "../src/components/RaceSettings";
 import { createRaceGame, endRace, goalRace, nextRace, publicRace, RACE_DEFAULTS, readyRace, tickRace, type RaceGame } from "../shared/race";
+import { BluffGameScreen } from "../src/screens/BluffGameScreen";
+import { createBluffGame, nextBluff, publicBluff, voteBluff, writeBluff, type BluffGame } from "../shared/bluff";
 import { QuizGameScreen, quizNumber } from "../src/screens/QuizGameScreen";
 import { answerQuiz, createQuizGame, nextQuiz, publicQuiz, reportQuiz, type QuizGame } from "../shared/quiz";
 import { QUIZ_CATEGORIES, type QuizQuestion } from "../shared/quizPack/types";
@@ -210,6 +212,36 @@ assert.doesNotMatch(localSetup,/Alle starten gleichzeitig/,"Rennen gegeneinander
   assert.match(html,/Nächstes Rennen/);assert.match(html,/Als Nächstes: /);assert.match(html,/1:20,00/);assert.match(html,/10<em>\+10/);assert.match(html,/nicht im Ziel/);assert.doesNotMatch(view(game,"b"),/Nächstes Rennen|Grand Prix beenden/);
   game=endRace(nextRace(game,0,at),at);
   assert.match(view(game),/Der Pokal gehört dir!/);assert.match(view(game,"b"),/Anna[^<]* gewinnt!/);assert.match(view(game,"b"),/Zurück zur Lobby/);
+}
+// Bluffbande: Vor der Abstimmung sieht Anna nur ihren Text, bis zur Auflösung nur ihren Tipp.
+{
+  assert.doesNotMatch(localSetup, /Bluffbande/);
+  const pack: QuizQuestion[] = [1, 2, 3].map(i => ({ id: `tt-${i}`, kind: "choice", category: "Geografie", source: "trivia-api",
+    text: `Testfrage ${i}?`, answers: ["Echt", "A", "B", "C"], url: "https://example.org" }));
+  const view = (game: BluffGame, id = "a") => renderToString(<BluffGameScreen profile={{ ...profile, id }}
+    initialRoom={{ ...room, config: { gameId: "bluff", playerCount: 2 }, bluffGame: publicBluff(game, id) }}
+    onLobby={exit} onExit={exit}/>).replaceAll("<!-- -->", "");
+  let game = createBluffGame(players, 3, pack);
+  assert.match(view(game), /Bluff abgeben/);
+  game = writeBluff(game, "b", 0, "Verdeckt");
+  assert.doesNotMatch(view(game), /Verdeckt|Echt|example.org/);
+  game = writeBluff(game, "a", 0, "Eigener Bluff");
+  assert.match(view(game), /Eigener Bluff<small>Deine Antwort · gesperrt/);
+  assert.match(view(game), /Tipp abgeben/);
+  game = voteBluff(game, "b", 0, game.choices.indexOf("Eigener Bluff"));
+  assert.doesNotMatch(view(game), /Dein Tipp|Getippt von|Richtige Antwort|example.org/);
+  game = voteBluff(game, "a", 0, game.choices.indexOf("Echt"));
+  assert.match(view(game), /Richtig getippt!.*\+3 Punkte/);
+  assert.match(view(game), /Bluff von Anna.*Getippt von Ben/);
+  assert.match(view(game), /Nächste Runde/);
+  assert.doesNotMatch(view(game, "b"), /Nächste Runde/);
+  for (let i = 1; i < 3; i++) {
+    game = nextBluff(game, "a", i - 1);
+    for (const id of game.order) game = writeBluff(game, id, i, "Echt");
+  }
+  game = nextBluff(game, "a", 2);
+  assert.match(view(game), /Du gewinnst!.*Zurück zur Lobby/);
+  assert.match(view(game, "b"), /Anna gewinnt!/);
 }
 // Goldwissen: Annas Handy zeigt vor der Auflösung nur die Frage, danach Lösung, Quelle und Punkte. Eigene Testfragen, keine aus dem Paket.
 assert.doesNotMatch(localSetup,/Goldwissen/,"Goldwissen braucht getrennte Handys");
