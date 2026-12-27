@@ -418,11 +418,11 @@ namespace GSG.Kombat
                 Dress(v, false);
                 foreach (var s in skins) { s.SetFloat("_Char", charred); s.SetFloat("_Heat", heat); s.SetFloat("_Burn", burn); }
             }
-            /// <summary>Gold up to a height in the world (m); `split` opens its cracks, `shine` lights it up from within.</summary>
-            public void Gild(View v, float top, float split, float shine)
+            /// <summary>Molten gold down to a height of the marked body (m, <see cref="Dismember.Mark"/>); `crack` opens and bleeds it.</summary>
+            public void Pour(View v, float front, float heat, float crack, Color blood)
             {
                 Dress(v, true);
-                foreach (var s in skins) { s.SetFloat("_Char", 0f); s.SetFloat("_Gild", top); s.SetFloat("_Split", split); s.SetFloat("_Heat", shine); }
+                foreach (var s in skins) { s.SetFloat("_Char", 0f); s.SetFloat("_Pour", front); s.SetFloat("_PourHeat", heat); s.SetFloat("_PourCrack", crack); s.SetColor("_PourBlood", blood == Palette.Molten ? blood.linear * 1.4f : Palette.Hex("#6e0408")); }
             }
             /// <summary>Copies of the figure's own materials that can turn; the comic outline stays if it is wanted.</summary>
             void Dress(View v, bool outline)
