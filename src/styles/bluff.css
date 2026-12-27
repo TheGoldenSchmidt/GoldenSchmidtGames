@@ -1,0 +1,134 @@
+/* Bluffbande – Studiobühne mit Maskenmotiv und anonymen Antworttafeln. */
+.bluff {
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow-wrap: anywhere;
+}
+.bluff-header, .bluff-round, .bluff-label, .bluff-players h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bluff-header strong { font: 400 1.65rem var(--iw-font-display); color: var(--gs-gold); text-shadow: 0 2px 0 #713918; }
+.bluff-header button {
+  min-height: 44px;
+  padding: 0 14px;
+  font: 600 .8rem var(--iw-font-ui);
+  border: 1px solid var(--gs-line);
+  border-radius: 14px;
+  background: rgb(255 255 255 / .07);
+  color: var(--gs-paper);
+}
+.bluff-round { margin: 14px 0 18px; color: var(--gs-muted); font-size: .79rem; }
+.bluff-round > div { display: flex; flex: 1; gap: 4px; }
+.bluff-round i { flex: 1; height: 6px; border-radius: 4px; background: rgb(255 255 255 / .17); }
+.bluff-round i.is-lit { background: var(--gs-gold); box-shadow: 0 0 9px rgb(255 215 119 / .6); }
+.bluff-stage { display: grid; gap: 22px; animation: bluff-rise .25s ease-out; }
+.bluff-stage > section { min-width: 0; }
+.bluff-prompt { text-align: center; }
+.bluff-mask {
+  position: relative;
+  height: clamp(68px, 13dvh, 118px);
+  margin: -5px auto -20px;
+  background: url("../assets/expedition/bluff.svg") center/contain no-repeat;
+  filter: drop-shadow(0 6px 6px var(--iw-shadow));
+}
+.bluff-question {
+  border-radius: 22px;
+  border: 1px solid var(--gs-line);
+  padding: 17px 14px 20px;
+  background: radial-gradient(ellipse at 50% 0%, rgb(193 142 242 / .32), transparent 80%), var(--gs-glass);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .15), 0 4px 0 rgb(11 6 36 / .6), 0 12px 26px rgb(11 6 36 / .2);
+}
+.bluff-mask + .bluff-question { padding-top: 30px; }
+.bluff-question p {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--gs-gold);
+  margin: 0;
+}
+.bluff-question p::before, .bluff-question p::after { content: ""; height: 1px; width: 28px; background: var(--gs-line); }
+.bluff-question h1 { margin: 10px 0 0; font-size: clamp(1.38rem, 6.3vw, 2rem); line-height: 1.15; text-wrap: balance; hyphens: auto; }
+.bluff-play h2:first-child { margin: 0; }
+.bluff .gs-note { margin: 7px 0 12px; }
+.bluff-label label { font: 400 1.35rem var(--iw-font-display); }
+.bluff-label span, .bluff-players h2 span { color: var(--gs-muted); font: 500 .78rem var(--iw-font-ui); }
+.bluff textarea {
+  display: block;
+  width: 100%;
+  min-height: 84px;
+  padding: 14px;
+  resize: vertical;
+  font: 500 1.06rem/1.45 var(--iw-font-ui);
+  color: var(--iw-ink);
+  background: var(--gs-paper);
+  border-radius: 15px;
+  border: 2px solid transparent;
+}
+.bluff textarea:focus { outline: 3px solid var(--gs-gold); outline-offset: 3px; }
+.bluff textarea::placeholder { color: var(--iw-paper-muted); }
+.bluff .bluff-tip { font-size: .78rem; margin-top: 16px; text-align: center; }
+.bluff .bluff-players { border-top: 1px solid rgb(255 255 255 / .14); padding-top: 16px; margin-top: 24px; }
+.bluff .bluff-players h2 { font-size: 1.07rem; }
+.bluff .gs-bet-status { margin-top: 12px; }
+.bluff .gs-bet-status li { max-width: 100%; }
+.bluff .gs-bet-status small { flex: none; }
+.bluff .gs-bet-status .character-avatar { flex-basis: 30px; border-radius: 50%; }
+.bluff-sent, .bluff-verdict {
+  padding: 14px;
+  border: 1px solid var(--gs-line);
+  background: rgb(255 215 119 / .1);
+  border-radius: 16px;
+}
+.bluff-sent p, .bluff-verdict p { margin: 6px 0 0; }
+.bluff-sent strong, .bluff-verdict b, .bluff a { color: var(--gs-gold); }
+.bluff-wait { font-size: .9rem; margin: 22px 0 0; }
+.bluff-choices { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.bluff-option {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 58px;
+  padding: 10px;
+  border: 2px solid rgb(255 255 255 / .16);
+  border-radius: 16px;
+  background: var(--gs-glass);
+  color: var(--gs-paper);
+  font: 500 1rem/1.35 var(--iw-font-ui);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.bluff-option > b { display: grid; place-items: center; height: 32px; border-radius: 10px; background: rgb(255 255 255 / .12); font: 400 1.1rem var(--iw-font-display); }
+.bluff-option small { display: block; margin-top: 3px; font-size: .76rem; color: var(--gs-muted); }
+.bluff-option.is-own { background: rgb(255 255 255 / .04); border-style: dashed; color: var(--gs-muted); }
+.bluff-option[aria-pressed=true] { border-color: var(--gs-gold); background: rgb(255 215 119 / .15); }
+.bluff-option[aria-pressed=true] > b { background: var(--gs-gold); color: var(--iw-ink-gold); }
+.bluff-option[aria-pressed=true] small { color: var(--gs-gold); }
+.bluff-option.is-right { border-color: var(--iw-ok); background: #104c42; }
+.bluff-option.is-right small { color: var(--gs-paper); }
+.bluff-option.is-right small:first-child { color: var(--iw-ok); font-weight: 600; }
+.bluff button:enabled { cursor: pointer; }
+.bluff button:enabled:active { transform: translateY(2px); }
+.bluff-source { display: inline-flex; min-height: 44px; align-items: center; font-size: .8rem; }
+.bluff-verdict { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.bluff-verdict p { width: 100%; font-size: .82rem; }
+.bluff-scores { text-align: left; }
+.bluff-scores li > span { display: flex; align-items: center; gap: 8px; }
+.bluff-scores li > span b { font-size: 1.05rem; }
+.bluff-scores li > span small { font-size: .9rem; }
+.bluff-finish { width: min(100%, 460px); margin: 30px auto 0; text-align: center; }
+.bluff-finish .bluff-mask { margin: 0 auto; }
+.bluff-finish .gs-note { margin: 26px auto 0; font-size: .78rem; }
+.bluff-finish a { display: inline-flex; align-items: center; min-height: 44px; }
+@keyframes bluff-rise { from { opacity: 0; transform: translateY(6px); } }
+@media (min-width: 700px) {
+  .app-shell:has(.bluff) { width: min(100%, 1000px); }
+  .bluff-stage { grid-template-columns: 1fr 1.15fr; }
+  .bluff-round > div { max-width: 320px; }
+}

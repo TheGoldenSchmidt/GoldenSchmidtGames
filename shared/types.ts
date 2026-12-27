@@ -1,4 +1,4 @@
-export type GameId = "qwixx" | "durak" | "kribbeln" | "reihen-spiel" | "fuenf-wege" | "binokel" | "party" | "roll-it-up" | "free-minigame" | "goldenschmidt" | "schulterkampf" | "golden-kombat" | "quiz" | "kart" | "tricky-tracks";
+export type GameId = "qwixx" | "durak" | "kribbeln" | "reihen-spiel" | "fuenf-wege" | "binokel" | "party" | "roll-it-up" | "free-minigame" | "goldenschmidt" | "schulterkampf" | "golden-kombat" | "quiz" | "bluff" | "kart" | "tricky-tracks";
 
 export type QwixxColor = "red" | "yellow" | "green" | "blue";
 
@@ -97,6 +97,7 @@ export interface RoomConfig {
   reihenLevel?: import("./reihenSpiel").ReihenLevel;
   /** Die Fünf Wege: Serie über Best of 1, 3 oder 5. */
   wegeFormat?: import("./fuenfWege").WegeFormat;
+  bluffLength?: import("./bluff").BluffLength;
   /** Goldwissen: Anzahl der Fragen. */
   quizLength?: import("./quiz").QuizLength;
   /** Goldwissen: Wissensfragen, Logikrätsel oder beides. */
@@ -124,6 +125,7 @@ export interface RoomState {
   kribbelnGame?: import("./kribbeln").KribbelnGame;
   reihenGame?: import("./reihenSpiel").ReihenGame;
   wegeGame?: import("./fuenfWege").WegeGame;
+  bluffGame?: import("./bluff").BluffGame;
   quizGame?: import("./quiz").QuizGame;
   /** Fragen, die dieser Raum schon hatte; bleibt im Raumkern. */
   quizSeen?: string[];

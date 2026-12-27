@@ -23,6 +23,9 @@ export function resultStatements(room: RoomState, owner: string): InStatement[] 
     case "fuenf-wege":
       if (room.wegeGame?.phase !== "finished") return [];
       participants = room.wegeGame.order; winners = room.wegeGame.seriesWinner ? [room.wegeGame.seriesWinner] : []; break;
+    case "bluff":
+      if (room.bluffGame?.phase !== "finished") return [];
+      participants = room.bluffGame.order; winners = room.bluffGame.winners; break;
     case "quiz":
       if (room.quizGame?.phase !== "finished") return [];
       participants = room.quizGame.order; winners = room.quizGame.winners; break;

@@ -64,7 +64,7 @@ export function isQuizTopics(value: unknown): value is QuizTopics {
   return QUIZ_TOPICS.includes(value as QuizTopics);
 }
 
-function shuffled<T>(entries: readonly T[], random: () => number): T[] {
+export function shuffled<T>(entries: readonly T[], random: () => number): T[] {
   const result = [...entries];
   for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
