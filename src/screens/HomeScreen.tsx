@@ -66,10 +66,10 @@ export function HomeScreen({profile, signedIn, showVersion, online, onProfile, o
         <img className="expedition-island" src={island} alt="" fetchPriority="high"/>
         <span className="expedition-crest">
           {Object.entries(titleLayers).map(([part, src]) =>
-            <img key={part} className={`crest-piece crest-${part}`} src={src} alt=""/>
+            <img key={part} className={`crest-piece crest-${part}`} src={src} alt="" fetchPriority="high"/>
           )}
           <span className="crest-piece crest-crown">
-            <img src={crown} alt=""/>
+            <img src={crown} alt="" fetchPriority="high"/>
             <span className="crown-reflection" aria-hidden="true"/>
           </span>
         </span>

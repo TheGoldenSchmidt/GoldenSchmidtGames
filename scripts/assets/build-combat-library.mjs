@@ -1,5 +1,6 @@
 /** Build the two animation-only GLBs in the PWA's offline model directory. Run from the repository root. */
 import { readFileSync, writeFileSync } from "node:fs";
+import { compactGlb } from "./compact-glb.mjs";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { chainOf, poseLibrary, quaterniusClips } from "./max-animation-styles.mjs";
@@ -30,7 +31,7 @@ async function write(id, scene, clips) {
     return found;
   });
   const glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations });
-  writeFileSync(`public/models/combat.${id}.glb`, Buffer.from(glb));
+  writeFileSync(`public/models/combat.${id}.glb`, compactGlb(glb));
   console.log(id, animations.length, "Clips,", Math.round(glb.byteLength / 1024), "KiB");
 }
 

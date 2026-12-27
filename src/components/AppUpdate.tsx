@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { whenSettled } from "../lib/lazyView";
 import { applyPwaUpdate, checkPwaUpdate, type PwaUpdateProgress } from "../lib/pwaUpdate";
 
 type Status = "idle" | "checking" | "ready" | "applying" | "current" | "error" | "unsupported";
@@ -7,6 +8,14 @@ const progressMessage: Record<PwaUpdateProgress, string> = {
   server: "Die App prüft, ob der Spielserver antwortet …",
   retrying: "Die App versucht das Update erneut …"
 };
+
+/**
+ * The first visit fills the offline store with several MB: only after the start screen is complete, so that both do not
+ * compete for the connection. Not tied to the start screen: whoever moves on quickly gets the store as well.
+ */
+function whenStoreMayFill(task: () => void) {
+  if (navigator.serviceWorker.controller) task(); else whenSettled(() => { setTimeout(task, 1000); });
+}
 
 export function AppUpdate() {
   const [status, setStatus] = useState<Status>("idle");
@@ -37,7 +46,7 @@ export function AppUpdate() {
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) { setStatus("unsupported"); return; }
     let active = true;
     let cleanup = () => {};
-    getRegistration().then(reg => {
+    whenStoreMayFill(() => getRegistration().then(reg => {
       if (!active) return;
       let worker: ServiceWorker | null;
       const inspect = () => {
@@ -55,7 +64,7 @@ export function AppUpdate() {
       found(); inspect();
     }).catch(error => {
       if (active) console.warn("App-Update: Initialisierung fehlgeschlagen.", error);
-    });
+    }));
     return () => { active = false; cleanup(); };
   }, []);
 

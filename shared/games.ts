@@ -1,7 +1,12 @@
 import type { GameDefinition, GameId } from "./types";
 import type { RaceKind } from "./raceTracks";
-import { isMinigameMode, type MinigameMode } from "./minigameModes";
 
+/**
+ * "schulterkampf": the tile of Super Schulterkampf – one fight with three lives (match `schulterkampfvoll`);
+ * "golden-kombat": the tile of Golden Kombat – one duel (match `goldenkombat`). Both run like a free minigame.
+ */
+export type MinigameMode = "free-minigame" | "goldenschmidt" | "schulterkampf" | "golden-kombat";
+export const isMinigameMode = (id: unknown): id is MinigameMode => id === "free-minigame" || id === "goldenschmidt" || id === "schulterkampf" || id === "golden-kombat";
 export function isPartyMode(id: unknown): id is "party" | "roll-it-up" | MinigameMode {
   return id === "party" || id === "roll-it-up" || isMinigameMode(id);
 }

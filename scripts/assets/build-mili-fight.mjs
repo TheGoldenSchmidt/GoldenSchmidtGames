@@ -7,6 +7,7 @@
  *   npx tsx scripts/assets/build-mili-fight.mjs        (--only=id,id --out=FILE: a few of her clips; --foe: the opponents alone)
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { compactGlb } from "./compact-glb.mjs";
 import * as T from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -52,7 +53,7 @@ async function foePacks() {
   const punch = (await load("src/3DModels/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb")).animations.find(c => c.name === "Punch_Cross");
   for (const [name, isKit, root, clips] of [["kit", true, kit.scene.children[0], await bakeCombat(kit.scene, true, entries, punch)], ["max", false, chainOf(max.scene), await bakeCombat(max.scene, false, entries)]]) {
     const glb = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips });
-    writeFileSync(`public/models/lab/mili-foe.${name}.glb`, Buffer.from(glb));
+    writeFileSync(`public/models/lab/mili-foe.${name}.glb`, compactGlb(glb));
     console.log(`public/models/lab/mili-foe.${name}.glb ${(glb.byteLength / 1024).toFixed(0)} KB, ${clips.length} Clips`);
   }
 }
@@ -73,8 +74,9 @@ if (!quick) {
 }
 const glb = await new GLTFExporter().parseAsync(chainOf(mili.scene), { binary: true, animations: clips, onlyVisible: false });
 const out = quick ? process.argv.find(a => a.startsWith("--out="))?.slice(6) ?? OUT : OUT;
-writeFileSync(out, Buffer.from(glb));
-console.log(`${out} ${(glb.byteLength / 1024).toFixed(0)} KB, ${clips.length} Clips`);
+const packed = compactGlb(glb);
+writeFileSync(out, packed);
+console.log(`${out} ${(packed.byteLength / 1024).toFixed(0)} KB, ${clips.length} Clips`);
 if (!quick) {
   await foePacks();
   const ms = t => Math.round(t * 1000), catalogue = { note: "Erzeugt von scripts/assets/build-mili-fight.mjs aus mili-fight-poses.mjs; nicht von Hand ändern. Marken in ms und als Phase 0–1.", fps: 30, categories: MILI.CATEGORIES,

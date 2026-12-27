@@ -8,7 +8,9 @@ export default defineConfig({
     VitePWA({
       registerType: "prompt",
       injectRegister: false,
-      includeAssets: ["gsg-icon-32.png", "gsg-steinwappen-192.png", "gsg-steinwappen-512.png", "gsg-apple-touch-icon.png", "characters/*.png", "characters/lab/lab_{schmidt_forge,max_forge,goldie_forge,lil_forge,kroesus,mili}.png", "models/*.glb", "models/tex/*"],
+      includeAssets: ["gsg-icon-32.png", "gsg-steinwappen-192.png", "models/!(combat.*).glb", "models/tex/*"],
+      // The browser fetches the launcher icons itself while installing the app.
+      includeManifestIcons: false,
       manifest: {
         id: "/",
         name: "GoldenSchmidtGames",
@@ -49,11 +51,12 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,woff2,webp,wav,bin}", "assets/*.glb"],
         // The largest file is the fight pack of the base figures (≈ 3.1 MB); Golden Kombat needs it offline.
         maximumFileSizeToCacheInBytes: 3.5 * 1024 * 1024,
-        // Unity test builds (≈14 MB each) and the larger figures (below) load only on demand and never become part of the app shell.
-        globIgnores: ["unity/**", "models/lab/**"],
-        // Six of the eight figures (≈ 3 MB each) stay out of the app shell: loaded when somebody plays them, then kept for offline games.
+        // Unity test builds (≈14 MB each), the larger figures (below) and drafts load only on demand and never become part of the app shell.
+        globIgnores: ["unity/**", "models/lab/**", "characters/lab/lab_max_{claude,q}.webp"],
+        // Six of the eight figures (≈ 3 MB each) and the clip libraries of the developer gallery stay out of the app shell:
+        // loaded when somebody plays or opens them, then kept for offline use.
         runtimeCaching: [{
-          urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/models/lab/"),
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/models\/(lab\/|combat\.)/.test(url.pathname),
           handler: "NetworkFirst",
           options: { cacheName: "gsg-figuren", networkTimeoutSeconds: 8, cacheableResponse: { statuses: [200] } }
         }],
@@ -64,6 +67,8 @@ export default defineConfig({
       }
     })
   ],
+  // The quiz questions are two thirds of the phone host: a file of their own, so that an app update does not load them again.
+  worker: { format: "es", rollupOptions: { output: { manualChunks: id => id.includes("/shared/quizPack/") ? "quizPack" : undefined } } },
   server: {
     port: 5173,
     proxy: {

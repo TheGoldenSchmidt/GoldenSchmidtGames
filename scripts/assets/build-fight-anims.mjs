@@ -6,6 +6,7 @@
  * the bodies they are cleared for (solidClips below) have changed since. CombatClips.json is always written in full.
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { compactGlb } from "./compact-glb.mjs";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
@@ -37,7 +38,7 @@ async function write(file, scene, made) {
   const lies = only && (await load(`${OUT}/${file}`)).animations;
   const clips = lies ? [...lies.map(c => made.find(m => m.name === c.name) ?? c), ...made.filter(m => !lies.some(c => c.name === m.name))] : made;
   const glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations: clips, onlyVisible: false });
-  writeFileSync(`${OUT}/${file}`, Buffer.from(glb));
+  writeFileSync(`${OUT}/${file}`, compactGlb(glb));
   console.log(`${file} ${(glb.byteLength / 1024).toFixed(0)} KB:`, clips.map(c => `${c.name} ${c.duration.toFixed(2)}s`).join(", "));
 }
 

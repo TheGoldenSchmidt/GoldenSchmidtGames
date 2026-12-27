@@ -496,6 +496,7 @@ namespace GSG.EditorTools
             if (scenes.FirstOrDefault() != StartScene || required.Except(scenes).Any() || scenes.Any(path => !File.Exists(path)))
                 throw new System.InvalidOperationException("Build-Szenen unvollständig oder Startszene nicht an erster Stelle.");
 
+            foreach (var file in new[] { "anims", "fight_anims", "max_fight" }) LeanClips.Ensure($"{Root}/Models/{file}.glb");
             var sun = Owns.Single(own => own.id == SunId);
             CreateOwnFigures(new[] { sun });
             SetCombatStates(AssetDatabase.LoadAssetAtPath<AnimatorController>($"{Root}/Figures/Figur.controller"), "fight_anims");

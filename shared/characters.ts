@@ -59,5 +59,5 @@ export const savedCharacter=(id:unknown):CharacterId|undefined=>isCharacterId(id
 /** Die gewählte Figur, ohne gültige Wahl eine nach Platz (nie The Hot Mili). */
 export const characterId=(id:unknown,index=0):CharacterId=>savedCharacter(id)??BOT_CHARACTERS[index%BOT_CHARACTERS.length].id;
 export const characterName=(id:unknown)=>characterEntry(id)?.name??"Figur wählen";
-export const characterPortrait=(id:CharacterId|RiggedCharacterId)=>id.startsWith("lab_")?`/characters/lab/${id}.png`:`/characters/${id}.png`;
+export const characterPortrait=(id:CharacterId|RiggedCharacterId)=>id.startsWith("lab_")?`/characters/lab/${id}.webp`:`/characters/${id}.webp`;
 export const randomCharacter=(random:()=>number=Math.random):CharacterId=>BOT_CHARACTERS[Math.min(BOT_CHARACTERS.length-1,Math.max(0,Math.floor(random()*BOT_CHARACTERS.length)))].id;

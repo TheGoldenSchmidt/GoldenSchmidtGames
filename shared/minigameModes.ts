@@ -1,11 +1,7 @@
 import { isPlayableMini, miniEligible, miniName, miniPlayerHint, miniPool, PLAYABLE_MINI_IDS, type PlayableMiniId } from "./minigameCatalog";
+import { isMinigameMode, type MinigameMode } from "./games";
 
-/**
- * "schulterkampf": the tile of Super Schulterkampf – one fight with three lives (match `schulterkampfvoll`);
- * "golden-kombat": the tile of Golden Kombat – one duel (match `goldenkombat`). Both run like a free minigame.
- */
-export type MinigameMode = "free-minigame" | "goldenschmidt" | "schulterkampf" | "golden-kombat";
-export const isMinigameMode = (id: unknown): id is MinigameMode => id === "free-minigame" || id === "goldenschmidt" || id === "schulterkampf" || id === "golden-kombat";
+export { isMinigameMode, type MinigameMode };
 /** Modes behind a game tile of their own that always play the same match. */
 const TILE_MINIS: Partial<Record<MinigameMode, PlayableMiniId>> = { schulterkampf: "schulterkampfvoll", "golden-kombat": "goldenkombat" };
 /** The single minigame a mode plays, if it plays a fixed one. */

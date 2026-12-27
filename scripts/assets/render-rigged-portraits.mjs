@@ -1,5 +1,5 @@
 /**
- * Renders the portraits of the rigged characters (public/characters/rig_*.png,
+ * Renders the portraits of the rigged characters (public/characters/rig_*.png and .webp,
  * 240 × 260 like the classic ones) from the real character stage of the app.
  *
  * Run after `npm run build`:  node scripts/assets/render-rigged-portraits.mjs [rig_id …]
@@ -52,4 +52,5 @@ for cid in sys.argv[2:]:
     im.crop((w // 2 - half, top, w // 2 + half, bottom)).resize((240, 260), Image.LANCZOS).save(f"public/characters/{cid}.png", optimize=True)
     print(cid)
 `, TMP, ...CHARACTERS.map(c => c[0])], { stdio: "inherit" });
+  execFileSync("python3", ["scripts/assets/portraits-webp.py", ...CHARACTERS.map(c => c[0])], { stdio: "inherit" });
 } finally { server.kill(); rmSync(TMP, { recursive: true, force: true }); }
