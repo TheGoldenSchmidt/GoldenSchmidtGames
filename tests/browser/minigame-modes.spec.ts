@@ -3,20 +3,20 @@ import { selectEntryCharacter } from "./select-entry-character";
 import { test, expect } from "@playwright/test";
 import { endOwnAttempt, onlineSession, participate, webLook } from "./party-session";
 import { CHARACTERS } from "../../shared/characters";
-import { READY_MINI_IDS, WORKSHOP_MINI_IDS } from "../../shared/minigameCatalog";
+import { miniPool, READY_MINI_IDS, WORKSHOP_MINI_IDS } from "../../shared/minigameCatalog";
 
-test("10 Einsätze und sechs lange Namen bleiben auf 320 Pixeln bedienbar", async ({ page }, testInfo) => {
+test("Alle Einsätze und sechs lange Namen bleiben auf 320 Pixeln bedienbar", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 320, height: 844 });
-  const session = await onlineSession(page, false, CHARACTERS.slice(0, 6).map(c => c.id), false, "goldenschmidt", { rounds: READY_MINI_IDS.length }, Array.from({length:6},(_,i)=>`GoldenSchmidtMitspieler${i+1}`));
+  const session = await onlineSession(page, false, CHARACTERS.slice(0, 6).map(c => c.id), false, "goldenschmidt", { rounds: miniPool(6).length }, Array.from({length:6},(_,i)=>`GoldenSchmidtMitspieler${i+1}`));
   try {
     const chips = page.getByRole("group", { name: "Dein Einsatz", exact: true }).getByRole("button");
-    await expect(chips).toHaveCount(READY_MINI_IDS.length);
+    await expect(chips).toHaveCount(miniPool(6).length);
     for (const chip of await chips.all()) {
       const box = await chip.boundingBox(); expect(box!.width).toBeGreaterThanOrEqual(44); expect(box!.height).toBeGreaterThanOrEqual(44);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath("ten-bets-320.png"), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("all-bets-320.png"), fullPage: true });
   } finally { session.close(); }
 });
 
@@ -38,6 +38,10 @@ test("Beide Minispielmodi sind in der Lobby konfigurierbar", async ({ page }, te
   await expect(minigame.locator("option")).toHaveCount(READY_MINI_IDS.length);
   await minigame.selectOption("lava");
   await expect(minigame).toHaveValue("lava");
+  // Released minigames stand in the normal list, also those without a Unity view.
+  await minigame.selectOption({ label: "Neon Pong" });
+  await expect(minigame).toHaveValue("pong");
+  await expect(selectedLobbyGame(page)).toHaveText("Freies Minispiel");
   // Unfinished minigames stand in their own closed area; the tile "Freies Minispiel" leads back to the finished ones.
   await selectWorkshopMini(page, "Inselgolf");
   await expect(selectedLobbyGame(page)).toHaveText("Inselgolf");
@@ -47,7 +51,7 @@ test("Beide Minispielmodi sind in der Lobby konfigurierbar", async ({ page }, te
   await expect(selectedLobbyGame(page)).toHaveText("Freies Minispiel");
   await expect(minigame).toHaveValue("tanks");
   await selectLobbyGame(page, "goldenschmidt");
-  await expect(page.getByLabel("Anzahl Minispiele").locator("option")).toHaveCount(READY_MINI_IDS.length);
+  await expect(page.getByLabel("Anzahl Minispiele").locator("option")).toHaveCount(miniPool(2).length);
   await page.getByLabel("Anzahl Minispiele").selectOption("10");
   await expect(page.getByLabel("Anzahl Minispiele")).toHaveValue("10");
   const settings = page.locator(".lobby-settings");
@@ -139,18 +143,18 @@ test("Lokal spielen: Gruppen und ein Minispiel aus „Noch in Bearbeitung“ geg
   await page.goto("/");
   await page.getByRole("button", { name: /Lokal spielen/ }).click();
   await expect(page.locator(".game-shelf__group")).toHaveText(["Kampfspiele", "Rennspiele", "Partyspiele", "Karten, Würfel und Taktik", "Minispiele"]);
-  const pong = page.getByRole("button", { name: "Neon Pong", exact: true });
-  await expect(pong).toBeHidden();
+  const arrows = page.getByRole("button", { name: "Arrow Masters", exact: true });
+  await expect(arrows).toBeHidden();
   await page.locator(".workshop > summary").click();
   await page.setViewportSize({ width: 320, height: 760 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("lokal-werkstatt-320.png"), fullPage: true });
-  await pong.click();
-  await expect(page.getByRole("heading", { name: "Neon Pong", exact: true })).toBeVisible();
-  // Neon Pong needs two or four players: one or three bots.
-  await expect(page.getByLabel("Bot-Mitspieler").locator("option")).toHaveText(["1 Bot", "3 Bots"]);
+  await expect(page.locator(".workshop").getByRole("button", { name: "Neon Pong", exact: true })).toHaveCount(0);
+  await arrows.click();
+  await expect(page.getByRole("heading", { name: "Arrow Masters", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Bot-Mitspieler").locator("option")).toHaveText(["1 Bot", "2 Bots", "3 Bots", "4 Bots", "5 Bots"]);
   await page.getByLabel("Deine Spielfigur").selectOption({ label: "TheGoldenSchmidt" });
   await page.getByRole("button", { name: /mit Bots erstellen$/ }).click();
-  await expect(selectedLobbyGame(page)).toHaveText("Neon Pong");
-  await expect(page.getByRole("combobox", { name: "Minispiel", exact: true })).toHaveValue("pong");
+  await expect(selectedLobbyGame(page)).toHaveText("Arrow Masters");
+  await expect(page.getByRole("combobox", { name: "Minispiel", exact: true })).toHaveValue("arrows");
 });

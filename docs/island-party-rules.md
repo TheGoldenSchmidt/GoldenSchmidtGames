@@ -174,8 +174,8 @@ Pausen-, Wiederbeitritts- und Raumschließungsregeln gelten auch hier.
 
 ## Auslosung und Minispiele in Bearbeitung
 
-Inselparty, Roll It Up! und Schlag den GoldenSchmidt losen nur fertig überarbeitete
-Minispiele aus (`READY_MINI_IDS`, alle für 2–6 Personen). Die übrigen, darunter die
+Inselparty, Roll It Up! und Schlag den GoldenSchmidt losen nur freigegebene
+Minispiele aus (`READY_MINI_IDS`, für 2–6 Personen; Neon Pong nur zu zweit oder viert). Die übrigen, darunter die
 erste Generation mit ihren 14 Arenen, sind unter „Noch in Bearbeitung“ einzeln
 spielbar. Gezogen wird nach Spielfamilien, sodass sich Genres abwechseln
 ([Auswahl](minigames/konzept.md#auswahl)). Die Lobby lehnt Einstellungen ab, deren

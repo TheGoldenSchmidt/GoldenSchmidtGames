@@ -47,7 +47,7 @@ export interface MatchIO {
   command(value: number): void;
 }
 
-export interface MatchControlsProps { io: MatchIO; view: MatchState; viewer: string; active: boolean; /** True while the 3D world (not the canvas fallback) is shown. */ world?: boolean }
+export interface MatchControlsProps { io: MatchIO; view: MatchState; viewer: string; active: boolean; /** True while the 3D world (not the canvas fallback) is shown. */ world?: boolean; /** Player names by id. */ names?: Record<string, string> }
 
 export interface MatchClient {
   /** Draws one frame into a canvas already scaled to CSS pixels. */

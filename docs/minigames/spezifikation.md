@@ -138,29 +138,17 @@ voll nach links oder rechts.
 
 **Spieler:** 2–6
 
-**Steuerung:** Durch Ziehen Schusswinkel und Stärke bestimmen. Schuss
-vorbereiten; Auslösung erfolgt am Ende der Zielphase.
+**Steuerung:** Halten spannt den Bogen, Ziehen zielt, Loslassen schießt.
 
 **Mechanik und Regeln:**
 
-- Jeder Spieler steht an einer festen Position innerhalb derselben 2D-Arena.
-- Pro Runde haben alle Spieler 10 Sekunden Zeit zum Zielen.
-- Anschließend werden sämtliche vorbereiteten Pfeile gleichzeitig
-  abgeschossen.
-- Pfeile folgen einer ballistischen Flugbahn aus Abschussstärke, Winkel,
-  Schwerkraft und Wind.
-- Alle Spieler besitzen 3 Trefferpunkte.
-- Direkter Gegnertreffer: 1 Schaden und +2 Punkte für den Schützen.
-- Besiegen eines Gegners: +1 Bonuspunkt.
-- Besiegte Spieler erscheinen zur nächsten Runde wieder mit 3
-  Trefferpunkten.
-- Neutrale Zielscheiben bringen +1 Punkt.
-- Windrichtung und Windstärke wechseln zwischen den Runden.
-- Hindernisse können Pfeile blockieren.
-- Insgesamt 5 Schussrunden.
+- Bogenschießen aus der Ich-Perspektive auf eine Zielscheibe.
+- 5 Durchgänge mit unterschiedlichen Entfernungen.
+- Wetter und Witterung wechseln von Durchgang zu Durchgang und
+  beeinflussen den Schuss.
+- Je näher der Treffer an der Mitte liegt, desto mehr Punkte.
 
-**Sieg:** Höchste Punktzahl nach 5 Runden. Gleichstand: Präzisions-Stechen
-auf eine Zielscheibe.
+**Sieg:** Höchste Punktzahl nach 5 Durchgängen.
 
 
 ## 7. Sumo Smash – Arena Knockout
