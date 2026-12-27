@@ -430,10 +430,11 @@ test("Kampf-Pilot: Spezialangriffe, Ultis und Fatalities beider Fraktionen mit E
     ["Bewegung", "Vorstoß", "dashStep"], ["Bewegung", "Ausweichschritt", "backStep"]] as const;
   for (const [theme, name, id] of all) {
     await choose(theme, name);
-    // Two fatalities open with their new scene; here the one of the games.
-    if (["statueFinish", "shadowMaw"].includes(id)) { await tab("Fassung"); await group("Fassung").getByRole("button", { name: /^Im Spiel/ }).tap(); }
+    // Two fatalities open with the scene of the games; here the one they had before.
+    const old = ["statueFinish", "shadowMaw"].includes(id), shown = `rig_mc_goldie:${old ? "vorher" : "spiel"}:${id}`;
+    if (old) { await tab("Fassung"); await group("Fassung").getByRole("button", { name: /^Vorher/ }).tap(); }
     await expect(stage).toHaveAttribute("data-effect", `Effekt ${id}`);
-    await expect(stage).toHaveAttribute("data-figures", ["goldStatue", "dashStep", "backStep"].includes(id) ? `rig_mc_goldie:spiel:${id}` : `rig_mc_goldie:spiel:${id} rig_malik:ziel`);
+    await expect(stage).toHaveAttribute("data-figures", ["goldStatue", "dashStep", "backStep"].includes(id) ? shown : `${shown} rig_malik:ziel`);
     await button("Pause").tap();
     const last = Number(await slider.getAttribute("max"));
     for (const part of [.1, .2, .3, .45, .7, 1]) await at(Math.round(last * part));
