@@ -12,7 +12,7 @@ import type { LavaGame } from "../../shared/matches/floorIsLava";
 import type { ParcoursGame } from "../../shared/matches/parcours";
 import type { RingGame } from "../../shared/matches/ringCore";
 import type { RunGame } from "../../shared/matches/chaosRun";
-import type { ArrowGame } from "../../shared/matches/arrowMasters";
+import { AM, solveAim, WEATHERS, windAt, type ArrowGame } from "../../shared/matches/arrowMasters";
 import type { TowerGame } from "../../shared/matches/towerTumble";
 import type { HookGame } from "../../shared/matches/hookWars";
 import type { RacerGame } from "../../shared/matches/neonRacer";
@@ -579,25 +579,68 @@ for (const motion of ["no-preference", "reduce"] as const) test(`Chaos Run 2.5D 
   } finally { session.close(); }
 });
 
-test("Arrow Masters: Ziehen spannt den Bogen, alle Pfeile fliegen nach der Zielphase", async ({ page }, testInfo) => {
-  test.setTimeout(90000);
+test("Arrow Masters: aus eigener Sicht spannen, zielen und treffen, danach zeigt die Auswertung alle Treffer", async ({ page }, testInfo) => {
+  test.setTimeout(120000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const session = await onlineSession(page, false, undefined, false, "free-minigame", { miniId: "arrows" }, undefined, true);
   try {
     await page.getByRole("button", { name: "Ich bin bereit", exact: true }).tap();
     await session.action({ type: "ready" }, session.ids[1]);
     await matchStarted(page);
-    const game = async () => ((await session.state()).partyGame!.mini!.match as MatchState<ArrowGame>).game;
-    const pad = page.getByRole("group", { name: "Bogen spannen und zielen" }), box = (await pad.boundingBox())!;
-    // Nach unten links ziehen = nach oben rechts schießen.
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3); await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 - 70, box.y + box.height / 3 + 70, { steps: 4 });
-    await expect.poll(async () => (await game()).archers[session.ids[0]].aim?.power ?? 0).toBeGreaterThan(.5);
-    await page.mouse.up();
+    const [me, other] = session.ids, match = async () => (await session.state()).partyGame!.mini!.match as MatchState<ArrowGame>, game = async () => (await match()).game;
+    const world = page.locator(".match-world"), area = page.getByRole("group", { name: "Bogen spannen und zielen" });
+    await expect(world).toHaveAttribute("data-webgl", "ready");
+    const { conditions } = await game(), weather = WEATHERS[conditions.weather].name;
+    expect((await game()).round).toBe(1);
+    await expect.poll(async () => (await game()).phase, { timeout: 15000 }).toBe("aim");
+    await expect(page.locator(".bow-info")).toContainText(`${conditions.distance} m`); await expect(page.locator(".bow-info")).toContainText(weather);
+    await expect(world).toHaveAttribute("data-weather", conditions.weather);
+    const box = (await area.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height * .6;
+
+    // Tapping only does not shoot.
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.up();
+    await expect(page.getByText("Länger halten, bis der Bogen gespannt ist")).toBeVisible();
+    expect((await game()).archers[me].shots).toBe(0);
+
+    // Holding draws the bow; the sight is dragged until it lies where the wind and the distance want it.
+    await page.mouse.down(); await expect(world).toHaveAttribute("data-camera", "sight");
+    await expect(page.locator(".bow-sight")).toHaveClass(/is-full/);
+    let px = x, py = y, off = Infinity;
+    for (let i = 0; i < 9 && off > .012; i++) {
+      const s = await match(), input = s.players.find(p => p.id === me)!.input, goal = solveAim(conditions, windAt(conditions, s.time)), dx = goal.yaw - input.ax * AM.aimRange, dy = goal.pitch - input.ay * AM.aimRange;
+      off = Math.hypot(dx, dy); if (off <= .012) break;
+      px += dx * 1900; py -= dy * 1900; await page.mouse.move(px, py, { steps: 6 }); await page.waitForTimeout(250);
+    }
     await page.screenshot({ path: testInfo.outputPath("arrows-aim.png") });
-    await expect.poll(async () => (await game()).phase, { timeout: 15000 }).not.toBe("aim");
-    expect((await game()).arrows.some(a => a.owner === session.ids[0])).toBe(true);
-    await session.action({ type: "finish" }, session.ids[1]);
+    await page.mouse.up();
+    await expect.poll(async () => (await game()).arrows.filter(a => a.owner === me && a.landed).length, { timeout: 5000 }).toBe(1);
+    const [first] = (await game()).arrows.filter(a => a.owner === me);
+    expect(first.points, "gezielt getroffen").toBeGreaterThan(0);
+    await expect(page.getByRole("img", { name: `Deine Treffer: ${first.points}` })).toBeVisible();
+
+    // The other one shoots three arrows: hidden until the own ones are used up.
+    let seq = 1;
+    for (let n = 1; n <= 3; n++) {
+      const s = await match(), aim = solveAim(conditions, windAt(conditions, s.time));
+      await session.control(other, { x: 0, y: 0, ax: aim.yaw / AM.aimRange, ay: aim.pitch / AM.aimRange, ha: false, hb: false, ca: 0, cb: 0, cn: n, n: 100 }, seq++); await page.waitForTimeout(700);
+    }
+    expect((await game()).archers[other].shots).toBe(3);
+    expect((await game()).arrows.some(a => a.owner === other), "fremde Pfeile verraten den Wind nicht").toBe(false);
+    for (let n = 2; n <= 3; n++) {
+      await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
+      await expect.poll(async () => (await game()).archers[me].shots).toBe(n);
+    }
+    const board = page.locator(".bow-board");
+    await expect(board).toBeVisible({ timeout: 15000 }); await expect(board.getByRole("heading", { name: /^Durchgang 1/ })).toBeVisible(); await expect(board.getByRole("listitem")).toHaveCount(2);
+    await expect(world).toHaveAttribute("data-camera", "target"); await expect(world).toHaveAttribute("data-arrows", "6");
+    const after = await game(); expect(after.points[me]).toBe(after.arrows.filter(a => a.owner === me).reduce((sum, a) => sum + a.points, 0));
+    await page.screenshot({ path: testInfo.outputPath("arrows-board.png") });
+
+    // The next round has another distance and other weather.
+    await expect.poll(async () => (await game()).round, { timeout: 15000 }).toBe(2);
+    const next = (await game()).conditions; expect(next.distance).not.toBe(conditions.distance); expect(next.weather).not.toBe(conditions.weather);
+    await expect(page.locator(".bow-card")).toContainText(`${next.distance} Meter`);
+    await session.action({ type: "finish" }, other);
     await expect(page.getByRole("heading", { name: "Euer Ergebnis", exact: true })).toBeVisible();
   } finally { session.close(); }
 });

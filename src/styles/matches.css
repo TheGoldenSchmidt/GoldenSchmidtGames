@@ -127,18 +127,55 @@ body:has(.match-game) { overflow:hidden; }
 /* Chaos Run: the whole stage is the gesture area. */
 .run-hint { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); padding:4px 12px; border-radius:999px; background:#24133fcc; color:#ffe44e; font-size:.72rem; font-weight:800; white-space:nowrap; pointer-events:none; }
 .match-preview--chaosrun { background:linear-gradient(#3b1d64, #ff86c8 65%, #57e4cb 65%); color:#ffe44e; }
-/* Arrow Masters: the arena sits on top, the lower part is the bowstring. */
-.arrow-aim-area { position:absolute; left:0; right:0; bottom:0; top:52%; pointer-events:auto; }
-.arrow-aim-area .match-aim-pad { border-top:2px dashed #24133f44; }
-/* Arrow kind: a small segmented choice above the bowstring area. */
-.arrow-kinds { position:absolute; left:50%; top:calc(52% - 46px); transform:translateX(-50%); display:flex; gap:6px; pointer-events:auto; z-index:2; }
-.arrow-kinds button { min-height:38px; padding:0 12px; border-radius:999px; border:2px solid #24133f; background:#fff9ed; color:#24133f; font-weight:900; font-size:.8rem; display:flex; align-items:center; gap:4px; }
-.arrow-kinds button small { font-size:.68rem; opacity:.75; }
-.arrow-kinds button[aria-pressed="true"] { background:#ffe44e; box-shadow:0 3px 0 #24133f; }
-.arrow-kinds button:disabled { opacity:.45; }
-.arrow-kinds button:focus-visible { outline:3px solid #24133f; outline-offset:2px; }
-.arrow-aim-hint { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); padding:4px 12px; border-radius:999px; background:#24133fcc; color:#ffe44e; font-size:.72rem; font-weight:800; white-space:nowrap; pointer-events:none; }
-.match-preview--arrows { background:linear-gradient(#8fd3ff, #d8f1ff 60%, #6fa84a 60%); color:#e3263b; }
+/* Arrow Masters: the whole stage draws the bow; sight in the middle, conditions left and spotting scope right below the HUD. */
+.bow-area { position:absolute; inset:0; touch-action:none; -webkit-touch-callout:none; }
+.match-controls > .bow-sight,.match-controls > .bow-info,.match-controls > .bow-scope,.match-controls > .bow-card,.match-controls > .bow-hint,.match-controls > .bow-board { position:absolute; pointer-events:none; }
+.bow-sight { --zoom:1; --draw:0; left:50%; top:50%; width:58px; height:calc(var(--half) * 2); margin:calc(var(--half) * -1) 0 0 -29px; transform:scale(var(--zoom)); opacity:0; }
+.bow-sight svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.bow-sight rect { width:calc(100% - 6px); height:calc(100% - 6px); fill:none; }
+.bow-sight__frame { stroke:#1b1130e6; stroke-width:7; }
+.bow-sight__draw { stroke:#fff9ed; stroke-width:3; stroke-dasharray:var(--draw) 1; }
+.bow-sight.is-full .bow-sight__draw { stroke:#ffe44e; }
+.bow-sight span { position:absolute; left:50%; right:0; height:0; }
+.bow-sight span::before { content:""; position:absolute; left:4px; right:5px; top:-.75px; height:1.5px; background:#1b1130b3; }
+.bow-sight i { position:absolute; left:-3.5px; top:-3.5px; width:7px; height:7px; border-radius:50%; background:#fff9ed; border:1.5px solid #1b1130; }
+.bow-sight b { position:absolute; left:calc(100% + 5px); top:-.62em; font-size:.72rem; line-height:1.24; color:#fff9ed; -webkit-text-stroke:3px #1b1130; paint-order:stroke fill; }
+.bow-sight .is-near i { left:-4.5px; top:-4.5px; width:9px; height:9px; background:#ffe44e; }
+.bow-sight .is-near b { font-size:.95rem; color:#ffe44e; }
+.bow-info { left:max(8px, env(safe-area-inset-left)); top:calc(var(--match-top) + 8px); min-width:118px; padding:7px 11px 8px; border-radius:14px; background:var(--match-glass); }
+.bow-info p { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0; font-size:.82rem; font-weight:800; }
+.bow-info strong { font-size:1.35rem; line-height:1; color:#ffe44e; }
+.bow-wind { --wind:0; display:flex; align-items:center; gap:8px; margin-top:6px; font-size:.82rem; font-weight:800; font-variant-numeric:tabular-nums; }
+.bow-wind svg { width:44px; height:15px; fill:#8fe3ff; transform:scaleX(var(--wind)); }
+.bow-wind.is-calm svg { visibility:hidden; width:0; margin-right:-8px; }
+.bow-scope { right:max(8px, env(safe-area-inset-right)); top:calc(var(--match-top) + 8px); display:grid; justify-items:center; gap:5px; }
+.bow-scope svg { width:92px; height:92px; border-radius:50%; border:4px solid #1b1130; background:#5f7f3c; box-shadow:0 3px 0 #120a2299; }
+.bow-scope ol { display:flex; gap:4px; margin:0; padding:0; list-style:none; }
+.bow-scope li { display:grid; place-items:center; width:26px; height:24px; border-radius:8px; background:var(--match-glass); font-size:.86rem; font-weight:900; }
+.bow-scope li.is-shot { background:#fff9ed; color:#24133f; }
+.bow-scope li.is-gold { background:#ffe44e; color:#24133f; }
+.bow-scope.is-close svg { display:none; }
+.match-controls > .bow-card { left:50%; bottom:15%; width:min(330px, calc(100% - 32px)); transform:translateX(-50%); display:grid; justify-items:center; gap:2px; padding:14px 18px 15px; border-radius:20px; background:#1b1130e8; text-align:center; }
+.bow-card span { font-size:.8rem; font-weight:800; color:#efe9ff; }
+.bow-card strong { font-size:2.3rem; line-height:1.05; color:#ffe44e; }
+.bow-card b { font-size:1.15rem; }
+.bow-card p { margin:4px 0 0; font-size:.9rem; line-height:1.35; font-weight:700; color:#efe9ff; }
+.match-controls > .bow-hint { left:50%; bottom:max(20px, env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); margin:0; padding:7px 14px; border-radius:14px; background:#1b1130d9; color:#ffe44e; font-size:.82rem; line-height:1.3; font-weight:800; text-align:center; }
+.match-controls > .bow-board { left:50%; bottom:max(14px, env(safe-area-inset-bottom)); width:min(380px, calc(100% - 24px)); transform:translateX(-50%); padding:10px 14px 12px; border-radius:18px; background:#1b1130e8; }
+.bow-board h3 { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 6px; font-size:1rem; color:#ffe44e; }
+.bow-board h3 small { font-size:.76rem; font-weight:700; color:#efe9ff; }
+.bow-board ol { display:grid; gap:3px; margin:0; padding:0; list-style:none; }
+.bow-board li { display:grid; grid-template-columns:10px minmax(0, 1fr) auto 3.2em; align-items:center; gap:8px; min-height:25px; padding:0 6px; border-radius:8px; font-size:.86rem; font-weight:800; }
+.bow-board li.is-you { background:#4a2f7a; }
+.bow-board li i { width:10px; height:10px; border-radius:50%; background:var(--player); }
+.bow-board li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bow-board li small { font-size:.82rem; color:#d9cfee; white-space:pre; font-variant-numeric:tabular-nums; }
+.bow-board li b { grid-column:-2; text-align:right; color:#ffe44e; white-space:nowrap; font-variant-numeric:tabular-nums; }
+/* Low phones: the scope leaves the height of the target and moves down to the bow arm. */
+@media (max-height:640px) and (orientation:portrait) { .bow-scope { top:auto; bottom:84px; } .bow-scope svg { width:68px; height:68px; } }
+/* Low screens (phone held sideways): cards move beside the target instead of over it. */
+@media (max-height:480px) { .match-controls > .bow-card { bottom:8px; padding:8px 14px; } .bow-card strong { font-size:1.5rem; } .match-controls > .bow-board { left:auto; right:10px; width:min(330px, 44%); transform:none; } .bow-scope svg { width:72px; height:72px; } }
+.match-preview--arrows { background:radial-gradient(circle at 50% 46%, #ffd44a 0 13%, #e0453c 13.5% 26%, #3d8fd6 26.5% 39%, #2b2833 39.5% 52%, #f7f4ea 52.5% 65%, #7db455 65.5%); color:#24133f; }
 /* Tower Tumble: left thumb moves (arrows), right thumb turns and drops; one row keeps the tower base free. */
 .tower-arrows,.tower-buttons { display:flex; gap:8px; }
 .match-game--tower .match-controls .match-action, .match-game--towersurvival .match-controls .match-action { width:72px; height:72px; -webkit-touch-callout:none; }

@@ -1,220 +1,251 @@
-import { pointInRect, type Rect } from "./geometry";
-import { emit, hash, presence, rank, random, shuffled, type MatchModule, type MatchPlayer, type MatchState } from "./types";
+import { emit, hash, presence, random, randomInt, rank, shuffled, type MatchModule, type MatchPlayer, type MatchState } from "./types";
 
 /**
- * Arrow Masters – everyone aims for 10 s (the aim stays private), then all
- * prepared arrows fly at once. World units: x 0…20 to the right, y 0…14 up.
+ * Arrow Masters – target archery in first person. Everyone shoots at the same time at a target of their own in the
+ * same conditions: five rounds with three arrows each, every round at another distance and in other weather. The closer
+ * to the middle, the more points (10 … 1). The device sends the aim it shows (sway included) and the draw; flight,
+ * wind and points are computed here.
+ *
+ * Space: metres, the eye is the origin, x right, y up, z towards the target, whose centre is at (0, 0, distance).
  */
 export const AM = {
-  width: 20, height: 14, gravity: 9.8, maxSpeed: 16, minPower: .2,
-  aimMs: 10000, flightMs: 4000, resultMs: 2600, rounds: 5, hp: 3, wind: 3,
-  hitPoints: 2, defeatBonus: 1, targetPoints: 1, substeps: 8,
-  bodyW: .7, bodyH: 1.3, targetR: .55,
-  /** Fan of the triple shot (radians between arrows), speed factor and damage of the heavy arrow. */
-  tripleSpread: .09, heavySpeed: .92, heavyDamage: 2
+  rounds: 5, arrows: 3,
+  announceMs: 2600, aimMs: 25000, settleMs: 800, resultMs: 5200,
+  /** Shoot-off among the leaders: one arrow each, no wind. */
+  tieAimMs: 12000, tieDistance: 50,
+  gravity: 9.8, speed: 58,
+  /** Full draw after this time; a draw below `minDraw` is put down again without a shot. */
+  drawMs: 850, minDraw: .4, reloadMs: 450,
+  /** Radius of the target face, number of rings, half the arrow shaft (touching a line counts as the better ring). */
+  radius: .9, rings: 10, shaft: .008, eyeHeight: 1.6,
+  /** Aim input 1 = this angle (radians). */
+  aimRange: .2,
+  /** Sideways acceleration per m/s of wind. */
+  windPush: .32,
+  /** Shortest and longest distances of the five rounds; the first and the last keep their place, the middle is shuffled. */
+  distances: [[20, 25], [30, 35], [40, 45], [50, 55], [60, 70]],
+  /** Longest time an arrow can be in the air (weak draw, longest distance). */
+  maxFlightMs: 2200
 } as const;
-/**
- * Arrow kinds: the normal arrow, a triple shot (three arrows in a narrow fan)
- * and a heavy arrow (wind cannot push it, a hit costs two health points).
- * Triple and heavy can be used once per match each.
- */
-export type ArrowKind = "normal" | "triple" | "heavy";
-export const ARROW_KINDS: readonly ArrowKind[] = ["normal", "triple", "heavy"];
-export interface Archer {
-  id: string; x: number; y: number; hp: number; down: boolean; aim?: { angle: number; power: number };
-  /** Kind chosen for this round (secret until the arrows fly). */
-  kind?: ArrowKind;
-  /** Special arrows still available in this match. */
-  specials?: { triple: number; heavy: number };
+
+export type WeatherId = "sun" | "wind" | "rain" | "fog" | "snow" | "storm";
+export interface Weather {
+  name: string;
+  /** What it changes and what to do about it. */
+  hint: string;
+  /** Wind strength in m/s (the side is drawn). */
+  wind: readonly [number, number];
+  /** Share of the wind that comes and goes, and the length of one gust. */
+  gust: number; gustMs: number;
+  /** Arrows fall this much faster. */
+  drop: number;
+  /** The hand trembles this much more. */
+  sway: number;
 }
-export interface Arrow { owner: string; x: number; y: number; vx: number; vy: number; done: boolean; hit?: string; best: number; kind?: ArrowKind }
+export const WEATHERS: Readonly<Record<WeatherId, Weather>> = {
+  sun: { name: "Sonne", hint: "Kaum Wind. Hier zählt nur die Entfernung.", wind: [0, 1], gust: 0, gustMs: 6000, drop: 1, sway: 1 },
+  wind: { name: "Wind", hint: "Starker Seitenwind: Ziel gegen die Windrichtung.", wind: [4, 6.5], gust: .15, gustMs: 5200, drop: 1, sway: 1.1 },
+  rain: { name: "Regen", hint: "Nasse Pfeile fallen schneller: Ziel etwas höher.", wind: [1, 3], gust: .1, gustMs: 5600, drop: 1.22, sway: 1 },
+  fog: { name: "Nebel", hint: "Schwaden verdecken die Scheibe: Warte auf eine Lücke.", wind: [0, 1.5], gust: 0, gustMs: 6000, drop: 1, sway: 1 },
+  snow: { name: "Schnee", hint: "Kalte Finger zittern: Spann den Bogen nicht zu lange.", wind: [1.5, 3.5], gust: .2, gustMs: 6400, drop: 1.06, sway: 1.7 },
+  storm: { name: "Gewitter", hint: "Heftige Böen: Schieß, wenn der Wind nachlässt.", wind: [5, 7.5], gust: .55, gustMs: 4200, drop: 1.12, sway: 1.35 }
+};
+export interface Conditions {
+  distance: number; weather: WeatherId;
+  /** Mean wind in m/s, positive = to the right. */
+  wind: number;
+  /** Start of the gusts within their period (0 … 1). */
+  gustAt: number;
+}
+
+/** One arrow of the running round. `x`/`y`: where it crosses the plane of the target, measured from its centre. */
+export interface Arrow { owner: string; at: number; landAt: number; wind: number; x: number; y: number; points: number; landed: boolean }
+export interface Archer { id: string; shots: number; readyAt: number; drawAt?: number }
 export interface ArrowGame {
   round: number;
-  phase: "aim" | "flight" | "result" | "done";
+  phase: "announce" | "aim" | "result" | "done";
   phaseStart: number;
-  tiebreak?: string[];
-  wind: number;
+  conditions: Conditions;
+  /** Coming rounds; stays with the authority. */
+  plan?: Conditions[];
   archers: Record<string, Archer>;
   arrows: Arrow[];
-  targets: { x: number; y: number }[];
-  obstacles: Rect[];
+  /** Points of the finished rounds. */
   points: Record<string, number>;
-  /** Tiebreak: closest approach to the bullseye per player. */
-  precision: Record<string, number>;
+  /** Arrows in the gold (9 and 10). */
+  golds: Record<string, number>;
+  tiebreak?: string[];
   winner?: string;
-  log: { round: number; hits: { from: string; to: string }[] }[];
 }
-const BOT_AIMS = new Map<string, { ax: number; ay: number }>();
-/** Standing spots; every round the archers are dealt a new random set of them. */
-export const SLOTS = [[1.6, 2.5], [18.4, 2.5], [1.6, 7.2], [18.4, 7.2], [5.2, 11], [14.8, 11], [6, 1.2], [14, 1.2], [10, 12.6]] as const;
-const OBSTACLES: Rect[] = [{ x0: 9.4, x1: 10.6, y0: 0, y1: 4.6 }, { x0: 6.2, x1: 7.4, y0: 6.6, y1: 7.3 }, { x0: 12.6, x1: 13.8, y0: 6.6, y1: 7.3 }];
-const bodyRect = (a: Archer): Rect => ({ x0: a.x - AM.bodyW / 2, x1: a.x + AM.bodyW / 2, y0: a.y, y1: a.y + AM.bodyH });
-export const launch = (a: Archer) => ({ x: a.x, y: a.y + AM.bodyH * .7 });
+
+export const arrowsOf = (g: ArrowGame) => g.tiebreak ? 1 : AM.arrows;
+export const aimTimeOf = (g: ArrowGame) => g.tiebreak ? AM.tieAimMs : AM.aimMs;
+export const shootsIn = (g: ArrowGame, id: string) => !!g.archers[id] && (!g.tiebreak || g.tiebreak.includes(id));
+
+/** Wind in m/s at a time of the match. It is the same for everyone; the wind at the release counts for the whole flight. */
+export function windAt(c: Conditions, time: number) {
+  const w = WEATHERS[c.weather];
+  return c.wind * (1 + w.gust * Math.sin((time / w.gustMs + c.gustAt) * Math.PI * 2));
+}
+/** Fog: how clearly the target shows (0 … 1), the same on every device. */
+export function clearnessAt(c: Conditions, time: number) {
+  if (c.weather !== "fog") return 1;
+  const wave = .5 + .5 * Math.sin((time / 5200 + c.gustAt) * Math.PI * 2);
+  return .06 + .94 * Math.min(1, wave * 1.25) ** 2;
+}
+/** Elevation at which a fully drawn, dry arrow meets the centre of a target at this distance: the pins of the sight. */
+export const sightPitch = (distance: number) => Math.asin(AM.gravity * distance / AM.speed ** 2) / 2;
+/** Trembling of the aim (radians) while the bow is held; after about two and a half seconds the arm tires. */
+export function swayAt(c: Conditions, time: number, heldMs: number): [number, number] {
+  const t = time / 1000, tired = Math.max(0, heldMs - 2500) / 1000, size = Math.min(.0085, .0019 + tired * .0016) * WEATHERS[c.weather].sway;
+  return [size * (.7 * Math.sin(t * 1.9 + 1) + .3 * Math.sin(t * 4.3)), size * (.7 * Math.sin(t * 1.5) + .3 * Math.cos(t * 3.7))];
+}
+
+export const pointsFor = (x: number, y: number) => Math.max(0, AM.rings - Math.floor(Math.max(0, Math.hypot(x, y) - AM.shaft) / (AM.radius / AM.rings)));
+/** Flight of one arrow: time to the plane of the target and where it gets there. `power` 0 … 1 is the draw. */
+export function shoot(c: Conditions, yaw: number, pitch: number, power: number, wind: number) {
+  const v = AM.speed * (.55 + .45 * power), t = c.distance / (v * Math.cos(pitch) * Math.cos(yaw));
+  const x = v * Math.cos(pitch) * Math.sin(yaw) * t + wind * AM.windPush * t * t / 2, y = v * Math.sin(pitch) * t - AM.gravity * WEATHERS[c.weather].drop * t * t / 2;
+  return { flightMs: t * 1000, x, y, points: pointsFor(x, y) };
+}
+/** Aim that hits the centre with a full draw in this wind (bots, tests). */
+export function solveAim(c: Conditions, wind: number) {
+  const pitch = Math.asin(AM.gravity * WEATHERS[c.weather].drop * c.distance / AM.speed ** 2) / 2, t = c.distance / (AM.speed * Math.cos(pitch));
+  return { yaw: Math.atan(-wind * AM.windPush * t * t / 2 / c.distance), pitch };
+}
+
+/** Five distances (growing at both ends of the match) in five different kinds of weather; the first round is sunny. */
+function planRounds(s: MatchState): Conditions[] {
+  const [first, ...rest] = AM.distances, last = rest.pop()!;
+  const weathers: WeatherId[] = ["sun", ...shuffled(s, (Object.keys(WEATHERS) as WeatherId[]).filter(id => id !== "sun")).slice(0, AM.rounds - 1)];
+  return [first, ...shuffled(s, rest), last].map(([from, to], i) => {
+    const weather = weathers[i], [low, high] = WEATHERS[weather].wind;
+    const strength = Math.round((low + random(s) * (high - low)) * 10) / 10;
+    return { distance: from + 5 * randomInt(s, 0, (to - from) / 5), weather, wind: random(s) < .5 ? -strength : strength, gustAt: Math.round(random(s) * 100) / 100 };
+  });
+}
 
 function startRound(s: MatchState<ArrowGame>, tiebreak?: string[]) {
   const g = s.game;
-  g.round++; g.phase = "aim"; g.phaseStart = s.time; g.arrows = [];
-  g.wind = Math.round((random(s) * 2 - 1) * AM.wind * 10) / 10;
-  if (tiebreak) { g.tiebreak = tiebreak; g.targets = [{ x: 10, y: 9.2 }]; g.wind = 0; }
-  else g.targets = [{ x: 7 + random(s) * 6, y: 8.5 + random(s) * 3 }, { x: 4 + random(s) * 12, y: 4.8 + random(s) * 1.4 }];
-  // New positions after every shot: a fresh deterministic deal of the spots.
-  const spots = shuffled(s, SLOTS.map((_, i) => i));
-  s.players.forEach((p, i) => { const a = g.archers[p.id], [x, y] = SLOTS[spots[i]]; Object.assign(a, { x, y }); });
-  for (const a of Object.values(g.archers)) { a.aim = undefined; a.down = false; a.hp = AM.hp; a.kind = "normal"; }
-  emit(s, "round", tiebreak ? "Präzisions-Stechen!" : `Runde ${g.round} von ${AM.rounds}: neue Plätze, zielen!`, []);
+  g.phase = "announce"; g.phaseStart = s.time; g.arrows = [];
+  if (tiebreak) { g.tiebreak = tiebreak; g.conditions = { distance: AM.tieDistance, weather: "sun", wind: 0, gustAt: 0 }; }
+  else { g.round++; g.conditions = g.plan!.shift()!; }
+  for (const a of Object.values(g.archers)) { a.shots = 0; a.readyAt = 0; delete a.drawAt; }
+  emit(s, "round", "", []);
 }
 
-function fire(s: MatchState<ArrowGame>) {
-  const g = s.game;
-  g.phase = "flight"; g.phaseStart = s.time;
-  for (const p of s.players) {
-    const a = g.archers[p.id];
-    if (!a.aim || p.gone || (g.tiebreak && !g.tiebreak.includes(p.id))) continue;
-    // Special arrows are spent when they fly; the precision tiebreak always uses the normal arrow.
-    const kind: ArrowKind = !g.tiebreak && a.kind && a.kind !== "normal" && (a.specials?.[a.kind] ?? 0) > 0 ? a.kind : "normal";
-    if (kind !== "normal") a.specials![kind]--;
-    const speed = AM.maxSpeed * a.aim.power * (kind === "heavy" ? AM.heavySpeed : 1), start = launch(a);
-    for (const turn of kind === "triple" ? [-AM.tripleSpread, 0, AM.tripleSpread] : [0]) {
-      const angle = a.aim.angle + turn;
-      g.arrows.push({ owner: p.id, x: start.x, y: start.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, done: false, best: Infinity, ...(kind !== "normal" ? { kind } : {}) });
-    }
-  }
-  emit(s, "fire", g.arrows.length ? "Pfeile los!" : "Niemand hat gezielt", []);
+function loose(s: MatchState<ArrowGame>, p: MatchPlayer, power: number) {
+  const g = s.game, a = g.archers[p.id];
+  // The shooter saw the wind of one round trip ago.
+  const wind = windAt(g.conditions, Math.max(g.phaseStart, s.time - (p.bot ? 0 : p.rtt)));
+  const { flightMs, x, y, points } = shoot(g.conditions, p.input.ax * AM.aimRange, p.input.ay * AM.aimRange, Math.min(1, power), wind);
+  a.shots++; a.readyAt = s.time + AM.reloadMs; delete a.drawAt;
+  g.arrows.push({ owner: p.id, at: s.time, landAt: s.time + Math.min(AM.maxFlightMs, flightMs), wind, x, y, points, landed: false });
+  emit(s, "loose", "", [p.id]);
 }
 
-function fly(s: MatchState<ArrowGame>, dt: number) {
-  const g = s.game, hits: [Arrow, Archer][] = [];
-  for (let k = 0; k < AM.substeps; k++) {
-    const h = dt / AM.substeps;
-    for (const arrow of g.arrows) {
-      if (arrow.done) continue;
-      // The heavy arrow is not pushed by the wind.
-      if (arrow.kind !== "heavy") arrow.vx += g.wind * h;
-      arrow.vy -= AM.gravity * h;
-      arrow.x += arrow.vx * h; arrow.y += arrow.vy * h;
-      if (g.tiebreak) { const t = g.targets[0]; arrow.best = Math.min(arrow.best, Math.hypot(arrow.x - t.x, arrow.y - t.y)); }
-      if (arrow.y <= 0 || arrow.x < -1 || arrow.x > AM.width + 1 || arrow.y > AM.height + 6 || OBSTACLES.some(o => pointInRect(arrow.x, arrow.y, o))) { arrow.done = true; continue; }
-      if (g.tiebreak) continue;
-      const target = g.targets.find(t => Math.hypot(arrow.x - t.x, arrow.y - t.y) < AM.targetR);
-      if (target) { arrow.done = true; arrow.hit = "target"; g.points[arrow.owner] += AM.targetPoints; emit(s, "target", "Zielscheibe! +1", [arrow.owner]); continue; }
-      // Arrows leave their own archer first; any later contact counts, including self-hits.
-      const victim = Object.values(g.archers).find(a => !a.down && pointInRect(arrow.x, arrow.y, bodyRect(a)) && !(a.id === arrow.owner && s.time - g.phaseStart < 300));
-      if (victim) { arrow.done = true; arrow.hit = victim.id; hits.push([arrow, victim]); }
-    }
-  }
-  // Damage after the whole step: simultaneous hits on the same archer all count.
-  for (const [arrow, victim] of hits) {
-    victim.hp -= arrow.kind === "heavy" ? AM.heavyDamage : 1;
-    const self = arrow.owner === victim.id;
-    if (!self) g.points[arrow.owner] += AM.hitPoints;
-    g.log.at(-1)?.hits.push({ from: arrow.owner, to: victim.id });
-    emit(s, "hit", self ? "Eigentreffer!" : "Treffer! +2", [victim.id, arrow.owner]);
-    if (victim.hp <= 0 && !victim.down) {
-      victim.down = true;
-      if (!self) g.points[arrow.owner] += AM.defeatBonus;
-      emit(s, "down", self ? "Selbst besiegt" : "Besiegt! +1", [victim.id, arrow.owner]);
-    }
-  }
-}
-
-function afterRound(s: MatchState<ArrowGame>) {
-  const g = s.game;
+/** Moves the round's points to the totals; the arrows of everyone show from now on. */
+function score(g: ArrowGame) {
   if (g.tiebreak) {
-    const best = Math.min(...g.tiebreak.map(id => g.precision[id] = g.arrows.find(a => a.owner === id)?.best ?? Infinity));
-    const winners = g.tiebreak.filter(id => g.precision[id] === best);
-    if (winners.length === 1 && Number.isFinite(best)) g.winner = winners[0];
-    g.phase = "done"; s.done = true; return;
+    const miss = (id: string) => { const a = g.arrows.find(q => q.owner === id); return a ? Math.hypot(a.x, a.y) : Infinity; };
+    const best = Math.min(...g.tiebreak.map(miss)), closest = g.tiebreak.filter(id => miss(id) === best);
+    if (closest.length === 1) g.winner = closest[0];
+    return;
   }
-  if (g.round < AM.rounds && s.players.filter(p => !p.gone).length > 1) { g.log.push({ round: g.round + 1, hits: [] }); startRound(s); return; }
-  const active = s.players.filter(p => !p.gone).map(p => p.id), top = Math.max(...active.map(id => g.points[id])), tied = active.filter(id => g.points[id] === top);
-  if (tied.length > 1) { startRound(s, tied); return; }
-  g.winner = tied[0]; g.phase = "done"; s.done = true;
+  for (const a of g.arrows) { g.points[a.owner] += a.points; if (a.points >= 9) g.golds[a.owner]++; }
 }
 
-/** Ballistic preview used by bots and the aiming line. */
-export function trajectory(from: { x: number; y: number }, angle: number, power: number, wind: number, seconds: number, steps = 30) {
-  const v = AM.maxSpeed * power, points: [number, number][] = [];
-  for (let i = 0; i <= steps; i++) { const t = seconds * i / steps; points.push([from.x + Math.cos(angle) * v * t + wind * t * t / 2, from.y + Math.sin(angle) * v * t - AM.gravity * t * t / 2]); }
-  return points;
+function nextRound(s: MatchState<ArrowGame>) {
+  const g = s.game;
+  if (!g.tiebreak) {
+    if (g.round < AM.rounds) { startRound(s); return; }
+    const active = s.players.filter(p => !p.gone).map(p => p.id), top = Math.max(...active.map(id => g.points[id])), tied = active.filter(id => g.points[id] === top);
+    if (tied.length > 1) { startRound(s, tied); return; }
+    g.winner = tied[0];
+  }
+  g.phase = "done"; s.done = true;
 }
 
 export const arrowMasters: MatchModule<ArrowGame> = {
   id: "arrows",
   meta: {
-    name: "Arrow Masters", seconds: (AM.rounds + 1) * (AM.aimMs + AM.flightMs + AM.resultMs) / 1000 + 2, players: [2, 3, 4, 5, 6], hz: 10,
-    instruction: "Spann den Bogen und triff Gegner und Zielscheiben – der Wind wechselt jede Runde. Nach fünf Runden gewinnen die meisten Punkte.",
-    rules: "Ziehe auf der Zielfläche wie an einer Bogensehne: Richtung und Länge bestimmen Winkel und Stärke. Nach 10 Sekunden fliegen alle Pfeile gleichzeitig, der Wind wechselt jede Runde. Gegnertreffer +2, Besiegen +1, Zielscheiben +1. Je einmal pro Partie wählst du vor dem Schuss einen Dreifachpfeil (drei Pfeile im Fächer) oder einen schweren Pfeil (fliegt unbeirrt vom Wind, ein Treffer kostet zwei Trefferpunkte). Jeder hat 3 Trefferpunkte pro Runde und steht jede Runde an einem neuen Platz. Fünf Runden; bei Gleichstand entscheidet ein Präzisionsschuss auf die Scheibe.",
-    controls: "Ziehen = spannen und zielen · der Schuss löst automatisch aus.",
-    look: { icon: "➶", action: "Spannen, zielen, treffen", hint: "Ziehen zum Zielen · Schuss nach 10 s", goal: "Die meisten Punkte nach 5 Runden" }
+    name: "Arrow Masters", players: [2, 3, 4, 5, 6], hz: 10,
+    seconds: Math.ceil(((AM.rounds + 1) * (AM.announceMs + AM.maxFlightMs + AM.settleMs + AM.resultMs) + AM.rounds * AM.aimMs + AM.tieAimMs) / 1000) + 2,
+    instruction: "Bogenschießen aus deiner Sicht: fünf Durchgänge auf die Zielscheibe, jeder bei anderem Wetter und aus anderer Entfernung. Die meisten Punkte gewinnen.",
+    rules: "Alle schießen gleichzeitig, jeder drei Pfeile je Durchgang, und alle haben dieselbe Entfernung (20 bis 70 Meter) und dasselbe Wetter. Je näher an der Mitte, desto mehr Punkte: 10 im innersten Ring, 1 im äußersten, daneben 0. Berührt der Pfeil eine Linie, zählt der bessere Ring. Leg die Marke mit der Entfernung auf die Mitte der Scheibe; bei 45 Metern liegt der richtige Punkt zwischen 40 und 50. Seitenwind drückt den Pfeil weg, es zählt der Wind beim Loslassen. Im Regen fallen Pfeile schneller, im Nebel verschwindet die Scheibe zeitweise, bei Schnee zittert die Hand stärker, im Gewitter kommen Böen. Wer den Bogen zu lange spannt, zittert immer mehr. Die Treffer der anderen siehst du, sobald deine Pfeile verschossen sind. Bei Gleichstand an der Spitze gibt es ein Stechen: ein Pfeil auf 50 Meter, der nähere an der Mitte gewinnt.",
+    controls: "Halten = spannen · Ziehen = zielen · Loslassen = schießen",
+    look: { icon: "◎", action: "Spannen, zielen, ins Gold treffen", hint: "Halten, ziehen, loslassen", goal: "Die meisten Punkte nach 5 Durchgängen" }
   },
+  // A release a moment before the next arrow is on the string still counts.
+  pressBuffer: 160,
   create(s) {
-    s.game = { round: 0, phase: "aim", phaseStart: 0, wind: 0, archers: {}, arrows: [], targets: [], obstacles: OBSTACLES, points: Object.fromEntries(s.players.map(p => [p.id, 0])), precision: {}, log: [{ round: 1, hits: [] }] };
-    s.players.forEach((p, i) => { const [x, y] = SLOTS[i]; s.game.archers[p.id] = { id: p.id, x, y, hp: AM.hp, down: false, kind: "normal", specials: { triple: 1, heavy: 1 } }; });
+    const each = <T>(value: () => T) => Object.fromEntries(s.players.map(p => [p.id, value()]));
+    const plan = planRounds(s);
+    s.game = { round: 0, phase: "announce", phaseStart: 0, conditions: plan[0], plan, archers: Object.fromEntries(s.players.map(p => [p.id, { id: p.id, shots: 0, readyAt: 0 }])), arrows: [], points: each(() => 0), golds: each(() => 0) };
     startRound(s);
     return s.game;
   },
-  step(s, dt) {
-    const g = s.game;
-    // Aim from the latest held drag; a released drag keeps the last aim.
-    if (g.phase === "aim") {
-      for (const p of s.players) {
-        const a = g.archers[p.id], input = s.time <= p.inputUntil ? p.input : undefined;
-        if (!input || p.gone || a.down) continue;
-        const length = Math.hypot(input.ax, input.ay);
-        if (length > AM.minPower * .75) a.aim = { angle: Math.atan2(input.ay, -input.ax), power: Math.max(AM.minPower, Math.min(1, length)) };
-      }
-      if (s.time - g.phaseStart >= AM.aimMs) fire(s);
+  step(s) {
+    const g = s.game, since = s.time - g.phaseStart;
+    if (g.phase === "announce") {
+      if (since >= AM.announceMs) { g.phase = "aim"; g.phaseStart = s.time; emit(s, "aim", "", []); }
       return;
     }
-    if (g.phase === "flight") {
-      fly(s, dt);
-      if (g.arrows.every(a => a.done) || s.time - g.phaseStart >= AM.flightMs) { g.phase = "result"; g.phaseStart = s.time; }
-      return;
+    if (g.phase === "result") { if (since >= AM.resultMs) nextRound(s); return; }
+    if (g.phase !== "aim") return;
+    const over = since >= aimTimeOf(g);
+    for (const p of s.players) {
+      const a = g.archers[p.id];
+      if (p.gone || !shootsIn(g, p.id) || a.shots >= arrowsOf(g) || s.time < a.readyAt || s.time > p.inputUntil || !p.input.ha) { delete a.drawAt; continue; }
+      a.drawAt ??= s.time;
+      // Whoever still holds a drawn bow when the time is up shoots.
+      const power = (s.time - a.drawAt) / AM.drawMs;
+      if (over && power >= AM.minDraw) loose(s, p, power);
     }
-    if (g.phase === "result" && s.time - g.phaseStart >= AM.resultMs) afterRound(s);
+    for (const a of g.arrows) if (!a.landed && s.time >= a.landAt) {
+      a.landed = true;
+      emit(s, a.points ? "land" : "lost", a.points === 10 ? "10 Punkte! Mitten ins Gold" : a.points ? `${a.points} ${a.points === 1 ? "Punkt" : "Punkte"}` : "Daneben", [a.owner]);
+    }
+    const last = Math.max(g.phaseStart, ...g.arrows.map(a => a.landAt));
+    if ((over || s.players.every(p => p.gone || !shootsIn(g, p.id) || g.archers[p.id].shots >= arrowsOf(g))) && g.arrows.every(a => a.landed) && s.time >= last + AM.settleMs) {
+      score(g); g.phase = "result"; g.phaseStart = s.time;
+      emit(s, "reveal", "", []);
+    }
   },
-  // Aiming uses the held drag; a command chooses the arrow kind for this round (0 normal, 1 triple, 2 heavy).
+  // Release: the command carries the draw in percent, the same packet the aim.
   press(s, p, kind, _at, value) {
-    const g = s.game, a = g.archers[p.id], wanted = ARROW_KINDS[value];
-    if (kind !== "n" || g.phase !== "aim" || !a || a.down || !wanted || g.tiebreak) return;
-    if (wanted === "normal" || (a.specials?.[wanted] ?? 0) > 0) a.kind = wanted;
+    const g = s.game, a = g.archers[p.id], power = Math.max(0, Math.min(1, value / 100));
+    if (kind !== "n" || g.phase !== "aim" || s.time - g.phaseStart >= aimTimeOf(g) || !shootsIn(g, p.id) || a.shots >= arrowsOf(g) || power < AM.minDraw) return;
+    if (s.time < a.readyAt) return false;
+    loose(s, p, power);
   },
-  remove(s, id) { const a = s.game.archers[id]; if (a) a.aim = undefined; },
+  remove(s, id) { const a = s.game.archers[id]; if (a) delete a.drawAt; },
   standings(s) {
     const g = s.game;
-    return rank(s.players.map(p => ({ id: p.id, score: g.points[p.id], detail: g.winner === p.id && g.tiebreak ? "Präzisions-Stechen gewonnen" : `${g.log.reduce((n, r) => n + r.hits.filter(h => h.from === p.id && h.to !== p.id).length, 0)} Treffer`,
-      keys: [presence(p), g.points[p.id], g.winner === p.id ? 1 : 0] })));
+    return rank(s.players.map(p => {
+      const running = g.phase === "aim" && !g.tiebreak ? g.arrows.reduce((sum, a) => sum + (a.owner === p.id && a.landed ? a.points : 0), 0) : 0, score = g.points[p.id] + running;
+      return { id: p.id, score, detail: g.winner === p.id && g.tiebreak ? "Stechen gewonnen" : `${g.golds[p.id]}× ins Gold`, keys: [presence(p), score, g.winner === p.id ? 1 : 0] };
+    }));
   },
-  finish(s) { s.game.phase = "done"; },
+  finish(s) { if (s.game.phase === "aim" && !s.game.tiebreak) score(s.game); s.game.phase = "done"; },
   view(s, viewer) {
-    // Aims stay secret until the arrows fly.
-    if (s.game.phase === "aim") for (const a of Object.values(s.game.archers)) if (a.id !== viewer) { delete a.aim; delete a.kind; }
+    const g = s.game;
+    delete g.plan;
+    for (const a of Object.values(g.archers)) if (a.id !== viewer) delete a.drawAt;
+    // Nobody can wait for the arrows of others to learn the wind: they show after the own last arrow.
+    if (g.phase === "aim" && shootsIn(g, viewer) && !s.players.find(p => p.id === viewer)?.gone && g.archers[viewer].shots < arrowsOf(g)) g.arrows = g.arrows.filter(a => a.owner === viewer);
+    s.events = s.events.filter(e => !["loose", "land", "lost"].includes(e.kind) || e.ids[0] === viewer);
   },
   bot(s, id) {
     const g = s.game, me = g.archers[id];
-    if (g.phase !== "aim" || !me || me.down || (g.tiebreak && !g.tiebreak.includes(id))) return {};
-    const goals = g.tiebreak ? g.targets : Object.values(g.archers).filter(a => a.id !== id && !a.down).map(a => ({ x: a.x, y: a.y + AM.bodyH / 2 }));
-    if (!goals.length) return {};
-    const goal = goals[hash(`${id}:${g.round}`) % goals.length], from = launch(me);
-    // The search depends only on these values, so its result is cached per round (deterministic).
-    const key = `${s.seed}:${id}:${g.round}:${g.wind}:${goal.x}:${goal.y}`;
-    const cached = BOT_AIMS.get(key);
-    if (cached) return cached;
-    // Coarse search over angle and power for the closest approach, with a small per-bot error.
-    let best = { angle: Math.PI / 4, power: .7, miss: Infinity };
-    for (let ai = 0; ai < 36; ai++) for (let pi = 0; pi < 12; pi++) {
-      const angle = (ai / 36) * Math.PI, power = .3 + pi * .06;
-      const miss = Math.min(...trajectory(from, angle, power, g.wind, 2.5, 50).filter(([, y]) => y > 0).map(([x, y]) => Math.hypot(x - goal.x, y - goal.y)));
-      if (miss < best.miss) best = { angle, power, miss };
-    }
-    const error = ((hash(`${id}:${g.round}:e`) % 100) / 100 - .5) * .12;
-    const angle = best.angle + error, power = Math.min(1, best.power);
-    // Express the aim as a drag vector: pulling opposite to the shot direction.
-    // Specials: the heavy arrow in strong wind, the triple shot in the second half.
-    const special = me.specials?.heavy && Math.abs(g.wind) > 2 ? 2 : me.specials?.triple && g.round >= 3 ? 1 : 0;
-    const intent = { ax: -Math.cos(angle) * power, ay: Math.sin(angle) * power, ...(special && !g.tiebreak ? { command: special } : {}) };
-    if (BOT_AIMS.size > 500) BOT_AIMS.clear();
-    BOT_AIMS.set(key, intent);
-    return intent;
+    if (g.phase !== "aim" || !shootsIn(g, id) || me.shots >= arrowsOf(g)) return {};
+    const chance = (salt: string) => (hash(`${id}:${g.round}:${me.shots}:${g.conditions.distance}:${g.conditions.wind}:${salt}`) % 1000) / 1000;
+    if (s.time < Math.max(g.phaseStart + 900, me.readyAt) + chance("wait") * 1800) return {};
+    // Knows the right aim and misses it by a hand's breadth, more on the first arrow and in bad weather.
+    const aim = solveAim(g.conditions, windAt(g.conditions, s.time)), skill = .7 + (hash(id) % 100) / 160;
+    const angle = chance("side") * Math.PI * 2, error = (.0016 + .0105 * chance("miss") ** 2) * skill * (me.shots ? 1 : 1.3) * Math.sqrt(WEATHERS[g.conditions.weather].sway);
+    const ax = (aim.yaw + Math.cos(angle) * error) / AM.aimRange, ay = (aim.pitch + Math.sin(angle) * error) / AM.aimRange;
+    const held = me.drawAt === undefined ? 0 : s.time - me.drawAt;
+    return held > AM.drawMs + 200 + chance("hold") * 1500 ? { ax, ay, command: 100 } : { ax, ay, ha: true };
   }
 };
