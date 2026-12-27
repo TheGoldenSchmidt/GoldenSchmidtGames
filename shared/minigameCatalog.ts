@@ -4,7 +4,7 @@ import { COURSE_IDS } from "./matches/parcoursCourses";
 import { VIEW_VARIANT_IDS } from "./minigameLooks";
 
 /**
- * All digital minigames that rooms can play. Only the reworked ones (`READY_MINI_IDS`) are drawn;
+ * All digital minigames that rooms can play. Only the released ones (`READY_MINI_IDS`) are drawn;
  * all others wait under "Noch in Bearbeitung" and can only be picked there by hand.
  */
 export type PlayableMiniId = ArenaId | MatchId;
@@ -20,8 +20,12 @@ export const NEW_MATCH_IDS: readonly MatchId[] = MATCH_IDS.filter(id => !FIRST_G
 export const FIRST_GEN_MINI_IDS: readonly PlayableMiniId[] = [...FIRST_GEN_MATCH_IDS, ...ACTION_MINI_IDS];
 export const PLAYABLE_MINI_IDS: readonly PlayableMiniId[] = [...NEW_MATCH_IDS, ...FIRST_GEN_MINI_IDS];
 export const isPlayableMini = (id: unknown): id is PlayableMiniId => typeof id === "string" && (isArenaId(id) || (isMatchId(id) && !VIEW_VARIANT_IDS.includes(id) && !STANDALONE_MATCH_IDS.includes(id)));
-/** Reworked minigames (rules, controls and the Unity view). A finished minigame moves out of the workshop by joining this list. */
-export const READY_MINI_IDS: readonly PlayableMiniId[] = ["tanks", "bombs", "lava", "sumo", "bumpercars", "snowball", "schulterkampf", "tuerenlotto", "kreiselkurs", "standhaft"];
+/**
+ * Released minigames: drawn at random and listed under "Freies Minispiel". A minigame moves out of the workshop by joining
+ * this list once it is accepted; a Unity view is not required (without one it plays in the web view).
+ */
+export const READY_MINI_IDS: readonly PlayableMiniId[] = ["tanks", "bombs", "lava", "sumo", "bumpercars", "snowball", "schulterkampf", "tuerenlotto", "kreiselkurs", "standhaft",
+  "quickdraw", "trails", "pong", "tower", "towersurvival", "racer", "glibberflut", "geisterpfad", "fallklappen", "windkanal", "kletterwand"];
 export const WORKSHOP_LABEL = "Noch in Bearbeitung";
 export const WORKSHOP_MINI_IDS: readonly PlayableMiniId[] = PLAYABLE_MINI_IDS.filter(id => !READY_MINI_IDS.includes(id));
 export const isWorkshopMini = (id: unknown): id is PlayableMiniId => typeof id === "string" && (WORKSHOP_MINI_IDS as readonly string[]).includes(id);

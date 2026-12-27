@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { availableBets, checkMinigameSetup, minigameOptions } from "../shared/minigameModes";
 import { FIRST_GEN_MINI_IDS, isPlayableMini, isWorkshopMini, miniEligible, miniFamily, miniPool, PLAYABLE_MINI_IDS, READY_MINI_IDS, WORKSHOP_MINI_IDS } from "../shared/minigameCatalog";
+import { defaultLook } from "../shared/minigameLooks";
 import { hasUnityMatch } from "../src/unityMatch";
 import { GAME_GROUPS, GAMES } from "../shared/games";
 import { ACTION_MINI_IDS } from "../shared/partyArena";
@@ -17,14 +18,15 @@ assert.throws(() => minigameOptions({ miniId: "missing" as never }));
 assert.equal(minigameOptions({ rounds: 1 }).rounds, 1);
 assert.equal(minigameOptions({ rounds: 14 }).rounds, 14);
 assert.equal(minigameOptions({ rounds: total }).rounds, total);
-// Ausgelost wird nur, was fertig überarbeitet ist; alles andere bleibt unter „Noch in Bearbeitung“ einzeln spielbar.
+// Ausgelost wird nur, was freigegeben ist; alles andere bleibt unter „Noch in Bearbeitung“ einzeln spielbar.
 assert.deepEqual([...READY_MINI_IDS, ...WORKSHOP_MINI_IDS].sort(), [...PLAYABLE_MINI_IDS].sort(), "Jedes Minispiel steht in genau einem Bereich");
-assert.ok(READY_MINI_IDS.every(id => hasUnityMatch(id)), "Fertige Minispiele haben die Unity-Fassung");
+for (const id of READY_MINI_IDS) assert.equal(defaultLook(id)?.renderer === "unity", hasUnityMatch(id), `${id}: Unity ist voreingestellt, wo es sie gibt, sonst spielt die Web-Ansicht`);
+for (const id of ["quickdraw", "trails", "pong", "tower", "towersurvival", "racer", "glibberflut", "geisterpfad", "fallklappen", "windkanal", "kletterwand"] as const) assert.ok(READY_MINI_IDS.includes(id) && !isWorkshopMini(id), `${id} steht in der normalen Liste`);
 assert.ok(FIRST_GEN_MINI_IDS.every(isWorkshopMini), "Die erste Generation wird nicht mehr ausgelost");
 assert.ok(WORKSHOP_MINI_IDS.every(isPlayableMini));
-for (const n of [2, 3, 4, 5, 6]) assert.deepEqual(miniPool(n), READY_MINI_IDS, `${n} Personen: alle fertigen Minispiele`);
+for (const n of [2, 3, 4, 5, 6]) assert.deepEqual(miniPool(n), READY_MINI_IDS.filter(id => id !== "pong" || n === 2 || n === 4), `${n} Personen: alle freigegebenen Minispiele, Neon Pong nur zu zweit oder viert`);
 assert.ok(miniPool(1).length > 0 && miniPool(1).every(id => miniEligible(id, 1)), "Wer allein übrig bleibt, bekommt trotzdem ein Minispiel");
-assert.throws(() => checkMinigameSetup("goldenschmidt", minigameOptions({ rounds: miniPool(2).length + 1 }), 2), /höchstens 10/);
+assert.throws(() => checkMinigameSetup("goldenschmidt", minigameOptions({ rounds: miniPool(2).length + 1 }), 2), /höchstens 21/);
 checkMinigameSetup("goldenschmidt", minigameOptions({ rounds: miniPool(2).length }), 2);
 // Spielauswahl: Jedes spielbare Spiel steht in genau einer Gruppe.
 assert.deepEqual(GAME_GROUPS.flatMap(group => group.ids).sort(), GAMES.filter(game => game.status === "ready").map(game => game.id).sort());

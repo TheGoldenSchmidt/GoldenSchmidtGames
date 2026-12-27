@@ -37,8 +37,8 @@ test("Lobby: Rundenzahl aus fertigen Minispielen, Minispiel in Bearbeitung und 3
   await selectLobbyGame(page, "goldenschmidt");
   // Höchstens so viele Runden wie fertige Minispiele (jeder Parcours-Lauf einzeln).
   await expect(page.getByRole("combobox", { name: "Anzahl Minispiele" }).locator("option")).toHaveCount(miniPool(2).length);
-  await selectWorkshopMini(page, "Quick Draw");
-  await expect(page.getByRole("combobox", { name: "Minispiel", exact: true })).toHaveValue("quickdraw");
+  await selectWorkshopMini(page, "Arrow Masters");
+  await expect(page.getByRole("combobox", { name: "Minispiel", exact: true })).toHaveValue("arrows");
   await selectLobbyGame(page, "party");
   await expect(page.locator(".lobby-settings").getByRole("checkbox")).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 760 });

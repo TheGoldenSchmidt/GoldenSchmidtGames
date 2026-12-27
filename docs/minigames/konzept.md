@@ -19,7 +19,7 @@ Gemeinsame Technik und gültige Regeln aller Match-Minispiele. Ursprüngliche An
 
 ## Auswahl
 
-`shared/minigameCatalog.ts`: Ausgelost werden nur fertig überarbeitete Minispiele (`READY_MINI_IDS`: Regeln, Steuerung und Unity-Fassung). Alle anderen (`WORKSHOP_MINI_IDS`, darunter die erste Generation) stehen in der Spielauswahl unter „Noch in Bearbeitung“ und sind nur dort einzeln wählbar; ein Eintrag in `READY_MINI_IDS` holt ein Spiel zurück. Gezogen wird aus einem Beutel mit einem Eintrag je Spielfamilie (`miniFamily`: Varianten wie Survival/Kippen zählen zur Familie, alle Hindernisläufe sind eine Familie mit zwei Einträgen); dieselbe Familie kommt nie zweimal hintereinander. Wettbewerbe wiederholen kein Spiel. Proberaum ist nie im Pool.
+`shared/minigameCatalog.ts`: Ausgelost werden nur freigegebene Minispiele (`READY_MINI_IDS`; eine Unity-Fassung ist dafür nicht nötig, ohne sie spielt die Web-Ansicht). Alle anderen (`WORKSHOP_MINI_IDS`, darunter die erste Generation) stehen in der Spielauswahl unter „Noch in Bearbeitung“ und sind nur dort einzeln wählbar; ein Eintrag in `READY_MINI_IDS` holt ein Spiel zurück. Gezogen wird aus einem Beutel mit einem Eintrag je Spielfamilie (`miniFamily`: Varianten wie Survival/Kippen zählen zur Familie, alle Hindernisläufe sind eine Familie mit zwei Einträgen); dieselbe Familie kommt nie zweimal hintereinander. Wettbewerbe wiederholen kein Spiel. Proberaum ist nie im Pool.
 
 ## Bausteine
 
